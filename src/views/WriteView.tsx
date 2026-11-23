@@ -88,7 +88,7 @@ export function WriteView({ api, flats, pos, onEdit, toast }: Props) {
     <div className="view">
       <header className="hero">
         <div className="eyebrow">Write · {noteName(p.tonic, flats)} {MODES[p.mode].label} · {GENRES[p.genre].label}</div>
-        <h1>Find the <em>chords</em> your song wants.</h1>
+        <h1>Find the chords <em>your</em> song wants.</h1>
         <p>Pick a vibe, generate, then tap any chord to hear it, swap it or lock it. Everything runs on music-theory rules, right on your device.</p>
       </header>
 
