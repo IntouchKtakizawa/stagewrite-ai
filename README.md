@@ -2,7 +2,7 @@
 
 A mobile-first songwriting studio. Generate chord progressions, tap any chord to hear it, swap it or lock it, then build a backing band around it — all in the browser, on your phone or desktop.
 
-**[Open the app →](https://intouchktakizawa.github.io/stagewrite-ai/)**
+**[Open the app →](https://stagewrite-studio.devfoundy.workers.dev/)**
 
 Installable as an app: on iPhone use *Share → Add to Home Screen*, on Android/Chrome use *Install app*. After the first visit it works offline.
 
