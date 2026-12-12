@@ -5,7 +5,7 @@
     <script>
       if (location.hostname === 'intouchktakizawa.github.io' &&
           /^\/stagewrite-ai(?:\/|$)/i.test(location.pathname)) {
-        const destination = new URL('https://stagewrite-studio.devfoundy.workers.dev/');
+        const destination = new URL('https://stagewrite.is-local.org/');
         destination.search = location.search;
         destination.hash = location.hash;
         location.replace(destination.href);
