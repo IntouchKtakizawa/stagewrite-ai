@@ -22,15 +22,8 @@
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="apple-touch-icon" href="./icon-180.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <script>
-      try {
-        var t = localStorage.getItem('sw2:theme') || 'system';
-        var d = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
-        document.documentElement.dataset.theme = d ? 'dark' : 'light';
-      } catch (e) {}
-    </script>
+
+    <script src="./theme-init.js"></script>
   </head>
   <body>
     <div id="root"></div>

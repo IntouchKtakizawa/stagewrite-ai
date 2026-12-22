@@ -4,7 +4,7 @@ A mobile-first songwriting studio. Generate chord progressions, tap any chord to
 
 **[Open the app →](https://stagewrite.is-local.org/)**
 
-Installable as an app: on iPhone use *Share → Add to Home Screen*, on Android/Chrome use *Install app*. After the first visit it works offline.
+Installable as an app: on iPhone use *Share → Add to Home Screen*, on Android/Chrome use *Install app*. After the first visit it works offline; to use every instrument offline, open Settings and choose *Save all sounds for offline*.
 
 ## What's new in version 2
 
@@ -16,7 +16,7 @@ StageWrite 2 is a ground-up rewrite of V1.6 in React + TypeScript.
 - **Band.** Sampled piano, five guitar tones, ukulele, bass and drums. You can choose the chord rhythm (pads, pulse, strum, arpeggio, skank) and the bass style (roots, drive, fifths, walking). There's a 16-step drum sequencer with presets, plus swing, humanise, count-in, metronome and a 4-channel mixer.
 - **Learn.** Shows the harmonic function of every chord and a tension curve across the whole song. It also detects the key and the cadence, and gives plain-language tips.
 - **Tune.** Microphone tuner for guitar (standard, drop D, DADGAD, half-step down), bass, ukulele or chromatic, with reference tones.
-- **Songs.** Save to a local library. You can share a song as a link, export MIDI (chords, bass and drums), copy or download a chord chart, and back up or import JSON. Light and dark themes are included.
+- **Songs.** Every song is saved automatically to a library on your device (no Save button, and opening a share link or starting a new song never discards the one you had open). You can share a song as a link (chords, sections, tempo and lyrics), export MIDI (chords, bass and drums), copy or download a chord chart, and back up or import JSON. Settings (theme, note names, saving all sounds for offline use) are behind the gear icon.
 
 Progression ideas come from deterministic music-theory rules running on your device. No accounts, servers or AI APIs are involved, and microphone audio never leaves your device.
 
@@ -27,8 +27,12 @@ The previous version is kept on the [`v1` branch](https://github.com/IntouchKtak
 ```sh
 npm install
 npm run dev      # http://localhost:5173
-npm run build    # production build in dist/
+npm run build    # type-check (strict) and production build in dist/
+npm test         # unit tests (Vitest): theory, chord parser, song validation, share links, MIDI
+npm run lint     # oxlint
 ```
+
+CI runs lint, tests and the build before deploying. `public/_headers` sets security and caching headers on Cloudflare Workers static assets (GitHub Pages ignores it).
 
 Pushing to `main` builds and deploys to GitHub Pages via `.github/workflows/deploy.yml`.
 
@@ -41,7 +45,11 @@ Pushing to `main` builds and deploys to GitHub Pages via `.github/workflows/depl
 | `src/audio/engine.ts` | Web Audio sampler, drum kit and lookahead scheduler |
 | `src/audio/midi.ts` | Standard MIDI file export |
 | `src/audio/tuner.ts` | YIN pitch detection for the tuner |
-| `src/state/project.ts` | Song model, undo/redo, local storage and share links |
+| `src/state/schema.ts` | Song data model, `parseProject` validation for every song that enters the app, share-link encoding |
+| `src/state/library.ts` | Autosaved song library in local storage, cross-tab sync, migration of 2.0 drafts |
+| `src/state/project.ts` | Open-song hook: undo/redo, autosave, safe song switching |
+| `src/audio/presets.ts` | Instruments, grooves, drum presets and sample maps |
+| `src/components/ErrorBoundary.tsx` | Recovery screen instead of a blank page if rendering fails |
 | `src/views/*` | The five screens: Write, Band, Learn, Tune, Songs |
 | `public/sw.js` | Offline cache |
 

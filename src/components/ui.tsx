@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 export function Seg<T extends string | number>({ value, options, onChange, label }: { value: T; options: { value: T; label: ReactNode }[]; onChange: (v: T) => void; label?: string }) {
   return (
@@ -19,43 +19,86 @@ export function Switch({ checked, onChange, label, desc }: { checked: boolean; o
   );
 }
 
+/**
+ * Bottom sheet (side panel on desktop) built on the native modal <dialog>: the browser moves
+ * focus inside, keeps Tab inside, makes the page behind inert and closes on Escape. Focus
+ * returns to whatever opened it.
+ */
 export function Sheet({ open, onClose, children, label }: { open: boolean; onClose: () => void; children: ReactNode; label: string }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const opener = useRef<Element | null>(null);
+  const closeRef = useRef(onClose);
+  useEffect(() => { closeRef.current = onClose; }, [onClose]);
+
   useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = prev; };
-  }, [open, onClose]);
-  if (!open) return null;
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) {
+      opener.current = document.activeElement;
+      d.showModal();
+      d.focus();
+      document.documentElement.classList.add('modal-open');
+    } else if (!open && d.open) {
+      d.close();
+    }
+  }, [open]);
+
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    const onCancel = (e: Event) => { e.preventDefault(); closeRef.current(); };
+    const onClosed = () => {
+      document.documentElement.classList.remove('modal-open');
+      const el = opener.current as HTMLElement | null;
+      if (el && el.isConnected && typeof el.focus === 'function') el.focus();
+    };
+    // Clicks on the backdrop land on the dialog element itself.
+    const onClick = (e: MouseEvent) => { if (e.target === d) closeRef.current(); };
+    d.addEventListener('cancel', onCancel);
+    d.addEventListener('close', onClosed);
+    d.addEventListener('click', onClick);
+    return () => { d.removeEventListener('cancel', onCancel); d.removeEventListener('close', onClosed); d.removeEventListener('click', onClick); };
+  }, []);
+
   return (
-    <>
-      <div className="scrim" onClick={onClose} />
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={label}>
-        <div className="sheet-grip" />
-        {children}
+    <dialog ref={ref} className="sheet" aria-label={label} tabIndex={-1}>
+      <div className="sheet-body">
+        <div className="sheet-grip" aria-hidden />
+        {open && children}
       </div>
-    </>
+    </dialog>
   );
 }
 
 /** Render "Cmaj7" as C + superscript quality for nicer typography. */
 export function ChordName({ symbol }: { symbol: string }) {
-  const m = /^([A-G][#b]?)(.*?)(\/.+)?$/.exec(symbol);
+  // Only a note name after the slash is a bass note; "C6/9" keeps "6/9" as its quality.
+  const m = /^([A-G][#b]?)(.*?)(\/[A-G][#b]?)?$/.exec(symbol);
   if (!m) return <>{symbol}</>;
   const [, root, q, slash] = m;
   const prettyRoot = root.replace('#', '♯').replace('b', '♭');
   const minor = q.startsWith('m') && !q.startsWith('maj');
-  const rest = (minor ? q.slice(1) : q).replace('b5', '♭5').replace('b9', '♭9');
+  const rest = (minor ? q.slice(1) : q).replace(/b(5|9|13)/g, '♭$1').replace(/#(5|9|11)/g, '♯$1');
   return (
     <>
       {prettyRoot}
       {minor && <span>m</span>}
       {rest && <sup>{rest}</sup>}
-      {slash && <span style={{ fontSize: '0.6em', opacity: 0.75 }}>{slash.replace('#', '♯').replace(/([A-G])b/, '$1♭')}</span>}
+      {slash && <span className="slash-bass">{slash.replace('#', '♯').replace(/([A-G])b/, '$1♭')}</span>}
     </>
   );
 }
 
 export const prettySymbol = (s: string) => s.replace(/([A-G])#/g, '$1♯').replace(/([A-G])b/g, '$1♭');
+
+/** Track a media query (for layouts that need a different component structure, not just CSS). */
+export function useMediaQuery(query: string): boolean {
+  const [match, setMatch] = useState(() => typeof matchMedia !== 'undefined' && matchMedia(query).matches);
+  useEffect(() => {
+    const mq = matchMedia(query);
+    const on = () => setMatch(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, [query]);
+  return match;
+}

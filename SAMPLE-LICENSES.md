@@ -13,7 +13,7 @@ Files under `public/samples/piano`, `public/samples/bass`, and `public/samples/g
 
 ## Ukulele
 
-Files under `public/samples/ukulele` are selected recordings from FreePats `ukulele1`, recorded by Mateusz Dąbrowski from a Flight Fireball tenor ukulele.
+Files under `public/samples/ukulele` (re-encoded from FLAC to AAC) are selected recordings from FreePats `ukulele1`, recorded by Mateusz Dąbrowski from a Flight Fireball tenor ukulele.
 
 - Source: https://github.com/freepats/ukulele1
 - Licence: CC0 1.0 Universal

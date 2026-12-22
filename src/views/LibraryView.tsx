@@ -1,20 +1,13 @@
-import { useRef, useState } from 'react';
-import { buildTimeline, encodeShare, loadLibrary, newProject, saveLibrary, validProject, type Project, type ProjectApi } from '../state/project';
+import { useRef, useSyncExternalStore } from 'react';
+import { buildTimeline, encodeShare, isTouched, newProject, parseProject, type Project, type ProjectApi } from '../state/project';
+import { loadLibrary, removeSong, subscribeLibrary, upsertSong, upsertSongs } from '../state/library';
 import { buildMidi, download } from '../audio/midi';
 import { chordSymbol, MODES, noteName, romanNumeral, uid } from '../music/theory';
-import { Seg } from '../components/ui';
-import { IconCopy, IconDownload, IconFile, IconPlus, IconSave, IconShare, IconTrash, IconUpload } from '../components/Icons';
-
-export type ThemePref = 'system' | 'dark' | 'light';
-export type Spelling = 'auto' | 'sharps' | 'flats';
+import { IconCopy, IconDownload, IconFile, IconPlus, IconShare, IconTrash, IconUpload } from '../components/Icons';
 
 interface Props {
   api: ProjectApi;
   flats: boolean;
-  theme: ThemePref;
-  onTheme: (t: ThemePref) => void;
-  spelling: Spelling;
-  onSpelling: (s: Spelling) => void;
   toast: (msg: string, action?: { label: string; run: () => void }) => void;
   onOpened: () => void;
 }
@@ -35,23 +28,36 @@ export function chordChart(p: Project, flats: boolean): string {
   return lines.join('\n');
 }
 
-export function LibraryView({ api, flats, theme, onTheme, spelling, onSpelling, toast, onOpened }: Props) {
-  const { project: p, replace } = api;
-  const [library, setLibrary] = useState<Project[]>(() => loadLibrary());
-  const fileRef = useRef<HTMLInputElement>(null);
-  const persist = (list: Project[]) => { setLibrary(list); if (!saveLibrary(list)) toast('Storage is full or blocked — export a backup instead.'); };
+// Cache the parsed list per storage snapshot so useSyncExternalStore gets a stable value.
+let cacheRaw: string | null | undefined;
+let cacheList: Project[] = [];
+function librarySnapshot(): Project[] {
+  let raw: string | null = null;
+  try { raw = localStorage.getItem('stagewrite2:library'); } catch { /* blocked */ }
+  if (raw !== cacheRaw) { cacheRaw = raw; cacheList = loadLibrary(); }
+  return cacheList;
+}
 
-  const save = () => {
-    const exists = library.some((x) => x.id === p.id);
-    persist(exists ? library.map((x) => (x.id === p.id ? p : x)) : [p, ...library]);
-    toast(exists ? 'Saved changes' : `Saved "${p.name}" to your library`);
+export function LibraryView({ api, flats, toast, onOpened }: Props) {
+  const { project: p, switchTo } = api;
+  const library = useSyncExternalStore(subscribeLibrary, librarySnapshot);
+  const fileRef = useRef<HTMLInputElement>(null);
+  // The open song appears in the list as soon as it has been changed (autosave runs shortly after).
+  const songs = isTouched(p) && !library.some((x) => x.id === p.id) ? [p, ...library] : library.map((x) => (x.id === p.id ? p : x));
+
+  const failed = () => toast('Your device storage is full or blocked. Download a backup to keep your songs safe.');
+
+  const saveCopy = () => {
+    const copy: Project = { ...p, id: uid(), name: `${p.name} (copy)`.slice(0, 80), createdAt: Date.now(), updatedAt: Date.now() };
+    if (!upsertSong(copy)) return failed();
+    toast(`Saved a copy: "${copy.name}"`, { label: 'Open', run: () => { switchTo(copy); onOpened(); } });
   };
 
   const share = async () => {
     const url = `${location.origin}${location.pathname}#s=${encodeShare(p)}`;
     try {
       if (navigator.share) await navigator.share({ title: p.name, text: `Check out my chord progression "${p.name}"`, url });
-      else { await navigator.clipboard.writeText(url); toast('Share link copied'); }
+      else { await navigator.clipboard.writeText(url); toast('Share link copied. It includes chords, sections, tempo and lyrics.'); }
     } catch (e) {
       if ((e as Error)?.name !== 'AbortError') {
         try { await navigator.clipboard.writeText(url); toast('Share link copied'); } catch { toast('Could not share from this browser'); }
@@ -63,87 +69,96 @@ export function LibraryView({ api, flats, theme, onTheme, spelling, onSpelling, 
     download(buildMidi(buildTimeline(p), p.bpm, p.playback.drumsOn ? p.playback.drums : null) as BlobPart, `${slug(p.name)}.mid`, 'audio/midi');
     toast('MIDI exported — drop it into any DAW');
   };
-  const exportChart = () => { download(chordChart(p, flats), `${slug(p.name)}-chords.txt`, 'text/plain'); toast('Chord chart exported'); };
-  const copyChart = async () => { try { await navigator.clipboard.writeText(chordChart(p, flats)); toast('Chord chart copied'); } catch { toast('Clipboard unavailable'); } };
-  const exportBackup = () => { download(JSON.stringify({ app: 'stagewrite', version: 2, projects: library.some((x) => x.id === p.id) ? library : [p, ...library] }, null, 2), 'stagewrite-backup.json', 'application/json'); toast('Backup downloaded'); };
-
-  const importFile = async (f: File) => {
-    try {
-      const data = JSON.parse(await f.text());
-      const items: unknown[] = Array.isArray(data?.projects) ? data.projects : [data];
-      const valid = items.filter(validProject).map((x) => ({ ...x, id: library.some((l) => l.id === x.id) ? uid() : x.id }));
-      if (!valid.length) throw new Error('none');
-      persist([...valid, ...library]);
-      toast(`Imported ${valid.length} song${valid.length > 1 ? 's' : ''}`);
-    } catch { toast('That file is not a StageWrite backup'); }
+  const exportChart = () => { download(chordChart(p, flats), `${slug(p.name)}-chords.txt`, 'text/plain'); toast('Chord chart downloaded'); };
+  const copyChart = async () => { try { await navigator.clipboard.writeText(chordChart(p, flats)); toast('Chord chart copied'); } catch { toast('Clipboard unavailable — use Chart file instead'); } };
+  const exportBackup = () => {
+    download(JSON.stringify({ app: 'stagewrite', version: 2, projects: songs }, null, 2), 'stagewrite-backup.json', 'application/json');
+    toast(`Backup downloaded (${songs.length} song${songs.length === 1 ? '' : 's'})`);
   };
 
-  const open = (x: Project) => { replace(x); toast(`Opened "${x.name}"`); onOpened(); };
+  const importFile = async (f: File) => {
+    let data: unknown;
+    try { data = JSON.parse(await f.text()); } catch { toast('That file is not a StageWrite backup (it is not valid JSON).'); return; }
+    const items: unknown[] = Array.isArray((data as { projects?: unknown })?.projects) ? (data as { projects: unknown[] }).projects : [data];
+    const ids = new Set(library.map((l) => l.id));
+    ids.add(p.id);
+    const valid = items.map(parseProject).filter((x): x is Project => x !== null).map((x) => (ids.has(x.id) ? { ...x, id: uid() } : x));
+    const skipped = items.length - valid.length;
+    if (!valid.length) { toast('No songs could be read from that file.'); return; }
+    if (!upsertSongs(valid)) return failed();
+    toast(`Imported ${valid.length} song${valid.length > 1 ? 's' : ''}${skipped ? `; skipped ${skipped} damaged` : ''}`);
+  };
+
+  const open = (x: Project) => { if (x.id !== p.id) switchTo(x); toast(`Opened "${x.name}"`); onOpened(); };
+
+  const newSong = () => {
+    const previous = p;
+    switchTo(newProject());
+    toast(isTouched(previous) ? `New song started. "${previous.name}" is saved in Songs.` : 'New song started');
+    onOpened();
+  };
+
   const remove = (x: Project) => {
-    const before = library;
-    persist(library.filter((y) => y.id !== x.id));
-    toast(`Deleted "${x.name}"`, { label: 'Undo', run: () => persist(before) });
+    const wasOpen = x.id === p.id;
+    if (wasOpen) switchTo(newProject());
+    if (!removeSong(x.id)) return failed();
+    toast(`Deleted "${x.name}"`, {
+      label: 'Undo',
+      run: () => { upsertSong(x); if (wasOpen) switchTo(x); },
+    });
+  };
+
+  const duplicate = (x: Project) => {
+    if (!upsertSong({ ...x, id: uid(), name: `${x.name} (copy)`.slice(0, 80), createdAt: Date.now(), updatedAt: Date.now() })) failed();
   };
 
   const fmt = (t: number) => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
   return (
     <div className="view">
-      <header className="hero">
-        <div className="eyebrow">Library · saved on this device</div>
-        <h1>Your <em>songs</em>.</h1>
+      <header className="view-head">
+        <h1>Songs</h1>
+        <span className="eyebrow">Saved automatically on this device</span>
       </header>
 
       <section className="card">
-        <div className="card-head"><div><h2>This song</h2><div className="sub">{p.name} · {p.sections.length} section{p.sections.length > 1 ? 's' : ''}</div></div></div>
+        <div className="card-head"><div><h2>This song</h2><div className="sub">{p.name} · {p.sections.length} section{p.sections.length > 1 ? 's' : ''}{api.saveFailed ? ' · not saved: storage full or blocked' : ''}</div></div></div>
         <div className="action-grid">
-          <button className="action-tile" onClick={save}><IconSave />Save<span>Keep it in your library</span></button>
-          <button className="action-tile" onClick={share}><IconShare />Share link<span>Anyone can open it</span></button>
+          <button className="action-tile" onClick={share}><IconShare />Share link<span>Chords, tempo and lyrics</span></button>
           <button className="action-tile" onClick={exportMidi}><IconDownload />MIDI<span>Chords, bass & drums</span></button>
-          <button className="action-tile" onClick={copyChart}><IconCopy />Copy chart<span>Plain text chords</span></button>
+          <button className="action-tile" onClick={copyChart}><IconCopy />Copy chart<span>Plain-text chords</span></button>
           <button className="action-tile" onClick={exportChart}><IconFile />Chart file<span>.txt download</span></button>
-          <button className="action-tile" onClick={() => { replace(newProject()); toast('New song started'); onOpened(); }}><IconPlus />New song<span>Start fresh</span></button>
+          <button className="action-tile" onClick={saveCopy}><IconCopy />Save a copy<span>Branch off a new version</span></button>
+          <button className="action-tile" onClick={newSong}><IconPlus />New song<span>This one stays saved</span></button>
         </div>
       </section>
 
       <section className="card">
         <div className="card-head">
-          <div><h2>Saved songs</h2><div className="sub">{library.length} saved</div></div>
+          <div><h2>Your songs</h2><div className="sub">{songs.length} song{songs.length === 1 ? '' : 's'} · newest first</div></div>
         </div>
-        {library.length === 0 ? (
-          <div className="empty"><div className="big">♫</div><p>No saved songs yet. Tap <b>Save</b> above to keep this one.</p></div>
+        {songs.length === 0 ? (
+          <div className="empty"><div className="big" aria-hidden>♫</div><p>No songs yet. Change anything in this song and it is saved here automatically.</p></div>
         ) : (
-          <div className="project-list">
-            {library.map((x) => (
-              <div key={x.id} className={`project-item ${x.id === p.id ? 'current' : ''}`}>
-                <div className="badge">{noteName(x.tonic, flats)}{MODES[x.mode].minorish ? 'm' : ''}</div>
-                <button className="info" style={{ textAlign: 'left' }} onClick={() => open(x)}>
-                  <b>{x.name}</b>
+          <ul className="project-list">
+            {songs.map((x) => (
+              <li key={x.id} className={`project-item ${x.id === p.id ? 'current' : ''}`}>
+                <div className="badge" aria-hidden>{noteName(x.tonic, flats)}{MODES[x.mode].minorish ? 'm' : ''}</div>
+                <button className="info" style={{ textAlign: 'left' }} onClick={() => open(x)} aria-current={x.id === p.id ? 'true' : undefined}>
+                  <b>{x.name}{x.id === p.id && <span className="open-tag"> · open</span>}</b>
                   <span>{x.sections[0]?.chords.slice(0, 4).map((c) => chordSymbol(c, flats)).join(' – ')} · {fmt(x.updatedAt)}</span>
                 </button>
-                <button className="icon-btn" aria-label={`Duplicate ${x.name}`} onClick={() => persist([{ ...x, id: uid(), name: `${x.name} (copy)`, updatedAt: Date.now() }, ...library])}><IconCopy size={18} /></button>
+                <button className="icon-btn" aria-label={`Duplicate ${x.name}`} onClick={() => duplicate(x)}><IconCopy size={18} /></button>
                 <button className="icon-btn" aria-label={`Delete ${x.name}`} onClick={() => remove(x)}><IconTrash size={18} /></button>
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
         <div className="row" style={{ marginTop: 12 }}>
           <button className="btn sm" onClick={exportBackup}><IconDownload size={16} /> Backup all</button>
           <button className="btn sm" onClick={() => fileRef.current?.click()}><IconUpload size={16} /> Import</button>
           <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void importFile(f); e.target.value = ''; }} />
         </div>
-      </section>
-
-      <section className="card">
-        <div className="card-head"><div><h2>Settings</h2></div></div>
-        <span className="label">Theme</span>
-        <Seg value={theme} onChange={onTheme} label="Theme" options={[{ value: 'system', label: 'Auto' }, { value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }]} />
-        <span className="label" style={{ marginTop: 14 }}>Note names</span>
-        <Seg value={spelling} onChange={onSpelling} label="Note spelling" options={[{ value: 'auto', label: 'By key' }, { value: 'sharps', label: 'Sharps ♯' }, { value: 'flats', label: 'Flats ♭' }]} />
-        <p className="muted" style={{ fontSize: 12.5, marginTop: 16 }}>
-          StageWrite 2 · Chord ideas come from built-in music-theory rules — no accounts, no servers, nothing leaves your device.
-          Sampled instruments from FluidR3 GM (CC BY 3.0), FreePats ukulele (CC0) and teropa/drumkit (CC BY / CC0).
-        </p>
       </section>
     </div>
   );

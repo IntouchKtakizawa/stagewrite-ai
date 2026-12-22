@@ -1,72 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { generateProgression, uid, type Chord, type Complexity, type GenreId, type ModeId, type MoodId } from '../music/theory';
-import { DRUM_PRESETS, GENRE_DEFAULTS, type BassStyle, type CompStyle, type DrumPattern, type InstrumentId, type PlayEvent } from '../audio/engine';
+import { generateProgression, GENRES, uid, type Chord } from '../music/theory';
+import type { PlayEvent } from '../audio/presets';
+import { playbackForGenre, SCHEMA_VERSION, type Project, type Section } from './schema';
+import { getCurrentId, getSong, migrateLegacyDraft, setCurrentId, upsertSong } from './library';
 
-export interface Section { id: string; name: string; chords: Chord[]; repeat: number }
-
-export interface PlaybackSettings {
-  instrument: Exclude<InstrumentId, 'bass'>;
-  comp: CompStyle;
-  bass: BassStyle;
-  drumsOn: boolean;
-  drumPreset: string;
-  drums: DrumPattern;
-  swing: number;
-  humanize: boolean;
-  metronome: boolean;
-  countIn: boolean;
-  loop: boolean;
-  mix: { chords: number; bass: number; drums: number; click: number };
-}
-
-export interface Project {
-  id: string;
-  name: string;
-  tonic: number;
-  mode: ModeId;
-  genre: GenreId;
-  mood: MoodId;
-  complexity: Complexity;
-  length: 4 | 8;
-  bpm: number;
-  sections: Section[];
-  activeSection: number;
-  notes: string;
-  playback: PlaybackSettings;
-  createdAt: number;
-  updatedAt: number;
-}
-
-const cloneDrums = (p: DrumPattern): DrumPattern => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, [...v]]));
-
-export function playbackForGenre(genre: GenreId, base?: PlaybackSettings): PlaybackSettings {
-  const d = GENRE_DEFAULTS[genre];
-  return {
-    instrument: d.instrument,
-    comp: d.comp,
-    bass: d.bass,
-    drumsOn: base?.drumsOn ?? true,
-    drumPreset: d.drums,
-    drums: cloneDrums(DRUM_PRESETS[d.drums].pattern),
-    swing: d.swing,
-    humanize: base?.humanize ?? true,
-    metronome: base?.metronome ?? false,
-    countIn: base?.countIn ?? false,
-    loop: base?.loop ?? true,
-    mix: base?.mix ?? { chords: 0.8, bass: 0.75, drums: 0.7, click: 0.5 },
-  };
-}
+export * from './schema';
 
 export function newProject(): Project {
-  const genre: GenreId = 'pop';
+  const genre = 'pop' as const;
   const tonic = 0;
-  const mode: ModeId = 'major';
-  const chords = generateProgression({ tonic, mode, genre, complexity: 'standard', length: 4 });
+  const chords = generateProgression({ tonic, mode: 'major', genre, complexity: 'standard', length: 4 });
   const now = Date.now();
   return {
+    schemaVersion: SCHEMA_VERSION,
     id: uid(),
     name: 'Untitled song',
-    tonic, mode, genre, mood: 'happy', complexity: 'standard', length: 4, bpm: 104,
+    tonic, mode: 'major', genre, mood: 'happy', complexity: 'standard', length: 4, bpm: GENRES[genre].bpm,
     sections: [{ id: uid(), name: 'Verse', chords, repeat: 1 }],
     activeSection: 0,
     notes: '',
@@ -75,6 +24,9 @@ export function newProject(): Project {
     updatedAt: now,
   };
 }
+
+/** A song is worth keeping once the user has changed anything in it. */
+export const isTouched = (p: Project) => p.updatedAt !== p.createdAt;
 
 /** Flatten sections (with repeats) into a timeline. */
 export function buildTimeline(p: Project, only?: number): PlayEvent[] {
@@ -92,132 +44,137 @@ export function buildTimeline(p: Project, only?: number): PlayEvent[] {
   return events;
 }
 
-// ---------- persistence ----------
-const DRAFT_KEY = 'stagewrite2:draft';
-const LIB_KEY = 'stagewrite2:library';
-
-const safeGet = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
-const safeSet = (k: string, v: string) => { try { localStorage.setItem(k, v); return true; } catch { return false; } };
-
-export function validProject(x: unknown): x is Project {
-  const p = x as Project;
-  return !!p && typeof p === 'object' && Array.isArray(p.sections) && typeof p.tonic === 'number' && p.sections.every((s) => Array.isArray(s.chords));
-}
-
-function hydrate(p: Project): Project {
-  const base = newProject();
-  return { ...base, ...p, playback: { ...base.playback, ...p.playback, mix: { ...base.playback.mix, ...p.playback?.mix } } };
-}
-
-export function loadLibrary(): Project[] {
-  try {
-    const arr = JSON.parse(safeGet(LIB_KEY) ?? '[]');
-    return Array.isArray(arr) ? arr.filter(validProject).map(hydrate) : [];
-  } catch { return []; }
-}
-export function saveLibrary(list: Project[]) { return safeSet(LIB_KEY, JSON.stringify(list)); }
-
-// ---------- share links ----------
-export function encodeShare(p: Project): string {
-  const compact = {
-    n: p.name, t: p.tonic, m: p.mode, g: p.genre, b: p.bpm,
-    s: p.sections.map((s) => [s.name, s.repeat, s.chords.map((c) => [c.root, c.quality, c.beats, c.bass ?? -1])]),
-  };
-  const bytes = new TextEncoder().encode(JSON.stringify(compact));
-  let bin = '';
-  bytes.forEach((b) => (bin += String.fromCharCode(b)));
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-export function decodeShare(code: string): Project | null {
-  try {
-    const bin = atob(code.replace(/-/g, '+').replace(/_/g, '/'));
-    const json = new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
-    const c = JSON.parse(json);
-    const base = newProject();
-    const p: Project = {
-      ...base,
-      name: String(c.n ?? 'Shared song').slice(0, 80),
-      tonic: Number(c.t) % 12 || 0,
-      mode: c.m ?? 'major',
-      genre: c.g ?? 'pop',
-      bpm: Math.min(240, Math.max(40, Number(c.b) || 100)),
-      sections: (c.s as [string, number, [number, string, number, number][]][]).map(([name, repeat, chords]) => ({
-        id: uid(), name: String(name).slice(0, 30), repeat: Math.min(8, Math.max(1, Number(repeat) || 1)),
-        chords: chords.map(([root, quality, beats, bass]) => ({ id: uid(), root: Number(root) % 12, quality: quality as Chord['quality'], beats: Number(beats) || 4, bass: bass >= 0 ? bass : undefined })),
-      })),
-    };
-    p.playback = playbackForGenre(p.genre);
-    return validProject(p) ? p : null;
-  } catch { return null; }
-}
-
-// ---------- hook with undo/redo ----------
-export function useProject() {
-  const [project, setProjectState] = useState<Project>(() => {
-    const hash = location.hash.match(/#s=([\w-]+)/);
-    if (hash) {
-      const shared = decodeShare(hash[1]);
-      if (shared) { history.replaceState(null, '', location.pathname); return shared; }
-    }
-    try {
-      const raw = safeGet(DRAFT_KEY);
-      if (raw) { const p = JSON.parse(raw); if (validProject(p)) return hydrate(p); }
-    } catch { /* ignore */ }
-    return newProject();
-  });
-  const past = useRef<Project[]>([]);
-  const future = useRef<Project[]>([]);
-  const current = useRef(project);
-  const [, force] = useState(0);
-
-  useEffect(() => {
-    const t = setTimeout(() => safeSet(DRAFT_KEY, JSON.stringify(project)), 250);
-    return () => clearTimeout(t);
-  }, [project]);
-
-  const commit = useCallback((next: Project) => {
-    current.current = next;
-    setProjectState(next);
-    force((n) => n + 1);
-  }, []);
-
-  const update = useCallback((fn: (p: Project) => Project, record = true) => {
-    const prev = current.current;
-    const next = { ...fn(prev), updatedAt: Date.now() };
-    if (record) {
-      past.current = [...past.current.slice(-60), prev];
-      future.current = [];
-    }
-    commit(next);
-  }, [commit]);
-
-  const replace = useCallback((p: Project) => {
-    past.current = [];
-    future.current = [];
-    commit(p);
-  }, [commit]);
-
-  const undo = useCallback(() => {
-    const prev = past.current.pop();
-    if (!prev) return;
-    future.current.push(current.current);
-    commit(prev);
-  }, [commit]);
-
-  const redo = useCallback(() => {
-    const next = future.current.pop();
-    if (!next) return;
-    past.current.push(current.current);
-    commit(next);
-  }, [commit]);
-
-  return { project, update, replace, undo, redo, canUndo: past.current.length > 0, canRedo: future.current.length > 0 };
-}
-
-export type ProjectApi = ReturnType<typeof useProject>;
-
 export const updateSection = (p: Project, idx: number, fn: (s: Section) => Section): Project => ({
   ...p,
   sections: p.sections.map((s, i) => (i === idx ? fn(s) : s)),
 });
+
+const SECTION_NAMES = ['Verse', 'Pre-chorus', 'Chorus', 'Bridge', 'Outro', 'Intro'];
+
+/** Append a new section with a freshly generated progression in the song's vibe, and select it. */
+export function addSection(p: Project): Project {
+  const used = new Set(p.sections.map((s) => s.name));
+  const name = SECTION_NAMES.find((n) => !used.has(n)) ?? `Part ${p.sections.length + 1}`;
+  const chords = generateProgression({ tonic: p.tonic, mode: p.mode, genre: p.genre, complexity: p.complexity, length: p.length });
+  return { ...p, sections: [...p.sections, { id: uid(), name, chords, repeat: 1 }], activeSection: p.sections.length };
+}
+
+/** Move a chord within the active section. */
+export function moveChord(p: Project, from: number, to: number): Project {
+  return updateSection(p, p.activeSection, (s) => {
+    if (from === to || to < 0 || to >= s.chords.length) return s;
+    const chords = [...s.chords];
+    const [c] = chords.splice(from, 1);
+    chords.splice(to, 0, c);
+    return { ...s, chords };
+  });
+}
+
+/** Put a removed chord back into its section (found by id), at its old position or the end. */
+export const restoreChord = (p: Project, sectionId: string, index: number, chord: Chord): Project => ({
+  ...p,
+  sections: p.sections.map((s) => (s.id === sectionId && !s.chords.some((c) => c.id === chord.id)
+    ? { ...s, chords: [...s.chords.slice(0, index), chord, ...s.chords.slice(index)] }
+    : s)),
+});
+
+/** Put a removed section back at its old position and make it active. */
+export const restoreSection = (p: Project, index: number, section: Section): Project => {
+  if (p.sections.some((s) => s.id === section.id)) return p;
+  const at = Math.min(index, p.sections.length);
+  return { ...p, sections: [...p.sections.slice(0, at), section, ...p.sections.slice(at)], activeSection: at };
+};
+
+// ---------- hook: open song, undo/redo, autosave ----------
+
+interface History { past: Project[]; present: Project; future: Project[] }
+const HISTORY_LIMIT = 60;
+const AUTOSAVE_MS = 400;
+
+function initialProject(): Project {
+  const migrated = migrateLegacyDraft();
+  if (migrated) return migrated;
+  const id = getCurrentId();
+  const saved = id ? getSong(id) : undefined;
+  return saved ?? newProject();
+}
+
+export function useProject() {
+  const [h, setH] = useState<History>(() => ({ past: [], present: initialProject(), future: [] }));
+  // Mirror for synchronous reads inside callbacks (never read during render).
+  const ref = useRef(h);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const pendingSave = useRef<number | null>(null);
+
+  const commit = useCallback((next: History) => { ref.current = next; setH(next); }, []);
+
+  const save = useCallback((p: Project) => {
+    if (pendingSave.current !== null) { clearTimeout(pendingSave.current); pendingSave.current = null; }
+    if (!isTouched(p) && !getSong(p.id)) return true;
+    const ok = upsertSong(p);
+    setSaveFailed(!ok);
+    return ok;
+  }, []);
+
+  // Autosave the open song shortly after every change.
+  useEffect(() => {
+    const p = h.present;
+    setCurrentId(p.id);
+    pendingSave.current = window.setTimeout(() => { pendingSave.current = null; save(p); }, AUTOSAVE_MS);
+    return () => { if (pendingSave.current !== null) clearTimeout(pendingSave.current); };
+  }, [h.present, save]);
+
+  // Never lose the last few hundred milliseconds when the page is hidden or closed.
+  useEffect(() => {
+    const flush = () => { if (document.visibilityState === 'hidden') save(ref.current.present); };
+    const onHide = () => save(ref.current.present);
+    document.addEventListener('visibilitychange', flush);
+    window.addEventListener('pagehide', onHide);
+    return () => { document.removeEventListener('visibilitychange', flush); window.removeEventListener('pagehide', onHide); };
+  }, [save]);
+
+  /** Apply a change. Returns the new project so a caller can later check it is still the latest. */
+  const update = useCallback((fn: (p: Project) => Project, record = true): Project => {
+    const prev = ref.current;
+    const next = { ...fn(prev.present), updatedAt: Date.now() };
+    commit(record
+      ? { past: [...prev.past.slice(-HISTORY_LIMIT), prev.present], present: next, future: [] }
+      : { ...prev, present: next });
+    return next;
+  }, [commit]);
+
+  /** Open another song. The current one is saved first, so switching never loses work. */
+  const switchTo = useCallback((p: Project) => {
+    save(ref.current.present);
+    commit({ past: [], present: p, future: [] });
+    setCurrentId(p.id);
+  }, [commit, save]);
+
+  const undo = useCallback(() => {
+    const { past, present, future } = ref.current;
+    const prev = past[past.length - 1];
+    if (!prev) return;
+    commit({ past: past.slice(0, -1), present: { ...prev, updatedAt: Date.now() }, future: [present, ...future] });
+  }, [commit]);
+
+  const redo = useCallback(() => {
+    const { past, present, future } = ref.current;
+    const next = future[0];
+    if (!next) return;
+    commit({ past: [...past, present], present: { ...next, updatedAt: Date.now() }, future: future.slice(1) });
+  }, [commit]);
+
+  /** Undo only if `p` is still the latest state, so a toast's Undo never reverts a later edit. */
+  const undoIfLatest = useCallback((p: Project) => {
+    if (ref.current.present !== p) return false;
+    undo();
+    return true;
+  }, [undo]);
+
+  return {
+    project: h.present, update, switchTo, undo, redo, undoIfLatest, saveFailed,
+    canUndo: h.past.length > 0, canRedo: h.future.length > 0,
+  };
+}
+
+export type ProjectApi = ReturnType<typeof useProject>;

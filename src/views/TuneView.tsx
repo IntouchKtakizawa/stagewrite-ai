@@ -13,6 +13,7 @@ export function TuneView({ flats }: { flats: boolean }) {
   const [preset, setPreset] = useState('guitar');
   const [done, setDone] = useState<Set<number>>(new Set());
   const holdRef = useRef<{ midi: number; since: number } | null>(null);
+  const [announce, setAnnounce] = useState('');
 
   useEffect(() => () => tuner.current?.stop(), []);
 
@@ -29,14 +30,26 @@ export function TuneView({ flats }: { flats: boolean }) {
           if (Math.abs(r.cents) < 5) {
             const h = holdRef.current;
             if (h && h.midi === r.midi) {
-              if (performance.now() - h.since > 600) setDone((d) => (d.has(r.midi) ? d : new Set(d).add(r.midi)));
+              if (performance.now() - h.since > 600) setDone((d) => {
+                if (d.has(r.midi)) return d;
+                setAnnounce(`${noteName(r.midi, flats)} is in tune`);
+                return new Set(d).add(r.midi);
+              });
             } else holdRef.current = { midi: r.midi, since: performance.now() };
           } else holdRef.current = null;
         }
       });
       setOn(true);
-    } catch {
-      setError('Microphone access was blocked. Allow it in your browser settings to use the tuner.');
+    } catch (e) {
+      tuner.current = null;
+      const name = (e as Error)?.name;
+      setError(
+        name === 'NotAllowedError' || name === 'SecurityError' ? 'Microphone access was blocked. Allow it for this site in your browser settings, then tap Start again.'
+          : name === 'NotFoundError' || name === 'OverconstrainedError' ? 'No microphone was found. Connect one, then tap Start again.'
+            : name === 'NotReadableError' ? 'The microphone is in use by another app. Close it, then tap Start again.'
+              : !navigator.mediaDevices ? 'This browser cannot use the microphone here. Open StageWrite over https in a current browser.'
+                : 'The tuner could not start. Tap Start to try again.',
+      );
     }
   };
   const stop = () => { tuner.current?.stop(); tuner.current = null; setOn(false); setReading(null); setLevel(0); };
@@ -50,17 +63,18 @@ export function TuneView({ flats }: { flats: boolean }) {
 
   return (
     <div className="view">
-      <header className="hero">
-        <div className="eyebrow">Tune · microphone stays on your device</div>
-        <h1>Get in <em>tune</em>.</h1>
+      <header className="view-head">
+        <h1>Tune</h1>
+        <span className="eyebrow">Microphone audio stays on your device</span>
       </header>
+      <p className="sr-only" aria-live="polite">{announce}</p>
 
       <section className="card">
         <select className="select" value={preset} onChange={(e) => { setPreset(e.target.value); setDone(new Set()); }} aria-label="Tuning">
           {Object.entries(TUNING_PRESETS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
         </select>
         <div className="tuner-stage">
-          <div className={`tuner-note ${inTune ? 'in' : ''}`} aria-live="polite">
+          <div className={`tuner-note ${inTune ? 'in' : ''}`}>
             {shown !== undefined && shown !== null ? <>{noteName(shown, flats).replace('#', '♯').replace('b', '♭')}<sub>{Math.floor(shown / 12) - 1}</sub></> : <span style={{ color: 'var(--faint)', fontSize: '0.6em' }}>♪</span>}
           </div>
           <div className="tuner-meter" aria-hidden>
@@ -77,7 +91,7 @@ export function TuneView({ flats }: { flats: boolean }) {
                 <button key={i} className={`string-pill ${target === n && reading ? 'target' : ''} ${done.has(n) ? 'done' : ''}`} onClick={() => {
                   const inst = preset === 'ukulele' ? 'ukulele' : 'guitar-clean';
                   engine.ensure();
-                  void engine.preload(inst).then(() => engine.playNote(preset === 'bass' ? 'bass' : inst, n, engine.ctx!.currentTime + 0.02, 2.2, 0.8, preset === 'bass' ? 'bass' : 'chords'));
+                  void engine.preload(preset === 'bass' ? 'bass' : inst).then(() => engine.playNote(preset === 'bass' ? 'bass' : inst, n, engine.ctx!.currentTime + 0.02, 2.2, 0.8, preset === 'bass' ? 'bass' : 'chords'));
                 }} aria-label={`Play reference ${noteName(n, flats)}`}>
                   {noteName(n, flats)}
                 </button>
@@ -88,7 +102,7 @@ export function TuneView({ flats }: { flats: boolean }) {
           <div style={{ marginTop: 20 }}>
             {on ? <button className="btn big" onClick={stop}><IconStop /> Stop tuner</button> : <button className="btn primary big" onClick={start}><IconMic /> Start tuner</button>}
           </div>
-          {error && <p style={{ color: 'var(--bad)', marginTop: 12, fontSize: 14 }}>{error}</p>}
+          {error && <p role="alert" style={{ color: 'var(--bad)', marginTop: 12, fontSize: 14 }}>{error}</p>}
           <p className="muted" style={{ fontSize: 12.5, marginTop: 14 }}>Tap a string to hear its reference pitch. Strings turn green once they hold in tune.</p>
         </div>
       </section>

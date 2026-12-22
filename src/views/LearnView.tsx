@@ -3,7 +3,8 @@ import {
   chordFunction, chordSymbol, chordTension, detectCadence, detectKey, FUNCTION_INFO, MODES, noteName, QUALITIES, romanNumeral,
   type Chord, type ChordFunction,
 } from '../music/theory';
-import type { Project } from '../state/project';
+import { addSection, updateSection, type Project, type ProjectApi } from '../state/project';
+import { generateProgression } from '../music/theory';
 import { ChordDiagram } from '../components/Diagrams';
 import type { DiagramKind } from '../components/ChordEditor';
 import { ChordName, Seg } from '../components/ui';
@@ -21,7 +22,15 @@ function explain(c: Chord, next: Chord | undefined, p: Project, flats: boolean):
   return `${name} shares notes with the home chord, so it feels like a softer version of home.`;
 }
 
-export function LearnView({ project: p, flats, diagram, onDiagram }: { project: Project; flats: boolean; diagram: DiagramKind; onDiagram: (k: DiagramKind) => void }) {
+interface Tip { text: string; action?: { label: string; run: () => void } }
+
+export function LearnView({ api, flats, diagram, onDiagram, toast, onGoWrite }: { api: ProjectApi; flats: boolean; diagram: DiagramKind; onDiagram: (k: DiagramKind) => void; toast: (msg: string, action?: { label: string; run: () => void }) => void; onGoWrite: () => void }) {
+  const { project: p, update } = api;
+  // Every tip action is a normal undoable edit; the toast offers Undo while it is still the latest change.
+  const act = (msg: string, fn: (q: Project) => Project) => {
+    const next = update(fn);
+    toast(msg, { label: 'Undo', run: () => { if (!api.undoIfLatest(next)) toast('Nothing undone — you have changed the song since.'); } });
+  };
   const chartRef = useRef<HTMLDivElement>(null);
   const [chartW, setChartW] = useState(640);
   useEffect(() => {
@@ -32,7 +41,7 @@ export function LearnView({ project: p, flats, diagram, onDiagram }: { project: 
     return () => ro.disconnect();
   }, []);
   const all = useMemo(() => p.sections.flatMap((s) => s.chords.map((c) => ({ c, s: s.name }))), [p.sections]);
-  const section = p.sections[p.activeSection];
+  const section = p.sections[p.activeSection] ?? p.sections[0];
   const detected = useMemo(() => detectKey(all.map((x) => x.c)), [all]);
   const cadence = detectCadence(section.chords, p.tonic);
   const fnCounts = all.reduce<Record<string, number>>((m, { c }) => { const f = chordFunction(c, p.tonic, p.mode); m[f] = (m[f] ?? 0) + 1; return m; }, {});
@@ -54,24 +63,37 @@ export function LearnView({ project: p, flats, diagram, onDiagram }: { project: 
     return `C${cx},${prev.y} ${cx},${pt.y} ${pt.x},${pt.y}`;
   }).join(' ');
 
-  const tips: string[] = [];
-  if (!colorful) tips.push('Everything is in key. Try swapping one chord for a borrowed one (like ♭VI or iv) for an emotional lift.');
-  if (cadence?.name === 'Open ending') tips.push('This section ends away from home — perfect for a verse that leads into a chorus.');
-  if (cadence?.name === 'Authentic cadence') tips.push('Strong V → I ending. For a surprise, try the vi chord instead of I (a deceptive cadence).');
-  if (!extended) tips.push('Switch complexity to "Rich" to add 7ths and 9ths for a jazzier, smoother color.');
-  if (p.sections.length < 2) tips.push('Add a Chorus section with a different progression — contrast makes songs feel like a journey.');
-  if (detected.tonic !== p.tonic && detected.confidence > 0.7) tips.push(`Your chords also sound a lot like ${noteName(detected.tonic, flats)} ${detected.mode}. That ambiguity can be a feature!`);
+  const minorish = MODES[p.mode].minorish;
+  const tips: Tip[] = [];
+  if (!colorful) tips.push({ text: 'Everything is in key. Swapping one chord for a borrowed one (like ♭VI or iv) gives an emotional lift. Tap a chord on Write and look under "Try instead".', action: { label: 'Go to Write', run: onGoWrite } });
+  if (cadence?.name === 'Open ending') tips.push({ text: 'This section ends away from home — perfect for a verse that leads into a chorus.' });
+  if (cadence?.name === 'Authentic cadence') tips.push({
+    text: `Strong V → ${minorish ? 'i' : 'I'} ending. For a surprise, end on ${minorish ? '♭VI' : 'vi'} instead (a deceptive cadence).`,
+    action: { label: 'Try the deceptive ending', run: () => act('Last chord changed to a deceptive ending', (q) => updateSection(q, q.activeSection, (s) => ({
+      ...s, chords: s.chords.map((c, i) => (i === s.chords.length - 1 ? { ...c, root: (q.tonic + (minorish ? 8 : 9)) % 12, quality: minorish ? '' : 'm', bass: undefined } : c)),
+    }))) },
+  });
+  if (!extended) tips.push({
+    text: 'Rich complexity adds 7ths and 9ths for a jazzier, smoother color.',
+    action: { label: 'Make this section rich', run: () => act(`${section.name} regenerated with rich chords`, (q) => {
+      const r = { ...q, complexity: 'rich' as const };
+      const chords = generateProgression({ tonic: r.tonic, mode: r.mode, genre: r.genre, complexity: 'rich', length: r.length, existing: r.sections[r.activeSection].chords });
+      return updateSection(r, r.activeSection, (s) => ({ ...s, chords }));
+    }) },
+  });
+  if (p.sections.length < 2) tips.push({ text: 'A chorus with a different progression adds contrast, which makes a song feel like a journey.', action: { label: 'Add a section', run: () => act('New section added', addSection) } });
+  if (detected.tonic !== p.tonic && detected.confidence > 0.7) tips.push({ text: `Your chords also sound a lot like ${noteName(detected.tonic, flats)} ${detected.mode}. That ambiguity can be a feature!` });
+  const sameKey = detected.tonic === p.tonic && MODES[detected.mode].minorish === minorish;
 
   return (
     <div className="view">
-      <header className="hero">
-        <div className="eyebrow">Learn · harmony breakdown</div>
-        <h1>Why it <em>works</em>.</h1>
-        <p>A plain-language look at the theory behind your progression — functions, tension and cadences.</p>
+      <header className="view-head">
+        <h1>Learn</h1>
+        <span className="eyebrow">Why your progression works</span>
       </header>
 
       <div className="stat-row">
-        <div className="stat"><div className="k">Key</div><div className="v">{noteName(p.tonic, flats)} {MODES[p.mode].label}</div><div className="s">Sounds like {noteName(detected.tonic, flats)} {detected.mode}</div></div>
+        <div className="stat"><div className="k">Key</div><div className="v">{noteName(p.tonic, flats)} {MODES[p.mode].label}</div><div className="s">{sameKey ? 'Detected from your chords' : `Also sounds like ${noteName(detected.tonic, flats)} ${detected.mode}`}</div></div>
         <div className="stat"><div className="k">Ending</div><div className="v" style={{ fontSize: 18 }}>{cadence?.name ?? '—'}</div><div className="s">{section.name}</div></div>
         <div className="stat"><div className="k">Chords</div><div className="v">{all.length}</div><div className="s">{unique.length} unique</div></div>
         <div className="stat"><div className="k">Color</div><div className="v">{colorful + extended}</div><div className="s">{colorful} outside key · {extended} extended</div></div>
@@ -80,7 +102,10 @@ export function LearnView({ project: p, flats, diagram, onDiagram }: { project: 
       <section className="card tension" style={{ marginTop: 14 }}>
         <div className="card-head"><div><h2>Tension curve</h2><div className="sub">How much each chord pulls against home, across the whole song</div></div></div>
         <div ref={chartRef}>
-        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Tension over time">
+        <ol className="sr-only">
+          {pts.map((pt, i) => <li key={i}>{chordSymbol(pt.c, flats)}: {FUNCTION_INFO[pt.fn].label}, tension {Math.round(chordTension(pt.c, p.tonic, p.mode) * 10)} of 10</li>)}
+        </ol>
+        <svg viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
           <defs>
             <linearGradient id="tg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="var(--accent)" stopOpacity="0.35" /><stop offset="1" stopColor="var(--accent)" stopOpacity="0" /></linearGradient>
           </defs>
@@ -122,7 +147,9 @@ export function LearnView({ project: p, flats, diagram, onDiagram }: { project: 
         <section className="card">
           <div className="card-head"><div><h2>Ideas to try</h2></div></div>
           <ul style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 10, color: 'var(--muted)', fontSize: 14 }}>
-            {tips.slice(0, 4).map((t) => <li key={t}>{t}</li>)}
+            {tips.slice(0, 4).map((t) => (
+              <li key={t.text}>{t.text}{t.action && <><br /><button className="btn sm tip-action" onClick={t.action.run}>{t.action.label}</button></>}</li>
+            ))}
           </ul>
         </section>
       </div>

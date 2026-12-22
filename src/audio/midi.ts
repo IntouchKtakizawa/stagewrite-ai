@@ -1,6 +1,6 @@
 // Minimal Standard MIDI File (format 1) writer.
 import { pianoVoicing, bassNote } from '../music/voicings';
-import type { PlayEvent, DrumPattern } from './engine';
+import type { PlayEvent, DrumPattern } from './presets';
 
 const PPQ = 480;
 const DRUM_NOTES: Record<string, number> = { kick: 36, snare: 38, hat: 42, open: 46, ride: 51, tom: 45 };
@@ -50,9 +50,9 @@ export function buildMidi(events: PlayEvent[], bpm: number, drums: DrumPattern |
     for (let bar = 0; bar * 4 * PPQ < total; bar++) {
       for (let s = 0; s < 16; s++) {
         for (const [voice, note] of Object.entries(DRUM_NOTES)) {
-          if (drums[voice]?.[s]) {
-            const tick = bar * 4 * PPQ + s * (PPQ / 4);
-            drumEv.push({ tick, data: [0x99, note, s % 4 === 0 ? 110 : 90] }, { tick: tick + 60, data: [0x89, note, 0] });
+          const tick = bar * 4 * PPQ + s * (PPQ / 4);
+          if (tick < total && drums[voice as keyof DrumPattern]?.[s]) {
+            drumEv.push({ tick, data: [0x99, note, s % 4 === 0 ? 110 : 90] }, { tick: Math.min(tick + 60, total), data: [0x89, note, 0] });
           }
         }
       }

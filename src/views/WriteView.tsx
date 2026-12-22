@@ -1,12 +1,14 @@
-import { useState } from 'react';
+import { useId, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent } from 'react';
 import {
-  chordFunction, chordSymbol, FUNCTION_INFO, generateProgression, GENRES, MODES, MOODS, noteName, romanNumeral, transposeChord, uid,
-  parseChordSymbol, type Chord, type GenreId, type ModeId, type MoodId,
+  chordFunction, chordSymbol, FUNCTION_INFO, generateProgression, GENRES, MODES, MOODS, noteName, parseChordList, romanNumeral, transposeChord, uid,
+  type Chord, type GenreId, type ModeId, type MoodId,
 } from '../music/theory';
-import { playbackForGenre, updateSection, type Project, type ProjectApi } from '../state/project';
+import {
+  addSection, isGenreSound, isTouched, moveChord, playbackForGenre, restoreSection, updateSection, type Project, type ProjectApi,
+} from '../state/project';
 import type { Position } from '../audio/engine';
-import { ChordName, Seg } from '../components/ui';
-import { IconDice, IconLock, IconMinus, IconPlus, IconSpark, IconTrash, IconUnlock } from '../components/Icons';
+import { ChordName, prettySymbol, Seg } from '../components/ui';
+import { IconDice, IconGrip, IconLock, IconMinus, IconPlus, IconSpark, IconTrash, IconUnlock } from '../components/Icons';
 
 interface Props {
   api: ProjectApi;
@@ -16,28 +18,47 @@ interface Props {
   toast: (msg: string, action?: { label: string; run: () => void }) => void;
 }
 
+const vibeSignature = (p: Project) => `${p.genre}|${p.mode}|${p.complexity}|${p.length}`;
+
 export function WriteView({ api, flats, pos, onEdit, toast }: Props) {
   const { project: p, update } = api;
   const section = p.sections[p.activeSection] ?? p.sections[0];
+  const ids = useId();
   const [showMore, setShowMore] = useState(false);
   const [typed, setTyped] = useState('');
+  const [typedError, setTypedError] = useState('');
+  const [generatedFor, setGeneratedFor] = useState(() => vibeSignature(p));
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [dragOver, setDragOver] = useState<number | null>(null);
+  const drag = useRef<number | null>(null);
 
-  const generate = (opts: Partial<Project> = {}) => {
+  const vibeChanged = vibeSignature(p) !== generatedFor;
+
+  const generate = () => {
     update((prev) => {
-      const next = { ...prev, ...opts };
-      const chords = generateProgression({ tonic: next.tonic, mode: next.mode, genre: next.genre, complexity: next.complexity, length: next.length, existing: next.sections[next.activeSection].chords });
-      return updateSection(next, next.activeSection, (s) => ({ ...s, chords }));
+      const chords = generateProgression({ tonic: prev.tonic, mode: prev.mode, genre: prev.genre, complexity: prev.complexity, length: prev.length, existing: prev.sections[prev.activeSection].chords });
+      return updateSection(prev, prev.activeSection, (s) => ({ ...s, chords }));
     });
+    setGeneratedFor(vibeSignature(p));
   };
 
+  // Vibe controls only change settings; the progression changes when the user presses Generate.
   const setGenre = (g: GenreId) => {
-    generate({ genre: g, bpm: GENRES[g].bpm, playback: playbackForGenre(g, p.playback) });
+    if (g === p.genre) return;
+    const keepSound = !isGenreSound(p.playback, p.genre);
+    update((prev) => ({
+      ...prev,
+      genre: g,
+      bpm: prev.bpm === GENRES[prev.genre].bpm ? GENRES[g].bpm : prev.bpm,
+      playback: keepSound ? prev.playback : playbackForGenre(g, prev.playback),
+    }));
+    if (keepSound) toast(`Genre set to ${GENRES[g].label}. Your own band settings were kept.`);
   };
-  const setMood = (m: MoodId) => {
-    generate({ mood: m, mode: MOODS[m].mode });
-  };
+  const setMood = (m: MoodId) => update((prev) => ({ ...prev, mood: m, mode: MOODS[m].mode }));
+  const setMode = (mode: ModeId) => update((prev) => ({
+    ...prev, mode,
+    mood: MOODS[prev.mood].mode === mode ? prev.mood : (Object.keys(MOODS) as MoodId[]).find((m) => MOODS[m].mode === mode) ?? prev.mood,
+  }));
 
   const transpose = (semis: number) => update((prev) => ({
     ...prev,
@@ -47,191 +68,236 @@ export function WriteView({ api, flats, pos, onEdit, toast }: Props) {
 
   const toggleLock = (i: number) => update((prev) => updateSection(prev, prev.activeSection, (s) => ({ ...s, chords: s.chords.map((c, j) => (j === i ? { ...c, locked: !c.locked } : c)) })));
 
-  const addChord = () => {
-    const parsed = typed ? parseChordSymbol(typed) : null;
-    if (typed && !parsed) { toast(`Couldn't read "${typed}" — try C, Am7, F#m7b5 or G/B`); return; }
+  const addChords = (e?: FormEvent) => {
+    e?.preventDefault();
     const last = section.chords[section.chords.length - 1];
-    const chord: Chord = parsed ? { id: uid(), ...parsed, beats: 4 } : { id: uid(), root: p.tonic, quality: MODES[p.mode].minorish ? 'm' : '', beats: last?.beats ?? 4 };
-    update((prev) => updateSection(prev, prev.activeSection, (s) => ({ ...s, chords: [...s.chords, chord] })));
+    let added: Chord[];
+    if (typed.trim()) {
+      const { chords, bad } = parseChordList(typed);
+      if (bad.length) { setTypedError(`Couldn't read ${bad.map((b) => `"${b}"`).join(', ')}. Try C, Am7, F#m7b5, C6/9 or G/B.`); return; }
+      added = chords.map((c) => ({ id: uid(), ...c, beats: last?.beats ?? 4 }));
+    } else {
+      added = [{ id: uid(), root: p.tonic, quality: MODES[p.mode].minorish ? 'm' : '', beats: last?.beats ?? 4 }];
+    }
+    update((prev) => updateSection(prev, prev.activeSection, (s) => ({ ...s, chords: [...s.chords, ...added] })));
     setTyped('');
+    setTypedError('');
   };
 
-  const move = (from: number, to: number) => {
-    if (from === to) return;
-    update((prev) => updateSection(prev, prev.activeSection, (s) => {
-      const chords = [...s.chords];
-      const [c] = chords.splice(from, 1);
-      chords.splice(to, 0, c);
-      return { ...s, chords };
-    }));
-  };
+  const move = (from: number, to: number) => update((prev) => moveChord(prev, from, to));
 
-  const addSection = () => {
-    const names = ['Verse', 'Pre-chorus', 'Chorus', 'Bridge', 'Outro', 'Intro'];
-    const used = new Set(p.sections.map((s) => s.name));
-    const name = names.find((n) => !used.has(n)) ?? `Part ${p.sections.length + 1}`;
-    const chords = generateProgression({ tonic: p.tonic, mode: p.mode, genre: p.genre, complexity: p.complexity, length: p.length });
-    update((prev) => ({ ...prev, sections: [...prev.sections, { id: uid(), name, chords, repeat: 1 }], activeSection: prev.sections.length }));
+  // Reordering: drag the grip with mouse, pen or finger, or use arrow keys on it.
+  const indexAt = (x: number, y: number) => {
+    const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-chord-index]');
+    return el ? Number(el.dataset.chordIndex) : null;
+  };
+  const onGripDown = (e: PointerEvent<HTMLButtonElement>, i: number) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = i;
+    setDragFrom(i);
+    setDragOver(i);
+  };
+  const onGripMove = (e: PointerEvent<HTMLButtonElement>) => {
+    if (drag.current === null) return;
+    const over = indexAt(e.clientX, e.clientY);
+    if (over !== null) setDragOver(over);
+  };
+  const endDrag = (commitMove: boolean) => {
+    if (commitMove && drag.current !== null && dragOver !== null) move(drag.current, dragOver);
+    drag.current = null;
+    setDragFrom(null);
+    setDragOver(null);
+  };
+  const onGripKey = (e: KeyboardEvent<HTMLButtonElement>, i: number, id: string) => {
+    const to = e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? i - 1 : e.key === 'ArrowRight' || e.key === 'ArrowDown' ? i + 1 : null;
+    if (to === null || to < 0 || to >= section.chords.length) return;
+    e.preventDefault();
+    move(i, to);
+    requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(`[data-grip="${id}"]`)?.focus());
   };
 
   const removeSection = () => {
     if (p.sections.length <= 1) return;
-    const removed = p.sections[p.activeSection];
-    update((prev) => ({ ...prev, sections: prev.sections.filter((_, i) => i !== prev.activeSection), activeSection: Math.max(0, prev.activeSection - 1) }));
-    toast(`Removed ${removed.name}`, { label: 'Undo', run: api.undo });
+    const index = p.activeSection;
+    const removed = p.sections[index];
+    update((prev) => ({ ...prev, sections: prev.sections.filter((_, i) => i !== index), activeSection: Math.max(0, index - 1) }));
+    toast(`Removed ${removed.name}`, { label: 'Undo', run: () => update((prev) => restoreSection(prev, index, removed)) });
+  };
+
+  const surprise = () => {
+    const gs = Object.keys(GENRES) as GenreId[];
+    const ms = Object.keys(MOODS) as MoodId[];
+    const g = gs[Math.floor(Math.random() * gs.length)];
+    const m = ms[Math.floor(Math.random() * ms.length)];
+    const tonic = Math.floor(Math.random() * 12);
+    const keepSound = !isGenreSound(p.playback, p.genre);
+    const next = update((prev) => {
+      const base = { ...prev, genre: g, mood: m, mode: MOODS[m].mode, tonic, bpm: GENRES[g].bpm, playback: keepSound ? prev.playback : playbackForGenre(g, prev.playback) };
+      const chords = generateProgression({ tonic, mode: base.mode, genre: g, complexity: base.complexity, length: base.length, existing: prev.sections[prev.activeSection].chords });
+      return updateSection(base, base.activeSection, (s) => ({ ...s, chords }));
+    });
+    setGeneratedFor(vibeSignature(next));
+    toast(`Surprise: ${MOODS[m].label} ${GENRES[g].label} in ${noteName(tonic, flats)}`, {
+      label: 'Undo', run: () => { if (!api.undoIfLatest(next)) toast('Nothing undone — you have changed the song since.'); },
+    });
   };
 
   const lockedCount = section.chords.filter((c) => c.locked).length;
   const playingHere = pos && !pos.countIn && pos.sectionIndex === p.activeSection;
+  const moodMatches = (m: MoodId) => p.mood === m && MOODS[m].mode === p.mode;
 
   return (
     <div className="view">
-      <header className="hero">
-        <div className="eyebrow">Write · {noteName(p.tonic, flats)} {MODES[p.mode].label} · {GENRES[p.genre].label}</div>
-        <h1>Find the chords <em>your</em> song wants.</h1>
-        <p>Pick a vibe, generate, then tap any chord to hear it, swap it or lock it. Everything runs on music-theory rules, right on your device.</p>
+      <header className="view-head">
+        <h1>Write</h1>
+        <span className="eyebrow">{noteName(p.tonic, flats)} {MODES[p.mode].label} · {GENRES[p.genre].label} · {p.bpm} BPM</span>
       </header>
+      {!isTouched(p) && (
+        <p className="intro">Pick a vibe and press Generate, then tap any chord to hear it, swap it or lock it. Everything runs on music-theory rules on your device.</p>
+      )}
 
-
-      <section className="card">
+      <section className="card" aria-label="Chords">
         <div className="sections" role="group" aria-label="Song sections">
           {p.sections.map((s, i) => (
             <button key={s.id} className={`section-tab ${pos && pos.sectionIndex === i ? 'playing' : ''}`} aria-pressed={i === p.activeSection} onClick={() => update((prev) => ({ ...prev, activeSection: i }), false)}>
               {s.name}{s.repeat > 1 && <span className="rep">×{s.repeat}</span>}
             </button>
           ))}
-          <button className="section-tab add" onClick={addSection}><IconPlus size={16} /> Section</button>
+          <button className="section-tab add" onClick={() => update(addSection)}><IconPlus size={16} /> Section</button>
         </div>
 
         <div className="chord-grid">
           {section.chords.map((c, i) => {
             const fn = chordFunction(c, p.tonic, p.mode);
-            const now = playingHere && pos!.chordIndex === i;
+            const now = playingHere && pos.chordIndex === i;
+            const sym = chordSymbol(c, flats);
             return (
               <div
                 key={c.id}
-                role="button"
-                tabIndex={0}
-                className={`chord-card ${now ? 'now' : ''} ${dragFrom === i ? 'dragging' : ''} ${dragOver === i && dragFrom !== i ? 'drop-target' : ''}`}
-                style={{ ['--fn' as string]: `var(--fn-${fn})` }}
-                onClick={() => onEdit(i)}
-                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onEdit(i); } }}
-                draggable
-                onDragStart={() => setDragFrom(i)}
-                onDragOver={(e) => { e.preventDefault(); setDragOver(i); }}
-                onDragEnd={() => { setDragFrom(null); setDragOver(null); }}
-                onDrop={(e) => { e.preventDefault(); if (dragFrom !== null) move(dragFrom, i); setDragFrom(null); setDragOver(null); }}
-                aria-label={`${chordSymbol(c, flats)}, ${romanNumeral(c, p.tonic, p.mode)}, ${c.beats} beats${c.locked ? ', locked' : ''}. Edit`}
+                data-chord-index={i}
+                className={`chord-slot ${dragFrom === i ? 'dragging' : ''} ${dragOver === i && dragFrom !== null && dragFrom !== i ? 'drop-target' : ''}`}
+                style={{ ['--fn' as string]: `var(--fn-${fn})`, ['--n' as string]: i }}
               >
-                <div className="chord-top">
-                  <div>
-                    <div className="chord-name"><ChordName symbol={chordSymbol(c, flats)} /></div>
-                    <div className="chord-roman">{romanNumeral(c, p.tonic, p.mode)}</div>
-                  </div>
-                  <button className={`lock-btn ${c.locked ? 'on' : ''}`} aria-label={c.locked ? 'Unlock chord' : 'Lock chord'} aria-pressed={!!c.locked} onClick={(e) => { e.stopPropagation(); toggleLock(i); }}>
-                    {c.locked ? <IconLock size={17} /> : <IconUnlock size={17} />}
-                  </button>
-                </div>
-                <div className="chord-foot">
-                  <span className="fn-pill">{FUNCTION_INFO[fn].label}</span>
-                  <span className="beat-dots" aria-hidden>
-                    {Array.from({ length: Math.min(8, c.beats) }, (_, b) => <i key={b} className={now && pos!.beat === b % 4 ? 'on' : ''} />)}
+                <button className={`chord-card ${now ? 'now' : ''}`} onClick={() => onEdit(i)}
+                  aria-label={`Chord ${i + 1}: ${sym}, ${romanNumeral(c, p.tonic, p.mode)}, ${FUNCTION_INFO[fn].label}, ${c.beats} beats${c.locked ? ', locked' : ''}. Edit`}>
+                  <span className="bar-no" aria-hidden>{String(i + 1).padStart(2, '0')}</span>
+                  <span className="chord-name"><ChordName symbol={sym} /></span>
+                  <span className="chord-roman">{romanNumeral(c, p.tonic, p.mode)}</span>
+                  <span className="chord-foot">
+                    <span className="fn-pill">{FUNCTION_INFO[fn].label}</span>
+                    <span className="beat-dots" aria-hidden>
+                      {Array.from({ length: Math.min(8, c.beats) }, (_, b) => <i key={b} className={now && pos.beat === b % 4 ? 'on' : ''} />)}
+                    </span>
                   </span>
-                </div>
+                </button>
+                <button className={`lock-btn ${c.locked ? 'on' : ''}`} aria-label={`${c.locked ? 'Unlock' : 'Lock'} ${sym}`} aria-pressed={!!c.locked} onClick={() => toggleLock(i)}>
+                  {c.locked ? <IconLock size={17} /> : <IconUnlock size={17} />}
+                </button>
+                {section.chords.length > 1 && (
+                  <button className="grip-btn" data-grip={c.id} aria-label={`Move ${sym}. Drag, or use arrow keys`}
+                    onPointerDown={(e) => onGripDown(e, i)} onPointerMove={onGripMove} onPointerUp={() => endDrag(true)} onPointerCancel={() => endDrag(false)}
+                    onKeyDown={(e) => onGripKey(e, i, c.id)}>
+                    <IconGrip size={16} />
+                  </button>
+                )}
               </div>
             );
           })}
-          <button className="chord-add" onClick={addChord}><IconPlus /> <span>{typed ? `Add ${typed}` : 'Add chord'}</span></button>
+          <form className="chord-add" onSubmit={addChords}>
+            <label htmlFor={`${ids}-typed`} className="sr-only">Chords to add</label>
+            <input id={`${ids}-typed`} className="input" placeholder="Type chords: Am F C G" value={typed} autoComplete="off" autoCapitalize="off" spellCheck={false}
+              aria-invalid={!!typedError} aria-describedby={typedError ? `${ids}-err` : undefined}
+              onChange={(e) => { setTyped(e.target.value); setTypedError(''); }} />
+            <button type="submit" className="btn sm"><IconPlus size={16} /> {typed.trim() ? 'Add' : 'Add chord'}</button>
+            {typedError && <p id={`${ids}-err`} className="field-error" role="alert">{typedError}</p>}
+          </form>
         </div>
 
         <div className="generate-bar">
-          <button className="btn primary big" onClick={() => generate()}><IconSpark /> Generate{lockedCount ? ` (keeps ${lockedCount} locked)` : ''}</button>
-          <button className="btn big" aria-label="Surprise me" title="Surprise me" onClick={() => {
-            const gs = Object.keys(GENRES) as GenreId[];
-            const ms = Object.keys(MOODS) as MoodId[];
-            const g = gs[Math.floor(Math.random() * gs.length)];
-            const m = ms[Math.floor(Math.random() * ms.length)];
-            const tonic = Math.floor(Math.random() * 12);
-            generate({ genre: g, mood: m, mode: MOODS[m].mode, bpm: GENRES[g].bpm, tonic, playback: playbackForGenre(g, p.playback) });
-            toast(`Surprise: ${MOODS[m].label} ${GENRES[g].label}`);
-          }}><IconDice /></button>
+          <button className="btn primary big" onClick={generate}>
+            <IconSpark /> {vibeChanged ? `Generate ${GENRES[p.genre].label}` : 'Generate'}{lockedCount ? ` (keeps ${lockedCount} locked)` : ''}
+          </button>
+          <button className="btn big" aria-label="Surprise me" title="Surprise me" onClick={surprise}><IconDice /></button>
         </div>
+        {vibeChanged && <p className="hint" role="status">New vibe selected. Press Generate to hear it; your current chords stay until you do.</p>}
+
         <div className="toolbar">
-          <div className="group">
-            <span className="lbl">Transpose</span>
-            <button className="icon-btn" aria-label="Transpose down" onClick={() => transpose(-1)}><IconMinus size={18} /></button>
-            <button className="icon-btn" aria-label="Transpose up" onClick={() => transpose(1)}><IconPlus size={18} /></button>
+          <div className="group" role="group" aria-label="Key">
+            <span className="lbl">Key</span>
+            <button className="icon-btn" aria-label="Key down a semitone" onClick={() => transpose(-1)}><IconMinus size={18} /></button>
+            <span className="mono key-now">{prettySymbol(noteName(p.tonic, flats))}</span>
+            <button className="icon-btn" aria-label="Key up a semitone" onClick={() => transpose(1)}><IconPlus size={18} /></button>
           </div>
-          <div className="group">
+          <div className="group" role="group" aria-label="Section repeats">
             <span className="lbl">Repeat</span>
             <button className="icon-btn" aria-label="Fewer repeats" onClick={() => update((prev) => updateSection(prev, prev.activeSection, (s) => ({ ...s, repeat: Math.max(1, s.repeat - 1) })))}><IconMinus size={18} /></button>
             <span className="mono" style={{ minWidth: 22, textAlign: 'center' }}>×{section.repeat}</span>
             <button className="icon-btn" aria-label="More repeats" onClick={() => update((prev) => updateSection(prev, prev.activeSection, (s) => ({ ...s, repeat: Math.min(8, s.repeat + 1) })))}><IconPlus size={18} /></button>
           </div>
-          <input className="input" style={{ width: 150, height: 44 }} placeholder="Type a chord…" value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') addChord(); }} aria-label="Type a chord to add" />
           <span className="spacer" />
           <input className="input" style={{ width: 130, height: 44 }} value={section.name} onChange={(e) => update((prev) => updateSection(prev, prev.activeSection, (s) => ({ ...s, name: e.target.value.slice(0, 24) })), false)} aria-label="Section name" />
-          {p.sections.length > 1 && <button className="icon-btn" aria-label="Delete section" onClick={removeSection}><IconTrash size={18} /></button>}
+          {p.sections.length > 1 && <button className="icon-btn" aria-label={`Delete section ${section.name}`} onClick={removeSection}><IconTrash size={18} /></button>}
         </div>
       </section>
 
-      <section className="card">
+      <section className="card" aria-labelledby={`${ids}-vibe`}>
         <div className="card-head">
-          <div><h2>Vibe</h2><div className="sub">Genre sets the feel, mood picks the scale.</div></div>
+          <div><h2 id={`${ids}-vibe`}>Vibe</h2><div className="sub">Genre sets the feel and band, mood picks the scale. Press Generate to apply.</div></div>
         </div>
-        <span className="label">Genre</span>
-        <div className="chips" role="group" aria-label="Genre">
+        <span className="label" id={`${ids}-genre`}>Genre</span>
+        <div className="chips" role="group" aria-labelledby={`${ids}-genre`}>
           {(Object.keys(GENRES) as GenreId[]).map((g) => (
-            <button key={g} className="chip" aria-pressed={p.genre === g} onClick={() => setGenre(g)}><span className="em">{GENRES[g].emoji}</span>{GENRES[g].label}</button>
+            <button key={g} className="chip" aria-pressed={p.genre === g} onClick={() => setGenre(g)}><span className="em" aria-hidden>{GENRES[g].emoji}</span>{GENRES[g].label}</button>
           ))}
         </div>
-        <span className="label" style={{ marginTop: 14 }}>Mood</span>
-        <div className="chips" role="group" aria-label="Mood">
+        <span className="label" id={`${ids}-mood`} style={{ marginTop: 14 }}>Mood and scale</span>
+        <div className="chips" role="group" aria-labelledby={`${ids}-mood`}>
           {(Object.keys(MOODS) as MoodId[]).map((m) => (
-            <button key={m} className="chip" aria-pressed={p.mood === m} onClick={() => setMood(m)}>{MOODS[m].label}</button>
+            <button key={m} className="chip" aria-pressed={moodMatches(m)} onClick={() => setMood(m)}>
+              {MOODS[m].label}<span className="chip-sub">{MODES[MOODS[m].mode].label.replace(' minor', '')}</span>
+            </button>
           ))}
         </div>
 
         <div className="grid-2" style={{ marginTop: 14 }}>
           <div>
             <span className="label">Complexity</span>
-            <Seg value={p.complexity} onChange={(c) => generate({ complexity: c })} label="Complexity"
+            <Seg value={p.complexity} onChange={(c) => update((prev) => ({ ...prev, complexity: c }))} label="Complexity"
               options={[{ value: 'simple', label: 'Simple' }, { value: 'standard', label: 'Standard' }, { value: 'rich', label: 'Rich' }]} />
           </div>
           <div>
             <span className="label">Length</span>
-            <Seg value={p.length} onChange={(l) => generate({ length: l })} label="Length"
+            <Seg value={p.length} onChange={(l) => update((prev) => ({ ...prev, length: l }))} label="Length"
               options={[{ value: 4, label: '4 chords' }, { value: 8, label: '8 chords' }]} />
           </div>
         </div>
 
+        <button className="btn ghost sm disclosure" style={{ marginTop: 10, marginLeft: -8 }} aria-expanded={showMore} aria-controls={`${ids}-more`} onClick={() => setShowMore((s) => !s)}>
+          {showMore ? 'Hide key & custom scale' : `Key & custom scale · ${noteName(p.tonic, flats)} ${MODES[p.mode].label}`}
+        </button>
         {showMore && (
-          <div className="stack" style={{ marginTop: 14 }}>
+          <div className="stack" id={`${ids}-more`} style={{ marginTop: 10 }}>
             <div>
-              <span className="label">Key</span>
-              <div className="keys12">
+              <span className="label" id={`${ids}-key`}>Key (moves every chord)</span>
+              <div className="keys12" role="group" aria-labelledby={`${ids}-key`}>
                 {Array.from({ length: 12 }, (_, pc) => (
                   <button key={pc} aria-pressed={p.tonic === pc} onClick={() => transpose((pc - p.tonic + 12) % 12)}>{noteName(pc, flats)}</button>
                 ))}
               </div>
             </div>
-            <div>
-              <span className="label">Scale / mode</span>
-              <select className="select" value={p.mode} onChange={(e) => generate({ mode: e.target.value as ModeId })}>
+            <label className="field" htmlFor={`${ids}-mode`}>
+              <span className="label">Custom scale</span>
+              <select id={`${ids}-mode`} className="select" value={p.mode} onChange={(e) => setMode(e.target.value as ModeId)}>
                 {(Object.keys(MODES) as ModeId[]).map((m) => <option key={m} value={m}>{MODES[m].label}</option>)}
               </select>
-            </div>
+            </label>
           </div>
         )}
-        <button className="btn ghost sm" style={{ marginTop: 10, marginLeft: -8 }} onClick={() => setShowMore((s) => !s)}>
-          {showMore ? 'Hide key & scale' : `Key & scale · ${noteName(p.tonic, flats)} ${MODES[p.mode].label}`}
-        </button>
-
       </section>
 
       <section className="card">
-        <div className="card-head"><div><h2>Lyrics & notes</h2><div className="sub">Jot down lines, ideas or a hook. Saved with the song.</div></div></div>
-        <textarea className="input" rows={4} placeholder="Verse 1 — …" value={p.notes} onChange={(e) => update((prev) => ({ ...prev, notes: e.target.value }), false)} />
+        <div className="card-head"><div><h2><label htmlFor={`${ids}-notes`}>Lyrics & notes</label></h2><div className="sub">Jot down lines, ideas or a hook. Saved with the song.</div></div></div>
+        <textarea id={`${ids}-notes`} className="input" rows={4} placeholder="Verse 1 — …" value={p.notes} onChange={(e) => update((prev) => ({ ...prev, notes: e.target.value }), false)} />
       </section>
     </div>
   );
