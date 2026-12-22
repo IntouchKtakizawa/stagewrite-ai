@@ -1,6 +1,6 @@
 // Every action in the app is a command. Menus, toolbar tooltips, keyboard shortcuts, the command
 // palette and the shortcut list are all generated from this registry, so they cannot disagree.
-import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
 export type MenuId = 'File' | 'Edit' | 'Song' | 'Notes' | 'Playback' | 'View' | 'Help';
 export const MENUS: MenuId[] = ['File', 'Edit', 'Song', 'Notes', 'Playback', 'View', 'Help'];
@@ -52,12 +52,11 @@ export function useCommands(commands: Command[]) {
   const stable = useMemo(() => (JSON.parse(shape) as Omit<Command, 'run'>[]).map((c) => ({
     ...c, run: () => latest.current.find((x) => x.id === c.id)?.run(),
   })), [shape]);
-  useEffect(() => {
-    const key = Symbol('commands');
-    groups.set(key, stable);
-    rebuild();
-    return () => { groups.delete(key); rebuild(); };
-  }, [stable]);
+  // One key for the life of the component, so an update keeps its place: if the global commands moved
+  // to the end whenever Undo became available, they would start to win over an open editor's keys.
+  const [key] = useState(() => Symbol('commands'));
+  useEffect(() => { groups.set(key, stable); rebuild(); }, [key, stable]);
+  useEffect(() => () => { groups.delete(key); rebuild(); }, [key]);
 }
 
 // ---------- keyboard ----------
