@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { storedSong } from './song';
 
 interface Note { id: string; pitch: number; start: number; dur: number; vel: number }
 interface Song { tracks: { id: string; name: string }[]; sections: { id: string; notes: Record<string, Note[]> }[]; activeSection: number; playback: { loop: boolean } }
@@ -7,7 +8,7 @@ const BAR = 1920;
 const note = (id: string, start: number, pitch: number, dur = 240, vel = 90): Note => ({ id, start, pitch, dur, vel });
 const PHRASE = [note('a', 0, 60), note('b', 480, 64), note('c', 960, 67), note('d', 1440, 72)];
 
-/** Open a song by writing it where the app keeps its crash journal. Runs once, so a reload keeps later edits. */
+/** Open a song by writing it where the app keeps its crash journal, as an ordinary reload leaves it. Runs once, so a reload keeps later edits. */
 async function seed(page: Page, notes: Note[], extra: Record<string, unknown> = {}, section: Record<string, unknown> = {}) {
   const now = Date.now();
   const song = {
@@ -20,7 +21,7 @@ async function seed(page: Page, notes: Note[], extra: Record<string, unknown> = 
   await page.addInitScript((s) => {
     if (sessionStorage.getItem('seeded')) return;
     sessionStorage.setItem('seeded', '1');
-    localStorage.setItem('stagewrite3:journal', JSON.stringify({ project: s }));
+    localStorage.setItem('stagewrite3:journal', JSON.stringify({ project: s, closing: true }));
     localStorage.setItem('stagewrite3:current', s.id);
     localStorage.setItem('sw3:workspace', JSON.stringify({ mode: 'studio', editor: 'piano', pane: 'editor' }));
   }, song);
@@ -31,7 +32,7 @@ async function open(...args: Parameters<typeof seed>) {
   await expect(args[0].getByRole('application')).toBeVisible();
 }
 
-const song = (page: Page) => page.evaluate(() => (JSON.parse(localStorage.getItem('stagewrite3:journal')!) as { project: Song }).project);
+const song = (page: Page) => storedSong<Song>(page);
 const lead = async (page: Page) => (await song(page)).sections[0].notes.lead ?? [];
 const starts = async (page: Page) => (await lead(page)).map((n) => [n.start, n.pitch]);
 

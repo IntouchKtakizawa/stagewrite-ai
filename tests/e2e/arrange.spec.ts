@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { seedJournal } from './song';
 
 interface Seed { sections?: number; tracks?: string[]; repeat?: number; ts?: { num: number; den: number } }
 
@@ -17,10 +18,10 @@ async function open(page: Page, { sections = 3, tracks = ['Lead', 'Pad'], repeat
   await page.addInitScript(([p, u]) => {
     if (sessionStorage.getItem('seeded')) return;
     sessionStorage.setItem('seeded', '1');
-    localStorage.setItem('stagewrite3:journal', JSON.stringify({ project: p }));
+    localStorage.setItem('stagewrite3:journal', p);
     localStorage.setItem('stagewrite3:current', 'e2e');
     localStorage.setItem('sw3:workspace', JSON.stringify({ mode: 'studio', split: 0.55, editor: 'mixer', ...(u as object) }));
-  }, [project, ui] as const);
+  }, [seedJournal(project), ui] as const);
   await page.goto('/');
   await expect(page.locator('.transport')).toBeVisible();
 }

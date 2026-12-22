@@ -14,7 +14,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   const pick = (i: number) => { const c = hits[i]; if (c) { onClose(); setTimeout(c.run, 0); } };
   return (
     <div className="palette">
-      <input autoFocus className="palette-input" placeholder="Type a command" aria-label="Command" role="combobox" aria-expanded aria-controls="palette-list" aria-activedescendant={hits[cur] ? `cmd-${hits[cur].id}` : undefined}
+      <input data-autofocus className="palette-input" placeholder="Type a command" aria-label="Command" role="combobox" aria-expanded aria-controls="palette-list" aria-activedescendant={hits[cur] ? `cmd-${hits[cur].id}` : undefined}
         value={q} onChange={(e) => { setQ(e.target.value); setAt(0); }}
         onKeyDown={(e) => {
           const go = (i: number) => { e.preventDefault(); setAt(i); document.getElementById(`cmd-${hits[i]?.id}`)?.scrollIntoView({ block: 'nearest' }); };

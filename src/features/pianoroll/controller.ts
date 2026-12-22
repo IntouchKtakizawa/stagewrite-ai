@@ -1,5 +1,6 @@
 // Everything that happens at pointer speed: scrolling, zooming, dragging and painting. It lives
 // outside React and talks to it through callbacks, which are only called when a gesture is finished.
+import { prefersCalm as calm } from '../../app/motion';
 import { isMac } from '../../app/commands';
 import { MIN_NOTE_TICKS, PITCH_MAX, placeNotes, rampVelocity, snapDown, snapNear, type NoteEvent } from '../../music/notes';
 import { uid, type ModeId } from '../../music/theory';
@@ -84,7 +85,7 @@ const DOUBLE_MS = 380;
 const memory: { ppt: number; row: number } = { ppt: 0, row: 0 };
 
 const coarse = () => matchMedia('(pointer: coarse)').matches;
-const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 
 export class Roll {
   private m: Model;

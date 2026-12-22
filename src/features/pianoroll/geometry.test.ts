@@ -8,6 +8,12 @@ const note = (id: string, start: number, pitch: number, dur = 480): NoteEvent =>
 const v: View = { x: 0, y: (127 - 72) * 16, ppt: 0.1, row: 16, w: 400, h: 300 };
 
 describe('piano roll geometry', () => {
+  it('counts the top edge of a row as that row, at any zoom and scroll', () => {
+    for (const row of [6.1, 7.3, 11.7, 16, 23.9]) for (const y of [0, 0.1, 33.3, 517.7]) for (let pitch = 1; pitch < 128; pitch++) {
+      const v: View = { x: 0, y, ppt: 0.1, row, w: 800, h: 400 };
+      expect(yToPitch(v, pitchToY(v, pitch))).toBe(pitch);
+    }
+  });
   it('maps both ways', () => {
     expect(xToTick(v, tickToX(v, 960))).toBeCloseTo(960);
     expect(yToPitch(v, pitchToY(v, 60) + 1)).toBe(60);

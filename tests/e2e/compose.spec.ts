@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { seedJournal, storedSong } from './song';
 
 interface Note { id: string; pitch: number; start: number; dur: number; vel: number }
 interface Chord { id: string; root: number; quality: string; beats: number; bass?: number; locked?: boolean }
@@ -20,15 +21,15 @@ async function open(page: Page, workspace: Record<string, unknown> = {}, extra: 
   await page.addInitScript(([s, w]) => {
     if (sessionStorage.getItem('seeded')) return;
     sessionStorage.setItem('seeded', '1');
-    localStorage.setItem('stagewrite3:journal', JSON.stringify({ project: s }));
+    localStorage.setItem('stagewrite3:journal', s);
     localStorage.setItem('stagewrite3:current', 'cmp');
     localStorage.setItem('sw3:workspace', JSON.stringify(w));
-  }, [song, { mode: 'studio', editor: 'chords', pane: 'editor', inspectorOpen: true, inspector: 'compose', ...workspace }] as const);
+  }, [seedJournal(song), { mode: 'studio', editor: 'chords', pane: 'editor', inspectorOpen: true, inspector: 'compose', ...workspace }] as const);
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Undo', exact: true }).first()).toBeVisible();
 }
 
-const song = (page: Page) => page.evaluate(() => (JSON.parse(localStorage.getItem('stagewrite3:journal')!) as { project: Song }).project);
+const song = (page: Page) => storedSong<Song>(page);
 /** The whole song as text, without the time it was last saved. */
 const all = async (page: Page) => { const { updatedAt: _saved, ...rest } = await song(page); return JSON.stringify(rest); };
 const chords = async (page: Page) => (await song(page)).sections[0].chords;

@@ -22,7 +22,8 @@ export interface View {
 export const tickToX = (v: View, tick: number) => tick * v.ppt - v.x;
 export const xToTick = (v: View, x: number) => (x + v.x) / v.ppt;
 export const pitchToY = (v: View, pitch: number) => (PITCH_MAX - pitch) * v.row - v.y;
-export const yToPitch = (v: View, y: number) => Math.min(PITCH_MAX, Math.max(0, PITCH_MAX - Math.floor((y + v.y) / v.row)));
+/** A hair is added so that the very top edge of a row never rounds into the row above. */
+export const yToPitch = (v: View, y: number) => Math.min(PITCH_MAX, Math.max(0, PITCH_MAX - Math.floor((y + v.y) / v.row + 1e-6)));
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(Math.max(lo, hi), Math.max(lo, x));
 

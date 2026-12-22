@@ -1,3 +1,4 @@
+import { prefersCalm } from '../../app/motion';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { useCommands } from '../../app/commands';
@@ -118,7 +119,7 @@ export function ScoreView({ arrangement }: { arrangement: Arrangement }) {
     if (!el || !s) return;
     const top = tops[si] * scale, bottom = top + s.height * scale;
     if (top >= el.scrollTop && bottom <= el.scrollTop + el.clientHeight) return;
-    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const calm = prefersCalm();
     el.scrollTo({ top: Math.max(0, top - 8), behavior: calm ? 'auto' : 'smooth' });
   };
 

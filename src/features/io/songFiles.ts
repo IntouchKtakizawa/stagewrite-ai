@@ -1,7 +1,7 @@
 // StageWrite's own files: one song, or a backup of all of them. Also decides ids and dates for
 // anything that comes in from outside.
 import { uid } from '../../music/theory';
-import { getSong, loadLibrary } from '../../state/library';
+import { getSong, loadLibrary, takenIds } from '../../state/library';
 import { isTouched, parseProject, SCHEMA_VERSION, type Project } from '../../state/project';
 
 export const slug = (s: string) => s.normalize('NFKC').trim().replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 60).toLowerCase() || 'song';
@@ -38,7 +38,7 @@ export function readSongsJson(text: string): ReadSongs {
 
 /** Give songs a new id wherever theirs is taken, so that importing never replaces anything. */
 export function withFreshIds(songs: readonly Project[], open?: Project): Project[] {
-  const taken = new Set(loadLibrary().map((x) => x.id));
+  const taken = takenIds();
   if (open) taken.add(open.id);
   return songs.map((s) => {
     const song = taken.has(s.id) ? { ...s, id: uid() } : s;
