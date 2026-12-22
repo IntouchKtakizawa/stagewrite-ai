@@ -18,6 +18,8 @@ async function open(page: Page) {
   // The system save dialog cannot be driven from a test, so use the download route.
   await page.addInitScript(() => { delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker; });
   await page.goto('/');
+  // Shortcuts work once the song library has loaded.
+  await expect(page.locator('main')).toBeVisible();
 }
 async function importFile(page: Page, name: string, data: string | Buffer) {
   await page.keyboard.press('ControlOrMeta+i');
@@ -48,25 +50,26 @@ function readWav(b: Buffer) {
 }
 
 test('renders every instrument to audio: audible, in time and below full scale', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(120_000);
   await open(page);
   const ids = ['piano', 'epiano', 'organ', 'vibraphone', 'guitar-clean', 'guitar-nylon', 'guitar-jazz', 'guitar-overdrive', 'guitar-distortion', 'ukulele', 'strings', 'pad', 'lead', 'bass', 'synthbass'];
-  for (const instrument of ids) {
-    const low = instrument.includes('bass') ? 36 : 64;
-    await importFile(page, 'one.json', JSON.stringify(song([{ instrument, notes: [{ pitch: low, start: PPQ, dur: PPQ, vel: 100 }] }])));
-    await page.getByRole('button', { name: 'Import', exact: true }).click();
-    const wav = readWav((await exportAs(page, /Audio/)).data);
-    expect([wav.rate, wav.bits], instrument).toEqual([48000, 24]);
-    expect(wav.seconds, instrument).toBeCloseTo(4, 3);
-    expect(wav.rms(0, 0.49), instrument).toBeLessThan(0.0005);
-    expect(wav.onset, instrument).toBeGreaterThan(0.495);
-    expect(wav.onset, instrument).toBeLessThan(0.56);
-    const body = wav.rms(0.6, 0.95);
-    expect(body, instrument).toBeGreaterThan(0.01);
-    expect(body, instrument).toBeLessThan(0.35);
+  // One after another, two bars (four seconds) each: a rest, one beat, then silence.
+  const parts = ids.map((instrument, i) => ({ instrument, notes: [{ pitch: instrument.includes('bass') ? 36 : 64, start: i * 8 * PPQ + PPQ, dur: PPQ, vel: 100 }] }));
+  await importFile(page, 'all.json', JSON.stringify(song(parts)));
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  const wav = readWav((await exportAs(page, /Audio/)).data);
+  expect([wav.rate, wav.bits]).toEqual([48000, 24]);
+  expect(wav.seconds).toBeCloseTo(ids.length * 4 - 2 + 2, 3);
+  expect(wav.onset).toBeGreaterThan(0.495);
+  expect(wav.onset).toBeLessThan(0.52);
+  ids.forEach((instrument, i) => {
+    const at = i * 4;
+    expect(wav.rms(at, at + 0.49), `${instrument} starts early`).toBeLessThan(0.0005);
+    expect(wav.rms(at + 0.6, at + 0.95), `${instrument} is too quiet`).toBeGreaterThan(0.01);
+    expect(wav.rms(at + 0.6, at + 0.95), `${instrument} is too loud`).toBeLessThan(0.12);
     // Released at one second: a while later there is nothing left.
-    expect(wav.rms(2.6, 4), instrument).toBeLessThan(0.0005);
-  }
+    expect(wav.rms(at + 2.6, at + 4), `${instrument} hangs`).toBeLessThan(0.0005);
+  });
 });
 
 test('a very dense song stays under the ceiling, and mute is respected', async ({ page }) => {
@@ -77,7 +80,7 @@ test('a very dense song stays under the ceiling, and mute is respected', async (
   await page.getByRole('button', { name: 'Import', exact: true }).click();
   const loud = readWav((await exportAs(page, /Audio/, async () => { await page.getByRole('button', { name: '44.1 kHz' }).click(); await page.getByRole('button', { name: '16-bit' }).click(); })).data);
   expect([loud.rate, loud.bits]).toEqual([44100, 16]);
-  expect(loud.rms(0, 2)).toBeGreaterThan(0.1);
+  expect(loud.rms(0, 2)).toBeGreaterThan(0.05);
   expect(loud.peak).toBeLessThan(0.975);
   await importFile(page, 'muted.json', JSON.stringify(song([wall('piano', 48, true)])));
   await page.getByRole('button', { name: 'Import', exact: true }).click();
@@ -148,6 +151,8 @@ test('explains files it cannot read, and leaves the open song alone', async ({ p
   await expect(page.getByRole('alert')).toContainText('cut short');
   await page.getByLabel('File to import').setInputFiles(pick('photo.png', Buffer.from([137, 80, 78, 71])));
   await expect(page.getByRole('alert')).toContainText('cannot read this kind of file');
+  await page.getByLabel('File to import').setInputFiles(pick('page.musicxml', '<html><body>Not a score</body></html>'));
+  await expect(page.getByRole('alert')).toContainText('page.musicxml');
   await expect(page.getByRole('button', { name: 'Import', exact: true })).toHaveCount(0);
 });
 

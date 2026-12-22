@@ -130,8 +130,8 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
         {format === 'wav' && (
           <>
             <p>The whole song as you hear it, with the mixer's levels and pan. The metronome is left out.</p>
-            <div className="prop"><span className="label">Sample rate</span><Seg label="Sample rate" value={rate} onChange={setRate} options={[{ value: 44100, label: '44.1 kHz' }, { value: 48000, label: '48 kHz' }]} /></div>
-            <div className="prop"><span className="label">Bit depth</span><Seg label="Bit depth" value={bits} onChange={setBits} options={[{ value: 16, label: '16-bit' }, { value: 24, label: '24-bit' }]} /></div>
+            <div className="io-row"><span>Sample rate</span><Seg label="Sample rate" value={rate} onChange={setRate} options={[{ value: 44100, label: '44.1 kHz' }, { value: 48000, label: '48 kHz' }]} /></div>
+            <div className="io-row"><span>Bit depth</span><Seg label="Bit depth" value={bits} onChange={setBits} options={[{ value: 16, label: '16-bit' }, { value: 24, label: '24-bit' }]} /></div>
             <dl>
               <Fact label="Length">{clock(seconds)}, then 2 seconds to ring out</Fact>
               <Fact label="Size">{mb((seconds + 2) * rate * 2 * (bits / 8))}</Fact>
@@ -147,7 +147,7 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
         )}
         {format === 'musicxml' && <p>Written tracks and chord symbols as notation, for MuseScore, Dorico, Sibelius and Finale. The band's own parts are not notated.</p>}
         {format === 'chart' && (blocked ? <p>Chords by bar and section, as plain text.</p> : <><pre className="io-chart" tabIndex={0} aria-label="Preview">{chart}</pre>
-          <button type="button" className="btn" onClick={() => { void copy(chart, 'Chord chart').catch((e: Error) => setError(e.message)); }}>Copy text</button></>)}
+          <button type="button" className="btn io-copy" onClick={() => { void copy(chart, 'Chord chart').catch((e: Error) => setError(e.message)); }}>Copy text</button></>)}
         {format === 'link' && (
           <>
             <p>Anybody with the link can open their own copy. The song is inside the link itself; nothing is uploaded. Band levels, drum edits and lyrics past 2,000 characters are not included.</p>

@@ -19,11 +19,14 @@
 .io-options { padding: 16px; display: grid; align-content: start; gap: 12px; min-width: 0; }
 .io-options > p { max-width: 58ch; }
 .io-options dl { margin: 0; }
+.io-row { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 8px; font-size: var(--t-sm); }
+.io-row > span { color: var(--muted); }
 .io-fact { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 8px; padding: 4px 0; font-size: var(--t-sm); }
 .io-fact dt { color: var(--muted); }
 .io-fact dd { margin: 0; }
 .io-note { padding-left: 10px; border-left: 2px solid var(--warn); font-size: var(--t-sm); }
 .io-inline { color: var(--accent-text); text-decoration: underline; text-underline-offset: 2px; min-height: var(--ctl); }
+.io-copy { justify-self: start; }
 .io-chart { margin: 0; padding: 10px; max-height: 230px; overflow: auto; font: 400 var(--t-xs)/1.5 var(--font-mono); background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-2); }
 
 .io-progress { flex: 1; min-width: 0; height: 4px; appearance: none; border: 0; border-radius: 2px; background: var(--surface-3); overflow: hidden; accent-color: var(--accent); }

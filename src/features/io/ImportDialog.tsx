@@ -1,4 +1,4 @@
-import { useRef, useState, type DragEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { setUi, useStudio } from '../../app/studio';
 import { layoutSong } from '../../audio/arrange';
 import { instrumentLabel } from '../../audio/presets';
@@ -13,6 +13,9 @@ import './io.css';
 
 type State = { step: 'choose'; error?: string } | { step: 'reading'; name: string } | { step: 'preview'; file: string; result: ImportResult } | { step: 'saving' };
 
+/** Touch screens have nothing to drag files with. */
+const canDrag = matchMedia('(hover: hover)').matches;
+
 const barsOf = (p: Project) => { const l = layoutSong(p); return Math.ceil(l.total / barTicks(p.timeSig)); };
 const noteCount = (p: Project, trackId: string) => p.sections.reduce((n, s) => n + (s.notes[trackId]?.length ?? 0), 0);
 
@@ -23,6 +26,13 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
   const input = useRef<HTMLInputElement>(null);
   /** Only the latest file counts when several are chosen quickly. */
   const turn = useRef(0);
+  // A file that misses the drop zone would otherwise open in the browser, in place of the app.
+  useEffect(() => {
+    const block = (e: Event) => e.preventDefault();
+    window.addEventListener('dragover', block);
+    window.addEventListener('drop', block);
+    return () => { window.removeEventListener('dragover', block); window.removeEventListener('drop', block); };
+  }, []);
 
   const read = async (file: File | undefined) => {
     if (!file) return;
@@ -87,7 +97,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
       <div className="io-options">
         <div className="io-drop" data-over={over} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); }} onDrop={busy ? (e) => e.preventDefault() : drop}>
           <IconFile size={22} />
-          <p role="status">{state.step === 'reading' ? `Reading ${state.name}` : state.step === 'saving' ? 'Saving' : 'Drop a file here'}</p>
+          <p role="status">{state.step === 'reading' ? `Reading ${state.name}` : state.step === 'saving' ? 'Saving' : canDrag ? 'Drop a file here' : 'MIDI, MusicXML or StageWrite file'}</p>
           <button type="button" className="btn primary" disabled={busy} onClick={() => input.current?.click()}>Choose file</button>
           {picker}
         </div>

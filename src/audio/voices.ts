@@ -140,7 +140,7 @@ function organWave(ctx: BaseAudioContext): PeriodicWave {
 const SYNTHS: Record<SynthInstrument, { level: number; build: Build }> = {
   // Two FM pairs: a warm body whose brightness follows velocity, and a short metallic tine.
   epiano: {
-    level: 0.4,
+    level: 0.13,
     build(k) {
       const { time: t, dur, vel } = k.n;
       const env = k.gain(0);
@@ -168,7 +168,7 @@ const SYNTHS: Record<SynthInstrument, { level: number; build: Build }> = {
     },
   },
   organ: {
-    level: 0.25,
+    level: 0.09,
     build(k) {
       const { time: t, dur } = k.n;
       const env = k.gain(0);
@@ -193,7 +193,7 @@ const SYNTHS: Record<SynthInstrument, { level: number; build: Build }> = {
     },
   },
   vibraphone: {
-    level: 0.4,
+    level: 0.13,
     build(k) {
       const { time: t, dur, vel } = k.n;
       const env = k.gain(0);
@@ -214,7 +214,7 @@ const SYNTHS: Record<SynthInstrument, { level: number; build: Build }> = {
     },
   },
   strings: {
-    level: 0.16,
+    level: 0.065,
     build(k) {
       const { time: t, dur, vel } = k.n;
       const env = k.gain(0);
@@ -232,7 +232,7 @@ const SYNTHS: Record<SynthInstrument, { level: number; build: Build }> = {
     },
   },
   pad: {
-    level: 0.17,
+    level: 0.06,
     build(k) {
       const { time: t, dur, vel } = k.n;
       const env = k.gain(0);
@@ -251,7 +251,7 @@ const SYNTHS: Record<SynthInstrument, { level: number; build: Build }> = {
     },
   },
   lead: {
-    level: 0.17,
+    level: 0.11,
     build(k) {
       const { time: t, dur, vel } = k.n;
       const env = k.gain(0);
@@ -271,7 +271,7 @@ const SYNTHS: Record<SynthInstrument, { level: number; build: Build }> = {
     },
   },
   synthbass: {
-    level: 0.36,
+    level: 0.14,
     build(k) {
       const { time: t, dur, vel } = k.n;
       const env = k.gain(0);
@@ -290,6 +290,15 @@ const SYNTHS: Record<SynthInstrument, { level: number; build: Build }> = {
       return { tail: env, end };
     },
   },
+};
+
+/**
+ * The recordings were made at very different levels, so each gets its own gain. Together with the
+ * levels in SYNTHS this puts all instruments at a similar loudness, so changing a track's sound
+ * does not upset the mix.
+ */
+const SAMPLE_LEVEL: Partial<Record<InstrumentId, number>> = {
+  piano: 2.4, bass: 1.55, 'guitar-clean': 1.7, 'guitar-nylon': 1.7, 'guitar-jazz': 1.4, 'guitar-overdrive': 0.8, 'guitar-distortion': 0.8, ukulele: 0.6,
 };
 
 const RELEASE: Partial<Record<InstrumentId, number>> = { bass: 0.09, piano: 0.28 };
@@ -323,8 +332,7 @@ export function startNote(ctx: BaseAudioContext, dest: AudioNode, n: NoteSpec): 
     head = src.connect(tone);
   }
   head.connect(env);
-  const heavy = instrument === 'guitar-distortion' || instrument === 'guitar-overdrive';
-  return makeVoice(ctx, dest, env, [src], time, end, vel * (heavy ? 0.35 : 0.55), offset * rate);
+  return makeVoice(ctx, dest, env, [src], time, end, vel * (SAMPLE_LEVEL[instrument] ?? 0.55), offset * rate);
 }
 
 /** `pick` (0..1) chooses between recordings of the same drum. */
