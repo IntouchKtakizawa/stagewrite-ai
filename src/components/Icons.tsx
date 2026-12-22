@@ -60,6 +60,7 @@ export const IconPointer = (p: P) => <svg {...base(p)}><path d="M6 3.500l12.500 
 export const IconMagnet = (p: P) => <svg {...base(p)}><path d="M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4z" /><path d="M6 8h4M14 8h4" /></svg>;
 export const IconHistory = (p: P) => <svg {...base(p)}><path d="M4 12a8 8 0 1 0 2.500-5.800L4 8.500" /><path d="M4 4v4.500h4.500M12 8v4.500l3 2" /></svg>;
 export const IconCompose = (p: P) => <svg {...base(p)}><path d="M4 18c3 0 3-9 6-9s2 5 4.500 5S18 6 20.500 6" /><circle cx="4" cy="18" r="1.300" fill="currentColor" /><circle cx="20.500" cy="6" r="1.300" fill="currentColor" /></svg>;
+export const IconFollow = (p: P) => <svg {...base(p)}><path d="M7 4v16M3.500 4h7" /><path d="M11.500 12H20M16.500 8.500L20 12l-3.500 3.500" /></svg>;
 
 export const IconLogo = (p: P) => (
   <svg {...base(p)} viewBox="0 0 32 32" stroke="none">

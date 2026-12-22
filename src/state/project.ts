@@ -3,7 +3,7 @@ import { generateProgression, GENRES, transposeChord, uid, type Chord } from '..
 import { clampPitch, type NoteEvent } from '../music/notes';
 import { barQuarters, COMMON_TIME, stepsPerBar, type TimeSignature } from '../music/timing';
 import { fitDrums, instrumentLabel, type InstrumentId } from '../audio/presets';
-import { playbackForGenre, SCHEMA_VERSION, type Project, type Section, type Track } from './schema';
+import { BAND_CHANNELS, LIMITS, playbackForGenre, SCHEMA_VERSION, type BandChannel, type PlaybackSettings, type Project, type Section, type Track } from './schema';
 import { addSnapshot, getCurrentId, getSong, setCurrentId, upsertSong, writeJournal } from './library';
 import { change, redo as redoStep, startHistory, undo as undoStep, type ChangeOptions, type History } from './history';
 
@@ -53,6 +53,8 @@ const SECTION_NAMES = ['Verse', 'Pre-chorus', 'Chorus', 'Bridge', 'Outro', 'Intr
 
 /** Append a new section with a freshly generated progression in the song's vibe, and select it. */
 export function addSection(p: Project): Project {
+  // Anything past the limit would be dropped the next time the song is opened.
+  if (p.sections.length >= LIMITS.sections) return p;
   const used = new Set(p.sections.map((s) => s.name));
   const name = SECTION_NAMES.find((n) => !used.has(n)) ?? `Part ${p.sections.length + 1}`;
   const chords = fitToBar(generateProgression({ tonic: p.tonic, mode: p.mode, genre: p.genre, complexity: p.complexity, length: p.length }), p.timeSig);
@@ -91,7 +93,7 @@ export const updateTrack = (p: Project, id: string, patch: Partial<Omit<Track, '
   ...p, tracks: p.tracks.map((t) => (t.id === id ? { ...t, ...patch } : t)),
 });
 
-export const addTrack = (p: Project, track: Track): Project => ({ ...p, tracks: [...p.tracks, track] });
+export const addTrack = (p: Project, track: Track): Project => (p.tracks.length >= LIMITS.tracks ? p : { ...p, tracks: [...p.tracks, track] });
 
 export const removeTrack = (p: Project, id: string): Project => ({
   ...p,
@@ -116,7 +118,7 @@ export const editPart = (p: Project, sectionIndex: number, trackId: string, fn: 
 /** Copy a section with fresh ids, right after the original. */
 export function duplicateSection(p: Project, index: number): Project {
   const s = p.sections[index];
-  if (!s) return p;
+  if (!s || p.sections.length >= LIMITS.sections) return p;
   const copy: Section = {
     ...s, id: uid(), chords: s.chords.map((c) => ({ ...c, id: uid() })),
     notes: Object.fromEntries(Object.entries(s.notes).map(([k, v]) => [k, v.map((n) => ({ ...n, id: uid() }))])),
@@ -153,6 +155,70 @@ export function setTimeSignature(p: Project, ts: TimeSignature): Project {
     playback: { ...p.playback, drums: fitDrums(p.playback.drums, stepsPerBar(ts)) },
   };
 }
+
+/** Remove a section. The last one stays, because a song always has one. */
+export function removeSection(p: Project, index: number): Project {
+  if (p.sections.length < 2 || !p.sections[index]) return p;
+  const active = p.activeSection > index || p.activeSection === p.sections.length - 1 ? p.activeSection - 1 : p.activeSection;
+  return { ...p, sections: p.sections.filter((_, i) => i !== index), activeSection: Math.max(0, active) };
+}
+
+const whole = (v: number, max: number) => Math.min(max, Math.max(1, Math.round(v)));
+export const setSectionRepeat = (p: Project, index: number, repeat: number): Project => {
+  const v = whole(repeat, LIMITS.repeat);
+  return !p.sections[index] || p.sections[index].repeat === v ? p : updateSection(p, index, (s) => ({ ...s, repeat: v }));
+};
+export const setSectionBars = (p: Project, index: number, bars: number): Project => {
+  const v = whole(bars, LIMITS.bars);
+  return !p.sections[index] || p.sections[index].bars === v ? p : updateSection(p, index, (s) => ({ ...s, bars: v }));
+};
+
+export function moveTrack(p: Project, from: number, to: number): Project {
+  if (from === to || !p.tracks[from] || to < 0 || to >= p.tracks.length) return p;
+  const tracks = [...p.tracks];
+  tracks.splice(to, 0, ...tracks.splice(from, 1));
+  return { ...p, tracks };
+}
+
+/** Copy a track and all its notes, right after the original. */
+export function duplicateTrack(p: Project, id: string, copyId = uid()): Project {
+  const at = p.tracks.findIndex((t) => t.id === id);
+  if (at < 0 || p.tracks.length >= LIMITS.tracks) return p;
+  const copy: Track = { ...p.tracks[at], id: copyId, name: `${p.tracks[at].name.slice(0, LIMITS.trackName - 5)} copy`, solo: false };
+  return {
+    ...p, tracks: [...p.tracks.slice(0, at + 1), copy, ...p.tracks.slice(at + 1)],
+    sections: p.sections.map((s) => (s.notes[id]?.length ? { ...s, notes: { ...s.notes, [copyId]: s.notes[id].map((n) => ({ ...n, id: uid() })) } } : s)),
+  };
+}
+
+/** Put a removed track back with the notes it had in `from`. Sections added since are left alone. */
+export function restoreTrack(p: Project, from: Project, id: string): Project {
+  const at = from.tracks.findIndex((t) => t.id === id);
+  if (at < 0 || p.tracks.some((t) => t.id === id) || p.tracks.length >= LIMITS.tracks) return p;
+  const notes = new Map(from.sections.map((s) => [s.id, s.notes[id]]));
+  return {
+    ...p, tracks: [...p.tracks.slice(0, at), from.tracks[at], ...p.tracks.slice(at)],
+    sections: p.sections.map((s) => { const n = notes.get(s.id); return n?.length ? { ...s, notes: { ...s.notes, [id]: n } } : s; }),
+  };
+}
+
+export const isBand = (id: string | null): id is BandChannel => BAND_CHANNELS.some((c) => c === id);
+export const updatePlayback = (p: Project, patch: Partial<PlaybackSettings>): Project => ({ ...p, playback: { ...p.playback, ...patch } });
+
+/** Flip mute or solo on a band channel or a track. */
+export function toggleChannel(p: Project, id: string, what: 'mute' | 'solo'): Project {
+  if (isBand(id)) return updatePlayback(p, { [what]: { ...p.playback[what], [id]: !p.playback[what][id] } });
+  return { ...p, tracks: p.tracks.map((t) => (t.id === id ? { ...t, [what]: !t[what] } : t)) };
+}
+
+/** Level of any mixer channel, 0..1. */
+export function setChannelVolume(p: Project, id: string, volume: number): Project {
+  const v = Math.min(1, Math.max(0, volume));
+  if (isBand(id) || id === 'click') return updatePlayback(p, { mix: { ...p.playback.mix, [id]: v } });
+  return updateTrack(p, id, { volume: v });
+}
+export const channelVolume = (p: Project, id: string): number =>
+  (isBand(id) || id === 'click' ? p.playback.mix[id] : p.tracks.find((t) => t.id === id)?.volume ?? 0);
 
 // ---------- hook: open song, undo/redo, autosave ----------
 

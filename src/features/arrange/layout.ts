@@ -1,0 +1,115 @@
+// Timeline geometry as pure functions: ticks to pixels, what is visible, what is under the pointer.
+import type { Arrangement, Segment } from '../../audio/arrange';
+import { barTicks, beatTicks, pulseTicks, type TimeSignature } from '../../music/timing';
+
+export interface Span { start: number; end: number }
+
+/** Zoom is kept as pixels per bar, because that is what a person sees. */
+export const ZOOM_MIN = 2;
+export const ZOOM_MAX = 640;
+export const clampZoom = (z: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
+
+/** Bars in the song, counting a part bar at the end as one. */
+export const barCount = (total: number, ts: TimeSignature) => Math.max(1, Math.ceil(total / barTicks(ts)));
+
+/** The zoom at which the whole song fits, leaving a little air after it. */
+export const fitZoom = (total: number, ts: TimeSignature, width: number) => clampZoom(Math.max(1, width - 48) / (Math.max(1, total) / barTicks(ts)));
+/** First view of a song: all of it when that is readable, otherwise a readable part. */
+export const openingZoom = (total: number, ts: TimeSignature, width: number) => Math.min(220, Math.max(28, fitZoom(total, ts, width)));
+
+/** Scroll position that keeps the tick under `x` (pixels from the left of the view) in place while zooming. */
+export const zoomScroll = (scroll: number, x: number, from: number, to: number) => Math.max(0, ((scroll + x) * to) / from - x);
+
+export interface SectionBlock { index: number; id: string; start: number; end: number; pass: number; repeat: number }
+/** One block per section, covering all of its repeats. */
+export function sectionBlocks(segments: readonly Segment[]): SectionBlock[] {
+  const out: SectionBlock[] = [];
+  for (const s of segments) {
+    const last = out[out.length - 1];
+    if (last && last.index === s.sectionIndex) { last.end = s.start + s.length; last.repeat++; }
+    else out.push({ index: s.sectionIndex, id: s.sectionId, start: s.start, end: s.start + s.length, pass: s.length, repeat: 1 });
+  }
+  return out;
+}
+
+/** Items of a list sorted by start that touch the span. */
+export function visible<T extends { start: number }>(items: readonly T[], span: Span, endOf: (x: T) => number): T[] {
+  let lo = 0, hi = items.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (endOf(items[mid]) <= span.start) lo = mid + 1; else hi = mid; }
+  const out: T[] = [];
+  for (let i = lo; i < items.length && items[i].start < span.end; i++) out.push(items[i]);
+  return out;
+}
+
+export interface RulerMark { tick: number; bar: number; label: boolean }
+/** Bar lines in view. Bars are counted through the whole song, like the position display. */
+export function rulerMarks(span: Span, ts: TimeSignature, zoom: number): RulerMark[] {
+  const bar = barTicks(ts);
+  const every = [1, 2, 4, 8, 16, 32, 64].find((n) => n * zoom >= 34) ?? 128;
+  // Below a few pixels per bar, lines for every bar would only be grey noise.
+  const step = zoom >= 7 ? 1 : every;
+  const out: RulerMark[] = [];
+  for (let i = Math.max(0, Math.floor(span.start / bar / step) * step); i * bar <= span.end; i += step) out.push({ tick: i * bar, bar: i + 1, label: i % every === 0 });
+  return out;
+}
+
+/** Beat lines between the bars, only when there is room for them. */
+export function beatMarks(span: Span, ts: TimeSignature, zoom: number): number[] {
+  const bar = barTicks(ts), pulse = pulseTicks(ts), beat = beatTicks(ts);
+  const px = zoom / bar;
+  const step = beat * px >= 14 ? beat : pulse * px >= 9 ? pulse : 0;
+  const out: number[] = [];
+  if (step) for (let t = Math.max(0, Math.floor(span.start / step) * step); t <= span.end; t += step) if (t % bar) out.push(t);
+  return out;
+}
+
+/** Grid that a dragged loop edge or the playhead sticks to at this zoom. */
+export const snapUnit = (ts: TimeSignature, zoom: number) => (zoom >= 200 ? beatTicks(ts) : zoom >= 90 ? pulseTicks(ts) : barTicks(ts));
+
+/** Nearest grid line or section edge. Sections may start off the bar, so their edges count too. */
+export function snapTick(tick: number, unit: number, edges: readonly number[], total: number): number {
+  let best = Math.round(tick / unit) * unit;
+  for (const e of edges) if (Math.abs(e - tick) < Math.abs(best - tick)) best = e;
+  return Math.min(total, Math.max(0, best));
+}
+
+/** Two ends of a drag in either direction, at least one grid step long and inside the song. */
+export function dragRegion(from: number, to: number, unit: number, total: number): Span {
+  const start = Math.min(from, to), end = Math.max(from, to);
+  if (end > start) return { start, end };
+  const e = Math.min(total, start + unit);
+  return { start: Math.max(0, e - unit), end: e };
+}
+
+/** The part of a loop that is still inside the song, or null when the song has shrunk past it. */
+export function clampLoop(region: Span | null, total: number): Span | null {
+  if (!region || region.start >= total) return null;
+  return region.end > total ? { start: region.start, end: total } : region;
+}
+
+/** Where a dragged block would land: the list index it would have after the move. */
+export function dropIndex(blocks: readonly Span[], from: number, tick: number): number {
+  let to = 0;
+  for (let i = 0; i < blocks.length; i++) if (i !== from && tick > (blocks[i].start + blocks[i].end) / 2) to++;
+  return to;
+}
+/** Tick at which to draw the insertion line for a move from `from` to `to`. */
+export const dropEdge = (blocks: readonly Span[], from: number, to: number) => (to > from ? blocks[to].end : blocks[to].start);
+
+export const segmentsOf = (a: Pick<Arrangement, 'segments'>, sectionIndex: number): Span | null => {
+  const s = a.segments.filter((x) => x.sectionIndex === sectionIndex);
+  return s.length ? { start: s[0].start, end: s[s.length - 1].start + s[s.length - 1].length } : null;
+};
+
+/** The most of a chord name that fits a block. Leaving off an extension is better than cutting a letter in half. */
+export function fitChordName(symbol: string, width: number): { text: string; small: boolean } | null {
+  const m = /^([A-G][#b]?)(m(?!aj))?(.*?)(\/[A-G][#b]?)?$/.exec(symbol);
+  if (!m) return null;
+  const [, root, minor = '', rest, slash = ''] = m;
+  const wide = (t: string, ext: string, size: number) => size * ([...t].reduce((n, c) => n + (c === 'm' ? 0.98 : c === '#' || c === 'b' ? 0.55 : 0.74), 0) + ext.length * 0.44);
+  for (const text of [symbol, root + minor + rest, root + minor]) {
+    const ext = text === root + minor ? '' : rest + (text === symbol ? slash : '');
+    for (const small of [false, true]) if (wide(root + minor, ext, small ? 11.5 : 15) + (small ? 5 : 11) <= width) return { text, small };
+  }
+  return null;
+}
