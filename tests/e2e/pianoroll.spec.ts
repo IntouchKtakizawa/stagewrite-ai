@@ -204,6 +204,7 @@ test('velocities: drag one, shift a group, draw a ramp, one undo step each', asy
 });
 
 test('a tiny pane at every zoom limit still draws where the pointer is', async ({ page }) => {
+  test.slow(); // 320 key presses, one at a time.
   const messages: string[] = [];
   page.on('pageerror', (e) => messages.push(e.message));
   await page.setViewportSize({ width: 1024, height: 420 });
@@ -329,9 +330,12 @@ test('recording over a loop keeps every pass, in one undo step', async ({ page }
   await expect.poll(async () => (await lead(page)).length).toBe(0);
 });
 
+/** The one in the empty piano roll; the timeline above has its own. */
+const addTrackButton = (page: Page) => page.getByText('Add track', { exact: true });
+
 test('a song without tracks offers one', async ({ page }) => {
   await seed(page, [], { tracks: [] });
-  await page.getByRole('button', { name: 'Add track' }).click();
+  await addTrackButton(page).click();
   await expect(page.getByRole('application')).toBeVisible();
 });
 
@@ -339,12 +343,12 @@ test('the selected track can disappear in the middle of a drag', async ({ page }
   const messages: string[] = [];
   page.on('pageerror', (e) => messages.push(e.message));
   await seed(page, [], { tracks: [] });
-  await page.getByRole('button', { name: 'Add track' }).click();
+  await addTrackButton(page).click();
   await expect(page.getByRole('application')).toBeVisible();
   const box = (await page.locator('.pr-scroll').boundingBox())!;
   // Undo takes the new track away again while the button is still down.
   await drag(page, { x: box.x + 60, y: box.y + 60 }, { x: box.x + 300, y: box.y + 120 }, async () => { await page.keyboard.press('ControlOrMeta+z'); });
-  await expect(page.getByRole('button', { name: 'Add track' })).toBeVisible();
+  await expect(addTrackButton(page)).toBeVisible();
   await expect(page.getByRole('application')).toHaveCount(0);
   expect(messages).toEqual([]);
 });
