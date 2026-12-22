@@ -34,7 +34,7 @@
 .pr-options { width: 248px; padding: 10px 12px 12px; display: grid; gap: 6px; }
 .pr-options:focus { outline: none; }
 .pr-options .prop { grid-template-columns: 1fr 112px; }
-.pr-options .label { font: 400 var(--t-sm)/1.3 var(--font-ui); letter-spacing: 0; text-transform: none; }
+.pr-options .label { font: 400 var(--t-sm)/1.3 var(--font-ui); letter-spacing: 0; text-transform: none; align-self: center; }
 
 /* The rows are set by the controller, which drops the lane and the chord strip in short panes. */
 .pr-body { position: relative; min-height: 0; display: grid; grid-template-columns: 54px minmax(0, 1fr); overflow: hidden; background: var(--paper); }

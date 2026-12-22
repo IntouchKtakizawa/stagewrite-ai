@@ -28,25 +28,32 @@ export function readTheme(): Theme {
   };
 }
 
-const rgb = (hex: string) => {
+export const rgb = (hex: string) => {
   const h = hex.replace('#', '');
   const f = h.length === 3 ? [...h].map((c) => c + c).join('') : h;
   return [0, 2, 4].map((i) => parseInt(f.slice(i, i + 2), 16));
 };
 const mix = (a: number[], b: number[], k: number) => a.map((x, i) => Math.round(x * k + b[i] * (1 - k)));
 const luminance = (c: number[]) => c.map((x) => { const v = x / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((s, x, i) => s + x * [0.2126, 0.7152, 0.0722][i], 0);
-const contrast = (a: number[], b: number[]) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+export const contrast = (a: number[], b: number[]) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 
 const LEVELS = 8;
-interface Shade { fill: string; ink: string }
+export interface Shade { fill: string; ink: string }
 
-/** Louder notes are more solid. The label takes whichever of the two inks is easier to read on each shade. */
-function shades(colour: string, t: Theme): Shade[] {
-  const c = rgb(colour), paper = rgb(t.paper), inks = [t.paper, t.text].map((x) => ({ x, v: rgb(x) }));
+const READABLE = 4.5;
+
+/**
+ * Louder notes are more solid. The label takes whichever of the two inks is easier to read on each shade.
+ * A middling shade can be too close to both, so it moves away from its ink until the label is readable.
+ */
+export function shades(colour: string, t: Pick<Theme, 'paper' | 'text'>): Shade[] {
+  const c = rgb(colour), paper = rgb(t.paper), text = rgb(t.text);
   return Array.from({ length: LEVELS }, (_, i) => {
-    const m = mix(c, paper, 0.42 + (0.58 * i) / (LEVELS - 1));
-    const ink = contrast(m, inks[0].v) > contrast(m, inks[1].v) ? inks[0].x : inks[1].x;
-    return { fill: `rgb(${m.join(' ')})`, ink };
+    let m = mix(c, paper, 0.42 + (0.58 * i) / (LEVELS - 1));
+    const onPaper = contrast(m, paper) > contrast(m, text);
+    const ink = onPaper ? paper : text, away = onPaper ? text : paper;
+    for (let k = 0; k < 20 && contrast(m, ink) < READABLE; k++) m = mix(m, away, 0.96);
+    return { fill: `rgb(${m.join(' ')})`, ink: onPaper ? t.paper : t.text };
   });
 }
 const level = (vel: number) => Math.min(LEVELS - 1, Math.floor((vel * LEVELS) / 128));
