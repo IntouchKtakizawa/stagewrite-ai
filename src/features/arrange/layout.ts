@@ -101,15 +101,16 @@ export const segmentsOf = (a: Pick<Arrangement, 'segments'>, sectionIndex: numbe
   return s.length ? { start: s[0].start, end: s[s.length - 1].start + s[s.length - 1].length } : null;
 };
 
-/** The most of a chord name that fits a block. Leaving off an extension is better than cutting a letter in half. */
-export function fitChordName(symbol: string, width: number): { text: string; small: boolean } | null {
+/** The most of a chord name that fits a block. Leaving off an extension is better than cutting a letter in half.
+    `smallOnly` keeps a row in one size once any of its names needs the small one. */
+export function fitChordName(symbol: string, width: number, smallOnly = false): { text: string; small: boolean } | null {
   const m = /^([A-G][#b]?)(m(?!aj))?(.*?)(\/[A-G][#b]?)?$/.exec(symbol);
   if (!m) return null;
   const [, root, minor = '', rest, slash = ''] = m;
   const wide = (t: string, ext: string, size: number) => size * ([...t].reduce((n, c) => n + (c === 'm' ? 0.98 : c === '#' || c === 'b' ? 0.55 : 0.74), 0) + ext.length * 0.44);
   for (const text of [symbol, root + minor + rest, root + minor]) {
     const ext = text === root + minor ? '' : rest + (text === symbol ? slash : '');
-    for (const small of [false, true]) if (wide(root + minor, ext, small ? 11.5 : 15) + (small ? 5 : 11) <= width) return { text, small };
+    for (const small of smallOnly ? [true] : [false, true]) if (wide(root + minor, ext, small ? 11.5 : 15) + (small ? 5 : 11) <= width) return { text, small };
   }
   return null;
 }

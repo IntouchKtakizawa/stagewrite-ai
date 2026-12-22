@@ -73,6 +73,7 @@ describe('chord names', () => {
     expect(fitChordName('Am', 28)).toEqual({ text: 'Am', small: true });
     expect(fitChordName('Fmaj7', 24)).toEqual({ text: 'F', small: false });
     expect(fitChordName('C#m7/G#', 34)?.text).toBe('C#m');
+    expect(fitChordName('F', 80, true)).toEqual({ text: 'F', small: true });
     expect(fitChordName('Am', 9)).toBeNull();
   });
 });

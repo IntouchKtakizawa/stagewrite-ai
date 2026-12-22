@@ -92,12 +92,14 @@ test.describe('arrangement', () => {
     await page.locator('[data-section="1"] .arr-section-name').click();
     await page.keyboard.press('Alt+Backspace');
     expect(await sectionNames(page)).toEqual(['Intro']);
+    await page.locator('.toast button').click();
+    expect(await sectionNames(page)).toEqual(['Intro', 'Verse']);
+    await page.keyboard.press('Alt+Backspace');
+    await expect(page.locator('.arr-section')).toHaveCount(1);
     await page.getByRole('button', { name: 'Intro menu' }).click();
     await expect(page.getByRole('menuitem', { name: /Delete section/ })).toBeDisabled();
     await expect(page.getByRole('menuitem', { name: /A song needs one section/ })).toBeVisible();
     await page.keyboard.press('Escape');
-    await page.locator('.toast button').click();
-    expect(await sectionNames(page)).toEqual(['Intro', 'Verse']);
   });
 
   test('sets exact repeats and length', async ({ page }) => {
@@ -134,8 +136,8 @@ test.describe('arrangement', () => {
 
   test('drags a track to another place', async ({ page }) => {
     await open(page, { tracks: ['A', 'B', 'C'] });
-    const a = (await page.locator('[data-channel="t0"]').boundingBox())!;
-    const c = (await page.locator('[data-channel="t2"]').boundingBox())!;
+    const a = (await page.locator('.arr-head[data-channel="t0"]').boundingBox())!;
+    const c = (await page.locator('.arr-head[data-channel="t2"]').boundingBox())!;
     await page.mouse.move(a.x + 30, a.y + 10);
     await page.mouse.down();
     await page.mouse.move(a.x + 30, c.y + c.height - 4, { steps: 6 });

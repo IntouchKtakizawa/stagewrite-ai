@@ -14,7 +14,7 @@ interface RegionProps { id: string; row: number; seg: number; section: number; l
 /** One pass of a section on one track. Positions come in as numbers so an unchanged region never renders again. */
 const Region = memo(function Region({ id, row, seg, section, left, width, length, path, ghost, selected, label, hint }: RegionProps) {
   return (
-    <div role="gridcell" id={id} data-row={row} data-seg={seg} data-section={section} className={`arr-region ${path ? '' : 'empty'} ${ghost ? 'ghost' : ''} ${selected ? 'selected' : ''}`} aria-selected={selected} aria-label={label} style={{ left, width }}>
+    <div role="gridcell" id={id} data-row={row} data-seg={seg} data-section={section} className={`arr-region ${path ? '' : 'blank'} ${ghost ? 'ghost' : ''} ${selected ? 'selected' : ''}`} aria-selected={selected} aria-label={label} style={{ left, width }}>
       {path && <svg viewBox={`0 0 ${length} 100`} preserveAspectRatio="none" aria-hidden><path d={path} /></svg>}
       {hint && <span className="arr-region-hint">{hint}</span>}
     </div>
@@ -26,6 +26,7 @@ function ChordRow({ arrangement, span, ppt, active, selected }: { arrangement: A
   const now = useTransport((s) => (s.pos && s.pos.chordIndex >= 0 ? `${s.pos.sectionIndex}/${s.pos.pass}/${s.pos.chordIndex}` : ''));
   const seen = visible(arrangement.chords, span, (c: ChordSpan) => c.start + c.length);
   const segs = visible(arrangement.segments, span, (s) => s.start + s.length);
+  const small = seen.some((c) => fitChordName(chordSymbol(c.chord, flats), c.length * ppt)?.small);
   return (
     <>
       {segs.map((s) => {
@@ -34,10 +35,10 @@ function ChordRow({ arrangement, span, ppt, active, selected }: { arrangement: A
         const name = p.sections[s.sectionIndex]?.name;
         return (
           <div key={`${s.sectionId}/${s.pass}`} role="gridcell" id={`arr-0-${s.sectionIndex}-${s.pass}`} data-row={0} data-section={s.sectionIndex} aria-selected={on} aria-label={`Chords, ${name}${s.pass ? `, repeat ${s.pass + 1}` : ''}: ${mine.length ? mine.map((c) => chordSymbol(c.chord, flats)).join(', ') : 'none'}`}
-            className={`arr-chords ${s.pass ? 'ghost' : ''} ${on ? 'selected' : ''} ${mine.length ? '' : 'empty'}`} style={{ left: s.start * ppt, width: s.length * ppt }}>
+            className={`arr-chords ${s.pass ? 'ghost' : ''} ${on ? 'selected' : ''} ${mine.length ? '' : 'blank'}`} style={{ left: s.start * ppt, width: s.length * ppt }}>
             {mine.map((c) => {
               const width = c.length * ppt;
-              const name = fitChordName(chordSymbol(c.chord, flats), width);
+              const name = fitChordName(chordSymbol(c.chord, flats), width, small);
               return (
                 <span key={c.chordIndex} data-chord={c.chord.id} title={chordSymbol(c.chord, flats)} className={`arr-chord ${now === `${s.sectionIndex}/${s.pass}/${c.chordIndex}` ? 'now' : ''}`}
                   style={{ left: (c.start - s.start) * ppt, width, '--fn': `var(--fn-${chordFunction(c.chord, p.tonic, p.mode)})` } as CSSProperties}>

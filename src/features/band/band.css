@@ -18,7 +18,7 @@ button.strip-sound:hover, .strip-sound[aria-expanded='true'] { background: var(-
 .strip-sound span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .strip-pan { display: grid; justify-items: center; align-content: center; height: 46px; }
 .strip-pan > small { font: 400 11px/14px var(--font-mono); color: var(--muted); }
-.strip .arr-ms, .strip-ms { display: flex; gap: 3px; }
+.strip-ms { display: flex; gap: 3px; min-height: max(20px, calc(var(--ctl) - 8px)); }
 .strip-ms .ms { height: max(20px, calc(var(--ctl) - 8px)); }
 .strip.selected .ms[aria-pressed='false'] { background: var(--surface); }
 .knob { width: 32px; height: 32px; border-radius: 50%; cursor: ns-resize; touch-action: none; }
@@ -41,9 +41,9 @@ button.strip-sound:hover, .strip-sound[aria-expanded='true'] { background: var(-
 .strip-note { line-height: 18px; font-size: var(--t-xs); color: var(--muted); text-align: center; }
 @media (pointer: coarse), (max-width: 767px) {
   .strip { width: 96px; min-height: 380px; }
-  .strip.master { width: 88px; }
+  .strip.master { width: 100px; }
   .strip-sound, .strip-name { height: 32px; line-height: 32px; }
-  .strip-ms .ms { height: 44px; }
+  .strip-ms, .strip-ms .ms { min-height: 44px; }
   .strip-pan { height: 62px; }
   .knob { width: 44px; height: 44px; }
   .strip-level { grid-template-columns: 1fr 44px auto 1fr; }
@@ -82,8 +82,7 @@ button.strip-sound:hover, .strip-sound[aria-expanded='true'] { background: var(-
 .step-pages .here { display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--accent); vertical-align: 2px; }
 @media (max-width: 767px) {
   .band-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
-  .band-more { display: contents; }
-.band-sep { display: none; }
+  .band-sep { display: none; }
   .band-field { display: grid; gap: 3px; }
   .band-field select.select, .band-field .num { width: 100%; min-width: 0; font-size: var(--t-sm); }
   .band-field.toggle { display: flex; min-height: 44px; color: var(--text); }
