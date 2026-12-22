@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { isMac, keyLabel, runCommand } from '../../app/commands';
 import { setUi, useStudio, useUi } from '../../app/studio';
 import { IconChevron, IconMagnet, IconMore, IconPencil, IconPointer, IconTrash } from '../../components/Icons';
@@ -51,6 +51,16 @@ export function Toolbar({ count, cramped, armed, onArm }: Props) {
     toast('MIDI access was refused. Allow MIDI devices for this site in your browser settings, then try again.');
     return false;
   };
+  /**
+   * Clicking a switch leaves the keyboard with the grid. Otherwise the next press of Space would work the
+   * switch again instead of the transport, so arming Record and starting to play would disarm it.
+   */
+  const keepFocus = (e: MouseEvent) => {
+    const button = (e.target as Element).closest('button');
+    if (!button?.hasAttribute('aria-pressed') || !bar.current?.contains(button)) return;
+    e.preventDefault();
+    bar.current.parentElement?.querySelector<HTMLElement>('[role="application"]')?.focus({ preventScroll: true });
+  };
   const midiTitle = midi.status === 'on' ? (midi.inputs.length ? `Playing from ${midi.inputs.join(', ')}. Click to disconnect` : 'Connected. Plug in a MIDI keyboard') : 'Play from a MIDI keyboard';
   const canMidi = midiSupported();
 
@@ -70,7 +80,7 @@ export function Toolbar({ count, cramped, armed, onArm }: Props) {
   ].filter(isItem);
 
   return (
-    <div className="pr-bar" ref={bar} role="toolbar" aria-label="Piano roll tools" data-room={room} data-tight={tight || undefined}>
+    <div className="pr-bar" ref={bar} role="toolbar" aria-label="Piano roll tools" data-room={room} data-tight={tight || undefined} onMouseDown={keepFocus}>
       <MenuButton items={places} label={`${track?.name ?? 'Track'} in ${section.name}. Choose track and section`} title="Choose track and section" className="btn ghost pr-place">
         <i className="pr-swatch" style={{ background: `var(--track-${Math.max(0, p.tracks.findIndex((t) => t.id === track?.id)) % 8})` }} />
         <span className="pr-place-name">{track?.name}</span>{room > 1 && <span className="pr-place-section">{section.name}</span>}

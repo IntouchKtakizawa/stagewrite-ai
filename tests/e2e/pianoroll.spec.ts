@@ -167,6 +167,10 @@ test('drawing in the faded bar makes the section longer', async ({ page }) => {
   await expect.poll(() => starts(page)).toEqual([[4 * BAR, 64]]);
   // Five bars now, so there is a sixth to draw in, and the same place on screen is unchanged.
   expect(Math.abs((await at(page, 4 * BAR + 10, 64, 6 * BAR)).x - p.x)).toBeLessThan(2);
+  // One undo takes back the note and the bar it needed.
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(() => starts(page)).toEqual([]);
+  await expect.poll(async () => Math.abs((await at(page, 4 * BAR + 10, 64, 5 * BAR)).x - p.x)).toBeLessThan(2);
 });
 
 test('the grid follows an odd metre', async ({ page }) => {
@@ -178,16 +182,58 @@ test('the grid follows an odd metre', async ({ page }) => {
   await expect.poll(() => starts(page)).toEqual([[1680 + 480, 64]]);
 });
 
-test('velocities: drag one, shift a group, draw a ramp', async ({ page }) => {
-  await open(page, PHRASE);
+test('velocities: drag one, shift a group, draw a ramp, one undo step each', async ({ page }) => {
+  await open(page, [note('a', 0, 60, 240, 90), note('b', 480, 64, 240, 70), note('c', 960, 67, 240, 90), note('d', 1440, 72, 240, 90)]);
   const lane = (await page.locator('.pr-velocity').boundingBox())!;
   const y = (vel: number) => lane.y + 12 + (1 - vel / 127) * (lane.height - 14);
   const x = async (t: number) => (await at(page, t, 60)).x + 2;
-  await drag(page, { x: await x(480), y: y(90) }, { x: await x(480), y: y(40) });
-  await expect.poll(async () => Math.abs((await lead(page))[1].vel - 40)).toBeLessThanOrEqual(2);
+  const vels = async () => (await lead(page)).map((n) => n.vel);
+  const undo = async () => { await page.keyboard.press('ControlOrMeta+z'); await expect.poll(vels).toEqual([90, 70, 90, 90]); };
+  await drag(page, { x: await x(480), y: y(70) }, { x: await x(480), y: y(40) });
+  await expect.poll(async () => Math.abs((await vels())[1] - 40)).toBeLessThanOrEqual(2);
+  await undo();
+  // Everything selected: the pulled note sets the distance and the others keep their differences.
+  await page.keyboard.press('ControlOrMeta+a');
+  await drag(page, { x: await x(480), y: y(70) }, { x: await x(480), y: y(50) });
+  await expect.poll(async () => { const v = await vels(); return Math.abs(v[1] - 50) <= 2 && v[0] === v[1] + 20 && v[2] === v[0] && v[3] === v[0]; }).toBe(true);
+  await undo();
   await page.keyboard.press('Escape');
   await drag(page, { x: (await x(0)) + 30, y: y(20) }, { x: await x(1500), y: y(120) });
-  await expect.poll(async () => { const v = (await lead(page)).map((n) => n.vel); return v[0] === 90 && v[1] < v[2] && v[2] < v[3] && v[3] > 105; }).toBe(true);
+  await expect.poll(async () => { const v = await vels(); return v[0] === 90 && v[1] < v[2] && v[2] < v[3] && v[3] > 105; }).toBe(true);
+  await undo();
+});
+
+test('a tiny pane at every zoom limit still draws where the pointer is', async ({ page }) => {
+  const messages: string[] = [];
+  page.on('pageerror', (e) => messages.push(e.message));
+  await page.setViewportSize({ width: 1024, height: 420 });
+  await open(page, []);
+  await page.getByRole('separator', { name: 'Resize arrangement' }).focus();
+  for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowDown');
+  const grid = page.getByRole('application');
+  await grid.focus();
+  await page.keyboard.press('b');
+  for (const keys of [['=', ']'], ['=', '['], ['-', ']'], ['-', '[']]) {
+    for (const key of keys) for (let i = 0; i < 40; i++) await page.keyboard.press(key);
+    const g = await page.locator('.pr-scroll').evaluate((el) => {
+      const r = el.getBoundingClientRect(), z = el.querySelector<HTMLElement>('.pr-sizer')!;
+      return { x: r.x, y: r.y, w: r.width, h: r.height, left: el.scrollLeft, top: el.scrollTop, sw: parseFloat(z.style.width), sh: parseFloat(z.style.height) };
+    });
+    expect(g.h).toBeGreaterThan(20);
+    expect(g.sw).toBeGreaterThan(0); expect(g.sw).toBeLessThan(1e6);
+    expect(g.sh).toBeGreaterThan(0); expect(g.sh).toBeLessThan(1e5);
+    const px = g.x + 40, py = g.y + g.h / 2;
+    await page.mouse.click(px, py);
+    await expect.poll(async () => (await lead(page)).length).toBe(1);
+    const [n] = await lead(page);
+    const tick = ((px - g.x + g.left) * 5 * BAR) / g.sw;
+    expect(n.pitch).toBe(127 - Math.floor(((py - g.y + g.top) * 128) / g.sh));
+    // A sixteenth grid is finer than a pixel at some zooms, so allow for either.
+    expect(Math.abs(n.start - tick)).toBeLessThanOrEqual(Math.max(120, (3 * 5 * BAR) / g.sw));
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect.poll(async () => (await lead(page)).length).toBe(0);
+  }
+  expect(messages).toEqual([]);
 });
 
 test('the ruler seeks and sets a loop, and the playhead follows a repeated section', async ({ page }) => {
@@ -217,28 +263,33 @@ test('the ruler seeks and sets a loop, and the playhead follows a repeated secti
   await page.keyboard.press('Space');
 });
 
-test('records from a MIDI keyboard into one undo step', async ({ page }) => {
+async function fakeMidi(page: Page) {
   await page.addInitScript(() => {
     const input = { name: 'Test keys', state: 'connected', onmidimessage: null as ((e: unknown) => void) | null };
     const w = window as unknown as { __play: (...bytes: number[]) => void };
     w.__play = (...bytes) => input.onmidimessage?.({ data: new Uint8Array(bytes), timeStamp: performance.now() });
     Object.defineProperty(navigator, 'requestMIDIAccess', { configurable: true, value: async () => ({ inputs: new Map([['1', input]]), onstatechange: null }) });
   });
+}
+const play = (page: Page, ...bytes: number[]) => page.evaluate((b) => (window as unknown as { __play: (...x: number[]) => void }).__play(...b), bytes);
+
+test('records from a MIDI keyboard into one undo step', async ({ page }) => {
+  await fakeMidi(page);
+  // Long enough that a slow machine is still in this section when the last note is played.
   await open(page, [], {}, { chords: [], bars: 32 });
   await page.getByRole('button', { name: 'Record', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Record', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('application').focus();
+  // Straight to Space, as anybody would: it starts the song and leaves Record on.
   await page.keyboard.press('Space');
   await expect(page.locator('.lcd-position .lcd-big')).toHaveText(/1\.2\./, { timeout: 15_000 });
-  const play = (...bytes: number[]) => page.evaluate((b) => (window as unknown as { __play: (...x: number[]) => void }).__play(...b), bytes);
   const heard = await page.locator('.lcd-position .lcd-big').textContent();
-  await play(0x90, 65, 101);
+  await play(page, 0x90, 65, 101);
   await page.waitForTimeout(500);
-  await play(0x80, 65, 0);
+  await play(page, 0x80, 65, 0);
   await page.waitForTimeout(1500);
-  await play(0x90, 69, 80);
+  await play(page, 0x90, 69, 80);
   await page.waitForTimeout(200);
-  await play(0x90, 69, 0);
+  await play(page, 0x90, 69, 0);
   await page.keyboard.press('Space');
   await expect.poll(async () => (await lead(page)).length).toBe(2);
   const [one, two] = await lead(page);
@@ -248,6 +299,32 @@ test('records from a MIDI keyboard into one undo step', async ({ page }) => {
   expect(one.start).toBeGreaterThanOrEqual((beat - 1) * 480 - 10);
   // Half a second at 120 bpm is one beat. The machine running the test may be late, never early.
   expect(one.dur).toBeGreaterThan(440);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(async () => (await lead(page)).length).toBe(0);
+});
+
+test('recording over a loop keeps every pass, in one undo step', async ({ page }) => {
+  await fakeMidi(page);
+  // One section of one bar, two seconds long, going round and round.
+  await open(page, [], { sections: [{ id: 's1', name: 'Verse', chords: [], repeat: 1, bars: 1, notes: {} }] });
+  await page.getByRole('button', { name: 'Record', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Record', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  // Straight to Space, as anybody would: it starts the song and leaves Record on.
+  await page.keyboard.press('Space');
+  await expect(page.locator('.lcd-position .lcd-big')).toHaveText(/1\.2\./, { timeout: 30_000 });
+  await expect(page.getByRole('button', { name: 'Record', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  const tap = async (pitch: number, ms: number) => { await play(page, 0x90, pitch, 90); await page.waitForTimeout(ms); await play(page, 0x80, pitch, 0); };
+  await tap(60, 200);
+  await page.waitForTimeout(2600);
+  await tap(64, 200);
+  // Held for longer than the whole loop, so it always crosses the end.
+  await tap(67, 2300);
+  await page.waitForTimeout(500);
+  await tap(71, 200);
+  await page.keyboard.press('Space');
+  await expect.poll(async () => (await lead(page)).map((n) => n.pitch).sort()).toEqual([60, 64, 67, 71]);
+  const held = (await lead(page)).find((n) => n.pitch === 67)!;
+  expect(held.start + held.dur).toBe(BAR);
   await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(async () => (await lead(page)).length).toBe(0);
 });
