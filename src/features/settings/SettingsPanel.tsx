@@ -65,8 +65,9 @@ export function SettingsPanel({ prefs, onClose }: { prefs: Prefs; onClose: () =>
             <li>Piano, bass and guitars: <Out to="https://github.com/gleitz/midi-js-soundfonts">FluidR3 GM</Out>, <Out to="https://creativecommons.org/licenses/by/3.0/us/">CC BY 3.0 US</Out></li>
             <li>Ukulele: <Out to="https://github.com/freepats/ukulele1">FreePats ukulele1</Out> by Mateusz Dąbrowski, <Out to="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</Out></li>
             <li>Drums: <Out to="https://github.com/teropa/drumkit#license">teropa/drumkit</Out>, with kick, snare and closed hi-hat by DWSD. CC BY and CC0</li>
-            <li>Fonts: Fraunces, Instrument Sans and DM Mono, SIL Open Font License 1.1</li>
-            <li>React, MIT licence</li>
+            <li>Fonts: Fraunces, Instrument Sans, DM Mono and Bravura, SIL Open Font License 1.1</li>
+            <li>React and VexFlow, MIT licence</li>
+            <li><Out to={`${import.meta.env.BASE_URL}licences.txt`}>Full licence texts</Out></li>
           </ul>
         </details>
       </section>

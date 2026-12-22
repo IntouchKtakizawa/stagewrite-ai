@@ -1,7 +1,7 @@
 {
   "name": "stagewrite",
   "private": true,
-  "version": "3.0.0-dev.0",
+  "version": "3.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -33,5 +33,5 @@
     "vite": "^8.3.6",
     "vitest": "^5.1.2"
   },
-  "description": "Mobile-first songwriting studio: generate, edit and hear chord progressions."
+  "description": "Songwriting and arranging studio in the browser: chords, piano roll, notation, drums and lyrics."
 }
