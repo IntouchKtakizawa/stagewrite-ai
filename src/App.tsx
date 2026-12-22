@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { decodeShare, newProject, useProject, type Project } from './state/project';
+import { decodeShare, isTouched, newProject, useProject, type Project } from './state/project';
 import { getSong, upsertSong, writeJournal, type StartReport } from './state/library';
 import { engine, type LoadResult, type TransportOptions } from './audio/engine';
 import { renderArrangement } from './audio/arrange';
@@ -68,7 +68,8 @@ export default function App({ report }: { report: StartReport }) {
   useEffect(() => {
     openShared.current = (shared) => {
       const previous = api.current();
-      void upsertSong(shared);
+      // When it cannot be stored, the editor has to know, to say so and to go on trying.
+      void upsertSong(shared).then((ok) => { if (!ok) void api.flush(); });
       switchTo(shared);
       setUi({ mode: 'studio' });
       toast(`Opened shared song "${shared.name}". Your previous song is saved in Projects.`, { label: 'Go back', run: () => switchTo(getSong(previous.id) ?? previous) });
@@ -154,7 +155,7 @@ export default function App({ report }: { report: StartReport }) {
     if (watching.current) return;
     watching.current = true;
     watchForUpdates((apply) => {
-      const run = () => { writeJournal(api.current()); apply(); };
+      const run = () => { if (isTouched(api.current())) writeJournal(api.current(), true); apply(); };
       setInstallUpdate(() => run);
       toast('A new version of StageWrite is ready.', { label: 'Reload', run }, true);
     });

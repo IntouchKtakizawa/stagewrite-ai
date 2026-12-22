@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { getUi, setUi, useStudio } from '../../app/studio';
 import { Dialog } from '../../components/ui';
-import { onNotice, storageProblem, subscribeLibrary, type Recovered, type StartReport, type StorageProblem } from '../../state/library';
+import { onNotice, storageProblem, subscribeLibrary, waitingSong, type Recovered, type StartReport, type StorageProblem } from '../../state/library';
 import type { ConflictChoice, Project } from '../../state/project';
 import { describeChanges } from './diff';
 import './guard.css';
@@ -32,6 +32,7 @@ export function SongGuard({ report }: { report: StartReport }) {
   const { api, project: p, toast, openDialog } = useStudio();
   const { conflict, saveState } = api;
   const problem = useSyncExternalStore(subscribeLibrary, storageProblem);
+  const waiting = useSyncExternalStore(subscribeLibrary, waitingSong);
   // An ordinary reload also puts back the last moment's work. Only a crash, or a surprise, is news.
   const [recovered, setRecovered] = useState(() => report.recovered.filter((r) => !r.closing || r.how !== 'restored'));
 
@@ -52,6 +53,12 @@ export function SongGuard({ report }: { report: StartReport }) {
           <p>{PROBLEMS[problem ?? 'failed']}</p>
           <button type="button" className="btn" onClick={() => openDialog('export')}>Export</button>
           {(problem === 'blocked' || problem === 'outdated' || problem === 'unreadable' || problem === 'closed') && <button type="button" className="btn" onClick={() => location.reload()}>Reload</button>}
+        </Strip>
+      )}
+      {!failing && waiting && (
+        <Strip alert>
+          <p>The changes to "{waiting.name}" are not saved{problem === 'full' ? ', because this device is out of storage. Free some space, or open the song and export it' : ' yet. StageWrite keeps trying. Open the song and export it to be safe'}.</p>
+          <button type="button" className="btn" onClick={() => api.switchTo(waiting)}>Open "{waiting.name}"</button>
         </Strip>
       )}
       {conflict && (

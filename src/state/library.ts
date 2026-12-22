@@ -122,6 +122,17 @@ export const asCopy = (p: Project, suffix: string): Project => ({ ...p, id: uid(
 const learn = (p: Project, rev: number, by: string | undefined) => { songs.set(p.id, p); revs.set(p.id, rev); writers.set(p.id, by); };
 const forget = (id: string) => { songs.delete(id); revs.delete(id); writers.delete(id); unsaved.delete(id); };
 
+/**
+ * Keep a song that did not reach the disk, with the revision its edits started from. Another tab may
+ * write the song meanwhile, and only that number tells the two apart.
+ */
+function hold(p: Project, base: number) {
+  if (!unsaved.has(p.id) && !(p.id === openId && bases.has(p.id))) bases.set(p.id, base);
+  unsaved.set(p.id, p);
+}
+/** The revision that changes to this song started from. */
+const baseOf = (id: string) => (id === openId || unsaved.has(id) ? bases.get(id) : undefined) ?? revs.get(id) ?? 0;
+
 type Verdict = 'saved' | 'conflict' | 'deleted' | 'unreadable';
 
 /**
@@ -164,7 +175,8 @@ export type SaveResult = { ok: true } | { ok: false; why: 'conflict' | 'deleted'
 export function openInEditor(id: string) {
   openId = id;
   opened = songs.get(id);
-  bases.set(id, revs.get(id) ?? 0);
+  // Edits that are still waiting started from an earlier revision than the one another tab may have written since.
+  if (!unsaved.has(id) || !bases.has(id)) bases.set(id, revs.get(id) ?? 0);
   // The song that was open before may still be waiting for room on the disk.
   if (unsaved.size) retryLater();
 }
@@ -183,17 +195,24 @@ export function saveOpen(p: Project, viewOnly = false): Promise<SaveResult> {
       if (verdict !== 'saved') return { ok: false, why: verdict === 'deleted' ? 'deleted' : 'conflict' };
       bases.set(p.id, revs.get(p.id)!);
     } catch (e) {
-      unsaved.set(p.id, p);
+      hold(p, expected);
       noteProblem(problemOf(e));
+      publish();
       retryLater();
       return { ok: false, why: problemOf(e) };
     }
     if (!db.persistent) { unsaved.set(p.id, p); return { ok: false, why: db.problem ?? 'none' }; }
     noteProblem(null);
     clearJournal(p);
+    publish();
     if (!viewOnly) { announce([p.id]); void askToPersistOnce(); }
     return { ok: true };
   });
+}
+
+/** The editor may have opened this very copy while it was waiting to be written. That write is ours, not another tab's. */
+function rebase(p: Project, from: number) {
+  if (p.id === openId && p === opened && bases.get(p.id) === from) bases.set(p.id, revs.get(p.id)!);
 }
 
 /** Save songs that are not in the editor. Resolves false when any of them could not be written to disk. */
@@ -202,21 +221,20 @@ export function upsertSongs(ps: Project[]): Promise<boolean> {
   for (const p of ps) songs.set(p.id, p);
   publish();
   return queue(async () => {
+    const expected = new Map(ps.map((p) => [p.id, baseOf(p.id)]));
     try {
-      const expected = new Map(ps.map((p) => [p.id, revs.get(p.id) ?? 0]));
       const verdicts = await writeSongs(ps.map((song) => ({ song, expected: expected.get(song.id)! })));
-      // The editor may have opened this very copy while it was waiting to be written. That write is ours, not another tab's.
-      for (const p of ps) if (p.id === openId && p === opened && verdicts.get(p.id) === 'saved' && bases.get(p.id) === expected.get(p.id)) bases.set(p.id, revs.get(p.id)!);
+      for (const p of ps) if (verdicts.get(p.id) === 'saved') rebase(p, expected.get(p.id)!);
       const refused = ps.filter((p) => verdicts.get(p.id) !== 'saved');
       // What is on disk stays the truth for a song that could not replace it.
       for (const p of refused) { const old = before.get(p.id); if (old) songs.set(p.id, old); else songs.delete(p.id); }
       if (refused.length) publish();
       announce(ps.map((p) => p.id));
-      if (!db.persistent) for (const p of ps) unsaved.set(p.id, p);
+      if (!db.persistent) for (const p of ps) hold(p, revs.get(p.id) ?? 0);
       return db.persistent && !refused.length;
     } catch (e) {
       // Still open to the user, and tried again, but honestly marked as not saved.
-      for (const p of ps) { unsaved.set(p.id, p); writeJournal(p); }
+      for (const p of ps) { hold(p, expected.get(p.id)!); writeJournal(p); }
       noteProblem(problemOf(e));
       publish();
       retryLater();
@@ -236,11 +254,12 @@ function retryLater() {
       const waiting = [...unsaved.values()].filter((p) => p.id !== openId);
       if (!waiting.length) return;
       try {
-        const verdicts = await writeSongs(waiting.map((song) => ({ song, expected: bases.get(song.id) ?? revs.get(song.id) ?? 0 })));
+        const expected = new Map(waiting.map((p) => [p.id, baseOf(p.id)]));
+        const verdicts = await writeSongs(waiting.map((song) => ({ song, expected: expected.get(song.id)! })));
         noteProblem(null);
         for (const p of waiting) {
           const v = verdicts.get(p.id)!;
-          if (v !== 'saved') await keepBeside(p);
+          if (v !== 'saved') await keepBeside(p); else rebase(p, expected.get(p.id)!);
           clearJournal(p);
         }
         announce(waiting.map((p) => p.id));
@@ -254,9 +273,10 @@ function retryLater() {
 
 /** Changes that lost their place: store them as a song of their own and say so. Call inside the queue. */
 async function keepBeside(p: Project): Promise<Project> {
-  unsaved.delete(p.id);
   const copy = asCopy(p, 'this tab');
   await writeSongs([{ song: copy, expected: 0 }]);
+  // Only now: had that failed, the edits would still be waiting.
+  unsaved.delete(p.id);
   learn(copy, 1, tab);
   await reread([p.id]);
   notice(`"${p.name}" was ${revs.has(p.id) ? 'also changed' : 'deleted'} in another tab. Your changes are kept as "${copy.name}".`);
@@ -271,7 +291,12 @@ export const keepChangesBeside = (p: Project): Promise<Project | null> => queue(
     announce([copy.id]);
     publish();
     return copy;
-  } catch (e) { noteProblem(problemOf(e)); return null; }
+  } catch (e) {
+    if (p.id !== openId) { hold(p, bases.get(p.id) ?? 0); retryLater(); }
+    noteProblem(problemOf(e));
+    publish();
+    return null;
+  }
 });
 
 /**
@@ -305,21 +330,30 @@ export const acceptRemote = (id: string) => { bases.set(id, revs.get(id) ?? 0); 
 /** Change songs that are not in the editor, starting from what is on disk now. All of them or none. */
 export function patchSongs(ids: string[], patch: (p: Project) => Project): Promise<boolean> {
   return queue(async () => {
-    const next: { p: Project; rev: number }[] = [];
+    const next: { p: Project; rev: number; whole: boolean }[] = [];
     try {
       await db.change(ids.map((id): Change => ({
         store: 'songs', key: id, decide: (cur) => {
-          const p = parseProject(cur);
+          // Edits still waiting for the disk go along, as long as nobody else has changed the song.
+          const mine = baseOf(id) === revOf(cur) ? unsaved.get(id) : undefined;
+          const p = mine ?? parseProject(cur);
           if (!p) return undefined;
           const changed = patch(p);
-          next.push({ p: changed, rev: revOf(cur) + 1 });
+          next.push({ p: changed, rev: revOf(cur) + 1, whole: !!mine });
           return record(changed, revOf(cur) + 1);
         },
       })));
     } catch (e) { noteProblem(problemOf(e)); return false; }
-    for (const { p, rev } of next) learn(p, rev, tab);
+    for (const { p, rev, whole } of next) {
+      const waiting = !whole && unsaved.get(p.id);
+      learn(p, rev, tab);
+      if (waiting) songs.set(p.id, waiting);
+      if (whole) { unsaved.delete(p.id); clearJournal(p); if (!db.persistent) hold(p, rev); }
+    }
     announce(ids);
     publish();
+    // Opened while this was being written: the editor still has the song as it was.
+    for (const { p, rev } of next) if (p.id === openId && bases.get(p.id) === rev - 1) remoteListeners.forEach((l) => l(p.id, p));
     return db.persistent;
   });
 }
@@ -331,6 +365,8 @@ async function reread(ids: string[]) {
   for (const id of ids) {
     let cur: unknown;
     try { cur = await db.get('songs', id); } catch { continue; }
+    // Not on disk, but there are edits here that never got there. Those are not for another tab to throw away.
+    if (cur === undefined && unsaved.has(id) && (id !== openId || !revs.has(id))) { revs.delete(id); writers.delete(id); continue; }
     if (cur === undefined) { forget(id); unreadable.delete(id); continue; }
     const p = parseProject(cur);
     if (!p) { forget(id); unreadable.add(id); continue; }
@@ -483,12 +519,29 @@ interface Journal { project: Project; tab?: string; base?: number; /** Written w
 const journalKey = (id: string) => `${JOURNAL}:${id}:${tab}`;
 const journaled = new Map<string, Project>();
 
+/** Revisions counted without the database mean nothing to the real one, so they must never match it. */
+const NO_BASE = -1;
+
 /** Synchronous copy of unsaved work. False when it did not fit. */
 export function writeJournal(p: Project, closing = false): boolean {
-  const j: Journal = { project: p, tab, base: bases.get(p.id) ?? revs.get(p.id) ?? 0, closing };
+  const j: Journal = { project: p, tab, base: db.persistent ? bases.get(p.id) ?? revs.get(p.id) ?? 0 : NO_BASE, closing };
   const ok = safeSet(journalKey(p.id), JSON.stringify(j));
   if (ok) journaled.set(p.id, p);
   return ok;
+}
+/** The last chance before the page goes: copy the waiting songs that are not in the editor. False when one did not fit. */
+export function journalWaiting(): boolean {
+  let ok = true;
+  for (const p of unsaved.values()) {
+    const j = journaled.get(p.id);
+    if (p.id !== openId && !(j && sameWork(j, p)) && !writeJournal(p, true)) ok = false;
+  }
+  return ok;
+}
+/** A song other than the open one with edits that are not on disk. */
+export function waitingSong(): Project | null {
+  if (db.persistent) for (const p of unsaved.values()) if (p.id !== openId) return p;
+  return null;
 }
 /** `p` is on disk, so its journal has done its job, unless it already holds something newer. */
 function clearJournal(p: Project) {
@@ -561,11 +614,11 @@ async function recoverJournals(): Promise<Recovered[]> {
       // Refused altogether: the journal stays for the next start.
       if (!kept) continue;
       songs.set(song.id, song);
-      if (db.persistent) { safeRemove(key); announce([song.id]); } else unsaved.set(song.id, song);
+      if (db.persistent) { safeRemove(key); announce([song.id]); } else hold(song, revs.get(song.id) ?? 0);
     } catch (e) {
       // It is in memory and its journal is still there for the next start.
       songs.set(song.id, song);
-      unsaved.set(song.id, song);
+      hold(song, revs.get(song.id) ?? 0);
       noteProblem(problemOf(e));
     }
     if (song !== p && getCurrentId() === p.id) setCurrentId(song.id);
@@ -577,12 +630,12 @@ async function recoverJournals(): Promise<Recovered[]> {
 // ---------- start ----------
 
 /** Songs to copy out of version 2 storage. Exported for tests. */
-export function collectV2(libraryRaw: string | null, draftRaw: string | null): Project[] {
+export function collectV2(libraryRaw: string | null, draftRaw: string | null, skip: (p: Project) => boolean = () => false): Project[] {
   const lib = safeParse(libraryRaw);
   const out = new Map<string, Project>();
-  if (Array.isArray(lib)) for (const x of lib) { const p = parseProject(x); if (p && !out.has(p.id)) out.set(p.id, p); }
+  if (Array.isArray(lib)) for (const x of lib) { const p = parseProject(x); if (p && !out.has(p.id) && !skip(p)) out.set(p.id, p); }
   const draft = parseProject(safeParse(draftRaw));
-  if (draft) {
+  if (draft && !skip(draft)) {
     const saved = out.get(draft.id);
     // Version 2.0 kept unsaved edits only in the draft. When it differs from the saved song, keep both.
     if (saved && !sameSong(saved, draft)) {
@@ -606,17 +659,27 @@ function damagedV2(): unknown[] {
   return out;
 }
 
+/** Which song it is and what is in it: version 2 may still be open in another tab, and go on changing it. */
+function v2Key(p: Project): string {
+  let a = 5381, b = 52711;
+  for (const c of plain(p) ?? '') { const n = c.codePointAt(0)!; a = Math.imul(a, 33) ^ n; b = Math.imul(b, 31) ^ n; }
+  return `${p.id}#${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}`;
+}
+
 async function importV2(): Promise<number> {
   const known = await db.get('meta', 'v2-imported');
   const seen = new Set<string>(Array.isArray(known) ? (known as string[]) : []);
-  const found = collectV2(safeGet(V2_LIBRARY), safeGet(V2_DRAFT)).filter((p) => !seen.has(p.id));
-  const fresh = found.filter((p) => !songs.has(p.id) && !unreadable.has(p.id));
+  const ids = new Set([...seen].map((k) => k.split('#')[0]));
+  const keys: string[] = [];
+  const found = collectV2(safeGet(V2_LIBRARY), safeGet(V2_DRAFT), (p) => { const k = v2Key(p); keys.push(k); return seen.has(k) || seen.has(p.id); });
+  // Changed in version 2 after it was brought over: it cannot replace what was made of it here, so it stands beside it.
+  const fresh = found.flatMap((p) => (ids.has(p.id) ? [asCopy(p, 'from version 2')] : songs.has(p.id) || unreadable.has(p.id) ? [] : [p]));
   if (found.length) {
-    const done: Change = { store: 'meta', key: 'v2-imported', decide: () => [...seen, ...found.map((p) => p.id)] };
+    const done: Change = { store: 'meta', key: 'v2-imported', decide: () => [...new Set([...seen, ...keys])] };
     // Shown even if copying fails: the originals are still in place and it is tried again next time.
     for (const p of fresh) songs.set(p.id, p);
     try { await writeSongs(fresh.map((song) => ({ song, expected: 0 })), [done]); } catch (e) {
-      for (const p of fresh) unsaved.set(p.id, p);
+      for (const p of fresh) hold(p, 0);
       noteProblem(problemOf(e));
     }
   }

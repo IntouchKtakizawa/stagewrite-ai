@@ -126,3 +126,18 @@ test('giving a note the length it has is not an edit', async ({ page }) => {
   await expect(undo(page)).toBeDisabled();
   expect((await storedSong<Song>(page)).sections).toHaveLength(2);
 });
+
+test('says so when a song that is no longer open could not be saved, and leads back to it', async ({ page }) => {
+  await open(page);
+  await expect.poll(async () => (await storedSong<Song>(page)).sections.length).toBe(2);
+  await page.evaluate(() => { IDBObjectStore.prototype.put = () => { throw new DOMException('', 'QuotaExceededError'); }; });
+  await page.locator('.doc-name').fill('Edited name');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.guard')).toContainText('out of storage');
+  await page.keyboard.press('Alt+n');
+  await expect(page.locator('.doc-name')).toHaveValue('Untitled song');
+  await expect(page.locator('.guard')).toContainText('The changes to "Edited name" are not saved');
+  await page.locator('.guard').screenshot({ path: test.info().outputPath('guard.png') });
+  await page.getByRole('button', { name: 'Open "Edited name"' }).click();
+  await expect(page.locator('.doc-name')).toHaveValue('Edited name');
+});

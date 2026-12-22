@@ -391,3 +391,111 @@ describe('versions', () => {
     expect(await lib.listSnapshots(p.id)).toHaveLength(1);
   });
 });
+
+describe('edits that are still waiting for the disk', () => {
+  const full = () => vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => { throw new DOMException('', 'QuotaExceededError'); });
+  /** Another tab writes the song: same disk, another writer. */
+  const elsewhere = async (id: string, change: (p: Project) => Project) => { const other = await started(); expect(await other.lib.patchSongs([id], change)).toBe(true); };
+
+  it('do not replace what another tab saved meanwhile when the song is opened again', async () => {
+    const { lib } = await started();
+    const a = songAt({ name: 'A' }), b = songAt({ name: 'B' });
+    await lib.upsertSongs([a, b]);
+    lib.openInEditor(a.id);
+    const put = full();
+    const mine = { ...a, name: 'Mine', updatedAt: 20 };
+    expect(await lib.saveOpen(mine)).toEqual({ ok: false, why: 'full' });
+    put.mockRestore();
+    lib.openInEditor(b.id);
+    await elsewhere(a.id, (p) => ({ ...p, name: 'Theirs' }));
+    await lib.readSong(a.id);
+    lib.openInEditor(a.id);
+    expect(await lib.saveOpen(mine)).toEqual({ ok: false, why: 'conflict' });
+    expect((await lib.readSong(a.id))!.name).toBe('Theirs');
+  });
+  it('are kept when the song has never been on the disk, or is deleted elsewhere', async () => {
+    const { lib } = await started();
+    const old = songAt({ name: 'Old' });
+    await lib.upsertSong(old);
+    const put = full();
+    const fresh = songAt({ name: 'Imported' });
+    expect(await lib.upsertSong(fresh)).toBe(false);
+    expect(await lib.upsertSong({ ...old, name: 'Old, edited', updatedAt: 20 })).toBe(false);
+    put.mockRestore();
+    lib.openInEditor(fresh.id);
+    await lib.checkOpenSong();
+    expect(lib.getSong(fresh.id)?.name).toBe('Imported');
+    expect(lib.isUnsaved(fresh.id)).toBe(true);
+    const other = await started();
+    await other.lib.removeSong(old.id);
+    await lib.readSong(old.id);
+    expect(lib.isUnsaved(old.id)).toBe(true);
+    expect(lib.getSong(old.id)?.name).toBe('Old, edited');
+  });
+  it('are named, and copied before the page goes, for a song that is not open', async () => {
+    const { lib } = await started();
+    const a = songAt({ name: 'A' }), b = songAt({ name: 'B' });
+    await lib.upsertSongs([a, b]);
+    lib.openInEditor(a.id);
+    const put = full();
+    const set = vi.spyOn(localStorage, 'setItem').mockImplementation(() => { throw new DOMException('', 'QuotaExceededError'); });
+    await lib.saveOpen({ ...a, name: 'A2', updatedAt: 20 });
+    expect(lib.waitingSong()).toBeNull();
+    lib.openInEditor(b.id);
+    expect(lib.waitingSong()?.name).toBe('A2');
+    expect(lib.journalWaiting()).toBe(false);
+    set.mockRestore();
+    expect(lib.journalWaiting()).toBe(true);
+    put.mockRestore();
+    const next = await started();
+    expect(next.report.recovered.map((r) => r.name)).toEqual(['A2']);
+  });
+  it('go along when the song is renamed, and are saved with it', async () => {
+    const { lib } = await started();
+    const fresh = songAt({ name: 'Imported', bpm: 77 });
+    const put = full();
+    await lib.upsertSong(fresh);
+    put.mockRestore();
+    expect(await lib.patchSongs([fresh.id], (p) => ({ ...p, name: 'Renamed' }))).toBe(true);
+    expect(lib.isUnsaved(fresh.id)).toBe(false);
+    expect(await lib.readSong(fresh.id)).toMatchObject({ name: 'Renamed', bpm: 77 });
+  });
+});
+
+it('tells the editor about a change to a song that was opened before it was written', async () => {
+  const { lib } = await started();
+  const p = songAt({ name: 'Song' });
+  await lib.upsertSong(p);
+  const told: (Project | null)[] = [];
+  lib.onRemoteChange((id, theirs) => { told.push(theirs); lib.acceptRemote(id); });
+  const patched = lib.patchSongs([p.id], (x) => ({ ...x, favourite: true }));
+  lib.openInEditor(p.id);
+  await patched;
+  expect(told.map((x) => x?.favourite)).toEqual([true]);
+  expect(await lib.saveOpen({ ...told[0]!, name: 'Edited', updatedAt: 30 })).toEqual({ ok: true });
+  expect(await lib.readSong(p.id)).toMatchObject({ name: 'Edited', favourite: true });
+});
+
+it('never takes work from a session without its database for a newer revision of the real song', async () => {
+  const { lib } = await started();
+  const real = songAt({ name: 'Real' });
+  await lib.upsertSong(real);
+  vi.stubGlobal('indexedDB', undefined);
+  const blocked = await started();
+  await blocked.lib.upsertSong({ ...real, name: 'Stale' });
+  blocked.lib.openInEditor(real.id);
+  blocked.lib.writeJournal({ ...real, name: 'Stale, edited', updatedAt: 99 });
+  expect([...store.values()].some((v) => v.includes('"base":-1'))).toBe(true);
+});
+
+it('brings over what a version 2 tab changed after its songs were copied', async () => {
+  store.set('stagewrite2:library', JSON.stringify([v2('a', 'One')]));
+  store.set('stagewrite2:draft', JSON.stringify(v2('a', 'One')));
+  expect((await started()).report.importedV2).toBe(1);
+  expect((await started()).report.importedV2).toBe(0);
+  store.set('stagewrite2:draft', JSON.stringify({ ...v2('a', 'One', 9000), notes: 'more words' }));
+  const later = await started();
+  expect(later.report.importedV2).toBe(1);
+  expect(later.lib.loadLibrary().map((p) => [p.name, p.notes]).sort()).toEqual([['One (from version 2)', 'more words'], ['One', 'words']]);
+  expect((await started()).report.importedV2).toBe(0);
+});

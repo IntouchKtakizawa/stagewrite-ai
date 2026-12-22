@@ -5,7 +5,7 @@ import { barQuarters, COMMON_TIME, stepsPerBar, type TimeSignature } from '../mu
 import { fitDrums, instrumentLabel, isBassInstrument, type InstrumentId } from '../audio/presets';
 import { BAND_CHANNELS, LIMITS, playbackForGenre, SCHEMA_VERSION, type BandChannel, type PlaybackSettings, type Project, type Section, type Track } from './schema';
 import {
-  acceptOverwrite, acceptRemote, addSnapshot, checkOpenSong, getCurrentId, getSong, isUnsaved, keepChangesBeside, onRemoteChange,
+  acceptOverwrite, acceptRemote, addSnapshot, checkOpenSong, getCurrentId, getSong, isUnsaved, journalWaiting, keepChangesBeside, onRemoteChange,
   openInEditor, readSong, sameSong, sameWork, saveOpen, setCurrentId, writeJournal,
 } from './library';
 import { change, redo as redoStep, startHistory, undo as undoStep, type ChangeOptions, type History } from './history';
@@ -329,11 +329,12 @@ export function useProject() {
       void save(p);
     };
     const onVisibility = () => { if (document.visibilityState === 'hidden') flush(); else void checkOpenSong(); };
-    const onLeave = (e: BeforeUnloadEvent) => { flush(); if (!journalOk.current && ref.current.present !== lastSaved.current) e.preventDefault(); };
+    const onLeave = (e: BeforeUnloadEvent) => { flush(); const others = journalWaiting(); if (!others || (!journalOk.current && ref.current.present !== lastSaved.current)) e.preventDefault(); };
     document.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener('pagehide', flush);
+    const onHide = () => { flush(); journalWaiting(); };
+    window.addEventListener('pagehide', onHide);
     window.addEventListener('beforeunload', onLeave);
-    return () => { document.removeEventListener('visibilitychange', onVisibility); window.removeEventListener('pagehide', flush); window.removeEventListener('beforeunload', onLeave); };
+    return () => { document.removeEventListener('visibilitychange', onVisibility); window.removeEventListener('pagehide', onHide); window.removeEventListener('beforeunload', onLeave); };
   }, [save]);
 
   /** Take over another tab's version as one step that can be undone. The section on screen stays the same. */
