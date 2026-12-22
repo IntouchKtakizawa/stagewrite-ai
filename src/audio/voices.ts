@@ -298,7 +298,7 @@ const SYNTHS: Record<SynthInstrument, { level: number; build: Build }> = {
  * does not upset the mix.
  */
 const SAMPLE_LEVEL: Partial<Record<InstrumentId, number>> = {
-  piano: 2.4, bass: 1.55, 'guitar-clean': 1.7, 'guitar-nylon': 1.7, 'guitar-jazz': 1.4, 'guitar-overdrive': 0.8, 'guitar-distortion': 0.8, ukulele: 0.6,
+  piano: 2.4, bass: 2.2, 'guitar-clean': 1.7, 'guitar-nylon': 1.7, 'guitar-jazz': 1.4, 'guitar-overdrive': 0.8, 'guitar-distortion': 0.8, ukulele: 0.6,
 };
 
 const RELEASE: Partial<Record<InstrumentId, number>> = { bass: 0.09, piano: 0.28 };
@@ -353,5 +353,5 @@ export function startClick(ctx: BaseAudioContext, dest: AudioNode, time: number,
   env.gain.linearRampToValueAtTime(1, time + 0.002);
   env.gain.setTargetAtTime(0, time + 0.002, 0.012);
   osc.connect(env);
-  return makeVoice(ctx, dest, env, [osc], time, time + 0.09, 0.5);
+  return makeVoice(ctx, dest, env, [osc], time, time + 0.09, 0.8);
 }

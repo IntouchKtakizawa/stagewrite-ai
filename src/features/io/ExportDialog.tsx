@@ -72,8 +72,11 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
         bpm: p.bpm, humanize: p.playback.humanize, mix: mixLevels(p), sampleRate: rate, bits,
         signal: control.signal, onProgress: setProgress,
       });
-      if (to) finish(await to(blob), 'Audio');
+      if (to) finish(await to.write(blob), 'Audio');
       else setReady({ blob, name: file });
+    } catch (e) {
+      await to?.discard();
+      throw e;
     } finally { setProgress(null); }
   };
 

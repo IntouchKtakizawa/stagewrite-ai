@@ -25,6 +25,10 @@ async function importFile(page: Page, name: string, data: string | Buffer) {
   await page.keyboard.press('ControlOrMeta+i');
   await page.getByLabel('File to import').setInputFiles(pick(name, data));
 }
+async function confirmImport(page: Page) {
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+}
 async function exportAs(page: Page, format: RegExp, prepare?: () => Promise<void>) {
   await page.keyboard.press('ControlOrMeta+e');
   await page.getByRole('radio', { name: format }).check();
@@ -56,7 +60,7 @@ test('renders every instrument to audio: audible, in time and below full scale',
   // One after another, two bars (four seconds) each: a rest, one beat, then silence.
   const parts = ids.map((instrument, i) => ({ instrument, notes: [{ pitch: instrument.includes('bass') ? 36 : 64, start: i * 8 * PPQ + PPQ, dur: PPQ, vel: 100 }] }));
   await importFile(page, 'all.json', JSON.stringify(song(parts)));
-  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await confirmImport(page);
   const wav = readWav((await exportAs(page, /Audio/)).data);
   expect([wav.rate, wav.bits]).toEqual([48000, 24]);
   expect(wav.seconds).toBeCloseTo(ids.length * 4 - 2 + 2, 3);
@@ -77,13 +81,13 @@ test('a very dense song stays under the ceiling, and mute is respected', async (
   await open(page);
   const wall = (instrument: string, low: number, mute = false) => ({ instrument, mute, notes: Array.from({ length: 64 }, (_, i) => ({ pitch: low + (i % 8) * 3, start: Math.floor(i / 8) * 240, dur: 480, vel: 127 })) });
   await importFile(page, 'dense.json', JSON.stringify(song(['piano', 'strings', 'organ', 'lead', 'pad', 'guitar-distortion'].map((x) => wall(x, 48)))));
-  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await confirmImport(page);
   const loud = readWav((await exportAs(page, /Audio/, async () => { await page.getByRole('button', { name: '44.1 kHz' }).click(); await page.getByRole('button', { name: '16-bit' }).click(); })).data);
   expect([loud.rate, loud.bits]).toEqual([44100, 16]);
   expect(loud.rms(0, 2)).toBeGreaterThan(0.05);
   expect(loud.peak).toBeLessThan(0.975);
   await importFile(page, 'muted.json', JSON.stringify(song([wall('piano', 48, true)])));
-  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await confirmImport(page);
   expect(readWav((await exportAs(page, /Audio/)).data).peak).toBe(0);
 });
 
@@ -100,7 +104,7 @@ test('schedules playback ahead of time and evenly', async ({ page }) => {
   await open(page);
   const steady = Array.from({ length: 64 }, (_, i) => ({ pitch: 60, start: i * 60, dur: 50, vel: 90 }));
   await importFile(page, 'steady.json', JSON.stringify(song([{ instrument: 'piano', notes: steady }])));
-  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await confirmImport(page);
   await page.keyboard.press('Space');
   await expect.poll(() => page.evaluate(() => (window as unknown as { starts: unknown[] }).starts.length), { timeout: 20_000 }).toBe(64);
   const starts = await page.evaluate(() => (window as unknown as { starts: { when: number; lead: number }[] }).starts);
@@ -116,15 +120,15 @@ test('exports MIDI and brings it back as a new song', async ({ page }) => {
   await open(page);
   await importFile(page, 'mine.json', JSON.stringify(song([{ instrument: 'strings', notes: [{ pitch: 60, start: 0, dur: 480, vel: 80 }, { pitch: 64, start: 480, dur: 960, vel: 90 }] }], { name: 'Première' })));
   await expect(page.getByRole('heading', { name: 'Première' })).toBeVisible();
-  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await confirmImport(page);
   const midi = await exportAs(page, /MIDI/);
   expect(midi.name).toBe('première.mid');
   await importFile(page, 'back.mid', midi.data);
   await expect(page.getByRole('heading', { name: 'Première' })).toBeVisible();
   await expect(page.getByRole('row', { name: /strings 0 String ensemble 2/ })).toBeVisible();
   await expect(page.getByText('120 BPM').last()).toBeVisible();
-  await page.getByRole('button', { name: 'Import', exact: true }).click();
-  await expect(page.getByText('Imported "Première"')).toBeVisible();
+  await confirmImport(page);
+  await expect(page.getByText('Imported "Première"').last()).toBeVisible();
   // Both copies are in the backup.
   const backup = JSON.parse((await exportAs(page, /All songs/)).data.toString()) as { projects: { name: string; id: string }[] };
   expect(backup.projects.filter((p) => p.name === 'Première')).toHaveLength(2);
@@ -137,7 +141,7 @@ test('exports a chart, a song file and a link, and warns about a very long link'
   expect((await exportAs(page, /Chord chart/)).data.toString()).toContain('4/4');
   expect(JSON.parse((await exportAs(page, /Song file/)).data.toString()).projects).toHaveLength(1);
   await importFile(page, 'long.json', JSON.stringify(song([{ instrument: 'piano', notes: Array.from({ length: 1500 }, (_, i) => ({ pitch: 40 + (i % 40), start: i * 60, dur: 50, vel: 90 })) }])));
-  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await confirmImport(page);
   await page.keyboard.press('ControlOrMeta+e');
   await page.getByRole('radio', { name: /Share link/ }).check();
   await expect(page.getByText(/characters long/)).toBeVisible();
@@ -160,11 +164,46 @@ test('audio export can be cancelled', async ({ page }) => {
   await open(page);
   const long = { ...song([{ instrument: 'strings', notes: Array.from({ length: 4000 }, (_, i) => ({ pitch: 40 + (i % 40), start: i * 120, dur: 900, vel: 90 })) }]) };
   await importFile(page, 'long.json', JSON.stringify(long));
-  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await confirmImport(page);
   await page.keyboard.press('ControlOrMeta+e');
   await page.getByRole('button', { name: 'Export', exact: true }).click();
   await expect(page.getByRole('progressbar', { name: 'Rendering audio' })).toBeVisible();
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeEnabled();
   await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('saves through the system dialog, and leaves no empty file when cancelled', async ({ page }) => {
+  // A stand-in for the browser's own save dialog, which a test cannot operate.
+  await page.addInitScript(() => {
+    const log: { name: string; bytes: number; head: string; removed: boolean }[] = [];
+    Object.assign(window, { saved: log, showSaveFilePicker: ({ suggestedName }: { suggestedName: string }) => {
+      const file = { name: suggestedName, bytes: 0, head: '', removed: false };
+      log.push(file);
+      return Promise.resolve({
+        createWritable: () => Promise.resolve({ write: async (b: Blob) => { file.bytes = b.size; file.head = await b.slice(0, 4).text(); }, close: () => Promise.resolve() }),
+        remove: () => { file.removed = true; return Promise.resolve(); },
+      });
+    } });
+  });
+  const saved = () => page.evaluate(() => (window as unknown as { saved: { name: string; bytes: number; head: string; removed: boolean }[] }).saved);
+  await page.goto('/');
+  await expect(page.locator('main')).toBeVisible();
+  for (const format of [/MIDI/, /Audio/]) {
+    await page.keyboard.press('ControlOrMeta+e');
+    await page.getByRole('radio', { name: format }).check();
+    await page.getByRole('button', { name: 'Export', exact: true }).click();
+    await expect(page.locator('dialog[open]')).toHaveCount(0, { timeout: 60_000 });
+  }
+  const [midi, wav] = await saved();
+  expect([midi.head, wav.head, midi.removed, wav.removed]).toEqual(['MThd', 'RIFF', false, false]);
+  expect(midi.bytes).toBeGreaterThan(200);
+  expect(wav.bytes).toBeGreaterThan(1_000_000);
+
+  await importFile(page, 'long.json', JSON.stringify(song([{ instrument: 'strings', notes: Array.from({ length: 4000 }, (_, i) => ({ pitch: 40 + (i % 40), start: i * 120, dur: 900, vel: 90 })) }])));
+  await confirmImport(page);
+  await page.keyboard.press('ControlOrMeta+e');
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect.poll(async () => (await saved())[2]).toMatchObject({ bytes: 0, removed: true });
 });

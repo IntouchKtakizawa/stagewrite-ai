@@ -6,7 +6,7 @@ export interface FileKind { description: string; mime: string; extension: string
 export type SaveOutcome = 'saved' | 'shared' | 'downloaded' | 'cancelled';
 
 interface Writable { write(data: Blob): Promise<void>; close(): Promise<void> }
-interface FileHandle { createWritable(): Promise<Writable> }
+interface FileHandle { createWritable(): Promise<Writable>; remove?(): Promise<void> }
 type PickerWindow = Window & { showSaveFilePicker?: (o: { suggestedName: string; types: { description: string; accept: Record<string, string[]> }[] }) => Promise<FileHandle> };
 
 const isAbort = (e: unknown) => (e as Error | null)?.name === 'AbortError';
@@ -17,7 +17,11 @@ export function sharesFiles(name: string, kind: FileKind): boolean {
   try { return navigator.canShare({ files: [new File([''], name, { type: kind.mime })] }); } catch { return false; }
 }
 
-export type Destination = (data: Blob) => Promise<SaveOutcome>;
+export interface Destination {
+  write(data: Blob): Promise<SaveOutcome>;
+  /** The work was cancelled or failed: do not leave behind the empty file the save dialog made. */
+  discard(): Promise<void>;
+}
 
 /**
  * Ask where the file should go. Call it straight from a click, before any slow work: browsers only
@@ -28,13 +32,19 @@ export async function chooseDestination(name: string, kind: FileKind): Promise<D
   if (picker) {
     try {
       const handle = await picker.call(window, { suggestedName: name, types: [{ description: kind.description, accept: { [kind.mime]: [kind.extension] } }] });
-      return async (data) => { const w = await handle.createWritable(); await w.write(data); await w.close(); return 'saved'; };
+      return {
+        async write(data) { const w = await handle.createWritable(); await w.write(data); await w.close(); return 'saved'; },
+        async discard() { try { await handle.remove?.(); } catch { /* An empty file is all that is left. */ } },
+      };
     } catch (e) {
       if (isAbort(e)) return null;
       // Not allowed here, for instance inside a frame: download instead.
     }
   }
-  return (data) => { download(data, name, kind.mime); return Promise.resolve('downloaded'); };
+  return {
+    write(data) { download(data, name, kind.mime); return Promise.resolve('downloaded'); },
+    discard: () => Promise.resolve(),
+  };
 }
 
 /** Open the share sheet. Must run straight from a click. Falls back to a download. */
@@ -51,7 +61,7 @@ export async function saveFile(data: string | Uint8Array<ArrayBuffer> | Blob, na
   const blob = data instanceof Blob ? data : new Blob([data], { type: kind.mime });
   if (sharesFiles(name, kind)) return shareFile(blob, name, kind);
   const to = await chooseDestination(name, kind);
-  return to ? to(blob) : 'cancelled';
+  return to ? to.write(blob) : 'cancelled';
 }
 
 export const FILE_KINDS = {
