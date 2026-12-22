@@ -86,7 +86,7 @@ export interface Project {
 }
 
 export const LIMITS = { name: 80, sectionName: 24, notes: 20000, sections: 64, chordsPerSection: 256, repeat: 16, bars: 256, tracks: 24, notesPerPart: 20000, trackName: 40, folder: 40 };
-/** Chord lengths offered in the UI, in quarter notes. Stored lengths may be any half-beat multiple. */
+/** Chord lengths offered in the UI, in quarter notes. Stored lengths may be any multiple of a sixteenth note, so a bar of 7/16 fits. */
 export const CHORD_BEATS = [1, 2, 3, 4, 6, 8] as const;
 export const MAX_CHORD_BEATS = 32;
 
@@ -108,7 +108,7 @@ export function parseChord(x: unknown): Chord | null {
   if (root === undefined) return null;
   const quality = oneOf<Quality>(x.quality, QUALITIES, '');
   const beatsRaw = num(x.beats);
-  const beats = beatsRaw !== undefined && beatsRaw >= 0.5 && beatsRaw <= MAX_CHORD_BEATS ? Math.round(beatsRaw * 2) / 2 : 4;
+  const beats = beatsRaw !== undefined && beatsRaw >= 0.25 && beatsRaw <= MAX_CHORD_BEATS ? Math.round(beatsRaw * 4) / 4 : 4;
   const bass = x.bass === undefined || x.bass === null || num(x.bass) === -1 ? undefined : pc(x.bass);
   const chord: Chord = { id: str(x.id, 40, uid()), root, quality, beats };
   if (bass !== undefined && bass !== root) chord.bass = bass;
