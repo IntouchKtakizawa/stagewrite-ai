@@ -44,6 +44,9 @@ interface Anchor { time: number; tick: number; spt: number }
 
 const maxVoices = () => (typeof navigator !== 'undefined' && (navigator.hardwareConcurrency ?? 8) <= 4 ? 56 : 96);
 
+/** Longest a live key can sound; released well before that in practice. */
+const HOLD_SECONDS = 60;
+
 class Engine {
   ctx: AudioContext | null = null;
   private player: Player | null = null;
@@ -152,6 +155,15 @@ class Engine {
     const ctx = this.ensure();
     if (isSampled(instrument)) await loadSamples([nearestSamples(instrument, pitch)[0].path], ctx);
     this.playNote(instrument, pitch, ctx.currentTime + 0.01, seconds, vel, channel);
+  }
+
+  /** Start a note that sounds until the returned function is called, for playing live from a keyboard. */
+  hold(instrument: InstrumentId, pitch: number, vel = 0.8, channel = 'preview'): () => void {
+    const ctx = this.ensure();
+    // Not waiting for a sample still loading: a late note is worse than a missing one.
+    if (isSampled(instrument)) void loadSamples([nearestSamples(instrument, pitch)[0].path], ctx);
+    const voice = this.desk.note({ instrument, pitch, time: ctx.currentTime, dur: HOLD_SECONDS, vel }, channel);
+    return () => voice?.stop(ctx.currentTime, 0.14);
   }
 
   subscribe(l: Listener) { this.listeners.add(l); return () => { this.listeners.delete(l); }; }

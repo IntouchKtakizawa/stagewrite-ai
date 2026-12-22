@@ -126,11 +126,12 @@ export class Player {
     return Math.min(1, peak);
   }
 
-  private add(voice: Voice | null, channel: string, tag: Live['tag'] = null) {
-    if (!voice) return;
+  private add(voice: Voice | null, channel: string, tag: Live['tag'] = null): Voice | null {
+    if (!voice) return null;
     const entry: Live = { voice, channel, tag };
     this.live.add(entry);
     voice.onended = () => { this.live.delete(entry); };
+    return voice;
   }
 
   /** Make room at `time`: voices nobody hears go first, then the ones that have sounded longest. */
@@ -151,9 +152,10 @@ export class Player {
     if (count >= this.maxVoices) victim?.voice.stop(time);
   }
 
-  note(n: NoteSpec, channel: string) {
+  /** Null when the instrument's sample has not loaded. */
+  note(n: NoteSpec, channel: string): Voice | null {
     this.makeRoom(n.time);
-    this.add(startNote(this.ctx, this.channel(channel).gain, n), channel);
+    return this.add(startNote(this.ctx, this.channel(channel).gain, n), channel);
   }
 
   drum(voice: DrumVoice | 'crash', time: number, vel: number) {

@@ -9,12 +9,13 @@ const param = () => new Proxy({ value: 0 } as Record<string, unknown>, { get: (t
 const starts: number[] = [];
 const offsets: number[] = [];
 const oscillators: number[] = [];
+const stops: number[] = [];
 class FakeContext {
   currentTime = 0; state = 'running'; outputLatency = 0; sampleRate = 48000; destination = {};
   resumed = 0; onState: () => void = () => {};
   private make(started?: (t: number, offset: number) => void) {
     const params: Record<string, unknown> = {};
-    const node: Record<string, unknown> = { connect: (x: unknown) => x, disconnect() {}, stop() {}, setPeriodicWave() {}, getFloatTimeDomainData() {}, start: (t: number, o = 0) => started?.(+t.toFixed(4), o) };
+    const node: Record<string, unknown> = { connect: (x: unknown) => x, disconnect() {}, stop: (t: number) => stops.push(+t.toFixed(3)), setPeriodicWave() {}, getFloatTimeDomainData() {}, start: (t: number, o = 0) => started?.(+t.toFixed(4), o) };
     for (const k of ['gain', 'pan', 'threshold', 'knee', 'ratio', 'attack', 'release', 'frequency', 'detune', 'Q', 'playbackRate']) params[k] = param();
     return Object.assign(node, params);
   }
@@ -38,7 +39,7 @@ describe('engine', () => {
   const run = (seconds: number) => { for (let t = 0; t < seconds; t += 0.02) { ctx.currentTime += 0.02; vi.advanceTimersByTime(20); } };
   beforeEach(async () => {
     vi.useFakeTimers();
-    starts.length = offsets.length = oscillators.length = 0;
+    starts.length = offsets.length = oscillators.length = stops.length = 0;
     vi.stubGlobal('AudioContext', class { constructor() { ctx = new FakeContext(); return ctx; } });
     vi.stubGlobal('fetch', async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(0) }));
     vi.stubGlobal('window', globalThis);
@@ -84,6 +85,19 @@ describe('engine', () => {
     engine.stop();
     expect(engine.tick).toBeGreaterThan(8 * PPQ);
     expect(engine.tick).toBeLessThan(9 * PPQ);
+  });
+  it.each(['strings', 'piano'] as const)('holds a live %s note until its key is released', async (instrument) => {
+    engine.ensure();
+    await engine.preload(instrument);
+    const release = engine.hold(instrument, 60, 0.8);
+    expect(oscillators.length + starts.length).toBeGreaterThan(0);
+    // Nothing is due to end soon by itself, other than a short transient.
+    expect(Math.max(...stops)).toBeGreaterThan(10);
+    ctx.currentTime = 2;
+    stops.length = 0;
+    release();
+    expect(stops.length).toBeGreaterThan(0);
+    expect(Math.max(...stops)).toBeLessThan(2.3);
   });
   it('honours Stop while sounds are loading', async () => {
     const started = engine.start(arr(4), opts, 0);
