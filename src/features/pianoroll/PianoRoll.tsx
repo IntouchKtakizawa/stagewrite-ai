@@ -70,9 +70,9 @@ function Editor({ arrangement, track }: { arrangement: Arrangement; track: Track
   const ghosts = useMemo(() => (r.ghosts ? p.tracks.flatMap((t, colour) => (t.id !== track.id && section.notes[t.id]?.length ? [{ index: indexNotes(section.notes[t.id]), colour }] : [])) : []), [r.ghosts, p.tracks, section.notes, track.id]);
   const chords = useMemo(() => section.chords.reduce<Model['chords']>((list, c) => {
     const last = list.at(-1);
-    list.push({ start: last ? last.start + last.length : 0, length: c.beats * PPQ, label: prettySymbol(chordSymbol(c, flats)) });
+    list.push({ start: last ? last.start + last.length : 0, length: c.beats * PPQ, label: prettySymbol(chordSymbol(c, flats, studio.spell)) });
     return list;
-  }, []), [section.chords, flats]);
+  }, []), [section.chords, flats, studio.spell]);
   const loop = useMemo(() => {
     if (!loopRegion || scope !== 'song' || !p.playback.loop) return null;
     const seg = segments.find((s) => s.sectionIndex === sectionIndex && loopRegion.start < s.start + s.length && loopRegion.end > s.start);

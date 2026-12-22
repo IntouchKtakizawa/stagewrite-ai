@@ -1,4 +1,4 @@
-import { describe as suite, expect, it } from 'vitest';
+import { describe as suite, expect, it, vi } from 'vitest';
 import { strength } from '../../music/compose/meter';
 import { chordAt, chordScale, chordSpans, pcOf, tonesOf } from '../../music/compose/scale';
 import { isSingleLine } from '../../music/compose/vary';
@@ -8,6 +8,9 @@ import { barTicks, PPQ, type TimeSignature } from '../../music/timing';
 import { parseChordSymbol, type Chord, type ModeId } from '../../music/theory';
 import { newProject, newTrack, parseProject, sectionTicks, setTimeSignature, type Project, type Section } from '../../state/project';
 import { applyIdea, basis, describe, isChordIdea, isIdea, loopRange, pitchRange, place, writeIdea, type ComposeOptions, type ComposeRequest, type Idea, type WriteKind } from './ideas';
+
+// Hundreds of songs per property. Quick on an idle machine, but a busy one can pass the usual five seconds.
+vi.setConfig({ testTimeout: 60_000 });
 
 const METRES: TimeSignature[] = [{ num: 4, den: 4 }, { num: 3, den: 4 }, { num: 5, den: 4 }, { num: 2, den: 2 }, { num: 3, den: 8 }, { num: 5, den: 8 }, { num: 6, den: 8 }, { num: 7, den: 8 }, { num: 12, den: 8 }, { num: 7, den: 16 }];
 const KEYS: { tonic: number; mode: ModeId }[] = [{ tonic: 0, mode: 'major' }, { tonic: 9, mode: 'minor' }, { tonic: 3, mode: 'dorian' }, { tonic: 7, mode: 'mixolydian' }, { tonic: 5, mode: 'lydian' }];

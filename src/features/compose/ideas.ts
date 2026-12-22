@@ -8,7 +8,7 @@ import { chordAt, chordSpans, comfortable, pcOf, tonesOf } from '../../music/com
 import { fitAround, isSingleLine, vary, type VaryKind } from '../../music/compose/vary';
 import type { NoteEvent } from '../../music/notes';
 import { barTicks } from '../../music/timing';
-import { chordSymbol, noteName, prefersFlats, uid, type Chord, type Complexity } from '../../music/theory';
+import { noteName, prefersFlats, uid, type Chord, type Complexity } from '../../music/theory';
 import { pitchName } from '../pianoroll/names';
 import { LIMITS, partNotes, sectionTicks, updatePlayback, type Project, type Section, type Track } from '../../state/project';
 
@@ -196,8 +196,8 @@ export function basis(p: Project, r: ComposeRequest): string {
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** What an idea holds, in words that can be checked against the notes. */
-export function describe(p: Project, r: ComposeRequest, idea: Idea): string {
-  const key = { tonic: p.tonic, mode: p.mode }, flats = prefersFlats(p.tonic, p.mode);
+export function describe(p: Project, r: ComposeRequest, idea: Idea, flats = prefersFlats(p.tonic, p.mode)): string {
+  const key = { tonic: p.tonic, mode: p.mode };
   if (isChordIdea(idea)) {
     const fit = idea.fit === null ? '' : `${Math.round(idea.fit * 100)}% of the melody is on chord notes. `;
     const kept = idea.fresh.filter((f) => !f).length;
@@ -212,8 +212,6 @@ export function describe(p: Project, r: ComposeRequest, idea: Idea): string {
   const tail = r.kind === 'melody' || (r.kind === 'variation' && idea.removes === null) ? ` Ends on ${noteName(pcOf(last.pitch), flats)}.` : '';
   return `${plural(notes.length, 'note')}, ${compass}. ${onChord === notes.length ? 'All chord notes.' : `${plural(onChord, 'chord note')}, ${notes.length - onChord} between.`}${tail}`;
 }
-
-export const chordNames = (p: Project, idea: Extract<Idea, { chords: ChordDraft[] }>) => idea.chords.map((c) => chordSymbol(c, prefersFlats(p.tonic, p.mode), { tonic: p.tonic, mode: p.mode }));
 
 // ---------- where to write ----------
 
