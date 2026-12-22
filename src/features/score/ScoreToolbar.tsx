@@ -4,21 +4,26 @@ import { useStudio } from '../../app/studio';
 import { IconArrowLeft, IconMore, IconPencil, IconTrash } from '../../components/Icons';
 import { MenuButton } from '../../components/Menu';
 import { Dialog, Seg, useMediaQuery } from '../../components/ui';
-import type { DisplayNote, NoteBase } from '../../music/measures';
+import type { NoteBase } from '../../music/measures';
 import { LETTERS, type Letter } from '../../music/spelling';
-import { valueOf, type Accidental, type EntryValue } from './edits';
+import type { Accidental, EntryValue } from './edits';
 import { setPrefs, usePrefs } from './prefs';
 
 interface Props {
   input: boolean;
-  value: EntryValue;
+  /** Length to mark as current, or null when the selection has several. */
+  shown: EntryValue | null;
+  /** Picking a length while writing triplets keeps writing triplets. */
+  keepTriplet: boolean;
   accidental: Accidental | null;
-  chosen: DisplayNote[];
+  /** Whether any note is selected. */
+  some: boolean;
   chordStaff: boolean;
   actions: {
     toggleInput: () => void;
     setLength: (v: EntryValue) => void;
     dot: () => void;
+    triplet: () => void;
     alter: (a: Accidental) => void;
     tie: () => void;
     writeRest: () => void;
@@ -38,15 +43,11 @@ const ACCIDENTALS: [Accidental, string, string, string][] = [[-1, 'Flat', '\uE26
 /** Keeps keyboard focus in the score, so typing notes goes on after a click up here. */
 const keepFocus = (e: { preventDefault: () => void }) => e.preventDefault();
 
-export function ScoreToolbar({ input, value, accidental, chosen, chordStaff, actions }: Props) {
+export function ScoreToolbar({ input, shown, keepTriplet, accidental, some, chordStaff, actions }: Props) {
   const { toast, track } = useStudio();
   const prefs = usePrefs();
   const phone = useMediaQuery('(max-width: 767px)');
   const [asking, setAsking] = useState(false);
-  const some = chosen.length > 0;
-  // With notes selected the toolbar shows their length; while writing, the length of the next note.
-  const lengths = new Set(chosen.map((c) => c.end - c.start));
-  const shown = !input && some ? (lengths.size === 1 ? valueOf([...lengths][0]) : null) : value;
 
   const tool = (label: string, key: string | null, body: ReactNode, run: () => void, { pressed, blocked }: { pressed?: boolean; blocked?: string } = {}) => (
     <button key={label} type="button" className="icon-btn score-tool" aria-label={label} title={blocked ? `${label}. ${blocked}` : key ? `${label} (${keyLabel(key)})` : label}
@@ -60,10 +61,10 @@ export function ScoreToolbar({ input, value, accidental, chosen, chordStaff, act
       <IconPencil size={16} />{input ? 'Stop writing' : 'Write notes'}
     </button>
   );
-  const values = VALUES.map(([base, label, char], i) => tool(label, String(i + 1), glyph(char, 'note'), () => actions.setLength({ base, dot: false, triplet: value.triplet && input }), { pressed: shown?.base === base }));
+  const values = VALUES.map(([base, label, char], i) => tool(label, String(i + 1), glyph(char, 'note'), () => actions.setLength({ base, dot: false, triplet: keepTriplet }), { pressed: shown?.base === base }));
   const marks = [
     tool('Dotted', '.', glyph('\uE1E7', 'dot'), actions.dot, { pressed: !!shown?.dot }),
-    tool('Triplet', 'Shift+T', <span className="score-three" aria-hidden>3</span>, () => actions.setLength({ ...(shown ?? value), dot: false, triplet: !shown?.triplet }), { pressed: !!shown?.triplet }),
+    tool('Triplet', 'Shift+T', <span className="score-three" aria-hidden>3</span>, actions.triplet, { pressed: !!shown?.triplet }),
   ];
   const accidentals = ACCIDENTALS.map(([acc, label, char, key]) => tool(label, key, glyph(char), () => actions.alter(acc), { pressed: input ? accidental === acc : undefined, blocked: input || some ? undefined : pick }));
   const edits = [

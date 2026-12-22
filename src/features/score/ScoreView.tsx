@@ -123,7 +123,7 @@ export function ScoreView({ arrangement }: { arrangement: Arrangement }) {
   };
 
   const playing = useTransport((t) => t.status === 'playing');
-  const shown = useRef({ system: -1, x: NaN });
+  const followed = useRef(-1);
   usePlayhead((tick) => {
     const line = headEl.current;
     if (!line) return;
@@ -132,8 +132,8 @@ export function ScoreView({ arrangement }: { arrangement: Arrangement }) {
     const b = seg && local < seg.length ? barAt(seg.sectionIndex, local) : -1;
     const si = b < 0 ? -1 : systemOf(b);
     const s = systems[si];
-    if (s && playing && shown.current.system !== si) followTo(si);
-    if (s) shown.current.system = si;
+    if (s && playing && followed.current !== si) followTo(si);
+    if (s) followed.current = si;
     const d = drawnRef.current.get(si);
     const live = new Set<SVGElement>();
     if (!s || !d) line.hidden = true;
@@ -194,10 +194,16 @@ export function ScoreView({ arrangement }: { arrangement: Arrangement }) {
 
   // ---- editing ----
   const burst = useRef(0);
+  useEffect(() => {
+    // Every new press starts its own undo step; only the repeats of a held key belong together.
+    const fresh = (e: Event) => { if (!(e instanceof KeyboardEvent && e.repeat)) burst.current++; };
+    window.addEventListener('keydown', fresh, true);
+    window.addEventListener('pointerdown', fresh, true);
+    return () => { window.removeEventListener('keydown', fresh, true); window.removeEventListener('pointerdown', fresh, true); };
+  }, []);
   /** One undo step on the selected part. `held` joins the repeats of a held key. */
   const edit = (fn: (n: NoteEvent[]) => NoteEvent[], held = false) => {
     if (!track) return;
-    if (!held) burst.current++;
     api.update((prev) => editPart(prev, sectionIndex, track.id, (n) => { const next = fn(n); return same(n, next) ? n : next; }), held ? { key: `score-hold-${burst.current}` } : {});
   };
   const pitchesOf = (list: NoteEvent[]) => list.filter((n) => noteIds.has(n.id)).map((n) => n.pitch);
@@ -308,6 +314,10 @@ export function ScoreView({ arrangement }: { arrangement: Arrangement }) {
     setValue(next);
     if (!input && chosen.length) edit((n) => ops.setDuration(n, written, noteIds, ops.entryTicks(next)));
   };
+  // Selected notes all of one length show it in the toolbar; while writing, it is the length of the next note.
+  const lengths = new Set(chosen.map((c) => c.end - c.start));
+  const shown = !input && chosen.length ? (lengths.size === 1 ? ops.valueOf([...lengths][0]) : null) : value;
+  const triplet = () => setLength({ ...(shown ?? value), dot: false, triplet: !shown?.triplet });
   const dot = () => {
     if (!input && chosen.length) edit((n) => ops.setDuration(n, written, noteIds, ops.toggleDot));
     else setValue({ ...value, dot: !value.dot, triplet: false });
@@ -506,7 +516,7 @@ export function ScoreView({ arrangement }: { arrangement: Arrangement }) {
     { ...g, id: 'score.done', label: input ? 'Stop writing notes' : 'Clear selection', group: 'input', keys: ['Escape'], enabled: active, hidden: true, run: () => { if (input) toggleInput(); else setUi({ noteIds: new Set() }); } },
     ...([1, 2, 4, 8, 16, 32] as NoteBase[]).map((base, i) => ({ ...g, id: `score.value.${base}`, label: `${VALUE_NAMES[base][0].toUpperCase()}${VALUE_NAMES[base].slice(1)} note`, group: 'value', keys: [String(i + 1)], enabled: active, run: () => setLength({ base, dot: false, triplet: value.triplet && input }) })),
     { ...g, id: 'score.dot', label: 'Dotted', group: 'mark', keys: ['.'], enabled: active, run: dot },
-    { ...g, id: 'score.triplet', label: 'Triplet', group: 'mark', keys: ['Shift+T'], enabled: active, run: () => setLength({ ...value, dot: false, triplet: !value.triplet }) },
+    { ...g, id: 'score.triplet', label: 'Triplet', group: 'mark', keys: ['Shift+T'], enabled: active, run: triplet },
     { ...g, id: 'score.sharp', label: 'Sharp', group: 'mark', keys: ['+'], enabled: active, run: () => alter(1) },
     { ...g, id: 'score.natural', label: 'Natural', group: 'mark', keys: ['='], enabled: active, run: () => alter(0) },
     { ...g, id: 'score.flat', label: 'Flat', group: 'mark', keys: ['-'], enabled: active, run: () => alter(-1) },
@@ -547,8 +557,8 @@ export function ScoreView({ arrangement }: { arrangement: Arrangement }) {
 
   return (
     <div className="score" data-input={input}>
-      <ScoreToolbar input={input} value={value} accidental={accidental} chosen={chosen} chordStaff={chordStaff}
-        actions={{ toggleInput, setLength, dot, alter, tie, writeRest, remove, letter: (l) => typeLetter(l, false), move: (n) => move((x) => ops.stepNotes(x, noteIds, n, p.tonic, p.mode)), sideways: (d) => sideways(d, false), print }} />
+      <ScoreToolbar input={input} shown={shown} keepTriplet={value.triplet && input} accidental={accidental} some={some} chordStaff={chordStaff}
+        actions={{ toggleInput, setLength, dot, triplet, alter, tie, writeRest, remove, letter: (l) => typeLetter(l, false), move: (n) => move((x) => ops.stepNotes(x, noteIds, n, p.tonic, p.mode)), sideways: (d) => sideways(d, false), print }} />
       <div className="score-scroll" ref={scroller} tabIndex={0} role="group" aria-label="Score" aria-describedby="score-status" onBlur={(e) => { if (e.target === e.currentTarget) delete e.currentTarget.dataset.clicked; }}>
         {ready === 'failed' ? (
           <div className="score-message" role="alert"><p>The music font could not be loaded, so the score cannot be drawn. Check your connection.</p><button type="button" className="btn" onClick={() => { setReady('loading'); setAttempt(attempt + 1); }}>Try again</button></div>

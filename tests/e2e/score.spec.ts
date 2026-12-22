@@ -89,6 +89,26 @@ test('clicking selects, and keys change the selected note in single undo steps',
   await expect(heads(page)).toHaveCount(16);
 });
 
+test('each press is its own undo step, and a triplet keeps the length it had', async ({ page }) => {
+  await open(page, song());
+  await press(page, heads(page).first());
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  await expect(status(page)).toContainText('E 5');
+  await undo(page);
+  await expect(status(page)).toContainText('D 5, quarter note, bar 1, beat 1');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowUp');
+  await expect(status(page)).toContainText('E 5, quarter note, bar 1, beat 2');
+  await undo(page);
+  await expect(status(page)).toContainText('D 5, quarter note, bar 1, beat 2');
+  await page.keyboard.press('ArrowLeft');
+  await expect(status(page)).toContainText('D 5, quarter note, bar 1, beat 1');
+  await page.keyboard.press('4');
+  await page.keyboard.press('Shift+T');
+  await expect(status(page)).toContainText('triplet eighth note');
+});
+
 test('typing letters writes notes at the caret', async ({ page }) => {
   const p = song();
   p.sections[0].notes = {};
