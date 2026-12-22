@@ -27,10 +27,12 @@ export function Toolbar({ count, cramped, armed, onArm }: Props) {
   const [options, setOptions] = useState<DOMRect | null>(null);
   // How much fits: 3 is everything, 0 is a phone. What does not fit is in the last menu.
   const [room, setRoom] = useState(3);
+  const [tight, setTight] = useState(false);
   useEffect(() => {
     const el = bar.current!;
     const measure = () => {
       const units = el.clientWidth / (el.querySelector<HTMLElement>('.icon-btn')?.offsetHeight || 28);
+      setTight(units < 11.5);
       setRoom(units >= 35 ? 3 : units >= 24 ? 2 : units >= 17 ? 1 : 0);
     };
     const o = new ResizeObserver(measure);
@@ -68,7 +70,7 @@ export function Toolbar({ count, cramped, armed, onArm }: Props) {
   ].filter(isItem);
 
   return (
-    <div className="pr-bar" ref={bar} role="toolbar" aria-label="Piano roll tools" data-room={room}>
+    <div className="pr-bar" ref={bar} role="toolbar" aria-label="Piano roll tools" data-room={room} data-tight={tight || undefined}>
       <MenuButton items={places} label={`${track?.name ?? 'Track'} in ${section.name}. Choose track and section`} title="Choose track and section" className="btn ghost pr-place">
         <i className="pr-swatch" style={{ background: `var(--track-${Math.max(0, p.tracks.findIndex((t) => t.id === track?.id)) % 8})` }} />
         <span className="pr-place-name">{track?.name}</span>{room > 1 && <span className="pr-place-section">{section.name}</span>}

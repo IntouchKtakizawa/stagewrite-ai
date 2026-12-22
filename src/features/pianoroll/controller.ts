@@ -127,7 +127,7 @@ export class Roll {
   }
 
   destroy() {
-    this.cancel();
+    this.cancel(false);
     this.off.forEach((f) => f());
     cancelAnimationFrame(this.raf);
     cancelAnimationFrame(this.glide);

@@ -10,7 +10,7 @@ export const RULER_H = 22;
 
 export interface Theme {
   dark: boolean;
-  paper: string; surface: string; surface2: string; text: string; muted: string; accent: string; accentInk: string; accentSoft: string;
+  paper: string; surface: string; surface2: string; text: string; muted: string; accent: string; accentInk: string; accentSoft: string; tonic: string;
   line: string; lineStrong: string; gridLine: string; gridBeat: string; gridBar: string; rowBlack: string;
   tracks: string[];
 }
@@ -22,7 +22,7 @@ export function readTheme(): Theme {
   const v = (name: string) => s.getPropertyValue(`--${name}`).trim();
   return {
     dark: document.documentElement.dataset.theme === 'dark',
-    paper: v('paper'), surface: v('surface'), surface2: v('surface-2'), text: v('text'), muted: v('muted'), accent: v('accent'), accentInk: v('accent-ink'), accentSoft: v('accent-soft'),
+    paper: v('paper'), surface: v('surface'), surface2: v('surface-2'), text: v('text'), muted: v('muted'), accent: v('accent'), accentInk: v('accent-ink'), accentSoft: v('accent-soft'), tonic: v('fn-tonic'),
     line: v('line'), lineStrong: v('line-strong'), gridLine: v('grid-line'), gridBeat: v('grid-beat'), gridBar: v('grid-bar'), rowBlack: v('row-black'),
     tracks: Array.from({ length: TRACKS }, (_, i) => v(`track-${i}`)),
   };
@@ -123,8 +123,8 @@ export function paintGrid(ctx: CanvasRenderingContext2D, s: Scene) {
       // Rows outside the scale are a step darker than plain black-key rows.
       if (s.scale) ctx.fillRect(0, y, v.w, next - y);
     } else if (s.scale && p % 12 === s.scale.tonic) {
-      ctx.fillStyle = t.accentSoft;
-      ctx.globalAlpha = 0.6;
+      ctx.fillStyle = t.tonic;
+      ctx.globalAlpha = 0.1;
       ctx.fillRect(0, y, v.w, next - y);
       ctx.globalAlpha = 1;
     }

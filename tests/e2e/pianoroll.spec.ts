@@ -8,7 +8,7 @@ const note = (id: string, start: number, pitch: number, dur = 240, vel = 90): No
 const PHRASE = [note('a', 0, 60), note('b', 480, 64), note('c', 960, 67), note('d', 1440, 72)];
 
 /** Open a song by writing it where the app keeps its crash journal. Runs once, so a reload keeps later edits. */
-async function open(page: Page, notes: Note[], extra: Record<string, unknown> = {}, section: Record<string, unknown> = {}) {
+async function seed(page: Page, notes: Note[], extra: Record<string, unknown> = {}, section: Record<string, unknown> = {}) {
   const now = Date.now();
   const song = {
     schemaVersion: 3, id: 'roll', name: 'Roll test', tonic: 0, mode: 'major', bpm: 120, timeSig: { num: 4, den: 4 },
@@ -25,7 +25,10 @@ async function open(page: Page, notes: Note[], extra: Record<string, unknown> = 
     localStorage.setItem('sw3:workspace', JSON.stringify({ mode: 'studio', editor: 'piano', pane: 'editor' }));
   }, song);
   await page.goto('/');
-  await expect(page.getByRole('application')).toBeVisible();
+}
+async function open(...args: Parameters<typeof seed>) {
+  await seed(...args);
+  await expect(args[0].getByRole('application')).toBeVisible();
 }
 
 const song = (page: Page) => page.evaluate(() => (JSON.parse(localStorage.getItem('stagewrite3:journal')!) as { project: Song }).project);
@@ -183,7 +186,7 @@ test('velocities: drag one, shift a group, draw a ramp', async ({ page }) => {
   await drag(page, { x: await x(480), y: y(90) }, { x: await x(480), y: y(40) });
   await expect.poll(async () => Math.abs((await lead(page))[1].vel - 40)).toBeLessThanOrEqual(2);
   await page.keyboard.press('Escape');
-  await drag(page, { x: (await x(0)) + 60, y: y(20) }, { x: await x(1500), y: y(120) });
+  await drag(page, { x: (await x(0)) + 30, y: y(20) }, { x: await x(1500), y: y(120) });
   await expect.poll(async () => { const v = (await lead(page)).map((n) => n.vel); return v[0] === 90 && v[1] < v[2] && v[2] < v[3] && v[3] > 105; }).toBe(true);
 });
 
@@ -221,7 +224,7 @@ test('records from a MIDI keyboard into one undo step', async ({ page }) => {
     w.__play = (...bytes) => input.onmidimessage?.({ data: new Uint8Array(bytes), timeStamp: performance.now() });
     Object.defineProperty(navigator, 'requestMIDIAccess', { configurable: true, value: async () => ({ inputs: new Map([['1', input]]), onstatechange: null }) });
   });
-  await open(page, []);
+  await open(page, [], {}, { chords: [], bars: 32 });
   await page.getByRole('button', { name: 'Record', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Record', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('application').focus();
@@ -250,16 +253,37 @@ test('records from a MIDI keyboard into one undo step', async ({ page }) => {
 });
 
 test('a song without tracks offers one', async ({ page }) => {
-  await open(page, PHRASE).catch(() => {});
-  await page.evaluate(() => {
-    const j = JSON.parse(localStorage.getItem('stagewrite3:journal')!) as { project: { tracks: unknown[]; updatedAt: number } };
-    j.project.tracks = []; j.project.updatedAt = Date.now() + 5000;
-    // Written while the page closes, after the app has saved its own copy.
-    addEventListener('pagehide', () => localStorage.setItem('stagewrite3:journal', JSON.stringify(j)));
-  });
-  await page.reload();
+  await seed(page, [], { tracks: [] });
   await page.getByRole('button', { name: 'Add track' }).click();
   await expect(page.getByRole('application')).toBeVisible();
+});
+
+test('the selected track can disappear in the middle of a drag', async ({ page }) => {
+  const messages: string[] = [];
+  page.on('pageerror', (e) => messages.push(e.message));
+  await seed(page, [], { tracks: [] });
+  await page.getByRole('button', { name: 'Add track' }).click();
+  await expect(page.getByRole('application')).toBeVisible();
+  const box = (await page.locator('.pr-scroll').boundingBox())!;
+  // Undo takes the new track away again while the button is still down.
+  await drag(page, { x: box.x + 60, y: box.y + 60 }, { x: box.x + 300, y: box.y + 120 }, async () => { await page.keyboard.press('ControlOrMeta+z'); });
+  await expect(page.getByRole('button', { name: 'Add track' })).toBeVisible();
+  await expect(page.getByRole('application')).toHaveCount(0);
+  expect(messages).toEqual([]);
+});
+
+test('switching section in the middle of a drag writes nothing', async ({ page }) => {
+  await open(page, PHRASE);
+  const messages: string[] = [];
+  page.on('pageerror', (e) => messages.push(e.message));
+  // The section menu of the toolbar stands in for any edit that arrives while the button is down.
+  await drag(page, await at(page, 100, 60), await at(page, 900, 70), async () => {
+    await page.getByRole('button', { name: /Choose track and section/ }).evaluate((el: HTMLElement) => el.click());
+    await page.getByRole('menuitemcheckbox', { name: 'Chorus' }).evaluate((el: HTMLElement) => el.click());
+  });
+  await expect(page.getByRole('application', { name: /Chorus, 0 notes/ })).toBeVisible();
+  expect(await starts(page)).toEqual(PHRASE.map((n) => [n.start, n.pitch]));
+  expect(messages).toEqual([]);
 });
 
 test('a small touch screen can add, select, scroll and pinch', async ({ browser }) => {
