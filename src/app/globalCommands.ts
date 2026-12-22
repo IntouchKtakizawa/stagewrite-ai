@@ -1,6 +1,6 @@
 import { engine } from '../audio/engine';
 import { barTicks } from '../music/timing';
-import { addSection, addTrack, duplicateSection, newTrack, transposeSong } from '../state/project';
+import { addSection, addTrack, duplicateSection, LIMITS, newTrack, transposeSong } from '../state/project';
 import { useCommands, type Command } from './commands';
 import { setPlayScope, useTransport } from './transport';
 import { setUi, showEditor, useUi, type EditorId, type Studio, type ThemePref } from './studio';
@@ -21,6 +21,7 @@ export function useGlobalCommands({ studio, goToStart, newSong, theme, setTheme 
   const pb = p.playback;
   const flip = (k: 'loop' | 'metronome' | 'countIn' | 'humanize') => update((prev) => ({ ...prev, playback: { ...prev.playback, [k]: !prev.playback[k] } }));
   const bar = barTicks(p.timeSig);
+  const moreSections = p.sections.length < LIMITS.sections;
 
   const commands: Command[] = [
     { id: 'file.new', label: 'New song', menu: 'File', group: 'new', keys: ['Alt+N'], run: newSong },
@@ -34,9 +35,9 @@ export function useGlobalCommands({ studio, goToStart, newSong, theme, setTheme 
     { id: 'edit.undo', label: 'Undo', menu: 'Edit', group: 'undo', keys: ['Mod+Z'], enabled: api.canUndo, repeat: true, run: api.undo },
     { id: 'edit.redo', label: 'Redo', menu: 'Edit', group: 'undo', keys: ['Mod+Shift+Z', 'Mod+Y'], enabled: api.canRedo, repeat: true, run: api.redo },
 
-    { id: 'song.section', label: 'Add section', menu: 'Song', group: 'section', keys: ['Alt+S'], run: () => update(addSection) },
-    { id: 'song.duplicate', label: 'Duplicate section', menu: 'Song', group: 'section', keys: ['Alt+D'], run: () => update((prev) => duplicateSection(prev, prev.activeSection)) },
-    { id: 'song.track', label: 'Add track', menu: 'Song', group: 'track', keys: ['Alt+T'], run: () => { const t = newTrack('piano', `Track ${p.tracks.length + 1}`); update((prev) => addTrack(prev, t)); setUi({ trackId: t.id }); } },
+    { id: 'song.section', label: 'Add section', menu: 'Song', group: 'section', keys: ['Alt+S'], enabled: moreSections, run: () => update(addSection) },
+    { id: 'song.duplicate', label: 'Duplicate section', menu: 'Song', group: 'section', keys: ['Alt+D'], enabled: moreSections, run: () => update((prev) => duplicateSection(prev, prev.activeSection)) },
+    { id: 'song.track', label: 'Add track', menu: 'Song', group: 'track', keys: ['Alt+T'], enabled: p.tracks.length < LIMITS.tracks, run: () => { const t = newTrack('piano', `Track ${p.tracks.length + 1}`); update((prev) => addTrack(prev, t)); setUi({ trackId: t.id }); } },
     { id: 'song.up', label: 'Transpose song up a semitone', menu: 'Song', group: 'key', keys: ['Alt+ArrowUp'], repeat: true, run: () => update((prev) => transposeSong(prev, 1)) },
     { id: 'song.down', label: 'Transpose song down a semitone', menu: 'Song', group: 'key', keys: ['Alt+ArrowDown'], repeat: true, run: () => update((prev) => transposeSong(prev, -1)) },
     { id: 'song.compose', label: 'Compose…', menu: 'Song', group: 'compose', keys: ['G'], run: () => setUi({ mode: 'studio', inspectorOpen: true, inspector: 'compose', pane: 'inspector' }) },

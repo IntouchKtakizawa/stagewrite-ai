@@ -1,4 +1,4 @@
-/* Styles for Learn, Tuner, the chord editor and the drum grid, carried over from version 2.
+/* Styles for Learn, Tuner and the chord editor, carried over from version 2.
    Rules leave this file as each area gets its own stylesheet. */
 /* ---------- View header (compact; the work leads, not a tagline) ---------- */
 .view-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; padding: 14px 2px 12px; }
@@ -183,31 +183,6 @@
 .suggestion .why { flex: 1; font-size: 12.5px; color: var(--muted); line-height: 1.35; }
 .suggestion .fn-pill { flex: none; }
 .diagram-wrap { display: flex; gap: 10px; align-items: center; justify-content: center; padding: 12px; border-radius: 8px; background: var(--paper); border: 1px dashed var(--line); min-height: 170px; }
-
-/* ---------- Drum grid — step sequencer ---------- */
-.drum-grid { display: grid; gap: 6px; padding: 12px; border-radius: 10px; background: var(--stage); border: 1px solid var(--ink); box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.5); }
-.drum-row { display: grid; grid-template-columns: 52px 1fr; align-items: center; gap: 8px; }
-.drum-row .name { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.08em; color: var(--stage-muted); text-transform: uppercase; }
-.steps { display: grid; grid-template-columns: repeat(16, 1fr); gap: 3px; }
-.steps button { aspect-ratio: 1 / 1.35; border-radius: 3px; background: #2a231c; border: 1px solid rgba(255, 255, 255, 0.05); min-width: 0; padding: 0; transition: background 0.08s, box-shadow 0.08s; }
-.steps button.downbeat { background: #3a3027; }
-.drum-grid.paged .steps { gap: 4px; }
-.drum-grid.paged .steps button { aspect-ratio: auto; min-height: 38px; border-radius: 4px; }
-.drum-grid.paged .drum-row { grid-template-columns: 46px 1fr; gap: 6px; }
-.drum-grid.paged .drum-row .name { font-size: 10px; line-height: 1.15; }
-.steps button[aria-pressed='true'] { background: var(--accent); border-color: transparent; box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 70%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
-.steps button.cursor { box-shadow: 0 0 0 2px #f6efe0 inset; }
-@media (max-width: 420px) { .drum-grid { padding: 8px; } }
-
-/* Mixer — channel strips */
-.mixer { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.fader {
-  display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 6px; border-radius: 8px;
-  background: var(--stage); color: var(--stage-text); border: 1px solid var(--ink);
-}
-.fader input[type='range'] { writing-mode: vertical-lr; direction: rtl; width: 28px; height: 120px; }
-.fader span { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--stage-muted); }
-.fader b { font-family: var(--font-mono); font-size: 13px; font-weight: 500; color: #ff8a5c; text-shadow: 0 0 6px rgba(255, 106, 60, 0.6); }
 
 /* ---------- Learn ---------- */
 .stat-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }

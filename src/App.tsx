@@ -14,6 +14,7 @@ import { installShortcuts } from './app/commands';
 import { getTransport, setTransportStatus, useTransport } from './app/transport';
 import { setUi, StudioContext, useUi, type DialogId, type Spelling, type Studio, type ThemePref, type ToastAction } from './app/studio';
 import type { DiagramKind } from './features/chords/ChordEditor';
+import { clampLoop } from './features/arrange/layout';
 import { ProjectsView } from './features/projects/ProjectsView';
 import { Dialogs } from './app/Dialogs';
 
@@ -133,7 +134,7 @@ export default function App({ report }: { report: StartReport }) {
     const whole = scope === 'section' && seg ? { start: seg.start, end: seg.start + seg.length } : { start: 0, end: arrangement.total };
     return {
       bpm: p.bpm, humanize: playback.humanize, metronome: playback.metronome, countIn: playback.countIn,
-      loop: playback.loop ? (scope === 'song' && loopRegion) || whole : null,
+      loop: playback.loop ? (scope === 'song' && clampLoop(loopRegion, arrangement.total)) || whole : null,
       mix: mixLevels(p),
     };
   }, [arrangement, p, playback, scope, loopRegion]);
