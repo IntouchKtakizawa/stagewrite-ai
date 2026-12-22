@@ -213,7 +213,7 @@ export function ProjectsView() {
           <h1 className="sr-only">Projects</h1>
           <div className="pj-search">
             <IconSearch size={15} />
-            <input type="search" className="input" placeholder="Name, folder, lyrics or chord" aria-label="Search songs" value={query} onChange={(e) => setQuery(e.target.value)}
+            <input type="search" className="input" placeholder="Name, lyrics or chord" aria-label="Search songs" value={query} onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'ArrowDown' && shown.length) { e.preventDefault(); list.current?.focus(); list.current?.reveal(shown[0].id); setPicked(new Set([shown[0].id])); } if (e.key === 'Escape' && query) { e.preventDefault(); setQuery(''); } }} />
             {query && <button type="button" className="icon-btn" aria-label="Clear search" onClick={() => setQuery('')}><IconX size={14} /></button>}
           </div>
@@ -231,7 +231,7 @@ export function ProjectsView() {
           {rail && <><button type="button" className="btn ghost" disabled={!songs.length} onClick={() => { void act.backUpAll(); }}>Back up all</button><button type="button" className="btn ghost" onClick={() => openDialog('import')}>Import</button></>}
           {(!rail || prefs.layout === 'grid') && <MenuButton label="More" items={rail ? sortItems.map((m) => ({ ...m, rule: false })) : moreItems}><IconMore size={16} /></MenuButton>}
           <button type="button" className="btn" onClick={() => openDialog('new')}>{rail ? 'New from template' : 'Templates'}</button>
-          <button type="button" className="btn primary" onClick={() => act.start(newProject())}>New</button>
+          <button type="button" className="btn primary" onClick={() => { void act.start(newProject()); }}>New</button>
         </header>
 
         {unreadable > 0 && (

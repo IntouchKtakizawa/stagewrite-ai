@@ -92,7 +92,8 @@ function connect(): Promise<IDBDatabase> {
 const range = (prefix?: string) => (prefix ? IDBKeyRange.bound(prefix, `${prefix}\uffff`) : null);
 
 export async function openDb(): Promise<Db> {
-  if (typeof indexedDB === 'undefined') return memoryDb();
+  // Some browsers throw, or answer null, when storage is switched off.
+  try { if (typeof indexedDB === 'undefined' || !indexedDB) return memoryDb(); } catch { return memoryDb(); }
   let db: IDBDatabase;
   /** A newer version took over: this tab must not open the database again. */
   let outdated = false;
@@ -130,7 +131,7 @@ export async function openDb(): Promise<Db> {
         try {
           const next = decide(r.result);
           if (next === null) o.delete(key); else if (next !== undefined) o.put(next, key);
-        } catch (e) { thrown = e; tx.abort(); }
+        } catch (e) { thrown = new StorageError(reason(e), e); tx.abort(); }
       };
     }
   }));

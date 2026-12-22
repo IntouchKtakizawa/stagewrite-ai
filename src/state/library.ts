@@ -268,15 +268,25 @@ export const keepChangesBeside = (p: Project): Promise<Project | null> => queue(
   } catch (e) { noteProblem(problemOf(e)); return null; }
 });
 
-/** The user chose this tab's version: let the next save replace whatever is on disk now. */
-export const acceptOverwrite = (id: string) => queue(async () => {
-  const cur = await db.get('songs', id);
-  bases.set(id, revOf(cur));
-  if (cur !== undefined) { revs.set(id, revOf(cur)); return; }
+/**
+ * The user chose this tab's version: let the next save replace what is on disk now, once that has been
+ * kept as a version. False, and nothing is allowed, when it could not be kept.
+ */
+export const acceptOverwrite = (id: string): Promise<boolean> => queue(async () => {
+  let cur: unknown;
+  try { cur = await db.get('songs', id); } catch (e) { noteProblem(problemOf(e)); return false; }
+  if (cur !== undefined) {
+    const theirs = parseProject(cur);
+    if (!theirs || !await addSnapshot(theirs, 'From another tab, before it was replaced', 'named')) return false;
+    revs.set(id, revOf(cur));
+    bases.set(id, revOf(cur));
+    return true;
+  }
+  bases.set(id, 0);
   revs.delete(id);
   // It is coming back as it is here, so the deleted copy has no further use.
-  await db.remove('meta', TRASH + id);
-  await readShelves();
+  try { await db.remove('meta', TRASH + id); await readShelves(); } catch { /* it only stays in the bin as well */ }
+  return true;
 });
 /** A song as it is on disk now, or null when it is not there. */
 export const readSong = (id: string): Promise<Project | null> => queue(async () => {
@@ -535,17 +545,25 @@ async function recoverJournals(): Promise<Recovered[]> {
         }
         if ((await db.get('meta', `deleted:${p.id}`)) !== undefined) { safeRemove(key); continue; }
       }
-      const inPlace = song === p;
+      let kept = (await writeSongs([{ song, expected: song === p ? rev : 0 }])).get(song.id) === 'saved';
+      if (!kept && song === p) {
+        // A tab that is still open changed the song since it was read a moment ago. Keep both.
+        await reread([p.id]);
+        song = asCopy(p, 'unsaved changes');
+        kept = (await writeSongs([{ song, expected: 0 }])).get(song.id) === 'saved';
+      }
+      // Refused altogether: the journal stays for the next start.
+      if (!kept) continue;
       songs.set(song.id, song);
-      if (!inPlace && getCurrentId() === p.id) setCurrentId(song.id);
-      report(inPlace ? 'restored' : 'copy');
-      await writeSongs([{ song, expected: inPlace ? rev : 0 }]);
       if (db.persistent) { safeRemove(key); announce([song.id]); } else unsaved.set(song.id, song);
     } catch (e) {
       // It is in memory and its journal is still there for the next start.
-      if (songs.get(song.id) === song) unsaved.set(song.id, song);
+      songs.set(song.id, song);
+      unsaved.set(song.id, song);
       noteProblem(problemOf(e));
     }
+    if (song !== p && getCurrentId() === p.id) setCurrentId(song.id);
+    report(song === p ? 'restored' : 'copy');
   }
   return out;
 }
@@ -626,6 +644,18 @@ export interface StartReport { recovered: Recovered[]; importedV2: number }
 export async function initLibrary(): Promise<StartReport> {
   const report: StartReport = { recovered: [], importedV2: 0 };
   db = await openDb();
+  // Open before anything is written, so that tabs already running hear about recovered songs. What they
+  // say meanwhile is looked at once everything is loaded.
+  const missed: string[] = [];
+  let listening = false;
+  if (typeof BroadcastChannel !== 'undefined' && typeof window !== 'undefined') {
+    channel = new BroadcastChannel('stagewrite3');
+    channel.onmessage = (e: MessageEvent<{ ids?: string[] }>) => {
+      const ids = e.data?.ids;
+      if (!Array.isArray(ids)) return;
+      if (listening) void refresh(ids); else missed.push(...ids);
+    };
+  }
   try { await readSongs(); } catch { db = memoryDb('unreadable'); }
   await readShelves();
   await adoptOldSnapshots().catch(() => {});
@@ -636,10 +666,8 @@ export async function initLibrary(): Promise<StartReport> {
   sessionSet(TAB, tab);
   // Held until the page goes away, to tell other tabs that this one is alive.
   try { void navigator.locks.request(tabLock(tab), () => new Promise(() => {})).catch(() => {}); } catch { /* unsupported */ }
-  if (typeof BroadcastChannel !== 'undefined' && typeof window !== 'undefined') {
-    channel = new BroadcastChannel('stagewrite3');
-    channel.onmessage = (e: MessageEvent<{ ids?: string[] }>) => { if (Array.isArray(e.data?.ids)) void refresh(e.data.ids); };
-  }
+  listening = true;
+  if (missed.length) await refresh(missed).catch(() => {});
   publish();
   return report;
 }

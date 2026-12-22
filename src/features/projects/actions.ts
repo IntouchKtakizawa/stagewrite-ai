@@ -6,7 +6,7 @@ import { renderArrangement } from '../../audio/arrange';
 import { buildMidi } from '../../audio/midi';
 import { uid } from '../../music/theory';
 import { asCopy, getSong, patchSongs, purgeSongs, removeSongs, restoreSongs, saveFolders, takenIds, upsertSong } from '../../state/library';
-import { newProject, type Project } from '../../state/project';
+import { isTouched, newProject, type Project } from '../../state/project';
 import { FILE_KINDS, saveFile, type FileKind, type SaveOutcome } from '../io/saveFile';
 import { backupJson, slug, songJson } from '../io/songFiles';
 import { toMusicXml } from '../io/musicxmlBridge';
@@ -42,8 +42,9 @@ export function makeActions({ api, toast }: Pick<Studio, 'api' | 'toast'>) {
 
   return {
     open,
-    /** Start a song that is not in the library yet. */
-    start(p: Project) {
+    /** Start a song that is not in the library yet. An empty one is only kept once something is done to it. */
+    async start(p: Project) {
+      if (isTouched(p)) await upsertSong(p);
       api.switchTo(p);
       noteOpened(p.id);
       setUi({ mode: 'studio' });

@@ -39,7 +39,8 @@ export function TemplateDialog({ onClose }: { onClose: () => void }) {
   const pick = (id: string) => { preview.stop(); setError(null); setPicked(id); };
   const create = () => {
     preview.stop();
-    act.start(songFrom(choice.song, choice.id === 'blank' ? 'Untitled song' : choice.name));
+    const song = songFrom(choice.song, choice.id === 'blank' ? 'Untitled song' : choice.name);
+    void act.start(choice.id === 'blank' ? { ...song, updatedAt: song.createdAt } : song);
     onClose();
   };
   const saveCurrent = () => setAsking({

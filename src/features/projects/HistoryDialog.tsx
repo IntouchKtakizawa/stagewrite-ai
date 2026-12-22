@@ -65,8 +65,18 @@ export function HistoryPanel({ songId, onClose }: { songId: string; onClose: () 
     if (isOpen) {
       const next = api.update(back);
       toast(label, { label: 'Undo', run: () => { if (!api.undoIfLatest(next)) toast('The song has been changed since. Use Undo to step back.'); } });
-    } else if (await act.patch([songId], back)) {
-      toast(label, { label: 'Undo', run: () => { void act.patch([songId], (p) => ({ ...present, folder: p.folder, favourite: p.favourite })); } });
+    } else {
+      // What is replaced is whatever is stored at that moment, which another tab may have changed.
+      let before: Project | null = null, after: Project | null = null;
+      const ok = await act.patch([songId], (p) => { before = p; return (after = back(p)); });
+      const [was, is] = [before as Project | null, after as Project | null];
+      if (ok && was && is) toast(label, { label: 'Undo', run: () => {
+        let changed = false;
+        void act.patch([songId], (p) => {
+          changed = p.updatedAt !== is.updatedAt;
+          return changed ? p : { ...was, folder: p.folder, favourite: p.favourite };
+        }).then(() => { if (changed) toast('The song has been changed since. The version from before is in Version history.'); });
+      } });
     }
     setBusy(false);
     onClose();

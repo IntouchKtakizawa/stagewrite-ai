@@ -407,31 +407,34 @@ export function useProject() {
   /** Write what is unsaved now. False when it did not reach the disk. */
   const flush = useCallback(() => save(ref.current.present), [save]);
 
-  /** Settle a conflict with another tab. The version that is not kept in place is never thrown away. */
-  const resolveConflict = useCallback(async (choice: ConflictChoice) => {
+  /**
+   * Settle a conflict with another tab. The version that is not kept in place is never thrown away: when
+   * it cannot be kept, nothing changes and the answer is false.
+   */
+  const resolveConflict = useCallback(async (choice: ConflictChoice): Promise<boolean> => {
     const c = conflictRef.current;
     const mine = ref.current.present;
-    if (!c) return;
+    if (!c) return true;
     if (choice === 'both') {
       const copy = await keepChangesBeside(mine);
-      if (!copy) return;
+      if (!copy) return false;
       lastSaved.current = ref.current.present;
       conflictRef.current = null;
       switchTo(copy);
     } else if (choice === 'mine') {
-      if (c.theirs) await addSnapshot(c.theirs, 'From another tab, before it was replaced', 'named');
-      await acceptOverwrite(mine.id);
+      if (!await acceptOverwrite(mine.id)) return false;
       setConflict(null);
       setSaveState('saving');
       await save(ref.current.present, true);
     } else {
-      if (!sameWork(mine, lastSaved.current)) await addSnapshot(mine, 'From this tab, before it was replaced', 'named');
-      if (c.theirs) { adopt((await readSong(mine.id)) ?? c.theirs); return; }
+      if (!sameWork(mine, lastSaved.current) && !await addSnapshot(mine, 'From this tab, before it was replaced', 'named')) return false;
+      if (c.theirs) { adopt((await readSong(mine.id)) ?? c.theirs); return true; }
       acceptRemote(mine.id);
       lastSaved.current = ref.current.present;
       conflictRef.current = null;
       switchTo(newProject());
     }
+    return true;
   }, [adopt, save, setConflict, switchTo]);
 
   return {

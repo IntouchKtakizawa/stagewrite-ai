@@ -7,11 +7,12 @@ const W = 1000, H = 24, TOP = 14, GAP = 5;
 export function Overview({ song }: { song: Project }) {
   const { blocks, lanes, total } = factsOf(song);
   const x = (tick: number) => (total ? (tick / total) * W : 0);
+  const y = lanes.length ? 0 : (H - TOP) / 2;
   return (
     <svg className="pj-overview" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden>
       {blocks.map((b, i) => Array.from({ length: b.repeat }, (_, r) => {
         const from = x(b.start + r * b.length), w = x(b.length);
-        return <rect key={`${i}-${r}`} x={from} y={0} width={Math.max(2, w - (r === b.repeat - 1 ? GAP : GAP / 3))} height={TOP} fill={`var(--track-${b.colour})`} opacity={r ? 0.45 : 0.8} />;
+        return <rect key={`${i}-${r}`} x={from} y={y} width={Math.max(2, w - (r === b.repeat - 1 ? GAP : GAP / 3))} height={TOP} fill={`var(--track-${b.colour})`} opacity={r ? 0.45 : 0.8} />;
       }))}
       {lanes.map((l, i) => l.spans.map((s) => <rect key={`${i}-${s.start}`} x={x(s.start)} y={TOP + 2 + i * 3} width={Math.max(2, x(s.length) - GAP)} height={2} fill="var(--muted)" />))}
     </svg>

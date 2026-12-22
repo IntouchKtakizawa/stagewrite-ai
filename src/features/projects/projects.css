@@ -33,13 +33,13 @@
 .pj-search .input { padding: 0 32px 0 28px; }
 .pj-search .input::-webkit-search-cancel-button { display: none; }
 .pj-search .icon-btn { position: absolute; right: 0; top: 0; }
-.pj-place { display: flex; flex: 0 1 200px; min-width: 0; }
+.pj-place { display: flex; flex: 0 0 216px; min-width: 0; }
 .pj-strip { display: flex; align-items: center; gap: 12px; padding: 6px 12px; background: var(--surface-2); border-bottom: 1px solid var(--line); }
 .pj-strip p { flex: 1; font-size: var(--t-sm); }
 
 /* The list. Columns are the same for the head and every row. */
 .pj-list { position: relative; min-height: 0; overflow: auto; overflow-anchor: none; container-type: inline-size; outline: none; user-select: none; -webkit-user-select: none; }
-.pj-list:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.pj-list:focus-visible:not(:has(.active)) { box-shadow: inset 0 0 0 2px var(--accent); }
 .pj-space { position: relative; }
 .pj-head, .pj-row { display: grid; align-items: center; grid-template-columns: 30px 26px minmax(160px, 1.5fr) 92px 52px 48px 56px 116px 124px minmax(110px, 1fr) 34px; column-gap: 8px; padding: 0 8px; }
 .pj-list.deleted .pj-c-star > * { display: none; }
@@ -48,7 +48,7 @@
 .pj-head button:hover, .pj-head [aria-sort] button { color: var(--text); }
 .pj-head [aria-sort] { font-weight: 600; }
 .pj-head i { font-style: normal; }
-.pj-head .pj-c-num { font-family: inherit; }
+.pj-head > span { font-family: inherit; font-size: inherit; }
 .pj-row { height: 100%; border-bottom: 1px solid var(--line); cursor: default; position: relative; }
 .pj-row > span { min-width: 0; }
 @media (hover: hover) { .pj-row:hover { background: var(--grid-line); } }
@@ -100,6 +100,8 @@
 .pj-card .pj-sub { gap: 10px; }
 .pj-card .pj-date { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pj-card .icon-btn, .pj-card .pj-star { width: 24px; height: 24px; margin: 0; }
+
+@media (pointer: coarse) { .pj-card .icon-btn, .pj-card .pj-star { width: 44px; height: 44px; margin: -10px -4px; } }
 
 .pj-empty { display: grid; align-content: center; justify-items: center; gap: 8px; padding: 24px; text-align: center; }
 .pj-empty h2 { font-size: var(--t-xl); overflow-wrap: anywhere; }

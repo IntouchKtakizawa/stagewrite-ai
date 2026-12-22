@@ -26,7 +26,7 @@ function NameForm({ request, onClose }: { request: NameRequest; onClose: () => v
     }}>
       <div className="dialog-body">
         <label className="field"><span className="pj-label">{request.label}</span>
-          <input className="input" autoFocus value={name} maxLength={request.max} autoComplete="off" onFocus={(e) => e.currentTarget.select()} onChange={(e) => { setName(e.target.value); setError(null); }} aria-invalid={!!error} aria-describedby={error ? 'name-error' : undefined} />
+          <input className="input" data-autofocus value={name} maxLength={request.max} autoComplete="off" onFocus={(e) => e.currentTarget.select()} onChange={(e) => { setName(e.target.value); setError(null); }} aria-invalid={!!error} aria-describedby={error ? 'name-error' : undefined} />
         </label>
         {error && <p id="name-error" role="alert" className="field-error">{error}</p>}
       </div>
@@ -43,7 +43,7 @@ export function ConfirmDialog({ question, onClose }: { question: Question | null
         <>
           <div className="dialog-body"><p>{question.text}</p></div>
           <footer className="dialog-foot">
-            <button type="button" className="btn" autoFocus onClick={onClose}>Cancel</button>
+            <button type="button" className="btn" data-autofocus onClick={onClose}>Cancel</button>
             <button type="button" className={`btn ${question.danger ? 'danger' : 'primary'}`} onClick={() => { onClose(); question.run(); }}>{question.action}</button>
           </footer>
         </>

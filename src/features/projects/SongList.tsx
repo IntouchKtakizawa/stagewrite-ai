@@ -210,8 +210,8 @@ const More = ({ name }: { name: string }) => <button type="button" tabIndex={-1}
 const Check = ({ on }: { on: boolean }) => <button type="button" tabIndex={-1} data-act="check" className={`pj-check ${on ? 'on' : ''}`} role="checkbox" aria-checked={on} aria-label="Select" />;
 
 function Name({ song, onRenamed, where, open }: Pick<ItemProps, 'song' | 'onRenamed' | 'where' | 'open'>) {
-  if (onRenamed) return <InlineName value={song.name} max={LIMITS.name} label="Song name" onDone={onRenamed} />;
-  const note = where ? `found in ${where}` : song.folder;
+  if (onRenamed) return <InlineName value={song.name} max={LIMITS.name} label="Rename song" onDone={onRenamed} />;
+  const note = where ? `in ${where}` : song.folder;
   return <><span className="pj-name" title={song.name}>{song.name}</span>{open && <span className="pj-open">Open</span>}{note && <span className="pj-note">{note}</span>}</>;
 }
 
@@ -254,7 +254,7 @@ const Card = memo(function Card({ song, selected, active, open, picking, where, 
       <span className="pj-line">{picking && <Check on={selected} />}<Name song={song} onRenamed={onRenamed} where={null} open={open} /></span>
       <Overview song={song} />
       <span className="pj-line pj-sub"><span>{f.key}</span><span className="mono">{song.bpm}</span><span className="mono">{f.metre}</span><span className="mono">{clock(f.seconds)}</span></span>
-      <span className="pj-line pj-sub"><span className="pj-date">{where ? `Found in ${where}` : when(deleted ?? song.updatedAt)}</span>{deleted === undefined && <Star on={song.favourite} />}<More name={song.name} /></span>
+      <span className="pj-line pj-sub"><span className="pj-date">{where ? `In ${where}` : when(deleted ?? song.updatedAt)}</span>{deleted === undefined && <Star on={song.favourite} />}<More name={song.name} /></span>
     </div>
   );
 });

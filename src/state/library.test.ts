@@ -27,6 +27,7 @@ const disk = async () => (await import('./db')).openDb();
 const songAt = (over: Partial<Project> = {}): Project => ({ ...newProject(), createdAt: 1, updatedAt: 10, ...over });
 
 beforeEach(() => {
+  vi.restoreAllMocks();
   store.clear();
   live = [];
   vi.stubGlobal('indexedDB', new IDBFactory());
@@ -132,9 +133,25 @@ describe('saving', () => {
     const { lib: b } = await started();
     b.openInEditor(p.id);
     await b.saveOpen({ ...p, bpm: 60 });
-    await a.acceptOverwrite(p.id);
+    expect(await a.acceptOverwrite(p.id)).toBe(true);
     expect((await a.saveOpen({ ...p, bpm: 200 })).ok).toBe(true);
+    // The version that lost is kept, whatever happens next.
+    expect((await a.listSnapshots(p.id)).filter((v) => v.kind === 'named').map((v) => v.project.bpm)).toEqual([60]);
     expect((await b.saveOpen({ ...p, bpm: 61 })).ok).toBe(false);
+  });
+  it('replaces nothing when the other version cannot be kept first', async () => {
+    const p = songAt();
+    const { lib: a } = await started();
+    a.openInEditor(p.id);
+    await a.saveOpen(p);
+    const { lib: b } = await started();
+    b.openInEditor(p.id);
+    await b.saveOpen({ ...p, bpm: 60 });
+    const put = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError'); });
+    expect(await a.acceptOverwrite(p.id)).toBe(false);
+    put.mockRestore();
+    expect(await a.saveOpen({ ...p, bpm: 200 })).toEqual({ ok: false, why: 'conflict' });
+    expect((await started()).lib.getSong(p.id)!.bpm).toBe(60);
   });
   it('notices that the song was deleted in another tab', async () => {
     const p = songAt();
@@ -262,6 +279,20 @@ describe('journal', () => {
     const later = await started();
     expect(later.report.recovered).toMatchObject([{ how: 'copy' }]);
     expect(later.lib.loadLibrary().map((x) => `${x.name} ${x.bpm}`).sort()).toEqual(['Song (unsaved changes) 200', 'Song 60']);
+  });
+  it('loses nothing when an open tab saves the song while it is being recovered', async () => {
+    const p = songAt({ name: 'Song' });
+    const { lib: open } = await started();
+    open.openInEditor(p.id);
+    await open.saveOpen(p);
+    store.set(`stagewrite3:journal:${p.id}:gone`, JSON.stringify({ project: { ...p, bpm: 200, updatedAt: 99 }, tab: 'gone', base: 1 }));
+    // Asking which tabs are alive comes after the songs are read and before anything is written.
+    vi.stubGlobal('navigator', { locks: { request: async () => {}, query: async () => { await open.saveOpen({ ...p, bpm: 60, updatedAt: 500 }); return { held: [] }; } } });
+    const { lib, report } = await started();
+    expect(report.recovered).toMatchObject([{ how: 'copy' }]);
+    const all = (l: typeof lib) => l.loadLibrary().map((x) => `${x.name} ${x.bpm}`).sort();
+    expect(all(lib)).toEqual(['Song (unsaved changes) 200', 'Song 60']);
+    expect(all((await started()).lib)).toEqual(['Song (unsaved changes) 200', 'Song 60']);
   });
   it('keeps one entry for each page, so tabs do not erase each other', async () => {
     const [p, q] = [songAt({ name: 'P' }), songAt({ name: 'Q' })];

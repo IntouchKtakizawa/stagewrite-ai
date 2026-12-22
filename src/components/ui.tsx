@@ -37,7 +37,8 @@ export function Sheet({ open, onClose, children, label, className = 'sheet' }: {
     if (open && !d.open) {
       opener.current = document.activeElement;
       d.showModal();
-      d.focus();
+      // React's autoFocus runs before the dialog is shown, when nothing in it can take the focus.
+      (d.querySelector<HTMLElement>('[data-autofocus]') ?? d).focus();
       document.documentElement.classList.add('modal-open');
     } else if (!open && d.open) {
       d.close();

@@ -16,7 +16,7 @@ const PROBLEMS: Record<StorageProblem, string> = {
   failed: 'Your latest changes could not be saved. StageWrite keeps trying. Export the song to be safe.',
 };
 
-const time = (at: number) => new Date(at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+const time = (at: number) => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 const recoveredText = (r: Recovered) => ({
   restored: `"${r.name}", with changes made up to ${time(r.at)}`,
   copy: `"${r.name}", kept as a separate song because the saved one had changed since`,
@@ -67,20 +67,23 @@ export function SongGuard({ report }: { report: StartReport }) {
         </Strip>
       )}
       <Dialog open={!!conflict && putOff !== conflict} onClose={() => setPutOff(conflict)} title={conflict?.theirs ? 'Changed in another tab' : 'Deleted in another tab'}>
-        {conflict && <ConflictChoices mine={p} theirs={conflict.theirs} onChoose={(c) => { void api.resolveConflict(c); }} />}
+        {conflict && <ConflictChoices mine={p} theirs={conflict.theirs} onChoose={api.resolveConflict} />}
       </Dialog>
     </>
   );
 }
 
-function ConflictChoices({ mine, theirs, onChoose }: { mine: Project; theirs: Project | null; onChoose: (c: ConflictChoice) => void }) {
+function ConflictChoices({ mine, theirs, onChoose }: { mine: Project; theirs: Project | null; onChoose: (c: ConflictChoice) => Promise<boolean> }) {
+  const [error, setError] = useState(false);
+  const choose = (c: ConflictChoice) => { setError(false); void onChoose(c).then((ok) => setError(!ok)); };
+  const refused = error && <p className="field-error" role="alert">Nothing was changed, because the other version could not be kept first. Free some storage, or export this song to a file, and try again.</p>;
   if (!theirs) {
     return (
       <>
-        <div className="dialog-body"><p>"{mine.name}" is in Recently deleted. It is still open here, as you last left it.</p></div>
+        <div className="dialog-body"><p>"{mine.name}" is in Recently deleted. It is still open here, as you last left it.</p>{refused}</div>
         <footer className="dialog-foot">
-          <button type="button" className="btn" onClick={() => onChoose('theirs')}>Close it here</button>
-          <button type="button" className="btn primary" onClick={() => onChoose('mine')}>Keep the song</button>
+          <button type="button" className="btn" onClick={() => choose('theirs')}>Close it here</button>
+          <button type="button" className="btn primary" onClick={() => choose('mine')}>Keep the song</button>
         </footer>
       </>
     );
@@ -92,11 +95,12 @@ function ConflictChoices({ mine, theirs, onChoose }: { mine: Project; theirs: Pr
         <p>Two tabs have changed "{mine.name}". Compared with the other tab, this one has:</p>
         <ul>{changes.map((c) => <li key={c}>{c}</li>)}</ul>
         <p className="muted">Whichever you choose, the other one can be found again in Version history.</p>
+        {refused}
       </div>
       <footer className="dialog-foot guard-foot">
-        <button type="button" className="btn" onClick={() => onChoose('theirs')}>Use the other tab's</button>
-        <button type="button" className="btn" onClick={() => onChoose('mine')}>Use this tab's</button>
-        <button type="button" className="btn primary" onClick={() => onChoose('both')}>Keep both songs</button>
+        <button type="button" className="btn" onClick={() => choose('theirs')}>Use the other tab's</button>
+        <button type="button" className="btn" onClick={() => choose('mine')}>Use this tab's</button>
+        <button type="button" className="btn primary" onClick={() => choose('both')}>Keep both songs</button>
       </footer>
     </>
   );
