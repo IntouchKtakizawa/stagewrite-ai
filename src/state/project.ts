@@ -328,7 +328,7 @@ export function useProject() {
       if (isTouched(p) && p !== lastSaved.current) journalOk.current = writeJournal(p, true);
       void save(p);
     };
-    const onVisibility = () => { if (document.visibilityState === 'hidden') flush(); else void checkOpenSong(); };
+    const onVisibility = () => { if (document.visibilityState === 'hidden') { flush(); journalWaiting(); } else void checkOpenSong(); };
     const onLeave = (e: BeforeUnloadEvent) => { flush(); const others = journalWaiting(); if (!others || (!journalOk.current && ref.current.present !== lastSaved.current)) e.preventDefault(); };
     document.addEventListener('visibilitychange', onVisibility);
     const onHide = () => { flush(); journalWaiting(); };

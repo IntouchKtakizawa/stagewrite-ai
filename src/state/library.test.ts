@@ -499,3 +499,16 @@ it('brings over what a version 2 tab changed after its songs were copied', async
   expect(later.lib.loadLibrary().map((p) => [p.name, p.notes]).sort()).toEqual([['One (from version 2)', 'more words'], ['One', 'words']]);
   expect((await started()).report.importedV2).toBe(0);
 });
+
+it('copies a version 2 song once, also when it has no ids or is deleted here', async () => {
+  const bare = { ...v2('a', 'One'), sections: [{ name: 'Verse', repeat: 1, chords: [{ root: 2, quality: 'm7', beats: 8 }] }] };
+  store.set('stagewrite2:library', JSON.stringify([bare, v2('b', 'Two')]));
+  store.set('stagewrite2:draft', JSON.stringify(bare));
+  const first = await started();
+  const names = first.lib.loadLibrary().map((p) => p.name).sort();
+  expect(names).toEqual(['One', 'Two']);
+  await first.lib.removeSong('b');
+  const again = await started();
+  expect(again.report.importedV2).toBe(0);
+  expect(again.lib.loadLibrary().map((p) => p.name).sort()).toEqual(names.filter((n) => n !== 'Two'));
+});

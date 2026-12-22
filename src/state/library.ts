@@ -630,15 +630,15 @@ async function recoverJournals(): Promise<Recovered[]> {
 // ---------- start ----------
 
 /** Songs to copy out of version 2 storage. Exported for tests. */
-export function collectV2(libraryRaw: string | null, draftRaw: string | null, skip: (p: Project) => boolean = () => false): Project[] {
+export function collectV2(libraryRaw: string | null, draftRaw: string | null, skip: (p: Project, raw: unknown) => boolean = () => false): Project[] {
   const lib = safeParse(libraryRaw);
-  const out = new Map<string, Project>();
-  if (Array.isArray(lib)) for (const x of lib) { const p = parseProject(x); if (p && !out.has(p.id) && !skip(p)) out.set(p.id, p); }
-  const draft = parseProject(safeParse(draftRaw));
-  if (draft && !skip(draft)) {
+  const out = new Map<string, Project>(), raws = new Map<string, unknown>();
+  if (Array.isArray(lib)) for (const x of lib) { const p = parseProject(x); if (p && !out.has(p.id) && !skip(p, x)) { out.set(p.id, p); raws.set(p.id, x); } }
+  const rawDraft = safeParse(draftRaw), draft = parseProject(rawDraft);
+  if (draft && !skip(draft, rawDraft)) {
     const saved = out.get(draft.id);
     // Version 2.0 kept unsaved edits only in the draft. When it differs from the saved song, keep both.
-    if (saved && !sameSong(saved, draft)) {
+    if (saved && !sameSong(saved, draft) && v2Key(raws.get(draft.id)) !== v2Key(rawDraft)) {
       const kept = { ...saved, id: `${saved.id.slice(0, 30)}-saved`, name: withSuffix(saved.name, 'saved version') };
       out.set(kept.id, kept);
     }
@@ -659,23 +659,29 @@ function damagedV2(): unknown[] {
   return out;
 }
 
-/** Which song it is and what is in it: version 2 may still be open in another tab, and go on changing it. */
-function v2Key(p: Project): string {
+/**
+ * Which song it is and what is in it: version 2 may still be open in another tab, and go on changing it.
+ * Taken from what version 2 stored, not from how it is read here: that may change with any release, and
+ * every old song would seem new again.
+ */
+function v2Key(raw: unknown): string {
   let a = 5381, b = 52711;
-  for (const c of plain(p) ?? '') { const n = c.codePointAt(0)!; a = Math.imul(a, 33) ^ n; b = Math.imul(b, 31) ^ n; }
-  return `${p.id}#${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}`;
+  const x = raw as { id?: unknown };
+  for (const c of JSON.stringify({ ...x, activeSection: 0, updatedAt: 0 })) { const n = c.codePointAt(0)!; a = Math.imul(a, 33) ^ n; b = Math.imul(b, 31) ^ n; }
+  return `${typeof x.id === 'string' ? x.id : ''}#${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}`;
 }
 
 async function importV2(): Promise<number> {
   const known = await db.get('meta', 'v2-imported');
   const seen = new Set<string>(Array.isArray(known) ? (known as string[]) : []);
   const ids = new Set([...seen].map((k) => k.split('#')[0]));
-  const keys: string[] = [];
-  const found = collectV2(safeGet(V2_LIBRARY), safeGet(V2_DRAFT), (p) => { const k = v2Key(p); keys.push(k); return seen.has(k) || seen.has(p.id); });
+  const keys = new Map<Project, string>();
+  const found = collectV2(safeGet(V2_LIBRARY), safeGet(V2_DRAFT), (p, raw) => { const k = v2Key(raw); keys.set(p, k); return seen.has(k) || seen.has(p.id); });
   // Changed in version 2 after it was brought over: it cannot replace what was made of it here, so it stands beside it.
-  const fresh = found.flatMap((p) => (ids.has(p.id) ? [asCopy(p, 'from version 2')] : songs.has(p.id) || unreadable.has(p.id) ? [] : [p]));
+  // Its id follows from its contents, so that trying again after a failure does not make a second copy.
+  const fresh = found.map((p) => (ids.has(p.id) ? { ...asCopy(p, 'from version 2'), id: `v2-${keys.get(p)!.split('#').pop()}` } : p)).filter((p) => !songs.has(p.id) && !unreadable.has(p.id));
   if (found.length) {
-    const done: Change = { store: 'meta', key: 'v2-imported', decide: () => [...new Set([...seen, ...keys])] };
+    const done: Change = { store: 'meta', key: 'v2-imported', decide: () => [...new Set([...seen, ...keys.values()])] };
     // Shown even if copying fails: the originals are still in place and it is tried again next time.
     for (const p of fresh) songs.set(p.id, p);
     try { await writeSongs(fresh.map((song) => ({ song, expected: 0 })), [done]); } catch (e) {
