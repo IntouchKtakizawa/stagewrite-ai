@@ -165,7 +165,9 @@ export function layoutScore(bars: ScoreBar[], staves: ScoreStaff[], fifths: numb
     ends.forEach((to, line) => {
       const part = natural.slice(from, to);
       const sum = part.reduce((x, y) => x + y, 0);
-      const target = Math.min(rooms[line], Math.max(sum, part.length * MAX_BAR));
+      const wanted = Math.max(sum, part.length * MAX_BAR);
+      // A line that nearly reaches the margin goes all the way to it.
+      const target = wanted > rooms[line] * 0.7 ? rooms[line] : wanted;
       const scale = target / sum;
       out.push(place({
         index: out.length, from: a + from, to: a + to, left: leftOf(out.length), right: 0, header: headerWidth(fifths, out.length === 0 ? ts : null),

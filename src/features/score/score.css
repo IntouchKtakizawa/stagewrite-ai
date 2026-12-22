@@ -64,6 +64,8 @@
 .score-print { display: none; }
 @media print {
   html.score-printing, html.score-printing body { height: auto; overflow: visible; background: white; }
+  /* The page itself follows the colour scheme, margins included. */
+  html.score-printing:root:root { color-scheme: light; }
   html.score-printing body > :not(.score-print) { display: none; }
   html.score-printing .score-print { display: block; color: black; background: white; }
   .score-print header { margin-bottom: 6mm; text-align: center; }

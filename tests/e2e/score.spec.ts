@@ -163,6 +163,19 @@ test('clicking an empty place on the staff moves the playhead', async ({ page })
   await expect.poll(async () => (await page.locator('.score-playhead').boundingBox())!.x).toBeGreaterThan(before.x + 40);
 });
 
+test('playing lights up the sounding notes and follows the music', async ({ page }) => {
+  const p = song();
+  p.bpm = 200;
+  p.sections = Array.from({ length: 8 }, (_, i) => ({ ...p.sections[0], id: `s${i}`, notes: { [p.tracks[0].id]: line([72, 74, 76, 77], 960) } }));
+  await open(page, p);
+  await page.locator('.score-scroll').focus();
+  await page.keyboard.press('Space');
+  await expect(page.locator('.is-sounding').first()).toBeAttached({ timeout: 20_000 });
+  await expect.poll(() => page.locator('.score-scroll').evaluate((el) => el.scrollTop), { timeout: 40_000 }).toBeGreaterThan(50);
+  await page.keyboard.press('Space');
+  await expect(page.locator('.is-sounding')).toHaveCount(0);
+});
+
 test('printing shows only the score, in black on white, from the dark theme', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.addInitScript(() => { window.print = () => { document.documentElement.dataset.printed = 'yes'; }; });

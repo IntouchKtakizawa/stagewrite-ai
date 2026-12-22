@@ -215,6 +215,13 @@ export function ScoreView({ arrangement }: { arrangement: Arrangement }) {
     else { setCaret(Math.max(0, tick)); reveal(sectionIndex, tick); }
   };
 
+  /** Take the keyboard without a focus ring, which is only for reaching the score with Tab. */
+  const focusScore = () => {
+    const el = scroller.current;
+    if (!el || el === document.activeElement) return;
+    el.dataset.clicked = '';
+    el.focus({ preventScroll: true });
+  };
   const startInput = () => {
     if (!track) {
       const t = newTrack('piano', 'Melody');
@@ -227,7 +234,7 @@ export function ScoreView({ arrangement }: { arrangement: Arrangement }) {
     const local = seg && seg.sectionIndex === sectionIndex ? Math.floor((engine.tick - seg.start) / barTicks(ts)) * barTicks(ts) : 0;
     setCaret(first ?? Math.min(local, Math.max(0, length - 1)));
     setInput(true);
-    scroller.current?.focus({ preventScroll: true });
+    focusScore();
   };
   const toggleInput = () => { if (input) { setInput(false); setAccidental(null); } else startInput(); };
 
@@ -384,10 +391,7 @@ export function ScoreView({ arrangement }: { arrangement: Arrangement }) {
   };
   const dragged = useRef(false);
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    // A click needs no focus ring; it comes back when the score is reached with the keyboard.
-    const el = scroller.current!;
-    el.dataset.clicked = '';
-    el.focus({ preventScroll: true });
+    focusScore();
     dragged.current = false;
     if (e.pointerType !== 'mouse' || e.button !== 0 || input) return;
     const at = placeAt(e.clientX, e.clientY);
