@@ -15,7 +15,8 @@ export function TopBar() {
   const inspectorOpen = useUi((s) => s.inspectorOpen);
   const commands = useAllCommands();
   const wide = useMediaQuery('(min-width: 1100px)');
-  const saved = { saved: 'Saved', saving: 'Saving', failed: 'Not saved' }[api.saveState];
+  const saved = { new: 'Not saved yet', saved: 'Saved', saving: 'Saving', failed: 'Not saved', conflict: 'Not saved' }[api.saveState];
+  const why = { new: 'A new song is saved as soon as you change something', saved: 'Saved in this browser', saving: undefined, failed: 'This song could not be written to this browser\u2019s storage', conflict: 'This song was changed in another tab' }[api.saveState];
   return (
     <header className="topbar">
       <div className="brand"><IconLogo size={24} /><span className="brand-name">StageWrite</span></div>
@@ -27,7 +28,7 @@ export function TopBar() {
           onChange={(e) => api.update((prev) => ({ ...prev, name: e.target.value.slice(0, 80) }), { key: 'name' })}
           onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
           onBlur={() => { if (!p.name.trim()) api.update((prev) => ({ ...prev, name: 'Untitled song' }), { key: 'name' }); }} />
-        <span className={`doc-state ${api.saveState}`} role="status">{saved}</span>
+        <span className={`doc-state ${api.saveState}`} role="status" title={why}>{saved}</span>
       </div>
       <nav className="modes" aria-label="Workspace">
         {MODES.map((m) => <button key={m.id} aria-current={mode === m.id ? 'page' : undefined} onClick={() => setUi({ mode: m.id })}>{m.label}</button>)}

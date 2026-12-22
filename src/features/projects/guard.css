@@ -1,0 +1,13 @@
+/* A strip above the work: storage trouble, a change in another tab, recovered work. */
+.stage:has(> .guard) { align-content: start; grid-template-rows: auto; grid-auto-rows: minmax(0, 1fr); }
+.stage:has(> .guard + .guard) { grid-template-rows: auto auto; }
+.stage:has(> .guard + .guard + .guard) { grid-template-rows: auto auto auto; }
+.guard { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px 12px; background: var(--surface-2); border-bottom: 1px solid var(--line-strong); }
+.guard[role='alert'] { box-shadow: inset 3px 0 0 var(--bad); }
+.guard p { max-width: 84ch; line-height: 1.35; }
+.guard-choice ul { margin: 0; padding-left: 18px; display: grid; gap: 2px; }
+@media (max-width: 767px) {
+  .guard { flex-wrap: wrap; justify-content: flex-end; }
+  .guard p { flex: 1 1 100%; font-size: var(--t-sm); }
+  .guard-foot { flex-direction: column-reverse; align-items: stretch; }
+}

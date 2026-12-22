@@ -15,6 +15,7 @@ import { getTransport, setTransportStatus, useTransport } from './app/transport'
 import { setUi, StudioContext, useUi, type DialogId, type Spelling, type Studio, type ThemePref, type ToastAction } from './app/studio';
 import type { DiagramKind } from './features/chords/ChordEditor';
 import { clampLoop } from './features/arrange/layout';
+import { SongGuard } from './features/projects/SongGuard';
 import { ProjectsView } from './features/projects/ProjectsView';
 import { Dialogs } from './app/Dialogs';
 
@@ -30,7 +31,7 @@ interface Toast { id: string; msg: string; action?: ToastAction }
 
 export default function App({ report }: { report: StartReport }) {
   const api = useProject();
-  const { project: p, switchTo, saveState } = api;
+  const { project: p, switchTo } = api;
   const mode = useUi((s) => s.mode);
   const trackId = useUi((s) => s.trackId);
   const loopRegion = useUi((s) => s.loopRegion);
@@ -58,22 +59,6 @@ export default function App({ report }: { report: StartReport }) {
       toast(`${r.failed} sound file${r.failed > 1 ? 's' : ''} could not load, so some notes are silent. Check your connection.`);
     } else if (!r.failed) warnedLoad.current = false;
   }, [toast]);
-
-  const saidSaveFailed = useRef(false);
-  useEffect(() => {
-    if (saveState === 'failed' && !saidSaveFailed.current) {
-      saidSaveFailed.current = true;
-      toast('This song could not be saved: device storage is full or blocked. Export a backup to keep it safe.', { label: 'Export', run: () => setDialog('export') });
-    } else if (saveState === 'saved') saidSaveFailed.current = false;
-  }, [saveState, toast]);
-
-  const saidStart = useRef(false);
-  useEffect(() => {
-    if (saidStart.current) return;
-    saidStart.current = true;
-    if (report.recovered) toast(`Recovered your latest changes to "${report.recovered.name}".`);
-    else if (report.importedV2) toast('Your songs from the previous version are here.');
-  }, [report, toast]);
 
   // Selections belong to a song and section; clear them when either changes.
   const sectionId = section.id;
@@ -182,6 +167,7 @@ export default function App({ report }: { report: StartReport }) {
         <TopBar />
         {(mode === 'studio' || mode === 'learn') && <TransportBar onStart={goToStart} />}
         <main className="stage" id="main">
+          <SongGuard report={report} />
           {mode === 'studio' && <Workspace arrangement={arrangement} />}
           {mode === 'projects' && <ProjectsView />}
           <Suspense fallback={<div className="pane-loading" role="status">Loading</div>}>

@@ -4,7 +4,10 @@ import { clampPitch, type NoteEvent } from '../music/notes';
 import { barQuarters, COMMON_TIME, stepsPerBar, type TimeSignature } from '../music/timing';
 import { fitDrums, instrumentLabel, isBassInstrument, type InstrumentId } from '../audio/presets';
 import { BAND_CHANNELS, LIMITS, playbackForGenre, SCHEMA_VERSION, type BandChannel, type PlaybackSettings, type Project, type Section, type Track } from './schema';
-import { addSnapshot, getCurrentId, getSong, setCurrentId, upsertSong, writeJournal } from './library';
+import {
+  acceptOverwrite, acceptRemote, addSnapshot, checkOpenSong, getCurrentId, getSong, isUnsaved, keepChangesBeside, onRemoteChange,
+  openInEditor, readSong, sameSong, sameWork, saveOpen, setCurrentId, writeJournal,
+} from './library';
 import { change, redo as redoStep, startHistory, undo as undoStep, type ChangeOptions, type History } from './history';
 
 export * from './schema';
@@ -222,86 +225,173 @@ export const channelVolume = (p: Project, id: string): number =>
 
 // ---------- hook: open song, undo/redo, autosave ----------
 
+/** Wait for a pause in the editing before writing, but never put it off for longer than MAX_WAIT. */
 const JOURNAL_MS = 150;
+const JOURNAL_MAX_WAIT_MS = 1000;
 const AUTOSAVE_MS = 700;
+const AUTOSAVE_MAX_WAIT_MS = 4000;
+const RETRY_MS = 15_000;
 /** While a song is being worked on, keep a restorable version this often. */
 const SNAPSHOT_MS = 10 * 60_000;
 
-export type SaveState = 'saved' | 'saving' | 'failed';
+/** new: nothing worth saving yet. conflict: another tab changed or deleted the song, and the user has to choose. */
+export type SaveState = 'new' | 'saved' | 'saving' | 'failed' | 'conflict';
+/** What another tab did to the open song. `theirs` is null when it was deleted. */
+export interface SongConflict { theirs: Project | null }
+export type ConflictChoice = 'both' | 'mine' | 'theirs';
 
 function initialProject(): Project {
   const id = getCurrentId();
   return (id ? getSong(id) : undefined) ?? newProject();
 }
 
+/** How the open song stands before anything is done to it. */
+const restState = (p: Project): SaveState => (!getSong(p.id) ? 'new' : isUnsaved(p.id) ? 'failed' : 'saved');
+
 export function useProject() {
   const [h, setH] = useState<History<Project>>(() => startHistory(initialProject()));
   // Mirror for synchronous reads inside callbacks (never read during render).
   const ref = useRef(h);
-  const [saveState, setSaveState] = useState<SaveState>('saved');
+  const [saveState, setSaveState] = useState<SaveState>(() => restState(h.present));
+  const [conflict, setConflictState] = useState<SongConflict | null>(null);
+  const conflictRef = useRef<SongConflict | null>(null);
+  /** The state known to be on disk. */
   const lastSaved = useRef<Project>(h.present);
   const lastSnapshot = useRef(0);
+  const dirtySince = useRef({ journal: 0, disk: 0 });
+  /** False when unsaved work is only in this page's memory, so leaving has to be questioned. */
+  const journalOk = useRef(true);
 
   const commit = useCallback((next: History<Project>) => { ref.current = next; setH(next); }, []);
+  const setConflict = useCallback((c: SongConflict | null) => { conflictRef.current = c; setConflictState(c); if (c) setSaveState('conflict'); }, []);
 
-  const save = useCallback(async (p: Project) => {
-    if (p === lastSaved.current || (!isTouched(p) && !getSong(p.id))) { setSaveState((s) => (s === 'saving' ? 'saved' : s)); return true; }
-    const ok = await upsertSong(p);
-    if (ok) lastSaved.current = p;
-    // A newer edit may have been made while this one was being written.
-    if (ref.current.present === p || !ok) setSaveState(ok ? 'saved' : 'failed');
-    if (ok && Date.now() - lastSnapshot.current > SNAPSHOT_MS) {
-      if (lastSnapshot.current) void addSnapshot(p, 'Automatic');
-      lastSnapshot.current = Date.now();
+  const save = useCallback(async (p: Project, force = false): Promise<boolean> => {
+    dirtySince.current.disk = 0;
+    if (conflictRef.current) return false;
+    const stuck = force || isUnsaved(p.id);
+    if (!stuck && (p === lastSaved.current || (!isTouched(p) && !getSong(p.id)))) return true;
+    const before = lastSaved.current;
+    const onDisk = !!getSong(p.id);
+    const viewOnly = !stuck && before.id === p.id && sameWork(before, p);
+    const result = await saveOpen(p, viewOnly);
+    // The user may have opened another song in the meantime; what follows is about the open one.
+    if (ref.current.present.id !== p.id) {
+      if (!result.ok && (result.why === 'conflict' || result.why === 'deleted')) await keepChangesBeside(p);
+      return result.ok;
     }
-    return ok;
-  }, []);
+    if (result.ok) {
+      lastSaved.current = p;
+      journalOk.current = true;
+      // A newer edit may have been made while this one was being written.
+      if (ref.current.present === p) setSaveState('saved');
+      if (Date.now() - lastSnapshot.current > SNAPSHOT_MS && !viewOnly) {
+        // The first save of a session keeps the song as it was when it was opened.
+        if (lastSnapshot.current) void addSnapshot(p, 'Automatic');
+        else if (onDisk && before.id === p.id) void addSnapshot(before, 'When opened');
+        lastSnapshot.current = Date.now();
+      }
+      return true;
+    }
+    if (result.why === 'conflict') setConflict({ theirs: await readSong(p.id) });
+    else if (result.why === 'deleted') setConflict({ theirs: null });
+    else setSaveState('failed');
+    return false;
+  }, [setConflict]);
+
+  useEffect(() => { openInEditor(ref.current.present.id); setCurrentId(ref.current.present.id); }, []);
 
   useEffect(() => {
     const p = h.present;
-    setCurrentId(p.id);
     if (!isTouched(p) || p === lastSaved.current) return;
-    const journal = window.setTimeout(() => writeJournal(p), JOURNAL_MS);
-    const disk = window.setTimeout(() => { void save(p); }, AUTOSAVE_MS);
+    const due = (kind: 'journal' | 'disk', pause: number, max: number) => {
+      const now = Date.now();
+      const since = (dirtySince.current[kind] ||= now);
+      return Math.max(0, Math.min(pause, since + max - now));
+    };
+    const journal = window.setTimeout(() => { dirtySince.current.journal = 0; if (p !== lastSaved.current) journalOk.current = writeJournal(p); }, due('journal', JOURNAL_MS, JOURNAL_MAX_WAIT_MS));
+    const disk = window.setTimeout(() => { void save(p); }, due('disk', AUTOSAVE_MS, AUTOSAVE_MAX_WAIT_MS));
     return () => { clearTimeout(journal); clearTimeout(disk); };
   }, [h.present, save]);
 
+  useEffect(() => {
+    if (saveState !== 'failed') return;
+    const t = window.setInterval(() => { void save(ref.current.present); }, RETRY_MS);
+    return () => clearInterval(t);
+  }, [saveState, save]);
+
   // Never lose the last few hundred milliseconds when the page is hidden or closed.
   useEffect(() => {
-    const flush = () => { const p = ref.current.present; if (isTouched(p)) writeJournal(p); void save(p); };
-    const onVisibility = () => { if (document.visibilityState === 'hidden') flush(); };
+    const flush = () => {
+      const p = ref.current.present;
+      if (isTouched(p) && p !== lastSaved.current) journalOk.current = writeJournal(p, true);
+      void save(p);
+    };
+    const onVisibility = () => { if (document.visibilityState === 'hidden') flush(); else void checkOpenSong(); };
+    const onLeave = (e: BeforeUnloadEvent) => { flush(); if (!journalOk.current && ref.current.present !== lastSaved.current) e.preventDefault(); };
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pagehide', flush);
-    return () => { document.removeEventListener('visibilitychange', onVisibility); window.removeEventListener('pagehide', flush); };
+    window.addEventListener('beforeunload', onLeave);
+    return () => { document.removeEventListener('visibilitychange', onVisibility); window.removeEventListener('pagehide', flush); window.removeEventListener('beforeunload', onLeave); };
   }, [save]);
+
+  /** Take over another tab's version as one step that can be undone. The section on screen stays the same. */
+  const adopt = useCallback((theirs: Project, key?: string) => {
+    const openSection = ref.current.present.sections[ref.current.present.activeSection]?.id;
+    const at = theirs.sections.findIndex((s) => s.id === openSection);
+    const next = { ...theirs, activeSection: at < 0 ? theirs.activeSection : at };
+    acceptRemote(theirs.id);
+    lastSaved.current = next;
+    setConflict(null);
+    setSaveState('saved');
+    commit(change(ref.current, next, { key }, Date.now()));
+  }, [commit, setConflict]);
+
+  useEffect(() => onRemoteChange((id, theirs) => {
+    const p = ref.current.present;
+    if (id !== p.id) return;
+    if (theirs && sameSong(theirs, p)) { acceptRemote(id); lastSaved.current = p; setConflict(null); setSaveState('saved'); return; }
+    if (theirs && !conflictRef.current && sameWork(p, lastSaved.current)) { adopt(theirs, 'other-tab'); return; }
+    setConflict({ theirs });
+  }), [adopt, setConflict]);
 
   /** Apply a change. Returns the new project so a caller can later check it is still the latest. */
   const update = useCallback((fn: (p: Project) => Project, opts: ChangeOptions = {}): Project => {
     const prev = ref.current;
     const changed = fn(prev.present);
     if (changed === prev.present) return changed;
-    const next = { ...changed, updatedAt: Date.now() };
-    if (opts.record !== false || isTouched(prev.present)) setSaveState('saving');
-    // Looking at another section of an untouched song is not a reason to save it.
-    else next.updatedAt = prev.present.updatedAt;
+    // Looking at another section is not an edit: it does not date the song or count as unsaved work.
+    const view = opts.record === false && sameWork(prev.present, changed);
+    const next = view ? { ...changed, updatedAt: prev.present.updatedAt } : { ...changed, updatedAt: Math.max(Date.now(), prev.present.createdAt + 1) };
+    if (!view && !conflictRef.current) setSaveState('saving');
     commit(change(prev, next, opts, Date.now()));
     return next;
   }, [commit]);
 
   /** Open another song. The current one is saved first, so switching never loses work. */
-  const switchTo = useCallback((p: Project) => {
-    void save(ref.current.present);
+  const switchTo = useCallback((wanted: Project) => {
+    const leaving = ref.current.present;
+    if (isTouched(leaving) && !sameWork(leaving, lastSaved.current)) {
+      writeJournal(leaving);
+      if (conflictRef.current) void keepChangesBeside(leaving);
+      else void save(leaving);
+    } else if (leaving !== lastSaved.current) void save(leaving);
+    // An Undo button may hold a copy from before the song was last saved.
+    const known = getSong(wanted.id);
+    const p = known && known.updatedAt >= wanted.updatedAt ? known : wanted;
     lastSaved.current = p;
     lastSnapshot.current = 0;
-    setSaveState('saved');
+    dirtySince.current = { journal: 0, disk: 0 };
+    setConflict(null);
     commit(startHistory(p));
+    openInEditor(p.id);
     setCurrentId(p.id);
-  }, [commit, save]);
+    setSaveState(restState(p));
+  }, [commit, save, setConflict]);
 
   const step = useCallback((fn: (x: History<Project>) => History<Project>) => {
     const next = fn(ref.current);
     if (next === ref.current) return;
-    setSaveState('saving');
+    if (!conflictRef.current) setSaveState('saving');
     commit({ ...next, present: { ...next.present, updatedAt: Date.now() } });
   }, [commit]);
   const undo = useCallback(() => step(undoStep), [step]);
@@ -314,8 +404,38 @@ export function useProject() {
     return true;
   }, [undo]);
 
+  /** Write what is unsaved now. False when it did not reach the disk. */
+  const flush = useCallback(() => save(ref.current.present), [save]);
+
+  /** Settle a conflict with another tab. The version that is not kept in place is never thrown away. */
+  const resolveConflict = useCallback(async (choice: ConflictChoice) => {
+    const c = conflictRef.current;
+    const mine = ref.current.present;
+    if (!c) return;
+    if (choice === 'both') {
+      const copy = await keepChangesBeside(mine);
+      if (!copy) return;
+      lastSaved.current = ref.current.present;
+      conflictRef.current = null;
+      switchTo(copy);
+    } else if (choice === 'mine') {
+      if (c.theirs) await addSnapshot(c.theirs, 'From another tab, before it was replaced', 'named');
+      await acceptOverwrite(mine.id);
+      setConflict(null);
+      setSaveState('saving');
+      await save(ref.current.present, true);
+    } else {
+      if (!sameWork(mine, lastSaved.current)) await addSnapshot(mine, 'From this tab, before it was replaced', 'named');
+      if (c.theirs) { adopt((await readSong(mine.id)) ?? c.theirs); return; }
+      acceptRemote(mine.id);
+      lastSaved.current = ref.current.present;
+      conflictRef.current = null;
+      switchTo(newProject());
+    }
+  }, [adopt, save, setConflict, switchTo]);
+
   return {
-    project: h.present, update, switchTo, undo, redo, undoIfLatest, saveState,
+    project: h.present, update, switchTo, undo, redo, undoIfLatest, saveState, flush, conflict, resolveConflict,
     /** Latest state, for event handlers that outlive a render. */
     current: useCallback(() => ref.current.present, []),
     canUndo: h.past.length > 0, canRedo: h.future.length > 0,

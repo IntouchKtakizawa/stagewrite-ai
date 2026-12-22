@@ -17,7 +17,7 @@
 .doc-name:hover { background: var(--surface-2); }
 .doc-name:focus { background: var(--paper); outline: 2px solid var(--accent); }
 .doc-state { font-size: var(--t-xs); color: var(--faint); white-space: nowrap; }
-.doc-state.failed { color: var(--bad); font-weight: 600; }
+.doc-state.failed, .doc-state.conflict { color: var(--bad); font-weight: 600; }
 .modes { display: flex; gap: 2px; }
 .modes button { height: 28px; padding: 0 10px; border-radius: var(--r-2); font-weight: 550; color: var(--muted); }
 .modes button:hover { color: var(--text); }
@@ -84,7 +84,7 @@
   .brand-name { display: none; }
 }
 @media (max-width: 767px) {
-  .wide-only, .modes, .doc-state.saved, .doc-state.saving { display: none !important; }
+  .wide-only, .modes, .doc-state.new, .doc-state.saved, .doc-state.saving { display: none !important; }
   .brand { display: none; }
   .topbar { padding-inline: 6px; gap: 4px; }
   .doc { justify-content: flex-start; }
