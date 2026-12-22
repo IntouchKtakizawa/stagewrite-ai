@@ -37,7 +37,7 @@ export async function readImportFile(file: File): Promise<ImportResult> {
 
 async function score(xml: string, fileName: string): Promise<ImportResult> {
   const { fromMusicXml } = await import('./musicxmlBridge');
-  const song = await fromMusicXml(xml);
-  const untitled = !song.name.trim() || song.name === 'Untitled song';
-  return { kind: 'musicxml', songs: [untitled ? { ...song, name: fileName.replace(/\.[^.]+$/, '').slice(0, 80) || 'Imported score' } : song], warnings: [] };
+  const { project: song, warnings } = await fromMusicXml(xml);
+  const untitled = !song.name.trim() || ['Untitled song', 'Imported score'].includes(song.name);
+  return { kind: 'musicxml', songs: [untitled ? { ...song, name: fileName.replace(/\.[^.]+$/, '').slice(0, 80) || 'Imported score' } : song], warnings };
 }

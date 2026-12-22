@@ -4,5 +4,5 @@ import type { Project } from '../../state/schema';
 const load = () => import('../score/musicxml');
 
 export const toMusicXml = async (p: Project): Promise<string> => (await load()).exportMusicXml(p);
-/** Throws an Error whose message can be shown as it is. */
-export const fromMusicXml = async (xml: string): Promise<Project> => (await load()).importMusicXml(xml);
+/** Throws an Error whose message can be shown as it is. `warnings` names what could not be kept. */
+export const fromMusicXml = async (xml: string): Promise<{ project: Project; warnings: string[] }> => (await load()).importMusicXmlDetailed(xml);

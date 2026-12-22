@@ -156,3 +156,17 @@ export const DRUM_FILES: Record<DrumVoice | 'crash', string[]> = {
 
 /** Every bundled sample, relative to the samples folder. */
 export const ALL_SAMPLE_PATHS: string[] = [...new Set([...Object.values(SAMPLE_MAPS).flatMap((m) => Object.values(m)), ...Object.values(DRUM_FILES).flat()])];
+
+/** Closest instrument for each General MIDI programme, as [last programme, instrument, is it really that instrument]. */
+const GM_MAP: [number, InstrumentId, boolean][] = [
+  [3, 'piano', true], [5, 'epiano', true], [7, 'epiano', false], [10, 'vibraphone', false], [11, 'vibraphone', true], [15, 'vibraphone', false], [18, 'organ', true], [19, 'organ', false],
+  [23, 'organ', false], [24, 'guitar-nylon', true], [25, 'guitar-nylon', false], [26, 'guitar-jazz', true], [27, 'guitar-clean', true], [28, 'guitar-clean', false], [29, 'guitar-overdrive', true], [31, 'guitar-distortion', true],
+  [32, 'bass', false], [37, 'bass', true], [39, 'synthbass', true], [42, 'strings', false], [43, 'bass', false], [45, 'strings', false], [46, 'guitar-nylon', false], [47, 'vibraphone', false], [51, 'strings', true], [54, 'pad', false], [55, 'strings', false],
+  [57, 'lead', false], [58, 'synthbass', false], [79, 'lead', false], [87, 'lead', true], [95, 'pad', true], [103, 'pad', false], [107, 'guitar-nylon', false], [108, 'vibraphone', false], [109, 'lead', false], [110, 'strings', false], [111, 'lead', false],
+  [119, 'vibraphone', false], [127, 'pad', false],
+];
+/** `program` is counted from 0. */
+export function instrumentForProgram(program: number): { id: InstrumentId; exact: boolean } {
+  const [, id, exact] = GM_MAP.find(([last]) => program <= last) ?? GM_MAP[0];
+  return { id, exact };
+}

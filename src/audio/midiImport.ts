@@ -4,25 +4,12 @@ import { MIN_NOTE_TICKS, sortNotes, type NoteEvent } from '../music/notes';
 import { barTicks, COMMON_TIME, PPQ, STEP_TICKS, stepsPerBar, tsLabel, type TimeSignature } from '../music/timing';
 import { newProject, newTrack } from '../state/project';
 import { LIMITS, type Project, type Section } from '../state/schema';
-import { DRUM_VOICES, instrumentLabel, type DrumPattern, type DrumVoice, type InstrumentId } from './presets';
+import { DRUM_VOICES, instrumentForProgram, instrumentLabel, type DrumPattern, type DrumVoice, type InstrumentId } from './presets';
 import { parseMidi, type MidiFile, type MidiNote, type MidiPart } from './midiParse';
 
 export interface ImportedSong { project: Project; warnings: string[] }
 
 const GM_NAMES = 'Acoustic grand piano|Bright piano|Electric grand|Honky-tonk piano|Electric piano 1|Electric piano 2|Harpsichord|Clavinet|Celesta|Glockenspiel|Music box|Vibraphone|Marimba|Xylophone|Tubular bells|Dulcimer|Drawbar organ|Percussive organ|Rock organ|Church organ|Reed organ|Accordion|Harmonica|Bandoneon|Nylon guitar|Steel guitar|Jazz guitar|Clean guitar|Muted guitar|Overdriven guitar|Distortion guitar|Guitar harmonics|Acoustic bass|Fingered bass|Picked bass|Fretless bass|Slap bass 1|Slap bass 2|Synth bass 1|Synth bass 2|Violin|Viola|Cello|Double bass|Tremolo strings|Pizzicato strings|Harp|Timpani|String ensemble 1|String ensemble 2|Synth strings 1|Synth strings 2|Choir aahs|Voice oohs|Synth voice|Orchestra hit|Trumpet|Trombone|Tuba|Muted trumpet|French horn|Brass section|Synth brass 1|Synth brass 2|Soprano sax|Alto sax|Tenor sax|Baritone sax|Oboe|English horn|Bassoon|Clarinet|Piccolo|Flute|Recorder|Pan flute|Bottle|Shakuhachi|Whistle|Ocarina|Square lead|Saw lead|Calliope lead|Chiff lead|Charang|Voice lead|Fifths lead|Bass and lead|New age pad|Warm pad|Polysynth|Choir pad|Bowed pad|Metallic pad|Halo pad|Sweep pad|Rain|Soundtrack|Crystal|Atmosphere|Brightness|Goblins|Echoes|Sci-fi|Sitar|Banjo|Shamisen|Koto|Kalimba|Bagpipe|Fiddle|Shanai|Tinkle bell|Agogo|Steel drums|Woodblock|Taiko|Melodic tom|Synth drum|Reverse cymbal|Fret noise|Breath noise|Seashore|Bird tweet|Telephone|Helicopter|Applause|Gunshot'.split('|');
-
-/** Closest instrument for each General MIDI programme, as [last programme, instrument, is it really that instrument]. */
-const GM_MAP: [number, InstrumentId, boolean][] = [
-  [3, 'piano', true], [5, 'epiano', true], [7, 'epiano', false], [10, 'vibraphone', false], [11, 'vibraphone', true], [15, 'vibraphone', false], [18, 'organ', true], [19, 'organ', false],
-  [23, 'organ', false], [24, 'guitar-nylon', true], [25, 'guitar-nylon', false], [26, 'guitar-jazz', true], [27, 'guitar-clean', true], [28, 'guitar-clean', false], [29, 'guitar-overdrive', true], [31, 'guitar-distortion', true],
-  [32, 'bass', false], [37, 'bass', true], [39, 'synthbass', true], [42, 'strings', false], [43, 'bass', false], [45, 'strings', false], [46, 'guitar-nylon', false], [47, 'vibraphone', false], [51, 'strings', true], [54, 'pad', false], [55, 'strings', false],
-  [57, 'lead', false], [58, 'synthbass', false], [79, 'lead', false], [87, 'lead', true], [95, 'pad', true], [103, 'pad', false], [107, 'guitar-nylon', false], [108, 'vibraphone', false], [109, 'lead', false], [110, 'strings', false], [111, 'lead', false],
-  [119, 'vibraphone', false], [127, 'pad', false],
-];
-export function instrumentForProgram(program: number): { id: InstrumentId; exact: boolean } {
-  const [, id, exact] = GM_MAP.find(([last]) => program <= last) ?? GM_MAP[0];
-  return { id, exact };
-}
 
 const NAME_HINTS: [RegExp, InstrumentId][] = [
   [/ukulele|\buke\b/i, 'ukulele'], [/synth ?bass/i, 'synthbass'], [/\bbass\b/i, 'bass'], [/rhodes|wurli|e\.? ?piano|electric piano/i, 'epiano'], [/piano|\bkeys\b/i, 'piano'],

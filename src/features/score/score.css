@@ -1,0 +1,76 @@
+/* The score: ink on paper. Vermilion is only ever a selected or sounding note, the caret and the playhead. */
+.score { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--paper); user-select: none; -webkit-user-select: none; }
+.score-glyph { font-family: Bravura; font-weight: 400; font-style: normal; }
+
+.score-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 4px 10px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.score-gap { flex: 1; }
+.score-rule { width: 1px; height: 18px; margin: 0 6px; background: var(--line-strong); }
+.score-write { gap: 6px; }
+.score-write[aria-pressed='true'] { color: var(--accent-text); background: var(--accent-soft); }
+.score-tool { overflow: hidden; }
+.score-tool[aria-disabled='true'] { opacity: 0.4; }
+.score-tool .score-glyph { display: block; font-size: 20px; line-height: 0; height: 0; }
+.score-tool .note { transform: translateY(7px); font-size: 19px; }
+.score-tool .dot { transform: translateY(1px); font-size: 28px; }
+.score-tool .rest { transform: translateY(1px); }
+.score-three { font: 500 var(--t-md)/1 var(--font-mono); }
+.score-bar .seg { margin-right: 4px; }
+.score-composer { display: grid; gap: 14px; padding: 4px 0; }
+
+.score-scroll { position: relative; overflow: auto; overflow-anchor: none; }
+.score-scroll:focus { outline: none; }
+.score-scroll:focus-visible:not([data-clicked]) { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 0; }
+.score-message { display: grid; justify-items: center; gap: 12px; max-width: 42ch; margin: 48px auto; padding: 0 16px; text-align: center; color: var(--muted); }
+.score-sheet { position: relative; margin-block: 14px 48px; cursor: default; }
+.score[data-input='true'] .score-sheet { cursor: crosshair; }
+.score-system { position: absolute; left: 0; width: 100%; color: var(--text); }
+.score-system svg, .score-print-system svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.score-head { transition: color var(--fast); }
+.score-system .is-sounding, .score-system .is-selected { color: var(--accent); }
+
+/* Lettering on the staff */
+.score-name { font: 500 13px var(--font-ui); fill: currentColor; stroke: none; }
+.score-number { font: 400 10.5px var(--font-mono); fill: currentColor; stroke: none; opacity: 0.75; }
+.score-mark text { font: 600 13px var(--font-ui); fill: currentColor; stroke: none; }
+.score-mark rect { fill: none; stroke: currentColor; stroke-width: 1; }
+.score-tempo, .score-times { font: 500 13px var(--font-mono); fill: currentColor; stroke: none; }
+.score-chord text { fill: currentColor; stroke: none; }
+.score-chord text:not(.score-glyph) { font-family: var(--font-display); font-weight: 600; }
+
+.score-playhead, .score-caret, .score-marquee { position: absolute; left: 0; top: 0; pointer-events: none; }
+.score-playhead { width: 1.5px; background: var(--accent); }
+.score-caret { background: var(--accent-soft); border-left: 2px solid var(--accent); }
+.score-marquee { background: var(--accent-soft); border: 1px solid var(--accent); }
+.score-ghost { position: absolute; left: 0; top: 0; display: none; overflow: visible; pointer-events: none; color: var(--accent); opacity: 0.6; }
+.score-ghost text { fill: currentColor; }
+.score [hidden] { display: none; }
+
+@media (max-width: 767px) {
+  .score { grid-template-rows: auto minmax(0, 1fr) auto; }
+  .score-bar { flex-wrap: nowrap; padding: 4px 8px; }
+  .score-bar { order: 0; }
+  .score-scroll { order: 1; }
+  .score-pad { order: 2; display: grid; gap: 4px; padding: 6px 8px; background: var(--surface); border-top: 1px solid var(--line-strong); }
+  .score-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
+  .score-row > button { width: 100%; padding: 0; background: var(--paper); }
+  .score-row > button[aria-pressed='true'] { background: var(--accent-soft); }
+  .score-letter { font: 600 17px var(--font-display); }
+  .score-right { transform: rotate(180deg); }
+  .score-up { transform: rotate(90deg); }
+  .score-down { transform: rotate(-90deg); }
+}
+
+/* Paper */
+.score-print { display: none; }
+@media print {
+  html.score-printing, html.score-printing body { height: auto; overflow: visible; background: white; }
+  /* The page itself follows the colour scheme, margins included. */
+  html.score-printing:root:root { color-scheme: light; }
+  html.score-printing body > :not(.score-print) { display: none; }
+  html.score-printing .score-print { display: block; color: black; background: white; }
+  .score-print header { margin-bottom: 6mm; text-align: center; }
+  .score-print h1 { font-size: 22pt; }
+  .score-print header p { margin-top: 2mm; text-align: right; font-size: 10pt; }
+  .score-print-system { break-inside: avoid; }
+}
+@page { margin: 14mm; }
