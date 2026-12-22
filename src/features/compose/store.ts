@@ -17,6 +17,8 @@ export interface Settings {
   /** Bars of chords to write, or null for as many as the section has. */
   bars: number | null;
   options: ComposeOptions;
+  /** How rich the chords are, or null to follow the song's own setting. */
+  colour: ComposeOptions['complexity'] | null;
   /** Number of the next idea. */
   next: number;
 }
@@ -24,7 +26,7 @@ export interface Candidate { id: string; seed: number; request: ComposeRequest; 
 export interface Table { settings: Settings; candidates: Candidate[] }
 
 const START: Settings = {
-  kind: 'chords', where: 'section', newInstrument: null, harmonyTo: 'same', placing: 'replace', muteBand: true, bars: null, next: 1,
+  kind: 'chords', where: 'section', newInstrument: null, harmonyTo: 'same', placing: 'replace', muteBand: true, bars: null, colour: null, next: 1,
   options: { cadence: 'closed', harmonicRhythm: 'medium', complexity: 'standard', fit: null, contour: 'arch', density: 'medium', spread: 'comfortable', ending: 'closed', side: 'below', bass: 'held', comp: 'held', vary: 'rhythm' },
 };
 /** Ideas in one batch. */
@@ -44,6 +46,9 @@ export const useTable = (projectId: string): Table => useSyncExternalStore(subsc
 
 export const setSettings = (projectId: string, patch: Partial<Settings>) => put(projectId, { settings: { ...getTable(projectId).settings, ...patch } });
 export const setOptions = (projectId: string, patch: Partial<ComposeOptions>) => { const { settings } = getTable(projectId); setSettings(projectId, { options: { ...settings.options, ...patch } }); };
+
+/** The richness chords are written with, wherever they are asked for. */
+export const colourOf = (p: Project) => getTable(p.id).settings.colour ?? p.complexity;
 
 /** Ideas shown together: the same kind of writing for the same section. */
 export const belongs = (c: Candidate, kind: WriteKind, sectionId: string) => c.request.kind === kind && c.request.sectionId === sectionId;

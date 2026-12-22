@@ -10,6 +10,7 @@
 .ch p, .ch h3, .ch h4 { margin: 0; }
 .ch-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; padding: 5px var(--s-2); border-bottom: 1px solid var(--line); }
 .ch-bar form { display: flex; gap: 4px; flex: 0 1 300px; min-width: 200px; }
+.ch-section { flex: 0 1 130px; min-width: 90px; width: auto; }
 .ch-rule { width: 1px; height: 18px; margin: 0 4px; background: var(--line-strong); }
 .ch-ideas { margin-left: auto; }
 .ch-error { padding: 6px var(--s-3); font-size: var(--t-sm); color: var(--bad); border-bottom: 1px solid var(--line); }
@@ -33,13 +34,18 @@
 .chl-name { font-family: var(--font-display); font-size: 19px; font-weight: 600; line-height: 1.1; white-space: nowrap; }
 .chl-name.small { font-size: 13px; }
 .chl-roman { font-size: var(--t-xs); color: var(--muted); white-space: nowrap; }
+/* The deeper tint leaves too little contrast for quiet text. */
+.chl-chord:is(.now, :hover) .chl-roman { color: var(--text); }
 .chl-chord svg { position: absolute; top: 5px; right: 7px; color: var(--muted); }
 .chl-edge { position: absolute; inset: 0 0 0 auto; width: 8px; cursor: ew-resize; }
 .chl-chord:hover .chl-edge, .chl-chord.selected .chl-edge { background: linear-gradient(90deg, transparent 5px, color-mix(in srgb, var(--f) 60%, transparent) 5px 6px, transparent 6px); }
 .chl-marker { position: absolute; inset-block: 0; width: 2px; margin-left: -1px; background: var(--accent); z-index: 3; }
 @media (pointer: coarse), (max-width: 767px) { .chl-chord.selected .chl-edge { width: 20px; background: linear-gradient(90deg, transparent 15px, var(--accent) 15px 17px, transparent 17px); } }
 @container chords (max-width: 620px) {
-  .ch-bar form { flex: 1 1 100%; }
+  .ch-bar form { flex: 1 1 100%; min-width: 0; }
+  .ch-bar .ch-section { flex: 0 0 100px; }
+  .ch-bar .ch-section + form { flex: 1 1 calc(100% - 104px); }
+  .ch-bar form .input { min-width: 0; }
   .ch-rule { display: none; }
 }
 
@@ -51,7 +57,7 @@
 .che h3 { display: flex; align-items: baseline; gap: 10px; font-family: var(--font-display); font-size: var(--t-2xl); line-height: 1.15; }
 .che h3 > span:last-child { font: 400 var(--t-md) var(--font-ui); color: var(--muted); }
 .che-fn { font-size: var(--t-sm); line-height: 1.45; color: var(--muted); }
-.che-fn b { color: var(--f); font-weight: 600; }
+.che-fn b { color: color-mix(in srgb, var(--f) 82%, var(--text)); font-weight: 600; }
 .ch-detail > section { grid-template-columns: minmax(0, 1fr); }
 .che-row { display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: center; gap: var(--s-2); }
 .che-row > span { font-size: var(--t-sm); color: var(--muted); }

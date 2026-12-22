@@ -97,7 +97,7 @@ export function ComposePanel() {
   const playingId = useAudition((a) => a?.key ?? null);
   const phase = useAudition((a) => a?.phase ?? null);
   const [said, setSaid] = useState('');
-  const { kind, options: o } = s;
+  const { kind } = s, o = { ...s.options, complexity: s.colour ?? p.complexity };
   const set = (patch: Partial<typeof s>) => setSettings(p.id, patch);
 
   // Leaving the panel, or the section, ends the audition. App.tsx ends it when the song changes.
@@ -191,7 +191,7 @@ export function ComposePanel() {
         ]} />}
         {variation && <div className="cmp-row"><span>Notes</span><span className="cmp-fact">{picked && track ? `${chosen.length} selected on ${track.name}, ${barsLabel(picked, p)}` : 'None selected'}</span></div>}
         {kind === 'chords' && where === 'section' && <Row label="Bars"><NumberField className="cmp-num" label="Bars to write" value={bars} min={1} max={64} onChange={(v) => set({ bars: v })} /></Row>}
-        {kind === 'chords' && <Pick label="Fit to" value={fit ?? ''} onChange={(v) => setOptions(p.id, { fit: v || null })} options={[{ value: '', label: melodies.length ? 'No melody' : 'No melody in this section' }, ...melodies.map((t) => ({ value: t.id, label: `Notes of ${t.name}` }))]} />}
+        {kind === 'chords' && <Pick label="Fit to" value={fit ?? ''} onChange={(v) => setOptions(p.id, { fit: v || null })} options={[{ value: '', label: melodies.length ? 'No melody' : 'No melody here' }, ...melodies.map((t) => ({ value: t.id, label: `Notes of ${t.name}` }))]} />}
         {harmony && track && <Pick label="Melody" value={track.id} onChange={(v) => setUi({ trackId: v, noteIds: new Set() })} options={p.tracks.map((t) => ({ value: t.id, label: t.name }))} />}
         {harmony && <Pick label="Write on" value={making ? 'new' : other ? other.id : 'same'} onChange={(v) => set({ harmonyTo: v, newInstrument: null })} options={[{ value: 'same', label: 'The same track' }, ...p.tracks.filter((t) => t.id !== track?.id).map((t) => ({ value: t.id, label: t.name })), { value: 'new', label: 'A new track' }]} />}
         {kind !== 'chords' && !variation && !harmony && where !== 'selection' && (
@@ -205,7 +205,7 @@ export function ComposePanel() {
         )}
         {fields.map(([key, label]) => {
           const value = o[key] as string, options = CHOICES[key] as Choice<string>;
-          return <Pick key={key} label={label} value={value} options={options} onChange={(v) => setOptions(p.id, { [key]: v })} />;
+          return <Pick key={key} label={label} value={value} options={options} onChange={(v) => (key === 'complexity' ? set({ colour: v as ComposeOptions['complexity'] }) : setOptions(p.id, { [key]: v }))} />;
         })}
         {!variation && kind !== 'chords' && (alwaysAdds({ kind, trackId: target?.id ?? '', sourceId: track?.id ?? '-' } as ComposeRequest)
           ? <p className="cmp-note">Added beside the melody. The melody stays as it is.</p>

@@ -2,7 +2,7 @@
 // its rhythm, built from a one-bar idea that comes back; then its pitches, chosen as a whole chain so
 // that strong beats rest on the chord and everything else passes between them.
 import { PPQ, barTicks, STEP_TICKS, type TimeSignature } from '../timing';
-import { sortNotes, type NoteEvent } from '../notes';
+import type { NoteEvent } from '../notes';
 import { ceilBar, floorBar, groupsOf, middleOf, strength } from './meter';
 import { pick, pickWeighted, sampleChain, seeded, type Rand } from './random';
 import { chordAt, chordScale, homeChord, pcOf, pitchesIn, stepOf, tonesOf, type Key, type Span } from './scale';
@@ -316,5 +316,3 @@ export function writeBass(o: LineContext & { pattern: BassPattern }): NoteDraft[
     return { start: t, dur, pitch: pitches[i], vel: 80 };
   }), ts, 82);
 }
-
-export const asDrafts = (notes: readonly NoteEvent[]): NoteDraft[] => sortNotes([...notes]).map(({ start, dur, pitch, vel }) => ({ start, dur, pitch, vel }));

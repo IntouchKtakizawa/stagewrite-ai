@@ -51,12 +51,31 @@ test('listening to an idea changes neither the song nor its history', async ({ p
   await write(page);
   await expect(ideas(page)).toHaveCount(4);
 
+  // Park the playhead in bar 2 of the song, so that going back there differs from going back to the start.
+  const place = page.locator('.lcd-position .lcd-big');
+  await page.getByRole('button', { name: 'Play', exact: true }).first().click();
+  await expect(place).toHaveText(/^\s*2\./, { timeout: 15_000 });
+  await page.getByRole('button', { name: 'Stop', exact: true }).first().click();
+  await expect(page.getByRole('button', { name: 'Play', exact: true }).first()).toBeVisible();
+  const home = (await place.textContent())!;
+  expect(home).toMatch(/^\s*[23]\./);
+
   const first = ideas(page).first();
-  await first.getByRole('button', { name: /^Listen to/ }).click();
-  await expect(first.getByRole('button', { name: /^Stop/ })).toBeVisible();
-  await expect(page.getByText('Audition', { exact: true })).toBeVisible({ timeout: 15_000 });
+  const listen = async () => {
+    await first.getByRole('button', { name: /^Listen to/ }).click();
+    // "Stop" is written on the button only once it sounds; until then it says "Loading".
+    await expect(first.getByRole('button', { name: /^Stop/ })).toHaveText('Stop', { timeout: 15_000 });
+    await expect(place).toHaveText(/^\s*1\.[2-4]\./);
+  };
+  await listen();
   await first.getByRole('button', { name: /^Stop/ }).click();
   await expect(page.getByText('Audition', { exact: true })).toBeHidden();
+  await expect(place).toHaveText(home);
+
+  // Reaching the end of the idea, and going to another section and back.
+  await listen();
+  await expect(first.getByRole('button', { name: /^Listen to/ })).toBeVisible({ timeout: 15_000 });
+  await expect(place).toHaveText(home);
 
   // Closing the panel, and changing the song, end it as well.
   await first.getByRole('button', { name: /^Listen to/ }).click();
@@ -69,8 +88,14 @@ test('listening to an idea changes neither the song nor its history', async ({ p
   await expect(redo(page)).toBeDisabled();
 
   // The ideas are still there, and playing the song plays the song.
+  await expect(place).toHaveText(home);
   await page.getByRole('tab', { name: 'Compose' }).click();
   await expect(ideas(page)).toHaveCount(4);
+  await listen();
+  await page.getByLabel('Section to edit').selectOption('Chorus');
+  await expect(page.getByText('Audition', { exact: true })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Play', exact: true }).first()).toBeVisible();
+  await page.getByLabel('Section to edit').selectOption('Verse');
   await page.getByRole('button', { name: 'Play', exact: true }).first().click();
   await expect(page.getByRole('button', { name: /^(Pause|Stop)/ }).first()).toBeVisible();
   await expect(page.getByText('Audition', { exact: true })).toBeHidden();
@@ -249,6 +274,29 @@ test('lyrics are undone in their own steps and a chord undo never takes them', a
   await page.getByRole('tab', { name: 'Lyrics' }).click();
   await page.getByText('Read with chords').click();
   await expect(page.getByRole('heading', { name: 'Chorus' })).toBeVisible();
+});
+
+test('a drag on a mixed value moves every note alike and is one undo step', async ({ page }) => {
+  const mixed = LEAD.map((n, i) => ({ ...n, vel: 50 + i * 5 }));
+  await open(page, { editor: 'piano', inspector: 'details' }, { sections: [{ id: 's1', name: 'Verse', chords: CHORDS, repeat: 1, bars: 4, notes: { lead: mixed } }] });
+  await expect(page.getByRole('application')).toBeVisible();
+  await page.getByRole('application').focus();
+  await page.keyboard.press('ControlOrMeta+a');
+  const field = page.getByLabel('Velocity', { exact: true }).last();
+  const box = (await field.boundingBox())!, y = box.y + box.height / 2;
+  await page.mouse.move(box.x + 30, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 30, y - 10, { steps: 3 });
+  // Longer than the history joins edits for: the drag must still be one step.
+  await page.waitForTimeout(1500);
+  await page.mouse.move(box.x + 30, y - 24, { steps: 3 });
+  await page.mouse.up();
+  await expect.poll(async () => (await lead(page))[0].vel).toBeGreaterThan(50);
+  const now = await lead(page), by = now[0].vel - 50;
+  expect(now.map((n) => n.vel)).toEqual(mixed.map((n) => n.vel + by));
+  await undo(page).click();
+  await expect.poll(async () => (await lead(page)).map((n) => n.vel)).toEqual(mixed.map((n) => n.vel));
+  await expect(undo(page)).toBeDisabled();
 });
 
 test('a new key asks what should happen to the music', async ({ page }) => {

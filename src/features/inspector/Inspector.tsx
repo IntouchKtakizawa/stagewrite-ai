@@ -137,7 +137,7 @@ function SectionGroup() {
   const empty = !section.chords.length && !Object.values(section.notes).some((n) => n.length);
   return (
     <Group title="Section" about={`${i + 1} of ${p.sections.length}`}>
-      <Row label="Name"><TextField label="Section name" value={section.name} max={LIMITS.sectionName} onChange={(v) => api.update((now) => updateSection(now, at(now), (s) => ({ ...s, name: v })), { key: `section-name-${section.id}` })} /></Row>
+      <Row label="Name"><TextField label="Name of this section" value={section.name} max={LIMITS.sectionName} onChange={(v) => api.update((now) => updateSection(now, at(now), (s) => ({ ...s, name: v })), { key: `section-name-${section.id}` })} /></Row>
       <Row label="Bars"><NumberField label="Bars" value={bars} min={filled} max={LIMITS.bars} onChange={(v, g) => scrub(`${section.id}-${g}`, (now) => setSectionBars(now, at(now), v))} />
         {filled > 1 && <span className="insp-unit">{filled === bars ? 'filled by its music' : `${filled} have music`}</span>}</Row>
       <Row label="Repeats"><NumberField label="Repeats" value={section.repeat} min={1} max={LIMITS.repeat} format={(v) => (v === 1 ? 'Plays once' : `${v} times`)} onChange={(v, g) => scrub(`${section.id}-${g}`, (now) => setSectionRepeat(now, at(now), v))} /></Row>
@@ -161,7 +161,7 @@ function TrackGroup({ track: t }: { track: Track }) {
   const empty = !p.sections.some((s) => partNotes(s, t.id).length);
   return (
     <Group title="Track" about={`${p.tracks.indexOf(t) + 1} of ${p.tracks.length}`}>
-      <Row label="Name"><TextField label="Track name" value={t.name} max={LIMITS.trackName} onChange={(v) => api.update((now) => updateTrack(now, t.id, { name: v }), { key: `track-name-${t.id}` })} /></Row>
+      <Row label="Name"><TextField label="Name of this track" value={t.name} max={LIMITS.trackName} onChange={(v) => api.update((now) => updateTrack(now, t.id, { name: v }), { key: `track-name-${t.id}` })} /></Row>
       <Row label="Instrument"><select className="select" aria-label="Instrument" value={t.instrument} onChange={(e) => api.update((now) => updateTrack(now, t.id, { instrument: e.target.value as InstrumentId }))}><InstrumentOptions /></select></Row>
       <Row label="Volume"><NumberField label="Volume" value={db} min={DB_FLOOR} max={0} step={0.1} coarse={0.5} format={(v) => dbText(dbToGain(v))} parse={(s) => (/^silent$/i.test(s.trim()) ? DB_FLOOR : Number.isNaN(parseFloat(s.replace('−', '-'))) ? null : parseFloat(s.replace('−', '-')))} onChange={(v, g) => set(g, { volume: dbToGain(v) })} /></Row>
       <Row label="Pan"><NumberField label="Pan" value={Math.round(t.pan * 50)} min={-50} max={50} format={(v) => panText(v / 50)} parse={parsePan} onChange={(v, g) => set(g, { pan: v / 50 })} /></Row>

@@ -9,7 +9,8 @@ import { pick } from '../../music/compose/random';
 import { barQuarters, barTicks } from '../../music/timing';
 import { LIMITS, sectionTicks, updateSection, type Project } from '../../state/project';
 import { setGenre, setMood } from '../inspector/song';
-import { setSettings } from '../compose/store';
+import { useSectionActions } from '../arrange/useSectionActions';
+import { colourOf, setSettings } from '../compose/store';
 import { ChordEditor, ChordPicker, ChordShapes, ChordSuggestions } from './ChordEditor';
 import { ChordLane } from './ChordLane';
 import { CANNOT_READ, insertAfter, setChordAt, split, splitLengths } from './edit';
@@ -25,6 +26,7 @@ export function ChordsEditor() {
   const { api, project: p, section, toast, auditionChord } = useStudio();
   const chordId = useUi((s) => s.chordId);
   const copied = useClip();
+  const sections = useSectionActions();
   const [typed, setTyped] = useState('');
   const [error, setError] = useState('');
   const id = useId();
@@ -75,7 +77,7 @@ export function ChordsEditor() {
       const i = now.sections.findIndex((s) => s.id === section.id);
       if (i < 0) return now;
       const q = { ...setMood(setGenre(now, genre), mood), tonic }, s = q.sections[i], bars = Math.max(1, Math.ceil(sectionTicks(s, q.timeSig) / barTicks(q.timeSig)));
-      const made = writeChords(s.chords, { tonic, mode: q.mode, ts: q.timeSig, genre, complexity: q.complexity, cadence: 'any', rhythm: 'medium', range: { start: 0, end: Infinity }, until: bars * barTicks(q.timeSig), seed });
+      const made = writeChords(s.chords, { tonic, mode: q.mode, ts: q.timeSig, genre, complexity: colourOf(q), cadence: 'any', rhythm: 'medium', range: { start: 0, end: Infinity }, until: bars * barTicks(q.timeSig), seed });
       return updateSection(q, i, (x) => ({ ...x, bars, chords: made.chords.map((c): Chord => (c.id ? (c as Chord) : { ...c, id: uid() })) }));
     });
     setUi({ chordId: null });
@@ -113,6 +115,11 @@ export function ChordsEditor() {
   return (
     <div className="ch">
       <div className="ch-bar">
+        {p.sections.length > 1 && (
+          <select className="select ch-section" aria-label="Section to edit" value={p.activeSection} onChange={(e) => { sections.select(Number(e.target.value)); setUi({ chordId: null }); }}>
+            {p.sections.map((s, i) => <option key={s.id} value={i}>{s.name}</option>)}
+          </select>
+        )}
         <form onSubmit={addTyped} noValidate>
           <input className="input" aria-label="Add chords" placeholder="Am7 F C/E G" value={typed} spellCheck={false} autoCapitalize="off" autoComplete="off" aria-invalid={!!error} aria-describedby={error ? `${id}-e` : undefined} onChange={(e) => { setTyped(e.target.value); setError(''); }} />
           <button type="submit" className="btn" title={chord ? 'Add after the selected chord' : 'Add at the end'}><IconPlus size={14} />Add</button>
