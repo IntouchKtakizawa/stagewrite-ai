@@ -230,6 +230,22 @@ class Engine {
     this.playNote(instrument, pitch, ctx.currentTime + 0.01, seconds, vel, channel);
   }
 
+  /** Start a note that sounds until the returned function is called, for playing live from a keyboard. */
+  hold(instrument: InstrumentId, pitch: number, vel = 0.8, channel = 'preview'): () => void {
+    const ctx = this.ensure();
+    const { sampleMidi, path } = this.nearest(instrument, pitch);
+    const buf = this.decoded.get(path);
+    if (!buf) { void this.load(path).catch(() => {}); return () => {}; }
+    const src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = buf;
+    src.playbackRate.value = Math.pow(2, (pitch - sampleMidi) / 12);
+    g.gain.value = vel * 0.55;
+    src.connect(g).connect(this.channel(channel).gain);
+    src.start();
+    this.track(src);
+    return () => { g.gain.setTargetAtTime(0, ctx.currentTime, 0.07); src.stop(ctx.currentTime + 0.5); };
+  }
+
   subscribe(l: Listener) { this.listeners.add(l); return () => { this.listeners.delete(l); }; }
   private emit(p: Position | null) { this.lastPos = p; this.listeners.forEach((l) => l(p)); }
 

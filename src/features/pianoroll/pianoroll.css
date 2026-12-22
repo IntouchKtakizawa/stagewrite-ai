@@ -1,0 +1,53 @@
+.pr { height: 100%; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; position: relative; }
+.pr-none { height: 100%; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 16px; text-align: center; color: var(--muted); }
+
+/* One row of tools. What does not fit moves into the last menu, so it never wraps or scrolls. */
+.pr-bar { display: flex; align-items: center; gap: 2px; padding: 3px 6px; min-width: 0; overflow: hidden; background: var(--surface); border-bottom: 1px solid var(--line); }
+.pr-bar :focus-visible { outline-offset: -2px; }
+.pr-bar .btn { padding: 0 8px; font-weight: 500; }
+.pr-bar [aria-disabled='true'] { opacity: 0.45; }
+.pr-place { min-width: 0; max-width: 220px; flex: 0 1 auto; }
+.pr-place.btn { color: var(--text); font-weight: 550; }
+.pr-place-name, .pr-place-section { overflow: hidden; text-overflow: ellipsis; }
+.pr-place-section { color: var(--muted); font-weight: 400; }
+.pr-swatch { flex: none; width: 9px; height: 9px; border-radius: 2px; }
+.pr-tools { flex: none; margin-inline: 4px; }
+.pr-tools button { display: grid; place-items: center; min-width: calc(var(--ctl) - 2px); padding: 0; }
+.pr-rule { flex: none; width: 1px; height: 18px; margin: 0 5px; background: var(--line-strong); }
+.pr-space { flex: 1; }
+.pr-grid-select { flex: none; width: 92px !important; }
+.pr-length { flex: none; width: 124px; margin-left: 4px; }
+.pr-split { flex: none; display: flex; align-items: center; margin-left: 2px; }
+.pr-caret { width: calc(var(--ctl) * 0.7); }
+.pr-caret svg { rotate: 90deg; }
+.pr-bar .pr-record[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); }
+.pr-bar[data-room='0'] { gap: 0; padding-inline: 2px; }
+.pr-bar[data-room='0'] .pr-place { width: var(--ctl); padding: 0; justify-content: center; }
+.pr-bar[data-room='0'] .pr-place-name { display: none; }
+.pr-bar[data-room='0'] .pr-swatch { width: 14px; height: 14px; }
+.pr-bar[data-room='0'] .pr-grid-select { width: auto !important; min-width: 0; flex: 0 1 78px; }
+.pr-bar[data-room='0'] .pr-tools { margin-inline: 2px; }
+
+.pr-options { width: 248px; padding: 10px 12px 12px; display: grid; gap: 6px; }
+.pr-options:focus { outline: none; }
+.pr-options .prop { grid-template-columns: 1fr 112px; }
+
+/* The rows are set by the controller, which drops the lane and the chord strip in short panes. */
+.pr-body { position: relative; min-height: 0; display: grid; grid-template-columns: 54px minmax(0, 1fr); overflow: hidden; background: var(--paper); }
+.pr-body canvas { display: block; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.pr-corner { background: var(--surface); border-right: 1px solid var(--line-strong); }
+.pr-ruler { cursor: default; }
+.pr-scroll { min-width: 0; min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; overscroll-behavior: contain; }
+.pr-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 0; }
+.pr-sizer { position: relative; }
+.pr-grid { position: sticky; top: 0; left: 0; }
+.pr-keys { cursor: pointer; }
+.pr-velocity { cursor: ns-resize; }
+.pr-gutter { position: relative; overflow: hidden; background: var(--surface); border-right: 1px solid var(--line-strong); border-top: 1px solid var(--line-strong); font: 400 10px/1 var(--font-mono); color: var(--muted); }
+.pr-gutter span { position: absolute; right: 5px; top: 7px; }
+.pr-gutter span + span { top: calc(50% + 1px); }
+.pr-heads { position: absolute; inset: 0 0 0 54px; overflow: hidden; pointer-events: none; }
+.pr-playhead { position: absolute; inset: 0 auto 0 0; width: 1px; background: var(--accent); visibility: hidden; }
+.pr-playhead::before { content: ''; position: absolute; top: 12px; left: -4px; border: 4.5px solid transparent; border-top: 7px solid var(--accent); border-bottom: 0; }
+.pr-tip { position: absolute; top: 0; left: 0; visibility: hidden; padding: 3px 6px; border-radius: var(--r-1); background: var(--stage); color: var(--stage-text); font: 400 var(--t-xs)/1.3 var(--font-mono); white-space: pre; pointer-events: none; }
+.pr-empty { position: absolute; top: 60px; left: 54px; right: 0; padding: 0 12px; text-align: center; color: var(--muted); pointer-events: none; }

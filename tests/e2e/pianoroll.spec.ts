@@ -1,0 +1,293 @@
+import { expect, test, type Page } from '@playwright/test';
+
+interface Note { id: string; pitch: number; start: number; dur: number; vel: number }
+interface Song { tracks: { id: string; name: string }[]; sections: { id: string; notes: Record<string, Note[]> }[]; activeSection: number; playback: { loop: boolean } }
+
+const BAR = 1920;
+const note = (id: string, start: number, pitch: number, dur = 240, vel = 90): Note => ({ id, start, pitch, dur, vel });
+const PHRASE = [note('a', 0, 60), note('b', 480, 64), note('c', 960, 67), note('d', 1440, 72)];
+
+/** Open a song by writing it where the app keeps its crash journal. Runs once, so a reload keeps later edits. */
+async function open(page: Page, notes: Note[], extra: Record<string, unknown> = {}, section: Record<string, unknown> = {}) {
+  const now = Date.now();
+  const song = {
+    schemaVersion: 3, id: 'roll', name: 'Roll test', tonic: 0, mode: 'major', bpm: 120, timeSig: { num: 4, den: 4 },
+    tracks: [{ id: 'lead', name: 'Lead', instrument: 'piano' }, { id: 'low', name: 'Low', instrument: 'bass' }],
+    sections: [{ id: 's1', name: 'Verse', chords: [0, 5, 7, 0].map((root, i) => ({ id: `c${i}`, root, quality: '', beats: 4 })), repeat: 1, bars: 4, notes: { lead: notes }, ...section },
+      { id: 's2', name: 'Chorus', chords: [], repeat: 1, bars: 2, notes: {} }],
+    activeSection: 0, playback: { drumsOn: false, humanize: false, swing: 0, loop: true }, createdAt: now - 1000, updatedAt: now, ...extra,
+  };
+  await page.addInitScript((s) => {
+    if (sessionStorage.getItem('seeded')) return;
+    sessionStorage.setItem('seeded', '1');
+    localStorage.setItem('stagewrite3:journal', JSON.stringify({ project: s }));
+    localStorage.setItem('stagewrite3:current', s.id);
+    localStorage.setItem('sw3:workspace', JSON.stringify({ mode: 'studio', editor: 'piano', pane: 'editor' }));
+  }, song);
+  await page.goto('/');
+  await expect(page.getByRole('application')).toBeVisible();
+}
+
+const song = (page: Page) => page.evaluate(() => (JSON.parse(localStorage.getItem('stagewrite3:journal')!) as { project: Song }).project);
+const lead = async (page: Page) => (await song(page)).sections[0].notes.lead ?? [];
+const starts = async (page: Page) => (await lead(page)).map((n) => [n.start, n.pitch]);
+
+/** Pixel position of a tick and pitch, read from the size and scroll of the grid. `content` is the drawable length. */
+async function at(page: Page, tick: number, pitch: number, content = 5 * BAR) {
+  const g = await page.locator('.pr-scroll').evaluate((el) => {
+    const r = el.getBoundingClientRect(), s = el.querySelector<HTMLElement>('.pr-sizer')!;
+    return { x: r.x - el.scrollLeft, y: r.y - el.scrollTop, w: parseFloat(s.style.width), h: parseFloat(s.style.height) };
+  });
+  return { x: g.x + (tick * g.w) / content, y: g.y + ((127 - pitch + 0.5) * g.h) / 128 };
+}
+
+async function drag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }, during?: () => Promise<void>) {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 3 });
+  await page.mouse.move(to.x, to.y, { steps: 3 });
+  await during?.();
+  await page.mouse.up();
+}
+
+test('draws, moves, resizes, copies and erases with the pointer, one undo step each', async ({ page }) => {
+  await open(page, []);
+  await page.keyboard.press('b');
+  await drag(page, await at(page, 250, 64), await at(page, 730, 64));
+  await expect.poll(() => lead(page)).toMatchObject([{ start: 240, dur: 480, pitch: 64 }]);
+
+  await page.keyboard.press('v');
+  // A pause longer than the history's typing window must not split the drag into two steps.
+  await drag(page, await at(page, 480, 64), await at(page, 960, 67), () => page.waitForTimeout(1400));
+  await expect.poll(() => lead(page)).toMatchObject([{ start: 720, dur: 480, pitch: 67 }]);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(() => starts(page)).toEqual([[240, 64]]);
+
+  const end = await at(page, 718, 64);
+  await drag(page, { x: end.x - 2, y: end.y }, await at(page, 1200, 64));
+  await expect.poll(() => lead(page)).toMatchObject([{ start: 240, dur: 960 }]);
+
+  await page.keyboard.down('Alt');
+  await drag(page, await at(page, 600, 64), await at(page, 600, 60));
+  await page.keyboard.up('Alt');
+  await expect.poll(() => starts(page)).toEqual([[240, 60], [240, 64]]);
+
+  await page.keyboard.press('b');
+  const p = await at(page, 700, 66), q = await at(page, 700, 58);
+  await page.mouse.move(p.x, p.y);
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.move(q.x, q.y);
+  await page.mouse.up({ button: 'right' });
+  await expect.poll(() => starts(page)).toEqual([]);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(() => starts(page)).toEqual([[240, 60], [240, 64]]);
+});
+
+test('Escape cancels a drag, and undo or a track change in the middle of one is safe', async ({ page }) => {
+  await open(page, PHRASE);
+  const before = await starts(page);
+  const undo = page.getByRole('button', { name: /undo/i }).first();
+  await drag(page, await at(page, 100, 60), await at(page, 900, 70), () => page.keyboard.press('Escape'));
+  await page.waitForTimeout(300);
+  expect(await starts(page)).toEqual(before);
+  if (await undo.count()) await expect(undo).toBeDisabled();
+
+  const p = await at(page, 100, 60);
+  await page.mouse.click(p.x, p.y);
+  await page.keyboard.press('ArrowUp');
+  await expect.poll(() => starts(page)).toContainEqual([0, 61]);
+  await drag(page, await at(page, 100, 61), await at(page, 900, 70), () => page.keyboard.press('ControlOrMeta+z'));
+  await page.waitForTimeout(300);
+  expect(await starts(page)).toEqual(before);
+});
+
+test('double-click adds and deletes, and a marquee selects', async ({ page }) => {
+  await open(page, PHRASE);
+  const p = await at(page, 250, 69);
+  await page.mouse.dblclick(p.x, p.y);
+  await expect.poll(() => starts(page)).toContainEqual([240, 69]);
+  await page.waitForTimeout(450);
+  await page.mouse.dblclick(p.x, p.y);
+  await expect.poll(() => starts(page)).toEqual(PHRASE.map((n) => [n.start, n.pitch]));
+
+  await drag(page, await at(page, 300, 70), await at(page, 1300, 62));
+  await expect(page.getByRole('status').filter({ hasText: '2 notes selected' })).toBeAttached();
+  await expect(page.getByRole('list', { name: 'Selected notes' }).getByRole('listitem')).toHaveCount(2);
+  await page.keyboard.press('Shift+ArrowUp');
+  await expect.poll(() => starts(page)).toEqual([[0, 60], [480, 76], [960, 79], [1440, 72]]);
+});
+
+test('edits from the keyboard: choose, copy, paste, duplicate, scale steps, split', async ({ page }) => {
+  await open(page, PHRASE);
+  await page.getByRole('application').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByText('C4, bar 1 beat 1, length 1/8, velocity 90').first()).toBeAttached();
+  await page.keyboard.press('ControlOrMeta+ArrowUp');
+  await expect.poll(() => starts(page)).toContainEqual([0, 62]);
+  await page.keyboard.press('Alt+ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => starts(page)).toContainEqual([600, 64]);
+
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('ControlOrMeta+d');
+  await expect.poll(async () => (await lead(page)).length).toBe(8);
+  expect((await lead(page))[4]).toMatchObject({ start: BAR, pitch: 62 });
+  await page.keyboard.press('Backspace');
+  await expect.poll(async () => (await lead(page)).length).toBe(4);
+
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('ControlOrMeta+x');
+  await expect.poll(async () => (await lead(page)).length).toBe(0);
+  await page.keyboard.press('.');
+  await page.keyboard.press('ControlOrMeta+v');
+  await expect.poll(async () => (await starts(page))[0]).toEqual([BAR, 62]);
+});
+
+test('quantise never makes the section longer, and pasting past the end says so', async ({ page }) => {
+  await open(page, [note('late', 4 * BAR - 30, 60, 60), note('off', 130, 62)]);
+  await page.getByRole('application').focus();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('q');
+  await expect.poll(() => starts(page)).toEqual([[120, 62], [4 * BAR - 120, 60]]);
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(250);
+  expect(await starts(page)).toEqual([[120, 62], [4 * BAR - 120, 60]]);
+  await page.keyboard.press('ControlOrMeta+d');
+  await expect(page.getByText('would start after the end of Verse')).toBeVisible();
+});
+
+test('drawing in the faded bar makes the section longer', async ({ page }) => {
+  await open(page, []);
+  const p = await at(page, 4 * BAR + 10, 64);
+  await page.keyboard.press('b');
+  await page.mouse.click(p.x, p.y);
+  await expect.poll(() => starts(page)).toEqual([[4 * BAR, 64]]);
+  // Five bars now, so there is a sixth to draw in, and the same place on screen is unchanged.
+  expect(Math.abs((await at(page, 4 * BAR + 10, 64, 6 * BAR)).x - p.x)).toBeLessThan(2);
+});
+
+test('the grid follows an odd metre', async ({ page }) => {
+  await open(page, [], { timeSig: { num: 7, den: 8 } }, { chords: [], bars: 4 });
+  await page.getByRole('combobox', { name: 'Grid' }).selectOption('1/4');
+  await page.getByRole('button', { name: 'Draw tool' }).click();
+  const p = await at(page, 1680 + 500, 64, 5 * 1680);
+  await page.mouse.click(p.x, p.y);
+  await expect.poll(() => starts(page)).toEqual([[1680 + 480, 64]]);
+});
+
+test('velocities: drag one, shift a group, draw a ramp', async ({ page }) => {
+  await open(page, PHRASE);
+  const lane = (await page.locator('.pr-velocity').boundingBox())!;
+  const y = (vel: number) => lane.y + 12 + (1 - vel / 127) * (lane.height - 14);
+  const x = async (t: number) => (await at(page, t, 60)).x + 2;
+  await drag(page, { x: await x(480), y: y(90) }, { x: await x(480), y: y(40) });
+  await expect.poll(async () => Math.abs((await lead(page))[1].vel - 40)).toBeLessThanOrEqual(2);
+  await page.keyboard.press('Escape');
+  await drag(page, { x: (await x(0)) + 60, y: y(20) }, { x: await x(1500), y: y(120) });
+  await expect.poll(async () => { const v = (await lead(page)).map((n) => n.vel); return v[0] === 90 && v[1] < v[2] && v[2] < v[3] && v[3] > 105; }).toBe(true);
+});
+
+test('the ruler seeks and sets a loop, and the playhead follows a repeated section', async ({ page }) => {
+  await open(page, PHRASE, {}, { repeat: 2 });
+  const ruler = (await page.locator('.pr-ruler').boundingBox())!;
+  const x = async (t: number) => (await at(page, t, 60)).x;
+  const left = () => page.locator('[data-playhead]').evaluate((el) => ({ x: new DOMMatrix(getComputedStyle(el).transform).m41, shown: getComputedStyle(el).visibility }));
+  await page.mouse.click((await x(BAR)) + 1, ruler.y + 8);
+  await expect(page.locator('.lcd-position .lcd-big')).toHaveText(/2\.1\.1/);
+  // Bar 6 of the song is bar 2 of the second time through: the same place in the roll.
+  const first = await left();
+  for (let i = 0; i < 4; i++) await page.keyboard.press('.');
+  await expect(page.locator('.lcd-position .lcd-big')).toHaveText(/6\.1\.1/);
+  await expect.poll(async () => Math.abs((await left()).x - first.x)).toBeLessThan(1);
+  for (let i = 0; i < 4; i++) await page.keyboard.press('.');
+  await expect.poll(async () => (await left()).shown).toBe('hidden');
+
+  await page.keyboard.press('Home');
+  await page.keyboard.down('Shift');
+  await drag(page, { x: await x(BAR), y: ruler.y + 8 }, { x: await x(2 * BAR), y: ruler.y + 8 });
+  await page.keyboard.up('Shift');
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('button', { name: 'Stop' }).first()).toBeVisible();
+  // One bar at 120 bpm lasts two seconds; after more than that the playhead is still inside the loop.
+  await page.waitForTimeout(4600);
+  await expect(page.locator('.lcd-position .lcd-big')).toHaveText(/\s2\./);
+  await page.keyboard.press('Space');
+});
+
+test('records from a MIDI keyboard into one undo step', async ({ page }) => {
+  await page.addInitScript(() => {
+    const input = { name: 'Test keys', state: 'connected', onmidimessage: null as ((e: unknown) => void) | null };
+    const w = window as unknown as { __play: (...bytes: number[]) => void };
+    w.__play = (...bytes) => input.onmidimessage?.({ data: new Uint8Array(bytes), timeStamp: performance.now() });
+    Object.defineProperty(navigator, 'requestMIDIAccess', { configurable: true, value: async () => ({ inputs: new Map([['1', input]]), onstatechange: null }) });
+  });
+  await open(page, []);
+  await page.getByRole('button', { name: 'Record', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Record', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('application').focus();
+  await page.keyboard.press('Space');
+  await expect(page.locator('.lcd-position .lcd-big')).toHaveText(/1\.2\./, { timeout: 15_000 });
+  const play = (...bytes: number[]) => page.evaluate((b) => (window as unknown as { __play: (...x: number[]) => void }).__play(...b), bytes);
+  const heard = await page.locator('.lcd-position .lcd-big').textContent();
+  await play(0x90, 65, 101);
+  await page.waitForTimeout(500);
+  await play(0x80, 65, 0);
+  await page.waitForTimeout(1500);
+  await play(0x90, 69, 80);
+  await page.waitForTimeout(200);
+  await play(0x90, 69, 0);
+  await page.keyboard.press('Space');
+  await expect.poll(async () => (await lead(page)).length).toBe(2);
+  const [one, two] = await lead(page);
+  expect(one).toMatchObject({ pitch: 65, vel: 101 });
+  expect(two).toMatchObject({ pitch: 69, vel: 80 });
+  const [, beat] = heard!.trim().split('.').map(Number);
+  expect(one.start).toBeGreaterThanOrEqual((beat - 1) * 480 - 10);
+  // Half a second at 120 bpm is one beat. The machine running the test may be late, never early.
+  expect(one.dur).toBeGreaterThan(440);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(async () => (await lead(page)).length).toBe(0);
+});
+
+test('a song without tracks offers one', async ({ page }) => {
+  await open(page, PHRASE).catch(() => {});
+  await page.evaluate(() => {
+    const j = JSON.parse(localStorage.getItem('stagewrite3:journal')!) as { project: { tracks: unknown[]; updatedAt: number } };
+    j.project.tracks = []; j.project.updatedAt = Date.now() + 5000;
+    // Written while the page closes, after the app has saved its own copy.
+    addEventListener('pagehide', () => localStorage.setItem('stagewrite3:journal', JSON.stringify(j)));
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'Add track' }).click();
+  await expect(page.getByRole('application')).toBeVisible();
+});
+
+test('a small touch screen can add, select, scroll and pinch', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await open(page, PHRASE);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  const p = await at(page, 100, 60);
+  await page.touchscreen.tap(p.x, p.y);
+  await expect(page.getByText('C4, bar 1 beat 1').first()).toBeAttached();
+
+  const cdp = await context.newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...points: [number, number][]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+  const box = (await page.locator('.pr-scroll').boundingBox())!;
+  const mid = { x: box.x + box.width / 2, y: box.y + box.height - 40 };
+  const scroll = () => page.locator('.pr-scroll').evaluate((el) => ({ x: el.scrollLeft, y: el.scrollTop, w: parseFloat((el.firstElementChild as HTMLElement).style.width) }));
+  const before = await scroll();
+  await touch('touchStart', [mid.x + 100, mid.y]);
+  for (let i = 1; i <= 6; i++) await touch('touchMove', [mid.x + 100 - i * 20, mid.y]);
+  await touch('touchEnd');
+  await expect.poll(async () => (await scroll()).x).toBeGreaterThan(before.x + 80);
+  expect(await starts(page)).toEqual(PHRASE.map((n) => [n.start, n.pitch]));
+
+  await page.waitForTimeout(800);
+  await touch('touchStart', [mid.x - 40, mid.y]);
+  await touch('touchStart', [mid.x - 40, mid.y], [mid.x + 40, mid.y]);
+  for (let i = 1; i <= 5; i++) await touch('touchMove', [mid.x - 40 - i * 10, mid.y], [mid.x + 40 + i * 10, mid.y]);
+  await touch('touchEnd');
+  await expect.poll(async () => (await scroll()).w / before.w).toBeGreaterThan(1.8);
+  await context.close();
+});

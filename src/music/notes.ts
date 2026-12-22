@@ -53,22 +53,45 @@ export interface QuantizeOptions {
   swing?: number;
   /** Also snap note ends. */
   ends?: boolean;
+  /** Bar length. The grid then starts again at every bar, which matters in metres such as 7/8. */
+  bar?: number;
+  /** Notes that start before this tick stay before it, so quantising never makes a section longer. */
+  limit?: number;
 }
 
-export function quantizeNotes(notes: NoteEvent[], ids: Ids, { grid, strength = 1, swing = 0, ends = false }: QuantizeOptions): NoteEvent[] {
-  const target = (t: number) => {
+/** The nearest grid line, counting from the start of the bar. A bar line is always a grid line. */
+export function snapNear(tick: number, grid: number, bar: number): number {
+  const from = Math.floor(tick / bar) * bar;
+  const line = from + Math.min(bar, Math.round((tick - from) / grid) * grid);
+  return from + bar - tick < Math.abs(line - tick) ? from + bar : line;
+}
+export function snapDown(tick: number, grid: number, bar: number): number {
+  const from = Math.floor(tick / bar) * bar;
+  return from + Math.floor((tick - from) / grid) * grid;
+}
+/** The first grid line after `tick`. */
+export function snapNext(tick: number, grid: number, bar: number): number {
+  const from = Math.floor(tick / bar) * bar;
+  return Math.min(from + bar, snapDown(tick, grid, bar) + grid);
+}
+
+export function quantizeNotes(notes: NoteEvent[], ids: Ids, { grid, strength = 1, swing = 0, ends = false, bar, limit = Infinity }: QuantizeOptions): NoteEvent[] {
+  const target = (tick: number) => {
+    const from = bar ? Math.floor(tick / bar) * bar : 0;
+    const t = tick - from;
     // With swing the nearest line has to be looked for among moved lines, not rounded.
     const k = Math.round(t / grid);
     let best = 0, dist = Infinity;
     for (const i of [k - 1, k, k + 1]) {
       if (i < 0) continue;
-      const line = i * grid + (i % 2 ? (swing * grid) / 3 : 0);
+      const line = Math.min(bar ?? Infinity, i * grid + (i % 2 ? (swing * grid) / 3 : 0));
       if (Math.abs(line - t) < dist) { best = line; dist = Math.abs(line - t); }
     }
-    return best;
+    return from + best;
   };
   return mapSel(notes, ids, (n) => {
-    const start = Math.max(0, Math.round(n.start + (target(n.start) - n.start) * strength));
+    let start = Math.max(0, Math.round(n.start + (target(n.start) - n.start) * strength));
+    if (n.start < limit && start >= limit) start = bar ? snapDown(limit - 1, grid, bar) : snapDown(limit - 1, grid, limit);
     if (!ends) return { ...n, start };
     const end = n.start + n.dur;
     const qEnd = Math.round(end + (Math.max(target(n.start) + grid, target(end)) - end) * strength);
@@ -121,4 +144,53 @@ export function stepInScale(pitch: number, degrees: number, tonic: number, mode:
     if (inScale(p, tonic, mode)) left--;
   }
   return p;
+}
+
+/** Move the start of each note and keep its end where it is. */
+export const resizeNotesStart = (notes: NoteEvent[], ids: Ids, dTicks: number) => mapSel(notes, ids, (n) => {
+  const start = Math.max(0, Math.min(n.start + n.dur - MIN_NOTE_TICKS, n.start + dTicks));
+  return start === n.start ? n : { ...n, start, dur: n.start + n.dur - start };
+});
+
+/** Move the selection by scale degrees. Nothing moves if any note would run out of range. */
+export function moveInScale(notes: NoteEvent[], ids: Ids, degrees: number, tonic: number, mode: ModeId): NoteEvent[] {
+  const next = notes.map((n) => (ids.has(n.id) ? { ...n, pitch: stepInScale(n.pitch, degrees, tonic, mode) } : n));
+  return next.some((n, i) => ids.has(n.id) && (n.pitch === notes[i].pitch || !inScale(n.pitch, tonic, mode))) ? notes : sortNotes(next);
+}
+
+/** Shift each note by up to `amount` ticks either way. Notes stay inside 0..limit. */
+export const humanizeTiming = (notes: NoteEvent[], ids: Ids, amount: number, limit: number, random = Math.random) =>
+  mapSel(notes, ids, (n) => ({ ...n, start: Math.max(0, Math.min(Math.max(n.start, limit - 1), n.start + Math.round((random() * 2 - 1) * amount))) }));
+
+export const humanizeVelocity = (notes: NoteEvent[], ids: Ids, amount: number, random = Math.random) =>
+  mapSel(notes, ids, (n) => ({ ...n, vel: clampVel(n.vel + (random() * 2 - 1) * amount) }));
+
+/** Set velocities along a straight line between two points in time. */
+export function rampVelocity(notes: NoteEvent[], ids: Ids, a: { tick: number; vel: number }, b: { tick: number; vel: number }): NoteEvent[] {
+  const [from, to] = a.tick <= b.tick ? [a, b] : [b, a];
+  return notes.map((n) => {
+    if (!ids.has(n.id) || n.start < from.tick || n.start > to.tick) return n;
+    const k = to.tick === from.tick ? 1 : (n.start - from.tick) / (to.tick - from.tick);
+    return { ...n, vel: clampVel(from.vel + (to.vel - from.vel) * k) };
+  });
+}
+
+/** Add notes. One that lands exactly on an existing note replaces it, so doubles never pile up unseen. */
+export function placeNotes(notes: NoteEvent[], added: NoteEvent[]): NoteEvent[] {
+  const at = (n: NoteEvent) => n.start * 128 + n.pitch;
+  const taken = new Set(added.map(at));
+  return sortNotes([...notes.filter((n) => !taken.has(at(n))), ...added]);
+}
+
+/** True when two lists hold the same notes, so an edit that changed nothing is not an undo step. */
+export const sameNotes = (a: NoteEvent[], b: NoteEvent[]) => a === b || (a.length === b.length && a.every((n, i) => {
+  const m = b[i];
+  return n === m || (n.id === m.id && n.pitch === m.pitch && n.start === m.start && n.dur === m.dur && n.vel === m.vel);
+}));
+
+/** How far to move a copy so it follows the original: whole bars for long phrases, whole beats or grid steps for short ones. */
+export function duplicateOffset(span: { start: number; end: number }, grid: number, beat: number, bar: number): number {
+  const len = span.end - span.start;
+  const unit = len <= Math.max(beat, grid) ? grid : len <= bar ? beat : bar;
+  return Math.max(1, Math.ceil(len / unit)) * unit;
 }
