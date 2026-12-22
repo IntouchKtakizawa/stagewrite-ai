@@ -89,6 +89,10 @@ export const LIMITS = { name: 80, sectionName: 24, notes: 20000, sections: 64, c
 /** Chord lengths offered in the UI, in quarter notes. Stored lengths may be any multiple of a sixteenth note, so a bar of 7/16 fits. */
 export const CHORD_BEATS = [1, 2, 3, 4, 6, 8] as const;
 export const MAX_CHORD_BEATS = 32;
+/** The longest one pass of a section can be made: every chord it may hold, at full length. */
+const MAX_SECTION_TICKS = LIMITS.chordsPerSection * MAX_CHORD_BEATS * PPQ;
+/** Eighteen hours at 120 BPM. Playing and drawing a song takes work for every bar, so a file must not ask for more. */
+export const MAX_SONG_TICKS = 131_072 * PPQ;
 
 type Obj = Record<string, unknown>;
 const isObj = (x: unknown): x is Obj => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -119,15 +123,17 @@ export function parseChord(x: unknown): Chord | null {
 export function parseNote(x: unknown): NoteEvent | null {
   if (!isObj(x)) return null;
   const pitch = num(x.pitch), start = num(x.start), dur = num(x.dur);
-  if (pitch === undefined || start === undefined || dur === undefined || start < 0 || dur <= 0) return null;
-  return { id: str(x.id, 40, uid()), pitch: clampPitch(pitch), start: Math.round(start), dur: Math.max(MIN_NOTE_TICKS, Math.round(dur)), vel: clampVel(num(x.vel) ?? 90) };
+  if (pitch === undefined || start === undefined || dur === undefined || start < 0 || start >= MAX_SECTION_TICKS || dur <= 0) return null;
+  return { id: str(x.id, 40, uid()), pitch: clampPitch(pitch), start: Math.round(start), dur: Math.min(MAX_SECTION_TICKS, Math.max(MIN_NOTE_TICKS, Math.round(dur))), vel: clampVel(num(x.vel) ?? 90) };
 }
 
 function parseTrack(x: unknown, i: number): Track | null {
   if (!isObj(x)) return null;
   const instrument = isTrackInstrument(x.instrument) ? x.instrument : 'piano';
+  const id = str(x.id, 40, uid());
   return {
-    id: str(x.id, 40, uid()),
+    // Notes are kept by track id in a plain object, where these names already mean something.
+    id: id in Object.prototype ? uid() : id,
     name: str(x.name, LIMITS.trackName, `Track ${i + 1}`),
     instrument,
     volume: unit(x.volume, 0.8),
@@ -220,7 +226,7 @@ function parsePlayback(x: unknown, genre: GenreId, ts: TimeSignature): PlaybackS
   if (!isObj(x)) return d;
   const mix = isObj(x.mix) ? x.mix : {};
   const flags = (v: unknown) => { const o = isObj(v) ? v : {}; return { chords: o.chords === true, bass: o.bass === true, drums: o.drums === true }; };
-  const preset = typeof x.drumPreset === 'string' && (x.drumPreset === 'custom' || x.drumPreset in DRUM_PRESETS) ? x.drumPreset : d.drumPreset;
+  const preset = typeof x.drumPreset === 'string' && (x.drumPreset === 'custom' || Object.hasOwn(DRUM_PRESETS, x.drumPreset)) ? x.drumPreset : d.drumPreset;
   return {
     instrument: oneOf<ChordInstrument>(x.instrument, INSTRUMENTS, d.instrument),
     comp: oneOf<CompStyle>(x.comp, COMP_STYLES.map((c) => c.value), d.comp),
@@ -239,9 +245,21 @@ function parsePlayback(x: unknown, genre: GenreId, ts: TimeSignature): PlaybackS
   };
 }
 
+/** Keep a song to a length that can be played: repeats go first, the longest section's before others. False when that is not enough. */
+function fitLength(sections: Section[], ts: TimeSignature): boolean {
+  const parts = sections.map((s) => ({ s, ticks: sectionTicks(s, ts) }));
+  let total = parts.reduce((n, { s, ticks }) => n + ticks * s.repeat, 0);
+  for (const { s, ticks } of parts.sort((a, b) => b.ticks * b.s.repeat - a.ticks * a.s.repeat)) {
+    if (total <= MAX_SONG_TICKS) break;
+    total -= ticks * (s.repeat - 1);
+    s.repeat = 1;
+  }
+  return total <= MAX_SONG_TICKS;
+}
+
 /**
  * Validate and repair an untrusted song. Returns null only when nothing usable is left
- * (not an object, or no usable section). A song saved by a newer StageWrite is also refused:
+ * (not an object, no usable section, or far too long to play). A song saved by a newer StageWrite is also refused:
  * reading it here would silently drop whatever this version does not know.
  */
 export function parseProject(x: unknown): Project | null {
@@ -254,6 +272,7 @@ export function parseProject(x: unknown): Project | null {
   if (!sections.length) return null;
   const genre = oneOf<GenreId>(x.genre, GENRES, 'pop');
   const timeSig = parseTimeSig(x.timeSig);
+  if (!fitLength(sections, timeSig)) return null;
   const mode = oneOf<ModeId>(x.mode, MODES, 'major');
   const now = Date.now();
   const createdAt = num(x.createdAt) ?? now;

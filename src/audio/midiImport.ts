@@ -3,7 +3,7 @@ import { BPM_MAX, BPM_MIN, clampBpm, uid, type ModeId } from '../music/theory';
 import { MIN_NOTE_TICKS, sortNotes, type NoteEvent } from '../music/notes';
 import { barTicks, COMMON_TIME, PPQ, STEP_TICKS, stepsPerBar, tsLabel, type TimeSignature } from '../music/timing';
 import { newProject, newTrack } from '../state/project';
-import { LIMITS, type Project, type Section } from '../state/schema';
+import { LIMITS, MAX_SONG_TICKS, type Project, type Section } from '../state/schema';
 import { DRUM_VOICES, instrumentForProgram, instrumentLabel, type DrumPattern, type DrumVoice, type InstrumentId } from './presets';
 import { parseMidi, type MidiFile, type MidiNote, type MidiPart } from './midiParse';
 
@@ -193,6 +193,7 @@ export function importMidi(bytes: Uint8Array, fileName = 'Imported song'): Impor
   for (const p of drums) for (const n of p.notes) end = Math.max(end, at(n.tick) + 1);
   // A last note let go a little late does not need another bar.
   const bars = Math.max(1, Math.ceil((end - STEP_TICKS / 2) / bar));
+  if (bars * bar > MAX_SONG_TICKS) throw new Error('This MIDI file is too long to import.');
   const { sections, unusedMarkers } = splitSections(file, parts, bars, bar, at);
   if (unusedMarkers) warnings.push(`${count(unusedMarkers, 'marker')} could not start a new section, because a note is held across it or it is not on a bar line.`);
   const crowded = sections.some((s) => Object.values(s.notes).some((n) => n.length > LIMITS.notesPerPart));
