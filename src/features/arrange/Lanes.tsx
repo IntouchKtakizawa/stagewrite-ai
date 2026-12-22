@@ -22,11 +22,11 @@ const Region = memo(function Region({ id, row, seg, section, left, width, length
 });
 
 function ChordRow({ arrangement, span, ppt, active, selected }: { arrangement: Arrangement; span: Span; ppt: number; active: number; selected: boolean }) {
-  const { project: p, flats } = useStudio();
+  const { project: p, flats, spell } = useStudio();
   const now = useTransport((s) => (s.pos && s.pos.chordIndex >= 0 ? `${s.pos.sectionIndex}/${s.pos.pass}/${s.pos.chordIndex}` : ''));
   const seen = visible(arrangement.chords, span, (c: ChordSpan) => c.start + c.length);
   const segs = visible(arrangement.segments, span, (s) => s.start + s.length);
-  const small = seen.some((c) => fitChordName(chordSymbol(c.chord, flats), c.length * ppt)?.small);
+  const small = seen.some((c) => fitChordName(chordSymbol(c.chord, flats, spell), c.length * ppt)?.small);
   return (
     <>
       {segs.map((s) => {
@@ -34,13 +34,13 @@ function ChordRow({ arrangement, span, ppt, active, selected }: { arrangement: A
         const on = selected && s.sectionIndex === active && s.pass === 0;
         const name = p.sections[s.sectionIndex]?.name;
         return (
-          <div key={`${s.sectionId}/${s.pass}`} role="gridcell" id={`arr-0-${s.sectionIndex}-${s.pass}`} data-row={0} data-section={s.sectionIndex} aria-selected={on} aria-label={`Chords, ${name}${s.pass ? `, repeat ${s.pass + 1}` : ''}: ${mine.length ? mine.map((c) => chordSymbol(c.chord, flats)).join(', ') : 'none'}`}
+          <div key={`${s.sectionId}/${s.pass}`} role="gridcell" id={`arr-0-${s.sectionIndex}-${s.pass}`} data-row={0} data-section={s.sectionIndex} aria-selected={on} aria-label={`Chords, ${name}${s.pass ? `, repeat ${s.pass + 1}` : ''}: ${mine.length ? mine.map((c) => chordSymbol(c.chord, flats, spell)).join(', ') : 'none'}`}
             className={`arr-chords ${s.pass ? 'ghost' : ''} ${on ? 'selected' : ''} ${mine.length ? '' : 'blank'}`} style={{ left: s.start * ppt, width: s.length * ppt }}>
             {mine.map((c) => {
               const width = c.length * ppt;
-              const name = fitChordName(chordSymbol(c.chord, flats), width, small);
+              const name = fitChordName(chordSymbol(c.chord, flats, spell), width, small);
               return (
-                <span key={c.chordIndex} data-chord={c.chord.id} title={chordSymbol(c.chord, flats)} className={`arr-chord ${now === `${s.sectionIndex}/${s.pass}/${c.chordIndex}` ? 'now' : ''}`}
+                <span key={c.chordIndex} data-chord={c.chord.id} title={chordSymbol(c.chord, flats, spell)} className={`arr-chord ${now === `${s.sectionIndex}/${s.pass}/${c.chordIndex}` ? 'now' : ''}`}
                   style={{ left: (c.start - s.start) * ppt, width, '--fn': `var(--fn-${chordFunction(c.chord, p.tonic, p.mode)})` } as CSSProperties}>
                   {name && <b className={name.small ? 'small' : undefined}><ChordName symbol={name.text} /></b>}
                 </span>

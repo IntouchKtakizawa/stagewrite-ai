@@ -1,7 +1,7 @@
 // Pitch spelling: which letter and accidental a MIDI pitch is written with in a given key.
 // Names sit on the line of fifths (… B♭ F C G D …), where C is 0. A key signature is a window of
 // seven neighbouring names, so "belongs to the key" and "is far from the key" are plain arithmetic.
-import { chordSymbol, QUALITIES, type Chord, type ModeId, type Quality } from './theory';
+import { chordSymbol, isDimQuality, QUALITIES, type Chord, type ModeId } from './theory';
 
 export type Letter = 'C' | 'D' | 'E' | 'F' | 'G' | 'A' | 'B';
 export const LETTERS: readonly Letter[] = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
@@ -59,17 +59,10 @@ function diatonicFifth(pc: number, fifths: number): number | null {
 
 /** Letter steps above the root for each interval a chord quality can contain. */
 const INTERVAL_STEPS: Record<number, number> = { 0: 0, 2: 1, 3: 2, 4: 2, 5: 3, 6: 4, 7: 4, 8: 4, 9: 5, 10: 6, 11: 6, 13: 1, 14: 1, 15: 1, 17: 3, 18: 3, 21: 5 };
-const DIMINISHED: ReadonlySet<Quality> = new Set(['dim', 'dim7', 'm7b5']);
 
-/** Name of a chord root. Roots outside the key are lowered degrees (♭III, ♭VI, ♭VII), except passing diminished chords, which rise. */
+/** Name of a chord root, by the same rule as `rootName` in theory.ts, so a chord is called the same in the score as elsewhere. */
 export function spellRoot(chord: Pick<Chord, 'root' | 'quality'>, fifths: number): { letter: Letter; acc: number } {
-  let q = diatonicFifth(chord.root, fifths);
-  if (q === null) {
-    const [lo, hi] = DIMINISHED.has(chord.quality) ? [fifths + 6, fifths + 10] : [fifths - 6, fifths - 2];
-    for (let i = lo; i <= hi; i++) if (mod(i * 7, 12) === chord.root) q = i;
-    // Far from C this would need double accidentals; use the plain name instead.
-    if (q === null || Math.abs(accAt(q)) > 1) q = plainFifth(chord.root, fifths >= 0);
-  }
+  const q = diatonicFifth(chord.root, fifths) ?? plainFifth(chord.root, isDimQuality(chord.quality));
   return { letter: letterAt(q), acc: accAt(q) };
 }
 

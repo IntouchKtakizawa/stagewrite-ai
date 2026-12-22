@@ -8,6 +8,7 @@ import { NumberField } from '../components/NumberField';
 import { IconLoop, IconMetronome, IconPlay, IconStop, IconToStart } from '../components/Icons';
 import { setTimeSignature, transposeSong } from '../state/project';
 import { keyLabel } from './commands';
+import { useAudition } from './audition';
 import { setPlayScope, usePlayhead, useTransport } from './transport';
 import { useStudio } from './studio';
 
@@ -32,7 +33,10 @@ function Counter({ bpm }: { bpm: number }) {
 }
 
 function NowChord() {
-  const { project: p, flats } = useStudio();
+  const { project, flats, spell } = useStudio();
+  // While an idea is being auditioned, name the chords that are heard, not the ones they would replace.
+  const heard = useAudition((a) => a?.project);
+  const p = heard ?? project;
   const chord = useTransport((s) => (s.pos && s.pos.chordIndex >= 0 ? p.sections[s.pos.sectionIndex]?.chords[s.pos.chordIndex] : undefined));
   const section = useTransport((s) => (s.pos && s.pos.sectionIndex >= 0 ? p.sections[s.pos.sectionIndex]?.name : undefined));
   const loading = useTransport((s) => s.status === 'loading');
@@ -40,8 +44,8 @@ function NowChord() {
   const shown = chord ?? active?.chords[0];
   return (
     <div className="lcd-cell lcd-chord">
-      <span className="lcd-big">{shown ? <ChordName symbol={chordSymbol(shown, flats)} /> : '–'}</span>
-      <span className="lcd-small">{loading ? 'Loading sounds' : section ?? active?.name}</span>
+      <span className="lcd-big">{shown ? <ChordName symbol={chordSymbol(shown, flats, spell)} /> : '–'}</span>
+      <span className="lcd-small">{loading ? 'Loading sounds' : heard ? 'Audition' : section ?? active?.name}</span>
     </div>
   );
 }

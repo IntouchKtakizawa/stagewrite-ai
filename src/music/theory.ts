@@ -1,5 +1,5 @@
 // Core music theory: notes, keys, chords, roman numerals and progression generation.
-// Everything here is deterministic rules plus a little randomness — no network calls.
+// Everything here is rules plus a little randomness, on this device. src/music/compose builds on it.
 
 export const SHARP_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 export const FLAT_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
@@ -90,10 +90,41 @@ export function prefersFlats(tonic: number, mode: ModeId): boolean {
 
 export const noteName = (pc: number, flats = false) => (flats ? FLAT_NAMES : SHARP_NAMES)[((pc % 12) + 12) % 12];
 
-export function chordSymbol(c: Pick<Chord, 'root' | 'quality' | 'bass'>, flats = false): string {
+/**
+ * Name of a chord root. Notes of the key follow its signature (C flat in G flat major). Outside it, roots
+ * are nearly always lowered notes (B flat in C major, not A sharp), except diminished chords, which lead up.
+ */
+export function rootName(pc: number, flats: boolean, key?: { tonic: number; mode: ModeId }, quality: Quality = ''): string {
+  if (!key) return noteName(pc, flats);
+  const at = ((pc % 12) + 12) % 12;
+  if (!scalePitchClasses(key.tonic, key.mode).includes(at)) return noteName(at, !isDimQuality(quality));
+  return at === 11 && flats && scalePitchClasses(key.tonic, key.mode).includes(6) && !scalePitchClasses(key.tonic, key.mode).includes(0) ? 'Cb' : noteName(at, flats);
+}
+
+/** With `key`, chords from outside it are spelled the way musicians write them. */
+export function chordSymbol(c: Pick<Chord, 'root' | 'quality' | 'bass'>, flats = false, key?: { tonic: number; mode: ModeId }): string {
   const q = c.quality === '' ? '' : QUALITIES[c.quality].label;
-  const base = noteName(c.root, flats) + q;
-  return c.bass !== undefined && c.bass !== c.root ? `${base}/${noteName(c.bass, flats)}` : base;
+  const base = rootName(c.root, flats, key, c.quality) + q;
+  if (c.bass === undefined || c.bass === c.root) return base;
+  // A bass note that belongs to the chord is spelled as part of it: D/F#, never D/Gb.
+  const i = QUALITIES[c.quality].intervals.findIndex((x) => (c.root + x) % 12 === c.bass);
+  return `${base}/${key && i >= 0 ? chordToneNames(c, flats, key)[i] : noteName(c.bass, flats)}`;
+}
+
+const LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
+const LETTER_PCS = [0, 2, 4, 5, 7, 9, 11];
+/** Letters above the root for each interval used in QUALITIES. */
+const INTERVAL_LETTER: Record<number, number> = { 0: 0, 2: 1, 3: 2, 4: 2, 5: 3, 6: 4, 7: 4, 8: 4, 9: 5, 10: 6, 11: 6, 13: 1, 14: 1, 15: 1, 17: 3, 18: 3, 21: 5 };
+
+/** The notes of a chord spelled in thirds from its root: C7 is C E G Bb. */
+export function chordToneNames(c: Pick<Chord, 'root' | 'quality'>, flats = false, key?: { tonic: number; mode: ModeId }): string[] {
+  const root = rootName(c.root, flats, key, c.quality);
+  const from = LETTERS.indexOf(root[0]);
+  return QUALITIES[c.quality].intervals.map((i) => {
+    const letter = (from + (c.quality === 'dim7' && i === 9 ? 6 : INTERVAL_LETTER[i])) % 7;
+    const off = ((c.root + i - LETTER_PCS[letter] + 18) % 12) - 6;
+    return Math.abs(off) > 2 ? noteName(c.root + i, flats) : LETTERS[letter] + (off < 0 ? 'b'.repeat(-off) : '#'.repeat(off));
+  });
 }
 
 export function chordPitchClasses(c: Pick<Chord, 'root' | 'quality'>): number[] {
@@ -232,12 +263,12 @@ export function chordFunction(c: Chord, tonic: number, mode: ModeId): ChordFunct
 }
 
 export const FUNCTION_INFO: Record<ChordFunction, { label: string; blurb: string }> = {
-  tonic: { label: 'Home', blurb: 'Stable — feels like home base or a place to rest.' },
+  tonic: { label: 'Home', blurb: 'Stable. A place to start from or rest on.' },
   subdominant: { label: 'Away', blurb: 'Moves away from home and builds gentle motion.' },
   dominant: { label: 'Tension', blurb: 'Strong pull back toward the home chord.' },
-  borrowed: { label: 'Borrowed', blurb: 'Taken from the parallel major/minor for extra color.' },
+  borrowed: { label: 'Borrowed', blurb: 'Taken from the parallel major or minor for a change of colour.' },
   secondary: { label: 'Applied', blurb: 'A temporary dominant that points to another chord.' },
-  chromatic: { label: 'Color', blurb: 'Outside the key — a deliberate splash of color.' },
+  chromatic: { label: 'Colour', blurb: 'Outside the key, for a deliberate change of colour.' },
 };
 
 /** 0–1 tension estimate used for the tension curve. */
@@ -325,7 +356,7 @@ export type MoodId = keyof typeof MOODS;
 
 export type Complexity = 'simple' | 'standard' | 'rich';
 
-function simplify(c: Chord): Chord {
+export function simplifyChord(c: Chord): Chord {
   const map: Partial<Record<Quality, Quality>> = {
     '7': '7', maj7: '', m7: 'm', m9: 'm', '9': '7', maj9: '', add9: '', madd9: 'm', '6': '', m6: 'm',
     '13': '7', '7b9': '7', '7sus4': 'sus4', m7b5: 'dim', mMaj7: 'm', dim7: 'dim',
@@ -347,8 +378,8 @@ function enrich(c: Chord, tonic: number, mode: ModeId, rand: () => number): Chor
   return c;
 }
 
-function adaptToMode(c: Chord, tonic: number, mode: ModeId): Chord {
-  // Nudge templates toward a mode's signature color.
+export function adaptToMode(c: Chord, tonic: number, mode: ModeId): Chord {
+  // Nudge templates toward a mode's signature colour.
   const interval = (c.root - tonic + 12) % 12;
   if (mode === 'lydian' && interval === 2 && c.quality === 'm') return { ...c, quality: '' };
   if (mode === 'dorian' && interval === 5 && c.quality === 'm') return { ...c, quality: '' };
@@ -367,10 +398,12 @@ export interface GenerateOptions {
   complexity: Complexity;
   length: 4 | 8;
   existing?: Chord[]; // locked chords are preserved by index
+  /** Pass a seeded source to get the same chords again. */
+  rand?: () => number;
 }
 
 export function generateProgression(o: GenerateOptions): Chord[] {
-  const rand = Math.random;
+  const rand = o.rand ?? Math.random;
   const g = GENRES[o.genre];
   const pool: readonly string[] = MODES[o.mode].minorish ? g.minor : g.major;
   const pick = () => pool[Math.floor(rand() * pool.length)];
@@ -386,10 +419,10 @@ export function generateProgression(o: GenerateOptions): Chord[] {
   }
   const steps = MODES[o.mode].minorish ? MODES.minor.steps : MAJOR_STEPS;
   let chords = tokens.map((t) => parseRoman(t, o.tonic, steps)).map((c) => adaptToMode(c, o.tonic, o.mode));
-  if (o.complexity === 'simple') chords = chords.map(simplify);
+  if (o.complexity === 'simple') chords = chords.map(simplifyChord);
   if (o.complexity === 'rich') chords = chords.map((c) => (QUALITIES[c.quality].intervals.length <= 3 ? enrich(c, o.tonic, o.mode, rand) : c));
   if (o.complexity === 'standard' && o.genre !== 'jazz' && o.genre !== 'rnb' && o.genre !== 'lofi' && o.genre !== 'blues') {
-    // Occasionally add one tasteful color chord.
+    // Occasionally add one colour chord.
     if (rand() < 0.5) {
       const i = Math.floor(rand() * chords.length);
       const c = chords[i];
@@ -407,6 +440,7 @@ export function generateProgression(o: GenerateOptions): Chord[] {
 
 // ---------- Suggestions ----------
 
+type SuggestionKind = 'key' | 'borrowed' | 'dominant' | 'tritone' | 'passing' | 'colour';
 export interface Suggestion { chord: Chord; reason: string; fn: ChordFunction; score: number }
 
 function commonTones(a: Chord, b: Chord) {
@@ -414,31 +448,32 @@ function commonTones(a: Chord, b: Chord) {
   return chordPitchClasses(b).filter((p) => pa.includes(p)).length;
 }
 
-export function suggestReplacements(prog: Chord[], index: number, tonic: number, mode: ModeId): Suggestion[] {
+export function suggestReplacements(prog: Chord[], index: number, tonic: number, mode: ModeId, rand: () => number = Math.random): Suggestion[] {
   const current = prog[index];
   const prev = prog[index - 1];
   const next = prog[index + 1] ?? prog[0];
-  const candidates: { chord: Chord; reason: string }[] = [];
+  const candidates: { chord: Chord; reason: string; kind: SuggestionKind }[] = [];
+  const names = prefersFlats(tonic, mode);
   const rich = QUALITIES[current.quality].intervals.length > 3;
-  diatonicChords(tonic, mode, rich).forEach((c) => candidates.push({ chord: c, reason: 'In key' }));
-  if (rich) diatonicChords(tonic, mode, false).forEach((c) => candidates.push({ chord: c, reason: 'In key (triad)' }));
+  diatonicChords(tonic, mode, rich).forEach((c) => candidates.push({ chord: c, reason: 'In key', kind: 'key' }));
+  if (rich) diatonicChords(tonic, mode, false).forEach((c) => candidates.push({ chord: c, reason: 'In key, without the seventh', kind: 'key' }));
   // Borrowed chords
   const parallel: ModeId = MODES[mode].minorish ? 'major' : 'minor';
-  diatonicChords(tonic, parallel, false).forEach((c) => candidates.push({ chord: c, reason: `Borrowed from ${MODES[parallel].label.toLowerCase()}` }));
+  diatonicChords(tonic, parallel, false).forEach((c) => candidates.push({ chord: c, reason: `Borrowed from ${noteName(tonic, names)} ${MODES[parallel].label.toLowerCase()}`, kind: 'borrowed' }));
   // Secondary dominant leading into the next chord
   if (next) {
-    candidates.push({ chord: { id: uid(), root: (next.root + 7) % 12, quality: '7', beats: 4 }, reason: `Dominant of ${chordSymbol(next, prefersFlats(tonic, mode))} — pulls into it` });
-    candidates.push({ chord: { id: uid(), root: (next.root + 1) % 12, quality: '7', beats: 4 }, reason: `Tritone sub — slides down a half step into ${chordSymbol(next, prefersFlats(tonic, mode))}` });
-    candidates.push({ chord: { id: uid(), root: (next.root + 11) % 12, quality: 'dim7', beats: 4 }, reason: 'Passing diminished — chromatic lead-in' });
+    candidates.push({ chord: { id: uid(), root: (next.root + 7) % 12, quality: '7', beats: 4 }, reason: `Dominant of ${chordSymbol(next, names)}, so it pulls into it`, kind: 'dominant' });
+    candidates.push({ chord: { id: uid(), root: (next.root + 1) % 12, quality: '7', beats: 4 }, reason: `Tritone substitute, a semitone above ${chordSymbol(next, names)}`, kind: 'tritone' });
+    candidates.push({ chord: { id: uid(), root: (next.root + 11) % 12, quality: 'dim7', beats: 4 }, reason: `Passing diminished, a semitone below ${chordSymbol(next, names)}`, kind: 'passing' });
   }
-  // Color variants of the same root
+  // Colour variants of the same root
   (['sus2', 'sus4', 'add9', isMinorQuality(current.quality) ? 'm7' : 'maj7'] as Quality[]).forEach((q) => {
-    if (q !== current.quality) candidates.push({ chord: { id: uid(), root: current.root, quality: q, beats: 4 }, reason: 'Same root, new color' });
+    if (q !== current.quality) candidates.push({ chord: { id: uid(), root: current.root, quality: q, beats: 4 }, reason: 'Same root, another colour', kind: 'colour' });
   });
 
   const seen = new Set<string>();
-  const out: Suggestion[] = [];
-  for (const { chord, reason } of candidates) {
+  const out: (Suggestion & { kind: SuggestionKind })[] = [];
+  for (const { chord, reason, kind } of candidates) {
     const key = `${chord.root}-${chord.quality}`;
     if (seen.has(key) || (chord.root === current.root && chord.quality === current.quality)) continue;
     seen.add(key);
@@ -446,20 +481,19 @@ export function suggestReplacements(prog: Chord[], index: number, tonic: number,
     if (prev) score += commonTones(prev, chord) * 0.6;
     if (next) score += commonTones(chord, next) * 0.6;
     if ((next && (chord.root + 5) % 12 === next.root)) score += 1.2; // falls a fifth into next
-    if (reason.startsWith('In key')) score += 0.8;
-    if (reason.startsWith('Same root')) score += 0.5;
-    score += Math.random() * 0.3;
-    out.push({ chord: { ...chord, beats: current.beats }, reason, fn: chordFunction(chord, tonic, mode), score });
+    if (kind === 'key') score += 0.8;
+    if (kind === 'colour') score += 0.5;
+    score += rand() * 0.3;
+    out.push({ chord: { ...chord, beats: current.beats }, reason, fn: chordFunction(chord, tonic, mode), score, kind });
   }
   // Diversify so one kind of idea doesn't crowd out the rest.
-  const caps: Record<string, number> = { 'In key': 3, Same: 2, Borrowed: 2 };
-  const used: Record<string, number> = {};
+  const caps: Partial<Record<SuggestionKind, number>> = { key: 3, colour: 2, borrowed: 2 };
+  const used: Partial<Record<SuggestionKind, number>> = {};
   const sorted = out.sort((a, b) => b.score - a.score);
-  const picked: Suggestion[] = [];
+  const picked: typeof out = [];
   for (const sug of sorted) {
-    const cat = sug.reason.startsWith('In key') ? 'In key' : sug.reason.split(' ')[0];
-    if ((used[cat] ?? 0) >= (caps[cat] ?? 1)) continue;
-    used[cat] = (used[cat] ?? 0) + 1;
+    if ((used[sug.kind] ?? 0) >= (caps[sug.kind] ?? 1)) continue;
+    used[sug.kind] = (used[sug.kind] ?? 0) + 1;
     picked.push(sug);
   }
   return [...picked, ...sorted.filter((x) => !picked.includes(x))].slice(0, 12);
@@ -475,14 +509,14 @@ export function detectCadence(prog: Chord[], tonic: number): Cadence | null {
   const b = prog[prog.length - 1];
   const ia = (a.root - tonic + 12) % 12;
   const ib = (b.root - tonic + 12) % 12;
-  if (ia === 7 && ib === 0) return { name: 'Authentic cadence', description: 'V → I: the strongest "we\'re home" ending.' };
-  if (ia === 5 && ib === 0) return { name: 'Plagal cadence', description: 'IV → I: the soft "amen" ending.' };
-  if (ib === 7) return { name: 'Half cadence', description: 'Ends on V — leaves the phrase hanging, wanting more.' };
-  if (ia === 7 && (ib === 9 || ib === 8)) return { name: 'Deceptive cadence', description: 'V → vi (♭VI in minor): sets up home, then swerves.' };
-  if (ia === 10 && ib === 0) return { name: 'Backdoor cadence', description: '♭VII → I: a relaxed, rock-flavored arrival.' };
-  if (ia === 8 && ib === 0) return { name: 'Aeolian cadence', description: '♭VI → I: epic, cinematic resolution.' };
+  if (ia === 7 && ib === 0) return { name: 'Authentic cadence', description: 'V to I, the strongest way home.' };
+  if (ia === 5 && ib === 0) return { name: 'Plagal cadence', description: 'IV to I, the soft "amen" ending.' };
+  if (ib === 7) return { name: 'Half cadence', description: 'Ends on V, which leaves the phrase hanging.' };
+  if (ia === 7 && (ib === 9 || ib === 8)) return { name: 'Deceptive cadence', description: 'V to vi (♭VI in minor): sets up home, then swerves.' };
+  if (ia === 10 && ib === 0) return { name: 'Backdoor cadence', description: '♭VII to I, a relaxed arrival common in rock.' };
+  if (ia === 8 && ib === 0) return { name: 'Aeolian cadence', description: '♭VI to I, common in film music.' };
   if (ib === 0) return { name: 'Resolves home', description: 'The phrase lands back on the tonic.' };
-  return { name: 'Open ending', description: 'Doesn\'t land on home — great for loops that keep moving.' };
+  return { name: 'Open ending', description: 'Does not land on home, so it suits loops that keep moving.' };
 }
 
 /** Key detection: score every key/mode by how many chord tones fit, preferring a tonic at the start/end. */

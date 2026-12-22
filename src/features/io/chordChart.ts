@@ -10,10 +10,10 @@ const BARS_PER_LINE = 4;
  * "/" marks the beats between. "%" repeats the bar before, "N.C." has no chord. A change that falls
  * between beats is written with its length in beats instead.
  */
-export function chartBars(chords: readonly Pick<Chord, 'root' | 'quality' | 'bass' | 'beats'>[], length: number, ts: TimeSignature, flats: boolean): string[] {
+export function chartBars(chords: readonly Pick<Chord, 'root' | 'quality' | 'bass' | 'beats'>[], length: number, ts: TimeSignature, flats: boolean, key?: Pick<Project, 'tonic' | 'mode'>): string[] {
   const bar = barTicks(ts), pulse = pulseTicks(ts);
   let at = 0;
-  const spans = chords.map((c) => { const start = at; at += c.beats * PPQ; return { start, end: at, symbol: chordSymbol(c, flats) }; });
+  const spans = chords.map((c) => { const start = at; at += c.beats * PPQ; return { start, end: at, symbol: chordSymbol(c, flats, key) }; });
   const bars: string[] = [];
   for (let from = 0; from < length; from += bar) {
     const to = from + bar;
@@ -36,11 +36,12 @@ export function chartBars(chords: readonly Pick<Chord, 'root' | 'quality' | 'bas
   return bars;
 }
 
-export function chordChart(p: Project, flats: boolean): string {
+/** With `key`, chords from outside the key are named as musicians write them. */
+export function chordChart(p: Project, flats: boolean, key?: Pick<Project, 'tonic' | 'mode'>): string {
   const lines = [p.name, `${noteName(p.tonic, flats)} ${MODES[p.mode].label} · ${p.bpm} BPM · ${tsLabel(p.timeSig)}`, ''];
   for (const s of p.sections) {
     lines.push(`[${s.name}]${s.repeat > 1 ? ` x${s.repeat}` : ''}`);
-    const bars = chartBars(s.chords, sectionTicks(s, p.timeSig), p.timeSig, flats);
+    const bars = chartBars(s.chords, sectionTicks(s, p.timeSig), p.timeSig, flats, key);
     const width = Math.max(8, ...bars.map((b) => b.length));
     for (let i = 0; i < bars.length; i += BARS_PER_LINE) lines.push(`| ${bars.slice(i, i + BARS_PER_LINE).map((b) => b.padEnd(width)).join(' | ')} |`);
     if (s.chords.length) lines.push(`  ${s.chords.map((c) => romanNumeral(c, p.tonic, p.mode)).join('  ')}`);

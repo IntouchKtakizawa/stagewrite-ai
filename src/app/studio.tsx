@@ -22,6 +22,11 @@ export interface Studio {
   /** The selected track, or null when the song has none. */
   track: Track | null;
   flats: boolean;
+  /** The key, for spelling chords from outside it as musicians do (B flat in C major). Undefined when sharps or flats are forced in Settings. */
+  spell: { tonic: number; mode: import('../music/theory').ModeId } | undefined;
+  /** Instrument for chord diagrams, as chosen in Settings. */
+  diagram: import('../features/chords/ChordEditor').DiagramKind;
+  setDiagram: (d: import('../features/chords/ChordEditor').DiagramKind) => void;
   toast: ToastFn;
   openDialog: (d: DialogId) => void;
   togglePlay: () => void;

@@ -29,7 +29,7 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60))
 const Fact = ({ label, children }: { label: string; children: ReactNode }) => <div className="io-fact"><dt>{label}</dt><dd>{children}</dd></div>;
 
 export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangement; onClose: () => void }) {
-  const { project: p, flats, toast } = useStudio();
+  const { project: p, flats, spell, toast } = useStudio();
   const [format, setFormat] = useState<Format>('wav');
   const [rate, setRate] = useState<44100 | 48000>(48000);
   const [bits, setBits] = useState<16 | 24>(24);
@@ -47,7 +47,7 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
   const seconds = (arrangement.total / 480) * (60 / p.bpm);
   const songs = useMemo(() => (format === 'backup' ? allSongs(p) : []), [format, p]);
   const link = useMemo(() => (format === 'link' ? `${location.origin}${location.pathname}#s=${encodeShare(p)}` : ''), [format, p]);
-  const chart = useMemo(() => (format === 'chart' ? chordChart(p, flats) : ''), [format, p, flats]);
+  const chart = useMemo(() => (format === 'chart' ? chordChart(p, flats, spell) : ''), [format, p, flats, spell]);
   const muted = [...p.tracks.filter((t) => t.mute).map((t) => t.name), ...(['chords', 'bass', 'drums'] as const).filter((c) => p.playback.mute[c])].length > 0;
   const soloed = p.tracks.some((t) => t.solo) || Object.values(p.playback.solo).some(Boolean);
 

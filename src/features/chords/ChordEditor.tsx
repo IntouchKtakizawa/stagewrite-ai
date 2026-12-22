@@ -1,141 +1,146 @@
 import { useId, useMemo, useState } from 'react';
-import {
-  chordFunction, chordSymbol, FUNCTION_INFO, noteName, QUALITIES, QUALITY_ORDER, romanNumeral, scalePitchClasses, suggestReplacements,
-  chordPitchClasses, type Chord, type ModeId,
-} from '../../music/theory';
-import { findShapes } from '../../music/voicings';
+import { useStudio } from '../../app/studio';
 import { ChordDiagram } from '../../components/Diagrams';
-import { ChordName, Seg } from '../../components/ui';
-import { IconArrowLeft, IconChevron, IconCopy, IconDice, IconLock, IconPlay, IconTrash, IconUnlock, IconX } from '../../components/Icons';
+import { IconArrowLeft, IconChevron, IconDice, IconPlay } from '../../components/Icons';
+import { NumberField } from '../../components/NumberField';
+import { prettySymbol, Seg } from '../../components/ui';
+import {
+  chordFunction, chordPitchClasses, chordSymbol, chordToneNames, FUNCTION_INFO, noteName, parseChordSymbol, QUALITIES, QUALITY_ORDER, romanNumeral, suggestReplacements,
+  type Chord, type Quality,
+} from '../../music/theory';
+import { barQuarters, beatTicks, PPQ } from '../../music/timing';
+import { seeded } from '../../music/compose/random';
+import { findShapes } from '../../music/voicings';
+import { MAX_CHORD_BEATS, updateSection } from '../../state/project';
+import { useScrub } from '../inspector/useScrub';
+import { Sym } from './Sym';
+import { beatsLabel, CANNOT_READ, MIN_BEATS, moveRoot, palette, resize } from './edit';
 
 export type DiagramKind = 'guitar' | 'ukulele' | 'piano';
 
-interface Props {
-  chords: Chord[];
-  index: number;
-  tonic: number;
-  mode: ModeId;
-  flats: boolean;
-  diagram: DiagramKind;
-  onDiagram: (k: DiagramKind) => void;
-  onChange: (c: Chord) => void;
-  onDelete: () => void;
-  onDuplicate: () => void;
-  onMove: (delta: -1 | 1) => void;
-  onNavigate: (i: number) => void;
-  onAudition: (c: Chord) => void;
-  onClose: () => void;
-}
-
-export function ChordEditor({ chords, index, tonic, mode, flats, diagram, onDiagram, onChange, onDelete, onDuplicate, onMove, onNavigate, onAudition, onClose }: Props) {
-  const chord = chords[index];
-  const [variant, setVariant] = useState(0);
-  const [seed, setSeed] = useState(0);
-  const [manual, setManual] = useState(false);
-  const ids = useId();
-  // `seed` is a deliberate dependency: Shuffle re-ranks with fresh randomness.
-  const suggestions = useMemo(() => (chords[index] ? suggestReplacements(chords, index, tonic, mode) : []), [chords, index, tonic, mode, seed]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!chord) return null;
-  const scale = scalePitchClasses(tonic, mode);
-  const fn = chordFunction(chord, tonic, mode);
-  const sym = chordSymbol(chord, flats);
-  const shapes = diagram === 'piano' ? [] : findShapes(chord, diagram);
-  const shapeCount = shapes.length;
-  const set = (patch: Partial<Chord>) => { const c = { ...chord, ...patch }; onChange(c); onAudition(c); setVariant(0); };
-  // Changing the root keeps a slash bass at the same interval (C/E → D/F♯).
-  const setRoot = (root: number) => set({ root, bass: chord.bass === undefined ? undefined : (chord.bass - chord.root + root + 12) % 12 });
+/** The chosen chord: what it is, how long it lasts, what it does in the key and how to play it. */
+export function ChordEditor({ chord: c, index, onChange }: { chord: Chord; index: number; onChange: (patch: Partial<Chord>) => void }) {
+  const { api, project: p, section, flats, spell, auditionChord } = useStudio();
+  const scrub = useScrub(api);
+  const [typed, setTyped] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  const id = useId();
+  const ts = p.timeSig, unit = beatTicks(ts) / PPQ, bar = barQuarters(ts);
+  const fn = chordFunction(c, p.tonic, p.mode), name = chordSymbol(c, flats, spell);
+  const tones = chordPitchClasses(c), toneNames = chordToneNames(c, flats, spell);
+  const set = (patch: Partial<Chord>) => { onChange(patch); auditionChord({ ...c, ...patch }); };
+  const commit = () => {
+    if (typed === null) return;
+    const read = typed.trim() ? parseChordSymbol(typed) : null;
+    if (typed.trim() === name || !typed.trim()) { setTyped(null); setError(''); return; }
+    if (!read) { setError(`"${typed.trim()}" is not a chord name. ${CANNOT_READ}`); return; }
+    setTyped(null); setError('');
+    set({ root: read.root, quality: read.quality, bass: read.bass });
+  };
+  const quick = [bar / 2, bar, bar * 2].filter((b) => Number.isInteger(b * 4) && b >= MIN_BEATS && b <= MAX_CHORD_BEATS);
 
   return (
-    <>
-      <div className="sheet-head">
-        <button className="icon-btn" aria-label="Previous chord" disabled={index === 0} onClick={() => { onNavigate(index - 1); setVariant(0); }}><IconArrowLeft /></button>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <h2 id={`${ids}-title`}><ChordName symbol={sym} /></h2>
-          <div className="roman">{romanNumeral(chord, tonic, mode)} · {QUALITIES[chord.quality].name} · <span className="fn-text" style={{ ['--fn' as string]: `var(--fn-${fn})` }}>{FUNCTION_INFO[fn].label}</span></div>
-        </div>
-        <button className="icon-btn" aria-label="Next chord" disabled={index >= chords.length - 1} onClick={() => { onNavigate(index + 1); setVariant(0); }}><IconChevron /></button>
-        <button className="icon-btn" aria-label="Close editor" onClick={onClose}><IconX /></button>
+    <section className="che" aria-labelledby={`${id}-t`}>
+      <h3 id={`${id}-t`}><Sym symbol={name} /><span>{romanNumeral(c, p.tonic, p.mode)}</span></h3>
+      <p className="che-fn" data-fn={fn}><b>{FUNCTION_INFO[fn].label}.</b> {FUNCTION_INFO[fn].blurb}</p>
+      <label className="che-row"><span>Name</span><input className="input" value={typed ?? name} spellCheck={false} autoCapitalize="off" autoComplete="off" aria-invalid={!!error} aria-describedby={error ? `${id}-e` : undefined}
+        onFocus={(e) => { setTyped(typed ?? name); e.currentTarget.select(); }} onChange={(e) => { setTyped(e.target.value); setError(''); }} onBlur={commit}
+        onKeyDown={(e) => { if (e.key === 'Enter') commit(); else if (e.key === 'Escape') { setTyped(null); setError(''); } }} /></label>
+      {error && <p className="che-error" id={`${id}-e`} role="alert">{error}</p>}
+      <div className="che-row"><span>Root</span><select className="select" aria-label="Root" value={c.root} onChange={(e) => { const next = moveRoot(c, Number(e.target.value)); set({ root: next.root, bass: next.bass }); }}>
+        {Array.from({ length: 12 }, (_, pc) => <option key={pc} value={pc}>{prettySymbol(noteName(pc, flats))}</option>)}</select></div>
+      <div className="che-row"><span>Type</span><select className="select" aria-label="Chord type" value={c.quality} onChange={(e) => set({ quality: e.target.value as Quality })}>
+        {QUALITY_ORDER.map((q) => <option key={q} value={q}>{QUALITIES[q].name}{q ? ` (${QUALITIES[q].label})` : ''}</option>)}</select></div>
+      <div className="che-row"><span>Bass</span><select className="select" aria-label="Bass note" value={c.bass ?? -1} onChange={(e) => { const v = Number(e.target.value); set({ bass: v < 0 ? undefined : v }); }}>
+        <option value={-1}>{prettySymbol(toneNames[0])}, the root</option>
+        <optgroup label="Inversions">{tones.map((pc, i) => pc !== c.root && <option key={pc} value={pc}>{prettySymbol(toneNames[i])}, {['', 'first', 'second', 'third', 'fourth', 'fifth'][i] ?? `${i}th`} inversion</option>)}</optgroup>
+        <optgroup label="Other bass notes">{Array.from({ length: 12 }, (_, pc) => !tones.includes(pc) && <option key={pc} value={pc}>{prettySymbol(noteName(pc, flats))}</option>)}</optgroup>
+      </select></div>
+      <div className="che-row"><span>Length</span><div className="che-length">
+        <NumberField label="Chord length" value={c.beats / unit} min={MIN_BEATS / unit} max={MAX_CHORD_BEATS / unit} step={MIN_BEATS / unit} coarse={1} format={(v) => beatsLabel(v * unit, ts)} parse={(t) => { const n = parseFloat(t.replace(',', '.')); return Number.isNaN(n) ? null : /bar/i.test(t) ? (n * bar) / unit : n; }}
+          onChange={(v, g) => scrub(`${c.id}-${g}`, (now) => { const i = now.sections.findIndex((s) => s.id === section.id); return i < 0 ? now : updateSection(now, i, (s) => ({ ...s, chords: resize(s.chords, c.id, v * unit) })); })} />
+        <Seg label="Common lengths" value={c.beats} options={quick.map((b) => ({ value: b, label: b === bar / 2 ? '½ bar' : b === bar ? '1 bar' : '2 bars' }))} onChange={(b) => onChange({ beats: b })} />
+      </div></div>
+      <p className="che-tones">Notes {toneNames.map(prettySymbol).join(', ')}. Chord {index + 1} of {section.chords.length}.</p>
+    </section>
+  );
+}
+
+/** Chords to choose from: replaces the chosen chord, or adds after it. */
+export function ChordPicker({ chord, onPick }: { chord: Chord | null; onPick: (c: { root: number; quality: Quality }, how: 'replace' | 'add') => void }) {
+  const { project: p, flats, spell } = useStudio();
+  const [how, setHow] = useState<'replace' | 'add'>('replace');
+  const [sevenths, setSevenths] = useState(false);
+  const id = useId();
+  const groups = useMemo(() => palette(p.tonic, p.mode, sevenths), [p.tonic, p.mode, sevenths]);
+  const doing = chord ? how : 'add';
+  return (
+    <section className="chp" aria-labelledby={id}>
+      <h3 id={id}>Choose a chord</h3>
+      <div className="chp-how">
+        {chord && <Seg label="What choosing does" value={how} onChange={setHow} options={[{ value: 'replace', label: 'Replace' }, { value: 'add', label: 'Add after' }]} />}
+        <Seg label="Size of chord" value={sevenths ? 7 : 3} onChange={(v) => setSevenths(v === 7)} options={[{ value: 3, label: 'Triads' }, { value: 7, label: 'Sevenths' }]} />
       </div>
-
-      <div className="editor-actions">
-        <button className="btn primary sm" onClick={() => onAudition(chord)}><IconPlay size={16} /> Hear it</button>
-        <button className={`btn sm ${chord.locked ? 'is-locked' : ''}`} aria-pressed={!!chord.locked} onClick={() => onChange({ ...chord, locked: !chord.locked })}>
-          {chord.locked ? <IconLock size={16} /> : <IconUnlock size={16} />} {chord.locked ? 'Locked' : 'Lock'}
-        </button>
-        <button className="btn sm" onClick={onDuplicate}><IconCopy size={16} /> Duplicate</button>
-        <button className="btn sm danger" onClick={onDelete} disabled={chords.length <= 1}><IconTrash size={16} /> Remove</button>
-      </div>
-
-      <section aria-labelledby={`${ids}-try`}>
-        <div className="row" style={{ marginBottom: 8 }}>
-          <h3 id={`${ids}-try`} style={{ margin: 0 }}>Try instead</h3>
-          <span className="spacer" />
-          <button className="btn ghost sm" onClick={() => setSeed((s) => s + 1)}><IconDice size={16} /> Shuffle</button>
-        </div>
-        <div className="suggestions">
-          {suggestions.slice(0, 6).map((s) => (
-            <button key={`${s.chord.root}-${s.chord.quality}`} className="suggestion" style={{ ['--fn' as string]: `var(--fn-${s.fn})` }} onClick={() => set({ root: s.chord.root, quality: s.chord.quality, bass: undefined })}>
-              <span className="sym"><ChordName symbol={chordSymbol(s.chord, flats)} /></span>
-              <span className="why">{s.reason}</span>
-              <span className="fn-pill">{FUNCTION_INFO[s.fn].label}</span>
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <section aria-labelledby={`${ids}-shape`}>
-        <h3 id={`${ids}-shape`}>How to play it</h3>
-        <Seg value={diagram} onChange={(k) => { onDiagram(k); setVariant(0); }} label="Diagram instrument" options={[{ value: 'guitar', label: 'Guitar' }, { value: 'ukulele', label: 'Ukulele' }, { value: 'piano', label: 'Piano' }]} />
-        <div className="diagram-wrap" style={{ marginTop: 8 }}>
-          {shapeCount > 1 && <button className="icon-btn" aria-label="Previous shape" onClick={() => setVariant((v) => (v + shapeCount - 1) % shapeCount)}><IconArrowLeft /></button>}
-          <div className="diagram-center">
-            <ChordDiagram chord={chord} kind={diagram} variant={variant} />
-            {shapeCount > 1 && <div className="mono muted" style={{ fontSize: 12 }}>Shape {(variant % shapeCount) + 1} of {shapeCount}</div>}
-            <div className="mono muted" style={{ fontSize: 12 }}>{chordPitchClasses(chord).map((p) => noteName(p, flats)).join(' · ')}</div>
+      {groups.map((g) => (
+        <div key={g.id} role="group" aria-label={g.label}>
+          <h4>{g.label}<span>{g.about}</span></h4>
+          <div className="chp-keys">
+            {g.chords.map((c) => {
+              const name = chordSymbol(c, flats, spell), roman = romanNumeral(c, p.tonic, p.mode);
+              return (
+                <button key={name} type="button" data-fn={c.fn} aria-label={`${doing === 'add' ? 'Add' : 'Replace with'} ${name}, ${roman}, ${FUNCTION_INFO[c.fn].label}`} title={`${name}, ${FUNCTION_INFO[c.fn].label}`} onClick={() => onPick(c, doing)}>
+                  <b><Sym symbol={name} /></b><small>{roman}</small>
+                </button>
+              );
+            })}
           </div>
-          {shapeCount > 1 && <button className="icon-btn" aria-label="Next shape" onClick={() => setVariant((v) => (v + 1) % shapeCount)}><IconChevron /></button>}
         </div>
-      </section>
+      ))}
+    </section>
+  );
+}
 
-      <section aria-labelledby={`${ids}-len`}>
-        <h3 id={`${ids}-len`}>Length and position</h3>
-        <Seg value={chord.beats} onChange={(b) => onChange({ ...chord, beats: b })} label="Chord length" options={[1, 2, 4, 8].map((b) => ({ value: b, label: b === 4 ? '1 bar' : b === 8 ? '2 bars' : `${b} beat${b > 1 ? 's' : ''}` }))} />
-        <div className="row" style={{ marginTop: 8, gap: 6 }}>
-          <button className="btn sm" disabled={index === 0} onClick={() => onMove(-1)}><IconArrowLeft size={16} /> Move earlier</button>
-          <button className="btn sm" disabled={index >= chords.length - 1} onClick={() => onMove(1)}>Move later <IconChevron size={16} /></button>
+export function ChordSuggestions({ index, onReplace }: { index: number; onReplace: (c: Chord) => void }) {
+  const { project: p, section, flats, spell, auditionChord } = useStudio();
+  const [shuffle, setShuffle] = useState(1);
+  const id = useId();
+  const list = useMemo(() => suggestReplacements(section.chords, index, p.tonic, p.mode, seeded(shuffle)), [section.chords, index, p.tonic, p.mode, shuffle]);
+  return (
+    <section className="chs" aria-labelledby={id}>
+      <div className="chs-head"><h3 id={id}>Try instead</h3><button type="button" className="btn ghost" onClick={() => setShuffle((n) => n + 1)}><IconDice size={14} />Shuffle</button></div>
+      <ol>
+        {list.map((s) => {
+          const name = chordSymbol(s.chord, flats, spell);
+          return (
+            <li key={name}>
+              <button type="button" className="icon-btn" aria-label={`Hear ${name}`} title="Hear it" onClick={() => auditionChord(s.chord)}><IconPlay size={13} /></button>
+              <button type="button" className="chs-use" data-fn={s.fn} aria-label={`Replace with ${name}. ${s.reason}`} onClick={() => onReplace(s.chord)}><b><Sym symbol={name} /></b><span>{prettySymbol(s.reason)}</span></button>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+export function ChordShapes({ chord }: { chord: Chord }) {
+  const { diagram, setDiagram } = useStudio();
+  const [variant, setVariant] = useState(0);
+  const id = useId();
+  const shapes = useMemo(() => (diagram === 'piano' ? [] : findShapes(chord, diagram)), [chord, diagram]);
+  const n = shapes.length, at = n ? variant % n : 0;
+  return (
+    <section className="chd" aria-labelledby={id}>
+      <h3 id={id}>How to play it</h3>
+      <Seg label="Instrument" value={diagram} onChange={(k) => { setDiagram(k); setVariant(0); }} options={[{ value: 'guitar', label: 'Guitar' }, { value: 'ukulele', label: 'Ukulele' }, { value: 'piano', label: 'Piano' }]} />
+      <div className="chd-pic"><ChordDiagram chord={chord} kind={diagram} variant={at} /></div>
+      {n > 1 && (
+        <div className="chd-nav">
+          <button type="button" className="icon-btn" aria-label="Previous shape" onClick={() => setVariant((at + n - 1) % n)}><IconArrowLeft size={15} /></button>
+          <span>Shape {at + 1} of {n}</span>
+          <button type="button" className="icon-btn" aria-label="Next shape" onClick={() => setVariant((at + 1) % n)}><IconChevron size={15} /></button>
         </div>
-      </section>
-
-      <section>
-        <button className="btn ghost sm disclosure" aria-expanded={manual} aria-controls={`${ids}-manual`} onClick={() => setManual((m) => !m)}>
-          {manual ? 'Hide manual editing' : 'Change root, quality or bass note'}
-        </button>
-        {manual && (
-          <div id={`${ids}-manual`}>
-            <h3 id={`${ids}-root`} style={{ marginTop: 14 }}>Root</h3>
-            <div className="note-grid" role="group" aria-labelledby={`${ids}-root`}>
-              {Array.from({ length: 12 }, (_, pc) => (
-                <button key={pc} aria-pressed={chord.root === pc} className={scale.includes(pc) ? 'in-key' : ''} onClick={() => setRoot(pc)}>{noteName(pc, flats)}</button>
-              ))}
-            </div>
-            <h3 id={`${ids}-q`} style={{ marginTop: 16 }}>Quality</h3>
-            <div className="q-grid" role="group" aria-labelledby={`${ids}-q`}>
-              {QUALITY_ORDER.map((q) => (
-                <button key={q || 'maj'} aria-pressed={chord.quality === q} onClick={() => set({ quality: q })}>{QUALITIES[q].label}</button>
-              ))}
-            </div>
-            <label className="field" htmlFor={`${ids}-bass`} style={{ marginTop: 16 }}>
-              <span className="label">Bass note (slash chord)</span>
-              <select id={`${ids}-bass`} className="select" value={chord.bass ?? -1} onChange={(e) => { const v = Number(e.target.value); set({ bass: v < 0 ? undefined : v }); }}>
-                <option value={-1}>Root ({noteName(chord.root, flats)})</option>
-                {chordPitchClasses(chord).filter((p) => p !== chord.root).map((p) => <option key={p} value={p}>/{noteName(p, flats)} — inversion</option>)}
-                {Array.from({ length: 12 }, (_, p) => p).filter((p) => !chordPitchClasses(chord).includes(p)).map((p) => <option key={`o${p}`} value={p}>/{noteName(p, flats)}</option>)}
-              </select>
-            </label>
-          </div>
-        )}
-      </section>
-      <p className="muted" style={{ fontSize: 12.5, marginTop: 16 }}>{FUNCTION_INFO[fn].blurb}</p>
-    </>
+      )}
+    </section>
   );
 }

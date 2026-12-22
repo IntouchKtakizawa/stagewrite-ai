@@ -11,6 +11,7 @@ import { Workspace } from './app/Workspace';
 import { MobileNav } from './app/MobileNav';
 import { useGlobalCommands } from './app/globalCommands';
 import { installShortcuts } from './app/commands';
+import { audition, useAudition } from './app/audition';
 import { getTransport, setTransportStatus, useTransport } from './app/transport';
 import { setUi, StudioContext, useUi, type DialogId, type Spelling, type Studio, type ThemePref, type ToastAction } from './app/studio';
 import type { DiagramKind } from './features/chords/ChordEditor';
@@ -42,6 +43,8 @@ export default function App({ report }: { report: StartReport }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
 
   const flats = spelling === 'auto' ? prefersFlats(p.tonic, p.mode) : spelling === 'flats';
+  const { tonic, mode: scale } = p;
+  const spell = useMemo(() => (spelling === 'auto' ? { tonic, mode: scale } : undefined), [spelling, tonic, scale]);
   const section = p.sections[p.activeSection] ?? p.sections[0];
   const track = p.tracks.find((t) => t.id === trackId) ?? p.tracks[0] ?? null;
 
@@ -139,7 +142,10 @@ export default function App({ report }: { report: StartReport }) {
     };
   }, [arrangement, p, playback, scope, loopRegion]);
   const optRef = useRef(options);
-  useEffect(() => { optRef.current = options; engine.update(options(), arrangement); }, [options, arrangement]);
+  // An audition plays a changed copy of the song. Any edit ends it, and the real song goes back afterwards.
+  const auditioning = useAudition((a) => a !== null);
+  useEffect(() => { optRef.current = options; audition.stop(); }, [options, arrangement]);
+  useEffect(() => { if (!auditioning) engine.update(options(), arrangement); }, [options, arrangement, auditioning]);
 
   // Decide from refs, not render state, so rapid taps can never leave audio running behind a "Play" button.
   const starting = useRef(false);
@@ -163,15 +169,15 @@ export default function App({ report }: { report: StartReport }) {
     const seg = arrRef.current.segments.find((s) => s.sectionIndex === api.current().activeSection);
     engine.seek(getTransport().scope === 'section' && seg ? seg.start : 0);
   }, [api]);
-  useEffect(() => () => engine.stop(), []);
+  useEffect(() => () => { audition.stop(); engine.stop(); }, []);
   useEffect(() => { if (mode === 'tune' && engine.playing) engine.stop(); }, [mode]);
   useEffect(installShortcuts, []);
 
   const auditionChord = useCallback((c: Chord) => { void engine.audition(c, api.current().playback.instrument).then(reportLoad); }, [api, reportLoad]);
 
   const studio: Studio = useMemo(() => ({
-    api, project: p, section, track, flats, toast, openDialog: setDialog, togglePlay: () => { void togglePlay(); }, auditionChord,
-  }), [api, p, section, track, flats, toast, togglePlay, auditionChord]);
+    api, project: p, section, track, flats, spell, diagram, setDiagram, toast, openDialog: setDialog, togglePlay: () => { void togglePlay(); }, auditionChord,
+  }), [api, p, section, track, flats, spell, diagram, toast, togglePlay, auditionChord]);
 
   const newSong = useCallback(() => { switchTo(newProject()); setUi({ mode: 'studio' }); }, [switchTo]);
   useGlobalCommands({ studio, goToStart, newSong, theme, setTheme });
