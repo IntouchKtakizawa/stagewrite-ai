@@ -7,12 +7,14 @@ import { locate } from './geometry';
 /**
  * Playback pushes the second sixteenth of every eighth note late when the song swings
  * (see renderArrangement). A recorded note must have that taken out, or it would swing twice.
+ * `tick` counts from the start of the section and `bar` is the length of a bar.
  */
-export function unswing(tick: number, swing: number): number {
+export function unswing(tick: number, swing: number, bar: number): number {
   const late = swing * STEP_TICKS * 0.66;
   if (!late) return tick;
   const cell = STEP_TICKS * 2;
-  const x = tick % cell, long = STEP_TICKS + late;
+  const inBar = tick % bar, x = inBar % cell, long = STEP_TICKS + late;
+  if (inBar - x + cell > bar) return tick;
   return tick - x + (x <= long ? (x * STEP_TICKS) / long : STEP_TICKS + ((x - long) * STEP_TICKS) / (STEP_TICKS - late));
 }
 
@@ -28,14 +30,14 @@ export interface Take {
   held: number;
 }
 
-export interface TakeContext { segments: readonly Segment[]; sectionIndex: number; swing: number; /** The music returns to the start of the section after its end. */ repeats: boolean }
+export interface TakeContext { segments: readonly Segment[]; sectionIndex: number; swing: number; bar: number; /** The music returns to the start of the section after its end. */ repeats: boolean }
 
 /** Null when the key was pressed while another section was playing. */
-export function takeToNote(t: Take, { segments, sectionIndex, swing, repeats }: TakeContext): NoteEvent | null {
+export function takeToNote(t: Take, { segments, sectionIndex, swing, bar, repeats }: TakeContext): NoteEvent | null {
   const at = locate(segments, sectionIndex, t.tick);
   if (!at) return null;
   const { seg } = at;
-  let start = Math.round(unswing(t.tick, swing)) - seg.start;
+  let start = Math.round(unswing(t.tick - seg.start, swing, bar));
   let dur = t.held;
   if (repeats && seg.length - start <= EARLY_TICKS) { dur -= seg.length - start; start = 0; }
   start = Math.min(seg.length - 1, Math.max(0, start));

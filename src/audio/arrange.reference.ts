@@ -1,5 +1,6 @@
 // The straightforward renderer: everything from scratch, no reuse. Only used by tests, to check that
 // the fast one in arrange.ts gives the same music.
+import { QUALITIES } from '../music/theory';
 import { bassNote } from '../music/voicings';
 import { barTicks, isCompound, STEP_TICKS, stepsPerBar, type TimeSignature } from '../music/timing';
 import type { Project } from '../state/schema';
@@ -33,7 +34,8 @@ export function renderPlain(p: Project): Arrangement {
   const warp = (t: number) => {
     if (!late) return t;
     const cell = STEP_TICKS * 2;
-    const x = t % cell;
+    const inBar = (t - layout.segments.findLast((s) => s.start <= t)!.start) % bar, x = inBar % cell;
+    if (inBar - x + cell > bar) return t;
     return Math.round(t - x + (x <= STEP_TICKS ? (x * (STEP_TICKS + late)) / STEP_TICKS : STEP_TICKS + late + ((x - STEP_TICKS) * (STEP_TICKS - late)) / STEP_TICKS));
   };
   const push = (n: RenderedNote) => { notes.push({ ...n, tick: warp(n.tick) }); };
@@ -88,8 +90,9 @@ export function renderPlain(p: Project): Arrangement {
         break;
       case 'walk': {
         const target = bassNote((layout.chords[i + 1] ?? layout.chords[0]).chord);
-        const third = c.chord.quality.startsWith('m') && !c.chord.quality.startsWith('maj') ? 3 : 4;
-        const line = [root, root + third, root + 7, root + 12];
+        const tones = QUALITIES[c.chord.quality].intervals;
+        const third = tones.find((n) => n === 3 || n === 4) ?? 4, fifth = tones.find((n) => n >= 6 && n <= 8) ?? 7;
+        const line = [root, root + third, root + fifth, root + 12];
         for (let s = 0, q = 0; s < chordSteps; s += 4, q++) bass(s, 3.6, 0.75, s + 4 >= chordSteps ? target + (target > root ? -1 : 1) : line[q % 4]);
         break;
       }

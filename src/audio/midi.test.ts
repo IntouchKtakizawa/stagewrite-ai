@@ -201,3 +201,26 @@ describe('instrument list', () => {
     expect(parseProject(old)?.tracks[0].instrument).toBe('guitar-jazz');
   });
 });
+
+describe('faults found in review', () => {
+  it('reads a file full of notes that never end without slowing to a halt', () => {
+    const on = Array.from({ length: 100_000 }, () => [0, 0x90, 60, 90]).flat();
+    const t = performance.now();
+    expect(parseMidi(smf(0, 480, on)).unclosed).toBe(100_000);
+    expect(performance.now() - t).toBeLessThan(2000);
+  });
+  it('swings from the start of every bar, also when a bar is an odd number of sixteenths', () => {
+    let p = setTimeSignature(newProject(), { num: 7, den: 16 });
+    const bar = barTicks(p.timeSig);
+    p = setPart({ ...p, playback: { ...p.playback, swing: 0.6, drumsOn: false }, sections: [{ ...p.sections[0], chords: [], bars: 2 }] }, 0, p.tracks[0].id, [0, 120, bar, bar + 120, bar + 240].map((start) => makeNote({ pitch: 60, start, dur: 60, vel: 90 })));
+    const at = renderArrangement(p).notes.filter((n) => n.channel === p.tracks[0].id).map((n) => n.tick);
+    expect(at[1]).toBeGreaterThan(120);
+    expect([at[2], at[3] - bar, at[4]]).toEqual([bar, at[1], bar + 240]);
+  });
+  it('walks the bass through the notes of a diminished chord', () => {
+    const p = newProject();
+    const one: Project = { ...p, playback: { ...p.playback, bass: 'walk', swing: 0 }, sections: [{ ...p.sections[0], chords: [{ id: 'c', root: 11, quality: 'dim', beats: 4 }] }] };
+    const line = renderArrangement(one).notes.filter((n) => n.channel === 'bass').map((n) => n.pitch % 12);
+    expect(line.slice(0, 3)).toEqual([11, 2, 5]);
+  });
+});

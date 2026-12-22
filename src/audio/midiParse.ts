@@ -127,7 +127,7 @@ export function parseMidi(bytes: Uint8Array): MidiFile {
 
 function readTrack(r: Reader, index: number, file: MidiFile) {
   const parts = new Map<number, MidiPart>();
-  const held = new Map<number, { tick: number; vel: number }[]>();
+  const held = new Map<number, { next: number; notes: { tick: number; vel: number }[] }>();
   let tick = 0, status = 0, name = '';
   const part = (channel: number) => {
     let p = parts.get(channel);
@@ -136,7 +136,8 @@ function readTrack(r: Reader, index: number, file: MidiFile) {
   };
   const close = (channel: number, pitch: number, end: number) => {
     // Overlapping notes of one pitch end in the order they began.
-    const open = held.get(channel * 128 + pitch)?.shift();
+    const key = channel * 128 + pitch, line = held.get(key), open = line?.notes[line.next++];
+    if (line && line.next >= line.notes.length) held.delete(key);
     if (open) part(channel).notes.push({ tick: open.tick, dur: Math.max(0, end - open.tick), pitch, vel: open.vel });
     return !!open;
   };
@@ -174,7 +175,7 @@ function readTrack(r: Reader, index: number, file: MidiFile) {
         if (!vel) { close(channel, first, tick); break; }
         const key = channel * 128 + first;
         const open = held.get(key);
-        if (open) open.push({ tick, vel }); else held.set(key, [{ tick, vel }]);
+        if (open) open.notes.push({ tick, vel }); else held.set(key, { next: 0, notes: [{ tick, vel }] });
         part(channel);
         break;
       }
@@ -185,7 +186,7 @@ function readTrack(r: Reader, index: number, file: MidiFile) {
       case 0xe0: { const v = (r.u8() & 127) * 128 + first; if (v !== 8192) part(channel).pitchBends++; break; }
     }
   }
-  for (const key of held.keys()) while (close(key >> 7, key & 127, Math.max(tick, 1))) file.unclosed++;
+  for (const key of [...held.keys()]) while (close(key >> 7, key & 127, Math.max(tick, 1))) file.unclosed++;
   file.end = Math.max(file.end, tick);
   let sounding = false;
   for (const p of [...parts.values()].sort((a, b) => a.channel - b.channel)) {

@@ -94,7 +94,7 @@ export function dropIndex(blocks: readonly Span[], from: number, tick: number): 
   return to;
 }
 /** Tick at which to draw the insertion line for a move from `from` to `to`. */
-export const dropEdge = (blocks: readonly Span[], from: number, to: number) => (to > from ? blocks[to].end : blocks[to].start);
+export const dropEdge = (blocks: readonly Span[], from: number, to: number) => (to > from ? blocks[to]?.end : blocks[to]?.start) ?? 0;
 
 export const segmentsOf = (a: Pick<Arrangement, 'segments'>, sectionIndex: number): Span | null => {
   const s = a.segments.filter((x) => x.sectionIndex === sectionIndex);

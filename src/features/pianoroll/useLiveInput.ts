@@ -13,6 +13,8 @@ export interface LiveInput {
   instrument: InstrumentId;
   bpm: number;
   swing: number;
+  /** Length of a bar in ticks. */
+  bar: number;
   segments: readonly Segment[];
   sectionIndex: number;
   /** The section comes round again after it ends. */
@@ -61,7 +63,7 @@ export function useLiveInput(input: LiveInput) {
         if (heldTicks - played > EARLY || played <= 0) return;
         heldTicks = played;
       }
-      const note = takeToNote({ pitch, vel: h.vel, tick: h.tick, held: heldTicks }, { ...(same ? now : home), swing: now.swing });
+      const note = takeToNote({ pitch, vel: h.vel, tick: h.tick, held: heldTicks }, { ...(same ? now : home), swing: now.swing, bar: now.bar });
       if (note) home.write(note);
     };
 

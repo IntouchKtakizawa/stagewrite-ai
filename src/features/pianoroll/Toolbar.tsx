@@ -70,7 +70,7 @@ export function Toolbar({ count, cramped, armed, onArm }: Props) {
   ];
   const more: MenuItem[] = [
     ...(room < 1 ? [item('edit.selectAll'), item('edit.cut'), item('edit.copy'), item('edit.paste'), item('edit.duplicate'), item('notes.legato', true), item('notes.split'), item('notes.octaveUp'), item('notes.octaveDown'), item('notes.scaleUp'), item('notes.scaleDown')] : []),
-    ...(room < 2 ? [item('view.scale', true), item('view.ghosts'), item('view.velocity'), item('view.follow')] : []),
+    ...(room < 2 ? [item('view.scale', true), item('view.ghosts'), item('view.velocity'), item('roll.follow')] : []),
     ...(room < 3 ? [item('view.zoomIn', true), item('view.zoomOut'), item('view.taller'), item('view.shorter'), item('view.fit')] : []),
     ...(room < 1 && canMidi ? [
       { id: 'midi', label: 'MIDI keyboard', checked: midi.status === 'on', rule: true, run: () => { if (midi.status === 'on') { onArm(false); disconnectMidi(); } else void connect(); } },
@@ -100,11 +100,11 @@ export function Toolbar({ count, cramped, armed, onArm }: Props) {
         <button ref={opener} type="button" className="icon-btn pr-caret" aria-label="Quantise options" title="Quantise options" aria-haspopup="dialog" aria-expanded={!!options}
           onClick={() => setOptions((o) => (o ? null : opener.current!.getBoundingClientRect()))}><IconChevron size={13} /></button>
       </div>
-      {options && <NoteOptions anchor={options} gridLabel={gridLabel} count={count} showLength={room < 3} onQuantise={() => runCommand('notes.quantise')} onClose={closeOptions} />}
+      {options && <NoteOptions anchor={options} opener={opener} gridLabel={gridLabel} count={count} showLength={room < 3} onQuantise={() => runCommand('notes.quantise')} onClose={closeOptions} />}
       {room < 2 && button('edit.delete', () => <IconTrash size={18} />, 'select notes first')}
       {room > 1 && <><span className="pr-rule" />{button('view.scale', IconScaleRows)}{button('view.ghosts', IconGhosts)}
         <button type="button" className="icon-btn" aria-label="Velocity lane" aria-pressed={velocity} title={cramped && velocity ? 'Velocity lane: make the editor taller to see it' : 'Velocity lane'} onClick={() => setRoll({ velocity: !velocity })}><IconVelocity /></button>
-        {button('view.follow', IconFollow)}</>}
+        {button('roll.follow', IconFollow)}</>}
       {room > 0 && canMidi && <><span className="pr-rule" />
         <button type="button" className="icon-btn" aria-label="MIDI keyboard" aria-pressed={midi.status === 'on'} title={midiTitle} disabled={midi.status === 'asking'} onClick={() => { if (midi.status === 'on') { onArm(false); disconnectMidi(); } else void connect(); }}><IconMidi /></button>
         <button type="button" className="icon-btn pr-record" aria-label="Record" aria-pressed={armed} title={armed ? 'Recording is on: press play and play your MIDI keyboard' : 'Record from a MIDI keyboard while the song plays'} onClick={() => { void arm(); }}><IconRecord /></button></>}

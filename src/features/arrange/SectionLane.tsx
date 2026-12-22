@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import { MenuPopup } from '../../components/Menu';
 import { IconMore, IconPlus } from '../../components/Icons';
 import { useTransport } from '../../app/transport';
@@ -34,6 +34,10 @@ export function SectionLane({ blocks, names, active, ppt, span, total, actions, 
   const [menu, setMenu] = useState<{ index: number; anchor: DOMRect } | null>(null);
   const playing = useTransport((s) => (s.pos ? s.pos.sectionIndex : -1));
 
+  // An undo or a delete during a drag changes what the numbers in it mean, so the drag ends there.
+  const order = blocks.map((b) => b.id).join();
+  useEffect(() => { drag.current = null; pull.current = null; setDrop(null); setRepeats(null); }, [order]);
+
   const tick = (e: PointerEvent) => (e.clientX - lane.current!.getBoundingClientRect().left) / ppt;
   const onDown = (e: PointerEvent, index: number) => {
     // Touch pans the timeline; the menu moves sections there.
@@ -48,7 +52,7 @@ export function SectionLane({ blocks, names, active, ppt, span, total, actions, 
     setDrop({ from: d.index, to: dropIndex(blocks, d.index, tick(e)) });
   };
   const onUp = () => {
-    if (drop && drop.from !== drop.to) actions.move(drop.from, drop.to);
+    if (drag.current && drop && drop.from !== drop.to) actions.move(drop.from, drop.to);
     drag.current = null;
     setDrop(null);
   };

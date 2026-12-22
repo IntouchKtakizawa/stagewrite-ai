@@ -183,7 +183,7 @@ export function useRollCommands({ studio, notes, selected, grid, snap, bar, beat
     { id: 'view.scale', label: 'Highlight the scale', menu: 'View', group: 'roll', checked: r.scale, run: () => setRoll({ scale: !r.scale }) },
     { id: 'view.ghosts', label: 'Show notes of other tracks', menu: 'View', group: 'roll', checked: r.ghosts, run: () => setRoll({ ghosts: !r.ghosts }) },
     { id: 'view.velocity', label: 'Velocity lane', menu: 'View', group: 'roll', checked: r.velocity, run: () => setRoll({ velocity: !r.velocity }) },
-    { id: 'view.follow', label: 'Follow the playhead', menu: 'View', group: 'roll', checked: r.follow, run: () => setRoll({ follow: !r.follow }) },
+    { id: 'roll.follow', label: 'Follow the playhead in the piano roll', menu: 'View', group: 'roll', checked: r.follow, run: () => setRoll({ follow: !r.follow }) },
   ];
   useCommands(commands);
 }

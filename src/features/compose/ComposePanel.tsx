@@ -29,7 +29,7 @@ const ABOUT: Record<WriteKind, string> = {
   harmony: 'A second voice under or over a melody, in its rhythm.',
   bass: 'A bass line that follows the chords.',
   accompaniment: 'The chords of the section, played as a pattern.',
-  variation: 'A change to the selected notes. The rest of the part stays as it is.',
+  variation: 'A change to the selected notes, or a phrase to follow them.',
 };
 
 type Choice<T> = { value: T; label: string }[];
@@ -207,9 +207,9 @@ export function ComposePanel() {
           const value = o[key] as string, options = CHOICES[key] as Choice<string>;
           return <Pick key={key} label={label} value={value} options={options} onChange={(v) => (key === 'complexity' ? set({ colour: v as ComposeOptions['complexity'] }) : setOptions(p.id, { [key]: v }))} />;
         })}
-        {!variation && kind !== 'chords' && (alwaysAdds({ kind, trackId: target?.id ?? '', sourceId: track?.id ?? '-' } as ComposeRequest)
+        {(!variation || o.vary === 'continue' || o.vary === 'answer') && kind !== 'chords' && (alwaysAdds({ kind, trackId: target?.id ?? '', sourceId: track?.id ?? '-' } as ComposeRequest)
           ? <p className="cmp-note">Added beside the melody. The melody stays as it is.</p>
-          : !making && where !== 'selection' && <Pick label="Notes there" value={s.placing} onChange={(v) => set({ placing: v })} options={[{ value: 'replace', label: 'Replace them' }, { value: 'add', label: 'Keep them and add' }]} />)}
+          : !making && (variation || where !== 'selection') && <Pick label={variation ? 'Notes that follow' : 'Notes there'} value={s.placing} onChange={(v) => set({ placing: v })} options={[{ value: 'replace', label: 'Replace them' }, { value: 'add', label: 'Keep them and add' }]} />)}
         {doubles && twin && <label className="cmp-check"><input type="checkbox" checked={s.muteBand} onChange={(e) => set({ muteBand: e.target.checked })} /><span>Mute the band's {twin}, which would play the same role</span></label>}
         {wantBass && target && !isBassInstrument(target.instrument) && target.clef !== 'bass' && <p className="cmp-note">{target.name} is not a bass instrument, so the line is written in its own range.</p>}
         <Row label="Start at idea"><NumberField className="cmp-num" label="Number of the next idea" value={s.next} min={1} max={9999} onChange={(v) => set({ next: v })} /></Row>

@@ -14,10 +14,13 @@ export function useSectionActions() {
   const add = () => update(addSection);
   const duplicate = (index: number) => update((prev) => duplicateSection(prev, index));
   const remove = (index: number) => {
-    const removed = api.current().sections[index];
+    const song = api.current(), removed = song.sections[index];
     if (!removed || api.current().sections.length < 2) return;
     update((prev) => removeSection(prev, index));
-    toast(`Deleted ${removed.name}`, { label: 'Undo', run: () => update((prev) => restoreSection(prev, index, removed)) });
+    toast(`Deleted ${removed.name}`, { label: 'Undo', run: () => {
+      if (api.current().id !== song.id) { toast(`${removed.name} was in "${song.name}", which is not open now.`); return; }
+      update((prev) => restoreSection(prev, index, removed));
+    } });
   };
   const rename = (index: number, name: string) => update((prev) => updateSection(prev, index, (s) => ({ ...s, name: name.slice(0, LIMITS.sectionName) })));
   const move = (from: number, to: number) => update((prev) => moveSection(prev, from, to));

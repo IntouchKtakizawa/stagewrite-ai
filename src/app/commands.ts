@@ -96,11 +96,12 @@ const isTyping = (el: Element | null) => !!el?.closest('input:not([type=range]):
  */
 let clicked: Element | null = null;
 /** Elements that use these keys themselves. */
-const ownsKey = (el: Element | null, key: string) => {
+const ownsKey = (el: Element | null, combo: string) => {
+  const key = combo.split('+').pop()!;
   if (!el) return false;
   if (key === 'Space' && el === clicked) return false;
   if (key === 'Space' || key === 'Enter') return !!el.closest('button, a[href], summary, [role="button"], [role="switch"], [role="menuitem"], [role="tab"], [role="option"]');
-  if (key.startsWith('Arrow') || key === 'Home' || key === 'End') return !!el.closest('input, [role="slider"], [role="menu"], [role="tablist"], [role="listbox"], [role="spinbutton"], [data-owns-arrows]');
+  if (key.startsWith('Arrow') || key === 'Home' || key === 'End') return !!el.closest('input, [role="slider"], [role="menu"], [role="tablist"], [role="listbox"], [role="spinbutton"]') || (!/^(Mod|Alt)/.test(combo) && !!el.closest('[data-owns-arrows]'));
   return false;
 };
 
@@ -110,7 +111,7 @@ export function installShortcuts(): () => void {
     const el = e.target as Element | null;
     if (document.querySelector('dialog[open], [role="menu"]')) return;
     const combo = comboOf(e);
-    if (isTyping(el) || ownsKey(el, combo.split('+').pop()!)) return;
+    if (isTyping(el) || ownsKey(el, combo)) return;
     // Search from the end so an open editor's keys win over global ones.
     const c = getCommands().findLast((x) => x.enabled !== false && x.keys?.includes(combo));
     if (!c) return;

@@ -4,7 +4,7 @@ import { newProject, setPart, type Project } from '../../state/project';
 import { parseMidi, takeToNote, unswing } from './record';
 
 const seg = (sectionIndex: number, pass: number, start: number, length = 1920) => ({ sectionIndex, sectionId: `s${sectionIndex}`, pass, start, length });
-const ctx = { segments: [seg(0, 0, 0), seg(1, 0, 1920), seg(1, 1, 3840)], sectionIndex: 1, swing: 0, repeats: true };
+const ctx = { segments: [seg(0, 0, 0), seg(1, 0, 1920), seg(1, 1, 3840)], sectionIndex: 1, swing: 0, bar: 1920, repeats: true };
 
 describe('recording', () => {
   it('takes out exactly the swing that playback adds', () => {
@@ -14,7 +14,7 @@ describe('recording', () => {
     const song = setPart(swung, 0, p.tracks[0].id, starts.map((start, i) => ({ id: `${i}`, start, pitch: 60, dur: 60, vel: 90 })));
     const heard = renderArrangement(song).notes.filter((n) => n.channel === p.tracks[0].id).map((n) => n.tick);
     expect(heard).not.toEqual(starts);
-    heard.forEach((t, i) => expect(Math.abs(unswing(t, 0.6) - starts[i])).toBeLessThanOrEqual(1));
+    heard.forEach((t, i) => expect(Math.abs(unswing(t, 0.6, 1920) - starts[i])).toBeLessThanOrEqual(1));
   });
   it('writes into the section from any repeat', () => {
     expect(takeToNote({ pitch: 60, vel: 80, tick: 3840 + 500, held: 200 }, ctx)).toMatchObject({ start: 500, dur: 200, pitch: 60, vel: 80 });

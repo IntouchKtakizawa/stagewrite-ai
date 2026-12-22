@@ -44,7 +44,11 @@ export function useChannelActions() {
     const next = before.tracks[at + 1] ?? before.tracks[at - 1];
     update((prev) => removeTrack(prev, id));
     setUi({ trackId: next?.id ?? null });
-    toast(`Deleted ${before.tracks[at].name}`, { label: 'Undo', run: () => { update((prev) => restoreTrack(prev, before, id)); setUi({ trackId: id }); } });
+    toast(`Deleted ${before.tracks[at].name}`, { label: 'Undo', run: () => {
+      if (api.current().id !== before.id) { toast(`${before.tracks[at].name} was in "${before.name}", which is not open now.`); return; }
+      update((prev) => restoreTrack(prev, before, id));
+      setUi({ trackId: id });
+    } });
   };
   const rename = (id: string, name: string) => update((prev) => updateTrack(prev, id, { name: name.slice(0, LIMITS.trackName) }));
   const move = (id: string, by: number) => update((prev) => { const i = prev.tracks.findIndex((t) => t.id === id); return moveTrack(prev, i, i + by); });

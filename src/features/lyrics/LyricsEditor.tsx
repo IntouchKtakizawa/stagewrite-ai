@@ -6,7 +6,7 @@ import { chordSymbol } from '../../music/theory';
 import { barTicks, PPQ } from '../../music/timing';
 import { LIMITS, type Section } from '../../state/project';
 import { Sym } from '../../components/Sym';
-import { blocks, changeEnd, heading, headingOf, insertHeading, matchSections, syllables } from './lyrics';
+import { blocks, changeEnd, heading, headingOf, insertHeading, matchSections, plain, syllables } from './lyrics';
 import './lyrics.css';
 
 export function LyricsEditor() {
@@ -91,9 +91,9 @@ function Writer() {
   // The nth section of a name belongs to the nth heading of that name, as in the reading view.
   const used = new Map<string, number>();
   const found = p.sections.map((s) => {
-    const name = s.name.trim().toLowerCase(), n = used.get(name) ?? 0;
+    const name = plain(s.name), n = used.get(name) ?? 0;
     used.set(name, n + 1);
-    return lines.flatMap((l, i) => (headingOf(l)?.toLowerCase() === name ? [i] : []))[n] ?? -1;
+    return lines.flatMap((l, i) => (plain(headingOf(l) ?? '') === name && headingOf(l) !== null ? [i] : []))[n] ?? -1;
   });
   const missing = p.sections.filter((_, i) => found[i] < 0);
   const putAll = () => update((now) => {

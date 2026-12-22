@@ -279,3 +279,24 @@ it('a loop range is taken in whole bars of the open section', () => {
   expect(loopRange({ start: 0, end: bar }, { start: bar * 4, length: bar * 4 }, p)).toHaveProperty('reason');
   expect(loopRange(null, { start: 0, length: bar }, p)).toHaveProperty('reason');
 });
+
+suite('faults found in review', () => {
+  it('keeps the length of a section that grew after chords were written for a part of it', () => {
+    const p = song({ num: 4, den: 4 }, KEYS[0], [chord('C', 4), chord('F', 4), chord('G', 4), chord('C', 4)], 4);
+    const r = ask(p, 'chords', { where: 'loop', range: { start: 0, end: barTicks(p.timeSig) * 2 } });
+    const idea = wrote(p, r, 1);
+    const longer = { ...p, sections: [{ ...p.sections[0], bars: 8 }, ...p.sections.slice(1)] };
+    const done = applyIdea(longer, r, idea, 'replace');
+    if ('reason' in done) throw new Error(done.reason);
+    expect(done.project.sections[0].bars).toBe(8);
+  });
+  it('can carry a phrase on without touching the notes that follow', () => {
+    const bar = barTicks({ num: 4, den: 4 });
+    const line = [0, 1, 2, 3].map((i) => makeNote({ pitch: 60 + i * 2, start: i * PPQ, dur: PPQ, vel: 90 })), next = makeNote({ pitch: 67, start: bar, dur: PPQ, vel: 90 });
+    const p = song({ num: 4, den: 4 }, KEYS[0], [chord('C', 4), chord('F', 4), chord('G', 4), chord('C', 4)], 4, [...line, next]);
+    const r = ask(p, 'variation', { where: 'selection', noteIds: line.map((n) => n.id), range: { start: 0, end: bar } }, { vary: 'continue' });
+    const done = applyIdea(p, r, wrote(p, r, 1), 'add');
+    if ('reason' in done) throw new Error(done.reason);
+    expect(done.project.sections[0].notes.lead).toContainEqual(next);
+  });
+});

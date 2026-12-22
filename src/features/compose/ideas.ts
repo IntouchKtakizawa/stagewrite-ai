@@ -143,7 +143,7 @@ export function applyIdea(p: Project, r: ComposeRequest, idea: Idea, how: Placin
   const into = (fn: (s: Section) => Section): Project => ({ ...p, sections: p.sections.map((s, i) => (i === at ? fn(s) : s)) });
   if (isChordIdea(idea)) {
     const chords = idea.chords.map((c): Chord => (c.id ? (c as Chord) : { ...c, id: uid() }));
-    return { project: into((s) => ({ ...s, chords, bars: idea.bars })), noteIds: [], chordId: chords[idea.fresh.indexOf(true)]?.id ?? null };
+    return { project: into((s) => ({ ...s, chords, bars: r.where === 'section' ? idea.bars : s.bars })), noteIds: [], chordId: chords[idea.fresh.indexOf(true)]?.id ?? null };
   }
   const known = p.tracks.some((t) => t.id === r.trackId);
   if (!known && !r.newTrack) return { reason: 'That track is no longer in the song.' };

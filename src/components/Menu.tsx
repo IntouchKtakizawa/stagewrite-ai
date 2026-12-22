@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { IconChevron } from './Icons';
 
@@ -20,13 +20,18 @@ export interface MenuItem {
 }
 
 interface PopupProps {
+  /** The button that opened it. Pressing that again closes the menu through its own click. */
+  opener?: RefObject<HTMLElement | null>;
   items: MenuItem[]; anchor: DOMRect; label: string; onClose: (refocus: boolean) => void; onSide?: (dir: 1 | -1) => void;
   /** Which item starts focused. With 'menu', none is until an arrow key is pressed, as when a menu is opened with a mouse. */
   start?: 'first' | 'last' | 'menu';
 }
 
 /** A menu at a point or under a button. Arrow keys, Home, End, type-ahead, Escape and outside clicks work. */
-export function MenuPopup({ items, anchor, label, onClose, onSide, start = 'first' }: PopupProps) {
+export function MenuPopup({ items, anchor, label, onClose, onSide, start = 'first', opener }: PopupProps) {
+  const [before] = useState(() => document.activeElement);
+  /** Closing from the keyboard, or by choosing something, puts the focus back where it was. */
+  const leave = () => { if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true }); onClose(true); };
   const ref = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState<{ left: number; top: number } | null>(null);
   const [path, setPath] = useState<string[]>([]);
@@ -56,18 +61,18 @@ export function MenuPopup({ items, anchor, label, onClose, onSide, start = 'firs
     el?.focus({ preventScroll: true });
   }, [placed, depth]);
   useEffect(() => {
-    const down = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) onClose(false); };
+    const down = (e: PointerEvent) => { const at = e.target as Node; if (!ref.current?.contains(at) && !opener?.current?.contains(at)) onClose(false); };
     const away = () => onClose(false);
     document.addEventListener('pointerdown', down, true);
     window.addEventListener('blur', away);
     window.addEventListener('resize', away);
     return () => { document.removeEventListener('pointerdown', down, true); window.removeEventListener('blur', away); window.removeEventListener('resize', away); };
-  }, [onClose]);
+  }, [onClose, opener]);
 
   const pick = (m: MenuItem) => {
     if (m.disabled) return;
     if (m.items) { open(m.id); return; }
-    onClose(true);
+    leave();
     m.run?.();
   };
 
@@ -80,7 +85,7 @@ export function MenuPopup({ items, anchor, label, onClose, onSide, start = 'firs
     else if (e.key === 'ArrowUp') go(i < 0 ? -1 : i - 1);
     else if (e.key === 'Home') go(0);
     else if (e.key === 'End') go(buttons.length - 1);
-    else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); if (e.key === 'Escape' && depth) back(); else onClose(true); }
+    else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); if (e.key === 'Escape' && depth) back(); else leave(); }
     else if (e.key === 'ArrowRight' && here?.items) { e.preventDefault(); open(here.id); }
     else if (e.key === 'ArrowLeft' && depth) { e.preventDefault(); back(); }
     else if (e.key === 'ArrowRight' && onSide) onSide(1);
@@ -126,7 +131,7 @@ export function MenuButton({ items, label, children, className = 'icon-btn', tit
       <button ref={btn} type="button" className={className} aria-label={label} title={title ?? label} aria-haspopup="menu" aria-expanded={!!open}
         onClick={(e) => setOpen(open ? null : { anchor: btn.current!.getBoundingClientRect(), byKey: e.detail === 0 })}
         onKeyDown={(e) => { if (e.key === 'ArrowDown' && !open) { e.preventDefault(); e.stopPropagation(); setOpen({ anchor: btn.current!.getBoundingClientRect(), byKey: true }); } }}>{children}</button>
-      {open && <MenuPopup items={items} anchor={open.anchor} label={label} start={open.byKey ? 'first' : 'menu'} onClose={(refocus) => { setOpen(null); if (refocus) btn.current?.focus(); }} />}
+      {open && <MenuPopup opener={btn} items={items} anchor={open.anchor} label={label} start={open.byKey ? 'first' : 'menu'} onClose={(refocus) => { setOpen(null); if (refocus) btn.current?.focus(); }} />}
     </>
   );
 }

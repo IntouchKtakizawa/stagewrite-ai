@@ -21,6 +21,8 @@ export function NumberField({ value, min, max, step = 1, label, onChange, format
   const [text, setText] = useState<string | null>(null);
   const drag = useRef<{ y: number; from: number; moved: boolean; id: string } | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  /** What the field showed when typing began. The text is rounded, so leaving it alone must not write it back. */
+  const shown = useRef('');
   const clamp = (v: number) => Math.min(max, Math.max(min, Math.round(v / step) * step));
 
   const down = (e: PointerEvent<HTMLInputElement>) => {
@@ -43,12 +45,12 @@ export function NumberField({ value, min, max, step = 1, label, onChange, format
   };
   const key = (e: KeyboardEvent<HTMLInputElement>) => {
     const dir = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0;
-    if (dir) { e.preventDefault(); setText(null); onChange(clamp(value + dir * coarse * (e.shiftKey ? 10 : 1)), label); }
+    if (dir) { e.preventDefault(); setText(null); const v = clamp(value + dir * coarse * (e.shiftKey ? 10 : 1)); if (v !== value) onChange(v, label); }
     else if (e.key === 'Enter') e.currentTarget.blur();
     else if (e.key === 'Escape') { setText(null); requestAnimationFrame(() => input.current?.blur()); }
   };
   const commit = () => {
-    if (text !== null) { const n = parse ? parse(text) : parseFloat(text.replace(',', '.')); if (n !== null && Number.isFinite(n) && clamp(n) !== value) onChange(clamp(n), `${label}-${Date.now()}`); }
+    if (text !== null && text !== shown.current) { const n = parse ? parse(text) : parseFloat(text.replace(',', '.')); if (n !== null && Number.isFinite(n) && clamp(n) !== value) onChange(clamp(n), `${label}-${Date.now()}`); }
     setText(null);
   };
 
@@ -57,6 +59,6 @@ export function NumberField({ value, min, max, step = 1, label, onChange, format
       aria-valuenow={value} aria-valuemin={min} aria-valuemax={max} aria-valuetext={format(value)} value={text ?? format(value)} autoComplete="off"
       onMouseDown={(e) => { if (document.activeElement !== e.currentTarget) e.preventDefault(); }}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; }}
-      onFocus={() => setText(parse ? format(value) : String(value))} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={key} />
+      onFocus={() => { shown.current = parse ? format(value) : String(value); setText(shown.current); }} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={key} />
   );
 }

@@ -167,3 +167,24 @@ describe('import', () => {
     expect(() => importMusicXml(' '.repeat(24_000_001))).toThrow(/too large/);
   });
 });
+
+describe('faults found in review', () => {
+  it('keeps a tie whole when another voice plays the same pitch', () => {
+    const p = song();
+    const id = p.tracks[0].id;
+    const notes = [note(60, 960, 2880), note(60, 0, 480), note(64, 0, 480)];
+    const one: Project = { ...p, tracks: [p.tracks[0]], sections: [{ ...p.sections[0], chords: [], bars: 2, repeat: 1, notes: { [id]: notes } }], timeSig: { num: 4, den: 4 } };
+    expect(notesOf(importMusicXml(exportMusicXml(one))).sort((a, b) => a[1] - b[1] || a[0] - b[0])).toEqual([[60, 0, 480], [64, 0, 480], [60, 960, 2880]]);
+    const tie = (type: string) => `<tie type="${type}"/>`;
+    const V = (step: string, dur: number, voice: number, extra = '') => `<note><pitch><step>${step}</step><octave>4</octave></pitch><duration>${dur}</duration>${extra}<voice>${voice}</voice></note>`;
+    const back = '<backup><duration>8</duration></backup>';
+    const xml = score(`<measure number="1">${ATT}<note><rest/><duration>4</duration><voice>1</voice></note>${V('C', 4, 1, tie('start'))}${back}${V('C', 2, 2)}</measure><measure number="2">${V('C', 8, 1, tie('stop'))}</measure>`);
+    expect(notesOf(importMusicXml(xml)).sort((a, b) => a[1] - b[1])).toEqual([[60, 0, 480], [60, 960, 2880]]);
+  });
+  it('does not fill the memory for a chord of absurd length', () => {
+    const xml = score(`<measure number="1">${ATT}<harmony><root><root-step>C</root-step></root><kind>major</kind></harmony>${N('C', 4, 10_000_000_000)}</measure>`);
+    const t = performance.now();
+    try { importMusicXml(xml); } catch { /* refusing it is fine */ }
+    expect(performance.now() - t).toBeLessThan(2000);
+  });
+});

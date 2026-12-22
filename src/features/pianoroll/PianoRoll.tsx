@@ -126,7 +126,7 @@ function Editor({ arrangement, track }: { arrangement: Arrangement; track: Track
   // ---------- recording ----------
   useEffect(() => { endTake(); }, [playing, armed, endTake]);
   useLiveInput({
-    on: midi.status === 'on', armed, instrument: track.instrument, bpm: p.bpm, swing: p.playback.swing, segments, sectionIndex, target: `${p.id}/${section.id}/${track.id}`,
+    on: midi.status === 'on', armed, instrument: track.instrument, bpm: p.bpm, swing: p.playback.swing, bar: barTicks(p.timeSig), segments, sectionIndex, target: `${p.id}/${section.id}/${track.id}`,
     repeats: section.repeat > 1 || (p.playback.loop && (scope === 'section' || p.sections.length === 1 || (!!loop && loop.end >= length))),
     write: record, light: (pitch, on) => roll.current?.setLit(pitch, on),
   });

@@ -115,8 +115,10 @@ const NO_NOTES: NoteEvent[] = [];
 export const setPart = (p: Project, sectionIndex: number, trackId: string, notes: NoteEvent[]): Project =>
   updateSection(p, sectionIndex, (s) => ({ ...s, notes: { ...s.notes, [trackId]: notes } }));
 
-export const editPart = (p: Project, sectionIndex: number, trackId: string, fn: (n: NoteEvent[]) => NoteEvent[]): Project =>
-  setPart(p, sectionIndex, trackId, fn(p.sections[sectionIndex]?.notes[trackId] ?? []));
+export const editPart = (p: Project, sectionIndex: number, trackId: string, fn: (n: NoteEvent[]) => NoteEvent[]): Project => {
+  const notes = p.sections[sectionIndex]?.notes[trackId] ?? [], next = fn(notes);
+  return next === notes ? p : setPart(p, sectionIndex, trackId, next);
+};
 
 /** Copy a section with fresh ids, right after the original. */
 export function duplicateSection(p: Project, index: number): Project {

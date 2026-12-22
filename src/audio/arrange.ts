@@ -1,7 +1,7 @@
 // Turns a song into the exact list of notes that is heard. Playback, MIDI export and audio
 // export all read this list, so what is exported is what was playing.
 import { bassNote, findShapes, pianoVoicing, shapeNotes } from '../music/voicings';
-import type { Chord } from '../music/theory';
+import { QUALITIES, type Chord } from '../music/theory';
 import { barTicks, isCompound, PPQ, STEP_TICKS, stepsPerBar, type TimeSignature } from '../music/timing';
 import { sectionTicks, type Project, type Section } from '../state/schema';
 import { DRUM_VOICES, INSTRUMENTS, type ChordInstrument, type DrumPattern, type DrumVoice, type InstrumentId } from './presets';
@@ -112,7 +112,9 @@ function renderPass(p: Band, s: Section, seg: Segment, nextChord: Chord | undefi
   const warp = (t: number) => {
     if (!late) return t;
     const cell = STEP_TICKS * 2;
-    const x = t % cell;
+    // Counted from the bar, because a bar of 7/16 is not a whole number of eighths. The odd sixteenth at its end stays straight.
+    const inBar = (t - seg.start) % bar, x = inBar % cell;
+    if (inBar - x + cell > bar) return t;
     return Math.round(t - x + (x <= STEP_TICKS ? (x * (STEP_TICKS + late)) / STEP_TICKS : STEP_TICKS + late + ((x - STEP_TICKS) * (STEP_TICKS - late)) / STEP_TICKS));
   };
   const push = (n: RenderedNote) => { n.tick = warp(n.tick); notes.push(n); };
@@ -169,8 +171,9 @@ function renderPass(p: Band, s: Section, seg: Segment, nextChord: Chord | undefi
         break;
       case 'walk': {
         const target = bassNote(s.chords[i + 1] ?? nextChord ?? chord);
-        const third = chord.quality.startsWith('m') && !chord.quality.startsWith('maj') ? 3 : 4;
-        const line = [root, root + third, root + 7, root + 12];
+        const tones = QUALITIES[chord.quality].intervals;
+        const third = tones.find((n) => n === 3 || n === 4) ?? 4, fifth = tones.find((n) => n >= 6 && n <= 8) ?? 7;
+        const line = [root, root + third, root + fifth, root + 12];
         for (let st = 0, q = 0; st < chordSteps; st += 4, q++) bass(st, 3.6, 0.75, st + 4 >= chordSteps ? target + (target > root ? -1 : 1) : line[q % 4]);
         break;
       }

@@ -2,7 +2,10 @@
 
 const HEADING = /^\s*\[([^\]]+)\]\s*$/;
 export const headingOf = (line: string): string | null => HEADING.exec(line)?.[1].trim() ?? null;
-export const heading = (name: string) => `[${name.replace(/[[\]]/g, '')}]`;
+const bare = (name: string) => name.replace(/[[\]]/g, '');
+export const heading = (name: string) => `[${bare(name)}]`;
+/** For comparing the name of a section with a heading, which cannot hold brackets. */
+export const plain = (s: string) => bare(s).trim().toLowerCase().replace(/\s+/g, ' ');
 
 // Words the spelling rules get wrong and that songs use a lot.
 const KNOWN: Record<string, number> = {
@@ -42,7 +45,6 @@ export function blocks(text: string): Block[] {
   return out.map((b) => ({ ...b, lines: b.lines.slice(0, b.lines.findLastIndex((l) => l.trim()) + 1) })).filter((b) => b.heading !== null || b.lines.length);
 }
 
-const plain = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
 /** The section a heading names. Two sections may share a name, so the nth heading of a name takes the nth section, and the last one after that. */
 export function matchSections<T extends { name: string }>(list: readonly Block[], sections: readonly T[]): (T | null)[] {
   const used = new Map<string, number>();

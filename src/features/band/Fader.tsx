@@ -26,6 +26,8 @@ export function Fader({ value, reset, label, vertical, onPreview, onCommit, onSh
   const shown = draft ?? value;
   const show = (v: number | null) => { setDraft(v); onShow?.(v); };
 
+  /** The two clicks of a double-click are one undo step. */
+  const gesture = useRef({ at: 0, id: '' });
   const down = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button) return;
     const cap = (e.target as Element).closest('.fader-cap');
@@ -34,6 +36,8 @@ export function Fader({ value, reset, label, vertical, onPreview, onCommit, onSh
     e.preventDefault();
     const box = el.current!;
     box.focus({ preventScroll: true });
+    if (e.timeStamp - gesture.current.at > 500) gesture.current.id = `level-${label}-${e.timeStamp}`;
+    gesture.current.at = e.timeStamp;
     box.setPointerCapture(e.pointerId);
     const r = box.getBoundingClientRect();
     let from = gainToPos(value);
@@ -57,7 +61,7 @@ export function Fader({ value, reset, label, vertical, onPreview, onCommit, onSh
   const up = () => {
     const d = drag.current;
     drag.current = null;
-    if (d?.moved && draft !== null && draft !== value) onCommit(draft);
+    if (d?.moved && draft !== null && draft !== value) onCommit(draft, gesture.current.id);
     show(null);
   };
   const cancel = () => { if (drag.current) { drag.current = null; onPreview(value); show(null); } };
@@ -73,7 +77,7 @@ export function Fader({ value, reset, label, vertical, onPreview, onCommit, onSh
     <div ref={el} className={`fader ${vertical ? 'vertical' : ''}`} role="slider" tabIndex={0} aria-label={label} aria-orientation={vertical ? 'vertical' : 'horizontal'}
       aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(gainToPos(shown) * 100)} aria-valuetext={dbText(shown)} title={`${label}: ${dbText(shown)}. Double-click to reset`}
       style={{ '--pos': gainToPos(shown) } as CSSProperties} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}
-      onDoubleClick={() => { drag.current = null; show(null); if (value !== reset) onCommit(reset); }} onKeyDown={key}>
+      onDoubleClick={() => { drag.current = null; show(null); if (value !== reset) onCommit(reset, gesture.current.id); }} onKeyDown={key}>
       <i className="fader-track" /><i className="fader-cap" />
     </div>
   );

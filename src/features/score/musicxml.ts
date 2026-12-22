@@ -281,6 +281,7 @@ export function importMusicXmlDetailed(xml: string): ImportResult {
 
     const notes: Record<string, NoteEvent[]> = {};
     for (const src of kept) {
+      // Notes waiting for the other end of their tie. A note without one must not touch it: another voice may hold the same pitch.
       const open = new Map<number, NoteEvent>();
       const list: NoteEvent[] = [];
       for (let i = run.from; i < run.to; i++) {
@@ -290,9 +291,8 @@ export function importMusicXmlDetailed(xml: string): ImportResult {
           const start = at + n.start, end = at + n.end;
           const held = n.tieIn ? open.get(n.pitch) : undefined;
           if (n.tieIn && !held && n.start === 0 && i === run.from && r > 0) split = true;
-          if (held && Math.abs(held.start + held.dur - start) < 2) held.dur = end - held.start;
-          else { const note = { id: uid(), pitch: n.pitch, start, dur: Math.max(1, end - start), vel: n.vel }; list.push(note); open.set(n.pitch, note); }
-          if (!n.tieOut) open.delete(n.pitch);
+          if (held && Math.abs(held.start + held.dur - start) < 2) { held.dur = end - held.start; if (!n.tieOut) open.delete(n.pitch); }
+          else { const note = { id: uid(), pitch: n.pitch, start, dur: Math.max(1, end - start), vel: n.vel }; list.push(note); if (n.tieOut) open.set(n.pitch, note); }
         }
       }
       if (list.length > LIMITS.notesPerPart) warn(`"${src.track.name}" has too many notes in one section. Some were left out.`);
@@ -315,7 +315,7 @@ export function importMusicXmlDetailed(xml: string): ImportResult {
       if (events.slice(0, -1).some((e) => !e.chord)) holes = true;
       real.forEach((e, k) => {
         let beats = Math.round(((real[k + 1]?.at ?? stop) - e.at) / (PPQ / 2)) / 2;
-        for (; beats > 0; beats -= MAX_CHORD_BEATS) {
+        for (; beats > 0 && chords.length <= LIMITS.chordsPerSection; beats -= MAX_CHORD_BEATS) {
           const c: Chord = { id: uid(), root: e.chord!.root, quality: e.chord!.quality, beats: Math.min(MAX_CHORD_BEATS, beats) };
           if (e.chord!.bass !== undefined && e.chord!.bass !== c.root) c.bass = e.chord!.bass;
           chords.push(c);

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { setUi, useStudio } from '../../app/studio';
 import { useAudition } from '../../app/audition';
 import { useTransport } from '../../app/transport';
@@ -41,6 +41,8 @@ export function ChordLane({ selected, onEdit, onRemove }: { selected: string | n
   const starts: number[] = [];
   chords.reduce((at, c) => { starts.push(at); return at + c.beats * PPQ; }, 0);
   const at = chords.findIndex((c) => c.id === selected);
+  // An undo or a delete during a drag changes what is being dragged, so the drag ends there.
+  useEffect(() => { setG(null); }, [section.chords]);
 
   // Keep the chosen chord in view when it was chosen from somewhere else.
   const left = at < 0 ? 0 : starts[at] * ppt, right = at < 0 ? 0 : left + chords[at].beats * PPQ * ppt;
@@ -103,7 +105,7 @@ export function ChordLane({ selected, onEdit, onRemove }: { selected: string | n
 
   const names = chords.map((c) => chordSymbol(c, flats, spell));
   const small = chords.some((c, i) => fitChordName(names[i], c.beats * PPQ * ppt)?.small);
-  const marker = g?.kind === 'move' && g.live && g.to !== g.from ? (g.to > g.from ? starts[g.to] + chords[g.to].beats * PPQ : starts[g.to]) * ppt : null;
+  const marker = g?.kind === 'move' && g.live && g.to !== g.from && chords[g.to] ? (g.to > g.from ? starts[g.to] + chords[g.to].beats * PPQ : starts[g.to]) * ppt : null;
   return (
     <div ref={box} className="chl" data-gesture={g?.live ? g.kind : undefined}>
       <div className="chl-inner" style={{ width: inner }}>
