@@ -1,0 +1,17 @@
+html[data-motion='reduced'] *, html[data-motion='reduced'] *::before, html[data-motion='reduced'] *::after { animation-duration: 0.001ms !important; animation-delay: 0s !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
+
+.sheet .set-group { margin: 0; padding: 14px 0; border-bottom: 1px solid var(--line); display: grid; gap: 8px; }
+.sheet .set-group:last-child { border-bottom: 0; }
+.sheet .set-group h3 { margin: 0 0 2px; font: 600 var(--t-lg) var(--font-ui); letter-spacing: 0; text-transform: none; color: var(--text); }
+.set-row { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; gap: 12px; min-height: var(--ctl); }
+.set-row > output { font-size: var(--t-sm); }
+.set-volume { display: flex; align-items: center; gap: 10px; }
+.set-volume .mono { width: 4ch; text-align: right; font-size: var(--t-sm); }
+.set-note { font-size: var(--t-sm); color: var(--muted); }
+.set-note.bad { color: var(--bad); }
+.set-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.set-plan { display: grid; gap: 8px; padding: 10px 0 2px; border-top: 1px solid var(--line); }
+.set-plan ul, .set-licences ul { margin: 0; padding-left: 18px; font-size: var(--t-sm); }
+.set-licences summary { cursor: pointer; min-height: var(--ctl); display: flex; align-items: center; color: var(--accent-text); font-weight: 550; }
+.set-licences li { margin-bottom: 4px; }
+.set-licences a { color: var(--accent-text); }

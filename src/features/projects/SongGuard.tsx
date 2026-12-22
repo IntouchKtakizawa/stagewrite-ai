@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { setUi, useStudio } from '../../app/studio';
+import { getUi, setUi, useStudio } from '../../app/studio';
 import { Dialog } from '../../components/ui';
 import { onNotice, storageProblem, subscribeLibrary, type Recovered, type StartReport, type StorageProblem } from '../../state/library';
 import type { ConflictChoice, Project } from '../../state/project';
@@ -40,7 +40,7 @@ export function SongGuard({ report }: { report: StartReport }) {
   useEffect(() => {
     if (greeted.current) return;
     greeted.current = true;
-    if (report.importedV2) toast(`${report.importedV2 === 1 ? 'Your song' : `Your ${report.importedV2} songs`} from the previous version ${report.importedV2 === 1 ? 'is' : 'are'} here.`, { label: 'Show', run: () => setUi({ mode: 'projects' }) });
+    if (report.importedV2) toast(`${report.importedV2 === 1 ? 'Your song' : `Your ${report.importedV2} songs`} from the previous version ${report.importedV2 === 1 ? 'is' : 'are'} here.`, getUi().mode === 'projects' ? undefined : { label: 'Show', run: () => setUi({ mode: 'projects' }) });
   }, [report, toast]);
 
   const [putOff, setPutOff] = useState<object | null>(null);
