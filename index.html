@@ -1,12 +1,14 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <script src="./redirect.js"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>StageWrite — chord progressions & songwriting studio</title>
-    <meta name="description" content="Generate, edit and hear chord progressions with real sampled instruments. A free songwriting studio that works offline on your phone." />
-    <meta name="theme-color" content="#ece4d3" />
+    <title>StageWrite: songwriting and arranging studio</title>
+    <meta name="description" content="Write chords, melodies, drums and lyrics, arrange them into a song, and export MIDI, audio or a score. Works offline, and songs stay on your device." />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#efebe2" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#201d1a" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -14,11 +16,11 @@
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="apple-touch-icon" href="./icon-180.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
-
     <script src="./theme-init.js"></script>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>StageWrite needs JavaScript to run.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
