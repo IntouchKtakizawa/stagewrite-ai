@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { axe, openStudio, overflow } from './studio';
+import { axe, openStudio, overflow, weakControls } from './studio';
 
 const OLD = ['.pane-editor .view', '.project-list'];
 
@@ -65,6 +65,17 @@ test('playback options have a place on the phone', async ({ page }) => {
   await expect(sheet.getByRole('combobox', { name: 'Time' })).toHaveValue('3/4');
 });
 
+for (const theme of ['light', 'dark'] as const) test(`the playback sheet is legible in the ${theme} theme`, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openStudio(page, { mode: 'studio', pane: 'arrange' }, theme);
+  await page.getByRole('button', { name: 'Playback options' }).click();
+  await expect(page.getByRole('dialog', { name: 'Playback' })).toBeVisible();
+  // Shows focus as a keyboard would, so that the rings are measured too.
+  await page.keyboard.press('Tab');
+  expect(await weakControls(page, '.topbar, .transport > :not(.transport-end), .tabbar, main')).toEqual([]);
+  expect(await axe(page, OLD)).toEqual([]);
+});
+
 test('menus on a phone open one inside the other', async ({ page }) => {
   await openStudio(page, { mode: 'studio', pane: 'arrange' });
   const button = page.getByRole('button', { name: 'Menu', exact: true });
@@ -100,6 +111,7 @@ test.describe('on its side', () => {
     await expect(page.locator('.pane-arrange')).toHaveCount(0);
     for (const tab of ['Mixer', 'Drums', 'Piano roll']) {
       await page.getByRole('tab', { name: tab }).click();
+      expect((await page.getByRole('tab', { name: tab }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
       const body = page.locator('.editor-body');
       await expect(page.locator('.pane-loading')).toHaveCount(0);
       expect((await body.boundingBox())!.height, tab).toBeGreaterThan(270);

@@ -34,6 +34,11 @@ export function TuneView({ flats }: { flats: boolean }) {
   const [announce, setAnnounce] = useState('');
   const held = useRef<{ midi: number; since: number } | null>(null);
   const heardAt = useRef(0);
+  /** For the listener, which outlives a change of tuning. */
+  const strings = useRef(TUNING_PRESETS[preset].notes);
+  useEffect(() => { strings.current = TUNING_PRESETS[preset].notes; }, [preset]);
+  /** Until then the microphone may be hearing our own reference sound, which proves nothing about the string. */
+  const soundingUntil = useRef(0);
 
   const stop = useCallback(() => { tuner.current?.stop(); tuner.current = null; setStatus('off'); setReading(null); setLevel(0); }, []);
 
@@ -51,7 +56,9 @@ export function TuneView({ flats }: { flats: boolean }) {
     heardAt.current = now;
     setQuiet(false);
     setReading(r);
-    if (Math.abs(r.cents) >= CLOSE) held.current = null;
+    // A string a whole semitone out is close to a note, but not to its own.
+    const wanted = !strings.current.length || strings.current.includes(r.midi);
+    if (!wanted || Math.abs(r.cents) >= CLOSE || now < soundingUntil.current) held.current = null;
     else if (held.current?.midi !== r.midi) held.current = { midi: r.midi, since: now };
     else if (now - held.current.since > HOLD_MS) {
       setDone((d) => (d.has(r.midi) ? d : new Set(d).add(r.midi)));
@@ -80,6 +87,7 @@ export function TuneView({ flats }: { flats: boolean }) {
     const inst = preset === 'bass' ? 'bass' : preset === 'ukulele' ? 'ukulele' : 'guitar-clean';
     const ctx = engine.ensure();
     void engine.preload(inst).then(({ failed }) => {
+      soundingUntil.current = performance.now() + 2600;
       engine.playNote(inst, n, ctx.currentTime + 0.02, 2.2, 0.8, 'preview');
       if (failed) setError('The reference sound could not be downloaded. Check your connection.');
     });

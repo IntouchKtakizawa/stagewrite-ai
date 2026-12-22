@@ -30,6 +30,8 @@
 /* Transport: always on stage */
 .transport { display: flex; align-items: center; justify-content: center; gap: 14px; min-height: var(--transport-h); padding: 6px max(12px, var(--safe-r)) 6px max(12px, var(--safe-l)); background: var(--stage); color: var(--stage-text); border-bottom: 1px solid var(--ink); }
 .transport :focus-visible { outline-color: var(--stage-accent); }
+/* The playback sheet opens from here but lies on an ordinary surface. */
+.transport :is(.sheet, .dialog) :focus-visible { outline-color: var(--accent); }
 .transport-buttons { display: flex; gap: 3px; flex: 1; justify-content: flex-end; }
 .t-btn { width: 36px; height: 34px; flex: none; display: grid; place-items: center; border-radius: var(--r-2); background: var(--stage-2); color: var(--stage-muted); transition: background var(--fast), color var(--fast); }
 .t-btn:hover { background: var(--stage-3); color: var(--stage-text); }
@@ -170,5 +172,4 @@
   .stage { grid-area: stage; }
   .tabbar { grid-area: nav; grid-template: repeat(5, 1fr) / 1fr; width: calc(58px + var(--safe-l)); height: auto; padding: var(--safe-t) 0 var(--safe-b) var(--safe-l); border-top: 0; border-right: 1px solid var(--line); }
   .keyboard-open .app { grid-template-columns: 0 minmax(0, 1fr) minmax(0, 1.5fr); }
-  .editor-tabs button { height: 40px; }
 }

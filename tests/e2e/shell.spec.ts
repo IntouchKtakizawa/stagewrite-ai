@@ -257,6 +257,20 @@ test.describe('tuner', () => {
   });
 });
 
+test('the tuner does not call a string in tune on the wrong note', async ({ page }) => {
+  // G sharp, exactly: an A string a semitone flat.
+  await microphone(page, 440 * 2 ** ((44 - 69) / 12));
+  await openStudio(page, { mode: 'tune' });
+  await page.getByRole('button', { name: 'Start tuner' }).click();
+  await expect(page.locator('.tune-read')).toContainText('Flat: tune up', { timeout: 15_000 });
+  await page.waitForTimeout(1500);
+  await expect(page.locator('.tune > [role=status]')).toHaveText('');
+  // The same note is right for a guitar tuned a semitone down, chosen while listening.
+  await page.getByRole('combobox', { name: 'Tuning' }).selectOption('halfdown');
+  await expect(page.locator('.tune > [role=status]')).toHaveText(/ is in tune$/);
+  await expect(page.locator('.tune-string', { hasText: '✓' })).toHaveCount(1);
+});
+
 test('Learn follows the song and its changes can be undone', async ({ page }) => {
   await openStudio(page, { mode: 'learn' });
   const names = () => page.locator('.learn-chords button').allTextContents();
