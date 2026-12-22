@@ -27,7 +27,7 @@ button.strip-sound:hover, .strip-sound[aria-expanded='true'] { background: var(-
 .knob .value { fill: none; stroke: var(--text); stroke-width: 3; }
 .knob .hand { stroke: var(--text); stroke-width: 2; stroke-linecap: round; }
 .strip-level { display: grid; grid-template-columns: 1fr 26px auto 1fr; gap: 3px; min-height: 0; padding: 9px 0; }
-.strip-scale { position: relative; font: 400 10px/10px var(--font-mono); color: var(--faint); }
+.strip-scale { position: relative; font: 400 10px/10px var(--font-mono); color: var(--muted); }
 .strip-scale span { position: absolute; right: 2px; transform: translateY(50%); }
 .fader.vertical { grid-column: 2; height: auto; touch-action: pan-x pan-y; }
 .fader.vertical .fader-track { left: 50%; right: auto; top: -9px; bottom: -9px; width: 4px; height: auto; margin: 0 0 0 -2px; border-radius: 2px; }

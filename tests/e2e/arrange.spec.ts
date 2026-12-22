@@ -59,6 +59,24 @@ test.describe('arrangement', () => {
     expect(await sectionNames(page)).toEqual(['Second verse', 'Intro', 'Chorus']);
   });
 
+  test('leaves word editing keys alone while a name is being typed', async ({ page }) => {
+    await open(page);
+    await page.locator('[data-section="1"] .arr-section-name').dblclick();
+    const field = page.getByLabel('Section name').last();
+    await field.press('Alt+Backspace');
+    await field.press('Alt+ArrowLeft');
+    await page.keyboard.press('Escape');
+    expect(await sectionNames(page)).toEqual(['Intro', 'Verse', 'Chorus']);
+    await page.getByLabel('Song name').press('Alt+Backspace');
+    await expect(page.locator('.arr-section')).toHaveCount(3);
+  });
+
+  test('takes Option shortcuts as a Mac sends them', async ({ page }) => {
+    await open(page);
+    await page.evaluate(() => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '\u00ae', code: 'KeyR', altKey: true, bubbles: true })));
+    await expect(page.getByRole('button', { name: 'Intro, plays 2 times' })).toBeVisible();
+  });
+
   test('reorders sections by dragging, as one undo step', async ({ page }) => {
     await open(page);
     const from = (await page.locator('[data-section="0"] .arr-section-name').boundingBox())!;
@@ -319,5 +337,19 @@ test.describe('on a phone', () => {
     await step.tap();
     await expect(step).toHaveAttribute('aria-pressed', before === 'true' ? 'false' : 'true');
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  });
+
+  test('zooms with two fingers', async ({ page }) => {
+    await open(page, {}, { pane: 'arrange' });
+    const scroll = page.getByTestId('arrange-scroll');
+    const width = () => scroll.evaluate((el) => el.scrollWidth);
+    const before = await width();
+    const box = (await scroll.boundingBox())!;
+    const cdp = await page.context().newCDPSession(page);
+    const fingers = (gap: number) => [-gap, gap].map((d) => ({ x: box.x + 230 + d, y: box.y + 250 }));
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers(30) });
+    for (const gap of [45, 60, 80]) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: fingers(gap) });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect.poll(width).toBeGreaterThan(before * 1.5);
   });
 });
