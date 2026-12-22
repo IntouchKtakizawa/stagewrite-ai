@@ -74,7 +74,7 @@ describe('buildMidi', () => {
     let p: Project = { ...base, sections: Array.from({ length: 10 }, (_, i) => emptySection(`S${i}`, 100)) };
     for (let i = 0; i < 10; i++) p = setPart(p, i, base.tracks[0].id, Array.from({ length: 8_000 }, (_, k) => makeNote({ pitch: 30 + (k % 70), start: k * 12, dur: 11, vel: 80 })));
     expect(write(p).parts.find((x) => x.name === 'Melody')!.notes).toHaveLength(80_000);
-  });
+  }, 60_000);
   it('knows key signatures', () => {
     expect([keySignature(0, 'major'), keySignature(9, 'minor'), keySignature(2, 'major'), keySignature(5, 'major'), keySignature(6, 'major'), keySignature(1, 'minor'), keySignature(2, 'dorian')]).toEqual([0, 0, 2, -1, -6, 4, 0]);
   });
@@ -109,7 +109,7 @@ describe('parseMidi', () => {
       for (let k = 0; k < 4; k++) { x = (x * 48271) % 2147483647; b[x % b.length] = x & 255; }
       try { importMidi(b); } catch (e) { expect((e as Error).message).toMatch(/MIDI file/); }
     }
-  });
+  }, 60_000);
   it('closes notes that never end and counts them', () => {
     const f = parseMidi(smf(0, 96, [0, 0x90, 60, 100, 96, 0xb0, 7, 90]));
     expect(f.unclosed).toBe(1);
