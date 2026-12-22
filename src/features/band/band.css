@@ -53,6 +53,19 @@ button.strip-sound:hover, .strip-sound[aria-expanded='true'] { background: var(-
   .fader.vertical .fader-track { top: -20px; bottom: -20px; }
 }
 
+/* A phone on its side has the width but not the height: the fader stands beside the other controls. */
+@media (min-width: 560px) and (max-width: 1023px) and (max-height: 499px) {
+  .strip, .strip.master { width: 152px; min-height: 0; grid-template: 'name name' 28px 'sound level' 32px 'pan level' 62px 'ms level' 44px 'db level' 1fr / minmax(0, 1fr) 66px; height: 100%; gap: 6px; }
+  .strip-note { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .strip-name { grid-area: name; height: 28px; line-height: 28px; }
+  .strip-sound { grid-area: sound; }
+  .strip-pan { grid-area: pan; }
+  .strip-ms { grid-area: ms; }
+  .strip-db { grid-area: db; align-self: end; }
+  .strip-level { grid-area: level; height: 100%; grid-template-columns: 18px 36px auto; justify-content: end; }
+  .fader.vertical .fader-cap { height: 32px; bottom: calc(var(--pos) * 100% - 16px); }
+}
+
 /* Drums and band settings */
 .band { min-height: 100%; display: flex; flex-direction: column; background: var(--paper); }
 .band-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 7px 12px; background: var(--surface); border-bottom: 1px solid var(--line); }

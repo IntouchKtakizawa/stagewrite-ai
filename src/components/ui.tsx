@@ -55,11 +55,15 @@ export function Sheet({ open, onClose, children, label, className = 'sheet' }: {
       if (el && el.isConnected && typeof el.focus === 'function') el.focus();
     };
     // Clicks on the backdrop land on the dialog element itself.
-    const onClick = (e: MouseEvent) => { if (e.target === d) closeRef.current(); };
+    // Both ends of the click must: selecting text in a field can end outside the dialog.
+    let pressed: EventTarget | null = null;
+    const onDown = (e: PointerEvent) => { pressed = e.target; };
+    const onClick = (e: MouseEvent) => { if (e.target === d && pressed === d) closeRef.current(); };
+    d.addEventListener('pointerdown', onDown);
     d.addEventListener('cancel', onCancel);
     d.addEventListener('close', onClosed);
     d.addEventListener('click', onClick);
-    return () => { d.removeEventListener('cancel', onCancel); d.removeEventListener('close', onClosed); d.removeEventListener('click', onClick); };
+    return () => { d.removeEventListener('pointerdown', onDown); d.removeEventListener('cancel', onCancel); d.removeEventListener('close', onClosed); d.removeEventListener('click', onClick); };
   }, []);
 
   return (
@@ -82,24 +86,7 @@ export function Dialog({ open, onClose, title, children, size = '', bare }: { op
   );
 }
 
-/** Render "Cmaj7" as C + superscript quality for nicer typography. */
-export function ChordName({ symbol }: { symbol: string }) {
-  // Only a note name after the slash is a bass note; "C6/9" keeps "6/9" as its quality.
-  const m = /^([A-G][#b]?)(.*?)(\/[A-G][#b]?)?$/.exec(symbol);
-  if (!m) return <>{symbol}</>;
-  const [, root, q, slash] = m;
-  const prettyRoot = root.replace('#', '♯').replace('b', '♭');
-  const minor = q.startsWith('m') && !q.startsWith('maj');
-  const rest = (minor ? q.slice(1) : q).replace(/b(5|9|13)/g, '♭$1').replace(/#(5|9|11)/g, '♯$1');
-  return (
-    <>
-      {prettyRoot}
-      {minor && <span>m</span>}
-      {rest && <sup>{rest}</sup>}
-      {slash && <span className="slash-bass">{slash.replace('#', '♯').replace(/([A-G])b/, '$1♭')}</span>}
-    </>
-  );
-}
+export { Sym as ChordName } from './Sym';
 
 export const prettySymbol = (s: string) => s.replace(/([A-G])#/g, '$1♯').replace(/([A-G])b/g, '$1♭');
 

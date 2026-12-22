@@ -15,6 +15,8 @@ export interface Command {
   keys?: string[];
   run: () => void;
   enabled?: boolean;
+  /** Why it cannot be used now. Shown where a disabled command is shown. */
+  why?: string;
   /** Shown with a tick when true. */
   checked?: boolean;
   /** Keep out of the menu bar (still in the palette and shortcut list). */
@@ -23,13 +25,14 @@ export interface Command {
   repeat?: boolean;
 }
 
-const groups = new Map<symbol, Command[]>();
+const groups = new Map<symbol, { commands: Command[]; base: boolean }>();
 let all: Command[] = [];
 const listeners = new Set<() => void>();
 const rebuild = () => {
-  // Later registrations (the focused editor) win over earlier ones with the same id.
+  // The open editor wins over the commands of the app itself, in whichever order they were registered:
+  // an editor that is ready before the first picture registers first. After that, later wins.
   const byId = new Map<string, Command>();
-  for (const g of groups.values()) for (const c of g) byId.set(c.id, c);
+  for (const base of [true, false]) for (const g of groups.values()) if (g.base === base) for (const c of g.commands) { byId.delete(c.id); byId.set(c.id, c); }
   all = [...byId.values()];
   listeners.forEach((l) => l());
 };
@@ -41,21 +44,26 @@ export function useAllCommands(): Command[] {
   return useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, getCommands);
 }
 
+export const useCommand = (id: string): Command | undefined => useAllCommands().find((c) => c.id === id);
+/** Tooltip for a button that runs a command: its name and shortcut, or why it is off. */
+export const tipOf = (c: Command | undefined, name = c?.label ?? ''): string =>
+  (c?.enabled === false && c.why ? `${name}: ${c.why}` : c?.keys?.[0] ? `${name} (${keyLabel(c.keys[0])})` : name);
+
 /**
  * Register commands while a component is mounted. `run` is always the latest closure; the registry
- * is only rebuilt when something visible (label, state, keys) changes.
+ * is only rebuilt when something visible (label, state, keys) changes. `base` is for the commands of
+ * the app itself, which give way to an open editor that uses the same keys.
  */
-export function useCommands(commands: Command[]) {
+export function useCommands(commands: Command[], base = false) {
   const latest = useRef(commands);
   useEffect(() => { latest.current = commands; });
   const shape = JSON.stringify(commands.map(({ run: _run, ...c }) => c));
   const stable = useMemo(() => (JSON.parse(shape) as Omit<Command, 'run'>[]).map((c) => ({
     ...c, run: () => latest.current.find((x) => x.id === c.id)?.run(),
   })), [shape]);
-  // One key for the life of the component, so an update keeps its place: if the global commands moved
-  // to the end whenever Undo became available, they would start to win over an open editor's keys.
+  // One key for the life of the component, so an update keeps its place among the others.
   const [key] = useState(() => Symbol('commands'));
-  useEffect(() => { groups.set(key, stable); rebuild(); }, [key, stable]);
+  useEffect(() => { groups.set(key, { commands: stable, base }); rebuild(); }, [key, stable, base]);
   useEffect(() => () => { groups.delete(key); rebuild(); }, [key]);
 }
 
@@ -82,9 +90,15 @@ export function comboOf(e: KeyboardEvent): string {
 }
 
 const isTyping = (el: Element | null) => !!el?.closest('input:not([type=range]):not([type=checkbox]):not([type=radio]), textarea, select, [contenteditable="true"]');
+/**
+ * The button that has focus because it was clicked. Space should then start the song, as it does in every
+ * studio, and not press the button again. A button reached with the keyboard keeps Space for itself.
+ */
+let clicked: Element | null = null;
 /** Elements that use these keys themselves. */
 const ownsKey = (el: Element | null, key: string) => {
   if (!el) return false;
+  if (key === 'Space' && el === clicked) return false;
   if (key === 'Space' || key === 'Enter') return !!el.closest('button, a[href], summary, [role="button"], [role="switch"], [role="menuitem"], [role="tab"], [role="option"]');
   if (key.startsWith('Arrow') || key === 'Home' || key === 'End') return !!el.closest('input, [role="slider"], [role="menu"], [role="tablist"], [role="listbox"], [role="spinbutton"], [data-owns-arrows]');
   return false;
@@ -104,6 +118,14 @@ export function installShortcuts(): () => void {
     if (e.repeat && !c.repeat) return;
     c.run();
   };
+  const onPointer = (e: PointerEvent) => { clicked = (e.target as Element).closest('button'); };
+  const onFocus = (e: FocusEvent) => { if (e.target !== clicked) clicked = null; };
   window.addEventListener('keydown', onKey);
-  return () => window.removeEventListener('keydown', onKey);
+  window.addEventListener('pointerdown', onPointer, true);
+  window.addEventListener('focusin', onFocus, true);
+  return () => {
+    window.removeEventListener('keydown', onKey);
+    window.removeEventListener('pointerdown', onPointer, true);
+    window.removeEventListener('focusin', onFocus, true);
+  };
 }

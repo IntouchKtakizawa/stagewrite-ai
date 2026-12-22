@@ -7,7 +7,7 @@ import { chordFunction, chordSymbol, FUNCTION_INFO, romanNumeral, type Chord } f
 import { barTicks, beatTicks, PPQ } from '../../music/timing';
 import { sectionTicks } from '../../state/project';
 import { fitChordName } from '../arrange/layout';
-import { Sym } from './Sym';
+import { Sym } from '../../components/Sym';
 import { beatsLabel, MIN_BEATS, moveRoot, reorder, resize } from './edit';
 
 /** Narrowest a bar may get before the lane scrolls instead. */

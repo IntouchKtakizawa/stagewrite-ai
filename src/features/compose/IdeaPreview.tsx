@@ -1,7 +1,7 @@
 import { chordSpans } from '../../music/compose/scale';
 import { barTicks } from '../../music/timing';
 import { chordFunction, chordSymbol, type ChordFunction } from '../../music/theory';
-import { Sym } from '../chords/Sym';
+import { Sym } from '../../components/Sym';
 import { useStudio } from '../../app/studio';
 import { isChordIdea, place, sectionIndex, type ComposeRequest, type Idea, type Placing } from './ideas';
 

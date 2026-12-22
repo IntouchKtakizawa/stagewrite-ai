@@ -2,7 +2,7 @@ import { memo, useMemo, type CSSProperties, type KeyboardEvent, type MouseEvent 
 import type { Arrangement, ChordSpan } from '../../audio/arrange';
 import { setUi, showEditor, useStudio } from '../../app/studio';
 import { useTransport } from '../../app/transport';
-import { ChordName } from '../../components/ui';
+import { ChordName, useMediaQuery } from '../../components/ui';
 import { chordFunction, chordSymbol } from '../../music/theory';
 import { isBand, updatePlayback } from '../../state/project';
 import type { Channel } from '../band/channels';
@@ -56,6 +56,7 @@ function ChordRow({ arrangement, span, ppt, active, selected }: { arrangement: A
 interface Props { arrangement: Arrangement; channels: Channel[]; rows: readonly number[]; rowH: number; ppt: number; zoom: number; span: Span; width: number; active: number; selectedId: string | null; onSelect: (section: number) => void }
 
 export function Lanes({ arrangement, channels, rows, rowH, ppt, zoom, span, width, active, selectedId, onSelect }: Props) {
+  const finger = useMediaQuery('(pointer: coarse)');
   const { api, project: p } = useStudio();
   const band = useMemo(() => bandNotes(arrangement), [arrangement]);
   const segs = visible(arrangement.segments, span, (s) => s.start + s.length);
@@ -121,7 +122,7 @@ export function Lanes({ arrangement, channels, rows, rowH, ppt, zoom, span, widt
                 const width = s.length * ppt;
                 return (
                   <Region key={`${s.sectionId}/${s.pass}`} id={`arr-${row}-${s.sectionIndex}-${s.pass}`} row={row} seg={s.start} section={s.sectionIndex} left={s.start * ppt} width={width} length={s.length} path={path} ghost={s.pass > 0} selected={selected}
-                    label={`${c.name}, ${section.name}${s.pass ? `, repeat ${s.pass + 1}` : ''}${c.band ? '' : `, ${notes?.length ?? 0} notes`}`} hint={!path && !c.band && selected && width > 190 ? 'Double-click to write notes' : undefined} />
+                    label={`${c.name}, ${section.name}${s.pass ? `, repeat ${s.pass + 1}` : ''}${c.band ? '' : `, ${notes?.length ?? 0} notes`}`} hint={!path && !c.band && selected && width > 190 ? `Double-${finger ? 'tap' : 'click'} to write notes` : undefined} />
                 );
               })}
           </div>

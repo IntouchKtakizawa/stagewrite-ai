@@ -67,6 +67,16 @@ class Engine {
   private mix: Record<string, ChannelMix> = {};
   playing = false;
 
+  /**
+   * The first `new AudioContext()` waits, with the page frozen, for the browser to start its audio
+   * service: 300 ms at best and well over a second on a busy machine. Listing the devices starts the
+   * same service in the background. It asks for no permission and the answer is not used.
+   */
+  warm() {
+    if (this.ctx || typeof navigator === 'undefined') return;
+    navigator.mediaDevices?.enumerateDevices?.().catch(() => { /* the first sound will start it instead */ });
+  }
+
   ensure(): AudioContext {
     if (!this.ctx || this.ctx.state === 'closed') {
       // iOS: play through the silent switch like a music app.

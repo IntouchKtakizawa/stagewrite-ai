@@ -5,7 +5,7 @@ import { Seg } from '../../components/ui';
 import { chordSymbol } from '../../music/theory';
 import { barTicks, PPQ } from '../../music/timing';
 import { LIMITS, type Section } from '../../state/project';
-import { Sym } from '../chords/Sym';
+import { Sym } from '../../components/Sym';
 import { blocks, changeEnd, heading, headingOf, insertHeading, matchSections, syllables } from './lyrics';
 import './lyrics.css';
 
@@ -105,7 +105,7 @@ function Writer() {
   return (
     <div className="ly-write">
       <nav className="ly-sections" aria-label="Sections">
-        <h3>Sections</h3>
+        <h2>Sections</h2>
         <ul>
           {p.sections.map((s, i) => (
             <li key={s.id}>
@@ -150,7 +150,7 @@ function Reader({ onWrite }: { onWrite: () => void }) {
           const s = sections[i], bars = s ? chordBars(s, barTicks(p.timeSig), (c) => chordSymbol(c, flats, spell)) : [];
           return (
             <section key={i}>
-              {b.heading && <h3>{b.heading}</h3>}
+              {b.heading && <h2>{b.heading}</h2>}
               {b.heading && !s && <p className="ly-none">No section of this song has this name.</p>}
               {bars.length > 0 && <p className="ly-chords" aria-label={`Chords, bar by bar: ${bars.map((x) => (x === '%' ? 'same' : x)).join(', ')}`}>{bars.map((x, k) => <span key={k} aria-hidden>{x.split(' ').map((y, j) => <Fragment key={j}>{j > 0 && ' '}<Sym symbol={y} /></Fragment>)}</span>)}</p>}
               {b.lines.map((l, k) => <p key={k}>{l || '\u00a0'}</p>)}

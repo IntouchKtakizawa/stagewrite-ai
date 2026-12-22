@@ -1,10 +1,10 @@
 .ly { container: lyrics / inline-size; display: flex; flex-direction: column; min-height: 100%; background: var(--paper); }
-.ly p, .ly h3, .ly ul { margin: 0; }
+.ly p, .ly h2, .ly ul { margin: 0; }
 .ly-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: 5px var(--s-2); background: var(--surface); border-bottom: 1px solid var(--line); }
 .ly-limit, .ly-count { font-size: var(--t-sm); color: var(--muted); }
 .ly-write { display: grid; grid-template-columns: 180px minmax(0, 1fr); flex: 1; }
 .ly-sections { padding: var(--s-3) var(--s-2); background: var(--surface); border-right: 1px solid var(--line); }
-.ly-sections h3 { font-family: var(--font-ui); padding: 0 6px 4px; font-size: var(--t-sm); font-weight: 600; }
+.ly-sections h2 { font-family: var(--font-ui); padding: 0 6px 4px; font-size: var(--t-sm); font-weight: 600; }
 .ly-sections ul { list-style: none; padding: 0; }
 .ly-sections li button { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: var(--ctl); padding: 0 6px; border-radius: var(--r-1); text-align: left; color: var(--muted); }
 .ly-sections li button:hover { background: var(--surface-3); color: var(--text); }
@@ -21,15 +21,15 @@
 .ly-line i { position: absolute; left: 0; width: 26px; text-align: right; font: 400 var(--t-xs) / 28px var(--font-mono); color: var(--faint); }
 .ly-line.here i { color: var(--text); }
 .ly-line.head { background: linear-gradient(90deg, transparent 34px, var(--surface-2) 34px); }
-.ly-paper textarea { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0 0 0 40px; margin: 0; border: 0; background: transparent; color: var(--text); resize: none; overflow: hidden; }
-.ly-paper textarea:focus-visible { outline: none; }
-.ly-page:focus-within .ly-paper { box-shadow: -8px 0 0 -6px var(--accent); }
+/* The margin rule of a manuscript page is the edge of the field, and shows when it has the focus. */
+.ly-paper textarea { position: absolute; inset: 0 0 0 32px; width: calc(100% - 32px); height: 100%; padding: 0 0 0 7px; margin: 0; border: 0; border-left: 1px solid var(--muted); border-radius: 0; background: transparent; color: var(--text); resize: none; overflow: hidden; }
+.ly-paper textarea:focus-visible { outline: none; border-color: var(--accent); box-shadow: -2px 0 0 var(--accent); }
 .ly-paper textarea::placeholder { color: var(--faint); }
 
 .ly-read { padding: var(--s-4); }
 .ly-read article { max-width: 680px; font-size: 16px; line-height: 1.7; }
 .ly-read section { margin-bottom: var(--s-5); }
-.ly-read h3 { font-family: var(--font-display); font-size: var(--t-xl); font-weight: 600; }
+.ly-read h2 { font-family: var(--font-display); font-size: var(--t-xl); font-weight: 600; }
 .ly-chords { display: flex; flex-wrap: wrap; gap: 2px 0; padding: 2px 0 4px; font-family: var(--font-display); font-weight: 600; color: var(--accent-text); }
 .ly-chords > span { min-width: 72px; padding: 0 12px 0 7px; border-left: 1px solid var(--line-strong); }
 .ly-none { font-size: var(--t-sm); color: var(--muted); }
@@ -37,11 +37,12 @@
 @container lyrics (max-width: 640px) {
   .ly-write { grid-template-columns: minmax(0, 1fr); align-content: start; }
   .ly-sections { border-right: 0; border-bottom: 1px solid var(--line); padding: var(--s-2); }
-  .ly-sections h3 { display: none; }
+  .ly-sections h2 { display: none; }
   .ly-sections ul { display: flex; gap: 4px; overflow-x: auto; }
   .ly-sections li { flex: none; }
   .ly-sections li button { border: 1px solid var(--line); padding: 0 10px; }
   .ly-page { padding: var(--s-3) var(--s-3) var(--s-4) var(--s-2); }
-  .ly-line, .ly-paper textarea { padding-left: 34px; }
+  .ly-line { padding-left: 34px; }
+  .ly-paper textarea { left: 28px; width: calc(100% - 28px); padding-left: 5px; }
   .ly-line i { width: 24px; }
 }

@@ -13,7 +13,7 @@ import { seeded } from '../../music/compose/random';
 import { findShapes } from '../../music/voicings';
 import { MAX_CHORD_BEATS, updateSection } from '../../state/project';
 import { useScrub } from '../inspector/useScrub';
-import { Sym } from './Sym';
+import { Sym } from '../../components/Sym';
 import { beatsLabel, CANNOT_READ, MIN_BEATS, moveRoot, palette, resize } from './edit';
 
 export type DiagramKind = 'guitar' | 'ukulele' | 'piano';
@@ -41,7 +41,7 @@ export function ChordEditor({ chord: c, index, onChange }: { chord: Chord; index
 
   return (
     <section className="che" aria-labelledby={`${id}-t`}>
-      <h3 id={`${id}-t`}><Sym symbol={name} /><span>{romanNumeral(c, p.tonic, p.mode)}</span></h3>
+      <h2 id={`${id}-t`}><Sym symbol={name} /><span>{romanNumeral(c, p.tonic, p.mode)}</span></h2>
       <p className="che-fn" data-fn={fn}><b>{FUNCTION_INFO[fn].label}.</b> {FUNCTION_INFO[fn].blurb}</p>
       <label className="che-row"><span>Name</span><input className="input" value={typed ?? name} spellCheck={false} autoCapitalize="off" autoComplete="off" aria-invalid={!!error} aria-describedby={error ? `${id}-e` : undefined}
         onFocus={(e) => { setTyped(typed ?? name); e.currentTarget.select(); }} onChange={(e) => { setTyped(e.target.value); setError(''); }} onBlur={commit}
@@ -76,14 +76,14 @@ export function ChordPicker({ chord, onPick }: { chord: Chord | null; onPick: (c
   const doing = chord ? how : 'add';
   return (
     <section className="chp" aria-labelledby={id}>
-      <h3 id={id}>Choose a chord</h3>
+      <h2 id={id}>Choose a chord</h2>
       <div className="chp-how">
         {chord && <Seg label="What choosing does" value={how} onChange={setHow} options={[{ value: 'replace', label: 'Replace' }, { value: 'add', label: 'Add after' }]} />}
         <Seg label="Size of chord" value={sevenths ? 7 : 3} onChange={(v) => setSevenths(v === 7)} options={[{ value: 3, label: 'Triads' }, { value: 7, label: 'Sevenths' }]} />
       </div>
       {groups.map((g) => (
         <div key={g.id} role="group" aria-label={g.label}>
-          <h4>{g.label}<span>{g.about}</span></h4>
+          <h3>{g.label}<span>{g.about}</span></h3>
           <div className="chp-keys">
             {g.chords.map((c) => {
               const name = chordSymbol(c, flats, spell), roman = romanNumeral(c, p.tonic, p.mode);
@@ -107,7 +107,7 @@ export function ChordSuggestions({ index, onReplace }: { index: number; onReplac
   const list = useMemo(() => suggestReplacements(section.chords, index, p.tonic, p.mode, seeded(shuffle)), [section.chords, index, p.tonic, p.mode, shuffle]);
   return (
     <section className="chs" aria-labelledby={id}>
-      <div className="chs-head"><h3 id={id}>Try instead</h3><button type="button" className="btn ghost" onClick={() => setShuffle((n) => n + 1)}><IconDice size={14} />Shuffle</button></div>
+      <div className="chs-head"><h2 id={id}>Try instead</h2><button type="button" className="btn ghost" onClick={() => setShuffle((n) => n + 1)}><IconDice size={14} />Shuffle</button></div>
       <ol>
         {list.map((s) => {
           const name = chordSymbol(s.chord, flats, spell);
@@ -131,7 +131,7 @@ export function ChordShapes({ chord }: { chord: Chord }) {
   const n = shapes.length, at = n ? variant % n : 0;
   return (
     <section className="chd" aria-labelledby={id}>
-      <h3 id={id}>How to play it</h3>
+      <h2 id={id}>How to play it</h2>
       <Seg label="Instrument" value={diagram} onChange={(k) => { setDiagram(k); setVariant(0); }} options={[{ value: 'guitar', label: 'Guitar' }, { value: 'ukulele', label: 'Ukulele' }, { value: 'piano', label: 'Piano' }]} />
       <div className="chd-pic"><ChordDiagram chord={chord} kind={diagram} variant={at} /></div>
       {n > 1 && (

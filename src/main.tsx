@@ -10,13 +10,17 @@ import './styles/tokens.css'
 import './styles/base.css'
 import './styles/controls.css'
 import './styles/shell.css'
-import './styles/legacy.css'
+import './features/settings/motion.ts'
 import App from './App.tsx'
 import { initLibrary } from './state/library.ts'
+import { preloadAll, preloadVisible } from './app/parts.ts'
+import { engine } from './audio/engine.ts'
+import { watchKeyboard } from './app/keyboard.ts'
 import { ErrorBoundary } from './components/ErrorBoundary.tsx'
 
-// Songs are read before the first render, so the workspace never flashes an empty song.
-const report = await initLibrary()
+// Songs and the editor that was open are read before the first render, so the workspace never
+// flashes an empty song or an empty pane.
+const [report] = await Promise.all([initLibrary(), preloadVisible()])
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -26,6 +30,6 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 )
 
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}) })
-}
+watchKeyboard()
+// Out of the way of the first picture: get the audio device ready, then fetch the other editors.
+setTimeout(() => { engine.warm(); void preloadAll() }, 400)

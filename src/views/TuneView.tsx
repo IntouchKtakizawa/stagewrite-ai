@@ -1,111 +1,152 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Tuner, TUNING_PRESETS, type PitchReading } from '../audio/tuner';
 import { engine } from '../audio/engine';
 import { noteName } from '../music/theory';
+import { prettySymbol } from '../components/ui';
 import { IconMic, IconStop } from '../components/Icons';
+import './tune.css';
+
+type Status = 'off' | 'asking' | 'on';
+/** Cents within which a string counts as in tune, and how long it has to stay there. */
+const CLOSE = 5;
+const HOLD_MS = 600;
+const QUIET_MS = 1200;
+
+function explain(e: unknown): string {
+  const name = (e as Error)?.name;
+  if (!navigator.mediaDevices) return 'This browser cannot use the microphone here. Open StageWrite over https in a current browser.';
+  if (name === 'NotAllowedError' || name === 'SecurityError') return 'Microphone access is blocked. Allow it for this site in your browser settings, then start the tuner again.';
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'No microphone was found. Connect one, then start the tuner again.';
+  if (name === 'NotReadableError') return 'Another app is using the microphone. Close it, then start the tuner again.';
+  return 'The tuner could not start. Try again.';
+}
 
 export function TuneView({ flats }: { flats: boolean }) {
   const tuner = useRef<Tuner | null>(null);
-  const [on, setOn] = useState(false);
+  const [status, setStatus] = useState<Status>('off');
   const [error, setError] = useState('');
   const [reading, setReading] = useState<PitchReading | null>(null);
+  /** The last note is kept on show after the string has died away, but dimmed. */
+  const [quiet, setQuiet] = useState(false);
   const [level, setLevel] = useState(0);
   const [preset, setPreset] = useState('guitar');
-  const [done, setDone] = useState<Set<number>>(new Set());
-  const holdRef = useRef<{ midi: number; since: number } | null>(null);
+  const [done, setDone] = useState<ReadonlySet<number>>(new Set());
   const [announce, setAnnounce] = useState('');
+  const held = useRef<{ midi: number; since: number } | null>(null);
+  const heardAt = useRef(0);
+  /** For the listener, which outlives a change of tuning. */
+  const strings = useRef(TUNING_PRESETS[preset].notes);
+  useEffect(() => { strings.current = TUNING_PRESETS[preset].notes; }, [preset]);
+  /** Until then the microphone may be hearing our own reference sound, which proves nothing about the string. */
+  const soundingUntil = useRef(0);
 
-  useEffect(() => () => tuner.current?.stop(), []);
+  const stop = useCallback(() => { tuner.current?.stop(); tuner.current = null; setStatus('off'); setReading(null); setLevel(0); }, []);
+
+  // The microphone is only open while the tuner is being looked at.
+  useEffect(() => {
+    const hide = () => { if (document.hidden && tuner.current) stop(); };
+    document.addEventListener('visibilitychange', hide);
+    return () => { document.removeEventListener('visibilitychange', hide); tuner.current?.stop(); tuner.current = null; };
+  }, [stop]);
+
+  const onReading = (r: PitchReading | null, l: number) => {
+    const now = performance.now();
+    setLevel(l);
+    if (!r) { if (now - heardAt.current > QUIET_MS) setQuiet(true); held.current = null; return; }
+    heardAt.current = now;
+    setQuiet(false);
+    setReading(r);
+    // A string a whole semitone out is close to a note, but not to its own.
+    const wanted = !strings.current.length || strings.current.includes(r.midi);
+    if (!wanted || Math.abs(r.cents) >= CLOSE || now < soundingUntil.current) held.current = null;
+    else if (held.current?.midi !== r.midi) held.current = { midi: r.midi, since: now };
+    else if (now - held.current.since > HOLD_MS) {
+      setDone((d) => (d.has(r.midi) ? d : new Set(d).add(r.midi)));
+      setAnnounce(`${noteName(r.midi, flats)} is in tune`);
+    }
+  };
 
   const start = async () => {
     setError('');
+    setStatus('asking');
+    engine.stop();
+    const t = new Tuner();
+    tuner.current = t;
     try {
-      engine.stop();
-      const t = new Tuner();
-      tuner.current = t;
-      await t.start((r, l) => {
-        setLevel(l);
-        if (r) {
-          setReading(r);
-          if (Math.abs(r.cents) < 5) {
-            const h = holdRef.current;
-            if (h && h.midi === r.midi) {
-              if (performance.now() - h.since > 600) setDone((d) => {
-                if (d.has(r.midi)) return d;
-                setAnnounce(`${noteName(r.midi, flats)} is in tune`);
-                return new Set(d).add(r.midi);
-              });
-            } else holdRef.current = { midi: r.midi, since: performance.now() };
-          } else holdRef.current = null;
-        }
-      });
-      setOn(true);
+      const on = await t.start(onReading, () => { stop(); setError('The microphone was disconnected.'); });
+      if (on) { setStatus('on'); setQuiet(true); }
     } catch (e) {
+      if (tuner.current !== t) return;
       tuner.current = null;
-      const name = (e as Error)?.name;
-      setError(
-        name === 'NotAllowedError' || name === 'SecurityError' ? 'Microphone access was blocked. Allow it for this site in your browser settings, then tap Start again.'
-          : name === 'NotFoundError' || name === 'OverconstrainedError' ? 'No microphone was found. Connect one, then tap Start again.'
-            : name === 'NotReadableError' ? 'The microphone is in use by another app. Close it, then tap Start again.'
-              : !navigator.mediaDevices ? 'This browser cannot use the microphone here. Open StageWrite over https in a current browser.'
-                : 'The tuner could not start. Tap Start to try again.',
-      );
+      setStatus('off');
+      setError(explain(e));
     }
   };
-  const stop = () => { tuner.current?.stop(); tuner.current = null; setOn(false); setReading(null); setLevel(0); };
 
-  const notes = TUNING_PRESETS[preset].notes;
-  const target = reading && notes.length ? notes.reduce((best, n) => (Math.abs(n - (reading.midi + reading.cents / 100)) < Math.abs(best - (reading.midi + reading.cents / 100)) ? n : best), notes[0]) : null;
-  const cents = reading ? (target !== null ? (reading.midi + reading.cents / 100 - target) * 100 : reading.cents) : 0;
-  const clamped = Math.max(-50, Math.min(50, cents));
-  const inTune = reading && Math.abs(cents) < 5;
-  const shown = target ?? reading?.midi;
+  const playReference = (n: number) => {
+    const inst = preset === 'bass' ? 'bass' : preset === 'ukulele' ? 'ukulele' : 'guitar-clean';
+    const ctx = engine.ensure();
+    void engine.preload(inst).then(({ failed }) => {
+      soundingUntil.current = performance.now() + 2600;
+      engine.playNote(inst, n, ctx.currentTime + 0.02, 2.2, 0.8, 'preview');
+      if (failed) setError('The reference sound could not be downloaded. Check your connection.');
+    });
+  };
+
+  const { notes } = TUNING_PRESETS[preset];
+  const at = reading ? reading.midi + reading.cents / 100 : null;
+  const target = at !== null && notes.length ? notes.reduce((best, n) => (Math.abs(n - at) < Math.abs(best - at) ? n : best)) : null;
+  const cents = at === null ? 0 : (at - (target ?? reading!.midi)) * 100;
+  const off = Math.max(-50, Math.min(50, cents));
+  const inTune = reading !== null && Math.abs(cents) < CLOSE;
+  const shown = target ?? reading?.midi ?? null;
+  const advice = reading ? (inTune ? 'In tune' : cents > 0 ? 'Sharp: tune down' : 'Flat: tune up') : status === 'on' ? 'Play one string' : status === 'asking' ? 'Waiting for the microphone' : 'The tuner is off';
 
   return (
-    <div className="view">
-      <header className="view-head">
-        <h1>Tune</h1>
-        <span className="eyebrow">Microphone audio stays on your device</span>
-      </header>
-      <p className="sr-only" aria-live="polite">{announce}</p>
-
-      <section className="card">
+    <div className="view tune">
+      <header className="tune-head">
+        <div><h1>Tuner</h1><p className="muted">Sound from the microphone is measured on this device and never recorded or sent.</p></div>
         <select className="select" value={preset} onChange={(e) => { setPreset(e.target.value); setDone(new Set()); }} aria-label="Tuning">
           {Object.entries(TUNING_PRESETS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
         </select>
-        <div className="tuner-stage">
-          <div className={`tuner-note ${inTune ? 'in' : ''}`}>
-            {shown !== undefined && shown !== null ? <>{noteName(shown, flats).replace('#', '♯').replace('b', '♭')}<sub>{Math.floor(shown / 12) - 1}</sub></> : <span style={{ color: 'var(--faint)', fontSize: '0.6em' }}>♪</span>}
-          </div>
-          <div className="tuner-meter" aria-hidden>
-            <div className="scale">{Array.from({ length: 11 }, (_, i) => <i key={i} />)}</div>
-            <div className={`needle ${inTune ? 'in' : ''}`} style={{ left: `${50 + clamped}%`, opacity: reading ? 1 : 0.25 }} />
-          </div>
-          <div className="tuner-cents">
-            {reading ? (inTune ? 'In tune ✓' : `${cents > 0 ? '+' : ''}${cents.toFixed(0)} cents · ${cents > 0 ? 'tune down' : 'tune up'}`) : on ? 'Play a single string…' : 'Tap start and play a note'}
-            {reading && <> · {reading.freq.toFixed(1)} Hz</>}
-          </div>
-          {notes.length > 0 && (
-            <div className="string-row">
-              {notes.map((n, i) => (
-                <button key={i} className={`string-pill ${target === n && reading ? 'target' : ''} ${done.has(n) ? 'done' : ''}`} onClick={() => {
-                  const inst = preset === 'ukulele' ? 'ukulele' : 'guitar-clean';
-                  engine.ensure();
-                  void engine.preload(preset === 'bass' ? 'bass' : inst).then(() => engine.playNote(preset === 'bass' ? 'bass' : inst, n, engine.ctx!.currentTime + 0.02, 2.2, 0.8, preset === 'bass' ? 'bass' : 'chords'));
-                }} aria-label={`Play reference ${noteName(n, flats)}`}>
-                  {noteName(n, flats)}
-                </button>
-              ))}
-            </div>
-          )}
-          <div className="level"><i style={{ width: `${Math.min(100, level * 600)}%` }} /></div>
-          <div style={{ marginTop: 20 }}>
-            {on ? <button className="btn big" onClick={stop}><IconStop /> Stop tuner</button> : <button className="btn primary big" onClick={start}><IconMic /> Start tuner</button>}
-          </div>
-          {error && <p role="alert" style={{ color: 'var(--bad)', marginTop: 12, fontSize: 14 }}>{error}</p>}
-          <p className="muted" style={{ fontSize: 12.5, marginTop: 14 }}>Tap a string to hear its reference pitch. Strings turn green once they hold in tune.</p>
+      </header>
+      <p className="sr-only" role="status">{announce}</p>
+
+      <section className="tune-dial" aria-label="Pitch" data-in={inTune && !quiet} data-quiet={!reading || quiet}>
+        <div className="tune-note">{shown === null ? <span aria-hidden>–</span> : <>{prettySymbol(noteName(shown, flats))}<sub>{Math.floor(shown / 12) - 1}</sub></>}</div>
+        <div className="tune-scale" aria-hidden>
+          {Array.from({ length: 21 }, (_, i) => <i key={i} data-major={i % 5 === 0} />)}
+          <b style={{ left: `${50 + off}%` }} hidden={!reading} />
         </div>
+        <div className="tune-ends" aria-hidden><span>-50</span><span>0</span><span>+50</span></div>
+        <div className="tune-read">
+          <span className="tune-advice">{advice}</span>
+          <span className="mono">{reading ? `${cents > 0 ? '+' : ''}${cents.toFixed(0)} cents` : ''}</span>
+          <span className="mono">{reading ? `${reading.freq.toFixed(1)} Hz` : ''}</span>
+        </div>
+        <div className="tune-level"><span>Input</span><div aria-hidden><i style={{ transform: `scaleX(${Math.min(1, level * 6)})` }} /></div></div>
       </section>
+
+      <div className="tune-start">
+        {status === 'off'
+          ? <button type="button" className="btn primary" onClick={() => { void start(); }}><IconMic size={18} />Start tuner</button>
+          : <button type="button" className="btn" onClick={stop}><IconStop size={18} />{status === 'asking' ? 'Cancel' : 'Stop tuner'}</button>}
+        {error && <p role="alert">{error}</p>}
+      </div>
+
+      {notes.length > 0 && (
+        <section className="tune-strings" aria-labelledby="tune-strings">
+          <h2 id="tune-strings">Strings</h2>
+          <p className="muted">Press a string to hear how it should sound. It is ticked once you have held it in tune.</p>
+          <div>
+            {notes.map((n, i) => (
+              <button key={i} type="button" className={`tune-string ${target === n && !quiet ? 'target' : ''}`} aria-label={`Play ${noteName(n, flats)}${Math.floor(n / 12) - 1}${done.has(n) ? ', in tune' : ''}`} onClick={() => playReference(n)}>
+                {prettySymbol(noteName(n, flats))}<small>{done.has(n) ? '✓' : Math.floor(n / 12) - 1}</small>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }
