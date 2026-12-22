@@ -17,12 +17,12 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
     console.error('StageWrite crashed', error, info.componentStack);
   }
 
-  private downloadData = () => {
-    download(JSON.stringify({ app: 'stagewrite', recovered: new Date().toISOString(), storage: rawStorageDump() }, null, 2), 'stagewrite-recovery.json', 'application/json');
+  private downloadData = async () => {
+    download(JSON.stringify({ app: 'stagewrite', recovered: new Date().toISOString(), storage: await rawStorageDump() }, null, 2), 'stagewrite-recovery.json', 'application/json');
   };
 
   private openNewSong = () => {
-    try { localStorage.removeItem('stagewrite2:current'); } catch { /* ignore */ }
+    try { localStorage.removeItem('stagewrite3:current'); } catch { /* ignore */ }
     location.hash = '';
     location.reload();
   };

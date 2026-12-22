@@ -4,8 +4,13 @@ import type { Chord, GenreId } from '../music/theory';
 
 export type InstrumentId = 'piano' | 'guitar-clean' | 'guitar-nylon' | 'guitar-jazz' | 'guitar-overdrive' | 'guitar-distortion' | 'ukulele' | 'bass';
 export type ChordInstrument = Exclude<InstrumentId, 'bass'>;
+/** Instruments a melodic track can use. */
+export const TRACK_INSTRUMENT_IDS: InstrumentId[] = ['piano', 'guitar-clean', 'guitar-nylon', 'guitar-jazz', 'guitar-overdrive', 'guitar-distortion', 'ukulele', 'bass'];
+export const isTrackInstrument = (x: unknown): x is InstrumentId => TRACK_INSTRUMENT_IDS.includes(x as InstrumentId);
+export const instrumentLabel = (id: InstrumentId) => (id === 'bass' ? 'Electric bass' : INSTRUMENTS[id].label);
 export type DrumVoice = 'kick' | 'snare' | 'hat' | 'open' | 'ride' | 'tom';
 export const DRUM_VOICES: DrumVoice[] = ['kick', 'snare', 'hat', 'open', 'ride', 'tom'];
+/** Steps in the built-in 4/4 presets. A song's own patterns have stepsPerBar(timeSig) steps. */
 export const STEPS_PER_BAR = 16;
 
 export const INSTRUMENTS: Record<ChordInstrument, { label: string; kind: 'keys' | 'guitar' | 'ukulele' }> = {
@@ -50,6 +55,10 @@ export const DRUM_PRESETS: Record<string, { label: string; pattern: DrumPattern 
 
 export const cloneDrums = (p: DrumPattern): DrumPattern =>
   Object.fromEntries(DRUM_VOICES.map((v) => [v, [...(p[v] ?? [])]])) as DrumPattern;
+
+/** Make a pattern fit another bar length: cut it, or carry on from its start. */
+export const fitDrums = (p: DrumPattern, steps: number): DrumPattern =>
+  Object.fromEntries(DRUM_VOICES.map((v) => [v, Array.from({ length: steps }, (_, i) => !!p[v]?.[i % (p[v].length || 1)])])) as DrumPattern;
 
 export interface GenreSound { drums: string; comp: CompStyle; bass: BassStyle; instrument: ChordInstrument; swing: number }
 

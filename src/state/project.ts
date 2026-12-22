@@ -1,10 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { generateProgression, GENRES, uid, type Chord } from '../music/theory';
-import type { PlayEvent } from '../audio/presets';
-import { playbackForGenre, SCHEMA_VERSION, type Project, type Section } from './schema';
-import { getCurrentId, getSong, migrateLegacyDraft, setCurrentId, upsertSong } from './library';
+import { generateProgression, GENRES, transposeChord, uid, type Chord } from '../music/theory';
+import { clampPitch, type NoteEvent } from '../music/notes';
+import { barQuarters, COMMON_TIME, stepsPerBar, type TimeSignature } from '../music/timing';
+import { fitDrums, instrumentLabel, type InstrumentId } from '../audio/presets';
+import { playbackForGenre, SCHEMA_VERSION, type Project, type Section, type Track } from './schema';
+import { addSnapshot, getCurrentId, getSong, setCurrentId, upsertSong, writeJournal } from './library';
+import { change, redo as redoStep, startHistory, undo as undoStep, type ChangeOptions, type History } from './history';
 
 export * from './schema';
+
+/** Stretch generated chords (always four beats) to fill one bar of the song's metre. */
+export const fitToBar = (chords: Chord[], ts: TimeSignature): Chord[] => chords.map((c) => (c.beats === 4 ? { ...c, beats: barQuarters(ts) } : c));
+
+export const emptySection = (name: string, bars = 4): Section => ({ id: uid(), name, chords: [], repeat: 1, bars, notes: {} });
+
+export const newTrack = (instrument: InstrumentId, name = instrumentLabel(instrument)): Track => ({
+  id: uid(), name, instrument, volume: 0.8, pan: 0, mute: false, solo: false, clef: instrument === 'bass' ? 'bass' : 'treble',
+});
 
 export function newProject(): Project {
   const genre = 'pop' as const;
@@ -16,10 +28,14 @@ export function newProject(): Project {
     id: uid(),
     name: 'Untitled song',
     tonic, mode: 'major', genre, mood: 'happy', complexity: 'standard', length: 4, bpm: GENRES[genre].bpm,
-    sections: [{ id: uid(), name: 'Verse', chords, repeat: 1 }],
+    timeSig: COMMON_TIME,
+    tracks: [newTrack('piano', 'Melody')],
+    sections: [{ id: uid(), name: 'Verse', chords, repeat: 1, bars: 4, notes: {} }],
     activeSection: 0,
     notes: '',
     playback: playbackForGenre(genre),
+    folder: '',
+    favourite: false,
     createdAt: now,
     updatedAt: now,
   };
@@ -27,22 +43,6 @@ export function newProject(): Project {
 
 /** A song is worth keeping once the user has changed anything in it. */
 export const isTouched = (p: Project) => p.updatedAt !== p.createdAt;
-
-/** Flatten sections (with repeats) into a timeline. */
-export function buildTimeline(p: Project, only?: number): PlayEvent[] {
-  const events: PlayEvent[] = [];
-  let beat = 0;
-  p.sections.forEach((s, si) => {
-    if (only !== undefined && si !== only) return;
-    for (let r = 0; r < Math.max(1, s.repeat); r++) {
-      s.chords.forEach((c, ci) => {
-        events.push({ chord: c, sectionIndex: si, chordIndex: ci, startBeat: beat });
-        beat += c.beats;
-      });
-    }
-  });
-  return events;
-}
 
 export const updateSection = (p: Project, idx: number, fn: (s: Section) => Section): Project => ({
   ...p,
@@ -55,8 +55,8 @@ const SECTION_NAMES = ['Verse', 'Pre-chorus', 'Chorus', 'Bridge', 'Outro', 'Intr
 export function addSection(p: Project): Project {
   const used = new Set(p.sections.map((s) => s.name));
   const name = SECTION_NAMES.find((n) => !used.has(n)) ?? `Part ${p.sections.length + 1}`;
-  const chords = generateProgression({ tonic: p.tonic, mode: p.mode, genre: p.genre, complexity: p.complexity, length: p.length });
-  return { ...p, sections: [...p.sections, { id: uid(), name, chords, repeat: 1 }], activeSection: p.sections.length };
+  const chords = fitToBar(generateProgression({ tonic: p.tonic, mode: p.mode, genre: p.genre, complexity: p.complexity, length: p.length }), p.timeSig);
+  return { ...p, sections: [...p.sections, { id: uid(), name, chords, repeat: 1, bars: p.length, notes: {} }], activeSection: p.sections.length };
 }
 
 /** Move a chord within the active section. */
@@ -85,84 +85,161 @@ export const restoreSection = (p: Project, index: number, section: Section): Pro
   return { ...p, sections: [...p.sections.slice(0, at), section, ...p.sections.slice(at)], activeSection: at };
 };
 
+// ---------- tracks, notes and song-wide edits ----------
+
+export const updateTrack = (p: Project, id: string, patch: Partial<Omit<Track, 'id'>>): Project => ({
+  ...p, tracks: p.tracks.map((t) => (t.id === id ? { ...t, ...patch } : t)),
+});
+
+export const addTrack = (p: Project, track: Track): Project => ({ ...p, tracks: [...p.tracks, track] });
+
+export const removeTrack = (p: Project, id: string): Project => ({
+  ...p,
+  tracks: p.tracks.filter((t) => t.id !== id),
+  sections: p.sections.map((s) => {
+    if (!s.notes[id]) return s;
+    const { [id]: _removed, ...notes } = s.notes;
+    return { ...s, notes };
+  }),
+});
+
+export const partNotes = (s: Section | undefined, trackId: string | null): NoteEvent[] => (s && trackId ? s.notes[trackId] ?? NO_NOTES : NO_NOTES);
+const NO_NOTES: NoteEvent[] = [];
+
+/** Replace the notes of one track in one section. */
+export const setPart = (p: Project, sectionIndex: number, trackId: string, notes: NoteEvent[]): Project =>
+  updateSection(p, sectionIndex, (s) => ({ ...s, notes: { ...s.notes, [trackId]: notes } }));
+
+export const editPart = (p: Project, sectionIndex: number, trackId: string, fn: (n: NoteEvent[]) => NoteEvent[]): Project =>
+  setPart(p, sectionIndex, trackId, fn(p.sections[sectionIndex]?.notes[trackId] ?? []));
+
+/** Copy a section with fresh ids, right after the original. */
+export function duplicateSection(p: Project, index: number): Project {
+  const s = p.sections[index];
+  if (!s) return p;
+  const copy: Section = {
+    ...s, id: uid(), chords: s.chords.map((c) => ({ ...c, id: uid() })),
+    notes: Object.fromEntries(Object.entries(s.notes).map(([k, v]) => [k, v.map((n) => ({ ...n, id: uid() }))])),
+  };
+  return { ...p, sections: [...p.sections.slice(0, index + 1), copy, ...p.sections.slice(index + 1)], activeSection: index + 1 };
+}
+
+export function moveSection(p: Project, from: number, to: number): Project {
+  if (from === to || to < 0 || to >= p.sections.length) return p;
+  const active = p.sections[p.activeSection]?.id;
+  const sections = [...p.sections];
+  sections.splice(to, 0, ...sections.splice(from, 1));
+  return { ...p, sections, activeSection: Math.max(0, sections.findIndex((s) => s.id === active)) };
+}
+
+/** Move the whole song: key, chords and written notes together. */
+export const transposeSong = (p: Project, semis: number): Project => ({
+  ...p,
+  tonic: (((p.tonic + semis) % 12) + 12) % 12,
+  sections: p.sections.map((s) => ({
+    ...s,
+    chords: s.chords.map((c) => transposeChord(c, semis)),
+    notes: Object.fromEntries(Object.entries(s.notes).map(([k, v]) => [k, v.map((n) => ({ ...n, pitch: clampPitch(n.pitch + semis) }))])),
+  })),
+});
+
+/** Change the metre. Chords that filled whole bars keep filling them, and drum patterns are refitted. */
+export function setTimeSignature(p: Project, ts: TimeSignature): Project {
+  const from = barQuarters(p.timeSig), to = barQuarters(ts);
+  if (p.timeSig.num === ts.num && p.timeSig.den === ts.den) return p;
+  return {
+    ...p, timeSig: ts,
+    sections: p.sections.map((s) => ({ ...s, chords: s.chords.map((c) => (c.beats % from === 0 ? { ...c, beats: Math.min(32, (c.beats / from) * to) } : c)) })),
+    playback: { ...p.playback, drums: fitDrums(p.playback.drums, stepsPerBar(ts)) },
+  };
+}
+
 // ---------- hook: open song, undo/redo, autosave ----------
 
-interface History { past: Project[]; present: Project; future: Project[] }
-const HISTORY_LIMIT = 60;
-const AUTOSAVE_MS = 400;
+const JOURNAL_MS = 150;
+const AUTOSAVE_MS = 700;
+/** While a song is being worked on, keep a restorable version this often. */
+const SNAPSHOT_MS = 10 * 60_000;
+
+export type SaveState = 'saved' | 'saving' | 'failed';
 
 function initialProject(): Project {
-  const migrated = migrateLegacyDraft();
-  if (migrated) return migrated;
   const id = getCurrentId();
-  const saved = id ? getSong(id) : undefined;
-  return saved ?? newProject();
+  return (id ? getSong(id) : undefined) ?? newProject();
 }
 
 export function useProject() {
-  const [h, setH] = useState<History>(() => ({ past: [], present: initialProject(), future: [] }));
+  const [h, setH] = useState<History<Project>>(() => startHistory(initialProject()));
   // Mirror for synchronous reads inside callbacks (never read during render).
   const ref = useRef(h);
-  const [saveFailed, setSaveFailed] = useState(false);
-  const pendingSave = useRef<number | null>(null);
+  const [saveState, setSaveState] = useState<SaveState>('saved');
+  const lastSaved = useRef<Project>(h.present);
+  const lastSnapshot = useRef(0);
 
-  const commit = useCallback((next: History) => { ref.current = next; setH(next); }, []);
+  const commit = useCallback((next: History<Project>) => { ref.current = next; setH(next); }, []);
 
-  const save = useCallback((p: Project) => {
-    if (pendingSave.current !== null) { clearTimeout(pendingSave.current); pendingSave.current = null; }
-    if (!isTouched(p) && !getSong(p.id)) return true;
-    const ok = upsertSong(p);
-    setSaveFailed(!ok);
+  const save = useCallback(async (p: Project) => {
+    if (p === lastSaved.current || (!isTouched(p) && !getSong(p.id))) { setSaveState((s) => (s === 'saving' ? 'saved' : s)); return true; }
+    const ok = await upsertSong(p);
+    if (ok) lastSaved.current = p;
+    // A newer edit may have been made while this one was being written.
+    if (ref.current.present === p || !ok) setSaveState(ok ? 'saved' : 'failed');
+    if (ok && Date.now() - lastSnapshot.current > SNAPSHOT_MS) {
+      if (lastSnapshot.current) void addSnapshot(p, 'Automatic');
+      lastSnapshot.current = Date.now();
+    }
     return ok;
   }, []);
 
-  // Autosave the open song shortly after every change.
   useEffect(() => {
     const p = h.present;
     setCurrentId(p.id);
-    pendingSave.current = window.setTimeout(() => { pendingSave.current = null; save(p); }, AUTOSAVE_MS);
-    return () => { if (pendingSave.current !== null) clearTimeout(pendingSave.current); };
+    if (!isTouched(p) || p === lastSaved.current) return;
+    const journal = window.setTimeout(() => writeJournal(p), JOURNAL_MS);
+    const disk = window.setTimeout(() => { void save(p); }, AUTOSAVE_MS);
+    return () => { clearTimeout(journal); clearTimeout(disk); };
   }, [h.present, save]);
 
   // Never lose the last few hundred milliseconds when the page is hidden or closed.
   useEffect(() => {
-    const flush = () => { if (document.visibilityState === 'hidden') save(ref.current.present); };
-    const onHide = () => save(ref.current.present);
-    document.addEventListener('visibilitychange', flush);
-    window.addEventListener('pagehide', onHide);
-    return () => { document.removeEventListener('visibilitychange', flush); window.removeEventListener('pagehide', onHide); };
+    const flush = () => { const p = ref.current.present; if (isTouched(p)) writeJournal(p); void save(p); };
+    const onVisibility = () => { if (document.visibilityState === 'hidden') flush(); };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', flush);
+    return () => { document.removeEventListener('visibilitychange', onVisibility); window.removeEventListener('pagehide', flush); };
   }, [save]);
 
   /** Apply a change. Returns the new project so a caller can later check it is still the latest. */
-  const update = useCallback((fn: (p: Project) => Project, record = true): Project => {
+  const update = useCallback((fn: (p: Project) => Project, opts: ChangeOptions = {}): Project => {
     const prev = ref.current;
-    const next = { ...fn(prev.present), updatedAt: Date.now() };
-    commit(record
-      ? { past: [...prev.past.slice(-HISTORY_LIMIT), prev.present], present: next, future: [] }
-      : { ...prev, present: next });
+    const changed = fn(prev.present);
+    if (changed === prev.present) return changed;
+    const next = { ...changed, updatedAt: Date.now() };
+    if (opts.record !== false || isTouched(prev.present)) setSaveState('saving');
+    // Looking at another section of an untouched song is not a reason to save it.
+    else next.updatedAt = prev.present.updatedAt;
+    commit(change(prev, next, opts, Date.now()));
     return next;
   }, [commit]);
 
   /** Open another song. The current one is saved first, so switching never loses work. */
   const switchTo = useCallback((p: Project) => {
-    save(ref.current.present);
-    commit({ past: [], present: p, future: [] });
+    void save(ref.current.present);
+    lastSaved.current = p;
+    lastSnapshot.current = 0;
+    setSaveState('saved');
+    commit(startHistory(p));
     setCurrentId(p.id);
   }, [commit, save]);
 
-  const undo = useCallback(() => {
-    const { past, present, future } = ref.current;
-    const prev = past[past.length - 1];
-    if (!prev) return;
-    commit({ past: past.slice(0, -1), present: { ...prev, updatedAt: Date.now() }, future: [present, ...future] });
+  const step = useCallback((fn: (x: History<Project>) => History<Project>) => {
+    const next = fn(ref.current);
+    if (next === ref.current) return;
+    setSaveState('saving');
+    commit({ ...next, present: { ...next.present, updatedAt: Date.now() } });
   }, [commit]);
-
-  const redo = useCallback(() => {
-    const { past, present, future } = ref.current;
-    const next = future[0];
-    if (!next) return;
-    commit({ past: [...past, present], present: { ...next, updatedAt: Date.now() }, future: future.slice(1) });
-  }, [commit]);
+  const undo = useCallback(() => step(undoStep), [step]);
+  const redo = useCallback(() => step(redoStep), [step]);
 
   /** Undo only if `p` is still the latest state, so a toast's Undo never reverts a later edit. */
   const undoIfLatest = useCallback((p: Project) => {
@@ -172,7 +249,9 @@ export function useProject() {
   }, [undo]);
 
   return {
-    project: h.present, update, switchTo, undo, redo, undoIfLatest, saveFailed,
+    project: h.present, update, switchTo, undo, redo, undoIfLatest, saveState,
+    /** Latest state, for event handlers that outlive a render. */
+    current: useCallback(() => ref.current.present, []),
     canUndo: h.past.length > 0, canRedo: h.future.length > 0,
   };
 }

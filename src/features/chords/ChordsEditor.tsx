@@ -1,28 +1,26 @@
 import { useId, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent } from 'react';
 import {
-  chordFunction, chordSymbol, FUNCTION_INFO, generateProgression, GENRES, MODES, MOODS, noteName, parseChordList, romanNumeral, transposeChord, uid,
+  chordFunction, chordSymbol, FUNCTION_INFO, generateProgression, GENRES, MODES, MOODS, noteName, parseChordList, romanNumeral, uid,
   type Chord, type GenreId, type ModeId, type MoodId,
-} from '../music/theory';
+} from '../../music/theory';
 import {
-  addSection, isGenreSound, isTouched, moveChord, playbackForGenre, restoreSection, updateSection, type Project, type ProjectApi,
-} from '../state/project';
-import type { Position } from '../audio/engine';
-import { ChordName, prettySymbol, Seg } from '../components/ui';
-import { IconDice, IconGrip, IconLock, IconMinus, IconPlus, IconSpark, IconTrash, IconUnlock } from '../components/Icons';
-
-interface Props {
-  api: ProjectApi;
-  flats: boolean;
-  pos: Position | null;
-  onEdit: (i: number) => void;
-  toast: (msg: string, action?: { label: string; run: () => void }) => void;
-}
+  addSection, fitToBar, isGenreSound, isTouched, moveChord, restoreChord, transposeSong, playbackForGenre, restoreSection, updateSection, type Project,
+} from '../../state/project';
+import { useStudio } from '../../app/studio';
+import { useTransport } from '../../app/transport';
+import { ChordEditor, type DiagramKind } from './ChordEditor';
+import { ChordName, prettySymbol, Seg, Sheet } from '../../components/ui';
+import { IconDice, IconGrip, IconLock, IconMinus, IconPlus, IconSpark, IconTrash, IconUnlock } from '../../components/Icons';
 
 const vibeSignature = (p: Project) => `${p.genre}|${p.mode}|${p.complexity}|${p.length}`;
 
-export function WriteView({ api, flats, pos, onEdit, toast }: Props) {
-  const { project: p, update } = api;
-  const section = p.sections[p.activeSection] ?? p.sections[0];
+export function ChordsEditor() {
+  const { api, project: p, section, flats, toast, auditionChord } = useStudio();
+  const { update } = api;
+  const [editing, setEditing] = useState<number | null>(null);
+  const [diagram, setDiagram] = useState<DiagramKind>('guitar');
+  const onEdit = setEditing;
+  const pos = useTransport((s) => s.pos);
   const ids = useId();
   const [showMore, setShowMore] = useState(false);
   const [typed, setTyped] = useState('');
@@ -36,7 +34,7 @@ export function WriteView({ api, flats, pos, onEdit, toast }: Props) {
 
   const generate = () => {
     update((prev) => {
-      const chords = generateProgression({ tonic: prev.tonic, mode: prev.mode, genre: prev.genre, complexity: prev.complexity, length: prev.length, existing: prev.sections[prev.activeSection].chords });
+      const chords = fitToBar(generateProgression({ tonic: prev.tonic, mode: prev.mode, genre: prev.genre, complexity: prev.complexity, length: prev.length, existing: prev.sections[prev.activeSection].chords }), prev.timeSig);
       return updateSection(prev, prev.activeSection, (s) => ({ ...s, chords }));
     });
     setGeneratedFor(vibeSignature(p));
@@ -50,7 +48,7 @@ export function WriteView({ api, flats, pos, onEdit, toast }: Props) {
       ...prev,
       genre: g,
       bpm: prev.bpm === GENRES[prev.genre].bpm ? GENRES[g].bpm : prev.bpm,
-      playback: keepSound ? prev.playback : playbackForGenre(g, prev.playback),
+      playback: keepSound ? prev.playback : playbackForGenre(g, prev.playback, prev.timeSig),
     }));
     if (keepSound) toast(`Genre set to ${GENRES[g].label}. Your own band settings were kept.`);
   };
@@ -60,11 +58,7 @@ export function WriteView({ api, flats, pos, onEdit, toast }: Props) {
     mood: MOODS[prev.mood].mode === mode ? prev.mood : (Object.keys(MOODS) as MoodId[]).find((m) => MOODS[m].mode === mode) ?? prev.mood,
   }));
 
-  const transpose = (semis: number) => update((prev) => ({
-    ...prev,
-    tonic: (prev.tonic + semis + 12) % 12,
-    sections: prev.sections.map((s) => ({ ...s, chords: s.chords.map((c) => transposeChord(c, semis)) })),
-  }));
+  const transpose = (semis: number) => update((prev) => transposeSong(prev, semis));
 
   const toggleLock = (i: number) => update((prev) => updateSection(prev, prev.activeSection, (s) => ({ ...s, chords: s.chords.map((c, j) => (j === i ? { ...c, locked: !c.locked } : c)) })));
 
@@ -132,8 +126,8 @@ export function WriteView({ api, flats, pos, onEdit, toast }: Props) {
     const tonic = Math.floor(Math.random() * 12);
     const keepSound = !isGenreSound(p.playback, p.genre);
     const next = update((prev) => {
-      const base = { ...prev, genre: g, mood: m, mode: MOODS[m].mode, tonic, bpm: GENRES[g].bpm, playback: keepSound ? prev.playback : playbackForGenre(g, prev.playback) };
-      const chords = generateProgression({ tonic, mode: base.mode, genre: g, complexity: base.complexity, length: base.length, existing: prev.sections[prev.activeSection].chords });
+      const base = { ...prev, genre: g, mood: m, mode: MOODS[m].mode, tonic, bpm: GENRES[g].bpm, playback: keepSound ? prev.playback : playbackForGenre(g, prev.playback, prev.timeSig) };
+      const chords = fitToBar(generateProgression({ tonic, mode: base.mode, genre: g, complexity: base.complexity, length: base.length, existing: prev.sections[prev.activeSection].chords }), base.timeSig);
       return updateSection(base, base.activeSection, (s) => ({ ...s, chords }));
     });
     setGeneratedFor(vibeSignature(next));
@@ -159,7 +153,7 @@ export function WriteView({ api, flats, pos, onEdit, toast }: Props) {
       <section className="card" aria-label="Chords">
         <div className="sections" role="group" aria-label="Song sections">
           {p.sections.map((s, i) => (
-            <button key={s.id} className={`section-tab ${pos && pos.sectionIndex === i ? 'playing' : ''}`} aria-pressed={i === p.activeSection} onClick={() => update((prev) => ({ ...prev, activeSection: i }), false)}>
+            <button key={s.id} className={`section-tab ${pos && pos.sectionIndex === i ? 'playing' : ''}`} aria-pressed={i === p.activeSection} onClick={() => update((prev) => ({ ...prev, activeSection: i }), { record: false })}>
               {s.name}{s.repeat > 1 && <span className="rep">×{s.repeat}</span>}
             </button>
           ))}
@@ -235,7 +229,7 @@ export function WriteView({ api, flats, pos, onEdit, toast }: Props) {
             <button className="icon-btn" aria-label="More repeats" onClick={() => update((prev) => updateSection(prev, prev.activeSection, (s) => ({ ...s, repeat: Math.min(8, s.repeat + 1) })))}><IconPlus size={18} /></button>
           </div>
           <span className="spacer" />
-          <input className="input" style={{ width: 130, height: 44 }} value={section.name} onChange={(e) => update((prev) => updateSection(prev, prev.activeSection, (s) => ({ ...s, name: e.target.value.slice(0, 24) })), false)} aria-label="Section name" />
+          <input className="input" style={{ width: 130, height: 44 }} value={section.name} onChange={(e) => update((prev) => updateSection(prev, prev.activeSection, (s) => ({ ...s, name: e.target.value.slice(0, 24) })), { key: 'section-name' })} aria-label="Section name" />
           {p.sections.length > 1 && <button className="icon-btn" aria-label={`Delete section ${section.name}`} onClick={removeSection}><IconTrash size={18} /></button>}
         </div>
       </section>
@@ -295,10 +289,26 @@ export function WriteView({ api, flats, pos, onEdit, toast }: Props) {
         )}
       </section>
 
-      <section className="card">
-        <div className="card-head"><div><h2><label htmlFor={`${ids}-notes`}>Lyrics & notes</label></h2><div className="sub">Jot down lines, ideas or a hook. Saved with the song.</div></div></div>
-        <textarea id={`${ids}-notes`} className="input" rows={4} placeholder="Verse 1 — …" value={p.notes} onChange={(e) => update((prev) => ({ ...prev, notes: e.target.value }), false)} />
-      </section>
+      <Sheet open={editing !== null && !!section.chords[editing]} onClose={() => setEditing(null)} label="Edit chord">
+        {editing !== null && (
+          <ChordEditor chords={section.chords} index={editing} tonic={p.tonic} mode={p.mode} flats={flats} diagram={diagram} onDiagram={setDiagram}
+            onChange={(c) => update((prev) => updateSection(prev, prev.activeSection, (s) => ({ ...s, chords: s.chords.map((x, i) => (i === editing ? c : x)) })))}
+            onAudition={auditionChord}
+            onNavigate={(i) => { setEditing(i); auditionChord(section.chords[i]); }}
+            onMove={(d) => { update((prev) => moveChord(prev, editing, editing + d)); setEditing(editing + d); }}
+            onDuplicate={() => {
+              update((prev) => updateSection(prev, prev.activeSection, (s) => ({ ...s, chords: [...s.chords.slice(0, editing + 1), { ...s.chords[editing], id: uid(), locked: false }, ...s.chords.slice(editing + 1)] })));
+              setEditing(editing + 1);
+            }}
+            onDelete={() => {
+              const removed = section.chords[editing];
+              update((prev) => updateSection(prev, prev.activeSection, (s) => ({ ...s, chords: s.chords.filter((_, j) => j !== editing) })));
+              setEditing(null);
+              toast(`Removed ${chordSymbol(removed, flats)}`, { label: 'Undo', run: () => update((prev) => restoreChord(prev, section.id, editing, removed)) });
+            }}
+            onClose={() => setEditing(null)} />
+        )}
+      </Sheet>
     </div>
   );
 }

@@ -1,23 +1,14 @@
 import { useState } from 'react';
-import { ALL_SAMPLE_PATHS, SAMPLE_BASE } from '../audio/engine';
-import { Seg } from './ui';
-import { IconDownload, IconX } from './Icons';
-
-export type ThemePref = 'system' | 'dark' | 'light';
-export type Spelling = 'auto' | 'sharps' | 'flats';
+import type { Prefs } from '../../app/Dialogs';
+import { ALL_SAMPLE_PATHS, SAMPLE_BASE } from '../../audio/engine';
+import { Seg } from '../../components/ui';
+import { IconDownload, IconX } from '../../components/Icons';
 
 // Must match the cache name used for samples in public/sw.js.
 export const SAMPLE_CACHE = 'stagewrite-samples-v1';
 
-interface Props {
-  theme: ThemePref;
-  onTheme: (t: ThemePref) => void;
-  spelling: Spelling;
-  onSpelling: (s: Spelling) => void;
-  onClose: () => void;
-}
-
-export function SettingsPanel({ theme, onTheme, spelling, onSpelling, onClose }: Props) {
+export function SettingsPanel({ prefs, onClose }: { prefs: Prefs; onClose: () => void }) {
+  const { theme, setTheme, spelling, setSpelling } = prefs;
   const [offline, setOffline] = useState<{ state: 'idle' | 'busy' | 'done' | 'error'; done: number }>({ state: 'idle', done: 0 });
 
   const cacheSounds = async () => {
@@ -57,11 +48,11 @@ export function SettingsPanel({ theme, onTheme, spelling, onSpelling, onClose }:
       </div>
       <section>
         <h3 id="set-theme">Theme</h3>
-        <Seg value={theme} onChange={onTheme} label="Theme" options={[{ value: 'system', label: 'Auto' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} />
+        <Seg value={theme} onChange={setTheme} label="Theme" options={[{ value: 'system', label: 'Auto' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} />
       </section>
       <section>
         <h3>Note names</h3>
-        <Seg value={spelling} onChange={onSpelling} label="Note spelling" options={[{ value: 'auto', label: 'By key' }, { value: 'sharps', label: 'Sharps ♯' }, { value: 'flats', label: 'Flats ♭' }]} />
+        <Seg value={spelling} onChange={setSpelling} label="Note spelling" options={[{ value: 'auto', label: 'By key' }, { value: 'sharps', label: 'Sharps ♯' }, { value: 'flats', label: 'Flats ♭' }]} />
       </section>
       <section>
         <h3>Offline sounds</h3>

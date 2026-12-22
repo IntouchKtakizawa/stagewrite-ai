@@ -1,0 +1,64 @@
+import { engine } from '../audio/engine';
+import { barTicks } from '../music/timing';
+import { addSection, addTrack, duplicateSection, newTrack, transposeSong } from '../state/project';
+import { useCommands, type Command } from './commands';
+import { setPlayScope, useTransport } from './transport';
+import { setUi, showEditor, useUi, type EditorId, type Studio, type ThemePref } from './studio';
+
+interface Args { studio: Studio; goToStart: () => void; newSong: () => void; theme: ThemePref; setTheme: (t: ThemePref) => void }
+
+const EDITOR_NAMES: [EditorId, string][] = [['chords', 'Chords'], ['piano', 'Piano roll'], ['score', 'Score'], ['drums', 'Drums'], ['mixer', 'Mixer'], ['lyrics', 'Lyrics']];
+
+/** Commands that work anywhere. Editors add their own while they are open. */
+export function useGlobalCommands({ studio, goToStart, newSong, theme, setTheme }: Args) {
+  const { api, project: p, openDialog, togglePlay } = studio;
+  const { update } = api;
+  const mode = useUi((s) => s.mode);
+  const editor = useUi((s) => s.editor);
+  const inspectorOpen = useUi((s) => s.inspectorOpen);
+  const scope = useTransport((s) => s.scope);
+  const playing = useTransport((s) => s.status !== 'stopped');
+  const pb = p.playback;
+  const flip = (k: 'loop' | 'metronome' | 'countIn' | 'humanize') => update((prev) => ({ ...prev, playback: { ...prev.playback, [k]: !prev.playback[k] } }));
+  const bar = barTicks(p.timeSig);
+
+  const commands: Command[] = [
+    { id: 'file.new', label: 'New song', menu: 'File', group: 'new', keys: ['Alt+N'], run: newSong },
+    { id: 'file.template', label: 'New from template…', menu: 'File', group: 'new', run: () => openDialog('new') },
+    { id: 'file.projects', label: 'Open project…', menu: 'File', group: 'new', keys: ['Mod+O'], run: () => setUi({ mode: 'projects' }) },
+    { id: 'file.import', label: 'Import…', menu: 'File', group: 'io', keys: ['Mod+I'], run: () => openDialog('import') },
+    { id: 'file.export', label: 'Export…', menu: 'File', group: 'io', keys: ['Mod+E'], run: () => openDialog('export') },
+    { id: 'file.history', label: 'Version history…', menu: 'File', group: 'history', run: () => openDialog('history') },
+    { id: 'file.settings', label: 'Settings…', menu: 'File', group: 'settings', keys: ['Mod+,'], run: () => openDialog('settings') },
+
+    { id: 'edit.undo', label: 'Undo', menu: 'Edit', group: 'undo', keys: ['Mod+Z'], enabled: api.canUndo, repeat: true, run: api.undo },
+    { id: 'edit.redo', label: 'Redo', menu: 'Edit', group: 'undo', keys: ['Mod+Shift+Z', 'Mod+Y'], enabled: api.canRedo, repeat: true, run: api.redo },
+
+    { id: 'song.section', label: 'Add section', menu: 'Song', group: 'section', keys: ['Alt+S'], run: () => update(addSection) },
+    { id: 'song.duplicate', label: 'Duplicate section', menu: 'Song', group: 'section', keys: ['Alt+D'], run: () => update((prev) => duplicateSection(prev, prev.activeSection)) },
+    { id: 'song.track', label: 'Add track', menu: 'Song', group: 'track', keys: ['Alt+T'], run: () => { const t = newTrack('piano', `Track ${p.tracks.length + 1}`); update((prev) => addTrack(prev, t)); setUi({ trackId: t.id }); } },
+    { id: 'song.up', label: 'Transpose song up a semitone', menu: 'Song', group: 'key', keys: ['Alt+ArrowUp'], repeat: true, run: () => update((prev) => transposeSong(prev, 1)) },
+    { id: 'song.down', label: 'Transpose song down a semitone', menu: 'Song', group: 'key', keys: ['Alt+ArrowDown'], repeat: true, run: () => update((prev) => transposeSong(prev, -1)) },
+    { id: 'song.compose', label: 'Compose…', menu: 'Song', group: 'compose', keys: ['G'], run: () => setUi({ mode: 'studio', inspectorOpen: true, inspector: 'compose', pane: 'inspector' }) },
+
+    { id: 'play.toggle', label: playing ? 'Stop' : 'Play', menu: 'Playback', group: 'play', keys: ['Space'], enabled: mode !== 'tune', run: togglePlay },
+    { id: 'play.start', label: 'Go to start', menu: 'Playback', group: 'play', keys: ['Enter', 'Home'], run: goToStart },
+    { id: 'play.back', label: 'Back one bar', menu: 'Playback', group: 'play', keys: [','], repeat: true, run: () => engine.seek(Math.max(0, (Math.ceil(engine.tick / bar) - 1) * bar)) },
+    { id: 'play.forward', label: 'Forward one bar', menu: 'Playback', group: 'play', keys: ['.'], repeat: true, run: () => engine.seek((Math.floor(engine.tick / bar) + 1) * bar) },
+    { id: 'play.section', label: 'Play only this section', menu: 'Playback', group: 'options', keys: ['S'], checked: scope === 'section', run: () => setPlayScope(scope === 'section' ? 'song' : 'section') },
+    { id: 'play.loop', label: 'Loop', menu: 'Playback', group: 'options', keys: ['L'], checked: pb.loop, run: () => flip('loop') },
+    { id: 'play.metronome', label: 'Metronome', menu: 'Playback', group: 'options', keys: ['K'], checked: pb.metronome, run: () => flip('metronome') },
+    { id: 'play.countin', label: 'Count-in', menu: 'Playback', group: 'options', checked: pb.countIn, run: () => flip('countIn') },
+    { id: 'play.humanize', label: 'Humanise the band', menu: 'Playback', group: 'options', checked: pb.humanize, run: () => flip('humanize') },
+
+    ...EDITOR_NAMES.map(([id, label], i): Command => ({ id: `view.${id}`, label, menu: 'View', group: 'editor', keys: [String(i + 1)], checked: mode === 'studio' && editor === id, run: () => showEditor(id) })),
+    { id: 'view.inspector', label: 'Inspector', menu: 'View', group: 'panels', keys: ['I'], checked: inspectorOpen, run: () => setUi({ inspectorOpen: !inspectorOpen }) },
+    { id: 'view.learn', label: 'Learn', menu: 'View', group: 'modes', checked: mode === 'learn', run: () => setUi({ mode: 'learn' }) },
+    { id: 'view.tuner', label: 'Tuner', menu: 'View', group: 'modes', checked: mode === 'tune', run: () => setUi({ mode: 'tune' }) },
+    { id: 'view.theme', label: theme === 'dark' ? 'Use light theme' : 'Use dark theme', menu: 'View', group: 'theme', run: () => setTheme(theme === 'dark' ? 'light' : 'dark') },
+
+    { id: 'help.palette', label: 'Find a command…', menu: 'Help', keys: ['Mod+K'], run: () => openDialog('palette') },
+    { id: 'help.shortcuts', label: 'Keyboard shortcuts', menu: 'Help', keys: ['?'], run: () => openDialog('shortcuts') },
+  ];
+  useCommands(commands);
+}

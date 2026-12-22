@@ -2,11 +2,11 @@ import { useId, useMemo, useState } from 'react';
 import {
   chordFunction, chordSymbol, FUNCTION_INFO, noteName, QUALITIES, QUALITY_ORDER, romanNumeral, scalePitchClasses, suggestReplacements,
   chordPitchClasses, type Chord, type ModeId,
-} from '../music/theory';
-import { findShapes } from '../music/voicings';
-import { ChordDiagram } from './Diagrams';
-import { ChordName, Seg } from './ui';
-import { IconArrowLeft, IconChevron, IconCopy, IconDice, IconLock, IconPlay, IconTrash, IconUnlock, IconX } from './Icons';
+} from '../../music/theory';
+import { findShapes } from '../../music/voicings';
+import { ChordDiagram } from '../../components/Diagrams';
+import { ChordName, Seg } from '../../components/ui';
+import { IconArrowLeft, IconChevron, IconCopy, IconDice, IconLock, IconPlay, IconTrash, IconUnlock, IconX } from '../../components/Icons';
 
 export type DiagramKind = 'guitar' | 'ukulele' | 'piano';
 

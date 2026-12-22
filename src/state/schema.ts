@@ -6,13 +6,43 @@ import {
   type Chord, type Complexity, type GenreId, type ModeId, type MoodId, type Quality,
 } from '../music/theory';
 import {
-  BASS_STYLES, cloneDrums, COMP_STYLES, DRUM_PRESETS, DRUM_VOICES, GENRE_DEFAULTS, INSTRUMENTS, STEPS_PER_BAR,
-  type BassStyle, type ChordInstrument, type CompStyle, type DrumPattern,
+  BASS_STYLES, COMP_STYLES, DRUM_PRESETS, DRUM_VOICES, fitDrums, GENRE_DEFAULTS, INSTRUMENTS, isTrackInstrument,
+  type BassStyle, type ChordInstrument, type CompStyle, type DrumPattern, type InstrumentId,
 } from '../audio/presets';
+import { barTicks, COMMON_TIME, PPQ, stepsPerBar, type TimeSignature } from '../music/timing';
+import { clampPitch, clampVel, MIN_NOTE_TICKS, sortNotes, type NoteEvent } from '../music/notes';
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
-export interface Section { id: string; name: string; chords: Chord[]; repeat: number }
+/** Notes are kept per section and per track, so sections can be repeated, moved and reused. */
+export interface Section {
+  id: string;
+  name: string;
+  /** Harmony. May be empty: a section can hold melody only. */
+  chords: Chord[];
+  repeat: number;
+  /** Shortest length in bars. The section grows past it when its chords are longer. */
+  bars: number;
+  /** Track id to notes, in ticks from the start of the section. */
+  notes: Record<string, NoteEvent[]>;
+}
+
+export interface Track {
+  id: string;
+  name: string;
+  instrument: InstrumentId;
+  /** 0..1 */
+  volume: number;
+  /** -1 (left) .. 1 (right) */
+  pan: number;
+  mute: boolean;
+  solo: boolean;
+  clef: 'treble' | 'bass';
+}
+
+/** Channels played by the band: they follow the chords instead of holding notes. */
+export type BandChannel = 'chords' | 'bass' | 'drums';
+export const BAND_CHANNELS: BandChannel[] = ['chords', 'bass', 'drums'];
 
 export interface PlaybackSettings {
   instrument: ChordInstrument;
@@ -27,6 +57,8 @@ export interface PlaybackSettings {
   countIn: boolean;
   loop: boolean;
   mix: { chords: number; bass: number; drums: number; click: number };
+  mute: Record<BandChannel, boolean>;
+  solo: Record<BandChannel, boolean>;
 }
 
 export interface Project {
@@ -40,16 +72,23 @@ export interface Project {
   complexity: Complexity;
   length: 4 | 8;
   bpm: number;
+  timeSig: TimeSignature;
+  tracks: Track[];
   sections: Section[];
   activeSection: number;
   notes: string;
   playback: PlaybackSettings;
+  /** Folder in the project browser; empty means none. */
+  folder: string;
+  favourite: boolean;
   createdAt: number;
   updatedAt: number;
 }
 
-export const LIMITS = { name: 80, sectionName: 24, notes: 20000, sections: 32, chordsPerSection: 64, repeat: 8 };
+export const LIMITS = { name: 80, sectionName: 24, notes: 20000, sections: 64, chordsPerSection: 256, repeat: 16, bars: 256, tracks: 24, notesPerPart: 20000, trackName: 40, folder: 40 };
+/** Chord lengths offered in the UI, in quarter notes. Stored lengths may be any half-beat multiple. */
 export const CHORD_BEATS = [1, 2, 3, 4, 6, 8] as const;
+export const MAX_CHORD_BEATS = 32;
 
 type Obj = Record<string, unknown>;
 const isObj = (x: unknown): x is Obj => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -69,7 +108,7 @@ export function parseChord(x: unknown): Chord | null {
   if (root === undefined) return null;
   const quality = oneOf<Quality>(x.quality, QUALITIES, '');
   const beatsRaw = num(x.beats);
-  const beats = beatsRaw !== undefined && (CHORD_BEATS as readonly number[]).includes(beatsRaw) ? beatsRaw : 4;
+  const beats = beatsRaw !== undefined && beatsRaw >= 0.5 && beatsRaw <= MAX_CHORD_BEATS ? Math.round(beatsRaw * 2) / 2 : 4;
   const bass = x.bass === undefined || x.bass === null || num(x.bass) === -1 ? undefined : pc(x.bass);
   const chord: Chord = { id: str(x.id, 40, uid()), root, quality, beats };
   if (bass !== undefined && bass !== root) chord.bass = bass;
@@ -77,15 +116,70 @@ export function parseChord(x: unknown): Chord | null {
   return chord;
 }
 
-function parseSection(x: unknown, i: number): Section | null {
-  if (!isObj(x) || !Array.isArray(x.chords)) return null;
-  const chords = x.chords.slice(0, LIMITS.chordsPerSection).map(parseChord).filter((c): c is Chord => c !== null);
-  if (!chords.length) return null;
-  const repeat = Math.min(LIMITS.repeat, Math.max(1, Math.round(num(x.repeat) ?? 1)));
-  return { id: str(x.id, 40, uid()), name: str(x.name, LIMITS.sectionName, `Part ${i + 1}`), chords, repeat };
+export function parseNote(x: unknown): NoteEvent | null {
+  if (!isObj(x)) return null;
+  const pitch = num(x.pitch), start = num(x.start), dur = num(x.dur);
+  if (pitch === undefined || start === undefined || dur === undefined || start < 0 || dur <= 0) return null;
+  return { id: str(x.id, 40, uid()), pitch: clampPitch(pitch), start: Math.round(start), dur: Math.max(MIN_NOTE_TICKS, Math.round(dur)), vel: clampVel(num(x.vel) ?? 90) };
 }
 
-export function playbackForGenre(genre: GenreId, base?: Partial<PlaybackSettings>): PlaybackSettings {
+function parseTrack(x: unknown, i: number): Track | null {
+  if (!isObj(x)) return null;
+  const instrument = isTrackInstrument(x.instrument) ? x.instrument : 'piano';
+  return {
+    id: str(x.id, 40, uid()),
+    name: str(x.name, LIMITS.trackName, `Track ${i + 1}`),
+    instrument,
+    volume: unit(x.volume, 0.8),
+    pan: Math.min(1, Math.max(-1, num(x.pan) ?? 0)),
+    mute: bool(x.mute, false),
+    solo: bool(x.solo, false),
+    clef: oneOf<'treble' | 'bass'>(x.clef, ['treble', 'bass'], instrument === 'bass' ? 'bass' : 'treble'),
+  };
+}
+
+function parseSection(x: unknown, i: number, trackIds: ReadonlySet<string>): Section | null {
+  if (!isObj(x)) return null;
+  const chords = (Array.isArray(x.chords) ? x.chords : []).slice(0, LIMITS.chordsPerSection).map(parseChord).filter((c): c is Chord => c !== null);
+  const notes: Record<string, NoteEvent[]> = {};
+  if (isObj(x.notes)) {
+    for (const [id, list] of Object.entries(x.notes)) {
+      if (!trackIds.has(id) || !Array.isArray(list)) continue;
+      const seen = new Set<string>();
+      const parsed = list.slice(0, LIMITS.notesPerPart).map(parseNote).filter((n): n is NoteEvent => n !== null)
+        .map((n) => { const fresh = seen.has(n.id) ? { ...n, id: uid() } : n; seen.add(fresh.id); return fresh; });
+      if (parsed.length) notes[id] = sortNotes(parsed);
+    }
+  }
+  const bars = num(x.bars);
+  // Before version 3 a section without chords could not exist, so an empty one there is damage.
+  if (!chords.length && bars === undefined && !Object.keys(notes).length) return null;
+  const repeat = Math.min(LIMITS.repeat, Math.max(1, Math.round(num(x.repeat) ?? 1)));
+  return {
+    id: str(x.id, 40, uid()), name: str(x.name, LIMITS.sectionName, `Part ${i + 1}`), chords, repeat,
+    bars: Math.min(LIMITS.bars, Math.max(1, Math.round(bars ?? 1))), notes,
+  };
+}
+
+function parseTimeSig(x: unknown): TimeSignature {
+  if (!isObj(x)) return COMMON_TIME;
+  const n = num(x.num), d = num(x.den);
+  if (n === undefined || !(d === 2 || d === 4 || d === 8 || d === 16) || n < 1 || n > 16) return COMMON_TIME;
+  return { num: Math.round(n), den: d };
+}
+
+/** Length of one pass of a section: its chords, its notes or its minimum bars, whichever is longest, in whole bars. */
+export function sectionTicks(s: Section, ts: TimeSignature): number {
+  const bar = barTicks(ts);
+  let end = s.chords.reduce((m, c) => m + c.beats * PPQ, 0);
+  // Bars written out in full by the chords set the length even when they do not fill the last bar.
+  const chordEnd = end;
+  for (const list of Object.values(s.notes)) for (const n of list) end = Math.max(end, n.start + 1);
+  if (end === chordEnd && chordEnd >= s.bars * bar) return chordEnd;
+  return Math.max(s.bars * bar, Math.ceil(end / bar) * bar);
+}
+
+export function playbackForGenre(genre: GenreId, base?: Partial<PlaybackSettings>, ts: TimeSignature = COMMON_TIME): PlaybackSettings {
   const d = GENRE_DEFAULTS[genre];
   return {
     instrument: d.instrument,
@@ -93,13 +187,15 @@ export function playbackForGenre(genre: GenreId, base?: Partial<PlaybackSettings
     bass: d.bass,
     drumsOn: base?.drumsOn ?? true,
     drumPreset: d.drums,
-    drums: cloneDrums(DRUM_PRESETS[d.drums].pattern),
+    drums: fitDrums(DRUM_PRESETS[d.drums].pattern, stepsPerBar(ts)),
     swing: d.swing,
     humanize: base?.humanize ?? true,
     metronome: base?.metronome ?? false,
     countIn: base?.countIn ?? false,
     loop: base?.loop ?? true,
     mix: base?.mix ? { ...base.mix } : { chords: 0.8, bass: 0.75, drums: 0.7, click: 0.5 },
+    mute: base?.mute ? { ...base.mute } : { chords: false, bass: false, drums: false },
+    solo: base?.solo ? { ...base.solo } : { chords: false, bass: false, drums: false },
   };
 }
 
@@ -109,20 +205,21 @@ export function isGenreSound(pb: PlaybackSettings, genre: GenreId): boolean {
   return pb.instrument === d.instrument && pb.comp === d.comp && pb.bass === d.bass && pb.drumPreset === d.drums && Math.abs(pb.swing - d.swing) < 0.005;
 }
 
-function parseDrums(x: unknown, fallback: DrumPattern): DrumPattern {
-  if (!isObj(x)) return cloneDrums(fallback);
+function parseDrums(x: unknown, fallback: DrumPattern, steps: number): DrumPattern {
+  if (!isObj(x)) return fallback;
   const out = {} as DrumPattern;
   for (const v of DRUM_VOICES) {
     const row = x[v];
-    out[v] = Array.from({ length: STEPS_PER_BAR }, (_, i) => (Array.isArray(row) ? row[i] === true : false));
+    out[v] = Array.from({ length: steps }, (_, i) => (Array.isArray(row) ? row[i] === true : false));
   }
   return out;
 }
 
-function parsePlayback(x: unknown, genre: GenreId): PlaybackSettings {
-  const d = playbackForGenre(genre);
+function parsePlayback(x: unknown, genre: GenreId, ts: TimeSignature): PlaybackSettings {
+  const d = playbackForGenre(genre, undefined, ts);
   if (!isObj(x)) return d;
   const mix = isObj(x.mix) ? x.mix : {};
+  const flags = (v: unknown) => { const o = isObj(v) ? v : {}; return { chords: o.chords === true, bass: o.bass === true, drums: o.drums === true }; };
   const preset = typeof x.drumPreset === 'string' && (x.drumPreset === 'custom' || x.drumPreset in DRUM_PRESETS) ? x.drumPreset : d.drumPreset;
   return {
     instrument: oneOf<ChordInstrument>(x.instrument, INSTRUMENTS, d.instrument),
@@ -130,25 +227,33 @@ function parsePlayback(x: unknown, genre: GenreId): PlaybackSettings {
     bass: oneOf<BassStyle>(x.bass, BASS_STYLES.map((b) => b.value), d.bass),
     drumsOn: bool(x.drumsOn, d.drumsOn),
     drumPreset: preset,
-    drums: parseDrums(x.drums, d.drums),
+    drums: parseDrums(x.drums, d.drums, stepsPerBar(ts)),
     swing: unit(x.swing, d.swing),
     humanize: bool(x.humanize, d.humanize),
     metronome: bool(x.metronome, d.metronome),
     countIn: bool(x.countIn, d.countIn),
     loop: bool(x.loop, d.loop),
     mix: { chords: unit(mix.chords, d.mix.chords), bass: unit(mix.bass, d.mix.bass), drums: unit(mix.drums, d.mix.drums), click: unit(mix.click, d.mix.click) },
+    mute: flags(x.mute),
+    solo: flags(x.solo),
   };
 }
 
 /**
  * Validate and repair an untrusted song. Returns null only when nothing usable is left
- * (not an object, or no section with at least one valid chord).
+ * (not an object, or no usable section). A song saved by a newer StageWrite is also refused:
+ * reading it here would silently drop whatever this version does not know.
  */
 export function parseProject(x: unknown): Project | null {
   if (!isObj(x) || !Array.isArray(x.sections)) return null;
-  const sections = x.sections.slice(0, LIMITS.sections).map(parseSection).filter((s): s is Section => s !== null);
+  if ((num(x.schemaVersion) ?? 0) > SCHEMA_VERSION) return null;
+  const trackSeen = new Set<string>();
+  const tracks = (Array.isArray(x.tracks) ? x.tracks : []).slice(0, LIMITS.tracks).map(parseTrack)
+    .filter((t): t is Track => t !== null && !trackSeen.has(t.id) && !!trackSeen.add(t.id));
+  const sections = x.sections.slice(0, LIMITS.sections).map((s, i) => parseSection(s, i, trackSeen)).filter((s): s is Section => s !== null);
   if (!sections.length) return null;
   const genre = oneOf<GenreId>(x.genre, GENRES, 'pop');
+  const timeSig = parseTimeSig(x.timeSig);
   const mode = oneOf<ModeId>(x.mode, MODES, 'major');
   const now = Date.now();
   const createdAt = num(x.createdAt) ?? now;
@@ -164,10 +269,14 @@ export function parseProject(x: unknown): Project | null {
     complexity: oneOf<Complexity>(x.complexity, ['simple', 'standard', 'rich'], 'standard'),
     length: len === 8 ? 8 : 4,
     bpm: clampBpm(num(x.bpm) ?? GENRES[genre].bpm),
+    timeSig,
+    tracks,
     sections,
     activeSection: Math.min(sections.length - 1, Math.max(0, Math.round(num(x.activeSection) ?? 0))),
     notes: typeof x.notes === 'string' ? x.notes.slice(0, LIMITS.notes) : '',
-    playback: parsePlayback(x.playback, genre),
+    playback: parsePlayback(x.playback, genre, timeSig),
+    folder: typeof x.folder === 'string' ? x.folder.trim().slice(0, LIMITS.folder) : '',
+    favourite: x.favourite === true,
     createdAt,
     updatedAt: num(x.updatedAt) ?? createdAt,
   };
@@ -175,11 +284,19 @@ export function parseProject(x: unknown): Project | null {
 
 // ---------- share links ----------
 
-/** Compact share payload. Lyrics are included; band settings follow the genre on the other side. */
+/**
+ * Compact share payload: chords, melody tracks, metre and lyrics. Band settings follow the genre on
+ * the other side. Links from every earlier version still open.
+ */
 export function encodeShare(p: Project): string {
   const compact = {
     v: SCHEMA_VERSION, n: p.name, t: p.tonic, m: p.mode, g: p.genre, b: p.bpm, o: p.notes.slice(0, 2000) || undefined,
-    s: p.sections.map((s) => [s.name, s.repeat, s.chords.map((c) => [c.root, c.quality, c.beats, c.bass ?? -1])]),
+    q: [p.timeSig.num, p.timeSig.den],
+    k: p.tracks.length ? p.tracks.map((t) => [t.name, t.instrument, t.volume, t.pan, t.clef]) : undefined,
+    s: p.sections.map((s) => [
+      s.name, s.repeat, s.chords.map((c) => [c.root, c.quality, c.beats, c.bass ?? -1]), s.bars,
+      p.tracks.map((t) => (s.notes[t.id] ?? []).flatMap((n) => [n.pitch, n.start, n.dur, n.vel])),
+    ]),
   };
   const bytes = new TextEncoder().encode(JSON.stringify(compact));
   let bin = '';
@@ -194,12 +311,26 @@ export function decodeShare(code: string): Project | null {
     const c: unknown = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (ch) => ch.charCodeAt(0))));
     if (!isObj(c) || !Array.isArray(c.s)) return null;
     const now = Date.now();
+    const trackIds: string[] = [];
+    const tracks = (Array.isArray(c.k) ? c.k : []).map((t: unknown) => {
+      const [name, instrument, volume, pan, clef] = Array.isArray(t) ? t : [];
+      const id = uid();
+      trackIds.push(id);
+      return { id, name, instrument, volume, pan, clef };
+    });
+    const unpack = (flat: unknown) => {
+      const out = [];
+      if (Array.isArray(flat)) for (let i = 0; i + 3 < flat.length; i += 4) out.push({ pitch: flat[i], start: flat[i + 1], dur: flat[i + 2], vel: flat[i + 3] });
+      return out;
+    };
     return parseProject({
+      timeSig: Array.isArray(c.q) ? { num: c.q[0], den: c.q[1] } : undefined, tracks,
       id: uid(), name: typeof c.n === 'string' ? c.n : 'Shared song', tonic: c.t, mode: c.m, genre: c.g, bpm: c.b, notes: c.o,
       sections: c.s.map((s: unknown) => {
-        const [name, repeat, chords] = Array.isArray(s) ? s : [];
+        const [name, repeat, chords, bars, parts] = Array.isArray(s) ? s : [];
         return {
-          name, repeat,
+          name, repeat, bars,
+          notes: Object.fromEntries(trackIds.map((id, i) => [id, unpack(Array.isArray(parts) ? parts[i] : undefined)])),
           chords: Array.isArray(chords) ? chords.map((ch: unknown) => {
             const [root, quality, beats, bass] = Array.isArray(ch) ? ch : [];
             return { root, quality, beats, bass };

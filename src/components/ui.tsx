@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { IconX } from './Icons';
 
 export function Seg<T extends string | number>({ value, options, onChange, label }: { value: T; options: { value: T; label: ReactNode }[]; onChange: (v: T) => void; label?: string }) {
   return (
@@ -24,7 +25,7 @@ export function Switch({ checked, onChange, label, desc }: { checked: boolean; o
  * focus inside, keeps Tab inside, makes the page behind inert and closes on Escape. Focus
  * returns to whatever opened it.
  */
-export function Sheet({ open, onClose, children, label }: { open: boolean; onClose: () => void; children: ReactNode; label: string }) {
+export function Sheet({ open, onClose, children, label, className = 'sheet' }: { open: boolean; onClose: () => void; children: ReactNode; label: string; className?: string }) {
   const ref = useRef<HTMLDialogElement>(null);
   const opener = useRef<Element | null>(null);
   const closeRef = useRef(onClose);
@@ -61,12 +62,22 @@ export function Sheet({ open, onClose, children, label }: { open: boolean; onClo
   }, []);
 
   return (
-    <dialog ref={ref} className="sheet" aria-label={label} tabIndex={-1}>
+    <dialog ref={ref} className={className} aria-label={label} tabIndex={-1}>
       <div className="sheet-body">
         <div className="sheet-grip" aria-hidden />
         {open && children}
       </div>
     </dialog>
+  );
+}
+
+/** A centred dialog with a title bar. `bare` leaves the title for screen readers only. */
+export function Dialog({ open, onClose, title, children, size = '', bare }: { open: boolean; onClose: () => void; title: string; children: ReactNode; size?: '' | 'wide'; bare?: boolean }) {
+  return (
+    <Sheet open={open} onClose={onClose} label={title} className={`dialog ${size} ${bare ? 'bare' : ''}`}>
+      {!bare && <header className="dialog-head"><h2>{title}</h2><button type="button" className="icon-btn" aria-label="Close" onClick={onClose}><IconX size={18} /></button></header>}
+      {children}
+    </Sheet>
   );
 }
 

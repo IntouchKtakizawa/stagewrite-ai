@@ -1,0 +1,110 @@
+// Every action in the app is a command. Menus, toolbar tooltips, keyboard shortcuts, the command
+// palette and the shortcut list are all generated from this registry, so they cannot disagree.
+import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+
+export type MenuId = 'File' | 'Edit' | 'Song' | 'Notes' | 'Playback' | 'View' | 'Help';
+export const MENUS: MenuId[] = ['File', 'Edit', 'Song', 'Notes', 'Playback', 'View', 'Help'];
+
+export interface Command {
+  id: string;
+  label: string;
+  menu: MenuId;
+  /** Commands with the same group sit together; a rule is drawn between groups. */
+  group?: string;
+  /** Such as 'Mod+Shift+Z', 'Space', 'ArrowUp'. Mod is Cmd on a Mac and Ctrl elsewhere. The first one is displayed. */
+  keys?: string[];
+  run: () => void;
+  enabled?: boolean;
+  /** Shown with a tick when true. */
+  checked?: boolean;
+  /** Keep out of the menu bar (still in the palette and shortcut list). */
+  hidden?: boolean;
+  /** Fire repeatedly while the key is held. */
+  repeat?: boolean;
+}
+
+const groups = new Map<symbol, Command[]>();
+let all: Command[] = [];
+const listeners = new Set<() => void>();
+const rebuild = () => {
+  // Later registrations (the focused editor) win over earlier ones with the same id.
+  const byId = new Map<string, Command>();
+  for (const g of groups.values()) for (const c of g) byId.set(c.id, c);
+  all = [...byId.values()];
+  listeners.forEach((l) => l());
+};
+
+export const getCommands = () => all;
+export const getCommand = (id: string) => all.find((c) => c.id === id);
+export const runCommand = (id: string) => { const c = getCommand(id); if (c && c.enabled !== false) c.run(); };
+export function useAllCommands(): Command[] {
+  return useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, getCommands);
+}
+
+/**
+ * Register commands while a component is mounted. `run` is always the latest closure; the registry
+ * is only rebuilt when something visible (label, state, keys) changes.
+ */
+export function useCommands(commands: Command[]) {
+  const latest = useRef(commands);
+  useEffect(() => { latest.current = commands; });
+  const shape = JSON.stringify(commands.map(({ run: _run, ...c }) => c));
+  const stable = useMemo(() => (JSON.parse(shape) as Omit<Command, 'run'>[]).map((c) => ({
+    ...c, run: () => latest.current.find((x) => x.id === c.id)?.run(),
+  })), [shape]);
+  useEffect(() => {
+    const key = Symbol('commands');
+    groups.set(key, stable);
+    rebuild();
+    return () => { groups.delete(key); rebuild(); };
+  }, [stable]);
+}
+
+// ---------- keyboard ----------
+
+export const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+
+const NAMES: Record<string, string> = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Backspace: '⌫', Delete: 'Del', Enter: '↵', Escape: 'Esc', Space: 'Space' };
+export function keyLabel(combo: string): string {
+  const parts = combo.split('+');
+  const key = parts.pop()!;
+  const mods = parts.map((m) => (isMac ? { Mod: '⌘', Shift: '⇧', Alt: '⌥' }[m] ?? m : { Mod: 'Ctrl' }[m] ?? m));
+  return [...mods, NAMES[key] ?? key.toUpperCase()].join(isMac ? '' : '+');
+}
+
+export function comboOf(e: KeyboardEvent): string {
+  // Alt changes e.key on a Mac, so letters and digits are read from the physical key then.
+  const code = /^(?:Key|Digit)(.)$/.exec(e.code)?.[1];
+  let key = e.code === 'Space' ? 'Space' : e.altKey && code ? code : e.key;
+  if (key.length === 1) key = key.toUpperCase();
+  // Shift is part of what makes "?" or "+", so it is not listed again for symbols.
+  const symbol = key.length === 1 && !/[A-Z0-9]/.test(key);
+  return [(isMac ? e.metaKey : e.ctrlKey) && 'Mod', e.altKey && 'Alt', e.shiftKey && !symbol && 'Shift', key].filter(Boolean).join('+');
+}
+
+const isTyping = (el: Element | null) => !!el?.closest('input:not([type=range]):not([type=checkbox]):not([type=radio]), textarea, select, [contenteditable="true"]');
+/** Elements that use these keys themselves. */
+const ownsKey = (el: Element | null, key: string) => {
+  if (!el) return false;
+  if (key === 'Space' || key === 'Enter') return !!el.closest('button, a[href], summary, [role="button"], [role="switch"], [role="menuitem"], [role="tab"], [role="option"]');
+  if (key.startsWith('Arrow') || key === 'Home' || key === 'End') return !!el.closest('input, [role="slider"], [role="menu"], [role="tablist"], [role="listbox"], [role="spinbutton"], [data-owns-arrows]');
+  return false;
+};
+
+export function installShortcuts(): () => void {
+  const onKey = (e: KeyboardEvent) => {
+    if (e.defaultPrevented || e.isComposing) return;
+    const el = e.target as Element | null;
+    if (document.querySelector('dialog[open], [role="menu"]')) return;
+    const combo = comboOf(e);
+    if (isTyping(el) || ownsKey(el, combo.split('+').pop()!)) return;
+    // Search from the end so an open editor's keys win over global ones.
+    const c = getCommands().findLast((x) => x.enabled !== false && x.keys?.includes(combo));
+    if (!c) return;
+    e.preventDefault();
+    if (e.repeat && !c.repeat) return;
+    c.run();
+  };
+  window.addEventListener('keydown', onKey);
+  return () => window.removeEventListener('keydown', onKey);
+}

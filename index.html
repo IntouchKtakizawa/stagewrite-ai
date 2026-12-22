@@ -2,15 +2,7 @@
 <html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
-    <script>
-      if (location.hostname === 'intouchktakizawa.github.io' &&
-          /^\/stagewrite-ai(?:\/|$)/i.test(location.pathname)) {
-        const destination = new URL('https://stagewrite.is-local.org/');
-        destination.search = location.search;
-        destination.hash = location.hash;
-        location.replace(destination.href);
-      }
-    </script>
+    <script src="./redirect.js"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>StageWrite — chord progressions & songwriting studio</title>
     <meta name="description" content="Generate, edit and hear chord progressions with real sampled instruments. A free songwriting studio that works offline on your phone." />

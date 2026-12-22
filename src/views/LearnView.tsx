@@ -6,7 +6,7 @@ import {
 import { addSection, updateSection, type Project, type ProjectApi } from '../state/project';
 import { generateProgression } from '../music/theory';
 import { ChordDiagram } from '../components/Diagrams';
-import type { DiagramKind } from '../components/ChordEditor';
+import type { DiagramKind } from '../features/chords/ChordEditor';
 import { ChordName, Seg } from '../components/ui';
 
 function explain(c: Chord, next: Chord | undefined, p: Project, flats: boolean): string {

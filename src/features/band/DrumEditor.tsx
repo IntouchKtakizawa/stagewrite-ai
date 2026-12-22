@@ -1,21 +1,28 @@
 import { useState } from 'react';
-import { BASS_STYLES, cloneDrums, COMP_STYLES, DRUM_PRESETS, DRUM_VOICES, INSTRUMENTS, STEPS_PER_BAR, type ChordInstrument, type DrumVoice, type Position } from '../audio/engine';
-import { BPM_MAX, BPM_MIN } from '../music/theory';
-import type { PlaybackSettings, ProjectApi } from '../state/project';
-import { Seg, Switch, useMediaQuery } from '../components/ui';
+import { BASS_STYLES, cloneDrums, COMP_STYLES, DRUM_PRESETS, DRUM_VOICES, fitDrums, INSTRUMENTS, type ChordInstrument, type DrumVoice } from '../../audio/engine';
+import { BPM_MAX, BPM_MIN } from '../../music/theory';
+import type { PlaybackSettings } from '../../state/project';
+import { stepsPerBar } from '../../music/timing';
+import { useStudio } from '../../app/studio';
+import { useTransport } from '../../app/transport';
+import { Seg, Switch, useMediaQuery } from '../../components/ui';
 
 const VOICE_LABEL: Record<DrumVoice, string> = { kick: 'Kick', snare: 'Snare', hat: 'Hat', open: 'Open hat', ride: 'Ride', tom: 'Tom' };
 
-export function PlayView({ api, pos }: { api: ProjectApi; pos: Position | null }) {
-  const { project: p, update } = api;
+export function DrumEditor() {
+  const { api, project: p } = useStudio();
+  const { update } = api;
+  const pos = useTransport((s) => s.pos);
   const pb = p.playback;
   // Phones show 8 steps at a time so each step is large enough to tap reliably.
   const narrow = useMediaQuery('(max-width: 600px)');
   const [page, setPage] = useState<0 | 1>(0);
-  const stepsShown = narrow ? 8 : STEPS_PER_BAR;
-  const offset = narrow ? page * 8 : 0;
+  const steps = stepsPerBar(p.timeSig);
+  const paged = narrow && steps > 8;
+  const offset = paged ? page * 8 : 0;
+  const stepsShown = paged ? Math.min(8, steps - offset) : steps;
 
-  const set = (patch: Partial<PlaybackSettings>, record = true) => update((prev) => ({ ...prev, playback: { ...prev.playback, ...patch } }), record);
+  const set = (patch: Partial<PlaybackSettings>, key?: string) => update((prev) => ({ ...prev, playback: { ...prev.playback, ...patch } }), { key });
   const toggleStep = (voice: DrumVoice, step: number) => {
     const drums = { ...cloneDrums(pb.drums), [voice]: pb.drums[voice].map((v, i) => (i === step ? !v : v)) };
     set({ drums, drumPreset: 'custom' });
@@ -47,11 +54,11 @@ export function PlayView({ api, pos }: { api: ProjectApi; pos: Position | null }
           <div className="card-head"><div><h2>Tempo & feel</h2><div className="sub">Swing pushes the off-beats late</div></div></div>
           <label className="field">
             <span className="label">Tempo · <span className="mono">{p.bpm} BPM</span></span>
-            <input type="range" min={BPM_MIN} max={BPM_MAX} value={p.bpm} onChange={(e) => update((prev) => ({ ...prev, bpm: Number(e.target.value) }), false)} />
+            <input type="range" min={BPM_MIN} max={BPM_MAX} value={p.bpm} onChange={(e) => update((prev) => ({ ...prev, bpm: Number(e.target.value) }), { key: 'tempo' })} />
           </label>
           <label className="field" style={{ marginTop: 8 }}>
             <span className="label">Swing · <span className="mono">{Math.round(pb.swing * 100)}%</span></span>
-            <input type="range" min={0} max={100} value={Math.round(pb.swing * 100)} onChange={(e) => set({ swing: Number(e.target.value) / 100 }, false)} />
+            <input type="range" min={0} max={100} value={Math.round(pb.swing * 100)} onChange={(e) => set({ swing: Number(e.target.value) / 100 }, 'swing')} />
           </label>
           <div style={{ marginTop: 6 }}>
             <Switch label="Humanize" desc="Tiny timing & velocity variations" checked={pb.humanize} onChange={(v) => set({ humanize: v })} />
@@ -68,7 +75,7 @@ export function PlayView({ api, pos }: { api: ProjectApi; pos: Position | null }
         </div>
         <div className="chips" role="group" aria-label="Drum presets">
           {Object.entries(DRUM_PRESETS).map(([id, d]) => (
-            <button key={id} className="chip" aria-pressed={pb.drumPreset === id} onClick={() => set({ drumPreset: id, drumsOn: true, drums: cloneDrums(d.pattern) })}>{d.label}</button>
+            <button key={id} className="chip" aria-pressed={pb.drumPreset === id} onClick={() => set({ drumPreset: id, drumsOn: true, drums: fitDrums(d.pattern, stepsPerBar(p.timeSig)) })}>{d.label}</button>
           ))}
           {pb.drumPreset === 'custom' && <span className="chip chip-status">Custom beat</span>}
         </div>
@@ -98,18 +105,6 @@ export function PlayView({ api, pos }: { api: ProjectApi; pos: Position | null }
         </div>
       </section>
 
-      <section className="card">
-        <div className="card-head"><div><h2>Mixer</h2></div></div>
-        <div className="mixer">
-          {(['chords', 'bass', 'drums', 'click'] as const).map((k) => (
-            <label className="fader" key={k}>
-              <input type="range" min={0} max={100} value={Math.round(pb.mix[k] * 100)} onChange={(e) => set({ mix: { ...pb.mix, [k]: Number(e.target.value) / 100 } }, false)} aria-label={`${k} volume`} />
-              <b>{Math.round(pb.mix[k] * 100)}</b>
-              <span style={{ textTransform: 'capitalize' }}>{k}</span>
-            </label>
-          ))}
-        </div>
-      </section>
     </div>
   );
 }
