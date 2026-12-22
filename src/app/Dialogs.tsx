@@ -1,12 +1,8 @@
 import type { Arrangement } from '../audio/arrange';
 import { Dialog, Sheet } from '../components/ui';
 import type { DiagramKind } from '../features/chords/ChordEditor';
-import { ExportDialog } from '../features/io/ExportDialog';
-import { ImportDialog } from '../features/io/ImportDialog';
-import { HistoryDialog } from '../features/projects/HistoryDialog';
-import { TemplateDialog } from '../features/projects/TemplateDialog';
-import { SettingsPanel } from '../features/settings/SettingsPanel';
 import { CommandPalette } from './CommandPalette';
+import { ExportDialog, HistoryDialog, ImportDialog, SettingsPanel, TemplateDialog } from './parts';
 import { ShortcutList } from './ShortcutList';
 import type { DialogId, Spelling, ThemePref } from './studio';
 

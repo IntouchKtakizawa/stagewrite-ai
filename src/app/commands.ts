@@ -15,6 +15,8 @@ export interface Command {
   keys?: string[];
   run: () => void;
   enabled?: boolean;
+  /** Why it cannot be used now. Shown where a disabled command is shown. */
+  why?: string;
   /** Shown with a tick when true. */
   checked?: boolean;
   /** Keep out of the menu bar (still in the palette and shortcut list). */
@@ -40,6 +42,11 @@ export const runCommand = (id: string) => { const c = getCommand(id); if (c && c
 export function useAllCommands(): Command[] {
   return useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, getCommands);
 }
+
+export const useCommand = (id: string): Command | undefined => useAllCommands().find((c) => c.id === id);
+/** Tooltip for a button that runs a command: its name and shortcut, or why it is off. */
+export const tipOf = (c: Command | undefined, name = c?.label ?? ''): string =>
+  (c?.enabled === false && c.why ? `${name}: ${c.why}` : c?.keys?.[0] ? `${name} (${keyLabel(c.keys[0])})` : name);
 
 /**
  * Register commands while a component is mounted. `run` is always the latest closure; the registry
@@ -83,9 +90,15 @@ export function comboOf(e: KeyboardEvent): string {
 }
 
 const isTyping = (el: Element | null) => !!el?.closest('input:not([type=range]):not([type=checkbox]):not([type=radio]), textarea, select, [contenteditable="true"]');
+/**
+ * The button that has focus because it was clicked. Space should then start the song, as it does in every
+ * studio, and not press the button again. A button reached with the keyboard keeps Space for itself.
+ */
+let clicked: Element | null = null;
 /** Elements that use these keys themselves. */
 const ownsKey = (el: Element | null, key: string) => {
   if (!el) return false;
+  if (key === 'Space' && el === clicked) return false;
   if (key === 'Space' || key === 'Enter') return !!el.closest('button, a[href], summary, [role="button"], [role="switch"], [role="menuitem"], [role="tab"], [role="option"]');
   if (key.startsWith('Arrow') || key === 'Home' || key === 'End') return !!el.closest('input, [role="slider"], [role="menu"], [role="tablist"], [role="listbox"], [role="spinbutton"], [data-owns-arrows]');
   return false;
@@ -105,6 +118,14 @@ export function installShortcuts(): () => void {
     if (e.repeat && !c.repeat) return;
     c.run();
   };
+  const onPointer = (e: PointerEvent) => { clicked = (e.target as Element).closest('button'); };
+  const onFocus = (e: FocusEvent) => { if (e.target !== clicked) clicked = null; };
   window.addEventListener('keydown', onKey);
-  return () => window.removeEventListener('keydown', onKey);
+  window.addEventListener('pointerdown', onPointer, true);
+  window.addEventListener('focusin', onFocus, true);
+  return () => {
+    window.removeEventListener('keydown', onKey);
+    window.removeEventListener('pointerdown', onPointer, true);
+    window.removeEventListener('focusin', onFocus, true);
+  };
 }

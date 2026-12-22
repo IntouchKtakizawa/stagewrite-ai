@@ -2,6 +2,7 @@
 import { createContext, useContext, useSyncExternalStore } from 'react';
 import type { Project, ProjectApi, Section, Track } from '../state/project';
 import type { GridValue } from '../music/timing';
+import { getLayout, onLayout } from './layout';
 
 export type Mode = 'projects' | 'studio' | 'learn' | 'tune';
 export type EditorId = 'chords' | 'piano' | 'score' | 'drums' | 'mixer' | 'lyrics';
@@ -13,7 +14,8 @@ export type ThemePref = 'system' | 'dark' | 'light';
 export type Spelling = 'auto' | 'sharps' | 'flats';
 
 export interface ToastAction { label: string; run: () => void }
-export type ToastFn = (msg: string, action?: ToastAction) => void;
+/** `stay` keeps the message until it is answered or closed. */
+export type ToastFn = (msg: string, action?: ToastAction, stay?: boolean) => void;
 
 export interface Studio {
   api: ProjectApi;
@@ -42,6 +44,7 @@ export interface UiState {
   editor: EditorId;
   pane: Pane;
   inspector: InspectorTab;
+  /** Whether the inspector is showing: beside the editor on a desktop, over it on a tablet. Phones use `pane`. */
   inspectorOpen: boolean;
   /** Height of the arrangement as a share of the workspace, 0.15 .. 0.75. */
   split: number;
@@ -82,15 +85,21 @@ function restore(): UiState {
 }
 
 let ui = restore();
+/** Open or closed as last chosen on a desktop. On a tablet the inspector covers the editor, so it starts closed there and is not remembered. */
+let docked = ui.inspectorOpen;
+if (getLayout() === 'tablet') ui = { ...ui, inspectorOpen: false };
+onLayout(() => setUi({ inspectorOpen: getLayout() === 'tablet' ? false : docked }));
+
 const listeners = new Set<() => void>();
 export const getUi = () => ui;
 export function setUi(patch: Partial<UiState>) {
   const next = { ...ui, ...patch };
   // Notes belong to one track and section, so choosing another track drops the note selection.
   if (patch.trackId !== undefined && patch.trackId !== ui.trackId && !patch.noteIds) next.noteIds = NONE;
+  if (getLayout() !== 'tablet') docked = next.inspectorOpen;
   ui = next;
   if (PERSISTED.some((k) => k in patch)) {
-    try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(PERSISTED.map((k) => [k, ui[k]])))); } catch { /* not essential */ }
+    try { localStorage.setItem(KEY, JSON.stringify({ ...Object.fromEntries(PERSISTED.map((k) => [k, ui[k]])), inspectorOpen: docked })); } catch { /* not essential */ }
   }
   listeners.forEach((l) => l());
 }
@@ -98,5 +107,10 @@ export function useUi<T>(select: (s: UiState) => T): T {
   return useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, () => select(ui));
 }
 export const selectNotes = (ids: Iterable<string>) => setUi({ noteIds: new Set(ids) });
+/** Show or hide the inspector, whatever that means at this screen size. */
+export const toggleInspector = () => {
+  if (getLayout() === 'phone') setUi({ mode: 'studio', pane: ui.mode === 'studio' && ui.pane === 'inspector' ? 'editor' : 'inspector' });
+  else setUi({ mode: 'studio', inspectorOpen: ui.mode !== 'studio' || !ui.inspectorOpen });
+};
 /** Bring an editor into view, on any screen size. */
 export const showEditor = (editor: EditorId) => setUi({ mode: 'studio', editor, pane: 'editor' });

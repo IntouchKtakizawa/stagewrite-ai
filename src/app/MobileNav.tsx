@@ -17,7 +17,7 @@ export function MobileNav() {
   ];
   return (
     <nav className="tabbar" aria-label="Main">
-      {items.map(({ id, label, Icon, on, go }) => <button key={id} className="tab" aria-current={on ? 'page' : undefined} onClick={go}><Icon size={21} />{label}</button>)}
+      {items.map(({ id, label, Icon, on, go }) => <button key={id} type="button" className="tab" aria-current={on ? 'page' : undefined} onClick={go}><Icon size={21} />{label}</button>)}
     </nav>
   );
 }

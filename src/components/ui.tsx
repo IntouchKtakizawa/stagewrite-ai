@@ -54,11 +54,15 @@ export function Sheet({ open, onClose, children, label, className = 'sheet' }: {
       if (el && el.isConnected && typeof el.focus === 'function') el.focus();
     };
     // Clicks on the backdrop land on the dialog element itself.
-    const onClick = (e: MouseEvent) => { if (e.target === d) closeRef.current(); };
+    // Both ends of the click must: selecting text in a field can end outside the dialog.
+    let pressed: EventTarget | null = null;
+    const onDown = (e: PointerEvent) => { pressed = e.target; };
+    const onClick = (e: MouseEvent) => { if (e.target === d && pressed === d) closeRef.current(); };
+    d.addEventListener('pointerdown', onDown);
     d.addEventListener('cancel', onCancel);
     d.addEventListener('close', onClosed);
     d.addEventListener('click', onClick);
-    return () => { d.removeEventListener('cancel', onCancel); d.removeEventListener('close', onClosed); d.removeEventListener('click', onClick); };
+    return () => { d.removeEventListener('pointerdown', onDown); d.removeEventListener('cancel', onCancel); d.removeEventListener('close', onClosed); d.removeEventListener('click', onClick); };
   }, []);
 
   return (

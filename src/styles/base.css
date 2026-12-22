@@ -8,7 +8,9 @@ body {
 #root { height: 100%; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: none; padding: 0; touch-action: manipulation; }
-button:disabled { cursor: default; }
+button:disabled, [aria-disabled='true'] { cursor: default; }
+/* Below 16px, an iPhone zooms the page when a field is touched. */
+@media (pointer: coarse) { input, select, textarea { font-size: 16px; } }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: var(--r-1); }
 ::selection { background: var(--accent); color: var(--accent-ink); }
 h1, h2, h3 { font-family: var(--font-display); font-variation-settings: 'SOFT' 50, 'WONK' 0; letter-spacing: -0.015em; margin: 0; line-height: 1.15; font-weight: 650; }
@@ -19,4 +21,15 @@ p { margin: 0; }
 kbd { font: 500 var(--t-xs)/1 var(--font-mono); padding: 3px 5px; border: 1px solid var(--line); border-radius: var(--r-1); background: var(--surface-2); color: var(--muted); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-delay: 0s !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
+}
+
+/* Windows high contrast: colour alone no longer shows what is on, so draw it. */
+@media (forced-colors: active) {
+  [aria-pressed='true'], [aria-selected='true'], [aria-current='page'], .t-btn.on { outline: 2px solid Highlight; outline-offset: -2px; }
+  :focus-visible { outline: 3px solid CanvasText; }
+  .splitter, .switch, .menu, .dialog, .sheet, .toast, .slide-over { border: 1px solid CanvasText; }
+  .switch::after { background: ButtonText; }
+  .switch[aria-checked='true'] { background: Highlight; }
+  .menu-item:focus { background: Highlight; color: HighlightText; forced-color-adjust: none; }
+  .meter-bar, .beats { forced-color-adjust: none; }
 }

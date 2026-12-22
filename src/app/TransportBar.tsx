@@ -1,13 +1,14 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { engine } from '../audio/engine';
 import { BPM_MAX, BPM_MIN, chordSymbol, clampBpm, MODES, noteName } from '../music/theory';
 import { barBeat, pulsesPerBar, ticksToSeconds, TIME_SIGNATURES, tsLabel } from '../music/timing';
-import { ChordName, prettySymbol } from '../components/ui';
-import { MenuButton } from '../components/Menu';
+import { ChordName, prettySymbol, Seg, Sheet, Switch } from '../components/ui';
+import { MenuButton, type MenuItem } from '../components/Menu';
 import { NumberField } from '../components/NumberField';
-import { IconLoop, IconMetronome, IconPlay, IconStop, IconToStart } from '../components/Icons';
+import { IconInspector, IconLoop, IconMetronome, IconMinus, IconPlay, IconPlus, IconStop, IconToStart, IconX } from '../components/Icons';
 import { setTimeSignature, transposeSong } from '../state/project';
-import { keyLabel } from './commands';
+import { tipOf, useAllCommands } from './commands';
+import { useLayout } from './layout';
 import { setPlayScope, usePlayhead, useTransport } from './transport';
 import { useStudio } from './studio';
 
@@ -53,75 +54,150 @@ function BeatLights() {
   return <div className="beats" aria-hidden>{Array.from({ length: pulsesPerBar(p.timeSig) }, (_, b) => <i key={b} className={b === beat ? (count ? 'count' : 'on') : ''} />)}</div>;
 }
 
+/** The quietest level the meter shows, in dB. */
+const FLOOR = -48;
+const SCALE = [-36, -24, -12, 0];
+const place = (db: number) => Math.min(1, Math.max(0, 1 - db / FLOOR));
+
+/** Level of the whole mix. The peak stays for a moment, so short hits can be read. */
 function Meter() {
-  const bar = useRef<HTMLElement>(null);
+  const lit = useRef<HTMLElement>(null);
+  const mark = useRef<HTMLElement>(null);
   const playing = useTransport((s) => s.status === 'playing');
   useEffect(() => {
-    if (!playing) { if (bar.current) bar.current.style.transform = 'scaleX(0)'; return; }
-    let raf = 0, held = 0;
+    let raf = 0, level = 0, peak = 0, since = 0;
     const buf = new Float32Array(1024);
-    const draw = () => {
-      engine.analyser?.getFloatTimeDomainData(buf);
-      let peak = 0;
-      for (const v of buf) peak = Math.max(peak, Math.abs(v));
-      held = Math.max(peak, held * 0.92);
-      if (bar.current) bar.current.style.transform = `scaleX(${Math.min(1, Math.max(0, 1 + (20 * Math.log10(held || 1e-4)) / 48))})`;
-      raf = requestAnimationFrame(draw);
+    const show = () => {
+      if (lit.current) lit.current.style.clipPath = `inset(0 ${(1 - level) * 100}% 0 0)`;
+      if (mark.current) { mark.current.style.left = `${peak * 100}%`; mark.current.style.opacity = peak > 0.01 ? '1' : '0'; }
     };
-    raf = requestAnimationFrame(draw);
+    const draw = (now: number) => {
+      let top = 0;
+      if (playing) { engine.analyser?.getFloatTimeDomainData(buf); for (const v of buf) { const a = v < 0 ? -v : v; if (a > top) top = a; } }
+      const at = place(20 * Math.log10(top || 1e-6));
+      level = Math.max(at, level - 0.02);
+      if (at >= peak) { peak = at; since = now; } else if (now - since > 1200) peak = Math.max(at, peak - 0.015);
+      show();
+      if (playing || level > 0 || peak > 0) raf = requestAnimationFrame(draw);
+    };
+    if (playing) raf = requestAnimationFrame(draw);
+    // After a stop the bar falls from where it was instead of vanishing.
+    else { const inset = /inset\(0(?:px)? ([\d.]+)%/.exec(lit.current?.style.clipPath ?? ''); level = peak = inset ? 1 - Number(inset[1]) / 100 : 0; if (level > 0) raf = requestAnimationFrame(draw); }
     return () => cancelAnimationFrame(raf);
   }, [playing]);
-  return <div className="meter" aria-hidden><i ref={bar} /></div>;
+  return (
+    <div className="meter" title="Output level in dB" aria-hidden>
+      <div className="meter-bar"><i ref={lit} /><b ref={mark} /></div>
+      <div className="meter-scale">{SCALE.map((db) => <span key={db} style={{ left: `${place(db) * 100}%` }}>{db}</span>)}</div>
+    </div>
+  );
+}
+
+function useSongSettings() {
+  const { project: p, api, flats } = useStudio();
+  const { update } = api;
+  const setTonic = (pc: number) => update((prev) => { const up = (pc - prev.tonic + 12) % 12; return transposeSong(prev, up > 6 ? up - 12 : up); });
+  const keyName = (pc: number) => `${prettySymbol(noteName(pc, flats))} ${MODES[p.mode].label}`;
+  return {
+    setTonic, keyName,
+    setTempo: (v: number, key: string) => update((prev) => ({ ...prev, bpm: clampBpm(v) }), { key }),
+    setMeter: (label: string) => { const ts = TIME_SIGNATURES.find((x) => tsLabel(x) === label); if (ts) update((prev) => setTimeSignature(prev, ts)); },
+    flip: (k: 'loop' | 'metronome' | 'countIn' | 'humanize') => update((prev) => ({ ...prev, playback: { ...prev.playback, [k]: !prev.playback[k] } })),
+  };
+}
+
+/** On a phone, everything the bar has no room for. */
+function PlaybackSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { project: p } = useStudio();
+  const scope = useTransport((s) => s.scope);
+  const { setTonic, keyName, setTempo, setMeter, flip } = useSongSettings();
+  const pb = p.playback;
+  return (
+    <Sheet open={open} onClose={onClose} label="Playback" className="sheet playback-sheet">
+      <div className="sheet-head"><h2>Playback</h2><button type="button" className="icon-btn" aria-label="Close" onClick={onClose}><IconX size={18} /></button></div>
+      <div className="playback-rows">
+        <div className="prop"><span className="label">Play</span><Seg value={scope} onChange={setPlayScope} label="Play" options={[{ value: 'song', label: 'Whole song' }, { value: 'section', label: 'This section' }]} /></div>
+        <div className="prop"><span className="label">Tempo</span>
+          <div className="stepper">
+            <button type="button" className="btn" aria-label="Slower" disabled={p.bpm <= BPM_MIN} onClick={() => setTempo(p.bpm - 1, 'tempo-step')}><IconMinus size={16} /></button>
+            <NumberField label="Tempo" value={p.bpm} min={BPM_MIN} max={BPM_MAX} onChange={setTempo} />
+            <button type="button" className="btn" aria-label="Faster" disabled={p.bpm >= BPM_MAX} onClick={() => setTempo(p.bpm + 1, 'tempo-step')}><IconPlus size={16} /></button>
+            <span className="muted">BPM</span>
+          </div>
+        </div>
+        <label className="prop"><span className="label">Time</span>
+          <select className="select" value={tsLabel(p.timeSig)} onChange={(e) => setMeter(e.target.value)}>{TIME_SIGNATURES.map((ts) => <option key={tsLabel(ts)}>{tsLabel(ts)}</option>)}</select>
+        </label>
+        <label className="prop"><span className="label">Key</span>
+          <select className="select" value={p.tonic} onChange={(e) => setTonic(Number(e.target.value))}>{Array.from({ length: 12 }, (_, pc) => <option key={pc} value={pc}>{keyName(pc)}</option>)}</select>
+        </label>
+        <p className="muted playback-note">Changing the key transposes the whole song.</p>
+        <Switch label="Loop" checked={pb.loop} onChange={() => flip('loop')} />
+        <Switch label="Metronome" checked={pb.metronome} onChange={() => flip('metronome')} />
+        <Switch label="Count-in" desc="One bar of clicks before the song starts" checked={pb.countIn} onChange={() => flip('countIn')} />
+        <Switch label="Humanise the band" desc="Small changes in timing and loudness" checked={pb.humanize} onChange={() => flip('humanize')} />
+      </div>
+    </Sheet>
+  );
 }
 
 export function TransportBar({ onStart }: { onStart: () => void }) {
-  const { project: p, api, flats, togglePlay } = useStudio();
-  const { update } = api;
+  const { project: p, flats, togglePlay } = useStudio();
   const status = useTransport((s) => s.status);
   const scope = useTransport((s) => s.scope);
+  const phone = useLayout() === 'phone';
+  const [sheet, setSheet] = useState(false);
+  const commands = useAllCommands();
+  const tip = (id: string, name: string) => tipOf(commands.find((c) => c.id === id), name);
+  const { setTonic, keyName, setTempo, setMeter, flip } = useSongSettings();
   const pb = p.playback;
-  const toggle = (k: 'loop' | 'metronome') => update((prev) => ({ ...prev, playback: { ...prev.playback, [k]: !prev.playback[k] } }));
   const running = status !== 'stopped';
+  const meters = TIME_SIGNATURES.map((ts): MenuItem => ({ id: tsLabel(ts), label: tsLabel(ts), checked: tsLabel(ts) === tsLabel(p.timeSig), run: () => setMeter(tsLabel(ts)) }));
+  const keys = Array.from({ length: 12 }, (_, pc): MenuItem => ({ id: String(pc), label: keyName(pc), checked: pc === p.tonic, run: () => setTonic(pc) }));
 
   return (
-    <div className="transport" role="region" aria-label="Transport">
+    <section className="transport" aria-label="Transport">
       <div className="transport-buttons">
-        <button className="t-btn" aria-label="Go to start" title={`Go to start (${keyLabel('Enter')})`} onClick={onStart}><IconToStart size={18} /></button>
-        <button className={`t-btn play ${running ? 'on' : ''} ${status}`} aria-label={running ? 'Stop' : 'Play'} title={`${running ? 'Stop' : 'Play'} (Space)`} onClick={togglePlay}>
+        <button type="button" className="t-btn" aria-label="Go to start" title={tip('play.start', 'Go to start')} onClick={onStart}><IconToStart size={18} /></button>
+        <button type="button" className={`t-btn play ${running ? 'on' : ''} ${status}`} aria-label={running ? 'Stop' : 'Play'} title={tip('play.toggle', running ? 'Stop' : 'Play')} onClick={togglePlay}>
           {running ? <IconStop size={18} /> : <IconPlay size={20} />}
         </button>
-        <button className={`t-btn ${pb.loop ? 'on' : ''}`} aria-pressed={pb.loop} aria-label="Loop" title={`Loop (${keyLabel('L')})`} onClick={() => toggle('loop')}><IconLoop size={18} /></button>
-        <button className={`t-btn wide-only ${pb.metronome ? 'on' : ''}`} aria-pressed={pb.metronome} aria-label="Metronome" title={`Metronome (${keyLabel('K')})`} onClick={() => toggle('metronome')}><IconMetronome size={18} /></button>
+        <button type="button" className={`t-btn ${pb.loop ? 'on' : ''}`} aria-pressed={pb.loop} aria-label="Loop" title={tip('play.loop', 'Loop')} onClick={() => flip('loop')}><IconLoop size={18} /></button>
+        {!phone && <button type="button" className={`t-btn ${pb.metronome ? 'on' : ''}`} aria-pressed={pb.metronome} aria-label="Metronome" title={tip('play.metronome', 'Metronome')} onClick={() => flip('metronome')}><IconMetronome size={18} /></button>}
       </div>
 
       <div className="lcd">
         <Counter bpm={p.bpm} />
         <NowChord />
         <div className="lcd-cell lcd-tempo">
-          <NumberField className="lcd-big" label="Tempo" value={p.bpm} min={BPM_MIN} max={BPM_MAX} onChange={(v, key) => update((prev) => ({ ...prev, bpm: clampBpm(v) }), { key })} />
+          <NumberField className="lcd-big" label="Tempo" value={p.bpm} min={BPM_MIN} max={BPM_MAX} onChange={setTempo} />
           <span className="lcd-small">BPM</span>
         </div>
-        <div className="lcd-cell lcd-meter">
-          <MenuButton className="lcd-btn lcd-big" label={`Time signature, ${tsLabel(p.timeSig)}`} items={TIME_SIGNATURES.map((ts) => ({ id: tsLabel(ts), label: tsLabel(ts), checked: tsLabel(ts) === tsLabel(p.timeSig), run: () => update((prev) => setTimeSignature(prev, ts)) }))}>{tsLabel(p.timeSig)}</MenuButton>
+        {!phone && <div className="lcd-cell lcd-meter">
+          <MenuButton className="lcd-btn lcd-big" label={`Time signature, ${tsLabel(p.timeSig)}`} items={meters}>{tsLabel(p.timeSig)}</MenuButton>
           <span className="lcd-small">Time</span>
-        </div>
-        <div className="lcd-cell lcd-key">
-          <MenuButton className="lcd-btn lcd-big" label={`Key, ${noteName(p.tonic, flats)} ${MODES[p.mode].label}. Changing it transposes the song`}
-            items={Array.from({ length: 12 }, (_, pc) => ({ id: String(pc), label: `${prettySymbol(noteName(pc, flats))} ${MODES[p.mode].label}`, checked: pc === p.tonic, run: () => update((prev) => { const up = (pc - prev.tonic + 12) % 12; return transposeSong(prev, up > 6 ? up - 12 : up); }) }))}>
-            {prettySymbol(noteName(p.tonic, flats))}
-          </MenuButton>
+        </div>}
+        {!phone && <div className="lcd-cell lcd-key">
+          <MenuButton className="lcd-btn lcd-big" label={`Key, ${keyName(p.tonic)}. Changing it transposes the song`} items={keys}>{prettySymbol(noteName(p.tonic, flats))}</MenuButton>
           <span className="lcd-small">{MODES[p.mode].label}</span>
-        </div>
+        </div>}
         <BeatLights />
       </div>
 
-      <div className="transport-end">
-        <div className="seg scope" role="group" aria-label="Play">
-          <button aria-pressed={scope === 'song'} onClick={() => setPlayScope('song')}>Song</button>
-          <button aria-pressed={scope === 'section'} onClick={() => setPlayScope('section')}>Section</button>
+      {phone ? (
+        <div className="transport-end">
+          <button type="button" className="t-btn" aria-label="Playback options" title="Playback options" aria-haspopup="dialog" onClick={() => setSheet(true)}><IconInspector size={18} /></button>
+          <PlaybackSheet open={sheet} onClose={() => setSheet(false)} />
         </div>
-        <Meter />
-      </div>
-    </div>
+      ) : (
+        <div className="transport-end">
+          <div className="seg scope" role="group" aria-label="Play">
+            <button type="button" aria-pressed={scope === 'song'} title="Play the whole song" onClick={() => setPlayScope('song')}>Song</button>
+            <button type="button" aria-pressed={scope === 'section'} title={tip('play.section', 'Play only the open section')} onClick={() => setPlayScope('section')}>Section</button>
+          </div>
+          <Meter />
+        </div>
+      )}
+    </section>
   );
 }

@@ -1,21 +1,26 @@
-/* Buttons */
+/* Buttons. States are the same everywhere: hover lifts one surface step, pressing goes one further, and
+   vermilion is kept for what is on or primary. */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--ctl); padding: 0 12px; white-space: nowrap;
-  border: 1px solid var(--line-strong); border-radius: var(--r-2); background: var(--paper); font-weight: 550; transition: background var(--fast), border-color var(--fast);
+  border: 1px solid var(--control-line); border-radius: var(--r-2); background: var(--paper); font-weight: 550; transition: background var(--fast), border-color var(--fast);
 }
 .btn:hover { background: var(--surface-2); }
 .btn:active { background: var(--surface-3); }
-.btn:disabled { opacity: 0.45; pointer-events: none; }
 .btn.primary { background: var(--accent); border-color: transparent; color: var(--accent-ink); }
 .btn.primary:hover { background: color-mix(in srgb, var(--accent) 88%, var(--text)); }
+.btn.primary:active { background: color-mix(in srgb, var(--accent) 76%, var(--text)); }
 .btn.ghost { background: transparent; border-color: transparent; color: var(--muted); }
 .btn.ghost:hover { background: var(--surface-2); color: var(--text); }
 .btn.danger { color: var(--bad); }
 .btn.block { width: 100%; }
+/* Still reachable by the pointer when disabled, so the tooltip can say why. */
+.btn:disabled { opacity: 0.45; background: transparent; color: var(--text); border-color: var(--control-line); }
+.btn.ghost:disabled { border-color: transparent; }
 .icon-btn { width: var(--ctl); height: var(--ctl); flex: none; display: inline-grid; place-items: center; border-radius: var(--r-2); color: var(--muted); transition: background var(--fast), color var(--fast); }
 .icon-btn:hover { background: var(--surface-3); color: var(--text); }
-.icon-btn:disabled { opacity: 0.35; pointer-events: none; }
-.icon-btn.active, .icon-btn[aria-pressed='true'] { color: var(--accent-text); background: var(--accent-soft); }
+.icon-btn:active { background: var(--surface-3); color: var(--accent-text); }
+.icon-btn.active, .icon-btn[aria-pressed='true'], .icon-btn[aria-expanded='true'] { color: var(--accent-text); background: var(--accent-soft); }
+.icon-btn:disabled { opacity: 0.38; background: transparent; color: var(--muted); }
 
 /* Segmented choice */
 .seg { display: flex; padding: 2px; gap: 1px; border-radius: var(--r-2); background: var(--surface-3); }
@@ -25,20 +30,22 @@
 
 /* Fields */
 .input, select.select, .num {
-  min-height: var(--ctl); border: 1px solid var(--line-strong); border-radius: var(--r-2); background: var(--paper); padding: 0 8px; width: 100%;
+  min-height: var(--ctl); border: 1px solid var(--control-line); border-radius: var(--r-2); background: var(--paper); padding: 0 8px; width: 100%;
 }
 textarea.input { padding: 8px; line-height: 1.5; resize: vertical; }
 select.select {
   appearance: none; padding-right: 24px; background-repeat: no-repeat; background-position: right 7px center;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%23887d6c' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%23857b6b' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
 }
-.input:focus-visible, select.select:focus-visible, .num:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+.input:focus-visible, select.select:focus-visible, .num:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+.input:hover, select.select:hover, .num:hover { border-color: var(--text); }
+.input:disabled, select.select:disabled { opacity: 0.5; border-color: var(--control-line); }
 .input::placeholder { color: var(--faint); }
 .num { font-family: var(--font-mono); font-feature-settings: 'tnum'; cursor: ns-resize; text-align: right; touch-action: none; }
 .num:focus { cursor: text; }
 .field { display: grid; gap: 4px; }
 .field > .label, .label { font-size: var(--t-xs); color: var(--muted); font-weight: 500; }
-.field-error { color: var(--bad); font-size: var(--t-sm); }
+.field-error { flex-basis: 100%; color: var(--bad); font-size: var(--t-sm); }
 /* Label left, control right: the inspector's basic line */
 .prop { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 8px; min-height: var(--ctl); }
 .prop > .label { font-size: var(--t-sm); }
@@ -47,10 +54,13 @@ input[type='range'] { width: 100%; height: var(--ctl); accent-color: var(--accen
 /* Switch */
 .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: calc(var(--ctl) + 6px); }
 .switch-row .d { font-size: var(--t-xs); color: var(--muted); }
-.switch { flex: none; width: 34px; height: 20px; border-radius: 10px; background: var(--surface-3); border: 1px solid var(--line-strong); position: relative; transition: background var(--mid); }
-.switch::after { content: ''; position: absolute; inset: 2px auto 2px 2px; width: 14px; border-radius: 50%; background: var(--paper); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35); transition: transform var(--mid) var(--ease); }
+/* The frame around the choices responds too, so each is a full 44px on touch screens. */
+.seg button { position: relative; }
+.seg button::after { content: ''; position: absolute; inset: -2px 0; }
+.switch { flex: none; width: 34px; height: 20px; border-radius: 10px; background: var(--surface-3); border: 1px solid var(--control-line); position: relative; transition: background var(--mid); }
+.switch::after { content: ''; position: absolute; inset: 2px auto 2px 2px; width: 14px; border-radius: 50%; background: var(--muted); transition: background var(--mid), transform var(--mid) var(--ease); }
 .switch[aria-checked='true'] { background: var(--accent); border-color: transparent; }
-.switch[aria-checked='true']::after { transform: translateX(14px); }
+.switch[aria-checked='true']::after { transform: translateX(14px); background: var(--accent-ink); }
 @media (pointer: coarse), (max-width: 767px) { .switch { width: 46px; height: 28px; border-radius: 14px; } .switch::after { width: 22px; } .switch[aria-checked='true']::after { transform: translateX(18px); } }
 
 /* Menus */
@@ -61,10 +71,17 @@ input[type='range'] { width: 100%; height: var(--ctl); accent-color: var(--accen
 .menu-item.rule::before { content: ''; position: absolute; inset: -5px 4px auto; height: 1px; background: var(--line); }
 .menu-item:focus { outline: none; background: var(--accent); color: var(--accent-ink); }
 .menu-item:focus .menu-hint { color: inherit; }
-.menu-item:disabled { opacity: 0.4; }
-.menu-item.danger:not(:focus) { color: var(--bad); }
+.menu-item[aria-disabled='true'] { color: var(--faint); }
+.menu-item[aria-disabled='true'] .menu-label > small { display: block; font-size: var(--t-xs); }
+.menu-item[aria-disabled='true']:focus { background: var(--surface-2); color: var(--muted); }
+.menu:focus { outline: none; }
+.menu-back { margin-bottom: 9px; position: relative; font-weight: 600; }
+.menu-back::after { content: ''; position: absolute; inset: auto 4px -5px; height: 1px; background: var(--line); }
+.menu-item.danger:not(:focus, [aria-disabled='true']) { color: var(--bad); }
 .menu-tick { display: grid; place-items: center; font-size: var(--t-xs); }
-.menu-hint { color: var(--muted); font: 400 var(--t-xs) var(--font-mono); padding-left: 16px; }
+.menu-hint { display: grid; align-items: center; color: var(--muted); font: 400 var(--t-xs) var(--font-mono); padding-left: 16px; }
+/* A long list, such as every key, uses the height it needs and scrolls after that. */
+.menu { overscroll-behavior: contain; }
 
 /* Dialogs and side sheets */
 html.modal-open { overflow: hidden; }
@@ -72,8 +89,9 @@ html.modal-open { overflow: hidden; }
 .sheet::backdrop, .dialog::backdrop { background: rgba(16, 13, 10, 0.42); animation: fade var(--mid); }
 .sheet:focus, .dialog:focus { outline: none; }
 @keyframes fade { from { opacity: 0; } }
-.sheet { inset: 12px 12px 12px auto; margin: 0; width: 420px; max-width: calc(100vw - 24px); height: auto; max-height: none; border-radius: var(--r-3); animation: sheet-in var(--mid) var(--ease); }
+.sheet { inset: 12px calc(12px + var(--safe-r)) 12px auto; margin: 0; width: 420px; max-width: calc(100vw - 24px); height: auto; max-height: none; border-radius: var(--r-3); animation: sheet-in var(--mid) var(--ease); }
 .sheet-body { padding: 16px; }
+.sheet-head { margin: -8px 0 8px; }
 .dialog .sheet-body { padding: 0; }
 @keyframes sheet-in { from { opacity: 0; translate: 16px 0; } }
 .dialog { margin: auto; inset: 0; width: 480px; max-width: calc(100vw - 32px); height: fit-content; max-height: min(720px, calc(100dvh - 48px)); border-radius: var(--r-3); animation: dialog-in var(--mid) var(--ease); }
@@ -86,9 +104,12 @@ html.modal-open { overflow: hidden; }
 .dialog-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); position: sticky; bottom: 0; background: var(--surface); }
 .sheet-grip { display: none; }
 .sheet-head { display: flex; align-items: center; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
-.sheet-head h2 { flex: 1; font-size: var(--t-2xl); }
+.sheet-body > section { display: grid; justify-items: start; gap: 6px; padding: 14px 0; border-top: 1px solid var(--line); }
+.sheet-body > .sheet-head + section { border-top: 0; }
+.sheet-body > section > .seg { justify-self: stretch; }
+.sheet-head h2 { flex: 1; font-size: var(--t-xl); }
 @media (max-width: 767px) {
-  .sheet, .dialog { inset: auto 0 0; margin: 0; width: 100%; max-width: none; max-height: 90dvh; border-radius: 14px 14px 0 0; border-width: 1px 0 0; padding-bottom: var(--safe-b); animation-name: rise; }
+  .sheet, .dialog, .dialog.wide { inset: auto 0 0; margin: 0; width: 100%; max-width: none; max-height: calc(92dvh - var(--keyboard)); bottom: var(--keyboard); border-radius: 12px 12px 0 0; border-width: 1px 0 0; padding-bottom: var(--safe-b); animation-name: rise; }
   @keyframes rise { from { translate: 0 30%; opacity: 0; } }
   .dialog.bare { margin-top: 0; }
 }
@@ -107,8 +128,21 @@ html.modal-open { overflow: hidden; }
 .shortcuts dl div { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 0; border-top: 1px solid var(--line); }
 .shortcuts dd { margin: 0; display: flex; gap: 4px; }
 
+
 /* Messages */
-.toasts { position: fixed; z-index: 210; right: 16px; bottom: calc(var(--tabbar-h) + var(--safe-b) + 16px); display: grid; gap: 8px; width: min(360px, calc(100vw - 32px)); pointer-events: none; }
-.toast { pointer-events: auto; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: var(--r-3); background: var(--stage); color: var(--stage-text); box-shadow: var(--lift); animation: dialog-in var(--mid) var(--ease); }
-.toast span { flex: 1; }
-.toast button { font-weight: 600; color: var(--stage-accent); min-height: 28px; }
+.toasts { position: fixed; z-index: 210; inset: auto calc(16px + var(--safe-r)) calc(var(--tabbar-h) + var(--safe-b) + var(--keyboard) + 16px) auto; margin: 0; padding: 0; border: 0; background: none; color: inherit; overflow: visible; display: grid; gap: 8px; width: min(380px, calc(100vw - 32px)); pointer-events: none; }
+.toast { pointer-events: auto; display: flex; align-items: center; gap: 4px; min-height: 44px; padding: 4px 6px 4px 14px; border-radius: var(--r-3); background: var(--stage); color: var(--stage-text); border: 1px solid var(--stage-3); box-shadow: var(--lift); animation: dialog-in var(--mid) var(--ease); }
+.toast span { flex: 1; padding: 6px 8px 6px 0; }
+.toast button { font-weight: 600; color: var(--stage-accent); min-height: max(30px, var(--ctl)); padding: 0 10px; border-radius: var(--r-2); }
+.toast button:hover { background: var(--stage-3); }
+.toast .toast-close { display: grid; place-items: center; color: var(--stage-muted); }
+.toast :focus-visible { outline-color: var(--stage-accent); }
+
+/* The recovery screen */
+.crash { max-width: 560px; margin: 12vh auto; padding: 0 20px; display: grid; gap: 14px; }
+.crash h1 { font-size: var(--t-2xl); }
+.crash-detail code { font: 400 var(--t-sm)/1.5 var(--font-mono); color: var(--muted); overflow-wrap: anywhere; }
+.crash-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Chord names: the bass note of a slash chord is smaller */
+.slash-bass { font-size: 0.6em; opacity: 0.85; }

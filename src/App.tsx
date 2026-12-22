@@ -1,10 +1,10 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { decodeShare, newProject, useProject, type Project } from './state/project';
-import { getSong, upsertSong, type StartReport } from './state/library';
+import { getSong, upsertSong, writeJournal, type StartReport } from './state/library';
 import { engine, type LoadResult, type TransportOptions } from './audio/engine';
 import { renderArrangement } from './audio/arrange';
 import { mixLevels } from './audio/mix';
-import { prefersFlats, uid, type Chord } from './music/theory';
+import { prefersFlats, type Chord } from './music/theory';
 import { TopBar } from './app/TopBar';
 import { TransportBar } from './app/TransportBar';
 import { Workspace } from './app/Workspace';
@@ -12,21 +12,21 @@ import { MobileNav } from './app/MobileNav';
 import { useGlobalCommands } from './app/globalCommands';
 import { installShortcuts } from './app/commands';
 import { getTransport, setTransportStatus, useTransport } from './app/transport';
-import { setUi, StudioContext, useUi, type DialogId, type Spelling, type Studio, type ThemePref, type ToastAction } from './app/studio';
+import { setUi, showEditor, StudioContext, useUi, type DialogId, type Spelling, type Studio, type ThemePref } from './app/studio';
+import { useMediaQuery } from './components/ui';
 import type { DiagramKind } from './features/chords/ChordEditor';
 import { clampLoop } from './features/arrange/layout';
-import { ProjectsView } from './features/projects/ProjectsView';
 import { Dialogs } from './app/Dialogs';
-
-const LearnView = lazy(() => import('./views/LearnView').then((m) => ({ default: m.LearnView })));
-const TuneView = lazy(() => import('./views/TuneView').then((m) => ({ default: m.TuneView })));
+import { LearnView, ProjectsView, TuneView } from './app/parts';
+import { Toasts, useToasts } from './app/Toasts';
+import { watchForUpdates } from './app/updates';
 
 const pref = <T extends string>(k: string, d: T, allowed: readonly T[]): T => {
   try { const v = localStorage.getItem(k) as T | null; return v && allowed.includes(v) ? v : d; } catch { return d; }
 };
 const setPref = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } };
 
-interface Toast { id: string; msg: string; action?: ToastAction }
+const PLACES = { projects: 'Projects', studio: 'Studio', learn: 'Learn', tune: 'Tuner' };
 
 export default function App({ report }: { report: StartReport }) {
   const api = useProject();
@@ -39,17 +39,12 @@ export default function App({ report }: { report: StartReport }) {
   const [spelling, setSpelling] = useState<Spelling>(() => pref<Spelling>('sw2:spelling', 'auto', ['auto', 'sharps', 'flats']));
   const [diagram, setDiagram] = useState<DiagramKind>(() => pref<DiagramKind>('sw2:diagram', 'guitar', ['guitar', 'ukulele', 'piano']));
   const [dialog, setDialog] = useState<DialogId>(null);
-  const [toasts, setToasts] = useState<Toast[]>([]);
+  const { toasts, toast, dismiss } = useToasts();
+  const [installUpdate, setInstallUpdate] = useState<(() => void) | null>(null);
 
   const flats = spelling === 'auto' ? prefersFlats(p.tonic, p.mode) : spelling === 'flats';
   const section = p.sections[p.activeSection] ?? p.sections[0];
   const track = p.tracks.find((t) => t.id === trackId) ?? p.tracks[0] ?? null;
-
-  const toast = useCallback((msg: string, action?: ToastAction) => {
-    const id = uid();
-    setToasts((t) => [...t.slice(-2), { id, msg, action }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), action ? 7000 : 3500);
-  }, []);
 
   const warnedLoad = useRef(false);
   const reportLoad = useCallback((r: LoadResult) => {
@@ -107,18 +102,14 @@ export default function App({ report }: { report: StartReport }) {
     return () => window.removeEventListener('hashchange', openFromHash);
   }, [toast]);
 
-  useEffect(() => {
-    const mq = matchMedia('(prefers-color-scheme: dark)');
-    const apply = () => {
-      const dark = theme === 'dark' || (theme === 'system' && mq.matches);
-      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#161412' : '#e4dfd4');
-    };
-    apply();
-    setPref('sw2:theme', theme);
-    mq.addEventListener('change', apply);
-    return () => mq.removeEventListener('change', apply);
-  }, [theme]);
+  const systemDark = useMediaQuery('(prefers-color-scheme: dark)');
+  const dark = theme === 'dark' || (theme === 'system' && systemDark);
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    // Colours the browser's own bars. Both tags are set, because the browser picks one by the system theme.
+    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', dark ? '#201d1a' : '#efebe2'));
+  }, [dark]);
+  useEffect(() => setPref('sw2:theme', theme), [theme]);
   useEffect(() => setPref('sw2:spelling', spelling), [spelling]);
   useEffect(() => setPref('sw2:diagram', diagram), [diagram]);
 
@@ -167,6 +158,17 @@ export default function App({ report }: { report: StartReport }) {
   useEffect(() => { if (mode === 'tune' && engine.playing) engine.stop(); }, [mode]);
   useEffect(installShortcuts, []);
 
+  const watching = useRef(false);
+  useEffect(() => {
+    if (watching.current) return;
+    watching.current = true;
+    watchForUpdates((apply) => {
+      const run = () => { writeJournal(api.current()); apply(); };
+      setInstallUpdate(() => run);
+      toast('A new version of StageWrite is ready.', { label: 'Reload', run }, true);
+    });
+  }, [api, toast]);
+
   const auditionChord = useCallback((c: Chord) => { void engine.audition(c, api.current().playback.instrument).then(reportLoad); }, [api, reportLoad]);
 
   const studio: Studio = useMemo(() => ({
@@ -174,28 +176,23 @@ export default function App({ report }: { report: StartReport }) {
   }), [api, p, section, track, flats, toast, togglePlay, auditionChord]);
 
   const newSong = useCallback(() => { switchTo(newProject()); setUi({ mode: 'studio' }); }, [switchTo]);
-  useGlobalCommands({ studio, goToStart, newSong, theme, setTheme });
+  useGlobalCommands({ studio, goToStart, newSong, theme, dark, setTheme, update: installUpdate });
 
   return (
     <StudioContext.Provider value={studio}>
       <div className="app" data-mode={mode}>
         <TopBar />
         {(mode === 'studio' || mode === 'learn') && <TransportBar onStart={goToStart} />}
-        <main className="stage" id="main">
+        <main className="stage" id="main" aria-label={PLACES[mode]}>
+          {mode === 'studio' && <h1 className="sr-only">Studio</h1>}
           {mode === 'studio' && <Workspace arrangement={arrangement} />}
           {mode === 'projects' && <ProjectsView />}
-          <Suspense fallback={<div className="pane-loading" role="status">Loading</div>}>
-            {mode === 'learn' && <div className="page"><LearnView api={api} flats={flats} diagram={diagram} onDiagram={setDiagram} toast={toast} onGoWrite={() => setUi({ mode: 'studio', editor: 'chords' })} /></div>}
-            {mode === 'tune' && <div className="page"><TuneView flats={flats} /></div>}
-          </Suspense>
+          {mode === 'learn' && <div className="page"><LearnView api={api} flats={flats} diagram={diagram} onDiagram={setDiagram} toast={toast} onGoWrite={() => showEditor('chords')} /></div>}
+          {mode === 'tune' && <div className="page"><TuneView flats={flats} /></div>}
         </main>
         <MobileNav />
         <Dialogs open={dialog} onClose={() => setDialog(null)} prefs={{ theme, setTheme, spelling, setSpelling, diagram, setDiagram }} arrangement={arrangement} />
-        <div className="toasts" aria-live="polite">
-          {toasts.map((t) => (
-            <div key={t.id} className="toast"><span>{t.msg}</span>{t.action && <button onClick={() => { t.action!.run(); setToasts((x) => x.filter((y) => y.id !== t.id)); }}>{t.action.label}</button>}</div>
-          ))}
-        </div>
+        <Toasts toasts={toasts} dismiss={dismiss} />
       </div>
     </StudioContext.Provider>
   );

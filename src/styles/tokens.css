@@ -16,7 +16,9 @@
   --radius: var(--r-3); --radius-sm: var(--r-2);
 
   --topbar-h: 44px; --transport-h: 56px; --tabbar-h: 0px; --inspector-w: 288px; --header-w: 208px;
-  --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px); --safe-l: env(safe-area-inset-left, 0px); --safe-r: env(safe-area-inset-right, 0px);
+  /* Height of the on-screen keyboard, set by app/keyboard.ts */
+  --keyboard: 0px;
 
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --fast: 110ms; --mid: 190ms;
@@ -30,6 +32,8 @@
   --ink: #1c1814;
   --line: rgba(28, 24, 20, 0.15);
   --line-strong: rgba(28, 24, 20, 0.34);
+  /* Edge of a field, button or switch: 3:1 against every surface it is used on */
+  --control-line: #857b6b;
   --grid-line: rgba(28, 24, 20, 0.07);
   --grid-beat: rgba(28, 24, 20, 0.14);
   --grid-bar: rgba(28, 24, 20, 0.32);
@@ -37,7 +41,7 @@
   --staff: rgba(28, 24, 20, 0.075);
   --text: #1f1b16;
   --muted: #5f574a;
-  --faint: #776d5e;
+  --faint: #6d6455;
   --accent: #c23a15;
   --accent-text: #a8300d;
   --accent-ink: #fff8ee;
@@ -49,7 +53,8 @@
   --track-0: #2f7d6e; --track-1: #3d6bb0; --track-2: #a06a12; --track-3: #7a57b5; --track-4: #b04468; --track-5: #55803a; --track-6: #2a7f96; --track-7: #9a5638;
   --track-ink: #fff;
 
-  --stage: #1a1714; --stage-2: #28231e; --stage-3: #3a332c; --stage-text: #f3ecde; --stage-muted: #a89d8b; --stage-accent: #ff7a50;
+  --stage: #1a1714; --stage-2: #28231e; --stage-3: #3a332c; --stage-text: #f3ecde; --stage-muted: #a89d8b; --stage-accent: #ff7a50; --stage-well: #100d0b;
+  --meter-low: #4fb58e; --meter-mid: #f0bf52; --meter-hot: #ff5b45;
   --lift: 0 8px 28px -8px rgba(28, 24, 20, 0.35), 0 1px 3px rgba(28, 24, 20, 0.16);
   color-scheme: light;
 }
@@ -63,6 +68,7 @@
   --ink: #000;
   --line: rgba(243, 236, 222, 0.11);
   --line-strong: rgba(243, 236, 222, 0.27);
+  --control-line: #857b6d;
   --grid-line: rgba(243, 236, 222, 0.045);
   --grid-beat: rgba(243, 236, 222, 0.09);
   --grid-bar: rgba(243, 236, 222, 0.22);
@@ -84,8 +90,8 @@
   color-scheme: dark;
 }
 
-/* Touch: phones, and tablets without a mouse */
-@media (max-width: 767px), (pointer: coarse) {
+/* Touch: phones either way up, and tablets without a mouse. The phone queries match PHONE in app/layout.ts. */
+@media (max-width: 767px), (max-width: 1023px) and (max-height: 499px), (pointer: coarse) {
   :root { --ctl: 44px; --t-xs: 12px; --t-sm: 13px; --t-md: 15px; --t-lg: 16px; --topbar-h: 50px; --transport-h: 60px; }
 }
 @media (max-width: 767px) { :root { --tabbar-h: 54px; } }
