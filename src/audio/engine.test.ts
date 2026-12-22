@@ -3,13 +3,28 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Arrangement } from './arrange';
 import { COMMON_TIME, PPQ } from '../music/timing';
 
-const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime() {} });
+/** Accepts any AudioParam call. */
+const param = () => new Proxy({ value: 0 } as Record<string, unknown>, { get: (t, k) => (k === 'value' ? t.value : () => {}), set: (t, k, v) => { t[k as string] = v; return true; } });
+/** Start times of recorded notes, and where in the recording they began. */
 const starts: number[] = [];
+const offsets: number[] = [];
+const oscillators: number[] = [];
 class FakeContext {
-  currentTime = 0; state = 'running'; outputLatency = 0; destination = {};
-  node = () => { const n: Record<string, unknown> = { gain: param(), pan: param(), threshold: param(), ratio: param(), frequency: param(), playbackRate: param(), stop() {}, start: (t: number) => { starts.push(+t.toFixed(4)); } }; n.connect = (x: unknown) => x; return n; };
-  createGain = this.node; createStereoPanner = this.node; createDynamicsCompressor = this.node; createAnalyser = this.node; createBufferSource = this.node; createOscillator = this.node;
-  decodeAudioData = async () => ({}); resume = async () => {};
+  currentTime = 0; state = 'running'; outputLatency = 0; sampleRate = 48000; destination = {};
+  resumed = 0; onState: () => void = () => {};
+  private make(started?: (t: number, offset: number) => void) {
+    const params: Record<string, unknown> = {};
+    const node: Record<string, unknown> = { connect: (x: unknown) => x, disconnect() {}, stop() {}, setPeriodicWave() {}, getFloatTimeDomainData() {}, start: (t: number, o = 0) => started?.(+t.toFixed(4), o) };
+    for (const k of ['gain', 'pan', 'threshold', 'knee', 'ratio', 'attack', 'release', 'frequency', 'detune', 'Q', 'playbackRate']) params[k] = param();
+    return Object.assign(node, params);
+  }
+  createGain = () => this.make(); createStereoPanner = () => this.make(); createDynamicsCompressor = () => this.make(); createAnalyser = () => this.make();
+  createBiquadFilter = () => this.make(); createWaveShaper = () => this.make(); createPeriodicWave = () => ({});
+  createBufferSource = () => this.make((t, o) => { starts.push(t); offsets.push(+o.toFixed(3)); });
+  createOscillator = () => this.make((t) => { oscillators.push(t); });
+  addEventListener = (_: string, f: () => void) => { this.onState = f; };
+  decodeAudioData = async () => ({ duration: 30 });
+  resume = async () => { this.resumed++; this.state = 'running'; };
 }
 
 const arr = (beats: number): Arrangement => ({
@@ -23,10 +38,11 @@ describe('engine', () => {
   const run = (seconds: number) => { for (let t = 0; t < seconds; t += 0.02) { ctx.currentTime += 0.02; vi.advanceTimersByTime(20); } };
   beforeEach(async () => {
     vi.useFakeTimers();
-    starts.length = 0;
+    starts.length = offsets.length = oscillators.length = 0;
     vi.stubGlobal('AudioContext', class { constructor() { ctx = new FakeContext(); return ctx; } });
     vi.stubGlobal('fetch', async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(0) }));
     vi.stubGlobal('window', globalThis);
+    vi.stubGlobal('PeriodicWave', class {});
     vi.stubGlobal('document', { hidden: false, addEventListener() {}, removeEventListener() {} });
     vi.stubGlobal('requestAnimationFrame', (f: () => void) => setTimeout(f, 16));
     vi.stubGlobal('cancelAnimationFrame', (id: number) => clearTimeout(id));
@@ -74,5 +90,95 @@ describe('engine', () => {
     engine.stop();
     expect((await started).started).toBe(false);
     expect(engine.playing).toBe(false);
+  });
+  it('starts a held note part-way when playback begins inside it, and skips finished ones', async () => {
+    const held: Arrangement = { ...arr(8), notes: [
+      { tick: 0, dur: 4 * PPQ, pitch: 60, vel: 1, channel: 't', instrument: 'piano' },
+      { tick: 0, dur: PPQ / 2, pitch: 64, vel: 1, channel: 't', instrument: 'piano' },
+      { tick: 0, dur: 4 * PPQ, pitch: 0, vel: 1, channel: 'drums', instrument: 'drums', drum: 'crash' },
+      { tick: 0, dur: 4 * PPQ, pitch: 60, vel: 1, channel: 't', instrument: 'strings' },
+    ] };
+    await engine.start(held, opts, PPQ);
+    expect(offsets).toEqual([0.5]);
+    expect(oscillators.length).toBeGreaterThan(0);
+  });
+  it('comes round the loop into a note that is still held there', async () => {
+    const held: Arrangement = { ...arr(8), notes: [{ tick: 0, dur: 8 * PPQ, pitch: 60, vel: 1, channel: 't', instrument: 'piano' }] };
+    await engine.start(held, { ...opts, loop: { start: 2 * PPQ, end: 4 * PPQ } }, 0);
+    run(4);
+    expect(offsets.slice(0, 3)).toEqual([0, 1, 1]);
+  });
+  it('stops when the song is cut short behind the playhead', async () => {
+    await engine.start(arr(16), opts, 0);
+    run(3);
+    engine.update({}, arr(4));
+    run(0.4);
+    expect(engine.playing).toBe(false);
+    expect(engine.tick).toBe(0);
+  });
+  it('goes back into the loop when the song is cut short behind the playhead', async () => {
+    const loop = (beats: number) => ({ ...opts, loop: { start: 0, end: beats * PPQ } });
+    await engine.start(arr(16), loop(16), 0);
+    run(3);
+    engine.update(loop(4), arr(4));
+    run(0.5);
+    expect(engine.playing).toBe(true);
+    expect(engine.tick).toBeLessThan(4 * PPQ);
+  });
+  it('stays in a loop whose end is pulled in behind the playhead', async () => {
+    await engine.start(arr(16), { ...opts, loop: { start: 0, end: 8 * PPQ } }, 0);
+    run(3);
+    engine.update({ loop: { start: 0, end: 4 * PPQ } });
+    run(6);
+    expect(engine.playing).toBe(true);
+    expect(engine.tick).toBeLessThan(4 * PPQ);
+  });
+  it('plays on when the song gets longer just before the end', async () => {
+    await engine.start(arr(4), opts, 0);
+    run(1.95);
+    engine.update({}, arr(8));
+    run(1);
+    expect(engine.playing).toBe(true);
+    run(2);
+    expect(starts).toHaveLength(8);
+  });
+  it('skips what it missed when the page was frozen, instead of playing it all at once', async () => {
+    await engine.start(arr(32), opts, 0);
+    run(1);
+    const before = starts.length;
+    ctx.currentTime += 5;
+    vi.advanceTimersByTime(25);
+    expect(starts.length - before).toBeLessThanOrEqual(1);
+    run(1);
+    expect(starts.length - before).toBeLessThanOrEqual(4);
+  });
+  it('asks for the audio back after a phone call and carries on from the same place', async () => {
+    await engine.start(arr(16), opts, 0);
+    run(1);
+    const at = engine.tick;
+    ctx.state = 'interrupted';
+    ctx.onState();
+    expect(ctx.resumed).toBe(1);
+    expect(engine.tick).toBe(at);
+    run(0.5);
+    expect(engine.tick).toBeGreaterThan(at);
+  });
+  it('plays on with a neighbouring recording when a sound file is missing', async () => {
+    vi.stubGlobal('fetch', async (url: string) => (url.includes('C4') ? { ok: false, status: 404 } : { ok: true, arrayBuffer: async () => new ArrayBuffer(0) }));
+    const near: Arrangement = { ...arr(4), notes: [60, 72].map((pitch, i) => ({ tick: i * PPQ, dur: 100, pitch, vel: 1, channel: 't', instrument: 'piano' as const })) };
+    expect((await engine.start(near, opts, 0)).failed).toBe(1);
+    run(1);
+    expect(starts).toHaveLength(2);
+  });
+  it('applies a seek made while sounds were loading', async () => {
+    const started = engine.start(arr(8), opts, 0);
+    engine.seek(4 * PPQ);
+    await started;
+    expect(engine.tick).toBeGreaterThanOrEqual(4 * PPQ);
+  });
+  it('leaves written notes exactly in time when the band is humanised', async () => {
+    await engine.start(arr(8), { ...opts, humanize: true }, 0);
+    run(4);
+    expect(gaps().every((g) => g === 0.5)).toBe(true);
   });
 });

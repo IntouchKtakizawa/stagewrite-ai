@@ -1,25 +1,203 @@
 import { describe, expect, it } from 'vitest';
 import { makeNote } from '../music/notes';
-import { newProject, setPart } from '../state/project';
-import { renderArrangement } from './arrange';
-import { buildMidi } from './midi';
+import { barTicks, PPQ, type TimeSignature } from '../music/timing';
+import { addTrack, duplicateSection, emptySection, newProject, newTrack, setPart, setTimeSignature, type Project } from '../state/project';
+import { parseProject } from '../state/schema';
+import { layoutSong, renderArrangement } from './arrange';
+import { buildMidi, keySignature } from './midi';
+import { detectKeyFromNotes, importMidi } from './midiImport';
+import { parseMidi } from './midiParse';
+import { instrumentGroups, INSTRUMENT_INFO, TRACK_INSTRUMENT_IDS } from './presets';
 
-const text = (b: Uint8Array, at: number, n: number) => String.fromCharCode(...b.slice(at, at + n));
-const tracks = (b: Uint8Array) => (b[10] << 8) | b[11];
+const write = (p: Project) => parseMidi(buildMidi(renderArrangement(p), p));
+
+/** Hand-written files, to test the reader against something other than our own writer. */
+const chunk = (id: string, data: number[]) => [...id].map((c) => c.charCodeAt(0)).concat([data.length >>> 24, (data.length >> 16) & 255, (data.length >> 8) & 255, data.length & 255], data);
+const EOT = [0, 0xff, 0x2f, 0];
+const smf = (format: number, ppq: number, ...tracks: number[][]) => new Uint8Array([...chunk('MThd', [0, format, 0, tracks.length, ppq >> 8, ppq & 255]), ...tracks.flatMap((t) => chunk('MTrk', [...t, ...EOT]))]);
+const vlq = (n: number): number[] => (n < 128 ? [n] : [...vlq(n >> 7).map((b) => b | 128), n & 127]);
+const meta = (type: number, ...data: number[]) => [0xff, type, data.length, ...data];
+const ascii = (s: string) => [...s].map((c) => c.charCodeAt(0));
 
 describe('buildMidi', () => {
-  it('writes a format-1 file with one track per sounding part', () => {
-    const p = newProject();
-    const bytes = buildMidi(renderArrangement(p), p);
-    expect(text(bytes, 0, 4)).toBe('MThd');
-    expect(bytes[9]).toBe(1);
-    expect(tracks(bytes)).toBe(4);
-    const melody = setPart(p, 0, p.tracks[0].id, [makeNote({ pitch: 60, start: 0, dur: 480, vel: 90 })]);
-    expect(tracks(buildMidi(renderArrangement(melody), melody))).toBe(5);
+  it('writes one track per sounding part, and can leave the band out', () => {
+    const p = setPart(newProject(), 0, '', []);
+    const song = setPart(p, 0, p.tracks[0].id, [makeNote({ pitch: 60, start: 0, dur: 480, vel: 90 })]);
+    expect(write(song).parts).toHaveLength(4);
+    expect(parseMidi(buildMidi(renderArrangement(song), song, { band: false })).parts.map((x) => x.name)).toEqual(['Melody']);
+    const quiet = { ...song, playback: { ...song.playback, drumsOn: false } };
+    expect(write(quiet).parts.every((x) => x.channel !== 9)).toBe(true);
   });
-  it('leaves drums out when they are off', () => {
-    const p = newProject();
-    const quiet = { ...p, playback: { ...p.playback, drumsOn: false } };
-    expect(tracks(buildMidi(renderArrangement(quiet), quiet))).toBe(3);
+  it('comes back note for note, with tempo, metre, key and sections', () => {
+    let p = { ...setTimeSignature(newProject(), { num: 6, den: 8 }), bpm: 87, tonic: 10, name: 'Été à 東京' };
+    p = setPart(p, 0, p.tracks[0].id, [makeNote({ pitch: 60, start: 0, dur: 137, vel: 1 }), makeNote({ pitch: 60, start: 137, dur: 60, vel: 127 }), makeNote({ pitch: 72, start: 700, dur: 1100, vel: 64 })]);
+    p = duplicateSection(p, 0);
+    const f = write(p);
+    expect(f.titles).toEqual(['Été à 東京']);
+    expect(f.tempos[0].bpm).toBeCloseTo(87, 3);
+    expect(f.timeSigs).toEqual([{ tick: 0, num: 6, den: 8 }]);
+    expect(f.keySigs).toEqual([{ tick: 0, sharps: -2, minor: false }]);
+    const length = layoutSong(p).segments[1].start;
+    expect(f.markers.map((m) => m.tick)).toEqual([0, length]);
+    const melody = f.parts.find((x) => x.name === 'Melody')!;
+    expect(melody.notes.slice(0, 3).map((n) => [n.tick, n.dur, n.pitch, n.vel])).toEqual([[0, 137, 60, 1], [137, 60, 60, 127], [700, 1100, 72, 64]]);
+    expect(melody.notes).toHaveLength(6);
+    expect(f.unclosed).toBe(0);
+    expect(f.end).toBe(layoutSong(p).total);
+  });
+  it('sets the instrument before the first note', () => {
+    const f = write(newProject());
+    const bytes = buildMidi(renderArrangement(newProject()), newProject());
+    expect(f.parts.filter((x) => x.channel !== 9).every((x) => x.programs[0].tick === 0)).toBe(true);
+    const track = String.fromCharCode(...bytes).split('MTrk')[2];
+    expect(track.search(/[\xc0-\xcf]/)).toBeLessThan(track.search(/\x00\x90/));
+  });
+  it('ends a repeated note before it starts again', () => {
+    const base = newProject();
+    const p = setPart({ ...base, sections: [emptySection('A')] }, 0, base.tracks[0].id, [makeNote({ pitch: 60, start: 0, dur: 900, vel: 80 }), makeNote({ pitch: 60, start: 480, dur: 900, vel: 80 }), makeNote({ pitch: 60, start: 480, dur: 100, vel: 100 })]);
+    expect(write({ ...p, playback: { ...p.playback, drumsOn: false } }).parts[0].notes).toEqual([{ tick: 0, dur: 480, pitch: 60, vel: 80 }, { tick: 480, dur: 900, pitch: 60, vel: 100 }]);
+  });
+  it('gives 24 tracks their own port and channel, and never the drum channel', () => {
+    let p = { ...newProject(), tracks: [] as Project['tracks'] };
+    for (let i = 0; i < 24; i++) p = addTrack(p, newTrack(TRACK_INSTRUMENT_IDS[i % TRACK_INSTRUMENT_IDS.length], `T${i}`)) as typeof p;
+    let q: Project = p;
+    for (const t of p.tracks) q = setPart(q, 0, t.id, [makeNote({ pitch: 60, start: 0, dur: 100, vel: 80 })]);
+    const f = write(q);
+    const melodic = f.parts.filter((x) => x.name !== 'Drums');
+    expect(melodic).toHaveLength(26);
+    expect(melodic.every((x) => x.channel !== 9)).toBe(true);
+    expect(new Set(melodic.slice(0, 15).map((x) => x.channel)).size).toBe(15);
+    expect(new Set(melodic.slice(15).map((x) => x.channel)).size).toBe(11);
+  });
+  it('writes very long songs', () => {
+    const base = newProject();
+    let p: Project = { ...base, sections: Array.from({ length: 10 }, (_, i) => emptySection(`S${i}`, 100)) };
+    for (let i = 0; i < 10; i++) p = setPart(p, i, base.tracks[0].id, Array.from({ length: 8_000 }, (_, k) => makeNote({ pitch: 30 + (k % 70), start: k * 12, dur: 11, vel: 80 })));
+    expect(write(p).parts.find((x) => x.name === 'Melody')!.notes).toHaveLength(80_000);
+  });
+  it('knows key signatures', () => {
+    expect([keySignature(0, 'major'), keySignature(9, 'minor'), keySignature(2, 'major'), keySignature(5, 'major'), keySignature(6, 'major'), keySignature(1, 'minor'), keySignature(2, 'dorian')]).toEqual([0, 0, 2, -1, -6, 4, 0]);
+  });
+});
+
+describe('parseMidi', () => {
+  it('reads running status, note-on with velocity 0, sysex, unknown events and overlaps', () => {
+    const f = parseMidi(smf(0, 96, [
+      0, ...meta(0x03, ...ascii('Riff')), 0, ...meta(0x7f, 1, 2, 3), 0, 0xf0, 3, 1, 2, 0xf7,
+      0, 0xc0, 33, 0, 0x90, 60, 100, 0, 64, 90, 48, 60, 80, 48, 60, 0, ...vlq(200), 60, 0, 0, 64, 0,
+    ]));
+    expect(f.parts).toHaveLength(1);
+    expect(f.parts[0].name).toBe('Riff');
+    expect(f.parts[0].programs).toEqual([{ tick: 0, program: 33 }]);
+    expect(f.parts[0].notes).toEqual([{ tick: 0, dur: 96, pitch: 60, vel: 100 }, { tick: 0, dur: 296, pitch: 64, vel: 90 }, { tick: 48, dur: 248, pitch: 60, vel: 80 }]);
+  });
+  it('explains files it cannot read, wherever they are cut', () => {
+    const whole = buildMidi(renderArrangement(newProject()), newProject());
+    for (const n of [0, 3, 10, 13]) expect(() => parseMidi(whole.slice(0, n))).toThrow(/MIDI file/);
+    for (let n = 14; n < whole.length; n += 37) expect(() => { const f = parseMidi(whole.slice(0, n)); if (!f.missingTracks) throw new Error('This MIDI file was not noticed'); }).not.toThrow(/not noticed|undefined|RangeError/);
+    expect(() => parseMidi(whole.slice(0, whole.length - 20))).toThrow(/cut short/);
+    expect(() => parseMidi(new TextEncoder().encode('<html>not found</html>'))).toThrow(/not a MIDI file/);
+    expect(() => parseMidi(smf(2, 96, []))).toThrow(/format 2/);
+    expect(() => parseMidi(smf(1, 0, []))).toThrow(/damaged/);
+    expect(() => parseMidi(smf(0, 96, [0, 60, 60]))).toThrow(/damaged/);
+  });
+  it('never fails in an unexplained way on damaged bytes', () => {
+    const whole = buildMidi(renderArrangement(newProject()), newProject());
+    let x = 1;
+    for (let i = 0; i < 200; i++) {
+      const b = whole.slice();
+      for (let k = 0; k < 4; k++) { x = (x * 48271) % 2147483647; b[x % b.length] = x & 255; }
+      try { importMidi(b); } catch (e) { expect((e as Error).message).toMatch(/MIDI file/); }
+    }
+  });
+  it('closes notes that never end and counts them', () => {
+    const f = parseMidi(smf(0, 96, [0, 0x90, 60, 100, 96, 0xb0, 7, 90]));
+    expect(f.unclosed).toBe(1);
+    expect(f.parts[0].notes[0].dur).toBe(96);
+  });
+});
+
+describe('importMidi', () => {
+  const quarter = (ppq: number, pitches: number[]) => pitches.flatMap((p) => [0, 0x90, p, 80, ...vlq(ppq), 0x80, p, 0]);
+
+  it('brings back a song exported from here', () => {
+    let p: Project = { ...newProject(), name: 'Round trip', bpm: 98 };
+    p = { ...p, playback: { ...p.playback, swing: 0 }, tracks: [{ ...p.tracks[0], instrument: 'strings', volume: 0.5, pan: -0.5 }] };
+    p = setPart(p, 0, p.tracks[0].id, [makeNote({ pitch: 67, start: 240, dur: 720, vel: 99 })]);
+    p = duplicateSection(p, 0);
+    p.sections[1].name = 'Chorus';
+    const { project: q, warnings } = importMidi(buildMidi(renderArrangement(p), p), 'x.mid');
+    expect([q.name, q.bpm, q.timeSig, q.sections.map((s) => s.name)]).toEqual(['Round trip', 98, p.timeSig, ['Verse', 'Chorus']]);
+    const t = q.tracks.find((x) => x.name === 'Melody')!;
+    expect([t.instrument, t.volume, t.pan]).toEqual(['strings', 0.5, -0.51]);
+    expect(q.sections.map((s) => s.notes[t.id].map((n) => [n.pitch, n.start, n.dur, n.vel]))).toEqual([[[67, 240, 720, 99]], [[67, 240, 720, 99]]]);
+    expect(q.playback.drumsOn).toBe(true);
+    expect(q.playback.drums).toEqual(p.playback.drums);
+    expect(layoutSong(q).total).toBe(layoutSong(p).total);
+    expect(warnings.join(' ')).toMatch(/drums became one repeating bar/);
+    // Saving and opening it again loses nothing.
+    const again = parseProject(JSON.parse(JSON.stringify(q)))!;
+    expect(again.sections).toEqual(q.sections);
+    expect(again.tracks).toEqual(q.tracks);
+  });
+  it('converts other tick resolutions from absolute time, without drift', () => {
+    const { project: q } = importMidi(smf(0, 7, Array.from({ length: 200 }, () => [0, 0x90, 60, 80, 1, 0x80, 60, 0]).flat()));
+    const notes = Object.values(q.sections[0].notes)[0];
+    expect(notes.map((n) => n.start)).toEqual(Array.from({ length: 200 }, (_, i) => Math.round((i * 480) / 7)));
+  });
+  it('splits a format 0 file into a track per channel', () => {
+    const { project: q } = importMidi(smf(0, 480, [0, 0xc1, 40, 0, 0xc2, 35, 0, 0x90, 72, 80, 0, 0x91, 60, 80, 0, 0x92, 36, 80, ...vlq(480), 0x80, 72, 0, 0, 0x81, 60, 0, 0, 0x82, 36, 0]));
+    expect(q.tracks.map((t) => [t.name, t.instrument, t.clef])).toEqual([['Track 1', 'piano', 'treble'], ['Violin', 'strings', 'treble'], ['Fretless bass', 'bass', 'bass']]);
+  });
+  it('says what it had to leave out', () => {
+    const { project: q, warnings } = importMidi(smf(1, 480,
+      [0, ...meta(0x51, 0x07, 0xa1, 0x20), 0, ...meta(0x58, 3, 2, 24, 8), ...vlq(1440), ...meta(0x51, 0x06, 0x1a, 0x80), ...vlq(1440 * 4), ...meta(0x58, 5, 2, 24, 8)],
+      [0, 0xc0, 56, 0, 0xb0, 64, 127, 0, 0xe0, 0, 80, ...quarter(480, [60, 62, 64, 65, 67, 69])],
+      [0, 0x99, 36, 100, ...vlq(333), 0x99, 38, 100, ...vlq(100), 0x89, 36, 0, 0, 38, 0],
+    ));
+    expect([q.bpm, q.timeSig, q.playback.drumsOn]).toEqual([120, { num: 3, den: 4 } satisfies TimeSignature, false]);
+    const all = warnings.join('\n');
+    for (const re of [/tempo changes/, /time signature changes/, /Trumpet plays as Synth lead/, /drums were not imported \(2 hits\)/, /pedal/i, /Pitch bends/]) expect(all).toMatch(re);
+  });
+  it('lines the bars up after a pickup in another metre', () => {
+    const { project: q } = importMidi(smf(0, 480, [
+      0, ...meta(0x58, 1, 2, 24, 8), 0, 0x90, 60, 80, ...vlq(480), 0x80, 60, 0, 0, ...meta(0x58, 4, 2, 24, 8), ...quarter(480, [62, 64, 65, 67, 69, 71, 72, 60]),
+    ]));
+    const starts = Object.values(q.sections[0].notes)[0].map((n) => n.start);
+    expect(starts.slice(0, 2)).toEqual([1440, 1920]);
+    expect(q.timeSig).toEqual({ num: 4, den: 4 });
+  });
+  it('only cuts sections where nothing is held', () => {
+    const bar = barTicks({ num: 4, den: 4 });
+    const { project: q, warnings } = importMidi(smf(1, PPQ,
+      [0, ...meta(0x06, ...ascii('One')), ...vlq(bar), ...meta(0x06, ...ascii('Two')), ...vlq(bar), ...meta(0x06, ...ascii('Three'))],
+      [0, 0x90, 60, 80, ...vlq(bar), 0x80, 60, 0, 0, 0x90, 62, 80, ...vlq(bar + 480), 0x80, 62, 0],
+    ));
+    expect(q.sections.map((s) => [s.name, s.bars])).toEqual([['One', 1], ['Two', 2]]);
+    expect(warnings.join()).toMatch(/1 marker could not start/);
+  });
+  it('keeps the busiest 24 tracks of a larger file and names the rest', () => {
+    const tracks = Array.from({ length: 27 }, (_, i) => [0, ...meta(0x03, ...ascii(`Part ${i}`)), ...quarter(120, i < 3 ? [60] : [60, 62])]);
+    const { project: q, warnings } = importMidi(smf(1, 120, ...tracks));
+    expect(q.tracks).toHaveLength(24);
+    expect(warnings.join()).toMatch(/Left out: Part 0, Part 1, Part 2 \(3 notes\)/);
+  });
+  it('finds the key', () => {
+    const scale = (root: number, steps: number[]) => [...steps, 0].map((s, i) => ({ pitch: 60 + root + s, dur: i % 7 === 0 ? 960 : 240 }));
+    expect(detectKeyFromNotes(scale(7, [0, 2, 4, 5, 7, 9, 11]))).toEqual({ tonic: 7, mode: 'major' });
+    expect(detectKeyFromNotes([])).toBeNull();
+    const signed = importMidi(smf(0, 480, [0, ...meta(0x59, 0xfd, 1), ...quarter(480, [60])])).project;
+    expect([signed.tonic, signed.mode]).toEqual([0, 'minor']);
+  });
+});
+
+describe('instrument list', () => {
+  it('puts every instrument in one group, and old songs still open', () => {
+    const ids = instrumentGroups().flatMap((g) => g.items.map((i) => i.id));
+    expect([...ids].sort()).toEqual([...TRACK_INSTRUMENT_IDS].sort());
+    expect(instrumentGroups(true).flatMap((g) => g.items.map((i) => i.id as string))).not.toContain('synthbass');
+    for (const { range: [lo, hi], gm } of Object.values(INSTRUMENT_INFO)) { expect(lo).toBeLessThan(hi); expect(gm).toBeLessThan(128); }
+    const old = { ...newProject(), schemaVersion: 2, tracks: [{ id: 'a', name: 'x', instrument: 'guitar-jazz' }] };
+    expect(parseProject(old)?.tracks[0].instrument).toBe('guitar-jazz');
   });
 });

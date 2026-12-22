@@ -1,27 +1,13 @@
 import { useRef, useSyncExternalStore } from 'react';
-import { encodeShare, isTouched, newProject, parseProject, type Project } from '../../state/project';
+import { encodeShare, isTouched, newProject, type Project } from '../../state/project';
 import { loadLibrary, removeSong, subscribeLibrary, upsertSong, upsertSongs } from '../../state/library';
 import { buildMidi, download } from '../../audio/midi';
 import { renderArrangement } from '../../audio/arrange';
 import { setUi, useStudio } from '../../app/studio';
-import { chordSymbol, MODES, noteName, romanNumeral, uid } from '../../music/theory';
+import { chordSymbol, MODES, noteName, uid } from '../../music/theory';
+import { chordChart } from '../io/chordChart';
+import { backupJson, readSongsJson, slug, withFreshIds } from '../io/songFiles';
 import { IconCopy, IconDownload, IconFile, IconPlus, IconShare, IconTrash, IconUpload } from '../../components/Icons';
-
-const slug = (s: string) => s.trim().replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'song';
-
-export function chordChart(p: Project, flats: boolean): string {
-  const lines = [p.name, `${noteName(p.tonic, flats)} ${MODES[p.mode].label} · ${p.bpm} BPM · 4/4`, ''];
-  p.sections.forEach((s) => {
-    lines.push(`[${s.name}]${s.repeat > 1 ? ` x${s.repeat}` : ''}`);
-    const bars = s.chords.map((c) => `${chordSymbol(c, flats)}${c.beats !== 4 ? ` (${c.beats})` : ''}`);
-    for (let i = 0; i < bars.length; i += 4) lines.push('| ' + bars.slice(i, i + 4).map((b) => b.padEnd(10)).join('| ') + '|');
-    lines.push('  ' + s.chords.map((c) => romanNumeral(c, p.tonic, p.mode)).join('  '));
-    lines.push('');
-  });
-  if (p.notes.trim()) lines.push('Notes', p.notes.trim(), '');
-  lines.push('Made with StageWrite');
-  return lines.join('\n');
-}
 
 export function ProjectsView() {
   const { api, project: p, flats, toast } = useStudio();
@@ -59,21 +45,17 @@ export function ProjectsView() {
   const exportChart = () => { download(chordChart(p, flats), `${slug(p.name)}-chords.txt`, 'text/plain'); toast('Chord chart downloaded'); };
   const copyChart = async () => { try { await navigator.clipboard.writeText(chordChart(p, flats)); toast('Chord chart copied'); } catch { toast('Clipboard unavailable — use Chart file instead'); } };
   const exportBackup = () => {
-    download(JSON.stringify({ app: 'stagewrite', version: 2, projects: songs }, null, 2), 'stagewrite-backup.json', 'application/json');
+    download(backupJson(songs), 'stagewrite-backup.json', 'application/json');
     toast(`Backup downloaded (${songs.length} song${songs.length === 1 ? '' : 's'})`);
   };
 
   const importFile = async (f: File) => {
-    let data: unknown;
-    try { data = JSON.parse(await f.text()); } catch { toast('That file is not a StageWrite backup (it is not valid JSON).'); return; }
-    const items: unknown[] = Array.isArray((data as { projects?: unknown })?.projects) ? (data as { projects: unknown[] }).projects : [data];
-    const ids = new Set(library.map((l) => l.id));
-    ids.add(p.id);
-    const valid = items.map(parseProject).filter((x): x is Project => x !== null).map((x) => (ids.has(x.id) ? { ...x, id: uid() } : x));
-    const skipped = items.length - valid.length;
-    if (!valid.length) { toast('No songs could be read from that file.'); return; }
-    if (!await upsertSongs(valid)) return failed();
-    toast(`Imported ${valid.length} song${valid.length > 1 ? 's' : ''}${skipped ? `; skipped ${skipped} damaged` : ''}`);
+    try {
+      const { songs: read, warnings } = readSongsJson(await f.text());
+      const valid = withFreshIds(read, p);
+      if (!await upsertSongs(valid)) return failed();
+      toast([`Imported ${valid.length} song${valid.length > 1 ? 's' : ''}.`, ...warnings].join(' '));
+    } catch (e) { toast((e as Error).message); }
   };
 
   const open = (x: Project) => { if (x.id !== p.id) switchTo(x); toast(`Opened "${x.name}"`); onOpened(); };

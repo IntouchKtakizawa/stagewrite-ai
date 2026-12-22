@@ -2,25 +2,81 @@
 // project model and the UI. No Web Audio here, so it is safe to import anywhere (tests too).
 import type { Chord, GenreId } from '../music/theory';
 
-export type InstrumentId = 'piano' | 'guitar-clean' | 'guitar-nylon' | 'guitar-jazz' | 'guitar-overdrive' | 'guitar-distortion' | 'ukulele' | 'bass';
-export type ChordInstrument = Exclude<InstrumentId, 'bass'>;
+/** Instruments played from recorded notes. */
+export type SampledInstrument = 'piano' | 'guitar-clean' | 'guitar-nylon' | 'guitar-jazz' | 'guitar-overdrive' | 'guitar-distortion' | 'ukulele' | 'bass';
+/** Instruments built from oscillators in voices.ts, so they need no download. */
+export type SynthInstrument = 'epiano' | 'organ' | 'vibraphone' | 'strings' | 'pad' | 'lead' | 'synthbass';
+export type InstrumentId = SampledInstrument | SynthInstrument;
+/** Instruments that can play the band's chords. Basses and the one-line lead cannot. */
+export type ChordInstrument = Exclude<InstrumentId, 'bass' | 'synthbass' | 'lead'>;
+
+export type InstrumentCategory = 'Keys' | 'Mallets' | 'Guitars' | 'Strings' | 'Synths' | 'Bass';
+export const INSTRUMENT_CATEGORIES: InstrumentCategory[] = ['Keys', 'Mallets', 'Guitars', 'Strings', 'Synths', 'Bass'];
+
+export interface InstrumentInfo {
+  label: string;
+  category: InstrumentCategory;
+  /** Lowest and highest note that sounds natural, as MIDI numbers. Notes outside still play. */
+  range: [number, number];
+  /** General MIDI programme, counted from 0. */
+  gm: number;
+}
+
+export const INSTRUMENT_INFO: Record<InstrumentId, InstrumentInfo> = {
+  piano: { label: 'Grand piano', category: 'Keys', range: [21, 108], gm: 0 },
+  epiano: { label: 'Electric piano', category: 'Keys', range: [28, 103], gm: 4 },
+  organ: { label: 'Organ', category: 'Keys', range: [36, 96], gm: 16 },
+  vibraphone: { label: 'Vibraphone', category: 'Mallets', range: [53, 89], gm: 11 },
+  'guitar-clean': { label: 'Clean electric', category: 'Guitars', range: [40, 86], gm: 27 },
+  'guitar-nylon': { label: 'Nylon acoustic', category: 'Guitars', range: [40, 83], gm: 24 },
+  'guitar-jazz': { label: 'Jazz guitar', category: 'Guitars', range: [40, 86], gm: 26 },
+  'guitar-overdrive': { label: 'Overdrive', category: 'Guitars', range: [40, 86], gm: 29 },
+  'guitar-distortion': { label: 'Distortion', category: 'Guitars', range: [40, 86], gm: 30 },
+  // General MIDI has no ukulele: nylon guitar is the usual stand-in.
+  ukulele: { label: 'Ukulele', category: 'Guitars', range: [60, 88], gm: 24 },
+  strings: { label: 'String ensemble', category: 'Strings', range: [28, 96], gm: 48 },
+  pad: { label: 'Synth pad', category: 'Synths', range: [36, 96], gm: 89 },
+  lead: { label: 'Synth lead', category: 'Synths', range: [48, 96], gm: 81 },
+  bass: { label: 'Electric bass', category: 'Bass', range: [28, 67], gm: 33 },
+  synthbass: { label: 'Synth bass', category: 'Bass', range: [24, 60], gm: 38 },
+};
+
+const ORDER = Object.keys(INSTRUMENT_INFO) as InstrumentId[];
 /** Instruments a melodic track can use. */
-export const TRACK_INSTRUMENT_IDS: InstrumentId[] = ['piano', 'guitar-clean', 'guitar-nylon', 'guitar-jazz', 'guitar-overdrive', 'guitar-distortion', 'ukulele', 'bass'];
+export const TRACK_INSTRUMENT_IDS: InstrumentId[] = ORDER;
 export const isTrackInstrument = (x: unknown): x is InstrumentId => TRACK_INSTRUMENT_IDS.includes(x as InstrumentId);
-export const instrumentLabel = (id: InstrumentId) => (id === 'bass' ? 'Electric bass' : INSTRUMENTS[id].label);
+export const instrumentLabel = (id: InstrumentId) => INSTRUMENT_INFO[id].label;
+export const isBassInstrument = (id: InstrumentId) => INSTRUMENT_INFO[id].category === 'Bass';
+
+/** Instruments sorted into named groups, for pickers. `chordsOnly` keeps the ones the band can play chords on. */
+export function instrumentGroups(chordsOnly: true): { category: InstrumentCategory; items: { id: ChordInstrument; label: string }[] }[];
+export function instrumentGroups(chordsOnly?: boolean): { category: InstrumentCategory; items: { id: InstrumentId; label: string }[] }[];
+export function instrumentGroups(chordsOnly = false) {
+  return INSTRUMENT_CATEGORIES.map((category) => ({
+    category,
+    items: ORDER.filter((id) => INSTRUMENT_INFO[id].category === category && (!chordsOnly || id in INSTRUMENTS)).map((id) => ({ id, label: INSTRUMENT_INFO[id].label })),
+  })).filter((g) => g.items.length);
+}
+
 export type DrumVoice = 'kick' | 'snare' | 'hat' | 'open' | 'ride' | 'tom';
 export const DRUM_VOICES: DrumVoice[] = ['kick', 'snare', 'hat', 'open', 'ride', 'tom'];
 /** Steps in the built-in 4/4 presets. A song's own patterns have stepsPerBar(timeSig) steps. */
 export const STEPS_PER_BAR = 16;
 
+/** Instruments the band can play chords on. `kind` decides how a chord is voiced. */
 export const INSTRUMENTS: Record<ChordInstrument, { label: string; kind: 'keys' | 'guitar' | 'ukulele' }> = {
   piano: { label: 'Grand piano', kind: 'keys' },
+  epiano: { label: 'Electric piano', kind: 'keys' },
+  organ: { label: 'Organ', kind: 'keys' },
+  vibraphone: { label: 'Vibraphone', kind: 'keys' },
   'guitar-clean': { label: 'Clean electric', kind: 'guitar' },
   'guitar-nylon': { label: 'Nylon acoustic', kind: 'guitar' },
   'guitar-jazz': { label: 'Jazz guitar', kind: 'guitar' },
   'guitar-overdrive': { label: 'Overdrive', kind: 'guitar' },
   'guitar-distortion': { label: 'Distortion', kind: 'guitar' },
   ukulele: { label: 'Ukulele', kind: 'ukulele' },
+  strings: { label: 'String ensemble', kind: 'keys' },
+  pad: { label: 'Synth pad', kind: 'keys' },
 };
 
 export type CompStyle = 'sustain' | 'pulse' | 'strum' | 'arp' | 'offbeat';
@@ -75,7 +131,7 @@ export const GENRE_DEFAULTS: Record<GenreId, GenreSound> = {
   cinematic: { drums: 'halftime', comp: 'arp', bass: 'root', instrument: 'piano', swing: 0 },
 };
 
-export const SAMPLE_MAPS: Record<InstrumentId, Record<number, string>> = {
+export const SAMPLE_MAPS: Record<SampledInstrument, Record<number, string>> = {
   piano: { 36: 'piano/C2.mp3', 48: 'piano/C3.mp3', 60: 'piano/C4.mp3', 72: 'piano/C5.mp3', 84: 'piano/C6.mp3' },
   'guitar-clean': { 48: 'guitar/clean/C3.mp3', 60: 'guitar/clean/C4.mp3', 72: 'guitar/clean/C5.mp3' },
   'guitar-nylon': { 48: 'guitar/nylon/C3.mp3', 60: 'guitar/nylon/C4.mp3', 72: 'guitar/nylon/C5.mp3' },
@@ -85,6 +141,8 @@ export const SAMPLE_MAPS: Record<InstrumentId, Record<number, string>> = {
   ukulele: { 60: 'ukulele/C4.m4a', 64: 'ukulele/E4.m4a', 67: 'ukulele/G4.m4a', 69: 'ukulele/A4.m4a', 84: 'ukulele/C6.m4a' },
   bass: { 24: 'bass/C1.mp3', 36: 'bass/C2.mp3', 48: 'bass/C3.mp3' },
 };
+
+export const isSampled = (id: InstrumentId): id is SampledInstrument => id in SAMPLE_MAPS;
 
 export const DRUM_FILES: Record<DrumVoice | 'crash', string[]> = {
   kick: ['drums/kick.mp3'],

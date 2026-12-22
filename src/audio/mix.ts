@@ -1,5 +1,5 @@
 import { BAND_CHANNELS, type Project } from '../state/schema';
-import type { ChannelMix } from './engine';
+import type { ChannelMix } from './player';
 
 /** Final channel levels with mute and solo applied. Any solo silences everything that is not soloed. */
 export function mixLevels(p: Pick<Project, 'tracks' | 'playback'>): Record<string, ChannelMix> {
