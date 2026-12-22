@@ -1,314 +1,138 @@
-import { useId, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent } from 'react';
-import {
-  chordFunction, chordSymbol, FUNCTION_INFO, generateProgression, GENRES, MODES, MOODS, noteName, parseChordList, romanNumeral, uid,
-  type Chord, type GenreId, type ModeId, type MoodId,
-} from '../../music/theory';
-import {
-  addSection, fitToBar, isGenreSound, isTouched, moveChord, restoreChord, transposeSong, playbackForGenre, restoreSection, updateSection, type Project,
-} from '../../state/project';
-import { useStudio } from '../../app/studio';
-import { useTransport } from '../../app/transport';
-import { ChordEditor, type DiagramKind } from './ChordEditor';
-import { ChordName, prettySymbol, Seg, Sheet } from '../../components/ui';
-import { IconDice, IconGrip, IconLock, IconMinus, IconPlus, IconSpark, IconTrash, IconUnlock } from '../../components/Icons';
+import { useId, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { setUi, useStudio, useUi } from '../../app/studio';
+import { keyLabel, runCommand, useCommands } from '../../app/commands';
+import { IconCompose, IconCopy, IconLock, IconMore, IconPlus, IconTrash, IconUnlock } from '../../components/Icons';
+import { MenuButton, type MenuItem } from '../../components/Menu';
+import { GENRES, MOODS, parseChordList, uid, type Chord, type GenreId, type MoodId, type Quality } from '../../music/theory';
+import { writeChords } from '../../music/compose/harmony';
+import { pick } from '../../music/compose/random';
+import { barQuarters, barTicks } from '../../music/timing';
+import { LIMITS, sectionTicks, updateSection, type Project } from '../../state/project';
+import { setGenre, setMood } from '../inspector/song';
+import { setSettings } from '../compose/store';
+import { ChordEditor, ChordPicker, ChordShapes, ChordSuggestions } from './ChordEditor';
+import { ChordLane } from './ChordLane';
+import { CANNOT_READ, insertAfter, setChordAt, split, splitLengths } from './edit';
+import './chords.css';
 
-const vibeSignature = (p: Project) => `${p.genre}|${p.mode}|${p.complexity}|${p.length}`;
+// Copied chords outlive the editor, so they can be pasted into another section or song.
+let clip: Chord[] = [];
+const clipListeners = new Set<() => void>();
+const setClip = (chords: Chord[]) => { clip = chords; clipListeners.forEach((l) => l()); };
+const useClip = () => useSyncExternalStore((l) => { clipListeners.add(l); return () => { clipListeners.delete(l); }; }, () => clip);
 
 export function ChordsEditor() {
-  const { api, project: p, section, flats, toast, auditionChord } = useStudio();
-  const { update } = api;
-  const [editing, setEditing] = useState<number | null>(null);
-  const [diagram, setDiagram] = useState<DiagramKind>('guitar');
-  const onEdit = setEditing;
-  const pos = useTransport((s) => s.pos);
-  const ids = useId();
-  const [showMore, setShowMore] = useState(false);
+  const { api, project: p, section, toast, auditionChord } = useStudio();
+  const chordId = useUi((s) => s.chordId);
+  const copied = useClip();
   const [typed, setTyped] = useState('');
-  const [typedError, setTypedError] = useState('');
-  const [generatedFor, setGeneratedFor] = useState(() => vibeSignature(p));
-  const [dragFrom, setDragFrom] = useState<number | null>(null);
-  const [dragOver, setDragOver] = useState<number | null>(null);
-  const drag = useRef<number | null>(null);
+  const [error, setError] = useState('');
+  const id = useId();
+  const { chords } = section, index = chords.findIndex((c) => c.id === chordId), chord = chords[index] ?? null;
+  const bar = barQuarters(p.timeSig);
 
-  const vibeChanged = vibeSignature(p) !== generatedFor;
-
-  const generate = () => {
-    update((prev) => {
-      const chords = fitToBar(generateProgression({ tonic: prev.tonic, mode: prev.mode, genre: prev.genre, complexity: prev.complexity, length: prev.length, existing: prev.sections[prev.activeSection].chords }), prev.timeSig);
-      return updateSection(prev, prev.activeSection, (s) => ({ ...s, chords }));
-    });
-    setGeneratedFor(vibeSignature(p));
+  /** Change the chords of this section in the newest version of the song. */
+  const edit = (fn: (chords: Chord[]) => Chord[], key?: string) => api.update((now) => {
+    const i = now.sections.findIndex((s) => s.id === section.id);
+    if (i < 0) return now;
+    const was = now.sections[i].chords, next = fn(was);
+    return next === was ? now : updateSection(now, i, (s) => ({ ...s, chords: next }));
+  }, { key });
+  const add = (made: Omit<Chord, 'id'>[], after: string | null) => {
+    if (chords.length + made.length > LIMITS.chordsPerSection) { toast(`A section holds up to ${LIMITS.chordsPerSection} chords.`); return false; }
+    const fresh = made.map((c) => ({ ...c, id: uid() }));
+    edit((l) => insertAfter(l, after, fresh));
+    setUi({ chordId: fresh[fresh.length - 1].id });
+    return true;
   };
-
-  // Vibe controls only change settings; the progression changes when the user presses Generate.
-  const setGenre = (g: GenreId) => {
-    if (g === p.genre) return;
-    const keepSound = !isGenreSound(p.playback, p.genre);
-    update((prev) => ({
-      ...prev,
-      genre: g,
-      bpm: prev.bpm === GENRES[prev.genre].bpm ? GENRES[g].bpm : prev.bpm,
-      playback: keepSound ? prev.playback : playbackForGenre(g, prev.playback, prev.timeSig),
-    }));
-    if (keepSound) toast(`Genre set to ${GENRES[g].label}. Your own band settings were kept.`);
-  };
-  const setMood = (m: MoodId) => update((prev) => ({ ...prev, mood: m, mode: MOODS[m].mode }));
-  const setMode = (mode: ModeId) => update((prev) => ({
-    ...prev, mode,
-    mood: MOODS[prev.mood].mode === mode ? prev.mood : (Object.keys(MOODS) as MoodId[]).find((m) => MOODS[m].mode === mode) ?? prev.mood,
-  }));
-
-  const transpose = (semis: number) => update((prev) => transposeSong(prev, semis));
-
-  const toggleLock = (i: number) => update((prev) => updateSection(prev, prev.activeSection, (s) => ({ ...s, chords: s.chords.map((c, j) => (j === i ? { ...c, locked: !c.locked } : c)) })));
-
-  const addChords = (e?: FormEvent) => {
-    e?.preventDefault();
-    const last = section.chords[section.chords.length - 1];
-    let added: Chord[];
-    if (typed.trim()) {
-      const { chords, bad } = parseChordList(typed);
-      if (bad.length) { setTypedError(`Couldn't read ${bad.map((b) => `"${b}"`).join(', ')}. Try C, Am7, F#m7b5, C6/9 or G/B.`); return; }
-      added = chords.map((c) => ({ id: uid(), ...c, beats: last?.beats ?? 4 }));
-    } else {
-      added = [{ id: uid(), root: p.tonic, quality: MODES[p.mode].minorish ? 'm' : '', beats: last?.beats ?? 4 }];
-    }
-    update((prev) => updateSection(prev, prev.activeSection, (s) => ({ ...s, chords: [...s.chords, ...added] })));
-    setTyped('');
-    setTypedError('');
-  };
-
-  const move = (from: number, to: number) => update((prev) => moveChord(prev, from, to));
-
-  // Reordering: drag the grip with mouse, pen or finger, or use arrow keys on it.
-  const indexAt = (x: number, y: number) => {
-    const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-chord-index]');
-    return el ? Number(el.dataset.chordIndex) : null;
-  };
-  const onGripDown = (e: PointerEvent<HTMLButtonElement>, i: number) => {
-    e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = i;
-    setDragFrom(i);
-    setDragOver(i);
-  };
-  const onGripMove = (e: PointerEvent<HTMLButtonElement>) => {
-    if (drag.current === null) return;
-    const over = indexAt(e.clientX, e.clientY);
-    if (over !== null) setDragOver(over);
-  };
-  const endDrag = (commitMove: boolean) => {
-    if (commitMove && drag.current !== null && dragOver !== null) move(drag.current, dragOver);
-    drag.current = null;
-    setDragFrom(null);
-    setDragOver(null);
-  };
-  const onGripKey = (e: KeyboardEvent<HTMLButtonElement>, i: number, id: string) => {
-    const to = e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? i - 1 : e.key === 'ArrowRight' || e.key === 'ArrowDown' ? i + 1 : null;
-    if (to === null || to < 0 || to >= section.chords.length) return;
+  const addTyped = (e: FormEvent) => {
     e.preventDefault();
-    move(i, to);
-    requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(`[data-grip="${id}"]`)?.focus());
+    if (!typed.trim()) { setError(`Type one or more chords. ${CANNOT_READ}`); return; }
+    const { chords: read, bad } = parseChordList(typed);
+    if (bad.length) { setError(`${bad.map((b) => `"${b}"`).join(' and ')} ${bad.length > 1 ? 'are not chord names' : 'is not a chord name'}. ${CANNOT_READ}`); return; }
+    if (add(read.map((c) => ({ ...c, beats: bar })), chord?.id ?? null)) { setTyped(''); setError(''); if (read.length === 1) auditionChord({ ...read[0], id: '', beats: bar }); }
   };
-
-  const removeSection = () => {
-    if (p.sections.length <= 1) return;
-    const index = p.activeSection;
-    const removed = p.sections[index];
-    update((prev) => ({ ...prev, sections: prev.sections.filter((_, i) => i !== index), activeSection: Math.max(0, index - 1) }));
-    toast(`Removed ${removed.name}`, { label: 'Undo', run: () => update((prev) => restoreSection(prev, index, removed)) });
+  const remove = (gone: string) => {
+    const at = chords.findIndex((c) => c.id === gone);
+    if (at < 0) return;
+    const done = edit((l) => l.filter((c) => c.id !== gone));
+    setUi({ chordId: (chords[at + 1] ?? chords[at - 1])?.id ?? null });
+    toast('Chord removed', { label: 'Undo', run: () => { if (!api.undoIfLatest(done)) toast('The song has changed since then. Use Undo to step back.'); } });
   };
+  const copy = () => { setClip(chord ? [chord] : chords); toast(chord ? 'Chord copied' : `${chords.length} chords copied`); };
+  const paste = () => add(clip.map(({ id: _id, locked: _locked, ...c }) => c), chord?.id ?? null);
+  const duplicate = () => { if (chord) { const { id: _id, locked: _locked, ...c } = chord; add([c], chord.id); } };
+  const cut = chord && splitLengths(chord.beats, p.timeSig);
+  const divide = () => { if (chord) edit((l) => split(l, chord.id, uid(), p.timeSig)); };
+  const lock = () => { if (chord) edit((l) => setChordAt(l, chord.id, { locked: !chord.locked })); };
+  const ideas = () => { setSettings(p.id, { kind: 'chords' }); runCommand('song.compose'); };
+  const locked = chords.filter((c) => c.locked).length;
 
+  /** A new key, mood, genre and progression in one step. Locked chords stay, as everywhere. */
   const surprise = () => {
-    const gs = Object.keys(GENRES) as GenreId[];
-    const ms = Object.keys(MOODS) as MoodId[];
-    const g = gs[Math.floor(Math.random() * gs.length)];
-    const m = ms[Math.floor(Math.random() * ms.length)];
-    const tonic = Math.floor(Math.random() * 12);
-    const keepSound = !isGenreSound(p.playback, p.genre);
-    const next = update((prev) => {
-      const base = { ...prev, genre: g, mood: m, mode: MOODS[m].mode, tonic, bpm: GENRES[g].bpm, playback: keepSound ? prev.playback : playbackForGenre(g, prev.playback, prev.timeSig) };
-      const chords = fitToBar(generateProgression({ tonic, mode: base.mode, genre: g, complexity: base.complexity, length: base.length, existing: prev.sections[prev.activeSection].chords }), base.timeSig);
-      return updateSection(base, base.activeSection, (s) => ({ ...s, chords }));
+    const genre = pick(Object.keys(GENRES) as GenreId[], Math.random), mood = pick(Object.keys(MOODS) as MoodId[], Math.random), tonic = Math.floor(Math.random() * 12), seed = Math.floor(Math.random() * 1e6);
+    const done = api.update((now): Project => {
+      const i = now.sections.findIndex((s) => s.id === section.id);
+      if (i < 0) return now;
+      const q = { ...setMood(setGenre(now, genre), mood), tonic }, s = q.sections[i], bars = Math.max(1, Math.ceil(sectionTicks(s, q.timeSig) / barTicks(q.timeSig)));
+      const made = writeChords(s.chords, { tonic, mode: q.mode, ts: q.timeSig, genre, complexity: q.complexity, cadence: 'any', rhythm: 'medium', range: { start: 0, end: Infinity }, until: bars * barTicks(q.timeSig), seed });
+      return updateSection(q, i, (x) => ({ ...x, bars, chords: made.chords.map((c): Chord => (c.id ? (c as Chord) : { ...c, id: uid() })) }));
     });
-    setGeneratedFor(vibeSignature(next));
-    toast(`Surprise: ${MOODS[m].label} ${GENRES[g].label} in ${noteName(tonic, flats)}`, {
-      label: 'Undo', run: () => { if (!api.undoIfLatest(next)) toast('Nothing undone — you have changed the song since.'); },
-    });
+    setUi({ chordId: null });
+    toast(`${GENRES[genre].label}, ${MOODS[mood].label.toLowerCase()}. Notes already written were not moved.`, { label: 'Undo', run: () => { if (!api.undoIfLatest(done)) toast('The song has changed since then. Use Undo to step back.'); } });
   };
 
-  const lockedCount = section.chords.filter((c) => c.locked).length;
-  const playingHere = pos && !pos.countIn && pos.sectionIndex === p.activeSection;
-  const moodMatches = (m: MoodId) => p.mood === m && MOODS[m].mode === p.mode;
+  const noCut = chord && !cut ? 'This chord is too short to split' : '';
+  const more: MenuItem[] = [
+    { id: 'dup', label: 'Duplicate chord', hint: keyLabel('Mod+D'), disabled: !chord, run: duplicate },
+    { id: 'split', label: 'Split chord', hint: noCut || keyLabel('Shift+S'), disabled: !cut, run: divide },
+    { id: 'paste', label: chord ? 'Paste after' : 'Paste at the end', hint: copied.length ? keyLabel('Mod+V') : 'Nothing copied', disabled: !copied.length, run: paste },
+    { id: 'lockall', label: 'Lock all chords', rule: true, disabled: !chords.length || locked === chords.length, run: () => edit((l) => l.map((c) => ({ ...c, locked: true }))) },
+    { id: 'unlock', label: 'Unlock all chords', disabled: !locked, run: () => edit((l) => l.map((c) => ({ ...c, locked: false }))) },
+    { id: 'surprise', label: 'New key, mood and progression', hint: locked ? `Keeps ${locked} locked` : undefined, rule: true, run: surprise },
+  ];
+  useCommands([
+    { id: 'edit.cut', label: 'Cut chord', menu: 'Edit', group: 'clipboard', keys: ['Mod+X'], enabled: !!chord, run: () => { if (chord) { setClip([chord]); remove(chord.id); } } },
+    { id: 'edit.copy', label: chord ? 'Copy chord' : 'Copy all chords', menu: 'Edit', group: 'clipboard', keys: ['Mod+C'], enabled: chords.length > 0, run: copy },
+    { id: 'edit.paste', label: 'Paste chords', menu: 'Edit', group: 'clipboard', keys: ['Mod+V'], enabled: copied.length > 0, run: paste },
+    { id: 'edit.duplicate', label: 'Duplicate chord', menu: 'Edit', group: 'clipboard', keys: ['Mod+D'], enabled: !!chord, run: duplicate },
+    { id: 'edit.delete', label: 'Delete chord', menu: 'Edit', group: 'clipboard', keys: ['Backspace', 'Delete'], enabled: !!chord, run: () => { if (chord) remove(chord.id); } },
+    { id: 'edit.selectNone', label: 'Select none', menu: 'Edit', group: 'select', keys: ['Escape'], enabled: !!chord, run: () => setUi({ chordId: null }) },
+    { id: 'chord.split', label: 'Split chord', menu: 'Song', group: 'chord', keys: ['Shift+S'], enabled: !!cut, run: divide },
+    { id: 'chord.lock', label: chord?.locked ? 'Unlock chord' : 'Lock chord', menu: 'Song', group: 'chord', keys: ['Alt+K'], enabled: !!chord, run: lock },
+    { id: 'chord.ideas', label: 'Write chord ideas…', menu: 'Song', group: 'chord', keys: ['Alt+G'], run: ideas },
+    { id: 'chord.surprise', label: 'New key, mood and progression', menu: 'Song', group: 'chord', run: surprise },
+  ]);
+
+  const choose = (c: { root: number; quality: Quality }, how: 'replace' | 'add') => {
+    if (how === 'replace' && chord) edit((l) => setChordAt(l, chord.id, { root: c.root, quality: c.quality, bass: undefined }));
+    else add([{ root: c.root, quality: c.quality, beats: chord?.beats ?? chords.at(-1)?.beats ?? bar }], chord?.id ?? null);
+    auditionChord({ ...c, id: '', beats: 1 });
+  };
 
   return (
-    <div className="view">
-      <header className="view-head">
-        <h1>Write</h1>
-        <span className="eyebrow">{noteName(p.tonic, flats)} {MODES[p.mode].label} · {GENRES[p.genre].label} · {p.bpm} BPM</span>
-      </header>
-      {!isTouched(p) && (
-        <p className="intro">Pick a vibe and press Generate, then tap any chord to hear it, swap it or lock it. Everything runs on music-theory rules on your device.</p>
-      )}
-
-      <section className="card" aria-label="Chords">
-        <div className="sections" role="group" aria-label="Song sections">
-          {p.sections.map((s, i) => (
-            <button key={s.id} className={`section-tab ${pos && pos.sectionIndex === i ? 'playing' : ''}`} aria-pressed={i === p.activeSection} onClick={() => update((prev) => ({ ...prev, activeSection: i }), { record: false })}>
-              {s.name}{s.repeat > 1 && <span className="rep">×{s.repeat}</span>}
-            </button>
-          ))}
-          <button className="section-tab add" onClick={() => update(addSection)}><IconPlus size={16} /> Section</button>
-        </div>
-
-        <div className="chord-grid">
-          {section.chords.map((c, i) => {
-            const fn = chordFunction(c, p.tonic, p.mode);
-            const now = playingHere && pos.chordIndex === i;
-            const sym = chordSymbol(c, flats);
-            return (
-              <div
-                key={c.id}
-                data-chord-index={i}
-                className={`chord-slot ${dragFrom === i ? 'dragging' : ''} ${dragOver === i && dragFrom !== null && dragFrom !== i ? 'drop-target' : ''}`}
-                style={{ ['--fn' as string]: `var(--fn-${fn})`, ['--n' as string]: i }}
-              >
-                <button className={`chord-card ${now ? 'now' : ''}`} onClick={() => onEdit(i)}
-                  aria-label={`Chord ${i + 1}: ${sym}, ${romanNumeral(c, p.tonic, p.mode)}, ${FUNCTION_INFO[fn].label}, ${c.beats} beats${c.locked ? ', locked' : ''}. Edit`}>
-                  <span className="bar-no" aria-hidden>{String(i + 1).padStart(2, '0')}</span>
-                  <span className="chord-name"><ChordName symbol={sym} /></span>
-                  <span className="chord-roman">{romanNumeral(c, p.tonic, p.mode)}</span>
-                  <span className="chord-foot">
-                    <span className="fn-pill">{FUNCTION_INFO[fn].label}</span>
-                    <span className="beat-dots" aria-hidden>
-                      {Array.from({ length: Math.min(8, c.beats) }, (_, b) => <i key={b} className={now && pos.beat === b % 4 ? 'on' : ''} />)}
-                    </span>
-                  </span>
-                </button>
-                <button className={`lock-btn ${c.locked ? 'on' : ''}`} aria-label={`${c.locked ? 'Unlock' : 'Lock'} ${sym}`} aria-pressed={!!c.locked} onClick={() => toggleLock(i)}>
-                  {c.locked ? <IconLock size={17} /> : <IconUnlock size={17} />}
-                </button>
-                {section.chords.length > 1 && (
-                  <button className="grip-btn" data-grip={c.id} aria-label={`Move ${sym}. Drag, or use arrow keys`}
-                    onPointerDown={(e) => onGripDown(e, i)} onPointerMove={onGripMove} onPointerUp={() => endDrag(true)} onPointerCancel={() => endDrag(false)}
-                    onKeyDown={(e) => onGripKey(e, i, c.id)}>
-                    <IconGrip size={16} />
-                  </button>
-                )}
-              </div>
-            );
-          })}
-          <form className="chord-add" onSubmit={addChords}>
-            <label htmlFor={`${ids}-typed`} className="sr-only">Chords to add</label>
-            <input id={`${ids}-typed`} className="input" placeholder="Type chords: Am F C G" value={typed} autoComplete="off" autoCapitalize="off" spellCheck={false}
-              aria-invalid={!!typedError} aria-describedby={typedError ? `${ids}-err` : undefined}
-              onChange={(e) => { setTyped(e.target.value); setTypedError(''); }} />
-            <button type="submit" className="btn sm"><IconPlus size={16} /> {typed.trim() ? 'Add' : 'Add chord'}</button>
-            {typedError && <p id={`${ids}-err`} className="field-error" role="alert">{typedError}</p>}
-          </form>
-        </div>
-
-        <div className="generate-bar">
-          <button className="btn primary big" onClick={generate}>
-            <IconSpark /> {vibeChanged ? `Generate ${GENRES[p.genre].label}` : 'Generate'}{lockedCount ? ` (keeps ${lockedCount} locked)` : ''}
-          </button>
-          <button className="btn big" aria-label="Surprise me" title="Surprise me" onClick={surprise}><IconDice /></button>
-        </div>
-        {vibeChanged && <p className="hint" role="status">New vibe selected. Press Generate to hear it; your current chords stay until you do.</p>}
-
-        <div className="toolbar">
-          <div className="group" role="group" aria-label="Key">
-            <span className="lbl">Key</span>
-            <button className="icon-btn" aria-label="Key down a semitone" onClick={() => transpose(-1)}><IconMinus size={18} /></button>
-            <span className="mono key-now">{prettySymbol(noteName(p.tonic, flats))}</span>
-            <button className="icon-btn" aria-label="Key up a semitone" onClick={() => transpose(1)}><IconPlus size={18} /></button>
-          </div>
-          <div className="group" role="group" aria-label="Section repeats">
-            <span className="lbl">Repeat</span>
-            <button className="icon-btn" aria-label="Fewer repeats" onClick={() => update((prev) => updateSection(prev, prev.activeSection, (s) => ({ ...s, repeat: Math.max(1, s.repeat - 1) })))}><IconMinus size={18} /></button>
-            <span className="mono" style={{ minWidth: 22, textAlign: 'center' }}>×{section.repeat}</span>
-            <button className="icon-btn" aria-label="More repeats" onClick={() => update((prev) => updateSection(prev, prev.activeSection, (s) => ({ ...s, repeat: Math.min(8, s.repeat + 1) })))}><IconPlus size={18} /></button>
-          </div>
-          <span className="spacer" />
-          <input className="input" style={{ width: 130, height: 44 }} value={section.name} onChange={(e) => update((prev) => updateSection(prev, prev.activeSection, (s) => ({ ...s, name: e.target.value.slice(0, 24) })), { key: 'section-name' })} aria-label="Section name" />
-          {p.sections.length > 1 && <button className="icon-btn" aria-label={`Delete section ${section.name}`} onClick={removeSection}><IconTrash size={18} /></button>}
-        </div>
-      </section>
-
-      <section className="card" aria-labelledby={`${ids}-vibe`}>
-        <div className="card-head">
-          <div><h2 id={`${ids}-vibe`}>Vibe</h2><div className="sub">Genre sets the feel and band, mood picks the scale. Press Generate to apply.</div></div>
-        </div>
-        <span className="label" id={`${ids}-genre`}>Genre</span>
-        <div className="chips" role="group" aria-labelledby={`${ids}-genre`}>
-          {(Object.keys(GENRES) as GenreId[]).map((g) => (
-            <button key={g} className="chip" aria-pressed={p.genre === g} onClick={() => setGenre(g)}><span className="em" aria-hidden>{GENRES[g].emoji}</span>{GENRES[g].label}</button>
-          ))}
-        </div>
-        <span className="label" id={`${ids}-mood`} style={{ marginTop: 14 }}>Mood and scale</span>
-        <div className="chips" role="group" aria-labelledby={`${ids}-mood`}>
-          {(Object.keys(MOODS) as MoodId[]).map((m) => (
-            <button key={m} className="chip" aria-pressed={moodMatches(m)} onClick={() => setMood(m)}>
-              {MOODS[m].label}<span className="chip-sub">{MODES[MOODS[m].mode].label.replace(' minor', '')}</span>
-            </button>
-          ))}
-        </div>
-
-        <div className="grid-2" style={{ marginTop: 14 }}>
-          <div>
-            <span className="label">Complexity</span>
-            <Seg value={p.complexity} onChange={(c) => update((prev) => ({ ...prev, complexity: c }))} label="Complexity"
-              options={[{ value: 'simple', label: 'Simple' }, { value: 'standard', label: 'Standard' }, { value: 'rich', label: 'Rich' }]} />
-          </div>
-          <div>
-            <span className="label">Length</span>
-            <Seg value={p.length} onChange={(l) => update((prev) => ({ ...prev, length: l }))} label="Length"
-              options={[{ value: 4, label: '4 chords' }, { value: 8, label: '8 chords' }]} />
-          </div>
-        </div>
-
-        <button className="btn ghost sm disclosure" style={{ marginTop: 10, marginLeft: -8 }} aria-expanded={showMore} aria-controls={`${ids}-more`} onClick={() => setShowMore((s) => !s)}>
-          {showMore ? 'Hide key & custom scale' : `Key & custom scale · ${noteName(p.tonic, flats)} ${MODES[p.mode].label}`}
-        </button>
-        {showMore && (
-          <div className="stack" id={`${ids}-more`} style={{ marginTop: 10 }}>
-            <div>
-              <span className="label" id={`${ids}-key`}>Key (moves every chord)</span>
-              <div className="keys12" role="group" aria-labelledby={`${ids}-key`}>
-                {Array.from({ length: 12 }, (_, pc) => (
-                  <button key={pc} aria-pressed={p.tonic === pc} onClick={() => transpose((pc - p.tonic + 12) % 12)}>{noteName(pc, flats)}</button>
-                ))}
-              </div>
-            </div>
-            <label className="field" htmlFor={`${ids}-mode`}>
-              <span className="label">Custom scale</span>
-              <select id={`${ids}-mode`} className="select" value={p.mode} onChange={(e) => setMode(e.target.value as ModeId)}>
-                {(Object.keys(MODES) as ModeId[]).map((m) => <option key={m} value={m}>{MODES[m].label}</option>)}
-              </select>
-            </label>
-          </div>
-        )}
-      </section>
-
-      <Sheet open={editing !== null && !!section.chords[editing]} onClose={() => setEditing(null)} label="Edit chord">
-        {editing !== null && (
-          <ChordEditor chords={section.chords} index={editing} tonic={p.tonic} mode={p.mode} flats={flats} diagram={diagram} onDiagram={setDiagram}
-            onChange={(c) => update((prev) => updateSection(prev, prev.activeSection, (s) => ({ ...s, chords: s.chords.map((x, i) => (i === editing ? c : x)) })))}
-            onAudition={auditionChord}
-            onNavigate={(i) => { setEditing(i); auditionChord(section.chords[i]); }}
-            onMove={(d) => { update((prev) => moveChord(prev, editing, editing + d)); setEditing(editing + d); }}
-            onDuplicate={() => {
-              update((prev) => updateSection(prev, prev.activeSection, (s) => ({ ...s, chords: [...s.chords.slice(0, editing + 1), { ...s.chords[editing], id: uid(), locked: false }, ...s.chords.slice(editing + 1)] })));
-              setEditing(editing + 1);
-            }}
-            onDelete={() => {
-              const removed = section.chords[editing];
-              update((prev) => updateSection(prev, prev.activeSection, (s) => ({ ...s, chords: s.chords.filter((_, j) => j !== editing) })));
-              setEditing(null);
-              toast(`Removed ${chordSymbol(removed, flats)}`, { label: 'Undo', run: () => update((prev) => restoreChord(prev, section.id, editing, removed)) });
-            }}
-            onClose={() => setEditing(null)} />
-        )}
-      </Sheet>
+    <div className="ch">
+      <div className="ch-bar">
+        <form onSubmit={addTyped} noValidate>
+          <input className="input" aria-label="Add chords" placeholder="Am7 F C/E G" value={typed} spellCheck={false} autoCapitalize="off" autoComplete="off" aria-invalid={!!error} aria-describedby={error ? `${id}-e` : undefined} onChange={(e) => { setTyped(e.target.value); setError(''); }} />
+          <button type="submit" className="btn" title={chord ? 'Add after the selected chord' : 'Add at the end'}><IconPlus size={14} />Add</button>
+        </form>
+        <span className="ch-rule" />
+        <button type="button" className="icon-btn" aria-label={chord?.locked ? 'Unlock chord' : 'Lock chord'} aria-pressed={!!chord?.locked} disabled={!chord} title={chord ? `Locked chords stay when new ones are written (${keyLabel('Alt+K')})` : 'Select a chord to lock it'} onClick={lock}>{chord?.locked ? <IconLock size={16} /> : <IconUnlock size={16} />}</button>
+        <button type="button" className="icon-btn" aria-label={chord ? 'Copy chord' : 'Copy all chords'} disabled={!chords.length} title={`${chord ? 'Copy chord' : 'Copy all chords'} (${keyLabel('Mod+C')})`} onClick={copy}><IconCopy size={16} /></button>
+        <button type="button" className="icon-btn" aria-label="Delete chord" disabled={!chord} title={chord ? `Delete chord (${keyLabel('Backspace')})` : 'Select a chord to delete it'} onClick={() => chord && remove(chord.id)}><IconTrash size={16} /></button>
+        <MenuButton label="More chord actions" items={more}><IconMore size={16} /></MenuButton>
+        <button type="button" className="btn ch-ideas" title={`Write chords from music theory rules (${keyLabel('Alt+G')})`} onClick={ideas}><IconCompose size={14} />Write ideas</button>
+      </div>
+      {error && <p className="ch-error" id={`${id}-e`} role="alert">{error}</p>}
+      {chords.length ? <ChordLane selected={chord?.id ?? null} onEdit={edit} onRemove={remove} />
+        : <p className="ch-empty">{section.name} has no chords. Type some above, choose one below, or write ideas.</p>}
+      <div className="ch-detail" data-alone={chord ? undefined : true}>
+        {chord && <ChordEditor key={chord.id} chord={chord} index={index} onChange={(patch) => edit((l) => setChordAt(l, chord.id, patch))} />}
+        <ChordPicker chord={chord} onPick={choose} />
+        {chord && <ChordSuggestions key={`s-${chord.id}`} index={index} onReplace={(c) => { edit((l) => setChordAt(l, chord.id, { root: c.root, quality: c.quality, bass: c.bass })); auditionChord(c); }} />}
+        {chord && <ChordShapes key={`d-${chord.id}`} chord={chord} />}
+      </div>
     </div>
   );
 }

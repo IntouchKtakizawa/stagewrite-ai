@@ -1,0 +1,3 @@
+.sym { white-space: nowrap; }
+.sym sup { font-size: 0.68em; line-height: 0; vertical-align: 0.42em; margin-left: 0.06em; font-weight: 550; }
+.sym-acc { font-family: var(--font-ui); font-style: normal; font-size: 0.9em; letter-spacing: 0; vertical-align: 0.06em; }
