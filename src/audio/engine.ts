@@ -1,16 +1,17 @@
-// Web Audio engine: lazy-loaded multisamples, per-channel mixing and a lookahead scheduler that
-// plays a rendered Arrangement. The audio clock is the only clock: the playhead is derived from it.
+// Web Audio engine: live playback of a rendered Arrangement with a lookahead scheduler.
+// The audio clock is the only clock: the playhead is derived from it. How notes sound is in
+// voices.ts, and how they are mixed is in player.ts, both shared with audio export.
 import { bassNote } from '../music/voicings';
 import type { Chord } from '../music/theory';
 import { barTicks, COMMON_TIME, PPQ, pulseTicks, STEP_TICKS, type TimeSignature } from '../music/timing';
-import { firstAt, segmentAt, voicingFor, type Arrangement, type RenderedNote } from './arrange';
-import { DRUM_FILES, INSTRUMENTS, SAMPLE_MAPS, type ChordInstrument, type DrumVoice, type InstrumentId } from './presets';
+import { chordSpanAt, firstAt, segmentAt, voicingFor, type Arrangement, type RenderedNote } from './arrange';
+import { Player, type ChannelMix } from './player';
+import { drumPaths, instrumentPaths, loadSamples, nearestSamples, pathsFor, type LoadResult } from './samples';
+import { INSTRUMENTS, isSampled, type ChordInstrument, type DrumVoice, type InstrumentId } from './presets';
 
 export * from './presets';
-
-export const SAMPLE_BASE = import.meta.env.BASE_URL + 'samples/';
-
-export interface ChannelMix { gain: number; pan: number }
+export { SAMPLE_BASE, type LoadResult } from './samples';
+export type { ChannelMix } from './player';
 
 export interface TransportOptions {
   bpm: number;
@@ -26,31 +27,31 @@ export interface TransportOptions {
 /** What is sounding now. Published only when it changes, so it is cheap to subscribe to. */
 export interface Position { sectionIndex: number; chordIndex: number; pass: number; bar: number; beat: number; step: number; countIn: boolean }
 
-/** Result of preparing sounds: how many sample files could not be loaded. */
-export interface LoadResult { failed: number }
-
 type Listener = (p: Position | null) => void;
 
 // How far ahead to schedule. Hidden tabs run timers about once a second, so schedule further ahead there.
 const LOOKAHEAD_VISIBLE = 0.14;
 const LOOKAHEAD_HIDDEN = 1.6;
 const START_DELAY = 0.08;
+/** After a stall longer than this, skip what was missed instead of playing it all at once. */
+const STALL = 0.1;
+/** Do not restart a held note for less than this. */
+const MIN_CHASE = 0.06;
+const RESUME_TIMEOUT_MS = 1500;
 
 /** From `time` on, the song runs from `tick` at `spt` seconds per tick. A new one starts at every loop, seek and tempo change. */
 interface Anchor { time: number; tick: number; spt: number }
 
+const maxVoices = () => (typeof navigator !== 'undefined' && (navigator.hardwareConcurrency ?? 8) <= 4 ? 56 : 96);
+
 class Engine {
   ctx: AudioContext | null = null;
-  private master!: GainNode;
+  private player: Player | null = null;
   /** Taps the output after the limiter, for meters. */
   analyser: AnalyserNode | null = null;
-  private channels = new Map<string, { gain: GainNode; pan: StereoPannerNode }>();
-  private buffers = new Map<string, Promise<AudioBuffer>>();
-  private decoded = new Map<string, AudioBuffer>();
   private timer: number | null = null;
   private raf = 0;
   private listeners = new Set<Listener>();
-  private voices = new Set<AudioScheduledSourceNode>();
   /** Increments on every start/stop so an in-flight start can tell it was cancelled. */
   private session = 0;
   private anchors: Anchor[] = [];
@@ -60,155 +61,78 @@ class Engine {
   private restTick = 0;
   private lastPos: Position | null = null;
   private masterLevel = 0.9;
+  private mix: Record<string, ChannelMix> = {};
   playing = false;
 
   ensure(): AudioContext {
-    if (!this.ctx) {
+    if (!this.ctx || this.ctx.state === 'closed') {
       // iOS: play through the silent switch like a music app.
       const nav = navigator as Navigator & { audioSession?: { type: string } };
       if (nav.audioSession) try { nav.audioSession.type = 'playback'; } catch { /* unsupported */ }
       const ctx = new AudioContext({ latencyHint: 'interactive' });
-      const comp = ctx.createDynamicsCompressor();
-      comp.threshold.value = -14;
-      comp.ratio.value = 3;
-      this.master = ctx.createGain();
-      this.master.gain.value = this.masterLevel;
+      this.player = new Player(ctx, { level: this.masterLevel, maxVoices: maxVoices() });
+      this.player.setMix(this.mix);
       this.analyser = ctx.createAnalyser();
       this.analyser.fftSize = 1024;
-      this.master.connect(comp).connect(this.analyser).connect(ctx.destination);
+      this.player.out.connect(this.analyser).connect(ctx.destination);
+      ctx.addEventListener('statechange', this.onContextState);
       this.ctx = ctx;
     }
-    if (this.ctx.state === 'suspended') void this.ctx.resume();
+    this.resume();
     return this.ctx;
   }
 
-  private channel(id: string) {
-    let c = this.channels.get(id);
-    if (!c) {
-      const ctx = this.ensure();
-      c = { gain: ctx.createGain(), pan: ctx.createStereoPanner() };
-      c.gain.connect(c.pan).connect(this.master);
-      this.channels.set(id, c);
-    }
-    return c;
+  /** iOS reports 'interrupted' during a call or Siri, which TypeScript does not know about. */
+  private resume() {
+    if (this.ctx && this.ctx.state !== 'running' && this.ctx.state !== 'closed') return this.ctx.resume().catch(() => {});
+    return Promise.resolve();
   }
+
+  /**
+   * A call, an alarm or another app took the audio away. The audio clock stops with it, so the
+   * playhead waits in place and nothing is missed; ask for the audio back as soon as it is allowed.
+   */
+  private onContextState = () => { if (this.playing) void this.resume(); };
+
+  private get desk(): Player { this.ensure(); return this.player!; }
 
   setMaster(level: number) {
     this.masterLevel = level;
-    if (this.ctx) this.master.gain.setTargetAtTime(level, this.ctx.currentTime, 0.02);
+    if (this.ctx && this.player) this.player.master.gain.setTargetAtTime(level, this.ctx.currentTime, 0.02);
   }
 
-  private load(path: string): Promise<AudioBuffer> {
-    let p = this.buffers.get(path);
-    if (!p) {
-      const ctx = this.ensure();
-      p = fetch(SAMPLE_BASE + path)
-        .then((r) => { if (!r.ok) throw new Error(`Sample ${path} failed`); return r.arrayBuffer(); })
-        .then((b) => ctx.decodeAudioData(b))
-        .then((buf) => { this.decoded.set(path, buf); return buf; });
-      p.catch(() => this.buffers.delete(path));
-      this.buffers.set(path, p);
-    }
-    return p;
+  /** Peak level of a channel after its fader, 0..1, for meters. 'master' is the whole mix. Cheap enough for every frame. */
+  channelLevel(id: string): number {
+    if (!this.player || !this.analyser) return 0;
+    if (id !== 'master') return this.player.level(id);
+    this.analyser.getFloatTimeDomainData(this.scope);
+    let peak = 0;
+    for (const x of this.scope) peak = Math.max(peak, Math.abs(x));
+    return Math.min(1, peak);
   }
-
-  private async settle(jobs: Promise<unknown>[]): Promise<LoadResult> {
-    const results = await Promise.allSettled(jobs);
-    return { failed: results.filter((r) => r.status === 'rejected').length };
-  }
+  private scope = new Float32Array(1024);
 
   preload(instrument: InstrumentId, drums = false): Promise<LoadResult> {
-    return this.settle([
-      ...Object.values(SAMPLE_MAPS[instrument]).map((p) => this.load(p)),
-      ...(drums ? Object.values(DRUM_FILES).flat().map((p) => this.load(p)) : []),
-      ...(instrument !== 'bass' ? Object.values(SAMPLE_MAPS.bass).map((p) => this.load(p)) : []),
-    ]);
+    return loadSamples([...instrumentPaths(instrument), ...instrumentPaths('bass'), ...(drums ? drumPaths() : [])], this.ensure());
   }
 
   /** Load only the sample files these notes will use. */
   preloadNotes(notes: readonly RenderedNote[]): Promise<LoadResult> {
-    const paths = new Set<string>();
-    for (const n of notes) {
-      if (n.instrument === 'drums') DRUM_FILES[n.drum!].forEach((p) => paths.add(p));
-      else paths.add(this.nearest(n.instrument, n.pitch).path);
-    }
-    return this.settle([...paths].map((p) => this.load(p)));
+    return loadSamples(pathsFor(notes), this.ensure());
   }
 
   setMix(mix: TransportOptions['mix']) {
-    if (!this.ctx) return;
-    const t = this.ctx.currentTime;
-    for (const [id, m] of Object.entries(mix)) {
-      const c = this.channel(id);
-      c.gain.gain.setTargetAtTime(m.gain, t, 0.02);
-      c.pan.pan.setTargetAtTime(m.pan, t, 0.02);
-    }
-  }
-
-  private nearest(instrument: InstrumentId, midi: number) {
-    const map = SAMPLE_MAPS[instrument];
-    let best = 0, bestD = Infinity;
-    for (const k of Object.keys(map).map(Number)) {
-      const d = Math.abs(k - midi);
-      if (d < bestD) { best = k; bestD = d; }
-    }
-    return { sampleMidi: best, path: map[best] };
-  }
-
-  private track(src: AudioScheduledSourceNode) {
-    this.voices.add(src);
-    src.onended = () => this.voices.delete(src);
+    this.mix = mix;
+    this.player?.setMix(mix);
   }
 
   playNote(instrument: InstrumentId, midi: number, time: number, dur: number, vel = 0.8, channel = 'chords') {
-    const ctx = this.ensure();
-    const { sampleMidi, path } = this.nearest(instrument, midi);
-    const buf = this.decoded.get(path);
-    if (!buf) { void this.load(path).catch(() => {}); return; }
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    src.playbackRate.value = Math.pow(2, (midi - sampleMidi) / 12);
-    const g = ctx.createGain();
-    const peak = vel * (instrument.includes('distortion') || instrument.includes('overdrive') ? 0.35 : 0.55);
-    g.gain.setValueAtTime(0, time);
-    g.gain.linearRampToValueAtTime(peak, time + 0.006);
-    const release = instrument === 'bass' ? 0.08 : 0.35;
-    g.gain.setValueAtTime(peak, time + Math.max(0.02, dur));
-    g.gain.exponentialRampToValueAtTime(0.0001, time + dur + release);
-    src.connect(g).connect(this.channel(channel).gain);
-    src.start(time);
-    src.stop(time + dur + release + 0.05);
-    this.track(src);
+    this.desk.note({ instrument, pitch: midi, time, dur, vel }, channel);
   }
 
-  playDrum(voice: DrumVoice | 'crash', time: number, vel = 0.9) {
-    const ctx = this.ensure();
-    const files = DRUM_FILES[voice];
-    const path = files[Math.floor(Math.random() * files.length)];
-    const buf = this.decoded.get(path);
-    if (!buf) { void this.load(path).catch(() => {}); return; }
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    const g = ctx.createGain();
-    g.gain.value = vel * (voice === 'hat' ? 0.45 : voice === 'ride' || voice === 'crash' ? 0.4 : 0.85);
-    src.connect(g).connect(this.channel('drums').gain);
-    src.start(time);
-    this.track(src);
-  }
+  playDrum(voice: DrumVoice | 'crash', time: number, vel = 0.9) { this.desk.drum(voice, time, vel); }
 
-  click(time: number, accent: boolean) {
-    const ctx = this.ensure();
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.frequency.value = accent ? 1760 : 1175;
-    g.gain.setValueAtTime(0.0001, time);
-    g.gain.exponentialRampToValueAtTime(0.5, time + 0.002);
-    g.gain.exponentialRampToValueAtTime(0.0001, time + 0.06);
-    osc.connect(g).connect(this.channel('click').gain);
-    osc.start(time);
-    osc.stop(time + 0.08);
-    this.track(osc);
-  }
+  click(time: number, accent: boolean) { this.desk.click(time, accent); }
 
   /** Audition a single chord immediately. */
   async audition(chord: Chord, instrument: ChordInstrument): Promise<LoadResult> {
@@ -226,7 +150,7 @@ class Engine {
   /** Sound one written note, for feedback while editing. */
   async preview(instrument: InstrumentId, pitch: number, vel = 0.75, channel = 'preview', seconds = 0.35) {
     const ctx = this.ensure();
-    await this.load(this.nearest(instrument, pitch).path).catch(() => {});
+    if (isSampled(instrument)) await loadSamples([nearestSamples(instrument, pitch)[0].path], ctx);
     this.playNote(instrument, pitch, ctx.currentTime + 0.01, seconds, vel, channel);
   }
 
@@ -242,10 +166,13 @@ class Engine {
   /** Playhead in ticks, as heard: output latency is taken off so the picture matches the sound. */
   get tick(): number {
     if (!this.playing || !this.ctx) return this.restTick;
-    const now = this.heardTime();
+    return this.tickAt(this.heardTime());
+  }
+
+  private tickAt(time: number): number {
     let a = this.anchors[0];
-    for (const x of this.anchors) if (x.time <= now) a = x;
-    return Math.max(a.tick, a.tick + (now - a.time) / a.spt);
+    for (const x of this.anchors) if (x.time <= time) a = x;
+    return Math.max(a.tick, a.tick + (time - a.time) / a.spt);
   }
 
   private heardTime() {
@@ -256,12 +183,17 @@ class Engine {
   /** Move the playhead. While playing, the music jumps there at once. */
   seek(tick: number) {
     this.restTick = Math.max(0, tick);
-    if (this.playing && this.ctx) {
-      this.silence();
-      this.anchorAt(this.restTick, this.ctx.currentTime + START_DELAY);
-      this.schedule();
-    }
+    if (this.playing && this.ctx) this.jump(this.restTick);
     this.publish(true);
+  }
+
+  /** Drop everything that is sounding or due, and carry on from `tick`. */
+  private jump(tick: number) {
+    const time = this.ctx!.currentTime + START_DELAY;
+    this.player!.silence();
+    this.anchorAt(tick, time);
+    this.chase(tick, time);
+    this.schedule();
   }
 
   private spt() { return 60 / this.opts.bpm / PPQ; }
@@ -278,41 +210,83 @@ class Engine {
     return a.time + (tick - a.tick) * a.spt;
   }
 
+  /** The loop as it can be played now: a region that has fallen off the end of a shorter song is ignored. */
+  private loop(): { start: number; end: number } | null {
+    const l = this.opts.loop;
+    if (!l) return null;
+    const end = Math.min(l.end, this.arr.total);
+    return end - l.start >= STEP_TICKS ? { start: l.start, end } : this.arr.total >= STEP_TICKS ? { start: 0, end: this.arr.total } : null;
+  }
+
+  /** Where the music that is being scheduled now has to turn round or stop. */
+  private boundary() {
+    const loop = this.loop();
+    const inLoop = !!loop && (this.cursor < loop.end || this.cursor >= this.arr.total);
+    return { loop: inLoop ? loop : null, end: inLoop ? loop.end : this.arr.total };
+  }
+
   /** Change the song or the settings without interrupting playback. */
   update(opts: Partial<TransportOptions>, arr?: Arrangement) {
+    const changed = !!arr && arr !== this.arr;
+    const looping = this.playing && this.boundary().loop !== null;
     if (arr) this.arr = arr;
+    if (opts.mix) this.setMix(opts.mix);
     if (!this.opts) return;
     const bpmChanged = opts.bpm !== undefined && opts.bpm !== this.opts.bpm;
     const time = bpmChanged && this.playing ? this.timeOf(this.cursor) : 0;
     this.opts = { ...this.opts, ...opts };
-    if (bpmChanged && this.playing) this.anchors.push({ time, tick: this.cursor, spt: this.spt() });
-    if (opts.mix) this.setMix(opts.mix);
-    if (arr && this.playing) void this.preloadNotes(arr.notes);
+    if (!this.playing || !this.ctx) return;
+    if (bpmChanged) this.anchors.push({ time, tick: this.cursor, spt: this.spt() });
+    if (changed) void this.preloadNotes(this.arr.notes);
+    this.refit(looping);
   }
 
-  private silence() {
-    if (this.ctx) {
-      const t = this.ctx.currentTime;
-      this.voices.forEach((v) => { try { v.stop(t + 0.04); } catch { /* already stopped */ } });
+  /** After an edit: the end may have moved past the playhead, or to behind it. */
+  private refit(wasLooping: boolean) {
+    if (this.arr.total <= 0) { this.stop(); this.restTick = 0; return; }
+    // The end was already on its way. Look again: the song may be longer now, or looping.
+    this.endAt = Infinity;
+    // Playing on past a loop is allowed, but music that was inside the loop must not fall out of it.
+    const loop = wasLooping ? this.loop() : this.boundary().loop;
+    const end = loop ? loop.end : this.arr.total;
+    if (this.cursor <= end) return;
+    const at = this.timeOf(end);
+    if (at <= this.ctx!.currentTime + 0.02) {
+      if (loop) this.jump(loop.start);
+      return;
     }
-    this.voices.clear();
+    // The new end has not been heard yet: take back what was scheduled after it and turn there.
+    this.player!.cancelFrom(at);
+    this.cursor = end;
+    if (loop) this.wrap(loop.start, at);
+  }
+
+  /** Continue from the start of the loop at `time`. */
+  private wrap(start: number, time: number) {
+    this.anchors.push({ time, tick: start, spt: this.spt() });
+    this.cursor = start;
+    this.chase(start, Math.max(time, this.ctx!.currentTime));
   }
 
   /** Stop, leaving the playhead where it was heard. */
   stop() {
     this.session++;
-    this.restTick = this.tick;
+    this.restTick = this.playing ? Math.min(this.tick, this.arr.total) : this.restTick;
     this.playing = false;
     if (this.timer !== null) clearInterval(this.timer);
     this.timer = null;
     cancelAnimationFrame(this.raf);
-    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.onVisibility);
-    this.silence();
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.onVisibility);
+      document.removeEventListener('pointerdown', this.onContextState, true);
+    }
+    this.player?.silence();
     this.emit(null);
   }
 
   private onVisibility = () => {
     this.lookahead = document.hidden ? LOOKAHEAD_HIDDEN : LOOKAHEAD_VISIBLE;
+    if (!document.hidden) this.onContextState();
     this.schedule();
   };
 
@@ -327,25 +301,36 @@ class Engine {
     this.opts = opts;
     this.arr = arr;
     if (arr.total <= 0) return { started: false, failed: 0 };
+    this.player!.prune(opts.mix);
     this.setMix(opts.mix);
-    const loaded = await this.preloadNotes(arr.notes);
+    this.restTick = from;
+    const [loaded] = await Promise.all([this.preloadNotes(arr.notes), this.resumeOrGiveUp()]);
     if (session !== this.session) return { started: false, ...loaded };
+    if ((ctx.state as string) !== 'running') throw new Error('The audio device is not available');
 
-    const end = opts.loop ? opts.loop.end : this.arr.total;
-    const tick = from >= end || from < 0 ? opts.loop?.start ?? 0 : from;
+    // Settings, the song and the playhead may all have changed while the sounds were loading.
+    const loop = this.loop();
+    const end = loop ? loop.end : this.arr.total;
+    if (end <= 0) return { started: false, ...loaded };
+    const at = this.restTick;
+    const tick = at >= end || at < 0 ? loop?.start ?? 0 : at;
     this.restTick = tick;
     let t0 = ctx.currentTime + START_DELAY;
-    if (opts.countIn) {
-      const pulse = pulseTicks(arr.timeSig), bar = barTicks(arr.timeSig), spt = 60 / opts.bpm / PPQ;
+    const { countIn } = this.opts;
+    if (countIn) {
+      const ts = this.arr.timeSig, pulse = pulseTicks(ts), bar = barTicks(ts), spt = this.spt();
       for (let k = 0; k < bar; k += pulse) this.click(t0 + k * spt, k === 0);
       t0 += bar * spt;
     }
     this.anchorAt(tick, t0);
-    this.countInEnd = opts.countIn ? t0 : 0;
+    this.countInEnd = countIn ? t0 : 0;
     this.playing = true;
     this.lookahead = document.hidden ? LOOKAHEAD_HIDDEN : LOOKAHEAD_VISIBLE;
     document.addEventListener('visibilitychange', this.onVisibility);
+    // iOS may only hand the audio back after a touch.
+    document.addEventListener('pointerdown', this.onContextState, true);
     this.timer = window.setInterval(this.schedule, 25);
+    this.chase(tick, t0);
     this.schedule();
     const frame = () => {
       if (!this.playing || session !== this.session) return;
@@ -357,6 +342,12 @@ class Engine {
     return { started: true, ...loaded };
   }
 
+  /** resume() never settles on some systems while another app holds the audio, so do not wait for ever. */
+  private resumeOrGiveUp() {
+    if (this.ctx!.state === 'running') return Promise.resolve();
+    return Promise.race([this.resume(), new Promise<void>((r) => { setTimeout(r, RESUME_TIMEOUT_MS); })]);
+  }
+
   /** Reached the end of the song: go back to the start, ready to play again. */
   private finish() {
     this.stop();
@@ -364,50 +355,74 @@ class Engine {
     this.publish(true);
   }
 
+  /** Start notes that began before `tick` and are still held there, from the middle. */
+  private chase(tick: number, time: number) {
+    if (tick <= 0) return;
+    const { notes } = this.arr;
+    const spt = this.spt();
+    const { end } = this.boundary();
+    for (let i = 0; i < notes.length && notes[i].tick < tick; i++) {
+      const n = notes[i];
+      if (n.instrument === 'drums') continue;
+      const left = (Math.min(n.tick + n.dur, end) - tick) * spt;
+      if (left < MIN_CHASE) continue;
+      this.player!.perform(n, time, { seconds: left, humanize: false, earliest: time, offset: (tick - n.tick) * spt });
+    }
+  }
+
   private schedule = () => {
-    if (!this.playing || !this.ctx || this.endAt < Infinity) {
+    if (!this.playing || !this.ctx || !this.player) return;
+    if (this.endAt < Infinity) {
       // With the page hidden there are no animation frames, so the end has to be noticed here.
-      if (this.playing && this.ctx && this.heardTime() >= this.endAt) this.finish();
+      if (this.heardTime() >= this.endAt) this.finish();
       return;
     }
     const now = this.ctx.currentTime;
+    // The page was frozen for a while. Joining in at the right place beats a burst of late notes.
+    if (this.timeOf(this.cursor) < now - STALL) this.catchUp(now);
     const horizon = now + this.lookahead;
     for (let guard = 0; guard < 64; guard++) {
-      const { loop } = this.opts;
-      const inLoop = loop && loop.end - loop.start >= STEP_TICKS && this.cursor < loop.end;
-      const end = Math.min(inLoop ? loop.end : this.arr.total, this.arr.total);
+      const { loop, end } = this.boundary();
       const a = this.anchors[this.anchors.length - 1];
       const to = Math.min(end, a.tick + (horizon - a.time) / a.spt);
-      if (to > this.cursor) { this.scheduleRange(this.cursor, to, now); this.cursor = to; }
+      if (to > this.cursor) { this.scheduleRange(this.cursor, to, now, end); this.cursor = to; }
       if (this.cursor < end) break;
       const time = this.timeOf(Math.max(end, this.cursor));
-      if (!inLoop) { this.endAt = time; break; }
-      this.anchors.push({ time, tick: loop.start, spt: this.spt() });
-      this.cursor = loop.start;
+      if (!loop) { this.endAt = time; break; }
+      this.wrap(loop.start, time);
     }
     // Anchors that can no longer be heard are not needed.
     const heard = this.heardTime();
     while (this.anchors.length > 1 && this.anchors[1].time < heard - 1) this.anchors.shift();
   };
 
-  private scheduleRange(from: number, to: number, now: number) {
+  /** Move the cursor to where the music should be by now, going round the loop as often as needed. */
+  private catchUp(now: number) {
+    const { loop, end } = this.boundary();
+    let tick = this.cursor + (now - this.timeOf(this.cursor)) / this.spt();
+    if (tick >= end) {
+      if (!loop) { this.cursor = end; return; }
+      tick = loop.start + ((tick - end) % (loop.end - loop.start));
+    }
+    this.anchors.push({ time: now, tick, spt: this.spt() });
+    this.cursor = tick;
+    this.chase(tick, now);
+  }
+
+  private scheduleRange(from: number, to: number, now: number, end: number) {
     const { notes, timeSig } = this.arr;
     const { humanize, metronome } = this.opts;
     const spt = this.spt();
     for (let i = firstAt(notes, from); i < notes.length && notes[i].tick < to; i++) {
       const n = notes[i];
-      // Written notes stay exactly where they were put; only the band is loosened up.
-      const band = humanize && (n.channel === 'chords' || n.channel === 'bass' || n.channel === 'drums');
-      const t = Math.max(now, this.timeOf(n.tick) + (n.delay ?? 0) + (band ? (Math.random() - 0.5) * 0.014 : 0));
-      const vel = band ? n.vel * (0.85 + Math.random() * 0.15) : n.vel;
-      if (n.instrument === 'drums') this.playDrum(n.drum!, t, vel);
-      else this.playNote(n.instrument, n.pitch, t, n.dur * spt, vel, n.channel);
+      // A note held past the end of the loop stops there: the next round starts it again if it should sound.
+      this.player!.perform(n, this.timeOf(n.tick), { seconds: Math.min(n.dur, end - n.tick) * spt, humanize, earliest: now });
     }
     if (!metronome) return;
     const pulse = pulseTicks(timeSig), bar = barTicks(timeSig);
     let seg = segmentAt(this.arr, from);
     while (seg && seg.start < to) {
-      for (let k = Math.max(0, Math.ceil((from - seg.start) / pulse)) * pulse; k < seg.length && seg.start + k < to; k += pulse) this.click(this.timeOf(seg.start + k), k % bar === 0);
+      for (let k = Math.max(0, Math.ceil((from - seg.start) / pulse)) * pulse; k < seg.length && seg.start + k < to; k += pulse) this.click(Math.max(now, this.timeOf(seg.start + k)), k % bar === 0);
       seg = this.arr.segments[this.arr.segments.indexOf(seg) + 1];
     }
   }
@@ -425,7 +440,7 @@ class Engine {
         const seg = segmentAt(this.arr, tick);
         if (seg) {
           const local = tick - seg.start;
-          const chord = this.arr.chords.findLast((c) => c.start <= tick);
+          const chord = chordSpanAt(this.arr, tick);
           const inBar = local % barTicks(ts);
           next = {
             sectionIndex: seg.sectionIndex, pass: seg.pass, countIn: false,

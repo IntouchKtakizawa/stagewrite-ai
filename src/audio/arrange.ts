@@ -3,8 +3,8 @@
 import { bassNote, findShapes, pianoVoicing, shapeNotes } from '../music/voicings';
 import type { Chord } from '../music/theory';
 import { barTicks, isCompound, PPQ, STEP_TICKS, stepsPerBar, type TimeSignature } from '../music/timing';
-import { sectionTicks, type Project } from '../state/schema';
-import { DRUM_VOICES, INSTRUMENTS, type ChordInstrument, type DrumVoice, type InstrumentId } from './presets';
+import { sectionTicks, type Project, type Section } from '../state/schema';
+import { DRUM_VOICES, INSTRUMENTS, type ChordInstrument, type DrumPattern, type DrumVoice, type InstrumentId } from './presets';
 
 export interface RenderedNote {
   tick: number;
@@ -46,7 +46,7 @@ export function layoutSong(p: Project): Pick<Arrangement, 'segments' | 'chords' 
   const chords: ChordSpan[] = [];
   let at = 0;
   p.sections.forEach((s, sectionIndex) => {
-    const length = sectionTicks(s, p.timeSig);
+    const length = sectionLength(s, p.timeSig);
     for (let pass = 0; pass < s.repeat; pass++) {
       segments.push({ sectionIndex, sectionId: s.id, pass, start: at, length });
       let t = at;
@@ -73,8 +73,33 @@ function strumPattern(ts: TimeSignature): [number, boolean, number][] {
   return out;
 }
 
-export function renderArrangement(p: Project): Arrangement {
-  const layout = layoutSong(p);
+// ---------- rendering, one section pass at a time ----------
+//
+// Songs are immutable, so a section object that has not been replaced has not changed. Each pass of a
+// section is rendered to its own list and kept as long as everything that shapes it is the same. The
+// band is not quite independent from one section to the next, so `Carry` is part of that test.
+
+/** What one pass hands to the next. */
+interface Carry { voicing: number[] | undefined; arp: number }
+
+interface Pass { key: string; drums: DrumPattern; notes: RenderedNote[]; out: Carry }
+
+/** Passes used by the latest render. Only the latest: undo history must not keep old renders alive. */
+let cache = new Map<Section, Pass[]>();
+
+const lengths = new WeakMap<Section, { bar: number; ticks: number }>();
+function sectionLength(s: Section, ts: TimeSignature): number {
+  const bar = barTicks(ts);
+  const hit = lengths.get(s);
+  if (hit?.bar === bar) return hit.ticks;
+  const ticks = sectionTicks(s, ts);
+  lengths.set(s, { bar, ticks });
+  return ticks;
+}
+
+type Band = Pick<Project, 'tracks' | 'playback' | 'timeSig'>;
+
+function renderPass(p: Band, s: Section, seg: Segment, nextChord: Chord | undefined, carry: Carry): { notes: RenderedNote[]; out: Carry } {
   const ts = p.timeSig;
   const pb = p.playback;
   const bar = barTicks(ts);
@@ -90,74 +115,76 @@ export function renderArrangement(p: Project): Arrangement {
     const x = t % cell;
     return Math.round(t - x + (x <= STEP_TICKS ? (x * (STEP_TICKS + late)) / STEP_TICKS : STEP_TICKS + late + ((x - STEP_TICKS) * (STEP_TICKS - late)) / STEP_TICKS));
   };
-  const push = (n: RenderedNote) => { notes.push({ ...n, tick: warp(n.tick) }); };
+  const push = (n: RenderedNote) => { n.tick = warp(n.tick); notes.push(n); };
 
-  const keys = INSTRUMENTS[pb.instrument].kind !== 'guitar' && INSTRUMENTS[pb.instrument].kind !== 'ukulele';
+  const { kind } = INSTRUMENTS[pb.instrument];
+  const keys = kind !== 'guitar' && kind !== 'ukulele';
   const gap = keys ? 0.003 : 0.016;
   const strum = strumPattern(ts);
-  let prev: number[] | undefined;
-  let arp = 0;
+  let { voicing: prev, arp } = carry;
 
-  layout.chords.forEach((c, i) => {
-    const voicing = (prev = voicingFor(c.chord, pb.instrument, prev));
+  let start = seg.start;
+  s.chords.forEach((chord, i) => {
+    const length = chord.beats * PPQ;
+    const voicing = (prev = voicingFor(chord, pb.instrument, prev));
     const hit = (at: number, dur: number, vel: number, up = false) => {
-      (up ? [...voicing].reverse() : voicing).forEach((pitch, k) => push({ tick: c.start + at, dur, pitch, vel, channel: 'chords', instrument: pb.instrument, delay: k * gap }));
+      (up ? [...voicing].reverse() : voicing).forEach((pitch, k) => push({ tick: start + at, dur, pitch, vel, channel: 'chords', instrument: pb.instrument, delay: k * gap }));
     };
-    const chordSteps = c.length / STEP_TICKS;
+    const chordSteps = length / STEP_TICKS;
     switch (pb.comp) {
       case 'sustain':
-        for (let at = 0; at < c.length; at += bar) hit(at, Math.min(bar, c.length - at) * 0.98, at ? 0.6 : 0.7);
+        for (let at = 0; at < length; at += bar) hit(at, Math.min(bar, length - at) * 0.98, at ? 0.6 : 0.7);
         break;
       case 'pulse':
-        for (let s = 0; s < chordSteps; s += 2) {
-          if (s % 4 === 0) hit(s * STEP_TICKS, STEP_TICKS * 3, s % 8 === 0 ? 0.75 : 0.6);
-          else if (keys) hit(s * STEP_TICKS, STEP_TICKS * 1.5, 0.45);
+        for (let st = 0; st < chordSteps; st += 2) {
+          if (st % 4 === 0) hit(st * STEP_TICKS, STEP_TICKS * 3, st % 8 === 0 ? 0.75 : 0.6);
+          else if (keys) hit(st * STEP_TICKS, STEP_TICKS * 1.5, 0.45);
         }
         break;
       case 'strum':
-        for (let b = 0; b < chordSteps; b += steps) for (const [s, up, vel] of strum) if (b + s < chordSteps) hit((b + s) * STEP_TICKS, STEP_TICKS * 4, vel, up);
+        for (let b = 0; b < chordSteps; b += steps) for (const [st, up, vel] of strum) if (b + st < chordSteps) hit((b + st) * STEP_TICKS, STEP_TICKS * 4, vel, up);
         break;
       case 'arp': {
         const seq = [...voicing, ...voicing.slice(1, -1).reverse()];
-        for (let s = 0; s < chordSteps; s += 2) push({ tick: c.start + s * STEP_TICKS, dur: STEP_TICKS * 3, pitch: seq[arp++ % seq.length], vel: 0.6, channel: 'chords', instrument: pb.instrument });
+        for (let st = 0; st < chordSteps; st += 2) push({ tick: start + st * STEP_TICKS, dur: STEP_TICKS * 3, pitch: seq[arp++ % seq.length], vel: 0.6, channel: 'chords', instrument: pb.instrument });
         break;
       }
       case 'offbeat':
-        for (let s = pulse; s < chordSteps; s += pulse * 2) hit(s * STEP_TICKS, STEP_TICKS * 1.6, 0.6);
+        for (let st = pulse; st < chordSteps; st += pulse * 2) hit(st * STEP_TICKS, STEP_TICKS * 1.6, 0.6);
         break;
     }
 
-    const root = bassNote(c.chord);
-    const bass = (s: number, len: number, vel: number, pitch = root) => push({ tick: c.start + s * STEP_TICKS, dur: len * STEP_TICKS, pitch, vel, channel: 'bass', instrument: 'bass' });
+    const root = bassNote(chord);
+    const bass = (st: number, len: number, vel: number, pitch = root) => push({ tick: start + st * STEP_TICKS, dur: len * STEP_TICKS, pitch, vel, channel: 'bass', instrument: 'bass' });
     switch (pb.bass) {
       case 'root':
         bass(0, Math.min(8, chordSteps) * 0.9, 0.8);
-        for (let s = 8; s < chordSteps; s += 16) bass(s, Math.min(7, chordSteps - s), 0.65);
+        for (let st = 8; st < chordSteps; st += 16) bass(st, Math.min(7, chordSteps - st), 0.65);
         break;
       case 'eighths':
-        for (let s = 0; s < chordSteps; s += 2) bass(s, 1.7, s % 4 === 0 ? 0.8 : 0.6);
+        for (let st = 0; st < chordSteps; st += 2) bass(st, 1.7, st % 4 === 0 ? 0.8 : 0.6);
         break;
       case 'fifths':
-        for (let s = 0; s < chordSteps; s += 4) bass(s, 3.5, s % 8 === 0 ? 0.8 : 0.65, s % 8 === 0 ? root : root + 7);
+        for (let st = 0; st < chordSteps; st += 4) bass(st, 3.5, st % 8 === 0 ? 0.8 : 0.65, st % 8 === 0 ? root : root + 7);
         break;
       case 'walk': {
-        const target = bassNote((layout.chords[i + 1] ?? layout.chords[0]).chord);
-        const third = c.chord.quality.startsWith('m') && !c.chord.quality.startsWith('maj') ? 3 : 4;
+        const target = bassNote(s.chords[i + 1] ?? nextChord ?? chord);
+        const third = chord.quality.startsWith('m') && !chord.quality.startsWith('maj') ? 3 : 4;
         const line = [root, root + third, root + 7, root + 12];
-        for (let s = 0, q = 0; s < chordSteps; s += 4, q++) bass(s, 3.6, 0.75, s + 4 >= chordSteps ? target + (target > root ? -1 : 1) : line[q % 4]);
+        for (let st = 0, q = 0; st < chordSteps; st += 4, q++) bass(st, 3.6, 0.75, st + 4 >= chordSteps ? target + (target > root ? -1 : 1) : line[q % 4]);
         break;
       }
     }
+    start += length;
   });
 
-  for (const seg of layout.segments) {
-    const s = p.sections[seg.sectionIndex];
-    for (const t of p.tracks) {
-      for (const n of s.notes[t.id] ?? []) {
-        if (n.start < seg.length) push({ tick: seg.start + n.start, dur: Math.min(n.dur, seg.length - n.start), pitch: n.pitch, vel: n.vel / 127, channel: t.id, instrument: t.instrument });
-      }
+  for (const t of p.tracks) {
+    for (const n of s.notes[t.id] ?? []) {
+      if (n.start < seg.length) push({ tick: seg.start + n.start, dur: Math.min(n.dur, seg.length - n.start), pitch: n.pitch, vel: n.vel / 127, channel: t.id, instrument: t.instrument });
     }
-    if (!pb.drumsOn) continue;
+  }
+
+  if (pb.drumsOn) {
     const drum = (at: number, voice: DrumVoice | 'crash', vel: number) => push({ tick: seg.start + at, dur: STEP_TICKS / 2, pitch: 0, vel, channel: 'drums', instrument: 'drums', drum: voice });
     const segSteps = seg.length / STEP_TICKS;
     drum(0, 'crash', 0.8);
@@ -173,7 +200,63 @@ export function renderArrangement(p: Project): Arrangement {
   }
 
   notes.sort((a, b) => a.tick - b.tick);
+  return { notes, out: { voicing: prev, arp } };
+}
+
+/**
+ * Every note of the song. Passes that have not changed since the last call are reused, so an edit
+ * costs about as much as the section it is in.
+ */
+export function renderArrangement(p: Project): Arrangement {
+  const layout = layoutSong(p);
+  const pb = p.playback;
+  // Everything outside the section that shapes its sound. Levels, pan, names and mutes are mixing, not notes.
+  const shared = JSON.stringify([
+    p.timeSig.num, p.timeSig.den, pb.instrument, pb.comp, pb.bass, pb.swing, pb.drumsOn, p.tracks.map((t) => [t.id, t.instrument]),
+  ]);
+  const next = new Map<Section, Pass[]>();
+  const nextRoots = followingChords(p.sections, layout.segments);
+  const lists: RenderedNote[][] = [];
+  let carry: Carry = { voicing: undefined, arp: 0 };
+  let size = 0;
+
+  layout.segments.forEach((seg, i) => {
+    const s = p.sections[seg.sectionIndex];
+    const following = nextRoots[i];
+    const key = `${shared}|${seg.start}|${carry.voicing ?? ''}|${carry.arp}|${following ? bassNote(following) : ''}`;
+    const fits = (x: Pass) => x.key === key && x.drums === pb.drums;
+    let pass = cache.get(s)?.find(fits) ?? next.get(s)?.find(fits);
+    if (!pass) pass = { key, drums: pb.drums, ...renderPass(p, s, seg, following, carry) };
+    const used = next.get(s);
+    if (used) used.push(pass); else next.set(s, [pass]);
+    lists.push(pass.notes);
+    size += pass.notes.length;
+    carry = pass.out;
+  });
+  cache = next;
+
+  const notes = new Array<RenderedNote>(size);
+  let at = 0;
+  for (const list of lists) for (const n of list) notes[at++] = n;
   return { ...layout, notes };
+}
+
+/** For each pass, the first chord heard after it. The last pass looks round to the start of the song. */
+function followingChords(sections: Section[], segments: Segment[]): (Chord | undefined)[] {
+  const out = new Array<Chord | undefined>(segments.length);
+  let ahead = sections.find((s) => s.chords.length && s.repeat > 0)?.chords[0];
+  for (let i = segments.length - 1; i >= 0; i--) {
+    out[i] = ahead;
+    ahead = sections[segments[i].sectionIndex].chords[0] ?? ahead;
+  }
+  return out;
+}
+
+/** The chord span that has started most recently at `tick`. */
+export function chordSpanAt(a: Pick<Arrangement, 'chords'>, tick: number): ChordSpan | undefined {
+  let lo = 0, hi = a.chords.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (a.chords[mid].start <= tick) lo = mid + 1; else hi = mid; }
+  return a.chords[lo - 1];
 }
 
 /** Index of the first item at or after `tick`. */

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { generateProgression, GENRES, transposeChord, uid, type Chord } from '../music/theory';
 import { clampPitch, type NoteEvent } from '../music/notes';
 import { barQuarters, COMMON_TIME, stepsPerBar, type TimeSignature } from '../music/timing';
-import { fitDrums, instrumentLabel, type InstrumentId } from '../audio/presets';
+import { fitDrums, instrumentLabel, isBassInstrument, type InstrumentId } from '../audio/presets';
 import { playbackForGenre, SCHEMA_VERSION, type Project, type Section, type Track } from './schema';
 import { addSnapshot, getCurrentId, getSong, setCurrentId, upsertSong, writeJournal } from './library';
 import { change, redo as redoStep, startHistory, undo as undoStep, type ChangeOptions, type History } from './history';
@@ -15,7 +15,7 @@ export const fitToBar = (chords: Chord[], ts: TimeSignature): Chord[] => chords.
 export const emptySection = (name: string, bars = 4): Section => ({ id: uid(), name, chords: [], repeat: 1, bars, notes: {} });
 
 export const newTrack = (instrument: InstrumentId, name = instrumentLabel(instrument)): Track => ({
-  id: uid(), name, instrument, volume: 0.8, pan: 0, mute: false, solo: false, clef: instrument === 'bass' ? 'bass' : 'treble',
+  id: uid(), name, instrument, volume: 0.8, pan: 0, mute: false, solo: false, clef: isBassInstrument(instrument) ? 'bass' : 'treble',
 });
 
 export function newProject(): Project {

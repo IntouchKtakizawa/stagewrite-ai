@@ -6,7 +6,7 @@ import {
   type Chord, type Complexity, type GenreId, type ModeId, type MoodId, type Quality,
 } from '../music/theory';
 import {
-  BASS_STYLES, COMP_STYLES, DRUM_PRESETS, DRUM_VOICES, fitDrums, GENRE_DEFAULTS, INSTRUMENTS, isTrackInstrument,
+  BASS_STYLES, COMP_STYLES, DRUM_PRESETS, DRUM_VOICES, fitDrums, GENRE_DEFAULTS, INSTRUMENTS, isBassInstrument, isTrackInstrument,
   type BassStyle, type ChordInstrument, type CompStyle, type DrumPattern, type InstrumentId,
 } from '../audio/presets';
 import { barTicks, COMMON_TIME, PPQ, stepsPerBar, type TimeSignature } from '../music/timing';
@@ -134,7 +134,7 @@ function parseTrack(x: unknown, i: number): Track | null {
     pan: Math.min(1, Math.max(-1, num(x.pan) ?? 0)),
     mute: bool(x.mute, false),
     solo: bool(x.solo, false),
-    clef: oneOf<'treble' | 'bass'>(x.clef, ['treble', 'bass'], instrument === 'bass' ? 'bass' : 'treble'),
+    clef: oneOf<'treble' | 'bass'>(x.clef, ['treble', 'bass'], isBassInstrument(instrument) ? 'bass' : 'treble'),
   };
 }
 
