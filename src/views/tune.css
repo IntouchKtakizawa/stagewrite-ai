@@ -1,0 +1,59 @@
+.tune { max-width: 720px !important; display: grid; gap: 24px; }
+.tune h1 { font-size: var(--t-2xl); }
+.tune h2 { font-size: var(--t-lg); }
+.tune-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; }
+.tune-head > div { flex: 1 1 280px; display: grid; gap: 4px; }
+.tune-head .select { width: 210px; }
+
+.tune-dial { padding: 24px 24px 16px; border-radius: var(--r-3); background: var(--stage); color: var(--stage-text); display: grid; justify-items: center; }
+.tune-note { height: 132px; font: 700 128px/1 var(--font-display); font-variation-settings: 'SOFT' 50; letter-spacing: -0.03em; transition: color var(--mid), opacity var(--mid); }
+.tune-note span { font: 400 40px/132px var(--font-ui); color: var(--stage-muted); }
+.tune-note sub { font: 400 24px/1 var(--font-mono); vertical-align: baseline; letter-spacing: 0; color: var(--stage-muted); margin-left: 6px; }
+.tune-dial[data-quiet='true'] .tune-note { opacity: 0.6; }
+.tune-dial[data-in='true'] .tune-note, .tune-dial[data-in='true'] .tune-advice { color: var(--meter-low); }
+.tune-scale { position: relative; width: 100%; max-width: 520px; height: 44px; margin-top: 16px; display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 1px solid var(--stage-muted); }
+.tune-scale i { width: 1px; height: 10px; background: var(--stage-muted); }
+.tune-scale i[data-major='true'] { height: 18px; }
+.tune-scale i:nth-child(11) { height: 26px; width: 3px; margin: 0 -1px; background: var(--stage-text); }
+.tune-scale b { position: absolute; bottom: 0; width: 3px; height: 44px; margin-left: -1.5px; background: var(--stage-accent); transition: left 90ms linear; }
+.tune-dial[data-in='true'] .tune-scale b { background: var(--meter-low); }
+.tune-dial[data-quiet='true'] .tune-scale b { opacity: 0.5; }
+.tune-ends { width: calc(100% + 24px); max-width: 544px; display: flex; justify-content: space-between; margin-top: 4px; font: 400 var(--t-xs)/1.4 var(--font-mono); color: var(--stage-muted); }
+.tune-read { width: 100%; max-width: 520px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; gap: 12px; min-height: 28px; margin-top: 14px; }
+.tune-read .mono { font-size: var(--t-md); }
+.tune-read .mono:last-child { text-align: right; color: var(--stage-muted); }
+.tune-advice { font-weight: 600; }
+.tune-level { width: 100%; max-width: 520px; display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: var(--t-xs); color: var(--stage-muted); }
+.tune-level div { flex: 1; height: 4px; background: var(--stage-3); overflow: hidden; }
+.tune-level i { display: block; height: 100%; background: var(--meter-low); transform-origin: left; }
+
+.tune-start { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.tune-start p { flex: 1 1 260px; color: var(--bad); }
+.tune-strings { display: grid; gap: 6px; padding-top: 20px; border-top: 1px solid var(--line); }
+.tune-strings > div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.tune-string { min-width: 56px; height: 48px; padding: 0 12px; display: inline-flex; align-items: baseline; justify-content: center; gap: 4px; line-height: 46px; border: 1px solid var(--control-line); border-radius: var(--r-2); font-family: var(--font-display); font-weight: 650; font-size: 18px; transition: background var(--fast); }
+.tune-string small { font: 400 var(--t-xs) var(--font-mono); color: var(--muted); }
+.tune-string:hover { background: var(--surface-2); }
+.tune-string:active { background: var(--surface-3); }
+.tune-string.target { border-color: var(--accent); background: var(--accent-soft); }
+@media (max-width: 767px) {
+  .tune { gap: 18px; }
+  .tune-head .select { width: 100%; }
+  .tune-dial { padding: 16px 20px 14px; }
+  .tune-read { grid-template-columns: 1fr auto; }
+  .tune-advice { grid-column: 1 / -1; }
+  .tune-start .btn { width: 100%; }
+  .tune-strings > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); }
+  .tune-string { min-width: 0; padding: 0 4px; }
+}
+/* A phone on its side: the note, the needle and the button all fit without scrolling. */
+@media (max-width: 1023px) and (max-height: 499px) {
+  .tune { gap: 10px; }
+  .tune-head p { display: none; }
+  .tune-dial { padding: 8px 20px 10px; }
+  .tune-note { height: 64px; font-size: 62px; }
+  .tune-note span { line-height: 64px; }
+  .tune-scale { margin-top: 0; height: 32px; }
+  .tune-read { margin-top: 4px; }
+  .tune-level { margin-top: 4px; }
+}

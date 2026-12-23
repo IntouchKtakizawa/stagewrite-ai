@@ -1,0 +1,97 @@
+/* StageWrite design tokens: "Manuscript and Stage".
+   Paper surfaces hold the music. The transport is the stage: dark in both themes.
+   Vermilion marks what is live or selected, and nothing else. */
+:root {
+  --font-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
+  --font-ui: 'Instrument Sans Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'DM Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+
+  /* Type: compact, for a tool */
+  --t-xs: 11px; --t-sm: 12px; --t-md: 13px; --t-lg: 15px; --t-xl: 19px; --t-2xl: 26px;
+  /* Space, on a 4px step */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px;
+  /* Control height. Touch layouts raise it to 44px. */
+  --ctl: 28px;
+  --r-1: 3px; --r-2: 5px; --r-3: 8px;
+  --radius: var(--r-3); --radius-sm: var(--r-2);
+
+  --topbar-h: 44px; --transport-h: 56px; --tabbar-h: 0px; --inspector-w: 288px; --header-w: 208px;
+  --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px); --safe-l: env(safe-area-inset-left, 0px); --safe-r: env(safe-area-inset-right, 0px);
+  /* Height of the on-screen keyboard, set by app/keyboard.ts */
+  --keyboard: 0px;
+
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --fast: 110ms; --mid: 190ms;
+
+  /* Light: desk, panels, paper */
+  --bg: #dcd7cc;
+  --paper: #fbf9f4;
+  --surface: #efebe2;
+  --surface-2: #e6e1d6;
+  --surface-3: #d6cfc1;
+  --ink: #1c1814;
+  --line: rgba(28, 24, 20, 0.15);
+  --line-strong: rgba(28, 24, 20, 0.34);
+  /* Edge of a field, button or switch: 3:1 against every surface it is used on */
+  --control-line: #857b6b;
+  --grid-line: rgba(28, 24, 20, 0.07);
+  --grid-beat: rgba(28, 24, 20, 0.14);
+  --grid-bar: rgba(28, 24, 20, 0.32);
+  --row-black: rgba(28, 24, 20, 0.045);
+  --staff: rgba(28, 24, 20, 0.075);
+  --text: #1f1b16;
+  --muted: #5f574a;
+  --faint: #6d6455;
+  --accent: #c23a15;
+  --accent-text: #a8300d;
+  --accent-ink: #fff8ee;
+  --accent-soft: rgba(194, 58, 21, 0.12);
+  --ok: #1a7358; --warn: #8a5f0c; --bad: #b3123b;
+  --fn-tonic: #1f7a6a; --fn-subdominant: #8a5f0c; --fn-dominant: #b3123b; --fn-borrowed: #5b4bb7; --fn-secondary: #a02a69; --fn-chromatic: #2463b0;
+
+  /* Track colours, in order of creation */
+  --track-0: #2f7d6e; --track-1: #3d6bb0; --track-2: #a06a12; --track-3: #7a57b5; --track-4: #b04468; --track-5: #55803a; --track-6: #2a7f96; --track-7: #9a5638;
+  --track-ink: #fff;
+
+  --stage: #1a1714; --stage-2: #28231e; --stage-3: #3a332c; --stage-text: #f3ecde; --stage-muted: #a89d8b; --stage-accent: #ff7a50; --stage-well: #100d0b;
+  --meter-low: #4fb58e; --meter-mid: #f0bf52; --meter-hot: #ff5b45;
+  --lift: 0 8px 28px -8px rgba(28, 24, 20, 0.35), 0 1px 3px rgba(28, 24, 20, 0.16);
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --bg: #100f0d;
+  --paper: #191714;
+  --surface: #201d1a;
+  --surface-2: #2a2622;
+  --surface-3: #39342e;
+  --ink: #000;
+  --line: rgba(243, 236, 222, 0.11);
+  --line-strong: rgba(243, 236, 222, 0.27);
+  --control-line: #857b6d;
+  --grid-line: rgba(243, 236, 222, 0.045);
+  --grid-beat: rgba(243, 236, 222, 0.09);
+  --grid-bar: rgba(243, 236, 222, 0.22);
+  --row-black: rgba(0, 0, 0, 0.24);
+  --staff: rgba(243, 236, 222, 0.035);
+  --text: #f0e9db;
+  --muted: #afa492;
+  --faint: #948a79;
+  --accent: #ff6238;
+  --accent-text: #ff8360;
+  --accent-ink: #1a0802;
+  --accent-soft: rgba(255, 98, 56, 0.16);
+  --ok: #4fd1a5; --warn: #f0bf52; --bad: #ff6d87;
+  --fn-tonic: #45c9ad; --fn-subdominant: #e9b545; --fn-dominant: #ff6d87; --fn-borrowed: #a593ff; --fn-secondary: #f47ac0; --fn-chromatic: #6aa8ff;
+  --track-0: #4fb5a0; --track-1: #7ba6e6; --track-2: #d9a441; --track-3: #ae92e6; --track-4: #e5819f; --track-5: #92bd70; --track-6: #61b8cf; --track-7: #d59270;
+  --track-ink: #14110e;
+  --stage: #0a0908; --stage-2: #1a1714; --stage-3: #2d2823;
+  --lift: 0 10px 32px -6px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(243, 236, 222, 0.07);
+  color-scheme: dark;
+}
+
+/* Touch: phones either way up, and tablets without a mouse. The phone queries match PHONE in app/layout.ts. */
+@media (max-width: 767px), (max-width: 1023px) and (max-height: 499px), (pointer: coarse) {
+  :root { --ctl: 44px; --t-xs: 12px; --t-sm: 13px; --t-md: 15px; --t-lg: 16px; --topbar-h: 50px; --transport-h: 60px; }
+}
+@media (max-width: 767px) { :root { --tabbar-h: 54px; } }

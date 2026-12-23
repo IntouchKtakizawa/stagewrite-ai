@@ -1,0 +1,30 @@
+.insp { font-size: var(--t-md); }
+.insp-tabs { position: sticky; top: 0; z-index: 2; display: flex; gap: var(--s-4); padding: 0 var(--s-3); background: var(--surface); border-bottom: 1px solid var(--line); }
+.insp-tabs button { min-height: max(34px, var(--ctl)); padding: 0; font-weight: 550; color: var(--muted); box-shadow: inset 0 0 0 var(--accent); transition: color var(--fast); }
+.insp-tabs button:hover { color: var(--text); }
+.insp-tabs button[aria-selected='true'] { color: var(--text); box-shadow: inset 0 -2px var(--accent); }
+.insp-tabs button:focus-visible { outline-offset: -2px; }
+
+.insp-group { border-bottom: 1px solid var(--line); }
+.insp-group h2 { margin: 0; font: inherit; }
+.insp-group h2 button { display: flex; align-items: center; gap: 6px; width: 100%; min-height: max(32px, var(--ctl)); padding: 0 var(--s-3); text-align: left; font-weight: 600; }
+.insp-group h2 button:focus-visible { outline-offset: -2px; }
+.insp-group h2 svg { flex: none; margin-left: -3px; color: var(--faint); rotate: 90deg; transition: rotate var(--fast); }
+.insp-group h2 [aria-expanded='false'] svg { rotate: 0deg; }
+.insp-about { margin-left: auto; min-width: 0; font-weight: 400; font-size: var(--t-sm); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.insp-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 0 var(--s-3) var(--s-3); }
+.insp-row { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; gap: var(--s-2); min-height: var(--ctl); }
+.insp-row > span { font-size: var(--t-sm); color: var(--muted); }
+.insp-row > div { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
+.insp-row .num { text-align: left; }
+.insp-row .seg { flex: 1; }
+.insp-unit { flex: none; font-size: var(--t-sm); color: var(--muted); }
+.insp-even { flex: none; padding: 0 8px; font-size: var(--t-sm); font-weight: 500; }
+.insp-shift { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; flex: 1; }
+.insp-shift .btn { padding: 0; font-family: var(--font-mono); font-size: var(--t-sm); font-weight: 400; }
+.insp-acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.insp-acts .btn { padding: 0 4px; font-size: var(--t-sm); }
+.insp-note { margin: 0; font-size: var(--t-sm); line-height: 1.4; color: var(--muted); }
+.insp-ask { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: var(--s-2) 0 var(--s-2) var(--s-3); border-left: 2px solid var(--accent); }
+.insp-ask p { margin: 0; line-height: 1.4; }
+@media (prefers-reduced-motion: reduce) { .insp-group h2 svg { transition: none; } }

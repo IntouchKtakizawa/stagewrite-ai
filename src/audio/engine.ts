@@ -1,426 +1,484 @@
-// Web Audio engine: lazy-loaded multisamples, drum kit, metronome and a lookahead scheduler.
-import { pianoVoicing, findShapes, shapeNotes, bassNote } from '../music/voicings';
+// Web Audio engine: live playback of a rendered Arrangement with a lookahead scheduler.
+// The audio clock is the only clock: the playhead is derived from it. How notes sound is in
+// voices.ts, and how they are mixed is in player.ts, both shared with audio export.
+import { bassNote } from '../music/voicings';
 import type { Chord } from '../music/theory';
+import { barTicks, COMMON_TIME, PPQ, pulseTicks, STEP_TICKS, type TimeSignature } from '../music/timing';
+import { chordSpanAt, firstAt, segmentAt, voicingFor, type Arrangement, type RenderedNote } from './arrange';
+import { Player, type ChannelMix } from './player';
+import { drumPaths, instrumentPaths, loadSamples, nearestSamples, pathsFor, type LoadResult } from './samples';
+import { INSTRUMENTS, isSampled, type ChordInstrument, type DrumVoice, type InstrumentId } from './presets';
 
-const BASE = import.meta.env.BASE_URL + 'samples/';
-
-export type InstrumentId = 'piano' | 'guitar-clean' | 'guitar-nylon' | 'guitar-jazz' | 'guitar-overdrive' | 'guitar-distortion' | 'ukulele' | 'bass';
-export type DrumVoice = 'kick' | 'snare' | 'hat' | 'open' | 'ride' | 'tom';
-export const DRUM_VOICES: DrumVoice[] = ['kick', 'snare', 'hat', 'open', 'ride', 'tom'];
-
-export const INSTRUMENTS: Record<Exclude<InstrumentId, 'bass'>, { label: string; kind: 'keys' | 'guitar' | 'ukulele' }> = {
-  piano: { label: 'Grand piano', kind: 'keys' },
-  'guitar-clean': { label: 'Clean electric', kind: 'guitar' },
-  'guitar-nylon': { label: 'Nylon acoustic', kind: 'guitar' },
-  'guitar-jazz': { label: 'Jazz guitar', kind: 'guitar' },
-  'guitar-overdrive': { label: 'Overdrive', kind: 'guitar' },
-  'guitar-distortion': { label: 'Distortion', kind: 'guitar' },
-  ukulele: { label: 'Ukulele', kind: 'ukulele' },
-};
-
-const SAMPLE_MAPS: Record<InstrumentId, Record<number, string>> = {
-  piano: { 36: 'piano/C2.mp3', 48: 'piano/C3.mp3', 60: 'piano/C4.mp3', 72: 'piano/C5.mp3', 84: 'piano/C6.mp3' },
-  'guitar-clean': { 48: 'guitar/clean/C3.mp3', 60: 'guitar/clean/C4.mp3', 72: 'guitar/clean/C5.mp3' },
-  'guitar-nylon': { 48: 'guitar/nylon/C3.mp3', 60: 'guitar/nylon/C4.mp3', 72: 'guitar/nylon/C5.mp3' },
-  'guitar-jazz': { 48: 'guitar/jazz/C3.mp3', 60: 'guitar/jazz/C4.mp3', 72: 'guitar/jazz/C5.mp3' },
-  'guitar-overdrive': { 48: 'guitar/overdrive/C3.mp3', 60: 'guitar/overdrive/C4.mp3', 72: 'guitar/overdrive/C5.mp3' },
-  'guitar-distortion': { 48: 'guitar/distortion/C3.mp3', 60: 'guitar/distortion/C4.mp3', 72: 'guitar/distortion/C5.mp3' },
-  ukulele: { 60: 'ukulele/C4.flac', 64: 'ukulele/E4.flac', 67: 'ukulele/G4.flac', 69: 'ukulele/A4.flac', 84: 'ukulele/C6.flac' },
-  bass: { 24: 'bass/C1.mp3', 36: 'bass/C2.mp3', 48: 'bass/C3.mp3' },
-};
-
-const DRUM_FILES: Record<DrumVoice | 'crash', string[]> = {
-  kick: ['drums/kick.mp3'],
-  snare: ['drums/snare.mp3', 'drums/snare2.mp3'],
-  hat: ['drums/hatClosed.mp3', 'drums/hatClosed2.mp3'],
-  open: ['drums/hatOpen.mp3'],
-  ride: ['drums/ride.mp3'],
-  tom: ['drums/tomHigh.mp3', 'drums/tomMid.mp3', 'drums/tomLow.mp3'],
-  crash: ['drums/crash.mp3'],
-};
-
-export type CompStyle = 'sustain' | 'pulse' | 'strum' | 'arp' | 'offbeat';
-export type BassStyle = 'off' | 'root' | 'eighths' | 'fifths' | 'walk';
-
-export interface DrumPattern { [voice: string]: boolean[] }
-
-export interface PlayEvent { chord: Chord; sectionIndex: number; chordIndex: number; startBeat: number }
+export * from './presets';
+export { SAMPLE_BASE, type LoadResult } from './samples';
+export type { ChannelMix } from './player';
 
 export interface TransportOptions {
   bpm: number;
-  instrument: Exclude<InstrumentId, 'bass'>;
-  comp: CompStyle;
-  bass: BassStyle;
-  drums: DrumPattern | null;
-  swing: number; // 0..1
   humanize: boolean;
   metronome: boolean;
   countIn: boolean;
-  loop: boolean;
-  mix: { chords: number; bass: number; drums: number; click: number };
+  /** Region to repeat, in ticks, or null to play through once. */
+  loop: { start: number; end: number } | null;
+  /** Final level per channel, with mute and solo already applied. */
+  mix: Record<string, ChannelMix>;
 }
 
-export interface Position { sectionIndex: number; chordIndex: number; beat: number; step: number; countIn: boolean }
+/** What is sounding now. Published only when it changes, so it is cheap to subscribe to. */
+export interface Position { sectionIndex: number; chordIndex: number; pass: number; bar: number; beat: number; step: number; countIn: boolean }
 
 type Listener = (p: Position | null) => void;
 
+// How far ahead to schedule. Hidden tabs run timers about once a second, so schedule further ahead there.
+const LOOKAHEAD_VISIBLE = 0.14;
+const LOOKAHEAD_HIDDEN = 1.6;
+const START_DELAY = 0.08;
+/** After a stall longer than this, skip what was missed instead of playing it all at once. */
+const STALL = 0.1;
+/** Do not restart a held note for less than this. */
+const MIN_CHASE = 0.06;
+const RESUME_TIMEOUT_MS = 1500;
+
+/** From `time` on, the song runs from `tick` at `spt` seconds per tick. A new one starts at every loop, seek and tempo change. */
+interface Anchor { time: number; tick: number; spt: number }
+
+const maxVoices = () => (typeof navigator !== 'undefined' && (navigator.hardwareConcurrency ?? 8) <= 4 ? 56 : 96);
+
+/** Longest a live key can sound; released well before that in practice. */
+const HOLD_SECONDS = 60;
+
 class Engine {
   ctx: AudioContext | null = null;
-  private master!: GainNode;
-  private buses!: Record<'chords' | 'bass' | 'drums' | 'click', GainNode>;
-  private buffers = new Map<string, Promise<AudioBuffer>>();
-  private decoded = new Map<string, AudioBuffer>();
+  private player: Player | null = null;
+  /** Taps the output after the limiter, for meters. */
+  analyser: AnalyserNode | null = null;
   private timer: number | null = null;
   private raf = 0;
   private listeners = new Set<Listener>();
-  private queue: { time: number; pos: Position }[] = [];
-  private voices = new Set<AudioBufferSourceNode>();
+  /** Increments on every start/stop so an in-flight start can tell it was cancelled. */
+  private session = 0;
+  private anchors: Anchor[] = [];
+  private cursor = 0;
+  private countInEnd = 0;
+  private endAt = Infinity;
+  private restTick = 0;
+  private lastPos: Position | null = null;
+  private masterLevel = 0.9;
+  private mix: Record<string, ChannelMix> = {};
   playing = false;
 
+  /**
+   * The first `new AudioContext()` waits, with the page frozen, for the browser to start its audio
+   * service: 300 ms at best and well over a second on a busy machine. Listing the devices starts the
+   * same service in the background. It asks for no permission and the answer is not used.
+   */
+  warm() {
+    if (this.ctx || typeof navigator === 'undefined') return;
+    navigator.mediaDevices?.enumerateDevices?.().catch(() => { /* the first sound will start it instead */ });
+  }
+
   ensure(): AudioContext {
-    if (!this.ctx) {
+    if (!this.ctx || this.ctx.state === 'closed') {
       // iOS: play through the silent switch like a music app.
       const nav = navigator as Navigator & { audioSession?: { type: string } };
       if (nav.audioSession) try { nav.audioSession.type = 'playback'; } catch { /* unsupported */ }
       const ctx = new AudioContext({ latencyHint: 'interactive' });
-      const comp = ctx.createDynamicsCompressor();
-      comp.threshold.value = -14;
-      comp.ratio.value = 3;
-      this.master = ctx.createGain();
-      this.master.gain.value = 0.9;
-      this.master.connect(comp).connect(ctx.destination);
-      const mk = () => { const g = ctx.createGain(); g.connect(this.master); return g; };
-      this.buses = { chords: mk(), bass: mk(), drums: mk(), click: mk() };
+      this.player = new Player(ctx, { level: this.masterLevel, maxVoices: maxVoices() });
+      this.player.setMix(this.mix);
+      this.analyser = ctx.createAnalyser();
+      this.analyser.fftSize = 1024;
+      this.player.out.connect(this.analyser).connect(ctx.destination);
+      ctx.addEventListener('statechange', this.onContextState);
       this.ctx = ctx;
     }
-    if (this.ctx.state === 'suspended') void this.ctx.resume();
+    this.resume();
     return this.ctx;
   }
 
-  private load(path: string): Promise<AudioBuffer> {
-    let p = this.buffers.get(path);
-    if (!p) {
-      const ctx = this.ensure();
-      p = fetch(BASE + path)
-        .then((r) => { if (!r.ok) throw new Error(`Sample ${path} failed`); return r.arrayBuffer(); })
-        .then((b) => ctx.decodeAudioData(b))
-        .then((buf) => { this.decoded.set(path, buf); return buf; });
-      p.catch(() => this.buffers.delete(path));
-      this.buffers.set(path, p);
-    }
-    return p;
+  /** iOS reports 'interrupted' during a call or Siri, which TypeScript does not know about. */
+  private resume() {
+    if (this.ctx && this.ctx.state !== 'running' && this.ctx.state !== 'closed') return this.ctx.resume().catch(() => {});
+    return Promise.resolve();
   }
 
-  async preload(instrument: InstrumentId, drums = false) {
-    const jobs = Object.values(SAMPLE_MAPS[instrument]).map((p) => this.load(p));
-    if (drums) Object.values(DRUM_FILES).flat().forEach((p) => jobs.push(this.load(p)));
-    jobs.push(...Object.values(SAMPLE_MAPS.bass).map((p) => this.load(p)));
-    await Promise.allSettled(jobs);
+  /**
+   * A call, an alarm or another app took the audio away. The audio clock stops with it, so the
+   * playhead waits in place and nothing is missed; ask for the audio back as soon as it is allowed.
+   */
+  private onContextState = () => { if (this.playing) void this.resume(); };
+
+  private get desk(): Player { this.ensure(); return this.player!; }
+
+  setMaster(level: number) {
+    this.masterLevel = level;
+    if (this.ctx && this.player) this.player.master.gain.setTargetAtTime(level, this.ctx.currentTime, 0.02);
+  }
+
+  /** Peak level of a channel after its fader, 0..1, for meters. 'master' is the whole mix. Cheap enough for every frame. */
+  channelLevel(id: string): number {
+    if (!this.player || !this.analyser) return 0;
+    if (id !== 'master') return this.player.level(id);
+    this.analyser.getFloatTimeDomainData(this.scope);
+    let peak = 0;
+    for (const x of this.scope) peak = Math.max(peak, Math.abs(x));
+    return Math.min(1, peak);
+  }
+  private scope = new Float32Array(1024);
+
+  preload(instrument: InstrumentId, drums = false): Promise<LoadResult> {
+    return loadSamples([...instrumentPaths(instrument), ...instrumentPaths('bass'), ...(drums ? drumPaths() : [])], this.ensure());
+  }
+
+  /** Load only the sample files these notes will use. */
+  preloadNotes(notes: readonly RenderedNote[]): Promise<LoadResult> {
+    return loadSamples(pathsFor(notes), this.ensure());
   }
 
   setMix(mix: TransportOptions['mix']) {
-    if (!this.ctx) return;
-    const t = this.ctx.currentTime;
-    (Object.keys(mix) as (keyof typeof mix)[]).forEach((k) => this.buses[k].gain.setTargetAtTime(mix[k], t, 0.03));
+    this.mix = mix;
+    this.player?.setMix(mix);
   }
 
-  private nearest(instrument: InstrumentId, midi: number) {
-    const map = SAMPLE_MAPS[instrument];
-    let best = 0, bestD = Infinity;
-    for (const k of Object.keys(map).map(Number)) {
-      const d = Math.abs(k - midi);
-      if (d < bestD) { best = k; bestD = d; }
-    }
-    return { sampleMidi: best, path: map[best] };
+  playNote(instrument: InstrumentId, midi: number, time: number, dur: number, vel = 0.8, channel = 'chords') {
+    this.desk.note({ instrument, pitch: midi, time, dur, vel }, channel);
   }
 
-  playNote(instrument: InstrumentId, midi: number, time: number, dur: number, vel = 0.8, bus: 'chords' | 'bass' = 'chords') {
-    const ctx = this.ensure();
-    const { sampleMidi, path } = this.nearest(instrument, midi);
-    const buf = this.decoded.get(path);
-    if (!buf) { void this.load(path); return; }
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    src.playbackRate.value = Math.pow(2, (midi - sampleMidi) / 12);
-    const g = ctx.createGain();
-    const peak = vel * (instrument.includes('distortion') || instrument.includes('overdrive') ? 0.35 : 0.55);
-    g.gain.setValueAtTime(0, time);
-    g.gain.linearRampToValueAtTime(peak, time + 0.006);
-    const release = instrument === 'bass' ? 0.08 : 0.35;
-    g.gain.setValueAtTime(peak, time + Math.max(0.02, dur));
-    g.gain.exponentialRampToValueAtTime(0.0001, time + dur + release);
-    src.connect(g).connect(this.buses[bus]);
-    src.start(time);
-    src.stop(time + dur + release + 0.05);
-    this.voices.add(src);
-    src.onended = () => this.voices.delete(src);
-  }
+  playDrum(voice: DrumVoice | 'crash', time: number, vel = 0.9) { this.desk.drum(voice, time, vel); }
 
-  playDrum(voice: DrumVoice | 'crash', time: number, vel = 0.9) {
-    const ctx = this.ensure();
-    const files = DRUM_FILES[voice];
-    const path = files[Math.floor(Math.random() * files.length)];
-    const buf = this.decoded.get(path);
-    if (!buf) { void this.load(path); return; }
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    const g = ctx.createGain();
-    g.gain.value = vel * (voice === 'hat' ? 0.45 : voice === 'ride' || voice === 'crash' ? 0.4 : 0.85);
-    src.connect(g).connect(this.buses.drums);
-    src.start(time);
-    this.voices.add(src);
-    src.onended = () => this.voices.delete(src);
-  }
-
-  click(time: number, accent: boolean) {
-    const ctx = this.ensure();
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.frequency.value = accent ? 1760 : 1175;
-    g.gain.setValueAtTime(0.0001, time);
-    g.gain.exponentialRampToValueAtTime(0.5, time + 0.002);
-    g.gain.exponentialRampToValueAtTime(0.0001, time + 0.06);
-    osc.connect(g).connect(this.buses.click);
-    osc.start(time);
-    osc.stop(time + 0.08);
-  }
+  click(time: number, accent: boolean) { this.desk.click(time, accent); }
 
   /** Audition a single chord immediately. */
-  async audition(chord: Chord, instrument: Exclude<InstrumentId, 'bass'>) {
+  async audition(chord: Chord, instrument: ChordInstrument): Promise<LoadResult> {
     const ctx = this.ensure();
-    await this.preload(instrument);
+    const res = await this.preload(instrument);
     const t = ctx.currentTime + 0.03;
-    const notes = this.voicingFor(chord, instrument);
-    const strum = INSTRUMENTS[instrument].kind === 'keys' ? 0.004 : 0.022;
+    const notes = voicingFor(chord, instrument);
+    const kind = INSTRUMENTS[instrument].kind;
+    const strum = kind === 'guitar' || kind === 'ukulele' ? 0.022 : 0.004;
     notes.forEach((n, i) => this.playNote(instrument, n, t + i * strum, 1.6, 0.75));
     this.playNote('bass', bassNote(chord), t, 1.4, 0.6, 'bass');
+    return res;
   }
 
-  private lastVoicing: number[] | undefined;
-  voicingFor(chord: Chord, instrument: Exclude<InstrumentId, 'bass'>): number[] {
-    const kind = INSTRUMENTS[instrument].kind;
-    if (kind === 'keys') return (this.lastVoicing = pianoVoicing(chord, this.lastVoicing));
-    const shape = findShapes(chord, kind === 'ukulele' ? 'ukulele' : 'guitar')[0];
-    return shape ? shapeNotes(shape, kind === 'ukulele' ? 'ukulele' : 'guitar') : pianoVoicing(chord);
+  /** Sound one written note, for feedback while editing. */
+  async preview(instrument: InstrumentId, pitch: number, vel = 0.75, channel = 'preview', seconds = 0.35) {
+    const ctx = this.ensure();
+    if (isSampled(instrument)) await loadSamples([nearestSamples(instrument, pitch)[0].path], ctx);
+    this.playNote(instrument, pitch, ctx.currentTime + 0.01, seconds, vel, channel);
+  }
+
+  /** Start a note that sounds until the returned function is called, for playing live from a keyboard. */
+  hold(instrument: InstrumentId, pitch: number, vel = 0.8, channel = 'preview'): () => void {
+    const ctx = this.ensure();
+    // Not waiting for a sample still loading: a late note is worse than a missing one.
+    if (isSampled(instrument)) void loadSamples([nearestSamples(instrument, pitch)[0].path], ctx);
+    const voice = this.desk.note({ instrument, pitch, time: ctx.currentTime, dur: HOLD_SECONDS, vel }, channel);
+    return () => voice?.stop(ctx.currentTime, 0.14);
   }
 
   subscribe(l: Listener) { this.listeners.add(l); return () => { this.listeners.delete(l); }; }
-  private emit(p: Position | null) { this.listeners.forEach((l) => l(p)); }
+  private emit(p: Position | null) { this.lastPos = p; this.listeners.forEach((l) => l(p)); }
 
-  stop(notify = true) {
+  // ---------- transport ----------
+
+  private opts!: TransportOptions;
+  private arr: Arrangement = { notes: [], segments: [], chords: [], total: 0, timeSig: COMMON_TIME };
+  private lookahead = LOOKAHEAD_VISIBLE;
+
+  /** Playhead in ticks, as heard: output latency is taken off so the picture matches the sound. */
+  get tick(): number {
+    if (!this.playing || !this.ctx) return this.restTick;
+    return this.tickAt(this.heardTime());
+  }
+
+  private tickAt(time: number): number {
+    let a = this.anchors[0];
+    for (const x of this.anchors) if (x.time <= time) a = x;
+    return Math.max(a.tick, a.tick + (time - a.time) / a.spt);
+  }
+
+  private heardTime() {
+    const ctx = this.ctx!;
+    return ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0);
+  }
+
+  /** Move the playhead. While playing, the music jumps there at once. */
+  seek(tick: number) {
+    this.restTick = Math.max(0, tick);
+    if (this.playing && this.ctx) this.jump(this.restTick);
+    this.publish(true);
+  }
+
+  /** Drop everything that is sounding or due, and carry on from `tick`. */
+  private jump(tick: number) {
+    const time = this.ctx!.currentTime + START_DELAY;
+    this.player!.silence();
+    this.anchorAt(tick, time);
+    this.chase(tick, time);
+    this.schedule();
+  }
+
+  private spt() { return 60 / this.opts.bpm / PPQ; }
+
+  private anchorAt(tick: number, time: number) {
+    this.anchors = [{ time, tick, spt: this.spt() }];
+    this.cursor = tick;
+    this.countInEnd = 0;
+    this.endAt = Infinity;
+  }
+
+  private timeOf(tick: number) {
+    const a = this.anchors[this.anchors.length - 1];
+    return a.time + (tick - a.tick) * a.spt;
+  }
+
+  /** The loop as it can be played now: a region that has fallen off the end of a shorter song is ignored. */
+  private loop(): { start: number; end: number } | null {
+    const l = this.opts.loop;
+    if (!l) return null;
+    const end = Math.min(l.end, this.arr.total);
+    return end - l.start >= STEP_TICKS ? { start: l.start, end } : this.arr.total >= STEP_TICKS ? { start: 0, end: this.arr.total } : null;
+  }
+
+  /** Where the music that is being scheduled now has to turn round or stop. */
+  private boundary() {
+    const loop = this.loop();
+    const inLoop = !!loop && (this.cursor < loop.end || this.cursor >= this.arr.total);
+    return { loop: inLoop ? loop : null, end: inLoop ? loop.end : this.arr.total };
+  }
+
+  /** Change the song or the settings without interrupting playback. */
+  update(opts: Partial<TransportOptions>, arr?: Arrangement) {
+    const changed = !!arr && arr !== this.arr;
+    const looping = this.playing && this.boundary().loop !== null;
+    if (arr) this.arr = arr;
+    if (opts.mix) this.setMix(opts.mix);
+    if (!this.opts) return;
+    const bpmChanged = opts.bpm !== undefined && opts.bpm !== this.opts.bpm;
+    const time = bpmChanged && this.playing ? this.timeOf(this.cursor) : 0;
+    this.opts = { ...this.opts, ...opts };
+    if (!this.playing || !this.ctx) return;
+    if (bpmChanged) this.anchors.push({ time, tick: this.cursor, spt: this.spt() });
+    if (changed) void this.preloadNotes(this.arr.notes);
+    this.refit(looping);
+  }
+
+  /** After an edit: the end may have moved past the playhead, or to behind it. */
+  private refit(wasLooping: boolean) {
+    if (this.arr.total <= 0) { this.stop(); this.restTick = 0; return; }
+    // The end was already on its way. Look again: the song may be longer now, or looping.
+    this.endAt = Infinity;
+    // Playing on past a loop is allowed, but music that was inside the loop must not fall out of it.
+    const loop = wasLooping ? this.loop() : this.boundary().loop;
+    const end = loop ? loop.end : this.arr.total;
+    if (this.cursor <= end) return;
+    const at = this.timeOf(end);
+    if (at <= this.ctx!.currentTime + 0.02) {
+      if (loop) this.jump(loop.start);
+      return;
+    }
+    // The new end has not been heard yet: take back what was scheduled after it and turn there.
+    this.player!.cancelFrom(at);
+    this.cursor = end;
+    if (loop) this.wrap(loop.start, at);
+  }
+
+  /** Continue from the start of the loop at `time`. */
+  private wrap(start: number, time: number) {
+    this.anchors.push({ time, tick: start, spt: this.spt() });
+    this.cursor = start;
+    this.chase(start, Math.max(time, this.ctx!.currentTime));
+  }
+
+  /** Stop, leaving the playhead where it was heard. */
+  stop() {
+    this.session++;
+    this.restTick = this.playing ? Math.min(this.tick, this.arr.total) : this.restTick;
     this.playing = false;
     if (this.timer !== null) clearInterval(this.timer);
     this.timer = null;
     cancelAnimationFrame(this.raf);
-    this.queue = [];
-    if (this.ctx) {
-      const t = this.ctx.currentTime;
-      this.voices.forEach((v) => { try { v.stop(t + 0.05); } catch { /* already stopped */ } });
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.onVisibility);
+      document.removeEventListener('pointerdown', this.onContextState, true);
     }
-    this.voices.clear();
-    if (notify) this.emit(null);
+    this.player?.silence();
+    this.emit(null);
   }
 
-  /** Live-updatable options during playback. */
-  private opts!: TransportOptions;
-  private events: PlayEvent[] = [];
-  update(opts: Partial<TransportOptions>, events?: PlayEvent[]) {
-    if (!this.opts) return;
-    this.opts = { ...this.opts, ...opts };
-    if (events) this.events = events;
-    if (opts.mix) this.setMix(opts.mix);
-  }
+  private onVisibility = () => {
+    this.lookahead = document.hidden ? LOOKAHEAD_HIDDEN : LOOKAHEAD_VISIBLE;
+    if (!document.hidden) this.onContextState();
+    this.schedule();
+  };
 
-  async start(events: PlayEvent[], opts: TransportOptions) {
-    this.stop(false);
-    if (!events.length) return;
+  /**
+   * Start playback from a tick. Resolves with `started: false` if stop() was called while sounds
+   * were loading, so a Stop pressed during "Loading sounds" is always honoured.
+   */
+  async start(arr: Arrangement, opts: TransportOptions, from = this.restTick): Promise<LoadResult & { started: boolean }> {
+    if (this.playing) this.stop();
+    const session = ++this.session;
     const ctx = this.ensure();
     this.opts = opts;
-    this.events = events;
+    this.arr = arr;
+    if (arr.total <= 0) return { started: false, failed: 0 };
+    this.player!.prune(opts.mix);
     this.setMix(opts.mix);
-    this.lastVoicing = undefined;
-    await this.preload(opts.instrument, !!opts.drums);
+    this.restTick = from;
+    const [loaded] = await Promise.all([this.preloadNotes(arr.notes), this.resumeOrGiveUp()]);
+    if (session !== this.session) return { started: false, ...loaded };
+    if ((ctx.state as string) !== 'running') throw new Error('The audio device is not available');
+
+    // Settings, the song and the playhead may all have changed while the sounds were loading.
+    const loop = this.loop();
+    const end = loop ? loop.end : this.arr.total;
+    if (end <= 0) return { started: false, ...loaded };
+    const at = this.restTick;
+    const tick = at >= end || at < 0 ? loop?.start ?? 0 : at;
+    this.restTick = tick;
+    let t0 = ctx.currentTime + START_DELAY;
+    const { countIn } = this.opts;
+    if (countIn) {
+      const ts = this.arr.timeSig, pulse = pulseTicks(ts), bar = barTicks(ts), spt = this.spt();
+      for (let k = 0; k < bar; k += pulse) this.click(t0 + k * spt, k === 0);
+      t0 += bar * spt;
+    }
+    this.anchorAt(tick, t0);
+    this.countInEnd = countIn ? t0 : 0;
     this.playing = true;
-
-    const totalBeats = () => this.events.reduce((m, e) => Math.max(m, e.startBeat + e.chord.beats), 0);
-    let step = opts.countIn ? -16 : 0; // 16th-note steps
-    let nextTime = ctx.currentTime + 0.12;
-    let arpIndex = 0;
-
-    const scheduleStep = (s: number, time: number) => {
-      const o = this.opts;
-      const sixteenth = 60 / o.bpm / 4;
-      const beatInBar = ((s % 16) + 16) % 16;
-      if (s < 0) {
-        if (beatInBar % 4 === 0) this.click(time, beatInBar === 0);
-        this.queue.push({ time, pos: { sectionIndex: -1, chordIndex: -1, beat: Math.floor(beatInBar / 4), step: beatInBar, countIn: true } });
-        return;
-      }
-      const beat = s / 4;
-      const ev = this.events.find((e) => beat >= e.startBeat && beat < e.startBeat + e.chord.beats);
-      if (!ev) return;
-      const h = o.humanize ? () => (Math.random() - 0.5) * 0.014 : () => 0;
-      const vh = o.humanize ? () => 0.85 + Math.random() * 0.15 : () => 1;
-      const swung = beatInBar % 2 === 1 ? time + o.swing * sixteenth * 0.66 : time;
-      const t = Math.max(ctx.currentTime, swung + h());
-      const stepInChord = s - ev.startBeat * 4;
-      const chordSteps = ev.chord.beats * 4;
-      const isChordStart = stepInChord === 0;
-      const isFirstOfSection = isChordStart && ev.chordIndex === 0;
-
-      this.queue.push({ time, pos: { sectionIndex: ev.sectionIndex, chordIndex: ev.chordIndex, beat: Math.floor(beatInBar / 4), step: beatInBar, countIn: false } });
-
-      if (o.metronome && beatInBar % 4 === 0) this.click(time, beatInBar === 0);
-
-      // Chords
-      const kind = INSTRUMENTS[o.instrument].kind;
-      const voicing = isChordStart || !this.currentVoicing ? (this.currentVoicing = this.voicingFor(ev.chord, o.instrument)) : this.currentVoicing;
-      const strumGap = kind === 'keys' ? 0.003 : 0.016;
-      const playChord = (len: number, vel: number, up = false) => {
-        const notes = up ? [...voicing].reverse() : voicing;
-        notes.forEach((n, i) => this.playNote(o.instrument, n, t + i * strumGap, len, vel * vh()));
-      };
-      switch (o.comp) {
-        case 'sustain':
-          if (isChordStart) playChord(chordSteps * sixteenth * 0.98, 0.7);
-          else if (beatInBar === 0 && stepInChord > 0) playChord(Math.min(16, chordSteps - stepInChord) * sixteenth, 0.6);
-          break;
-        case 'pulse':
-          if (stepInChord % 4 === 0) playChord(sixteenth * 3, stepInChord % 8 === 0 ? 0.75 : 0.6);
-          else if (stepInChord % 4 === 2 && kind === 'keys') playChord(sixteenth * 1.5, 0.45);
-          break;
-        case 'strum': {
-          const pat: Record<number, [boolean, number]> = { 0: [false, 0.8], 4: [false, 0.6], 6: [true, 0.45], 10: [true, 0.5], 12: [false, 0.6], 14: [true, 0.45] };
-          const hit = pat[stepInChord % 16];
-          if (hit) playChord(sixteenth * 4, hit[1], hit[0]);
-          break;
-        }
-        case 'arp':
-          if (stepInChord % 2 === 0) {
-            const seq = [...voicing, ...voicing.slice(1, -1).reverse()];
-            const n = seq[arpIndex++ % seq.length];
-            this.playNote(o.instrument, n + (kind === 'keys' ? 0 : 0), t, sixteenth * 3, 0.6 * vh());
-          }
-          break;
-        case 'offbeat':
-          if (stepInChord % 8 === 4) playChord(sixteenth * 1.6, 0.6);
-          break;
-      }
-
-      // Bass
-      const root = bassNote(ev.chord);
-      const nextEv = this.events.find((e) => e.startBeat === ev.startBeat + ev.chord.beats) ?? this.events[0];
-      switch (o.bass) {
-        case 'root':
-          if (isChordStart) this.playNote('bass', root, t, Math.min(8, chordSteps) * sixteenth * 0.9, 0.8 * vh(), 'bass');
-          else if (stepInChord % 16 === 8 && chordSteps > 8) this.playNote('bass', root, t, sixteenth * 7, 0.65 * vh(), 'bass');
-          break;
-        case 'eighths':
-          if (stepInChord % 2 === 0) this.playNote('bass', root, t, sixteenth * 1.7, (stepInChord % 4 === 0 ? 0.8 : 0.6) * vh(), 'bass');
-          break;
-        case 'fifths':
-          if (stepInChord % 8 === 0) this.playNote('bass', root, t, sixteenth * 3.5, 0.8 * vh(), 'bass');
-          else if (stepInChord % 8 === 4) this.playNote('bass', root + 7, t, sixteenth * 3.5, 0.65 * vh(), 'bass');
-          break;
-        case 'walk':
-          if (stepInChord % 4 === 0) {
-            const q = stepInChord / 4;
-            const last = q === ev.chord.beats - 1;
-            const third = ev.chord.quality.startsWith('m') && !ev.chord.quality.startsWith('maj') ? 3 : 4;
-            const target = bassNote(nextEv.chord);
-            const n = last ? target + (target > root ? -1 : 1) : [root, root + third, root + 7, root + 12][q % 4];
-            this.playNote('bass', n, t, sixteenth * 3.6, 0.75 * vh(), 'bass');
-          }
-          break;
-      }
-
-      // Drums
-      if (o.drums) {
-        const isLastBarOfSection = (() => {
-          const sectionEnd = this.events.filter((e) => e.sectionIndex === ev.sectionIndex).reduce((m, e) => Math.max(m, e.startBeat + e.chord.beats), 0);
-          return beat >= sectionEnd - 4;
-        })();
-        if (isFirstOfSection && beatInBar === 0) this.playDrum('crash', t, 0.8);
-        if (isLastBarOfSection && beatInBar >= 12) {
-          // simple tom fill on the last beat of a section
-          this.playDrum(beatInBar % 2 === 0 ? 'tom' : 'snare', t, 0.75 * vh());
-        } else {
-          for (const v of DRUM_VOICES) {
-            if (o.drums[v]?.[beatInBar]) {
-              if (isFirstOfSection && beatInBar === 0 && (v === 'hat' || v === 'ride')) continue;
-              this.playDrum(v, t, (beatInBar % 4 === 0 ? 1 : 0.78) * vh());
-            }
-          }
-        }
-      }
-    };
-
-    const tick = () => {
-      if (!this.playing) return;
-      const o = this.opts;
-      const sixteenth = 60 / o.bpm / 4;
-      while (nextTime < ctx.currentTime + 0.12) {
-        const total = totalBeats() * 4;
-        if (step >= total) {
-          if (o.loop) step = 0;
-          else {
-            const endAt = nextTime;
-            window.setTimeout(() => { if (this.playing && ctx.currentTime >= endAt - 0.05) this.stop(); }, (endAt - ctx.currentTime) * 1000 + 600);
-            this.playing = false;
-            if (this.timer !== null) clearInterval(this.timer);
-            this.timer = null;
-            return;
-          }
-        }
-        scheduleStep(step, nextTime);
-        step++;
-        nextTime += sixteenth;
-      }
-    };
-    this.currentVoicing = undefined;
-    this.timer = window.setInterval(tick, 25);
-    tick();
-
+    this.lookahead = document.hidden ? LOOKAHEAD_HIDDEN : LOOKAHEAD_VISIBLE;
+    document.addEventListener('visibilitychange', this.onVisibility);
+    // iOS may only hand the audio back after a touch.
+    document.addEventListener('pointerdown', this.onContextState, true);
+    this.timer = window.setInterval(this.schedule, 25);
+    this.chase(tick, t0);
+    this.schedule();
     const frame = () => {
-      const now = ctx.currentTime;
-      let latest: Position | null = null;
-      while (this.queue.length && this.queue[0].time <= now) latest = this.queue.shift()!.pos;
-      if (latest) this.emit(latest);
-      if (this.playing || this.queue.length) this.raf = requestAnimationFrame(frame);
-      else if (!this.playing) this.emit(null);
+      if (!this.playing || session !== this.session) return;
+      if (this.heardTime() >= this.endAt) { this.finish(); return; }
+      this.publish();
+      this.raf = requestAnimationFrame(frame);
     };
     this.raf = requestAnimationFrame(frame);
+    return { started: true, ...loaded };
   }
-  private currentVoicing: number[] | undefined;
+
+  /** resume() never settles on some systems while another app holds the audio, so do not wait for ever. */
+  private resumeOrGiveUp() {
+    if (this.ctx!.state === 'running') return Promise.resolve();
+    return Promise.race([this.resume(), new Promise<void>((r) => { setTimeout(r, RESUME_TIMEOUT_MS); })]);
+  }
+
+  /** Reached the end of the song: go back to the start, ready to play again. */
+  private finish() {
+    this.stop();
+    this.restTick = 0;
+    this.publish(true);
+  }
+
+  /** Start notes that began before `tick` and are still held there, from the middle. */
+  private chase(tick: number, time: number) {
+    if (tick <= 0) return;
+    const { notes } = this.arr;
+    const spt = this.spt();
+    const { end } = this.boundary();
+    for (let i = 0; i < notes.length && notes[i].tick < tick; i++) {
+      const n = notes[i];
+      if (n.instrument === 'drums') continue;
+      const left = (Math.min(n.tick + n.dur, end) - tick) * spt;
+      if (left < MIN_CHASE) continue;
+      this.player!.perform(n, time, { seconds: left, humanize: false, earliest: time, offset: (tick - n.tick) * spt });
+    }
+  }
+
+  private schedule = () => {
+    if (!this.playing || !this.ctx || !this.player) return;
+    if (this.endAt < Infinity) {
+      // With the page hidden there are no animation frames, so the end has to be noticed here.
+      if (this.heardTime() >= this.endAt) this.finish();
+      return;
+    }
+    const now = this.ctx.currentTime;
+    // The page was frozen for a while. Joining in at the right place beats a burst of late notes.
+    if (this.timeOf(this.cursor) < now - STALL) this.catchUp(now);
+    const horizon = now + this.lookahead;
+    for (let guard = 0; guard < 64; guard++) {
+      const { loop, end } = this.boundary();
+      const a = this.anchors[this.anchors.length - 1];
+      const to = Math.min(end, a.tick + (horizon - a.time) / a.spt);
+      if (to > this.cursor) { this.scheduleRange(this.cursor, to, now, end); this.cursor = to; }
+      if (this.cursor < end) break;
+      const time = this.timeOf(Math.max(end, this.cursor));
+      if (!loop) { this.endAt = time; break; }
+      this.wrap(loop.start, time);
+    }
+    // Anchors that can no longer be heard are not needed.
+    const heard = this.heardTime();
+    while (this.anchors.length > 1 && this.anchors[1].time < heard - 1) this.anchors.shift();
+  };
+
+  /** Move the cursor to where the music should be by now, going round the loop as often as needed. */
+  private catchUp(now: number) {
+    const { loop, end } = this.boundary();
+    let tick = this.cursor + (now - this.timeOf(this.cursor)) / this.spt();
+    if (tick >= end) {
+      if (!loop) { this.cursor = end; return; }
+      tick = loop.start + ((tick - end) % (loop.end - loop.start));
+    }
+    this.anchors.push({ time: now, tick, spt: this.spt() });
+    this.cursor = tick;
+    this.chase(tick, now);
+  }
+
+  private scheduleRange(from: number, to: number, now: number, end: number) {
+    const { notes, timeSig } = this.arr;
+    const { humanize, metronome } = this.opts;
+    const spt = this.spt();
+    for (let i = firstAt(notes, from); i < notes.length && notes[i].tick < to; i++) {
+      const n = notes[i];
+      // A note held past the end of the loop stops there: the next round starts it again if it should sound.
+      this.player!.perform(n, this.timeOf(n.tick), { seconds: Math.min(n.dur, end - n.tick) * spt, humanize, earliest: now });
+    }
+    if (!metronome) return;
+    const pulse = pulseTicks(timeSig), bar = barTicks(timeSig);
+    let seg = segmentAt(this.arr, from);
+    while (seg && seg.start < to) {
+      for (let k = Math.max(0, Math.ceil((from - seg.start) / pulse)) * pulse; k < seg.length && seg.start + k < to; k += pulse) this.click(Math.max(now, this.timeOf(seg.start + k)), k % bar === 0);
+      seg = this.arr.segments[this.arr.segments.indexOf(seg) + 1];
+    }
+  }
+
+  private publish(force = false) {
+    const ts = this.arr.timeSig;
+    let next: Position | null = null;
+    if (this.playing && this.ctx) {
+      const left = this.countInEnd - this.heardTime();
+      if (left > 0) {
+        const at = barTicks(ts) - left / this.spt();
+        next = { sectionIndex: -1, chordIndex: -1, pass: 0, bar: 0, beat: Math.max(0, Math.floor(at / pulseTicks(ts))), step: 0, countIn: true };
+      } else {
+        const tick = this.tick;
+        const seg = segmentAt(this.arr, tick);
+        if (seg) {
+          const local = tick - seg.start;
+          const chord = chordSpanAt(this.arr, tick);
+          const inBar = local % barTicks(ts);
+          next = {
+            sectionIndex: seg.sectionIndex, pass: seg.pass, countIn: false,
+            chordIndex: chord && chord.start >= seg.start && tick < chord.start + chord.length ? chord.chordIndex : -1,
+            bar: Math.floor(local / barTicks(ts)), beat: Math.floor(inBar / pulseTicks(ts)), step: Math.floor(inBar / STEP_TICKS),
+          };
+        }
+      }
+    }
+    const p = this.lastPos;
+    const same = p && next && p.sectionIndex === next.sectionIndex && p.chordIndex === next.chordIndex && p.pass === next.pass && p.bar === next.bar && p.step === next.step && p.beat === next.beat && p.countIn === next.countIn;
+    if (force || (!same && p !== next)) this.emit(next);
+  }
 }
 
+export type { TimeSignature };
 export const engine = new Engine();
 
-// ---------- Drum presets ----------
-const grid = (s: string) => s.replace(/\s/g, '').split('').map((c) => c === 'x');
-
-export const DRUM_PRESETS: Record<string, { label: string; pattern: DrumPattern }> = {
-  pop: { label: 'Pop', pattern: { kick: grid('x... .... x.x. ....'), snare: grid('.... x... .... x...'), hat: grid('x.x. x.x. x.x. x.x.'), open: grid('.... .... .... ..x.'), ride: grid('................'), tom: grid('................') } },
-  rock: { label: 'Rock', pattern: { kick: grid('x... ..x. x... ....'), snare: grid('.... x... .... x...'), hat: grid('x.x. x.x. x.x. x.x.'), open: grid('................'), ride: grid('................'), tom: grid('................') } },
-  four: { label: 'Four on the floor', pattern: { kick: grid('x... x... x... x...'), snare: grid('.... x... .... x...'), hat: grid('..x. ..x. ..x. ..x.'), open: grid('..x. ..x. ..x. ..x.').map(() => false), ride: grid('................'), tom: grid('................') } },
-  halftime: { label: 'Half-time', pattern: { kick: grid('x... .... ..x. ....'), snare: grid('.... .... x... ....'), hat: grid('x.x. x.x. x.x. x.x.'), open: grid('................'), ride: grid('................'), tom: grid('................') } },
-  boombap: { label: 'Boom bap', pattern: { kick: grid('x... ...x ..x. ....'), snare: grid('.... x... .... x...'), hat: grid('x.x. x.x. x.x. x.xx'), open: grid('................'), ride: grid('................'), tom: grid('................') } },
-  jazz: { label: 'Jazz ride', pattern: { kick: grid('x... .... .... ....'), snare: grid('.... .... .... ...x'), hat: grid('.... x... .... x...'), open: grid('................'), ride: grid('x... x..x x... x..x'), tom: grid('................') } },
-  shuffle: { label: 'Shuffle', pattern: { kick: grid('x... .... x... ....'), snare: grid('.... x... .... x...'), hat: grid('x..x x..x x..x x..x'), open: grid('................'), ride: grid('................'), tom: grid('................') } },
-  folk: { label: 'Folk train', pattern: { kick: grid('x... .... x... ....'), snare: grid('..x. x.x. ..x. x.x.'), hat: grid('................'), open: grid('................'), ride: grid('................'), tom: grid('................') } },
-  reggae: { label: 'One drop', pattern: { kick: grid('.... .... x... ....'), snare: grid('.... .... x... ....'), hat: grid('x.x. x.x. x.x. x.x.'), open: grid('................'), ride: grid('................'), tom: grid('................') } },
-};
-
-export const GENRE_DEFAULTS: Record<string, { drums: string; comp: CompStyle; bass: BassStyle; instrument: Exclude<InstrumentId, 'bass'>; swing: number }> = {
-  pop: { drums: 'pop', comp: 'pulse', bass: 'root', instrument: 'piano', swing: 0 },
-  rock: { drums: 'rock', comp: 'strum', bass: 'eighths', instrument: 'guitar-overdrive', swing: 0 },
-  indie: { drums: 'pop', comp: 'strum', bass: 'root', instrument: 'guitar-clean', swing: 0 },
-  rnb: { drums: 'boombap', comp: 'sustain', bass: 'root', instrument: 'piano', swing: 0.35 },
-  jazz: { drums: 'jazz', comp: 'pulse', bass: 'walk', instrument: 'guitar-jazz', swing: 0.6 },
-  lofi: { drums: 'boombap', comp: 'sustain', bass: 'root', instrument: 'piano', swing: 0.45 },
-  edm: { drums: 'four', comp: 'pulse', bass: 'eighths', instrument: 'piano', swing: 0 },
-  folk: { drums: 'folk', comp: 'strum', bass: 'fifths', instrument: 'guitar-nylon', swing: 0 },
-  blues: { drums: 'shuffle', comp: 'pulse', bass: 'walk', instrument: 'guitar-clean', swing: 0.6 },
-  cinematic: { drums: 'halftime', comp: 'arp', bass: 'root', instrument: 'piano', swing: 0 },
-};
-if (import.meta.env.DEV) (window as unknown as { __engine: Engine }).__engine = engine;
+if (import.meta.env.DEV && typeof window !== 'undefined') (window as unknown as { __engine: Engine }).__engine = engine;

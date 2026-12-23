@@ -1,0 +1,284 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import type { Arrangement } from '../../audio/arrange';
+import { engine } from '../../audio/engine';
+import { useCommands } from '../../app/commands';
+import { setUi, showEditor, useStudio, useUi } from '../../app/studio';
+import { setPlayScope, usePlayhead, useTransport } from '../../app/transport';
+import { MenuButton } from '../../components/Menu';
+import { IconFollow, IconMinus, IconMore, IconPlus } from '../../components/Icons';
+import { useMediaQuery } from '../../components/ui';
+import { barTicks } from '../../music/timing';
+import { LIMITS, moveTrack, updatePlayback } from '../../state/project';
+import { listChannels } from '../band/channels';
+import { useChannelActions, useSelectedChannel } from '../band/useChannelActions';
+import { Lanes } from './Lanes';
+import { clampLoop, clampZoom, fitZoom, openingZoom, sectionBlocks, segmentsOf, zoomScroll, type Span } from './layout';
+import { Ruler } from './Ruler';
+import { SectionDialog } from './SectionDialog';
+import { SectionLane } from './SectionLane';
+import { TrackHeader } from './TrackHeader';
+import { useSectionActions } from './useSectionActions';
+import { scrollMemory, setArrange, useArrange } from './view';
+import '../band/band.css';
+import './arrange.css';
+
+/** Scrolling draws again only when the view crosses into another block of this many pixels. */
+const CHUNK = 320;
+/** Room after the last section, for the add button and for dropping blocks. */
+const TAIL = 140;
+
+export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
+  const { api, project: p } = useStudio();
+  const phone = useMediaQuery('(max-width: 767px)');
+  const coarse = useMediaQuery('(pointer: coarse)');
+  const compact = phone || coarse;
+  const rowH = phone ? 72 : coarse ? 60 : 46;
+  const headW = phone ? 92 : 208;
+
+  const channels = useMemo(() => listChannels(p), [p]);
+  const sections = useSectionActions();
+  const tracks = useChannelActions();
+  const selectedId = useSelectedChannel();
+  const { zoom: mode, follow } = useArrange();
+  const loopRegion = useUi((s) => s.loopRegion);
+  const playing = useTransport((s) => s.status === 'playing');
+  const { total, segments, timeSig: ts } = arrangement;
+
+  // ---------- size, zoom and scroll ----------
+  const scroller = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 800, h: 300 });
+  const [scroll, setScroll] = useState({ x: 0, y: 0 });
+  const viewW = Math.max(60, size.w - headW);
+  const zoom = mode === 'fit' ? fitZoom(total, ts, viewW) : mode === 'open' ? openingZoom(total, ts, viewW) : clampZoom(mode);
+  const ppt = zoom / barTicks(ts);
+  const width = Math.max(viewW, Math.ceil(total * ppt) + (mode === 'fit' ? 48 : TAIL));
+  const height = channels.length * rowH;
+
+  const readScroll = useCallback(() => {
+    const el = scroller.current;
+    if (!el) return;
+    scrollMemory.left = el.scrollLeft; scrollMemory.top = el.scrollTop;
+    const x = Math.floor(el.scrollLeft / CHUNK) * CHUNK, y = Math.floor(el.scrollTop / CHUNK) * CHUNK;
+    setScroll((s) => (s.x === x && s.y === y ? s : { x, y }));
+  }, []);
+  useLayoutEffect(() => {
+    const el = scroller.current!;
+    const measure = () => { if (el.clientWidth) setSize((s) => (s.w === el.clientWidth && s.h === el.clientHeight ? s : { w: el.clientWidth, h: el.clientHeight })); };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  // Another song starts from its beginning, at a zoom that suits it.
+  useLayoutEffect(() => {
+    const same = scrollMemory.song === p.id;
+    if (!same) { scrollMemory.song = p.id; scrollMemory.left = 0; scrollMemory.top = 0; setArrange({ zoom: 'open' }); }
+    scroller.current!.scrollTo(scrollMemory.left, scrollMemory.top);
+    readScroll();
+  }, [p.id, readScroll]);
+
+  const latest = useRef({ zoom, headW });
+  /** Set by a zoom gesture: keep this scroll position once the new width has been laid out. */
+  const pending = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    latest.current = { zoom, headW };
+    if (pending.current !== null) { scroller.current!.scrollLeft = pending.current; pending.current = null; readScroll(); }
+  }, [zoom, headW, readScroll]);
+  const zoomTo = useCallback((next: number, x?: number) => {
+    const el = scroller.current!;
+    const { zoom: from, headW: head } = latest.current;
+    const to = clampZoom(next);
+    if (to === from) return;
+    const at = x ?? (el.clientWidth - head) / 2;
+    pending.current = zoomScroll(pending.current ?? el.scrollLeft, at, from, to);
+    latest.current = { zoom: to, headW: head };
+    setArrange({ zoom: to });
+  }, []);
+  const zoomBy = useCallback((f: number, x?: number) => zoomTo(latest.current.zoom * f, x), [zoomTo]);
+
+  // Wheel and pinch need listeners that may cancel the browser's own zoom, which React's cannot.
+  const suspended = useRef(false);
+  useEffect(() => {
+    const el = scroller.current!;
+    const wheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) { suspended.current = true; return; }
+      e.preventDefault();
+      const d = Math.max(-60, Math.min(60, e.deltaY * (e.deltaMode ? 20 : 1)));
+      zoomBy(Math.exp(-d * 0.008), e.clientX - el.getBoundingClientRect().left - latest.current.headW);
+    };
+    let pinch: { dist: number; zoom: number } | null = null;
+    const spread = (t: TouchList) => Math.max(20, Math.abs(t[0].clientX - t[1].clientX), Math.abs(t[0].clientY - t[1].clientY));
+    const start = (e: TouchEvent) => {
+      suspended.current = true;
+      if (e.touches.length === 2) { pinch = { dist: spread(e.touches), zoom: latest.current.zoom }; e.preventDefault(); }
+    };
+    const move = (e: TouchEvent) => {
+      if (!pinch || e.touches.length !== 2) return;
+      e.preventDefault();
+      const x = (e.touches[0].clientX + e.touches[1].clientX) / 2 - el.getBoundingClientRect().left - latest.current.headW;
+      zoomTo((pinch.zoom * spread(e.touches)) / pinch.dist, x);
+    };
+    const end = (e: TouchEvent) => { if (e.touches.length < 2) pinch = null; };
+    el.addEventListener('wheel', wheel, { passive: false });
+    el.addEventListener('touchstart', start, { passive: false });
+    el.addEventListener('touchmove', move, { passive: false });
+    el.addEventListener('touchend', end);
+    el.addEventListener('touchcancel', end);
+    return () => {
+      el.removeEventListener('wheel', wheel); el.removeEventListener('touchstart', start); el.removeEventListener('touchmove', move);
+      el.removeEventListener('touchend', end); el.removeEventListener('touchcancel', end);
+    };
+  }, [zoomBy, zoomTo]);
+
+  const span: Span = useMemo(() => ({ start: Math.max(0, scroll.x - CHUNK) / ppt, end: Math.min(width, scroll.x + viewW + CHUNK * 2) / ppt }), [scroll.x, ppt, viewW, width]);
+  const firstRow = Math.max(0, Math.floor((scroll.y - CHUNK) / rowH));
+  const lastRow = Math.min(channels.length, Math.ceil((scroll.y + size.h + CHUNK * 2) / rowH));
+  const rows = useMemo(() => Array.from({ length: Math.max(0, lastRow - firstRow) }, (_, i) => firstRow + i), [firstRow, lastRow]);
+
+  // ---------- playhead ----------
+  const head = useRef<HTMLDivElement>(null);
+  const scrub = useRef<number | null>(null);
+  const draw = (tick: number) => {
+    const el = scroller.current, line = head.current;
+    if (!el || !line) return;
+    const x = Math.min(total, scrub.current ?? tick) * ppt;
+    line.style.transform = `translateX(${x}px)`;
+    if (!engine.playing || !follow || scrub.current !== null) return;
+    const inView = x >= el.scrollLeft && x <= el.scrollLeft + viewW;
+    // Scrolling away by hand holds the view until the playhead comes back into it.
+    if (suspended.current) { if (inView) suspended.current = false; return; }
+    if (!inView || x > el.scrollLeft + viewW - 24) el.scrollLeft = Math.max(0, x - viewW * 0.06);
+  };
+  usePlayhead(draw);
+  useEffect(() => { suspended.current = false; }, [playing, follow]);
+  const onSeek = (tick: number, done: boolean) => {
+    // While playing, every seek restarts the sound, so it waits for the pointer to be released.
+    if (engine.playing && !done) { scrub.current = tick; draw(tick); return; }
+    scrub.current = null;
+    engine.seek(tick);
+  };
+
+  // ---------- loop ----------
+  const pb = p.playback;
+  const loop = clampLoop(loopRegion, total);
+  const setLoop = (region: Span) => {
+    setUi({ loopRegion: region });
+    // A loop is only heard when looping is on and the whole song is being played.
+    setPlayScope('song');
+    if (!pb.loop) api.update((prev) => updatePlayback(prev, { loop: true }), { record: false });
+  };
+  const loopSection = (index: number) => { const s = segmentsOf(arrangement, index); if (s) setLoop(s); };
+  const blocks = useMemo(() => sectionBlocks(segments), [segments]);
+  const edges = useMemo(() => [...segments.map((s) => s.start), total], [segments, total]);
+
+  // ---------- names, dialogs and dragging tracks ----------
+  const [renamingTrack, setRenamingTrack] = useState<string | null>(null);
+  const [renamingSection, setRenamingSection] = useState(false);
+  const [lengthOf, setLengthOf] = useState<number | null>(null);
+  const closeLength = useCallback(() => setLengthOf(null), []);
+  const active = p.activeSection;
+
+  /** Scroll the open section into view, for commands that act on it from elsewhere. */
+  const reveal = (index: number) => {
+    const b = blocks[index], el = scroller.current;
+    if (!b || !el) return;
+    const x = b.start * ppt;
+    if (x < el.scrollLeft || x > el.scrollLeft + viewW - 60) el.scrollLeft = Math.max(0, x - 24);
+  };
+
+  const heads = useRef<HTMLDivElement>(null);
+  const trackDrag = useRef<{ id: string; y: number; pointer: number; moved: boolean } | null>(null);
+  const [trackDrop, setTrackDrop] = useState<{ id: string; from: number; to: number } | null>(null);
+  const first = channels.findIndex((c) => !c.band);
+  const onTrackDown = (e: PointerEvent, id: string) => {
+    if (e.button || e.pointerType === 'touch') return;
+    trackDrag.current = { id, y: e.clientY, pointer: e.pointerId, moved: false };
+  };
+  const onTrackMove = (e: PointerEvent) => {
+    const d = trackDrag.current;
+    if (d && !e.buttons) { trackDrag.current = null; return; }
+    if (!d || (!d.moved && Math.abs(e.clientY - d.y) < 6)) return;
+    if (!d.moved) { d.moved = true; heads.current!.setPointerCapture(d.pointer); }
+    const from = p.tracks.findIndex((t) => t.id === d.id);
+    const slot = Math.round((e.clientY - heads.current!.getBoundingClientRect().top) / rowH) - first;
+    const edge = Math.min(p.tracks.length, Math.max(0, slot));
+    setTrackDrop({ id: d.id, from, to: edge > from ? edge - 1 : edge });
+  };
+  const onTrackUp = () => {
+    if (trackDrop) { api.update((prev) => moveTrack(prev, trackDrop.from, trackDrop.to)); setUi({ trackId: trackDrop.id }); }
+    trackDrag.current = null;
+    setTrackDrop(null);
+  };
+
+  // ---------- commands ----------
+  const channel = channels.find((c) => c.id === selectedId);
+  const section = p.sections[active];
+  const lastSection = p.sections.length - 1;
+  useCommands([
+    { id: 'song.rename', label: 'Rename section', menu: 'Song', group: 'section', keys: ['F2'], run: () => { reveal(active); setRenamingSection(true); } },
+    { id: 'song.length', label: 'Repeats and length…', menu: 'Song', group: 'section', run: () => setLengthOf(active) },
+    { id: 'song.repeat', label: 'Repeat section once more', menu: 'Song', group: 'section', keys: ['Alt+R'], enabled: section.repeat < LIMITS.repeat, run: () => sections.repeat(active, 1) },
+    { id: 'song.repeatless', label: 'Repeat section once less', menu: 'Song', group: 'section', keys: ['Alt+Shift+R'], enabled: section.repeat > 1, run: () => sections.repeat(active, -1) },
+    { id: 'song.left', label: 'Move section earlier', menu: 'Song', group: 'section', keys: ['Alt+ArrowLeft'], enabled: active > 0, run: () => sections.move(active, active - 1) },
+    { id: 'song.right', label: 'Move section later', menu: 'Song', group: 'section', keys: ['Alt+ArrowRight'], enabled: active < lastSection, run: () => sections.move(active, active + 1) },
+    { id: 'song.delete', label: 'Delete section', menu: 'Song', group: 'section', keys: ['Alt+Backspace'], enabled: !sections.only, run: () => sections.remove(active) },
+    { id: 'song.mute', label: `Mute ${channel?.name ?? 'track'}`, menu: 'Song', group: 'track', keys: ['Alt+M'], enabled: !!channel, checked: !!channel?.mute, run: () => { if (channel) tracks.toggle(channel.id, 'mute'); } },
+    { id: 'song.solo', label: `Solo ${channel?.name ?? 'track'}`, menu: 'Song', group: 'track', keys: ['Alt+O'], enabled: !!channel, checked: !!channel?.solo, run: () => { if (channel) tracks.toggle(channel.id, 'solo'); } },
+    { id: 'play.loopsection', label: 'Loop this section', menu: 'Playback', group: 'loop', keys: ['Alt+L'], run: () => loopSection(active) },
+    { id: 'play.loopclear', label: 'Clear loop region', menu: 'Playback', group: 'loop', keys: ['Alt+Shift+L'], enabled: !!loop, run: () => setUi({ loopRegion: null }) },
+    { id: 'view.zoomin', label: 'Zoom arrangement in', menu: 'View', group: 'zoom', keys: ['Alt+X'], repeat: true, run: () => zoomBy(1.35) },
+    { id: 'view.zoomout', label: 'Zoom arrangement out', menu: 'View', group: 'zoom', keys: ['Alt+C'], repeat: true, run: () => zoomBy(1 / 1.35) },
+    { id: 'view.zoomfit', label: 'Fit song', menu: 'View', group: 'zoom', keys: ['Alt+Z'], checked: mode === 'fit', run: () => setArrange({ zoom: 'fit' }) },
+    { id: 'view.follow', label: 'Follow the playhead', menu: 'View', group: 'zoom', keys: ['Alt+F'], checked: follow, run: () => setArrange({ follow: !follow }) },
+  ]);
+
+  const addButton = <MenuButton className="arr-add" label="Add track" title={tracks.full ? `A song can have ${LIMITS.tracks} tracks` : 'Add track'} items={tracks.addItems()}><IconPlus size={14} />{!phone && <span>Track</span>}</MenuButton>;
+  return (
+    <div className="arr" data-phone={phone || undefined} data-compact={compact || undefined} style={{ '--arr-head': `${headW}px`, '--row': `${rowH}px` } as CSSProperties}>
+      <div className="arr-scroll" ref={scroller} onScroll={readScroll} data-testid="arrange-scroll">
+        <div className="arr-canvas" style={{ width: headW + width }}>
+          <div className="arr-corner">
+            {phone ? (
+              <>
+                {addButton}
+                <MenuButton label="Arrangement view" items={[
+                  { id: 'in', label: 'Zoom in', run: () => zoomBy(1.6) }, { id: 'out', label: 'Zoom out', run: () => zoomBy(1 / 1.6) },
+                  { id: 'fit', label: 'Fit song', checked: mode === 'fit', run: () => setArrange({ zoom: 'fit' }) },
+                  { id: 'follow', label: 'Follow the playhead', checked: follow, run: () => setArrange({ follow: !follow }), rule: true },
+                  { id: 'loop', label: 'Loop this section', run: () => loopSection(active) },
+                  { id: 'clear', label: 'Clear loop region', disabled: !loop, hint: loop ? undefined : 'No loop set', run: () => setUi({ loopRegion: null }) },
+                ]}><IconMore size={18} /></MenuButton>
+              </>
+            ) : (
+              <>
+                {addButton}
+                <button type="button" className="icon-btn" aria-pressed={follow} aria-label="Follow the playhead" title="Follow the playhead" onClick={() => setArrange({ follow: !follow })}><IconFollow size={15} /></button>
+                <span className="arr-zoom" role="group" aria-label="Zoom">
+                  <button type="button" className="icon-btn" aria-label="Zoom out" title="Zoom out" onClick={() => zoomBy(1 / 1.35)}><IconMinus size={13} /></button>
+                  <button type="button" className="arr-fit" aria-pressed={mode === 'fit'} title="Fit the whole song" onClick={() => setArrange({ zoom: 'fit' })}>Fit</button>
+                  <button type="button" className="icon-btn" aria-label="Zoom in" title="Zoom in. Pinch, or hold Ctrl or Cmd and scroll" onClick={() => zoomBy(1.35)}><IconPlus size={13} /></button>
+                </span>
+              </>
+            )}
+          </div>
+          <div className="arr-top">
+            <Ruler ts={ts} total={total} ppt={ppt} zoom={zoom} span={span} edges={edges} loop={loop} loopOn={pb.loop} onLoop={setLoop} onSeek={onSeek}
+              onToggleLoop={() => api.update((prev) => updatePlayback(prev, { loop: !prev.playback.loop }))} />
+            <SectionLane blocks={blocks} names={p.sections.map((s) => s.name)} active={active} ppt={ppt} span={span} total={total} actions={sections} compact={compact}
+              renaming={renamingSection} onRename={setRenamingSection} onLength={setLengthOf} onLoop={loopSection} onOpen={(i) => { sections.select(i); showEditor('chords'); }} />
+          </div>
+          <div className="arr-heads" ref={heads} style={{ height }} onPointerMove={onTrackMove} onPointerUp={onTrackUp} onPointerCancel={() => { trackDrag.current = null; setTrackDrop(null); }}>
+            {channels.map((c) => (
+              <TrackHeader key={c.id} channel={c} selected={c.id === selectedId} compact={compact} renaming={renamingTrack === c.id} dragging={trackDrop?.id === c.id} onRename={setRenamingTrack} actions={tracks} onDragStart={onTrackDown} />
+            ))}
+            {trackDrop && trackDrop.from !== trackDrop.to && <i className="arr-track-drop" style={{ top: (first + trackDrop.to + (trackDrop.to > trackDrop.from ? 1 : 0)) * rowH }} />}
+          </div>
+          <Lanes arrangement={arrangement} channels={channels} rows={rows} rowH={rowH} ppt={ppt} zoom={zoom} span={span} width={width} active={active} selectedId={selectedId} onSelect={sections.select} />
+          <div className="arr-playhead" ref={head} aria-hidden data-testid="playhead" />
+          {loop && pb.loop && [loop.start, loop.end].map((t, i) => <i key={i} className="arr-loop-line" style={{ left: headW + t * ppt, height }} />)}
+        </div>
+      </div>
+      <SectionDialog index={lengthOf} onClose={closeLength} />
+    </div>
+  );
+}

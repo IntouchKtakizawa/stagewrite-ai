@@ -1,68 +1,159 @@
-// Minimal Standard MIDI File (format 1) writer.
-import { pianoVoicing, bassNote } from '../music/voicings';
-import type { PlayEvent, DrumPattern } from './engine';
+// Standard MIDI File (format 1) writer. Reading is in midiParse.ts.
+import type { ModeId } from '../music/theory';
+import { PPQ, pulseTicks } from '../music/timing';
+import type { Project, Section } from '../state/schema';
+import type { Arrangement, RenderedNote } from './arrange';
+import { mixLevels } from './mix';
+import { INSTRUMENT_INFO, instrumentLabel, type DrumVoice, type InstrumentId } from './presets';
 
-const PPQ = 480;
-const DRUM_NOTES: Record<string, number> = { kick: 36, snare: 38, hat: 42, open: 46, ride: 51, tom: 45 };
+const DRUM_NOTES: Record<DrumVoice | 'crash', number> = { kick: 36, snare: 38, hat: 42, open: 46, ride: 51, tom: 45, crash: 49 };
+const DRUM_CHANNEL = 9;
 
-function vlq(n: number): number[] {
-  const bytes = [n & 0x7f];
-  while ((n >>= 7)) bytes.unshift((n & 0x7f) | 0x80);
-  return bytes;
+/** A growing byte list. Plain arrays with spread overflow the stack on long songs. */
+class Bytes {
+  private buf = new Uint8Array(4096);
+  length = 0;
+  push(...bytes: number[]) { this.append(bytes); }
+  append(bytes: ArrayLike<number>) {
+    if (this.length + bytes.length > this.buf.length) {
+      const bigger = new Uint8Array(Math.max(this.buf.length * 2, this.length + bytes.length));
+      bigger.set(this.buf.subarray(0, this.length));
+      this.buf = bigger;
+    }
+    this.buf.set(bytes, this.length);
+    this.length += bytes.length;
+  }
+  /** Variable-length quantity: seven bits per byte, highest first. */
+  vlq(n: number) {
+    const out = [n & 0x7f];
+    for (let v = Math.floor(n / 128); v > 0; v = Math.floor(v / 128)) out.unshift((v & 0x7f) | 0x80);
+    this.append(out);
+  }
+  u32(n: number) { this.push((n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255); }
+  done() { return this.buf.slice(0, this.length); }
 }
 
-function track(events: { tick: number; data: number[] }[], name: string): number[] {
-  const sorted = events.sort((a, b) => a.tick - b.tick || (a.data[0] & 0xf0) - (b.data[0] & 0xf0));
-  const nameBytes = [...new TextEncoder().encode(name)];
-  const out: number[] = [0x00, 0xff, 0x03, ...vlq(nameBytes.length), ...nameBytes];
+interface Ev { tick: number; /** Order among events at the same tick. */ rank: number; data: number[] }
+
+const RANK = { meta: 0, setup: 1, off: 2, on: 3 };
+const text = (type: number, s: string): number[] => {
+  const b = new Bytes();
+  const bytes = new TextEncoder().encode(s);
+  b.push(0xff, type);
+  b.vlq(bytes.length);
+  b.append(bytes);
+  return [...b.done()];
+};
+
+function writeTrack(out: Bytes, events: Ev[], end: number) {
+  events.sort((a, b) => a.tick - b.tick || a.rank - b.rank);
+  const t = new Bytes();
   let last = 0;
-  for (const e of sorted) {
-    out.push(...vlq(e.tick - last), ...e.data);
+  for (const e of events) {
+    t.vlq(e.tick - last);
+    t.append(e.data);
     last = e.tick;
   }
-  out.push(0x00, 0xff, 0x2f, 0x00);
-  const len = out.length;
-  return [0x4d, 0x54, 0x72, 0x6b, (len >>> 24) & 255, (len >>> 16) & 255, (len >>> 8) & 255, len & 255, ...out];
+  t.vlq(Math.max(0, end - last));
+  t.push(0xff, 0x2f, 0x00);
+  out.push(0x4d, 0x54, 0x72, 0x6b);
+  out.u32(t.length);
+  out.append(t.done());
 }
 
-export function buildMidi(events: PlayEvent[], bpm: number, drums: DrumPattern | null): Uint8Array {
-  const tempo = Math.round(60_000_000 / bpm);
-  const meta = track([
-    { tick: 0, data: [0xff, 0x51, 0x03, (tempo >> 16) & 255, (tempo >> 8) & 255, tempo & 255] },
-    { tick: 0, data: [0xff, 0x58, 0x04, 4, 2, 24, 8] },
-  ], 'StageWrite');
+/**
+ * MIDI cannot hold the same key down twice on one channel: the first note-off would end both notes.
+ * A repeated note therefore ends the one before it, and exact doubles become one note.
+ */
+function untangle(notes: readonly RenderedNote[]): { start: number; end: number; pitch: number; vel: number }[] {
+  const out: { start: number; end: number; pitch: number; vel: number }[] = [];
+  const held = new Map<number, (typeof out)[number]>();
+  for (const n of notes) {
+    const pitch = n.drum ? DRUM_NOTES[n.drum] : n.pitch;
+    const start = Math.max(0, Math.round(n.tick));
+    const end = Math.max(start + 1, Math.round(n.tick + n.dur));
+    const vel = Math.min(127, Math.max(1, Math.round(n.vel * 127)));
+    const before = held.get(pitch);
+    if (before && before.start === start) { before.end = Math.max(before.end, end); before.vel = Math.max(before.vel, vel); continue; }
+    if (before && before.end > start) before.end = start;
+    const x = { start, end, pitch, vel };
+    held.set(pitch, x);
+    out.push(x);
+  }
+  return out;
+}
 
-  const chordEv: { tick: number; data: number[] }[] = [];
-  const bassEv: { tick: number; data: number[] }[] = [];
-  const drumEv: { tick: number; data: number[] }[] = [];
-  let prev: number[] | undefined;
-  let total = 0;
-  for (const e of events) {
-    const start = e.startBeat * PPQ;
-    const end = (e.startBeat + e.chord.beats) * PPQ - 10;
-    total = Math.max(total, end + 10);
-    const v = (prev = pianoVoicing(e.chord, prev));
-    v.forEach((n) => { chordEv.push({ tick: start, data: [0x90, n, 84] }); chordEv.push({ tick: end, data: [0x80, n, 0] }); });
-    const b = bassNote(e.chord) + 12;
-    bassEv.push({ tick: start, data: [0x91, b, 96] }, { tick: end, data: [0x81, b, 0] });
+const RELATIVE_MAJOR: Record<ModeId, number> = { major: 0, lydian: 7, mixolydian: 5, minor: 3, dorian: 10, phrygian: 8, harmonic: 3 };
+/** Sharps (positive) or flats (negative) in a key's signature. */
+export function keySignature(tonic: number, mode: ModeId): number {
+  const fifths = (((tonic + RELATIVE_MAJOR[mode]) * 7) % 12 + 12) % 12;
+  return fifths > 5 ? fifths - 12 : fifths;
+}
+
+export type MidiSong = Pick<Project, 'bpm' | 'timeSig' | 'tracks' | 'playback' | 'name'> & Partial<Pick<Project, 'tonic' | 'mode'>> & { sections?: readonly Pick<Section, 'name'>[] };
+
+export interface MidiOptions {
+  /** Include the chords, bass and drums the band plays. On unless switched off. */
+  band?: boolean;
+}
+
+/** Write what is played: the band parts and every written track, muted or not. */
+export function buildMidi(arr: Arrangement, song: MidiSong, { band = true }: MidiOptions = {}): Uint8Array<ArrayBuffer> {
+  const { num, den } = song.timeSig;
+  const tempo = Math.round(60_000_000 / song.bpm);
+  const total = Math.round(arr.total);
+  const byChannel = new Map<string, RenderedNote[]>();
+  for (const n of arr.notes) { const l = byChannel.get(n.channel); if (l) l.push(n); else byChannel.set(n.channel, [n]); }
+
+  const parts: { id: string; name: string; instrument: InstrumentId | null }[] = [
+    ...(band ? [
+      { id: 'chords', name: `Chords (${instrumentLabel(song.playback.instrument)})`, instrument: song.playback.instrument },
+      { id: 'bass', name: 'Bass', instrument: 'bass' as const },
+      { id: 'drums', name: 'Drums', instrument: null },
+    ] : []),
+    ...song.tracks,
+  ].filter((p) => byChannel.has(p.id));
+
+  const conductor: Ev[] = [
+    { tick: 0, rank: RANK.meta, data: text(0x03, song.name) },
+    { tick: 0, rank: RANK.meta, data: [0xff, 0x51, 0x03, (tempo >> 16) & 255, (tempo >> 8) & 255, tempo & 255] },
+    { tick: 0, rank: RANK.meta, data: [0xff, 0x58, 0x04, num, Math.log2(den), Math.min(255, (pulseTicks(song.timeSig) / PPQ) * 24), 8] },
+  ];
+  if (song.tonic !== undefined && song.mode) {
+    conductor.push({ tick: 0, rank: RANK.meta, data: [0xff, 0x59, 0x02, keySignature(song.tonic, song.mode) & 255, song.mode === 'minor' || song.mode === 'harmonic' ? 1 : 0] });
   }
-  if (drums) {
-    for (let bar = 0; bar * 4 * PPQ < total; bar++) {
-      for (let s = 0; s < 16; s++) {
-        for (const [voice, note] of Object.entries(DRUM_NOTES)) {
-          if (drums[voice]?.[s]) {
-            const tick = bar * 4 * PPQ + s * (PPQ / 4);
-            drumEv.push({ tick, data: [0x99, note, s % 4 === 0 ? 110 : 90] }, { tick: tick + 60, data: [0x89, note, 0] });
-          }
-        }
-      }
+  for (const seg of arr.segments) {
+    const name = song.sections?.[seg.sectionIndex]?.name;
+    if (name) conductor.push({ tick: Math.round(seg.start), rank: RANK.meta, data: text(0x06, name) });
+  }
+
+  const out = new Bytes();
+  out.push(0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 1, (parts.length + 1) >> 8, (parts.length + 1) & 255, (PPQ >> 8) & 255, PPQ & 255);
+  writeTrack(out, conductor, total);
+
+  const mix = mixLevels({ tracks: song.tracks.map((t) => ({ ...t, mute: false, solo: false })), playback: { ...song.playback, mute: { chords: false, bass: false, drums: false }, solo: { chords: false, bass: false, drums: false } } });
+  const melodic = parts.filter((p) => p.instrument !== null).length;
+  let next = 0;
+  for (const part of parts) {
+    const drums = part.instrument === null;
+    // Fifteen channels are left beside the drums. Further parts go to another port, where the count starts again.
+    const slot = drums ? 0 : next++;
+    const port = drums ? 0 : Math.floor(slot / 15);
+    const ch = drums ? DRUM_CHANNEL : slot % 15 + (slot % 15 >= DRUM_CHANNEL ? 1 : 0);
+    const { gain, pan } = mix[part.id];
+    const ev: Ev[] = [{ tick: 0, rank: RANK.meta, data: text(0x03, part.name) }];
+    if (melodic > 15) ev.push({ tick: 0, rank: RANK.meta, data: [0xff, 0x21, 0x01, port] });
+    if (part.instrument !== null) ev.push({ tick: 0, rank: RANK.setup, data: [0xc0 | ch, INSTRUMENT_INFO[part.instrument].gm] });
+    ev.push(
+      { tick: 0, rank: RANK.setup, data: [0xb0 | ch, 7, Math.round(gain * 127)] },
+      { tick: 0, rank: RANK.setup, data: [0xb0 | ch, 10, Math.min(127, Math.round(64 + pan * 64))] },
+    );
+    for (const n of untangle(byChannel.get(part.id)!)) {
+      ev.push({ tick: n.start, rank: RANK.on, data: [0x90 | ch, n.pitch, n.vel] }, { tick: n.end, rank: RANK.off, data: [0x80 | ch, n.pitch, 64] });
     }
+    writeTrack(out, ev, total);
   }
-  const header = [0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 1, 0, drums ? 4 : 3, (PPQ >> 8) & 255, PPQ & 255];
-  const program = (ch: number, p: number) => ({ tick: 0, data: [0xc0 | ch, p] });
-  const tracks = [meta, track([program(0, 0), ...chordEv], 'Chords'), track([program(1, 33), ...bassEv], 'Bass')];
-  if (drums) tracks.push(track(drumEv, 'Drums'));
-  return new Uint8Array([...header, ...tracks.flat()]);
+  return out.done();
 }
 
 export function download(data: BlobPart, filename: string, type: string) {
@@ -73,5 +164,5 @@ export function download(data: BlobPart, filename: string, type: string) {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }

@@ -1,4 +1,5 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { IconX } from './Icons';
 
 export function Seg<T extends string | number>({ value, options, onChange, label }: { value: T; options: { value: T; label: ReactNode }[]; onChange: (v: T) => void; label?: string }) {
   return (
@@ -19,43 +20,84 @@ export function Switch({ checked, onChange, label, desc }: { checked: boolean; o
   );
 }
 
-export function Sheet({ open, onClose, children, label }: { open: boolean; onClose: () => void; children: ReactNode; label: string }) {
+/**
+ * Bottom sheet (side panel on desktop) built on the native modal <dialog>: the browser moves
+ * focus inside, keeps Tab inside, makes the page behind inert and closes on Escape. Focus
+ * returns to whatever opened it.
+ */
+export function Sheet({ open, onClose, children, label, className = 'sheet' }: { open: boolean; onClose: () => void; children: ReactNode; label: string; className?: string }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const opener = useRef<Element | null>(null);
+  const closeRef = useRef(onClose);
+  useEffect(() => { closeRef.current = onClose; }, [onClose]);
+
   useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = prev; };
-  }, [open, onClose]);
-  if (!open) return null;
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) {
+      opener.current = document.activeElement;
+      d.showModal();
+      // React's autoFocus runs before the dialog is shown, when nothing in it can take the focus.
+      (d.querySelector<HTMLElement>('[data-autofocus]') ?? d).focus();
+      document.documentElement.classList.add('modal-open');
+    } else if (!open && d.open) {
+      d.close();
+    }
+  }, [open]);
+
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    const onCancel = (e: Event) => { e.preventDefault(); closeRef.current(); };
+    const onClosed = () => {
+      document.documentElement.classList.remove('modal-open');
+      const el = opener.current as HTMLElement | null;
+      if (el && el.isConnected && typeof el.focus === 'function') el.focus();
+    };
+    // Clicks on the backdrop land on the dialog element itself.
+    // Both ends of the click must: selecting text in a field can end outside the dialog.
+    let pressed: EventTarget | null = null;
+    const onDown = (e: PointerEvent) => { pressed = e.target; };
+    const onClick = (e: MouseEvent) => { if (e.target === d && pressed === d) closeRef.current(); };
+    d.addEventListener('pointerdown', onDown);
+    d.addEventListener('cancel', onCancel);
+    d.addEventListener('close', onClosed);
+    d.addEventListener('click', onClick);
+    return () => { d.removeEventListener('pointerdown', onDown); d.removeEventListener('cancel', onCancel); d.removeEventListener('close', onClosed); d.removeEventListener('click', onClick); };
+  }, []);
+
   return (
-    <>
-      <div className="scrim" onClick={onClose} />
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={label}>
-        <div className="sheet-grip" />
-        {children}
+    <dialog ref={ref} className={className} aria-label={label} tabIndex={-1}>
+      <div className="sheet-body">
+        <div className="sheet-grip" aria-hidden />
+        {open && children}
       </div>
-    </>
+    </dialog>
   );
 }
 
-/** Render "Cmaj7" as C + superscript quality for nicer typography. */
-export function ChordName({ symbol }: { symbol: string }) {
-  const m = /^([A-G][#b]?)(.*?)(\/.+)?$/.exec(symbol);
-  if (!m) return <>{symbol}</>;
-  const [, root, q, slash] = m;
-  const prettyRoot = root.replace('#', '♯').replace('b', '♭');
-  const minor = q.startsWith('m') && !q.startsWith('maj');
-  const rest = (minor ? q.slice(1) : q).replace('b5', '♭5').replace('b9', '♭9');
+/** A centred dialog with a title bar. `bare` leaves the title for screen readers only. */
+export function Dialog({ open, onClose, title, children, size = '', bare }: { open: boolean; onClose: () => void; title: string; children: ReactNode; size?: '' | 'wide'; bare?: boolean }) {
   return (
-    <>
-      {prettyRoot}
-      {minor && <span>m</span>}
-      {rest && <sup>{rest}</sup>}
-      {slash && <span style={{ fontSize: '0.6em', opacity: 0.75 }}>{slash.replace('#', '♯').replace(/([A-G])b/, '$1♭')}</span>}
-    </>
+    <Sheet open={open} onClose={onClose} label={title} className={`dialog ${size} ${bare ? 'bare' : ''}`}>
+      {!bare && <header className="dialog-head"><h2>{title}</h2><button type="button" className="icon-btn" aria-label="Close" onClick={onClose}><IconX size={18} /></button></header>}
+      {children}
+    </Sheet>
   );
 }
+
+export { Sym as ChordName } from './Sym';
 
 export const prettySymbol = (s: string) => s.replace(/([A-G])#/g, '$1♯').replace(/([A-G])b/g, '$1♭');
+
+/** Track a media query (for layouts that need a different component structure, not just CSS). */
+export function useMediaQuery(query: string): boolean {
+  const [match, setMatch] = useState(() => typeof matchMedia !== 'undefined' && matchMedia(query).matches);
+  useEffect(() => {
+    const mq = matchMedia(query);
+    const on = () => setMatch(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, [query]);
+  return match;
+}

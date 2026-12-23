@@ -1,0 +1,31 @@
+// One description of every channel, so the arrangement and the mixer always agree.
+import { BASS_STYLES, DRUM_PRESETS, instrumentLabel } from '../../audio/presets';
+import { BAND_CHANNELS, type Project } from '../../state/project';
+
+export interface Channel {
+  id: string;
+  name: string;
+  /** What plays it. */
+  sound: string;
+  colour: string;
+  band: boolean;
+  volume: number;
+  mute: boolean;
+  solo: boolean;
+}
+
+export const trackColour = (index: number) => `var(--track-${index % 8})`;
+const BAND_NAMES = { chords: 'Chords', bass: 'Bass', drums: 'Drums' };
+
+export function bandSound(p: Project, id: 'chords' | 'bass' | 'drums'): string {
+  const pb = p.playback;
+  if (id === 'chords') return instrumentLabel(pb.instrument);
+  if (id === 'bass') return BASS_STYLES.find((b) => b.value === pb.bass)?.label ?? 'Off';
+  return !pb.drumsOn ? 'Off' : DRUM_PRESETS[pb.drumPreset]?.label ?? 'Custom beat';
+}
+
+/** Band first, then the written tracks, in song order. */
+export const listChannels = (p: Project): Channel[] => [
+  ...BAND_CHANNELS.map((id) => ({ id, name: BAND_NAMES[id], sound: bandSound(p, id), colour: 'var(--faint)', band: true, volume: p.playback.mix[id], mute: p.playback.mute[id], solo: p.playback.solo[id] })),
+  ...p.tracks.map((t, i) => ({ id: t.id, name: t.name, sound: instrumentLabel(t.instrument), colour: trackColour(i), band: false, volume: t.volume, mute: t.mute, solo: t.solo })),
+];

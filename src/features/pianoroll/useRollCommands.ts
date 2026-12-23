@@ -1,0 +1,197 @@
+import { engine } from '../../audio/engine';
+import { useCommands, type Command } from '../../app/commands';
+import { getUi, selectNotes, setUi, type Studio } from '../../app/studio';
+import { setPlayScope } from '../../app/transport';
+import {
+  deleteNotes, duplicateOffset, humanizeTiming, humanizeVelocity, inScale, legatoNotes, makeNote, MIN_NOTE_TICKS, moveInScale, moveNotes, noteSpan, PITCH_MAX, PITCH_MIN,
+  placeNotes, quantizeNotes, scaleVelocity, snapDown, snapNear, splitNotes, type NoteEvent,
+} from '../../music/notes';
+import { secondsToTicks } from '../../music/timing';
+import { activePass, locate } from './geometry';
+import type { Roll } from './controller';
+import { pasteNotes } from './gesture';
+import { getRoll, setRoll, useRoll } from './store';
+import type { Commit } from './useCommit';
+import type { Segment } from '../../audio/arrange';
+
+interface Args {
+  studio: Studio;
+  notes: NoteEvent[];
+  selected: ReadonlySet<string>;
+  grid: number; snap: boolean; bar: number; beat: number; length: number; content: number;
+  newLength: number;
+  segments: readonly Segment[]; sectionIndex: number;
+  roll: React.RefObject<Roll | null>;
+  commit: Commit;
+}
+
+/** How far humanising moves a note at most. About what separates a tight player from a machine. */
+const LOOSE_SECONDS = 0.012;
+
+const plural = (n: number) => `${n} note${n === 1 ? '' : 's'}`;
+
+/** Everything that can be done to notes without a pointer. */
+export function useRollCommands({ studio, notes, selected, grid, snap, bar, beat, length, content, newLength, segments, sectionIndex, roll, commit }: Args) {
+  const r = useRoll();
+  const { project: p, section, track, toast } = studio;
+  const some = selected.size > 0;
+  const chosen = () => notes.filter((n) => selected.has(n.id));
+  /** One undo step for a run of the same edit on the same notes. */
+  const runKey = (what: string) => `${what}:${selected.size}:${[...selected].slice(0, 4).join()}`;
+
+  const edit = (fn: (n: NoteEvent[]) => NoteEvent[], opts: { key?: string; select?: Iterable<string> } = {}) => {
+    const done = commit(fn, opts);
+    if (done) roll.current?.revealNext();
+    return done;
+  };
+  const hear = (list: NoteEvent[]) => {
+    if (!track || engine.playing) return;
+    // Hearing a whole chord helps; hearing a whole verse at once does not.
+    const first = list.filter((n) => selected.has(n.id));
+    for (const n of first.filter((x) => x.start === first[0].start).slice(0, 6)) void engine.preview(track.instrument, n.pitch, n.vel / 127);
+  };
+  const pitchEdit = (what: string, fn: (n: NoteEvent[]) => NoteEvent[]) => {
+    const next = fn(notes);
+    if (edit(fn, { key: runKey(what) })) hear(next);
+  };
+  const shift = (d: number) => pitchEdit('pitch', (list) => {
+    const s = noteSpan(list, selected);
+    // An octave that does not fit would come out as some other interval, so it is not done at all.
+    return !s || s.low + d < PITCH_MIN || s.high + d > PITCH_MAX ? list : moveNotes(list, selected, 0, d);
+  });
+  const nudge = (dir: 1 | -1) => edit((list) => {
+    const s = chosen().map((n) => n.start), last = Math.max(...s);
+    // Keys never push notes over the end; only drawing or dragging there makes a section longer.
+    if (dir > 0 && last < length && last + grid >= length) return list;
+    if (dir > 0 && last + grid >= content) return list;
+    return moveNotes(list, selected, dir * grid, 0);
+  }, { key: runKey('nudge') });
+  const stretch = (dir: 1 | -1) => edit((list) => list.map((n) => {
+    if (!selected.has(n.id)) return n;
+    // Shorter goes down in grid steps. A note of one step or less is halved instead of vanishing.
+    const dur = Math.max(Math.min(n.dur, Math.max(MIN_NOTE_TICKS, Math.min(grid, n.dur / 2))), n.dur + dir * grid);
+    return { ...n, dur: Math.round(dur) };
+  }), { key: runKey('length') });
+
+  const here = () => locate(segments, sectionIndex, engine.tick)?.local ?? 0;
+  const place = (clip: readonly NoteEvent[], at: number, end: number) => {
+    const put = pasteNotes(notes, clip, at, end);
+    if (put.ids.size) edit(() => put.notes, { select: put.ids });
+    if (put.dropped) {
+      const room = end < content;
+      toast(`${plural(put.dropped)} would start after the end of ${section.name}, so ${put.dropped === 1 ? 'it was' : 'they were'} left out.`,
+        room ? { label: 'Extend section', run: () => {
+          const more = pasteNotes(notes, clip, at, content);
+          // Redo the whole paste, so the notes already placed are replaced and not doubled.
+          commit((list) => placeNotes(list.filter((n) => !put.ids.has(n.id)), more.notes.filter((n) => more.ids.has(n.id))), { select: more.ids });
+        } } : undefined);
+    }
+  };
+  const copy = () => {
+    const list = chosen();
+    if (!list.length) return;
+    setRoll({ clip: list.map((n) => ({ ...n, start: n.start - list[0].start })) });
+  };
+
+  const step = (dir: 1 | -1) => {
+    if (!notes.length) return;
+    const list = chosen();
+    let i: number;
+    if (list.length) {
+      const edge = dir > 0 ? list[list.length - 1] : list[0];
+      i = Math.min(notes.length - 1, Math.max(0, notes.indexOf(edge) + dir));
+    } else {
+      const at = here();
+      i = dir > 0 ? notes.findIndex((n) => n.start >= at) : notes.findLastIndex((n) => n.start <= at);
+      if (i < 0) i = dir > 0 ? 0 : notes.length - 1;
+    }
+    roll.current?.revealNext();
+    selectNotes([notes[i].id]);
+    if (track && !engine.playing) void engine.preview(track.instrument, notes[i].pitch, notes[i].vel / 127);
+  };
+
+  /** Keyboard step entry: add a note, then move on by its length, so N N N writes three notes in a row. */
+  const addHere = () => {
+    if (!track) return;
+    const raw = here();
+    const at = Math.min(length - 1, snap ? snapDown(raw + 1, grid, bar) : Math.round(raw));
+    const like = chosen().at(-1) ?? notes.findLast((n) => n.start <= at);
+    let pitch = like?.pitch ?? (track.clef === 'bass' ? 48 : 60);
+    if (!like) while (!inScale(pitch, p.tonic, p.mode)) pitch++;
+    const n = makeNote({ start: at, pitch, dur: Math.max(MIN_NOTE_TICKS, Math.min(newLength, length - at)), vel: like?.vel ?? 90 });
+    edit((list) => placeNotes(list, [n]), { select: [n.id] });
+    if (engine.playing) return;
+    void engine.preview(track.instrument, pitch, n.vel / 127);
+    const pass = activePass(segments, sectionIndex, engine.tick);
+    if (pass && at + n.dur < pass.length) engine.seek(pass.start + at + n.dur);
+  };
+
+  const split = () => {
+    const at = locate(segments, sectionIndex, engine.tick);
+    const tick = at ? Math.round(at.local) : -1;
+    if (!at || !edit((list) => splitNotes(list, selected, tick))) toast('No selected note crosses the playhead, so nothing was split.');
+  };
+
+  const loopSelection = () => {
+    const s = noteSpan(notes, selected), pass = activePass(segments, sectionIndex, engine.tick);
+    if (!s || !pass) return;
+    const end = snapNear(s.end - 1, beat, bar);
+    setLoop(studio, pass, { start: snapDown(s.start, beat, bar), end: Math.min(length, end >= s.end ? end : snapDown(s.end - 1, beat, bar) + beat) });
+  };
+
+  const commands: Command[] = [
+    { id: 'edit.cut', label: 'Cut', menu: 'Edit', group: 'clipboard', keys: ['Mod+X'], enabled: some, run: () => { copy(); edit((l) => deleteNotes(l, selected), { select: [] }); } },
+    { id: 'edit.copy', label: 'Copy', menu: 'Edit', group: 'clipboard', keys: ['Mod+C'], enabled: some, run: copy },
+    { id: 'edit.paste', label: 'Paste at playhead', menu: 'Edit', group: 'clipboard', keys: ['Mod+V'], enabled: r.clip.length > 0 && !!track, run: () => { const at = here(); place(r.clip, snap ? Math.min(snapDown(length - 1, grid, bar), snapNear(at, grid, bar)) : Math.round(at), length); } },
+    { id: 'edit.duplicate', label: 'Duplicate', menu: 'Edit', group: 'clipboard', keys: ['Mod+D'], enabled: some, run: () => {
+      const s = noteSpan(notes, selected)!, list = chosen();
+      place(list.map((n) => ({ ...n, start: n.start - s.start })), s.start + duplicateOffset(s, grid, beat, bar), length);
+    } },
+    { id: 'edit.delete', label: 'Delete', menu: 'Edit', group: 'clipboard', keys: ['Backspace', 'Delete'], enabled: some, run: () => edit((l) => deleteNotes(l, selected), { select: [] }) },
+    { id: 'edit.selectAll', label: 'Select all notes', menu: 'Edit', group: 'select', keys: ['Mod+A'], enabled: notes.length > 0, run: () => selectNotes(notes.map((n) => n.id)) },
+    { id: 'edit.selectNone', label: 'Select none', menu: 'Edit', group: 'select', keys: ['Escape'], enabled: some, run: () => selectNotes([]) },
+    { id: 'edit.next', label: 'Select next note', menu: 'Edit', group: 'select', keys: some ? ['Alt+ArrowRight'] : ['Alt+ArrowRight', 'ArrowRight'], enabled: notes.length > 0, repeat: true, run: () => step(1) },
+    { id: 'edit.previous', label: 'Select previous note', menu: 'Edit', group: 'select', keys: some ? ['Alt+ArrowLeft'] : ['Alt+ArrowLeft', 'ArrowLeft'], enabled: notes.length > 0, repeat: true, run: () => step(-1) },
+
+    { id: 'notes.select', label: 'Select tool', menu: 'Notes', group: 'tool', keys: ['V'], checked: r.tool === 'select', run: () => setRoll({ tool: 'select' }) },
+    { id: 'notes.draw', label: 'Draw tool', menu: 'Notes', group: 'tool', keys: ['B'], checked: r.tool === 'draw', run: () => setRoll({ tool: 'draw' }) },
+    { id: 'notes.add', label: 'Add note at playhead', menu: 'Notes', group: 'tool', keys: ['N'], enabled: !!track, repeat: true, run: addHere },
+    { id: 'notes.quantise', label: 'Quantise', menu: 'Notes', group: 'time', keys: ['Q'], enabled: some, run: () => { const q = getRoll(); edit((l) => quantizeNotes(l, selected, { grid, bar, limit: length, strength: q.strength / 100, swing: q.swing / 100, ends: q.ends })); } },
+    { id: 'notes.left', label: 'Nudge left', menu: 'Notes', group: 'time', keys: ['ArrowLeft'], enabled: some, repeat: true, run: () => nudge(-1) },
+    { id: 'notes.right', label: 'Nudge right', menu: 'Notes', group: 'time', keys: ['ArrowRight'], enabled: some, repeat: true, run: () => nudge(1) },
+    { id: 'notes.longer', label: 'Longer', menu: 'Notes', group: 'time', keys: ['Shift+ArrowRight'], enabled: some, repeat: true, run: () => stretch(1) },
+    { id: 'notes.shorter', label: 'Shorter', menu: 'Notes', group: 'time', keys: ['Shift+ArrowLeft'], enabled: some, repeat: true, run: () => stretch(-1) },
+    { id: 'notes.legato', label: 'Legato', menu: 'Notes', group: 'time', keys: ['Shift+L'], enabled: selected.size > 1, run: () => edit((l) => legatoNotes(l, selected)) },
+    { id: 'notes.split', label: 'Split at playhead', menu: 'Notes', group: 'time', keys: ['Shift+S'], enabled: some, run: split },
+    { id: 'notes.up', label: 'Up a semitone', menu: 'Notes', group: 'pitch', keys: ['ArrowUp'], enabled: some, repeat: true, run: () => shift(1) },
+    { id: 'notes.down', label: 'Down a semitone', menu: 'Notes', group: 'pitch', keys: ['ArrowDown'], enabled: some, repeat: true, run: () => shift(-1) },
+    { id: 'notes.octaveUp', label: 'Up an octave', menu: 'Notes', group: 'pitch', keys: ['Shift+ArrowUp'], enabled: some, repeat: true, run: () => shift(12) },
+    { id: 'notes.octaveDown', label: 'Down an octave', menu: 'Notes', group: 'pitch', keys: ['Shift+ArrowDown'], enabled: some, repeat: true, run: () => shift(-12) },
+    { id: 'notes.scaleUp', label: 'Up a scale step', menu: 'Notes', group: 'pitch', keys: ['Mod+ArrowUp'], enabled: some, repeat: true, run: () => pitchEdit('pitch', (l) => moveInScale(l, selected, 1, p.tonic, p.mode)) },
+    { id: 'notes.scaleDown', label: 'Down a scale step', menu: 'Notes', group: 'pitch', keys: ['Mod+ArrowDown'], enabled: some, repeat: true, run: () => pitchEdit('pitch', (l) => moveInScale(l, selected, -1, p.tonic, p.mode)) },
+    { id: 'notes.louder', label: 'Louder', menu: 'Notes', group: 'velocity', keys: ['Mod+Shift+ArrowUp'], enabled: some, repeat: true, run: () => edit((l) => scaleVelocity(l, selected, 5), { key: runKey('velocity') }) },
+    { id: 'notes.softer', label: 'Softer', menu: 'Notes', group: 'velocity', keys: ['Mod+Shift+ArrowDown'], enabled: some, repeat: true, run: () => edit((l) => scaleVelocity(l, selected, -5), { key: runKey('velocity') }) },
+    { id: 'notes.looseTime', label: 'Humanise timing', menu: 'Notes', group: 'velocity', enabled: some, run: () => edit((l) => humanizeTiming(l, selected, Math.round(secondsToTicks(LOOSE_SECONDS, p.bpm)), length)) },
+    { id: 'notes.looseVelocity', label: 'Humanise velocity', menu: 'Notes', group: 'velocity', enabled: some, run: () => edit((l) => humanizeVelocity(l, selected, 9)) },
+    { id: 'notes.loop', label: 'Loop the selected notes', menu: 'Notes', group: 'loop', enabled: some, run: loopSelection },
+
+    { id: 'view.zoomIn', label: 'Zoom in', menu: 'View', group: 'zoom', keys: ['=', '+'], repeat: true, run: () => roll.current?.zoom(1.25, 1) },
+    { id: 'view.zoomOut', label: 'Zoom out', menu: 'View', group: 'zoom', keys: ['-'], repeat: true, run: () => roll.current?.zoom(0.8, 1) },
+    { id: 'view.taller', label: 'Taller rows', menu: 'View', group: 'zoom', keys: [']'], repeat: true, run: () => roll.current?.zoom(1, 1.2) },
+    { id: 'view.shorter', label: 'Shorter rows', menu: 'View', group: 'zoom', keys: ['['], repeat: true, run: () => roll.current?.zoom(1, 1 / 1.2) },
+    { id: 'view.fit', label: selected.size > 1 ? 'Zoom to selected notes' : 'Zoom to fit', menu: 'View', group: 'zoom', keys: ['F'], run: () => roll.current?.fit() },
+    { id: 'view.scale', label: 'Highlight the scale', menu: 'View', group: 'roll', checked: r.scale, run: () => setRoll({ scale: !r.scale }) },
+    { id: 'view.ghosts', label: 'Show notes of other tracks', menu: 'View', group: 'roll', checked: r.ghosts, run: () => setRoll({ ghosts: !r.ghosts }) },
+    { id: 'view.velocity', label: 'Velocity lane', menu: 'View', group: 'roll', checked: r.velocity, run: () => setRoll({ velocity: !r.velocity }) },
+    { id: 'roll.follow', label: 'Follow the playhead in the piano roll', menu: 'View', group: 'roll', checked: r.follow, run: () => setRoll({ follow: !r.follow }) },
+  ];
+  useCommands(commands);
+}
+
+/** Set the loop from a range inside one pass of the section, and make sure it is the loop that plays. */
+export function setLoop(studio: Studio, pass: Segment, range: { start: number; end: number } | null) {
+  if (!range) { if (getUi().loopRegion) setUi({ loopRegion: null }); return; }
+  setUi({ loopRegion: { start: pass.start + range.start, end: pass.start + range.end } });
+  setPlayScope('song');
+  if (!studio.project.playback.loop) studio.api.update((prev) => ({ ...prev, playback: { ...prev.playback, loop: true } }));
+}

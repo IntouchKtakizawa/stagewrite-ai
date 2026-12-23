@@ -1,0 +1,53 @@
+// The song's chords as plain text, bar by bar, in the song's own metre.
+import { chordSymbol, MODES, noteName, romanNumeral, type Chord } from '../../music/theory';
+import { barTicks, PPQ, pulseTicks, tsLabel, type TimeSignature } from '../../music/timing';
+import { sectionTicks, type Project } from '../../state/schema';
+
+const BARS_PER_LINE = 4;
+
+/**
+ * One entry per bar. A single chord fills its bar; when there are more, each stands on its beat and
+ * "/" marks the beats between. "%" repeats the bar before, "N.C." has no chord. A change that falls
+ * between beats is written with its length in beats instead.
+ */
+export function chartBars(chords: readonly Pick<Chord, 'root' | 'quality' | 'bass' | 'beats'>[], length: number, ts: TimeSignature, flats: boolean, key?: Pick<Project, 'tonic' | 'mode'>): string[] {
+  const bar = barTicks(ts), pulse = pulseTicks(ts);
+  let at = 0;
+  const spans = chords.map((c) => { const start = at; at += c.beats * PPQ; return { start, end: at, symbol: chordSymbol(c, flats, key) }; });
+  const bars: string[] = [];
+  for (let from = 0; from < length; from += bar) {
+    const to = from + bar;
+    const inside = spans.filter((s) => s.start < to && s.end > from);
+    if (!inside.length) { bars.push('N.C.'); continue; }
+    const starting = inside.filter((s) => s.start >= from);
+    if (!starting.length) { bars.push(inside[0].end >= to || inside.length === 1 ? '%' : inside[0].symbol); continue; }
+    if (starting.length === 1 && starting[0].start === from) { bars.push(starting[0].symbol); continue; }
+    if (starting.every((s) => (s.start - from) % pulse === 0)) {
+      const beats: string[] = [];
+      for (let t = from; t < to; t += pulse) {
+        const s = inside.find((x) => (t === from ? x.start <= t && x.end > t : x.start === t));
+        beats.push(s ? s.symbol : inside.some((x) => x.start < t && x.end > t) ? '/' : '-');
+      }
+      bars.push(beats.join(' '));
+    } else {
+      bars.push(inside.map((s) => `${s.symbol}(${+((Math.min(s.end, to) - Math.max(s.start, from)) / pulse).toFixed(2)})`).join(' '));
+    }
+  }
+  return bars;
+}
+
+/** With `key`, chords from outside the key are named as musicians write them. */
+export function chordChart(p: Project, flats: boolean, key?: Pick<Project, 'tonic' | 'mode'>): string {
+  const lines = [p.name, `${noteName(p.tonic, flats)} ${MODES[p.mode].label} · ${p.bpm} BPM · ${tsLabel(p.timeSig)}`, ''];
+  for (const s of p.sections) {
+    lines.push(`[${s.name}]${s.repeat > 1 ? ` x${s.repeat}` : ''}`);
+    const bars = chartBars(s.chords, sectionTicks(s, p.timeSig), p.timeSig, flats, key);
+    const width = Math.max(8, ...bars.map((b) => b.length));
+    for (let i = 0; i < bars.length; i += BARS_PER_LINE) lines.push(`| ${bars.slice(i, i + BARS_PER_LINE).map((b) => b.padEnd(width)).join(' | ')} |`);
+    if (s.chords.length) lines.push(`  ${s.chords.map((c) => romanNumeral(c, p.tonic, p.mode)).join('  ')}`);
+    lines.push('');
+  }
+  if (p.notes.trim()) lines.push('Notes', p.notes.trim(), '');
+  lines.push('Made with StageWrite');
+  return lines.join('\n');
+}

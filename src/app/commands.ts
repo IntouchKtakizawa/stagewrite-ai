@@ -1,0 +1,132 @@
+// Every action in the app is a command. Menus, toolbar tooltips, keyboard shortcuts, the command
+// palette and the shortcut list are all generated from this registry, so they cannot disagree.
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+
+export type MenuId = 'File' | 'Edit' | 'Song' | 'Notes' | 'Playback' | 'View' | 'Help';
+export const MENUS: MenuId[] = ['File', 'Edit', 'Song', 'Notes', 'Playback', 'View', 'Help'];
+
+export interface Command {
+  id: string;
+  label: string;
+  menu: MenuId;
+  /** Commands with the same group sit together; a rule is drawn between groups. */
+  group?: string;
+  /** Such as 'Mod+Shift+Z', 'Space', 'ArrowUp'. Mod is Cmd on a Mac and Ctrl elsewhere. The first one is displayed. */
+  keys?: string[];
+  run: () => void;
+  enabled?: boolean;
+  /** Why it cannot be used now. Shown where a disabled command is shown. */
+  why?: string;
+  /** Shown with a tick when true. */
+  checked?: boolean;
+  /** Keep out of the menu bar (still in the palette and shortcut list). */
+  hidden?: boolean;
+  /** Fire repeatedly while the key is held. */
+  repeat?: boolean;
+}
+
+const groups = new Map<symbol, { commands: Command[]; base: boolean }>();
+let all: Command[] = [];
+const listeners = new Set<() => void>();
+const rebuild = () => {
+  // The open editor wins over the commands of the app itself, in whichever order they were registered:
+  // an editor that is ready before the first picture registers first. After that, later wins.
+  const byId = new Map<string, Command>();
+  for (const base of [true, false]) for (const g of groups.values()) if (g.base === base) for (const c of g.commands) { byId.delete(c.id); byId.set(c.id, c); }
+  all = [...byId.values()];
+  listeners.forEach((l) => l());
+};
+
+export const getCommands = () => all;
+export const getCommand = (id: string) => all.find((c) => c.id === id);
+export const runCommand = (id: string) => { const c = getCommand(id); if (c && c.enabled !== false) c.run(); };
+export function useAllCommands(): Command[] {
+  return useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, getCommands);
+}
+
+export const useCommand = (id: string): Command | undefined => useAllCommands().find((c) => c.id === id);
+/** Tooltip for a button that runs a command: its name and shortcut, or why it is off. */
+export const tipOf = (c: Command | undefined, name = c?.label ?? ''): string =>
+  (c?.enabled === false && c.why ? `${name}: ${c.why}` : c?.keys?.[0] ? `${name} (${keyLabel(c.keys[0])})` : name);
+
+/**
+ * Register commands while a component is mounted. `run` is always the latest closure; the registry
+ * is only rebuilt when something visible (label, state, keys) changes. `base` is for the commands of
+ * the app itself, which give way to an open editor that uses the same keys.
+ */
+export function useCommands(commands: Command[], base = false) {
+  const latest = useRef(commands);
+  useEffect(() => { latest.current = commands; });
+  const shape = JSON.stringify(commands.map(({ run: _run, ...c }) => c));
+  const stable = useMemo(() => (JSON.parse(shape) as Omit<Command, 'run'>[]).map((c) => ({
+    ...c, run: () => latest.current.find((x) => x.id === c.id)?.run(),
+  })), [shape]);
+  // One key for the life of the component, so an update keeps its place among the others.
+  const [key] = useState(() => Symbol('commands'));
+  useEffect(() => { groups.set(key, { commands: stable, base }); rebuild(); }, [key, stable, base]);
+  useEffect(() => () => { groups.delete(key); rebuild(); }, [key]);
+}
+
+// ---------- keyboard ----------
+
+export const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+
+const NAMES: Record<string, string> = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Backspace: '⌫', Delete: 'Del', Enter: '↵', Escape: 'Esc', Space: 'Space' };
+export function keyLabel(combo: string): string {
+  const parts = combo.split('+');
+  const key = parts.pop()!;
+  const mods = parts.map((m) => (isMac ? { Mod: '⌘', Shift: '⇧', Alt: '⌥' }[m] ?? m : { Mod: 'Ctrl' }[m] ?? m));
+  return [...mods, NAMES[key] ?? key.toUpperCase()].join(isMac ? '' : '+');
+}
+
+export function comboOf(e: KeyboardEvent): string {
+  // Alt changes e.key on a Mac, so letters and digits are read from the physical key then.
+  const code = /^(?:Key|Digit)(.)$/.exec(e.code)?.[1];
+  let key = e.code === 'Space' ? 'Space' : e.altKey && code ? code : e.key;
+  if (key.length === 1) key = key.toUpperCase();
+  // Shift is part of what makes "?" or "+", so it is not listed again for symbols.
+  const symbol = key.length === 1 && !/[A-Z0-9]/.test(key);
+  return [(isMac ? e.metaKey : e.ctrlKey) && 'Mod', e.altKey && 'Alt', e.shiftKey && !symbol && 'Shift', key].filter(Boolean).join('+');
+}
+
+const isTyping = (el: Element | null) => !!el?.closest('input:not([type=range]):not([type=checkbox]):not([type=radio]), textarea, select, [contenteditable="true"]');
+/**
+ * The button that has focus because it was clicked. Space should then start the song, as it does in every
+ * studio, and not press the button again. A button reached with the keyboard keeps Space for itself.
+ */
+let clicked: Element | null = null;
+/** Elements that use these keys themselves. */
+const ownsKey = (el: Element | null, combo: string) => {
+  const key = combo.split('+').pop()!;
+  if (!el) return false;
+  if (key === 'Space' && el === clicked) return false;
+  if (key === 'Space' || key === 'Enter') return !!el.closest('button, a[href], summary, [role="button"], [role="switch"], [role="menuitem"], [role="tab"], [role="option"]');
+  if (key.startsWith('Arrow') || key === 'Home' || key === 'End') return !!el.closest('input, [role="slider"], [role="menu"], [role="tablist"], [role="listbox"], [role="spinbutton"]') || (!/^(Mod|Alt)/.test(combo) && !!el.closest('[data-owns-arrows]'));
+  return false;
+};
+
+export function installShortcuts(): () => void {
+  const onKey = (e: KeyboardEvent) => {
+    if (e.defaultPrevented || e.isComposing) return;
+    const el = e.target as Element | null;
+    if (document.querySelector('dialog[open], [role="menu"]')) return;
+    const combo = comboOf(e);
+    if (isTyping(el) || ownsKey(el, combo)) return;
+    // Search from the end so an open editor's keys win over global ones.
+    const c = getCommands().findLast((x) => x.enabled !== false && x.keys?.includes(combo));
+    if (!c) return;
+    e.preventDefault();
+    if (e.repeat && !c.repeat) return;
+    c.run();
+  };
+  const onPointer = (e: PointerEvent) => { clicked = (e.target as Element).closest('button'); };
+  const onFocus = (e: FocusEvent) => { if (e.target !== clicked) clicked = null; };
+  window.addEventListener('keydown', onKey);
+  window.addEventListener('pointerdown', onPointer, true);
+  window.addEventListener('focusin', onFocus, true);
+  return () => {
+    window.removeEventListener('keydown', onKey);
+    window.removeEventListener('pointerdown', onPointer, true);
+    window.removeEventListener('focusin', onFocus, true);
+  };
+}

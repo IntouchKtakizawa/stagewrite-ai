@@ -1,50 +1,78 @@
-# StageWrite 2
+# StageWrite Studio 3
 
-A mobile-first songwriting studio. Generate chord progressions, tap any chord to hear it, swap it or lock it, then build a backing band around it — all in the browser, on your phone or desktop.
+A songwriting and arranging studio that runs in the browser. Write chords, melodies, drums and lyrics, arrange them on a timeline, edit them as notes or as notation, and export MIDI, MusicXML or audio.
 
-**[Open the app →](https://stagewrite.is-local.org/)**
+**[Open the app](https://stagewrite.is-local.org/)**
 
-Installable as an app: on iPhone use *Share → Add to Home Screen*, on Android/Chrome use *Install app*. After the first visit it works offline.
+It can be installed: on iPhone use *Share, Add to Home Screen*; in Chrome use *Install app*. After the first visit it works offline. To have every instrument offline, open Settings and save all sounds.
 
-## What's new in version 2
+## What it does
 
-StageWrite 2 is a ground-up rewrite of V1.6 in React + TypeScript.
+- **Arrange.** Sections and tracks on one timeline. Move, copy, repeat and transpose sections, loop a region, and set level, pan, mute and solo per track.
+- **Piano roll.** Draw, move, resize and copy notes, edit velocity, quantise, transpose, and record from the computer keyboard or a MIDI keyboard.
+- **Score.** Engraved notation that can be edited with the mouse, the keyboard or a thumb, with triplets, ties, accidentals and chord symbols, and a print view.
+- **Chords.** Type them (`F#m7b5`, `G/B`), pick them by function, swap them for suggested alternatives, and see them on guitar, ukulele or piano.
+- **Compose.** Ideas for chords, melodies, harmonies, bass, backing and variations. Each idea can be heard in the song before it is applied, locked chords stay, and applying is one undo step.
+- **Band.** Sampled instruments, a step sequencer for drums, chord rhythms, bass styles, swing and a mixer.
+- **Lyrics.** Line numbers, syllable estimates, and a reading view with the chords.
+- **Projects.** Search, folders, favourites, templates, versions that can be restored, and a bin.
+- **Learn and Tuner.** What each chord does in the song, and a microphone tuner for guitar, bass and ukulele.
 
-- **Built for phones first.** Bottom tab bar, a floating transport that's always in reach, bottom-sheet chord editor and big touch targets. A side rail on desktop.
-- **Write.** Pick a genre (10) and a mood (9), then generate 4 or 8 chords at three complexity levels. Locked chords survive regenerating. Songs can have multiple sections (Verse, Chorus, Bridge…) with repeats. You can type chords directly (`F#m7b5`, `G/B`), drag to reorder, transpose, and undo/redo every change.
-- **Chord editor.** Hear the chord, see guitar/ukulele/piano diagrams (shapes are computed for any chord, with alternate fingerings), and get ranked "try instead" ideas: diatonic swaps, borrowed chords, secondary dominants, tritone subs and passing diminished chords.
-- **Band.** Sampled piano, five guitar tones, ukulele, bass and drums. You can choose the chord rhythm (pads, pulse, strum, arpeggio, skank) and the bass style (roots, drive, fifths, walking). There's a 16-step drum sequencer with presets, plus swing, humanise, count-in, metronome and a 4-channel mixer.
-- **Learn.** Shows the harmonic function of every chord and a tension curve across the whole song. It also detects the key and the cadence, and gives plain-language tips.
-- **Tune.** Microphone tuner for guitar (standard, drop D, DADGAD, half-step down), bass, ukulele or chromatic, with reference tones.
-- **Songs.** Save to a local library. You can share a song as a link, export MIDI (chords, bass and drums), copy or download a chord chart, and back up or import JSON. Light and dark themes are included.
+Press `?` in the app for the keyboard shortcuts, or `Ctrl`/`Cmd`+`K` to find any command.
 
-Progression ideas come from deterministic music-theory rules running on your device. No accounts, servers or AI APIs are involved, and microphone audio never leaves your device.
+## Your songs and your privacy
 
-The previous version is kept on the [`v1` branch](https://github.com/IntouchKtakizawa/stagewrite-ai/tree/v1) and the [`v1.6` tag](https://github.com/IntouchKtakizawa/stagewrite-ai/releases/tag/v1.6).
+Songs are saved as you work, in this browser's own storage (IndexedDB). There are no accounts and no server, so songs do not follow you to another device: use *Back up all* in Projects, a share link, or an export. Clearing the browser's data for the site removes them.
+
+Compose uses music theory rules that run on your device. No AI service is involved. Microphone sound is measured on the device and never leaves it.
+
+Songs made with version 2 are copied into the new library the first time version 3 opens. The originals are left as they were.
+
+## Import and export
+
+| Format | In | Out |
+| --- | --- | --- |
+| MIDI (`.mid`) | Up to 24 tracks; the first tempo is kept | All tracks, chords, bass and drums |
+| MusicXML | `.musicxml`, `.xml`, `.mxl` | `.musicxml` |
+| Audio | | WAV, up to 20 minutes |
+| Backup (`.json`) | Yes | Yes, without old versions and deleted songs |
+| Share link | Yes | Yes |
 
 ## Develop
 
 ```sh
 npm install
-npm run dev      # http://localhost:5173
-npm run build    # production build in dist/
+npm run dev        # http://localhost:5173
+npm run lint       # oxlint
+npm test           # unit tests (Vitest)
+npm run build      # strict type check and production build in dist/
+npm run test:e2e   # headless browser tests (Playwright, needs Chrome); run the build first
 ```
 
-Pushing to `main` builds and deploys to GitHub Pages via `.github/workflows/deploy.yml`.
+The browser tests run against `dist/` with the same security headers as production. One of them presses the visible buttons on a desktop and a phone screen and fails if one has no effect.
+
+Pushing to `main` runs lint, unit tests and the build, and then deploys to GitHub Pages (`.github/workflows/deploy.yml`). `public/_headers` sets security and caching headers on Cloudflare; GitHub Pages ignores it.
 
 ## Code guide
 
 | Path | What it does |
 | --- | --- |
-| `src/music/theory.ts` | Notes, chords, roman numerals, modes, progression generation, suggestions, cadence and key detection |
-| `src/music/voicings.ts` | Guitar/ukulele shape finder and voice-led piano voicings |
-| `src/audio/engine.ts` | Web Audio sampler, drum kit and lookahead scheduler |
-| `src/audio/midi.ts` | Standard MIDI file export |
-| `src/audio/tuner.ts` | YIN pitch detection for the tuner |
-| `src/state/project.ts` | Song model, undo/redo, local storage and share links |
-| `src/views/*` | The five screens: Write, Band, Learn, Tune, Songs |
-| `public/sw.js` | Offline cache |
+| `src/state/schema.ts` | Song data model, and validation of every song that enters the app |
+| `src/state/library.ts`, `db.ts` | Song storage, crash journal, clashes between tabs, versions, and the copy from version 2 |
+| `src/state/project.ts`, `history.ts` | The open song: edits, undo and autosave |
+| `src/music/` | Notes, chords, spelling, measures and timing |
+| `src/music/compose/` | The rules behind Compose |
+| `src/audio/` | Playback, mixing, sound export, and MIDI files |
+| `src/features/` | One folder per editor or dialog |
+| `src/app/` | Window layout, menus, transport, commands and shortcuts |
+| `src/views/` | Learn and Tuner |
+| `src/styles/` | Design tokens and shared controls |
+| `public/sw.js` | Offline use |
+
+Changes are listed in [CHANGELOG.md](CHANGELOG.md). Earlier versions are on the [`v1` branch](https://github.com/IntouchKtakizawa/stagewrite-ai/tree/v1) and the [`v1.6` tag](https://github.com/IntouchKtakizawa/stagewrite-ai/releases/tag/v1.6).
 
 ## License and audio credits
 
 Code: [MIT](LICENSE). Bundled instrument samples have their own terms; see [SAMPLE-LICENSES.md](SAMPLE-LICENSES.md).
+
+Licences of the libraries and fonts in the app are in [`public/licences.txt`](public/licences.txt).

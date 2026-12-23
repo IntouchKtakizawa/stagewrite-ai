@@ -3,7 +3,7 @@ import type { SVGProps } from 'react';
 type P = SVGProps<SVGSVGElement> & { size?: number };
 const base = ({ size = 20, ...rest }: P) => ({
   width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
-  strokeWidth: 1.9, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true, ...rest,
+  strokeWidth: 1.6, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true, ...rest,
 });
 
 export const IconPlay = (p: P) => <svg {...base(p)}><path d="M7 4.5v15l12.5-7.5z" fill="currentColor" stroke="none" /></svg>;
@@ -38,9 +38,33 @@ export const IconSave = (p: P) => <svg {...base(p)}><path d="M5 3h11l3 3v13a2 2 
 export const IconGrip = (p: P) => <svg {...base(p)}><circle cx="9" cy="6" r="1" fill="currentColor" /><circle cx="15" cy="6" r="1" fill="currentColor" /><circle cx="9" cy="12" r="1" fill="currentColor" /><circle cx="15" cy="12" r="1" fill="currentColor" /><circle cx="9" cy="18" r="1" fill="currentColor" /><circle cx="15" cy="18" r="1" fill="currentColor" /></svg>;
 export const IconArrowLeft = (p: P) => <svg {...base(p)}><path d="M15 6l-6 6 6 6" /></svg>;
 export const IconMic = (p: P) => <svg {...base(p)}><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>;
+export const IconSettings = (p: P) => <svg {...base(p)}><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>;
+export const IconAuto = (p: P) => <svg {...base(p)}><circle cx="12" cy="12" r="8" /><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none" /></svg>;
+export const IconToStart = (p: P) => <svg {...base(p)}><path d="M6 5v14" /><path d="M19 5.5v13L9 12z" fill="currentColor" stroke="none" /></svg>;
+export const IconLoop = (p: P) => <svg {...base(p)}><path d="M17 3l3 3-3 3" /><path d="M20 6H8a4 4 0 0 0-4 4v1M7 21l-3-3 3-3" /><path d="M4 18h12a4 4 0 0 0 4-4v-1" /></svg>;
+export const IconPiano = (p: P) => <svg {...base(p)}><rect x="3" y="4" width="18" height="16" rx="1.5" /><path d="M9 4v16M15 4v16" /><path d="M7 4h4v9H7zM13 4h4v9h-4z" fill="currentColor" stroke="none" /></svg>;
+export const IconScore = (p: P) => <svg {...base(p)}><path d="M3 6h18M3 10h18M3 14h18M3 18h18" strokeWidth="1" /><ellipse cx="10" cy="15.8" rx="2.7" ry="2" transform="rotate(-20 10 15.8)" fill="currentColor" stroke="none" /><path d="M12.6 15V4.5" /></svg>;
+export const IconArrange = (p: P) => <svg {...base(p)}><rect x="3" y="5" width="9" height="4" rx="1" /><rect x="8" y="10.5" width="13" height="4" rx="1" /><rect x="3" y="16" width="7" height="4" rx="1" /></svg>;
+export const IconDrums = (p: P) => <svg {...base(p)}><ellipse cx="12" cy="9" rx="8" ry="3.5" /><path d="M4 9v7c0 1.9 3.6 3.5 8 3.5s8-1.6 8-3.5V9" /><path d="M13 8l7-5" /></svg>;
+export const IconChords = (p: P) => <svg {...base(p)}><rect x="3" y="5" width="8" height="6" rx="1" /><rect x="13" y="5" width="8" height="6" rx="1" /><rect x="3" y="13" width="8" height="6" rx="1" /><rect x="13" y="13" width="8" height="6" rx="1" /></svg>;
+export const IconLyrics = (p: P) => <svg {...base(p)}><path d="M4 6h16M4 11h11M4 16h14M4 21h7" /></svg>;
+export const IconPanel = (p: P) => <svg {...base(p)}><rect x="3" y="4" width="18" height="16" rx="1.5" /><path d="M15 4v16" /></svg>;
+export const IconInspector = (p: P) => <svg {...base(p)}><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></svg>;
+export const IconMenu = (p: P) => <svg {...base(p)}><path d="M4 7h16M4 12h16M4 17h16" /></svg>;
+export const IconMore = (p: P) => <svg {...base(p)}><circle cx="5" cy="12" r="1.3" fill="currentColor" /><circle cx="12" cy="12" r="1.3" fill="currentColor" /><circle cx="19" cy="12" r="1.3" fill="currentColor" /></svg>;
+export const IconFolder = (p: P) => <svg {...base(p)}><path d="M3 6a1.5 1.5 0 0 1 1.5-1.5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 8.500v9a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 17.500z" /></svg>;
+export const IconStar = ({ filled, ...p }: P & { filled?: boolean }) => <svg {...base(p)}><path d="M12 3.500l2.600 5.400 5.900.800-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900L3.500 9.700l5.900-.800z" fill={filled ? 'currentColor' : 'none'} /></svg>;
+export const IconSearch = (p: P) => <svg {...base(p)}><circle cx="11" cy="11" r="6.500" /><path d="M16 16l4.500 4.500" /></svg>;
+export const IconPencil = (p: P) => <svg {...base(p)}><path d="M4 20l1-4.500L16.500 4l3.500 3.500L8.500 19z" /><path d="M14 6.500l3.500 3.500" /></svg>;
+export const IconPointer = (p: P) => <svg {...base(p)}><path d="M6 3.500l12.500 9-5.700.900-2.900 5.200z" /></svg>;
+export const IconMagnet = (p: P) => <svg {...base(p)}><path d="M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4z" /><path d="M6 8h4M14 8h4" /></svg>;
+export const IconHistory = (p: P) => <svg {...base(p)}><path d="M4 12a8 8 0 1 0 2.500-5.800L4 8.500" /><path d="M4 4v4.500h4.500M12 8v4.500l3 2" /></svg>;
+export const IconCompose = (p: P) => <svg {...base(p)}><path d="M4 18c3 0 3-9 6-9s2 5 4.500 5S18 6 20.500 6" /><circle cx="4" cy="18" r="1.300" fill="currentColor" /><circle cx="20.500" cy="6" r="1.300" fill="currentColor" /></svg>;
+export const IconFollow = (p: P) => <svg {...base(p)}><path d="M7 4v16M3.500 4h7" /><path d="M11.500 12H20M16.500 8.500L20 12l-3.500 3.500" /></svg>;
+
 export const IconLogo = (p: P) => (
   <svg {...base(p)} viewBox="0 0 32 32" stroke="none">
-    <rect x="1" y="1" width="30" height="30" rx="7" fill="var(--accent)" stroke="var(--text)" strokeWidth="1.5" />
+    <rect x="1" y="1" width="30" height="30" rx="6" fill="var(--accent)" />
     <path d="M4 12.5h24M4 16.5h24M4 20.5h24" stroke="var(--accent-ink)" strokeOpacity=".35" strokeWidth="1" />
     <ellipse cx="12.2" cy="21.6" rx="3.6" ry="2.7" transform="rotate(-22 12.2 21.6)" fill="var(--accent-ink)" />
     <path d="M15.2 21V7.5c3 .6 5.6 2.6 6.4 5.6" stroke="var(--accent-ink)" strokeWidth="2.2" fill="none" strokeLinecap="round" />

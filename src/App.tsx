@@ -1,221 +1,193 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useProject, buildTimeline, updateSection } from './state/project';
-import { engine, type Position, type TransportOptions } from './audio/engine';
-import { chordSymbol, prefersFlats, uid, type Chord } from './music/theory';
-import { WriteView } from './views/WriteView';
-import { PlayView } from './views/PlayView';
-import { LearnView } from './views/LearnView';
-import { TuneView } from './views/TuneView';
-import { LibraryView, type Spelling, type ThemePref } from './views/LibraryView';
-import { ChordEditor, type DiagramKind } from './components/ChordEditor';
-import { ChordName, Sheet } from './components/ui';
-import {
-  IconLearn, IconLibrary, IconLogo, IconMinus, IconMixer, IconMoon, IconPlay, IconPlus, IconRedo, IconRepeat, IconStop, IconSun, IconTuner, IconUndo, IconWrite,
-} from './components/Icons';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { decodeShare, isTouched, newProject, useProject, type Project } from './state/project';
+import { getSong, upsertSong, writeJournal, type StartReport } from './state/library';
+import { engine, type LoadResult, type TransportOptions } from './audio/engine';
+import { renderArrangement } from './audio/arrange';
+import { mixLevels } from './audio/mix';
+import { prefersFlats, type Chord } from './music/theory';
+import { TopBar } from './app/TopBar';
+import { TransportBar } from './app/TransportBar';
+import { Workspace } from './app/Workspace';
+import { MobileNav } from './app/MobileNav';
+import { useGlobalCommands } from './app/globalCommands';
+import { installShortcuts } from './app/commands';
+import { audition, useAudition } from './app/audition';
+import { getTransport, setTransportStatus, useTransport } from './app/transport';
+import { setUi, showEditor, StudioContext, useUi, type DialogId, type Spelling, type Studio, type ThemePref } from './app/studio';
+import { useMediaQuery } from './components/ui';
+import type { DiagramKind } from './features/chords/ChordEditor';
+import { clampLoop } from './features/arrange/layout';
+import { SongGuard } from './features/projects/SongGuard';
+import { Dialogs } from './app/Dialogs';
+import { LearnView, ProjectsView, TuneView } from './app/parts';
+import { Toasts, useToasts } from './app/Toasts';
+import { watchForUpdates } from './app/updates';
 
-type Tab = 'write' | 'play' | 'learn' | 'tune' | 'library';
-const TABS: { id: Tab; label: string; Icon: typeof IconWrite }[] = [
-  { id: 'write', label: 'Write', Icon: IconWrite },
-  { id: 'play', label: 'Band', Icon: IconMixer },
-  { id: 'learn', label: 'Learn', Icon: IconLearn },
-  { id: 'tune', label: 'Tune', Icon: IconTuner },
-  { id: 'library', label: 'Songs', Icon: IconLibrary },
-];
-
-const pref = <T extends string>(k: string, d: T): T => { try { return (localStorage.getItem(k) as T) ?? d; } catch { return d; } };
+const pref = <T extends string>(k: string, d: T, allowed: readonly T[]): T => {
+  try { const v = localStorage.getItem(k) as T | null; return v && allowed.includes(v) ? v : d; } catch { return d; }
+};
 const setPref = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } };
 
-interface Toast { id: string; msg: string; action?: { label: string; run: () => void } }
+const PLACES = { projects: 'Projects', studio: 'Studio', learn: 'Learn', tune: 'Tuner' };
 
-export default function App() {
+export default function App({ report }: { report: StartReport }) {
   const api = useProject();
-  const { project: p, update, undo, redo, canUndo, canRedo } = api;
-  const [tab, setTab] = useState<Tab>(() => (pref('sw2:tab', 'write') as Tab));
-  const [theme, setTheme] = useState<ThemePref>(() => pref('sw2:theme', 'system'));
-  const [spelling, setSpelling] = useState<Spelling>(() => pref('sw2:spelling', 'auto'));
-  const [diagram, setDiagram] = useState<DiagramKind>(() => pref('sw2:diagram', 'guitar'));
-  const [editing, setEditing] = useState<number | null>(null);
-  const [pos, setPos] = useState<Position | null>(null);
-  const [playing, setPlaying] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [playScope, setPlayScope] = useState<'song' | 'section'>('section');
-  const [toasts, setToasts] = useState<Toast[]>([]);
+  const { project: p, switchTo } = api;
+  const mode = useUi((s) => s.mode);
+  const trackId = useUi((s) => s.trackId);
+  const loopRegion = useUi((s) => s.loopRegion);
+  const scope = useTransport((s) => s.scope);
+  const [theme, setTheme] = useState<ThemePref>(() => pref<ThemePref>('sw2:theme', 'system', ['system', 'dark', 'light']));
+  const [spelling, setSpelling] = useState<Spelling>(() => pref<Spelling>('sw2:spelling', 'auto', ['auto', 'sharps', 'flats']));
+  const [diagram, setDiagram] = useState<DiagramKind>(() => pref<DiagramKind>('sw2:diagram', 'guitar', ['guitar', 'ukulele', 'piano']));
+  const [dialog, setDialog] = useState<DialogId>(null);
+  const { toasts, toast, dismiss } = useToasts();
+  const [installUpdate, setInstallUpdate] = useState<(() => void) | null>(null);
 
   const flats = spelling === 'auto' ? prefersFlats(p.tonic, p.mode) : spelling === 'flats';
+  const { tonic, mode: scale } = p;
+  const spell = useMemo(() => (spelling === 'auto' ? { tonic, mode: scale } : undefined), [spelling, tonic, scale]);
   const section = p.sections[p.activeSection] ?? p.sections[0];
+  const track = p.tracks.find((t) => t.id === trackId) ?? p.tracks[0] ?? null;
 
-  const toast = useCallback((msg: string, action?: Toast['action']) => {
-    const id = uid();
-    setToasts((t) => [...t.slice(-2), { id, msg, action }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), action ? 5000 : 2600);
-  }, []);
+  const warnedLoad = useRef(false);
+  const reportLoad = useCallback((r: LoadResult) => {
+    if (r.failed && !warnedLoad.current) {
+      warnedLoad.current = true;
+      toast(`${r.failed} sound file${r.failed > 1 ? 's' : ''} could not load, so some notes are silent. Check your connection.`);
+    } else if (!r.failed) warnedLoad.current = false;
+  }, [toast]);
 
-  // Theme
+  // Selections belong to a song and section; clear them when either changes.
+  const sectionId = section.id;
+  useEffect(() => { setUi({ noteIds: new Set(), chordId: null }); }, [p.id, sectionId]);
+  useEffect(() => { setUi({ trackId: null, loopRegion: null }); engine.stop(); engine.seek(0); }, [p.id]);
+
+  // Shared songs open as a new song in the library; the song that was open stays saved.
+  const openShared = useRef<(shared: Project) => void>(() => {});
   useEffect(() => {
-    const apply = () => {
-      const dark = theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
-      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#100e0c' : '#ece4d3');
+    openShared.current = (shared) => {
+      const previous = api.current();
+      // When it cannot be stored, the editor has to know, to say so and to go on trying.
+      void upsertSong(shared).then((ok) => { if (!ok) void api.flush(); });
+      switchTo(shared);
+      setUi({ mode: 'studio' });
+      toast(`Opened shared song "${shared.name}". Your previous song is saved in Projects.`, { label: 'Go back', run: () => switchTo(getSong(previous.id) ?? previous) });
     };
-    apply();
-    setPref('sw2:theme', theme);
-    const mq = matchMedia('(prefers-color-scheme: dark)');
-    mq.addEventListener('change', apply);
-    return () => mq.removeEventListener('change', apply);
-  }, [theme]);
-  useEffect(() => setPref('sw2:tab', tab), [tab]);
-  useEffect(() => { if (tab === 'tune' && engine.playing) { engine.stop(); setPlaying(false); } }, [tab]);
+  });
+  useEffect(() => {
+    const openFromHash = () => {
+      const m = location.hash.match(/^#s=(.+)$/);
+      if (!m) return;
+      history.replaceState(null, '', location.pathname + location.search);
+      let code = m[1];
+      try { code = decodeURIComponent(code); } catch { /* keep raw; decodeShare rejects it */ }
+      const shared = decodeShare(code);
+      if (shared) openShared.current(shared);
+      else toast('That share link is damaged or incomplete, so it could not be opened.');
+    };
+    openFromHash();
+    window.addEventListener('hashchange', openFromHash);
+    return () => window.removeEventListener('hashchange', openFromHash);
+  }, [toast]);
+
+  const systemDark = useMediaQuery('(prefers-color-scheme: dark)');
+  const dark = theme === 'dark' || (theme === 'system' && systemDark);
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    // Colours the browser's own bars. Both tags are set, because the browser picks one by the system theme.
+    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', dark ? '#201d1a' : '#efebe2'));
+  }, [dark]);
+  useEffect(() => setPref('sw2:theme', theme), [theme]);
   useEffect(() => setPref('sw2:spelling', spelling), [spelling]);
   useEffect(() => setPref('sw2:diagram', diagram), [diagram]);
 
-  useEffect(() => engine.subscribe((ps) => {
-    setPos(ps);
-    if (!ps && !engine.playing) setPlaying(false);
-  }), []);
+  // ---------- transport ----------
+  // Names, lyrics and the open section do not change the sound, so they do not re-render it.
+  const { sections, tracks, playback, timeSig } = p;
+  const arrangement = useMemo(() => renderArrangement({ sections, tracks, playback, timeSig } as Project), [sections, tracks, playback, timeSig]);
+  const arrRef = useRef(arrangement);
+  useEffect(() => { arrRef.current = arrangement; }, [arrangement]);
 
-  const transportOpts = useCallback((): TransportOptions => ({
-    bpm: p.bpm,
-    instrument: p.playback.instrument,
-    comp: p.playback.comp,
-    bass: p.playback.bass,
-    drums: p.playback.drumsOn ? p.playback.drums : null,
-    swing: p.playback.swing,
-    humanize: p.playback.humanize,
-    metronome: p.playback.metronome,
-    countIn: p.playback.countIn,
-    loop: p.playback.loop,
-    mix: p.playback.mix,
-  }), [p.bpm, p.playback]);
-
-  const timeline = useMemo(() => buildTimeline(p, playScope === 'section' ? p.activeSection : undefined), [p, playScope]);
-
-  // Push live changes into the running engine.
-  useEffect(() => { if (playing) engine.update(transportOpts(), timeline); }, [playing, transportOpts, timeline]);
-
-  const togglePlay = useCallback(async () => {
-    if (playing) { engine.stop(); setPlaying(false); return; }
-    setLoading(true);
-    setPlaying(true);
-    try { await engine.start(timeline, transportOpts()); }
-    catch { toast('Audio could not start on this device'); setPlaying(false); }
-    finally { setLoading(false); }
-  }, [playing, timeline, transportOpts, toast]);
-
-  // Keyboard shortcuts
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement;
-      if (el.closest('input, textarea, select')) return;
-      if (e.code === 'Space') { e.preventDefault(); void togglePlay(); }
-      else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
+  const options = useCallback((): TransportOptions => {
+    const seg = arrangement.segments.find((s) => s.sectionIndex === p.activeSection);
+    const whole = scope === 'section' && seg ? { start: seg.start, end: seg.start + seg.length } : { start: 0, end: arrangement.total };
+    return {
+      bpm: p.bpm, humanize: playback.humanize, metronome: playback.metronome, countIn: playback.countIn,
+      loop: playback.loop ? (scope === 'song' && clampLoop(loopRegion, arrangement.total)) || whole : null,
+      mix: mixLevels(p),
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [togglePlay, undo, redo]);
+  }, [arrangement, p, playback, scope, loopRegion]);
+  const optRef = useRef(options);
+  // An audition plays a changed copy of the song. Any edit ends it, and the real song goes back afterwards.
+  const auditioning = useAudition((a) => a !== null);
+  useEffect(() => { optRef.current = options; audition.stop(); }, [options, arrangement]);
+  useEffect(() => { if (!auditioning) engine.update(options(), arrangement); }, [options, arrangement, auditioning]);
 
-  useEffect(() => () => engine.stop(), []);
+  // Decide from refs, not render state, so rapid taps can never leave audio running behind a "Play" button.
+  const starting = useRef(false);
+  const seq = useRef(0);
+  const togglePlay = useCallback(async () => {
+    const mine = ++seq.current;
+    if (engine.playing || starting.current) { engine.stop(); starting.current = false; setTransportStatus('stopped'); return; }
+    starting.current = true;
+    setTransportStatus('loading');
+    try {
+      const opts = optRef.current();
+      const seg = arrRef.current.segments.find((s) => s.sectionIndex === api.current().activeSection);
+      const inSection = seg && engine.tick >= seg.start && engine.tick < seg.start + seg.length;
+      const r = await engine.start(arrRef.current, opts, getTransport().scope === 'section' && seg && !inSection ? seg.start : undefined);
+      reportLoad(r);
+      if (mine === seq.current) setTransportStatus(r.started && engine.playing ? 'playing' : 'stopped');
+    } catch { toast('Audio could not start on this device.'); setTransportStatus('stopped'); }
+    finally { if (mine === seq.current) starting.current = false; }
+  }, [api, reportLoad, toast]);
+  const goToStart = useCallback(() => {
+    const seg = arrRef.current.segments.find((s) => s.sectionIndex === api.current().activeSection);
+    engine.seek(getTransport().scope === 'section' && seg ? seg.start : 0);
+  }, [api]);
+  useEffect(() => () => { audition.stop(); engine.stop(); }, []);
+  useEffect(() => { if (mode === 'tune' && engine.playing) engine.stop(); }, [mode]);
+  useEffect(installShortcuts, []);
 
-  const audition = useCallback((c: Chord) => { void engine.audition(c, p.playback.instrument); }, [p.playback.instrument]);
+  const watching = useRef(false);
+  useEffect(() => {
+    if (watching.current) return;
+    watching.current = true;
+    watchForUpdates((apply) => {
+      const run = () => { if (isTouched(api.current())) writeJournal(api.current(), true); apply(); };
+      setInstallUpdate(() => run);
+      toast('A new version of StageWrite is ready.', { label: 'Reload', run }, true);
+    });
+  }, [api, toast]);
 
-  const nowChord = pos && !pos.countIn ? p.sections[pos.sectionIndex]?.chords[pos.chordIndex] : null;
-  const displayChord = nowChord ?? section.chords[0];
+  const auditionChord = useCallback((c: Chord) => { void engine.audition(c, api.current().playback.instrument).then(reportLoad); }, [api, reportLoad]);
 
-  const editorChange = (c: Chord) => update((prev) => updateSection(prev, prev.activeSection, (s) => ({ ...s, chords: s.chords.map((x, i) => (i === editing ? c : x)) })));
+  const studio: Studio = useMemo(() => ({
+    api, project: p, section, track, flats, spell, diagram, setDiagram, toast, openDialog: setDialog, togglePlay: () => { void togglePlay(); }, auditionChord,
+  }), [api, p, section, track, flats, spell, diagram, toast, togglePlay, auditionChord]);
+
+  const newSong = useCallback(() => { switchTo(newProject()); setUi({ mode: 'studio' }); }, [switchTo]);
+  useGlobalCommands({ studio, goToStart, newSong, theme, dark, setTheme, update: installUpdate });
 
   return (
-    <div className="app">
-      <nav className="rail" aria-label="Main">
-        <div className="logo"><IconLogo size={40} /></div>
-        {TABS.map(({ id, label, Icon }) => (
-          <button key={id} className="tab" aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}><Icon size={22} />{label}</button>
-        ))}
-        <button className="icon-btn bottom" aria-label="Toggle theme" onClick={() => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark')}>
-          {theme === 'light' ? <IconMoon /> : <IconSun />}
-        </button>
-      </nav>
-
-      <main className="main">
-        <div className="topbar">
-          <div className="logo"><IconLogo size={32} /></div>
-          <input className="title-input" value={p.name} onChange={(e) => update((prev) => ({ ...prev, name: e.target.value.slice(0, 80) }), false)} aria-label="Song name" onFocus={(e) => e.target.select()} />
-          <div className="topbar-actions">
-            <button className="icon-btn" aria-label="Undo" disabled={!canUndo} onClick={undo}><IconUndo /></button>
-            <button className="icon-btn" aria-label="Redo" disabled={!canRedo} onClick={redo}><IconRedo /></button>
-          </div>
-        </div>
-
-        {tab === 'write' && <WriteView api={api} flats={flats} pos={pos} onEdit={setEditing} toast={toast} />}
-        {tab === 'play' && <PlayView api={api} pos={pos} />}
-        {tab === 'learn' && <LearnView project={p} flats={flats} diagram={diagram} onDiagram={setDiagram} />}
-        {tab === 'tune' && <TuneView flats={flats} />}
-        {tab === 'library' && <LibraryView api={api} flats={flats} theme={theme} onTheme={setTheme} spelling={spelling} onSpelling={setSpelling} toast={toast} onOpened={() => setTab('write')} />}
-      </main>
-
-      {tab !== 'tune' && (
-        <div className="transport" role="region" aria-label="Transport">
-          <button className={`play-btn ${loading ? 'loading' : ''}`} aria-label={playing ? 'Stop' : 'Play'} onClick={togglePlay}>
-            {playing ? <IconStop size={24} /> : <IconPlay size={24} />}
-          </button>
-          <div className="transport-info">
-            <div className="transport-now">
-              <span className="transport-chord">{pos?.countIn ? `${pos.beat + 1}…` : displayChord ? <ChordName symbol={chordSymbol(displayChord, flats)} /> : '—'}</span>
-              <span className="transport-meta">{loading ? 'Loading sounds…' : playing ? (playScope === 'song' ? p.sections[pos?.sectionIndex ?? 0]?.name ?? '' : section.name) : playScope === 'song' ? 'Whole song' : section.name}</span>
-            </div>
-            <div className="beats" aria-hidden>
-              {[0, 1, 2, 3].map((b) => <i key={b} className={pos && pos.beat === b ? (pos.countIn ? 'count' : 'on') : ''} />)}
-            </div>
-          </div>
-          <div className="transport-tools">
-            <button className={`icon-btn ${playScope === 'song' ? 'active' : ''}`} aria-label={playScope === 'song' ? 'Playing whole song — switch to section' : 'Playing section — switch to whole song'} title="Section / whole song" onClick={() => setPlayScope((s) => (s === 'song' ? 'section' : 'song'))}><IconRepeat size={19} /></button>
-            <div className="bpm-box">
-              <button aria-label="Slower" onClick={() => update((prev) => ({ ...prev, bpm: Math.max(40, prev.bpm - 2) }), false)}><IconMinus size={14} /></button>
-              <span aria-label="Tempo">{p.bpm}</span>
-              <button aria-label="Faster" onClick={() => update((prev) => ({ ...prev, bpm: Math.min(240, prev.bpm + 2) }), false)}><IconPlus size={14} /></button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      <nav className="tabbar" aria-label="Main">
-        {TABS.map(({ id, label, Icon }) => (
-          <button key={id} className="tab" aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}><Icon size={22} />{label}</button>
-        ))}
-      </nav>
-
-      <Sheet open={editing !== null && !!section.chords[editing]} onClose={() => setEditing(null)} label="Edit chord">
-        {editing !== null && (
-          <ChordEditor
-            chords={section.chords}
-            index={editing}
-            tonic={p.tonic}
-            mode={p.mode}
-            flats={flats}
-            diagram={diagram}
-            onDiagram={setDiagram}
-            onChange={editorChange}
-            onAudition={audition}
-            onNavigate={(i) => { setEditing(i); audition(section.chords[i]); }}
-            onDuplicate={() => {
-              const i = editing;
-              update((prev) => updateSection(prev, prev.activeSection, (s) => ({ ...s, chords: [...s.chords.slice(0, i + 1), { ...s.chords[i], id: uid(), locked: false }, ...s.chords.slice(i + 1)] })));
-              setEditing(i + 1);
-            }}
-            onDelete={() => {
-              const i = editing;
-              update((prev) => updateSection(prev, prev.activeSection, (s) => ({ ...s, chords: s.chords.filter((_, j) => j !== i) })));
-              setEditing(null);
-              toast('Chord removed', { label: 'Undo', run: undo });
-            }}
-            onClose={() => setEditing(null)}
-          />
-        )}
-      </Sheet>
-
-      <div className="toasts" aria-live="polite">
-        {toasts.map((t) => (
-          <div key={t.id} className="toast">{t.msg}{t.action && <button onClick={() => { t.action!.run(); setToasts((x) => x.filter((y) => y.id !== t.id)); }}>{t.action.label}</button>}</div>
-        ))}
+    <StudioContext.Provider value={studio}>
+      <div className="app" data-mode={mode}>
+        <TopBar />
+        {(mode === 'studio' || mode === 'learn') && <TransportBar onStart={goToStart} />}
+        <main className="stage" id="main" aria-label={PLACES[mode]}>
+          {mode === 'studio' && <h1 className="sr-only">Studio</h1>}
+          <SongGuard report={report} />
+          {mode === 'studio' && <Workspace arrangement={arrangement} />}
+          {mode === 'projects' && <ProjectsView />}
+          {mode === 'learn' && <div className="page"><LearnView api={api} flats={flats} diagram={diagram} onDiagram={setDiagram} toast={toast} onGoWrite={() => showEditor('chords')} /></div>}
+          {mode === 'tune' && <div className="page"><TuneView flats={flats} /></div>}
+        </main>
+        <MobileNav />
+        <Dialogs open={dialog} onClose={() => setDialog(null)} prefs={{ theme, setTheme, spelling, setSpelling, diagram, setDiagram }} arrangement={arrangement} />
+        <Toasts toasts={toasts} dismiss={dismiss} />
       </div>
-    </div>
+    </StudioContext.Provider>
   );
 }
+
