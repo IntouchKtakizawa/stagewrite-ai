@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
-import { isMac, keyLabel, runCommand } from '../../app/commands';
+import { isMac, keyLabel, runCommand, useCommand } from '../../app/commands';
 import { setUi, useStudio, useUi } from '../../app/studio';
 import { noteTracks } from '../../state/schema';
 import { IconChevron, IconMagnet, IconMore, IconPencil, IconPointer, IconTrash } from '../../components/Icons';
@@ -25,6 +25,7 @@ import { isItem, useCommandButtons } from './useCommandButtons';
 interface Props { cramped: boolean; /** Name of the chord that the selected notes make. */ chord: string | null; others: ReturnType<typeof otherParts>; /** False where the rows are sounds and not notes. */ melodic: boolean }
 
 export function Toolbar({ cramped, chord, others, melodic }: Props) {
+  const quantiser = useCommand('notes.quantise');
   const { api, project: p, section, track, toast } = useStudio();
   const grid = useUi((s) => s.grid);
   const snap = useUi((s) => s.snap);
@@ -120,7 +121,7 @@ export function Toolbar({ cramped, chord, others, melodic }: Props) {
       </select>
       {room === 3 && <div className="pr-length"><LengthSelect /></div>}
       {room > 0 && <div className="pr-split">
-        <button type="button" className={room > 1 ? 'btn ghost' : 'icon-btn'} aria-label="Quantise" title={`Quantise to ${groove ? grooves.find((g) => g.id === groove)?.name : gridLabel} (Q)`} onClick={() => runCommand('notes.quantise')}><IconQuantise />{room > 1 && 'Quantise'}</button>
+        <button type="button" className={room > 1 ? 'btn ghost' : 'icon-btn'} aria-label="Quantise" title={`Quantise to ${groove ? grooves.find((g) => g.id === groove)?.name : gridLabel} (Q)`} disabled={quantiser?.enabled === false} onClick={() => runCommand('notes.quantise')}><IconQuantise />{room > 1 && 'Quantise'}</button>
         <button type="button" className="icon-btn pr-caret" aria-label="Quantise options" title="Quantise options" aria-haspopup="dialog" aria-expanded={panel?.id === 'quantise'} data-panel="quantise" onClick={() => open('quantise')}><IconChevron size={13} /></button>
       </div>}
       {room > 0 && <span className="pr-anchor" data-panel="strum chop arpeggiate flam humanise chords arp"><MenuButton items={tools} label="Note tools" className={room > 1 ? 'btn ghost' : 'icon-btn'}><IconTools />{room > 1 && 'Tools'}</MenuButton></span>}

@@ -334,6 +334,22 @@ test('a knob leaves an automated control alone', async ({ page }) => {
   expect((await lead()).volume).toBe(before);
 });
 
+test('a knob is kept like a hand when its channel keeps moves', async ({ page }) => {
+  await keyboards(page);
+  await page.addInitScript(() => localStorage.setItem('sw5:learn', JSON.stringify([{ channel: 'lead', target: 'pan', input: 'Test keys', midi: 0, controller: 41 }])));
+  await open(page);
+  await page.getByRole('button', { name: 'MIDI keyboard' }).click();
+  await page.getByRole('tab', { name: 'Mixer' }).click();
+  await page.getByRole('button', { name: /^Automation of all channels/ }).click();
+  await page.getByRole('menuitemcheckbox', { name: /^Latch:/ }).click();
+  await page.locator('.t-btn.play').click(); await page.waitForTimeout(400);
+  for (const v of [40, 64, 80, 100, 120]) { await send(page, [0xb0, 41, v]); await page.waitForTimeout(60); }
+  await page.waitForTimeout(400); await page.locator('.t-btn.play').click();
+  type Kept = Song & { automation: { channel: string; target: string; points: { value: number }[] }[] };
+  await expect.poll(async () => (await storedSong<Kept>(page)).automation?.map((l) => `${l.channel} ${l.target}`)).toEqual(['lead pan']);
+  expect((await storedSong<Kept>(page)).automation[0].points.at(-1)!.value).toBeCloseTo(120 / 127, 1);
+});
+
 test('the lane works with a finger, and nothing is cut off on a phone', async ({ page }) => {
   await keyboards(page);
   await page.setViewportSize({ width: 375, height: 812 });

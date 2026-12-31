@@ -152,7 +152,10 @@ function moveEdge(p: Project, id: string, side: 'start' | 'end', tick: number): 
     const { parts, lanes, joints } = comp, i = parts.findIndex((q) => q.id === id), q = parts[i], other = parts[side === 'start' ? i - 1 : i + 1];
     if (!q) return null;
     const meets = side === 'start' ? touch(other, q) : touch(q, other), [a, b] = side === 'start' ? [meets ? other : undefined, q] : [q, meets ? other : undefined];
-    const reach = (x: Part) => { const lane = lanes.find((c) => c.take === x.take); return lane ? { start: Math.min(lane.start, x.start), end: Math.max(clipEnd(p, lane), x.end) } : x; };
+    const reach = (x: Part) => { const lane = lanes.find((c) => c.take === x.take); if (!lane) return x;
+      // The sound of a part may have been slipped, and its ends with it.
+      const by = lane.stretch === x.from.stretch ? offsetAt(tempo, lane, x.start) - offsetAt(tempo, x.from, x.start) : 0, slid = (tick: number) => (Math.abs(by) < 0.001 ? tick : tempo.after(0, Math.max(0, tempo.seconds(tick) + by)));
+      return { start: Math.min(slid(lane.start), x.start), end: Math.max(slid(clipEnd(p, lane)), x.end) }; };
     const least = (from: number) => tempo.after(from, SHORTEST_PART), most = (to: number) => tempo.after(0, Math.max(0, tempo.seconds(to) - SHORTEST_PART));
     // Without a neighbour the edge is free, up to the next part or the end of the take.
     const low = Math.max(b ? reach(b).start : 0, a ? least(a.start) : other?.end ?? 0), high = Math.min(a ? reach(a).end : Infinity, b ? most(b.end) : other?.start ?? Infinity);

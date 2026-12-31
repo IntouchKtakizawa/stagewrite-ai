@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { chooseTake, clipEnd, duplicateClips, moveClips, removeClips } from './clips';
+import { chooseTake, clipEnd, removeClips, slipClips } from './clips';
 import { newClip, type AudioClip } from './daw';
 import { formatOf, OLD_FORMAT, stamped } from './format';
 import { duplicateSection, duplicateTrack, newProject, newTrack } from './project';
 import { addRecording } from './recording';
+import { duplicateRegions, moveRegions } from './regions';
 import { cutTime, insertTime } from './ripple';
 import { parseProject, type Project } from './schema';
 import { addFlat, choosePart, dragEnd, dragStart, dropTake, heardAt, isPiece, JOINT, keepHeard, lanesOf, splitTakes, swapTake } from './takes';
@@ -109,14 +110,20 @@ describe('editing a passage with takes', () => {
     // Not past the part on the other side.
     expect(heard(dragStart(p, a.id, -5 * S))[0][2]).toBeCloseTo(0.03, 1);
   });
+  it('drags the edge of a part whose sound was slipped only as far as it has sound', () => {
+    const p = choosePart(three(), 'a', 2 * S, 4 * S), id = pieces(p)[1].id, later = slipClips(p, [id], 0.5, () => 10);
+    // The take begins at 0, so the part that is half a second late can begin at 0.5.
+    const q = dragStart(later, id, 0), a = pieces(q).find((c) => c.id === id)!;
+    expect(a.start / S).toBeCloseTo(0.5, 2); expect(a.offset).toBeCloseTo(1, 2);
+  });
   it('moves with all of its takes, and copies as what is heard', () => {
-    const p = choosePart(three(), 'a', 2 * S, 4 * S), moved = moveClips(p, [pieces(p)[1].id], S);
+    const p = choosePart(three(), 'a', 2 * S, 4 * S), moved = moveRegions(p, new Set([pieces(p)[1].id]), S);
     expect(new Set(moved.clips.map((c) => c.takes)).size).toBe(1);
     expect(heard(moved)).toEqual([['c', 1, 3], ['a', 3, 5], ['c', 5, 9]]);
     sound(moved);
-    const plain = moveClips(three(), ['c'], S);
+    const plain = moveRegions(three(), new Set(['c']), S);
     expect(plain.clips.map((c) => c.start)).toEqual([S, S, S]);
-    const copy = duplicateClips(p, [pieces(p)[1].id]);
+    const copy = duplicateRegions(p, new Set([pieces(p)[1].id]));
     expect(copy.project.clips.at(-1)).toMatchObject({ takes: null, asset: 'a' });
     expect(isPiece(copy.project.clips.at(-1)!)).toBe(false);
   });

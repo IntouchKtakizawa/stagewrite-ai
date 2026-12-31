@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { stepsOf } from '../audio/patterns';
 import { renderArrangement } from '../audio/arrange';
 import { parseDaw, type Pattern, type Step } from './daw';
-import { blocksOf, copyBlock, gridFits, hitStep, laneOf, makeUnique, nearestStep, newPattern, paintSteps, placePattern, resizePattern, setGrid, setLaneSwing, setStepChance, setStepExtras, setStepVelocity, shiftLane, stepAt, writeToNotes } from './patterns';
+import { blocksOf, gridFits, hitStep, laneOf, makeUnique, nearestStep, newPattern, paintSteps, placePattern, resizePattern, setGrid, setLaneSwing, setStepChance, setStepExtras, setStepVelocity, shiftLane, stepAt, writeToNotes } from './patterns';
+import { duplicateRegions } from './regions';
 import { newProject, newTrack } from './project';
 
 const step = (at: number, x: Partial<Step> = {}): Step => ({ at, vel: 96, prob: 1, ...x });
@@ -85,8 +86,8 @@ describe('a block', () => {
     expect(makeUnique(p, 'nothing')).toBe(p);
   });
   it('is copied whole, and what lies there gives way', () => {
-    const p = song(beat([step(0)]), 0, 2), q = copyBlock(p, { ...p.blocks[0], lead: 480 }, 1920, 'c');
-    expect(blocksOf(q, 't')).toEqual([{ id: 'b', trackId: 't', patternId: 'p', start: 0, length: 1920 }, { id: 'c', trackId: 't', patternId: 'p', start: 1920, length: 3840, lead: 480 }]);
+    const one = song(beat([step(0)]), 0, 2), p = { ...one, blocks: [{ ...one.blocks[0], lead: 480 }] }, { project: q, ids: [c] } = duplicateRegions(p, new Set(['b']), 1920);
+    expect(blocksOf(q, 't')).toEqual([{ id: 'b', trackId: 't', patternId: 'p', start: 0, length: 1920, lead: 480 }, { id: c, trackId: 't', patternId: 'p', start: 1920, length: 3840, lead: 480 }]);
   });
   it('says how many notes lose the pitch or pan of their step', () => {
     const w = writeToNotes(song(beat([step(0, { pitch: 2 }), step(4)])), new Set(['b']));

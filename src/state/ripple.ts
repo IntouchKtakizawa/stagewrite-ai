@@ -4,9 +4,10 @@
 import { laneRamps, laneValue } from '../audio/automation';
 import { uid } from '../music/theory';
 import { tempoOf, type TempoPoint } from '../music/tempo';
-import { splitClips } from './clips';
-import { DAW_LIMITS, type AudioClip, type AutomationLane, type AutoPoint, type Marker, type PatternBlock } from './daw';
+import { fitFades, splitClips } from './clips';
+import { DAW_LIMITS, MIN_CLIP_SECONDS, type AudioClip, type AutomationLane, type AutoPoint, type Marker, type PatternBlock } from './daw';
 import { sectionTicks, type Project } from './schema';
+import { isWaiting } from './takes';
 
 /** `length` ticks of a song from `at` on. Without a song it is empty time. */
 export interface Piece { from: Project | null; at: number; length: number }
@@ -36,7 +37,12 @@ function clipsIn(p: Project, from: number, to: number): AudioClip[] {
   const cut = (tick: number, tidy: (left: AudioClip, right: AudioClip) => [AudioClip, AudioClip]) => {
     for (const c of song.clips) {
       const { project, ids } = splitClips(song, [c.id], tick);
-      if (!ids.length) continue;
+      if (!ids.length) {
+        // One that begins so little before the cut that nothing could be left there begins at the cut instead.
+        const at = c.start < tick ? tempoOf(p).between(c.start, tick) : 0;
+        if (at > 0 && at < MIN_CLIP_SECONDS && c.length - at >= MIN_CLIP_SECONDS) song = { ...song, clips: song.clips.map((x) => (x === c ? fitFades({ ...c, start: Math.round(tick), offset: c.loopLength ? c.offset : c.offset + at, length: c.length - at }) : x)) };
+        continue;
+      }
       const right = project.clips.find((x) => x.id === ids[0])!, left = project.clips.find((x) => x.id === c.id)!;
       // Takes that were cut at the same place still belong together.
       const takes = c.takes && (groups.get(`${tick} ${c.takes}`) ?? groups.set(`${tick} ${c.takes}`, freshId()).get(`${tick} ${c.takes}`)!);
@@ -63,7 +69,7 @@ function blocksIn(p: Project, from: number, to: number): PatternBlock[] {
 }
 
 /** The line over a piece, with a point at each end where the old line only passed by. */
-function lineIn(l: AutomationLane, from: number, to: number): AutoPoint[] {
+export function lineIn(l: Pick<AutomationLane, 'points'>, from: number, to: number): AutoPoint[] {
   const { points } = l, inside = points.filter((x) => x.tick >= from && x.tick < to), at = (tick: number, curve: AutoPoint['curve'] = 'linear'): AutoPoint => ({ id: freshId(), tick, value: laneValue(l, tick), curve });
   const before = points.filter((x) => x.tick < from).at(-1), out = [...inside];
   if (inside[0]?.tick !== from) {
@@ -151,8 +157,18 @@ export function withSections(p: Project, next: Project, source?: { id: string; o
   return assemble(next, [...pieces, { from: p, at: old.end, length: Infinity }]);
 }
 
+/** Takes that waited behind something that is gone do not come out on their own. */
+function withoutRests(before: Project, after: Project): Project {
+  const heard = (p: Project) => new Set(p.clips.filter((c) => c.takes && !isWaiting(c)).map((c) => c.takes)), then = heard(before), now = heard(after);
+  const silent = new Set(before.clips.filter((c) => c.takes && !then.has(c.takes)).map((c) => c.asset)), clips = after.clips.filter((c) => !c.takes || now.has(c.takes) || silent.has(c.asset));
+  return clips.length === after.clips.length ? after : { ...after, clips };
+}
 /** Take the time between two places out of the song, with everything in it, and close the gap. Sections are not touched. */
-export const cutTime = (p: Project, from: number, to: number): Project => (to > from ? assemble(p, [{ from: p, at: 0, length: from }, { from: p, at: to, length: Infinity }]) : p);
+export function cutTime(p: Project, from: number, to: number): Project {
+  if (!(to > from)) return p;
+  const next = assemble(p, [{ from: p, at: 0, length: from }, { from: p, at: to, length: Infinity }]);
+  return next === p ? p : withoutRests(p, next);
+}
 /** Make room at a place. */
 export const insertTime = (p: Project, at: number, length: number): Project => (length > 0 ? assemble(p, [{ from: p, at: 0, length: at }, { from: null, at: 0, length }, { from: p, at, length: Infinity }]) : p);
 

@@ -172,18 +172,12 @@ export function setRounds<P extends Project>(p: P, id: string, rounds: number): 
   const b = p.blocks.find((x) => x.id === id);
   return b && rounds >= 1 ? placePattern(removeBlock(p, id), b.trackId, b.patternId, b.start, rounds, id) : p;
 }
-/** Put a copy of a block at `start`. It plays the same pattern. What it lands on gives way. */
-export function copyBlock<P extends Project>(p: P, from: PatternBlock, start: number, id = uid() + uid()): P {
-  if (!p.patterns.some((x) => x.id === from.patternId) || !p.tracks.some((t) => t.id === from.trackId && t.kind !== 'audio')) return p;
-  const at = Math.max(0, Math.round(start)), blocks = makeRoom(p.blocks, from.trackId, at, at + from.length);
-  return blocks.length >= DAW_LIMITS.blocks ? p : { ...p, blocks: [...blocks, { ...from, id, start: at }] };
-}
 /** Give a block a pattern of its own, so that changes to it are not heard in the others. */
 export function makeUnique<P extends Project>(p: P, id: string, copyId = uid() + uid()): P {
   const b = p.blocks.find((x) => x.id === id), next = b ? duplicatePattern(p, b.patternId, copyId) : p;
   return next === p ? p : { ...next, blocks: next.blocks.map((x) => (x.id === id ? { ...x, patternId: copyId } : x)) };
 }
-export const removeBlock = <P extends Project>(p: P, id: string): P => (p.blocks.some((b) => b.id === id) ? { ...p, blocks: p.blocks.filter((b) => b.id !== id) } : p);
+const removeBlock = <P extends Project>(p: P, id: string): P => (p.blocks.some((b) => b.id === id) ? { ...p, blocks: p.blocks.filter((b) => b.id !== id) } : p);
 
 /** Put patterns on a track one after the other, as new ones of the song. Null when there is no room. */
 export function placeAll<P extends Project>(p: P, trackId: string, list: readonly Pattern[], start: number): P | null {

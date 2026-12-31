@@ -134,6 +134,15 @@ test('deleting what is heard brings back another take, and a moved phrase keeps 
   await expect.poll(async () => { const at = (await clips(page)).map((c) => c.start); return at[0] > 300 && new Set(at).size; }).toBe(1);
   await page.keyboard.press('Delete');
   await expect.poll(async () => (await clips(page)).map((c) => c.mute)).toEqual([true, false]);
+  // Cut and pasted, the phrase has all of its takes, and one of them is heard.
+  await page.locator('.arr-clip').click();
+  await page.keyboard.press('ControlOrMeta+x');
+  await expect.poll(async () => (await clips(page)).length).toBe(0);
+  await page.keyboard.press('ControlOrMeta+v');
+  await expect.poll(async () => { const now = await clips(page); return [now.map((c) => c.mute), new Set(now.map((c) => c.takes)).size, now.every((c) => c.takes)]; }).toEqual([[true, false], 1, true]);
+  // A copy is what is heard, and nothing else.
+  await page.keyboard.press('ControlOrMeta+d');
+  await expect.poll(async () => (await clips(page)).map((c) => [c.mute, !!c.takes])).toEqual([[true, true], [false, true], [false, false]]);
 });
 
 test('the head of a take stands for the passage at the playhead', async ({ page }) => {

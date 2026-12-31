@@ -3,11 +3,12 @@
 import { useSyncExternalStore } from 'react';
 import { effectOf } from '../../audio/fx/registry';
 import { fromUnit } from '../../audio/fx/types';
-import { channelName, isAutomated, setChannelPan, setInsertParams, setSend, stripOf, targetExists, targetValue } from '../../state/mixer';
+import { channelName, setChannelPan, setInsertParams, setSend, stripOf, targetExists, targetValue } from '../../state/mixer';
 import type { Project, ProjectApi } from '../../state/project';
 import { setFader } from '../../state/stacks';
 import { CONTROL } from '../../state/schema';
 import { heightOf, targetsOf, valueAt } from '../arrange/automation';
+import { lineNow, moveControl } from '../mixer/useAutomation';
 import { tidy } from '../mixer/values';
 import { interceptMidi } from '../pianoroll/midi';
 
@@ -79,9 +80,11 @@ export function startLearn(song: () => Pick<ProjectApi, 'current' | 'update'>): 
     // Knobs send more often than there are pictures. The last place counts.
     for (const [key, { a, at }] of waiting) {
       const p = song().current();
-      if (!targetExists(p, a.channel, a.target) || isAutomated(p, a.channel, a.target)) { hands.delete(key); continue; }
-      const stands = heightOf(a.target, targetValue(p, a.channel, a.target)), held = hands.get(key), was = held && same(held.a, a) ? held : undefined;
+      if (!targetExists(p, a.channel, a.target)) { hands.delete(key); continue; }
+      const stands = heightOf(a.target, lineNow(p, a.channel, a.target) ?? targetValue(p, a.channel, a.target)), held = hands.get(key), was = held && same(held.a, a) ? held : undefined;
       if (!grips(was, at, stands)) { hands.set(key, { a, at, left: null }); continue; }
+      // A line that moves the control, or keeps what is done to it, takes the turn of the knob as that of a hand.
+      if (moveControl(song(), a.channel, a.target, valueAt(a.target, at), true)) { hands.set(key, { a, at, left: at }); continue; }
       const next = song().update((q) => moveTo(q, a, at), { key: `knob-${key}` });
       hands.set(key, { a, at, left: heightOf(a.target, targetValue(next, a.channel, a.target)) });
     }
