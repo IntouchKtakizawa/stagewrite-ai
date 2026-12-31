@@ -153,7 +153,7 @@ export class Player {
     const t = Math.max(o.earliest, time + (o.offset ? 0 : n.delay ?? 0) + (band ? (this.random() - 0.5) * 0.014 : 0));
     const vel = band ? n.vel * (0.85 + this.random() * 0.15) : n.vel;
     if (n.instrument === 'drums') this.drum(n.drum!, t, vel);
-    else if (this.patches[n.channel]) this.patchNote(this.patches[n.channel], { pitch: n.pitch, time: t, dur: o.seconds, vel, offset: o.offset }, n.channel);
+    else if (this.patches[n.channel]) this.patchNote(this.patches[n.channel], { pitch: n.pitch, time: t, dur: o.seconds, vel, offset: o.offset, tune: n.tune, pan: n.pan }, n.channel);
     else this.note({ instrument: n.instrument, pitch: n.pitch, time: t, dur: o.seconds, vel, offset: o.offset }, n.channel);
   }
 

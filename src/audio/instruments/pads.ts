@@ -23,7 +23,7 @@ export function startPad(ctx: BaseAudioContext, dest: AudioNode, patch: PadsPatc
   if (!original) return [];
   const buffer = pad.reverse ? reversed(original) : original, long = buffer.duration;
   const from = (pad.reverse ? 1 - pad.end : pad.start) * long, to = (pad.reverse ? 1 - pad.start : pad.end) * long;
-  const rate = 2 ** (pad.pitch / 12), offset = n.offset ?? 0, into = from + offset * rate;
+  const rate = 2 ** ((pad.pitch + (n.tune ?? 0)) / 12), offset = n.offset ?? 0, into = from + offset * rate;
   if (into >= to - 0.0005) return [];
   const src = ctx.createBufferSource();
   src.buffer = buffer;
@@ -37,7 +37,7 @@ export function startPad(ctx: BaseAudioContext, dest: AudioNode, patch: PadsPatc
   const key = ctx.createGain();
   amp.connect(gate).connect(key);
   const voice = makePatchVoice(ctx, dest, { tail: key, sources: [src], gates: [{ gain: key.gain, release: pad.release }], end, oneShot: pad.oneShot, begin: (_s, t) => src.start(t, into) },
-    n.time, n.time + n.dur, pad.gain * Math.max(0, n.vel), pad.pan);
+    n.time, n.time + n.dur, pad.gain * Math.max(0, n.vel), Math.min(1, Math.max(-1, pad.pan + (n.pan ?? 0))));
   admit(dest, voice, n.pitch, Infinity, pad.choke);
   return [voice];
 }

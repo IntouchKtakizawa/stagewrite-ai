@@ -2,7 +2,7 @@
 // that an older StageWrite would lose, so most songs go on opening in version 4, and a copy without the
 // new parts can be made for the rest.
 import type { TimeSignature } from '../music/timing';
-import type { DawState } from './daw';
+import type { DawState, Pattern } from './daw';
 import type { Project, Section, Track } from './schema';
 
 /** The newest format. */
@@ -14,6 +14,7 @@ type Song = Pick<Project, 'tracks' | 'sections' | 'timeSig'> & Omit<DawState, 'c
 
 const newInTrack = (t: Track) => !!t.arp || t.bend !== undefined || t.patch?.type === 'zones';
 const newInSection = (s: Section) => !!(s.key || s.drums || s.controls || s.colour !== undefined || s.timeSig?.groups);
+const movedSteps = (x: Pattern) => x.lanes.some((l) => l.swing !== undefined || l.steps.some((s) => !!s.shift || !!s.pitch || !!s.pan));
 const plainTs = ({ groups: _g, ...ts }: TimeSignature): TimeSignature => ts;
 
 /** What in a song version 4 would lose, in words for the user. */
@@ -28,6 +29,7 @@ export function newerParts(p: Song): string[] {
   add(Object.values(p.strips).some((s) => !!s.macros?.length), 'macro knobs');
   add(p.automation.some((l) => l.points.some((q) => q.curve === 'slow' || q.curve === 'fast')), 'bent automation curves');
   add(p.patterns.some((x) => !!x.grid || x.lanes.some((l) => l.steps.some((s) => !!s.roll))), 'rolls and triplets in drum patterns');
+  add(p.patterns.some(movedSteps), 'timing, pitch and pan of single drum steps');
   add(p.blocks.some((b) => !!b.lead), 'drum blocks that begin in the middle of their pattern');
   add(p.tracks.some((t) => !!t.arp), 'arpeggiators');
   add(p.tracks.some((t) => t.patch?.type === 'zones'), 'instruments made of several recordings');
@@ -44,7 +46,7 @@ export function newerParts(p: Song): string[] {
 export function formatOf(p: Song): number {
   const newer = p.band.length < 3 || !!p.timeSig.groups || p.order.length > 0 || p.stacks.length > 0 || !!p.memo || p.tracks.some(newInTrack) || p.sections.some(newInSection)
     || p.blocks.some((b) => !!b.lead) || Object.keys(p.looks).length > 0 || p.tempo.some((t) => t.glide) || Object.values(p.strips).some((s) => !!s.trim || !!s.invert || !!s.macros?.length)
-    || p.automation.some((l) => l.points.some((q) => q.curve === 'slow' || q.curve === 'fast')) || p.patterns.some((x) => !!x.grid || x.lanes.some((l) => l.steps.some((s) => !!s.roll)));
+    || p.automation.some((l) => l.points.some((q) => q.curve === 'slow' || q.curve === 'fast')) || p.patterns.some((x) => !!x.grid || x.lanes.some((l) => l.steps.some((s) => !!s.roll)) || movedSteps(x));
   return newer ? FORMAT : OLD_FORMAT;
 }
 /** The same song with the right number on it. The same object when it was right already. */
@@ -63,7 +65,7 @@ export function forVersion4(p: Project): Project {
     tempo: p.tempo.map(({ glide: _g, ...t }) => t),
     strips: Object.fromEntries(Object.entries(p.strips).map(([k, { trim: _t, invert: _i, macros: _m, ...s }]) => [k, s])),
     automation: p.automation.map((l) => ({ ...l, points: l.points.map((q) => (q.curve === 'slow' || q.curve === 'fast' ? { ...q, curve: 'linear' as const } : q)) })),
-    patterns: p.patterns.filter((x) => !x.grid).map((x) => ({ ...x, lanes: x.lanes.map((l) => ({ ...l, steps: l.steps.map(({ roll: _r, ...s }) => s) })) })),
+    patterns: p.patterns.filter((x) => !x.grid).map((x) => ({ ...x, lanes: x.lanes.map((l) => ({ note: l.note, steps: l.steps.map(({ at, vel, prob }) => ({ at, vel, prob })) })) })),
     blocks: p.blocks.filter((b) => !p.patterns.find((x) => x.id === b.patternId)?.grid).map(({ lead: _l, ...b }) => b),
     tracks: p.tracks.map(({ arp: _a, bend: _b, ...t }) => (t.patch?.type === 'zones' ? { ...t, patch: null } : t)),
     sections: p.sections.map(({ key: _k, drums: _d, controls: _c, colour: _h, ...s }) => (s.timeSig ? { ...s, timeSig: plainTs(s.timeSig) } : s)),

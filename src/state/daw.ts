@@ -196,8 +196,25 @@ export type Patch = SynthPatch | SamplesPatch | SamplerPatch | PadsPatch | Zones
 
 // ---------- drum patterns ----------
 
-export interface Step { at: number; vel: number; /** Chance of being played, 0..1. */ prob: number; /** Times it is struck within its length, 1 when missing. */ roll?: number }
-export interface PatternLane { note: number; steps: Step[] }
+export interface Step {
+  at: number; vel: number;
+  /** Chance of being played, 0..1. */
+  prob: number;
+  /** Times it is struck within its length, 1 when missing. */
+  roll?: number;
+  /** A roll that gets louder, or softer. Even when missing. */
+  ramp?: 1 | -1;
+  /** Ticks it sounds after its place, or before it when negative. */
+  shift?: number;
+  /** Semitones above the pad. */
+  pitch?: number;
+  /** Moves it to the left or right of where the pad is, -1..1. */
+  pan?: number;
+}
+/** How far off its place a step may sound: half of the longest step. */
+export const MAX_SHIFT = 240;
+/** `swing` is the share of the swing of the pattern that the lane follows, 1 when missing. */
+export interface PatternLane { note: number; steps: Step[]; swing?: number }
 /** `steps` sixteenths long, unless `grid` gives another length in ticks for one step, as triplets need. */
 export interface Pattern { id: string; name: string; steps: number; grid?: number; swing: number; humanize: number; lanes: PatternLane[] }
 /** A pattern on the timeline, repeated for as long as the block lasts. */
@@ -356,9 +373,13 @@ export function parsePatch(x: unknown): Patch | null {
   }
 }
 
-const rolled = (n: number | undefined) => { const roll = Math.min(8, Math.round(n ?? 1)); return roll > 1 ? { roll } : {}; };
+/** What a step has besides its place, loudness and chance. Nothing is kept that makes no difference. */
+export function stepExtras(x: { [K in keyof Omit<Step, 'at' | 'vel' | 'prob'>]?: unknown }): Omit<Step, 'at' | 'vel' | 'prob'> {
+  const roll = Math.min(8, Math.round(num(x.roll) ?? 1)), shift = Math.round(within(x.shift, -MAX_SHIFT, MAX_SHIFT, 0)), pitch = Math.round(within(x.pitch, -24, 24, 0) * 100) / 100, pan = Math.round(within(x.pan, -1, 1, 0) * 100) / 100;
+  return { ...(roll > 1 ? { roll } : {}), ...(roll > 1 && (x.ramp === 1 || x.ramp === -1) ? { ramp: x.ramp } : {}), ...(shift ? { shift } : {}), ...(pitch ? { pitch } : {}), ...(pan ? { pan } : {}) };
+}
 /** Ticks a step may last. */
-const GRIDS = [40, 60, 80, 120, 160, 240, 320, 480];
+export const GRIDS = [40, 60, 80, 120, 160, 240, 320, 480];
 
 function parsePattern(x: unknown): Pattern | null {
   if (!isObj(x)) return null;
@@ -371,8 +392,8 @@ function parsePattern(x: unknown): Pattern | null {
       const at = isObj(s) ? num(s.at) : undefined;
       if (at === undefined || at < 0 || at >= steps || seen.has(Math.round(at))) return null;
       seen.add(Math.round(at));
-      return { at: Math.round(at), vel: Math.round(within((s as { vel?: unknown }).vel, 1, 127, 100)), prob: unit((s as { prob?: unknown }).prob, 1), ...rolled(num((s as { roll?: unknown }).roll)) };
-    }).sort((a, b) => a.at - b.at) };
+      return { at: Math.round(at), vel: Math.round(within((s as { vel?: unknown }).vel, 1, 127, 100)), prob: unit((s as { prob?: unknown }).prob, 1), ...stepExtras(s as object) };
+    }).sort((a, b) => a.at - b.at), ...(unit((l as { swing?: unknown }).swing, 1) < 1 ? { swing: unit((l as { swing?: unknown }).swing, 1) } : {}) };
   });
   return { id: id(x.id), name: str(x.name, 40, 'Pattern'), steps, ...(num(x.grid) !== 120 && GRIDS.includes(num(x.grid) ?? 0) ? { grid: num(x.grid) } : {}), swing: unit(x.swing, 0), humanize: unit(x.humanize, 0), lanes };
 }
