@@ -5,8 +5,7 @@ import { getTransport } from '../../app/transport';
 import { secondsToTicks, STEP_TICKS, ticksToSeconds } from '../../music/timing';
 import type { Pad, Pattern, PatternBlock } from '../../state/daw';
 import type { Track } from '../../state/project';
-import { nearestStep } from '../../state/patterns';
-import { ACCENT_VEL } from '../../state/patterns';
+import { ACCENT_VEL, nearestStep } from '../../state/patterns';
 import { onMidi } from '../pianoroll/midi';
 import { parseMidi } from '../pianoroll/record';
 
@@ -48,7 +47,8 @@ export function useDrumInput(input: Input) {
     const release = engine.hold(track.instrument, note, vel / 127, track.id, track.patch);
     onHit(note);
     if (recording && pattern && engine.playing && !getTransport().pos?.countIn) {
-      const tick = engine.tick - secondsToTicks(Math.max(0, performance.now() - at) / 1000, bpm), block = blockAt(tick);
+      // Just after a loop begins again, the key may have gone down before the block does.
+      const tick = engine.tick - secondsToTicks(Math.max(0, performance.now() - at) / 1000, bpm), block = blockAt(engine.tick) ?? blockAt(tick);
       if (block) {
         const { step, ahead } = placeHit(tick, block, pattern);
         // Written before its step is due, the hit would be played a second time at once.

@@ -1,7 +1,7 @@
 // Editing drum patterns and the blocks that put them on the timeline. Every function returns a new
 // value and leaves the old one alone, and returns the same object when nothing changed.
 import { patternNotes } from '../audio/patterns';
-import { layoutSong } from '../audio/arrange';
+import { layoutSong, type Segment } from '../audio/arrange';
 import { unswing } from '../features/pianoroll/record';
 import { clampVel, makeNote, sortNotes, type NoteEvent } from '../music/notes';
 import { uid } from '../music/theory';
@@ -146,12 +146,18 @@ export interface Written<P> {
 /**
  * Turn blocks into notes of the sections they lie over, and take the blocks away. Chance and loose
  * timing are fixed as they were heard. The notes of a section swing with the song and those of a
- * pattern do not, so the swing of the song is taken out of them first.
+ * pattern do not, so the swing of the song is taken out of them first. Of a section that repeats, each
+ * place is taken from the first round in which the blocks sound there: chance and loose timing differ
+ * from round to round, so the rounds together would be a denser beat than any of them.
  */
 export function writeToNotes<P extends Project>(p: P, ids: ReadonlySet<string>): Written<P> {
   const chosen = p.blocks.filter((b) => ids.has(b.id));
   if (!chosen.length) return { project: p, count: 0, lost: 0, repeats: false };
   const { segments } = layoutSong({ ...p, blocks: [], clips: [] } as Project), bar = barTicks(p.timeSig);
+  /** Loose timing puts a hit up to this much before its step. */
+  const early = STEP_TICKS * 0.16;
+  const taken = (channel: string, seg: Segment, at: number) => segments.some((s) => s.sectionIndex === seg.sectionIndex && s.pass < seg.pass
+    && chosen.some((b) => b.trackId === channel && s.start + at + early >= b.start && s.start + at + early < b.start + b.length));
   const added = new Map<number, Map<string, NoteEvent[]>>();
   let count = 0, lost = 0, repeats = false;
   for (const n of patternNotes({ blocks: chosen, patterns: p.patterns, tracks: p.tracks })) {
@@ -164,8 +170,7 @@ export function writeToNotes<P extends Project>(p: P, ids: ReadonlySet<string>):
     of.set(n.channel, list);
     if (p.sections[seg.sectionIndex].repeat > 1) {
       repeats = true;
-      // The same hit from another round of the section is already written.
-      if (list.some((x) => x.pitch === n.pitch && x.start === start)) continue;
+      if (taken(n.channel, seg, n.tick - seg.start)) continue;
     }
     if (there.some((x) => x.pitch === n.pitch && x.start === start)) continue;
     list.push(makeNote({ pitch: n.pitch, vel: clampVel(n.vel * 127), start, dur: Math.max(30, Math.round(Math.min(n.dur, seg.length - start))) }));

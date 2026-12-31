@@ -114,6 +114,15 @@ describe('writing a pattern out as notes', () => {
     expect(w.project.sections[0].notes.d).toHaveLength(34);
     expect(heard(w.project)).toEqual(heard(p));
   });
+  it('takes one round of a section that repeats, however loose the beat is', () => {
+    const loose = { ...beat(), humanize: 0.7, lanes: beat().lanes.map((l) => ({ ...l, steps: l.steps.map((x) => ({ ...x, prob: 0.6 })) })) };
+    const p = placePattern(addPattern(song(2), loose), 'd', 'x', 0, 4), w = writeToNotes(p, new Set([p.blocks[0].id]));
+    const once = heard(p).filter((n) => n[0] < 1920 * 2);
+    expect(w.project.sections[0].notes.d.map((n) => [n.start, n.pitch])).toEqual(once.map((n) => [n[0], n[1]]));
+    // What only sounds in the second round is still written.
+    const late = placePattern(addPattern(song(2), beat()), 'd', 'x', 1920 * 2, 2);
+    expect(writeToNotes(late, new Set([late.blocks[0].id])).project.sections[0].notes.d).toHaveLength(34);
+  });
   it('counts what lies after the last section', () => {
     const p = placePattern(addPattern(song(), beat()), 'd', 'x', 1920 * 3, 2), w = writeToNotes(p, new Set([p.blocks[0].id]));
     expect(w.lost).toBe(17);

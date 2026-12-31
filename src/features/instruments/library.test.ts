@@ -71,6 +71,9 @@ describe('a hit on a pad', () => {
     expect(placeHit(1920 * 2 + STEP_TICKS * 3 + 20, block, pattern)).toEqual({ step: 3, ahead: -20 });
     expect(placeHit(1920 + STEP_TICKS * 5 - 30, block, pattern)).toEqual({ step: 5, ahead: 30 });
     expect(placeHit(1920 * 2 - 25, block, pattern)).toEqual({ step: 0, ahead: 25 });
+    // A loop that has just begun again: the key went down shortly before the block.
+    expect(placeHit(1920 - 15, block, pattern)).toEqual({ step: 0, ahead: 15 });
+    expect(placeHit(-15, { ...block, start: 0 }, pattern)).toEqual({ step: 0, ahead: 15 });
   });
   it('has a key for each of the first 26 pads', () => { expect(new Set(PAD_KEYS).size).toBe(26); });
 });

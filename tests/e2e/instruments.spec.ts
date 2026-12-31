@@ -98,6 +98,7 @@ test.describe('the instrument browser', () => {
 test.describe('the drum studio', () => {
   test('draws a beat, shapes it and puts it on the timeline', async ({ page }) => {
     await openKit(page);
+    await expect.poll(async () => (await storedSong(page)).tracks.length).toBe(2);
     // Nothing is in the song before something is written.
     expect((await storedSong(page)).patterns).toEqual([]);
     await step(page, 'Kick', 1).click();
@@ -181,6 +182,27 @@ test.describe('the drum studio', () => {
     await expect(drums(page).getByRole('button', { name: 'Record' })).toHaveAttribute('aria-pressed', 'false');
   });
 
+  test('records from MIDI pads', async ({ page }) => {
+    await page.addInitScript(() => {
+      const input = { name: 'Test pads', state: 'connected', onmidimessage: null as ((e: unknown) => void) | null };
+      (window as unknown as { __play: (...bytes: number[]) => void }).__play = (...bytes) => input.onmidimessage?.({ data: new Uint8Array(bytes), timeStamp: performance.now() });
+      Object.defineProperty(navigator, 'requestMIDIAccess', { configurable: true, value: async () => ({ inputs: new Map([['1', input]]), onstatechange: null }) });
+    });
+    const play = (...bytes: number[]) => page.evaluate((b) => (window as unknown as { __play: (...x: number[]) => void }).__play(...b), bytes);
+    await openKit(page);
+    await drums(page).getByRole('button', { name: 'Connect MIDI' }).click();
+    await expect(drums(page).getByRole('button', { name: 'Connect MIDI' })).toHaveCount(0);
+    // Heard, but not written before recording begins.
+    await play(0x99, 36, 90); await play(0x89, 36, 0);
+    await drums(page).getByRole('button', { name: 'Record' }).click();
+    await expect(drums(page).locator('.ds-now')).toBeVisible({ timeout: 15_000 });
+    await play(0x99, 38, 71); await play(0x89, 38, 0);
+    // A key without a pad writes nothing.
+    await play(0x99, 3, 71);
+    await expect.poll(async () => (await storedSong(page)).patterns[0]?.lanes.map((l) => [l.note, l.steps.map((x) => x.vel)])).toEqual([[38, [71]]]);
+    await page.keyboard.press('Space');
+  });
+
   test('leaves the drums of the band as they were', async ({ page }) => {
     await openStudio(page, { editor: 'drums' });
     await expect(page.locator('.steps-grid')).toBeVisible();
@@ -193,7 +215,7 @@ for (const theme of ['light', 'dark'] as const) test(`is accessible in the ${the
   await step(page, 'Kick', 1).click(); await step(page, 'Snare', 5).click({ modifiers: ['Shift'] });
   await drums(page).getByRole('button', { name: 'Place at playhead' }).click();
   await page.screenshot({ path: info.outputPath(`drums-${theme}.png`) });
-  // The close button beside the tabs belongs to the frame of the browser.
+  // The frame of the browser is not part of this: its tabs hold a close button, and the chosen one is too dark in the dark theme.
   expect(await axe(page, ['.browser-tabs'])).toEqual([]);
   expect(await weakControls(page, '.ds-grid')).toEqual([]);
   await inst(page).getByRole('button', { name: 'Clear the search' }).click();
@@ -201,6 +223,6 @@ for (const theme of ['light', 'dark'] as const) test(`is accessible in the ${the
   await inst(page).getByRole('button', { name: 'New track' }).click();
   await inst(page).locator('.inst-track h2 button').click();
   await page.screenshot({ path: info.outputPath(`browser-${theme}.png`) });
-  // The close button beside the tabs belongs to the frame of the browser.
+  // The frame of the browser is not part of this: its tabs hold a close button, and the chosen one is too dark in the dark theme.
   expect(await axe(page, ['.browser-tabs'])).toEqual([]);
 });
