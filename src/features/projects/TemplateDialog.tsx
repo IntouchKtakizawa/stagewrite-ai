@@ -5,14 +5,14 @@ import { INSTRUMENT_INFO } from '../../audio/presets';
 import { LIMITS, type Project } from '../../state/project';
 import { listUserTemplates, putUserTemplates, removeUserTemplate, saveAsTemplate, songFrom, TEMPLATES, type UserTemplate } from '../../state/templates';
 import { useActions } from './actions';
-import { clock, factsOf } from './facts';
+import { clock, factsOf, isSilent } from './facts';
 import { ConfirmDialog, NameDialog, type NameRequest, type Question } from './NameDialog';
 import { Overview, Structure } from './Overview';
 import { usePreview } from './preview';
 import './projects.css';
 
-interface Choice { id: string; name: string; about: string; song: Project; own?: UserTemplate }
-const BUILT_IN: Choice[] = TEMPLATES.map((t) => ({ id: t.id, name: t.name, about: t.about, song: t.build() }));
+interface Choice { id: string; name: string; about: string; audio?: boolean; song: Project; own?: UserTemplate }
+const BUILT_IN: Choice[] = TEMPLATES.map((t) => ({ id: t.id, name: t.name, about: t.about, audio: t.kind === 'audio', song: t.build() }));
 
 export function TemplateDialog({ onClose }: { onClose: () => void }) {
   const { project, api } = useStudio();
@@ -32,7 +32,7 @@ export function TemplateDialog({ onClose }: { onClose: () => void }) {
   const all = [...BUILT_IN, ...own];
   const choice = all.find((c) => c.id === picked) ?? BUILT_IN[0];
   const facts = factsOf(choice.song);
-  const silent = !choice.song.sections.some((s) => s.chords.length || Object.keys(s.notes).length);
+  const silent = isSilent(choice.song);
   const playing = preview.id === choice.id;
   const taken = (name: string, except?: string) => (mine.some((t) => t.id !== except && t.name.toLowerCase() === name.toLowerCase()) ? 'You already have a template with this name.' : null);
 
@@ -76,7 +76,10 @@ export function TemplateDialog({ onClose }: { onClose: () => void }) {
     <>
       <div className="pj-templates">
         <div className="pj-template-list" role="radiogroup" aria-label="Template">
-          {BUILT_IN.map(option)}
+          <h3>Writing</h3>
+          {BUILT_IN.filter((c) => !c.audio).map(option)}
+          <h3>Recording and producing</h3>
+          {BUILT_IN.filter((c) => c.audio).map(option)}
           {own.length > 0 && <><h3>Your templates</h3>{own.map(option)}</>}
         </div>
         <section className="pj-template-view" aria-label={`Preview of ${choice.name}`}>
@@ -85,7 +88,7 @@ export function TemplateDialog({ onClose }: { onClose: () => void }) {
           <p className="pj-facts"><span>{facts.key}</span><span><b className="mono">{choice.song.bpm}</b> BPM</span><span className="mono">{facts.metre}</span><span><b className="mono">{facts.bars}</b> bars</span><span className="mono">{clock(facts.seconds)}</span></p>
           <Overview song={choice.song} />
           <Structure key={choice.id} song={choice.song} onPlayFrom={(tick) => preview.play(choice.id, choice.song, tick)} />
-          <p className="pj-note">Tracks: {choice.song.tracks.map((t) => `${t.name} (${INSTRUMENT_INFO[t.instrument].label.toLowerCase()})`).join(', ') || 'none'}</p>
+          <p className="pj-note">Tracks: {choice.song.tracks.map((t) => `${t.name} (${t.kind === 'audio' ? 'audio' : (t.patch?.name ?? INSTRUMENT_INFO[t.instrument].label).toLowerCase()})`).join(', ') || 'none'}</p>
           {choice.own && <div className="pj-own"><button type="button" className="btn" onClick={() => rename(choice.own!)}>Rename</button><button type="button" className="btn danger" onClick={() => remove(choice.own!)}>Delete</button></div>}
         </section>
       </div>

@@ -4,8 +4,9 @@ import { DRUM_PRESETS, DRUM_VOICES, fitDrums, type DrumPattern, type DrumVoice, 
 import { parseChordSymbol, uid, type Chord, type GenreId, type ModeId, type MoodId } from '../music/theory';
 import { makeNote, sortNotes, type NoteEvent } from '../music/notes';
 import { barQuarters, barTicks, COMMON_TIME, PPQ, STEP_TICKS, stepsPerBar, type TimeSignature } from '../music/timing';
+import type { Bus, ChannelStrip, Insert } from './daw';
 import { listUserTemplates, putUserTemplates, type UserTemplate } from './library';
-import { playbackForGenre, SCHEMA_VERSION, type PlaybackSettings, type Project, type Section, type Track } from './schema';
+import { emptyDaw, playbackForGenre, TRACK_BASE, SCHEMA_VERSION, type PlaybackSettings, type Project, type Section, type Track } from './schema';
 
 export { listUserTemplates, putUserTemplates, removeUserTemplate, type UserTemplate } from './library';
 
@@ -14,6 +15,8 @@ export interface Template {
   name: string;
   /** What it is for, in one line. */
   about: string;
+  /** For recording and arranging sound rather than writing chords. The band is silent in these. */
+  kind?: 'audio';
   build: () => Project;
 }
 
@@ -75,7 +78,7 @@ const kit = (rows: Partial<Record<DrumVoice, string>>, ts: TimeSignature): DrumP
   Object.fromEntries(DRUM_VOICES.map((v) => [v, Array.from({ length: stepsPerBar(ts) }, (_, i) => rows[v]?.replace(/\s/g, '')[i] === 'x')])) as DrumPattern;
 
 const track = (name: string, instrument: InstrumentId, more: Partial<Track> = {}): Track => ({
-  id: uid(), name, instrument, volume: 0.8, pan: 0, mute: false, solo: false, clef: 'treble', ...more,
+  ...TRACK_BASE, id: uid(), name, instrument, volume: 0.8, pan: 0, mute: false, solo: false, clef: 'treble', ...more,
 });
 
 interface Part { name: string; chords?: Chord[]; bars?: number; repeat?: number; notes?: [Track, NoteEvent[]][] }
@@ -92,7 +95,7 @@ function song({ name, tonic, mode = 'major', genre, mood = mode === 'minor' ? 's
   const now = Date.now();
   const base = playbackForGenre(genre, undefined, timeSig);
   return {
-    schemaVersion: SCHEMA_VERSION, id: uid() + uid(), name, tonic, mode, genre, mood, complexity: 'standard', length: 4, bpm, timeSig, tracks,
+    ...emptyDaw(), schemaVersion: SCHEMA_VERSION, id: uid() + uid(), name, tonic, mode, genre, mood, complexity: 'standard', length: 4, bpm, timeSig, tracks,
     sections: sections.map((s) => section(timeSig, s)), activeSection: 0, notes: '',
     playback: { ...base, ...(drums ? { drumPreset: 'custom', drums: kit(drums, timeSig) } : {}), ...playback },
     folder: '', favourite: false, createdAt: now, updatedAt: now,
@@ -300,6 +303,74 @@ function blank(): Project {
   return { ...p, playback: { ...p.playback, drumsOn: false, drums: fitDrums(DRUM_PRESETS.pop.pattern, 16) } };
 }
 
+// ---------- for recording ----------
+
+const audioTrack = (name: string, more: Partial<Track> = {}): Track => track(name, 'piano', { kind: 'audio', volume: 1, ...more });
+const bus = (name: string, colour: number, volume = 0.8): Bus => ({ id: uid() + uid(), name, colour, volume, pan: 0, mute: false, solo: false });
+const effect = (type: string, params: Record<string, number>): Insert => ({ id: uid() + uid(), type, on: true, params });
+const strip = (more: Partial<ChannelStrip>): ChannelStrip => ({ inserts: [], sends: [], output: 'master', ...more });
+
+/** A little less of the room, a little more air, and the loud words held back. */
+const VOICE = () => [effect('eq3', { low: -4, lowHz: 160, mid: 0, high: 2, highHz: 8000 }), effect('compressor', { threshold: -22, ratio: 2.5, attack: 12, release: 150, makeup: 3 })];
+const SPEECH = () => [effect('eq3', { low: -5, lowHz: 120, mid: 1, midHz: 3000, high: 1, highHz: 9000 }), effect('compressor', { threshold: -24, ratio: 3, attack: 8, release: 180, makeup: 4 })];
+/** Only for sending to: nothing of the dry sound comes back. */
+const ROOM = (decay: number) => [effect('reverb', { decay, predelay: 25, lowcut: 220, damp: 6000, mix: 100 })];
+
+interface Recording {
+  name: string; genre: GenreId; bpm: number; bars?: number; section?: string; tonic?: number; mode?: ModeId;
+  tracks: Track[]; buses?: Bus[]; strips?: Record<string, ChannelStrip>;
+}
+/** One empty section with the band silent and nothing on the master, so what is recorded comes out as it went in. */
+function recording({ name, genre, bpm, bars = 16, section: part = 'Song', tonic = 0, mode = 'major', tracks, buses = [], strips = {} }: Recording): Project {
+  const p = song({ name, tonic, mode, genre, bpm, tracks, sections: [{ name: part, bars }], playback: { drumsOn: false } });
+  return { ...p, ...emptyDaw('clean'), buses, strips };
+}
+
+function overBeat() {
+  const beat = audioTrack('Beat', { volume: 0.75 }), vocal = audioTrack('Vocal'), verb = bus('Reverb', 5);
+  return recording({ name: 'Record over a beat', genre: 'rnb', bpm: 90, tracks: [beat, vocal], buses: [verb], strips: { [vocal.id]: strip({ inserts: VOICE(), sends: [{ bus: verb.id, level: 0.2, pre: false }] }), [verb.id]: strip({ inserts: ROOM(1.4) }) } });
+}
+function vocals() {
+  const lead = audioTrack('Lead vocal'), double = audioTrack('Double', { volume: 0.55 }), left = audioTrack('Harmony left', { volume: 0.55, pan: -0.5 }), right = audioTrack('Harmony right', { volume: 0.55, pan: 0.5 });
+  const all = bus('Vocals', 1, 1), verb = bus('Reverb', 5);
+  const voice = (level: number) => strip({ inserts: VOICE(), sends: [{ bus: verb.id, level, pre: false }], output: all.id });
+  return recording({ name: 'Vocal recording', genre: 'pop', bpm: 100, tracks: [lead, double, left, right], buses: [all, verb], strips: { [lead.id]: voice(0.2), [double.id]: voice(0.12), [left.id]: voice(0.3), [right.id]: voice(0.3), [verb.id]: strip({ inserts: ROOM(1.8) }) } });
+}
+function sampling() {
+  const loop = audioTrack('Sample'), chops = audioTrack('Chops', { volume: 0.8 }), bass = track('Bass', 'synthbass', { volume: 0.7, clef: 'bass' }), keys = track('Keys', 'epiano', { volume: 0.55 });
+  const verb = bus('Reverb', 5);
+  return recording({ name: 'Sample-based production', genre: 'lofi', bpm: 86, bars: 8, section: 'Loop', mode: 'minor', tonic: 9, tracks: [loop, chops, bass, keys], buses: [verb], strips: { [loop.id]: strip({ inserts: [effect('eq3', { low: -3, lowHz: 120, high: -3, highHz: 7000 })] }), [chops.id]: strip({ sends: [{ bus: verb.id, level: 0.15, pre: false }] }), [keys.id]: strip({ sends: [{ bus: verb.id, level: 0.2, pre: false }] }), [verb.id]: strip({ inserts: ROOM(1.2) }) } });
+}
+function hipHop() {
+  const drums = audioTrack('Drum loop'), sample = audioTrack('Sample', { volume: 0.7 }), low = track('808', 'synthbass', { volume: 0.8, clef: 'bass' }), vocal = audioTrack('Vocal'), adlibs = audioTrack('Ad-libs', { volume: 0.5, pan: 0.3 });
+  const beat = bus('Beat', 2, 1), voices = bus('Vocals', 1, 1), verb = bus('Reverb', 5);
+  return recording({ name: 'Hip-hop production', genre: 'rnb', bpm: 88, mode: 'minor', tonic: 5, tracks: [drums, sample, low, vocal, adlibs], buses: [beat, voices, verb], strips: {
+    [drums.id]: strip({ output: beat.id }), [sample.id]: strip({ inserts: [effect('eq3', { low: -6, lowHz: 150 })], output: beat.id }), [low.id]: strip({ output: beat.id }),
+    [vocal.id]: strip({ inserts: VOICE(), sends: [{ bus: verb.id, level: 0.15, pre: false }], output: voices.id }), [adlibs.id]: strip({ inserts: VOICE(), sends: [{ bus: verb.id, level: 0.35, pre: false }], output: voices.id }),
+    [verb.id]: strip({ inserts: ROOM(1.1) }),
+  } });
+}
+function podcast() {
+  const host = audioTrack('Host'), guest = audioTrack('Guest'), music = audioTrack('Music', { volume: 0.3 }), speech = bus('Speech', 1, 1);
+  return recording({ name: 'Podcast', genre: 'pop', bpm: 120, bars: 64, section: 'Episode', tracks: [host, guest, music], buses: [speech], strips: {
+    [host.id]: strip({ inserts: SPEECH(), output: speech.id }), [guest.id]: strip({ inserts: SPEECH(), output: speech.id }), master: strip({ inserts: [effect('limiter', { gain: 0, ceiling: -1 })] }),
+  } });
+}
+function guitars() {
+  const one = audioTrack('Guitar 1', { pan: -0.4, volume: 0.8 }), two = audioTrack('Guitar 2', { pan: 0.4, volume: 0.8 }), lead = audioTrack('Lead guitar', { volume: 0.8 }), verb = bus('Reverb', 5);
+  const rhythm = () => strip({ inserts: [effect('eq3', { low: -3, lowHz: 110 })], sends: [{ bus: verb.id, level: 0.12, pre: false }] });
+  return recording({ name: 'Guitar recording', genre: 'rock', bpm: 110, tonic: 4, tracks: [one, two, lead], buses: [verb], strips: { [one.id]: rhythm(), [two.id]: rhythm(), [lead.id]: strip({ inserts: [effect('compressor', { threshold: -20, ratio: 2, attack: 20, release: 200, makeup: 2 })], sends: [{ bus: verb.id, level: 0.28, pre: false }] }), [verb.id]: strip({ inserts: ROOM(1.6) }) } });
+}
+function remix() {
+  const vocal = audioTrack('Original vocal'), rest = audioTrack('Original music', { volume: 0.7 }), beat = audioTrack('New drums'), bass = track('New bass', 'synthbass', { volume: 0.7, clef: 'bass' }), synth = track('New synth', 'lead', { volume: 0.5 });
+  const original = bus('Original', 3, 1), added = bus('New parts', 4, 1), verb = bus('Reverb', 5);
+  return recording({ name: 'Remix', genre: 'edm', bpm: 124, bars: 32, mode: 'minor', tonic: 9, tracks: [vocal, rest, beat, bass, synth], buses: [original, added, verb], strips: {
+    [vocal.id]: strip({ sends: [{ bus: verb.id, level: 0.2, pre: false }], output: original.id }), [rest.id]: strip({ output: original.id }), [beat.id]: strip({ output: added.id }), [bass.id]: strip({ output: added.id }),
+    [synth.id]: strip({ sends: [{ bus: verb.id, level: 0.2, pre: false }], output: added.id }), [verb.id]: strip({ inserts: ROOM(2) }),
+  } });
+}
+const emptyAudio = () => recording({ name: 'Audio project', genre: 'pop', bpm: 120, tracks: [audioTrack('Audio 1')] });
+
 export const TEMPLATES: Template[] = [
   { id: 'blank', name: 'Blank song', about: 'One empty section of eight bars and one track. The drums are off.', build: blank },
   { id: 'pop', name: 'Pop song', about: 'Verse, pre-chorus and chorus twice, a bridge and a double last chorus, in D major.', build: pop },
@@ -312,12 +383,26 @@ export const TEMPLATES: Template[] = [
   { id: 'film', name: 'Film cue', about: 'Strings and piano in D minor, from a bare opening to a peak and a major ending.', build: film },
   { id: 'lead', name: 'Lead sheet', about: 'A 32-bar ballad with its melody written out under the chord symbols, ready for the score.', build: leadSheet },
   { id: 'hymn', name: 'Four-part hymn', about: 'Soprano, alto, tenor and bass, voiced by the usual rules, eight bars in G major.', build: chorale },
+  { id: 'overbeat', kind: 'audio', name: 'Record over a beat', about: 'A track for the beat and one for your voice, which has gentle tone and level control and a reverb to send to.', build: overBeat },
+  { id: 'vocal', kind: 'audio', name: 'Vocal recording', about: 'Lead, double and two harmonies through one vocal bus, with a shared reverb.', build: vocals },
+  { id: 'sampling', kind: 'audio', name: 'Sample-based production', about: 'A sample, its chops, bass and keys over an eight-bar loop.', build: sampling },
+  { id: 'hiphop', kind: 'audio', name: 'Hip-hop production', about: 'Drum loop, sample and 808 on a beat bus, vocal and ad-libs on a vocal bus.', build: hipHop },
+  { id: 'podcast', kind: 'audio', name: 'Podcast recording', about: 'Host, guest and quiet music. Voices are evened out, and a limiter keeps the whole below full scale.', build: podcast },
+  { id: 'guitar', kind: 'audio', name: 'Guitar recording', about: 'Two rhythm guitars, one on each side, and a lead with more reverb.', build: guitars },
+  { id: 'remix', kind: 'audio', name: 'Remix project', about: 'The original on one bus and your new parts on another, so you can balance the two.', build: remix },
+  { id: 'audio', kind: 'audio', name: 'Empty audio project', about: 'One audio track, no band and nothing on the master.', build: emptyAudio },
 ];
 
-/** A new song from any song: nothing in it shares an id with the original. */
+/** A new song from any song: nothing in it shares an id with the original, except the sound files, which are never changed. */
 export function songFrom(source: Project, name = source.name): Project {
   const now = Date.now();
-  const tracks = new Map(source.tracks.map((t) => [t.id, uid() + uid()]));
+  const fresh = (items: readonly { id: string }[]) => new Map(items.map((x) => [x.id, uid() + uid()]));
+  const tracks = fresh(source.tracks), buses = fresh(source.buses), patterns = fresh(source.patterns);
+  const inserts = fresh(Object.values(source.strips).flatMap((s) => s.inserts));
+  const takes = new Map(source.clips.flatMap((c) => (c.takes ? [[c.takes, uid() + uid()] as const] : [])));
+  // The band, the click and the master are called the same in every song.
+  const channel = (id: string) => tracks.get(id) ?? buses.get(id) ?? id;
+  const target = (t: string) => { const [kind, id, ...rest] = t.split(':'); return kind === 'fx' ? ['fx', inserts.get(id) ?? id, ...rest].join(':') : kind === 'send' ? `send:${buses.get(id) ?? id}` : t; };
   return {
     ...source, id: uid() + uid(), name, folder: '', favourite: false, createdAt: now, updatedAt: now + 1, activeSection: 0,
     tracks: source.tracks.map((t) => ({ ...t, id: tracks.get(t.id)!, solo: false })),
@@ -325,6 +410,14 @@ export function songFrom(source: Project, name = source.name): Project {
       ...s, id: uid(), chords: s.chords.map((c) => ({ ...c, id: uid() })),
       notes: Object.fromEntries(Object.entries(s.notes).flatMap(([id, list]) => { const to = tracks.get(id); return to ? [[to, list.map((n) => ({ ...n, id: uid() }))]] : []; })),
     })),
+    tempo: source.tempo.map((t) => ({ ...t, id: uid() + uid() })),
+    markers: source.markers.map((m) => ({ ...m, id: uid() + uid() })),
+    clips: source.clips.map((c) => ({ ...c, id: uid() + uid(), trackId: channel(c.trackId), takes: c.takes && takes.get(c.takes)! })),
+    buses: source.buses.map((b) => ({ ...b, id: buses.get(b.id)!, solo: false })),
+    strips: Object.fromEntries(Object.entries(source.strips).map(([id, s]) => [channel(id), { inserts: s.inserts.map((i) => ({ ...i, id: inserts.get(i.id)! })), sends: s.sends.map((x) => ({ ...x, bus: channel(x.bus) })), output: channel(s.output) }])),
+    automation: source.automation.map((l) => ({ ...l, id: uid() + uid(), channel: channel(l.channel), target: target(l.target), points: l.points.map((q) => ({ ...q, id: uid() + uid() })) })),
+    patterns: source.patterns.map((q) => ({ ...q, id: patterns.get(q.id)! })),
+    blocks: source.blocks.map((b) => ({ ...b, id: uid() + uid(), trackId: channel(b.trackId), patternId: patterns.get(b.patternId) ?? b.patternId })),
   };
 }
 

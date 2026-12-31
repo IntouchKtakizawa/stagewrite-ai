@@ -1,15 +1,19 @@
+import { liveArrangement, liveDesk, liveMix } from '../../audio/frozen';
+import { thawChanged } from '../../state/freeze';
 import { useEffect, useMemo, useState } from 'react';
 import { renderArrangement } from '../../audio/arrange';
-import { mixLevels } from '../../audio/mix';
+import { getRecording } from '../../app/recording';
+import { tempoOf } from '../../music/tempo';
 import { instrumentLabel, isBassInstrument, type InstrumentId } from '../../audio/presets';
 import { IconPlay, IconPlus, IconRedo, IconStar, IconStop, IconX } from '../../components/Icons';
 import { NumberField } from '../../components/NumberField';
-import { selectNotes, setUi, useStudio, useUi } from '../../app/studio';
+import { selectNotes, setUi, useNoteTrack, useStudio, useUi } from '../../app/studio';
 import { audition, useAudition } from '../../app/audition';
 import { chordSymbol, MODES, noteName } from '../../music/theory';
-import { barTicks, tsLabel } from '../../music/timing';
+import { barTicks, tsLabel, type TimeSignature } from '../../music/timing';
 import { ceilBar, floorBar } from '../../music/compose/meter';
-import { LIMITS, newTrack, partNotes, sectionTicks, type Project } from '../../state/project';
+import { noteTracks } from '../../state/schema';
+import { LIMITS, newTrack, partNotes, sectionSig, sectionTicks, type Project } from '../../state/project';
 import { InstrumentOptions } from '../inspector/InstrumentOptions';
 import { IdeaPreview } from './IdeaPreview';
 import {
@@ -63,13 +67,15 @@ function Pick<T extends string>({ label, value, options, onChange }: { label: st
   return <Row label={label}><select className="select" value={value} onChange={(e) => onChange(e.target.value as T)}>{options.map((o) => <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>)}</select></Row>;
 }
 
-const barsLabel = (r: Range, p: Project) => {
-  const bar = barTicks(p.timeSig), a = Math.floor(r.start / bar) + 1, b = Math.max(a, Math.ceil(r.end / bar));
+const barsLabel = (r: Range, ts: TimeSignature) => {
+  const bar = barTicks(ts), a = Math.floor(r.start / bar) + 1, b = Math.max(a, Math.ceil(r.end / bar));
   return a === b ? `bar ${a}` : `bars ${a} to ${b}`;
 };
 
 /** Play an idea in the song, from its first bar, without putting it in the song. */
 async function hear(p: Project, c: Candidate, how: 'replace' | 'add', muteBand: boolean): Promise<{ failed: number } | { reason: string } | null> {
+  // Two songs cannot share the transport.
+  if (['recording', 'saving'].includes(getRecording().status)) return { reason: 'Stop the recording to hear an idea.' };
   if (!isIdea(c.written)) return null;
   const made = applyIdea(p, c.request, c.written, how, muteBand);
   if ('reason' in made) return made;
@@ -78,19 +84,21 @@ async function hear(p: Project, c: Candidate, how: 'replace' | 'add', muteBand: 
   const soloing = temp.tracks.some((t) => t.solo) || Object.values(temp.playback.solo).some(Boolean);
   if (c.request.kind === 'chords') temp = { ...temp, playback: { ...temp.playback, mute: { ...temp.playback.mute, chords: false }, solo: { ...temp.playback.solo, chords: soloing } } };
   else temp = { ...temp, tracks: temp.tracks.map((t) => (t.id === c.request.trackId ? { ...t, mute: false, solo: soloing } : t)) };
-  const arrangement = renderArrangement(temp);
+  temp = thawChanged(p, temp);
+  const arrangement = liveArrangement(temp);
   const seg = arrangement.segments.find((s) => s.sectionId === c.request.sectionId);
   if (!seg) return null;
   const range = isChordIdea(c.written) && c.request.where === 'section' ? { start: 0, end: seg.length } : isChordIdea(c.written) ? c.request.range : c.written.range;
-  const from = seg.start + floorBar(range.start, p.timeSig), to = Math.min(seg.start + seg.length, seg.start + ceilBar(range.end, p.timeSig));
+  const ts = sectionSig(temp, temp.sections[seg.sectionIndex]);
+  const from = seg.start + floorBar(range.start, ts), to = Math.min(seg.start + seg.length, seg.start + ceilBar(range.end, ts));
   return audition.start({
     key: c.id, project: temp, from, arrangement: { ...arrangement, total: to },
-    options: { bpm: p.bpm, humanize: p.playback.humanize, metronome: false, countIn: false, loop: null, mix: mixLevels(temp) },
+    options: { bpm: p.bpm, tempo: tempoOf(temp), desk: liveDesk(temp), humanize: p.playback.humanize, metronome: false, countIn: false, loop: null, mix: liveMix(temp) },
   });
 }
 
 export function ComposePanel() {
-  const { api, project: p, section, track, flats, toast } = useStudio();
+  const { api, project: p, section, flats, toast } = useStudio(), track = useNoteTrack();
   const { settings: s, candidates } = useTable(p.id);
   const noteIds = useUi((u) => u.noteIds);
   const loopRegion = useUi((u) => u.loopRegion);
@@ -104,12 +112,12 @@ export function ComposePanel() {
   useEffect(() => () => audition.stop(), [section.id]);
 
   // ---------- where ----------
-  const length = sectionTicks(section, p.timeSig), bar = barTicks(p.timeSig);
+  const length = sectionTicks(section, p.timeSig), ts = sectionSig(p, section), bar = barTicks(ts);
   const loop = useMemo(() => {
     const segments = renderArrangement(p).segments.filter((x) => x.sectionId === section.id);
     // A section that repeats is in the song more than once: take the pass the loop is on.
-    return loopRange(loopRegion, segments.find((x) => loopRegion && loopRegion.start < x.start + x.length && loopRegion.end > x.start), p);
-  }, [p, section.id, loopRegion]);
+    return loopRange(loopRegion, segments.find((x) => loopRegion && loopRegion.start < x.start + x.length && loopRegion.end > x.start), sectionSig(p, section));
+  }, [p, section, loopRegion]);
   const chosen = track ? partNotes(section, track.id).filter((n) => noteIds.has(n.id)) : [];
   const picked = selectionRange(chosen);
   const variation = kind === 'variation';
@@ -121,7 +129,7 @@ export function ComposePanel() {
   // ---------- which track ----------
   const harmony = kind === 'harmony';
   const making = kind !== 'chords' && !variation && (where !== 'selection' || harmony) && (!track || (harmony ? s.harmonyTo === 'new' : s.newInstrument !== null));
-  const other = harmony && s.harmonyTo !== 'same' && s.harmonyTo !== 'new' ? p.tracks.find((t) => t.id === s.harmonyTo && t.id !== track?.id) : undefined;
+  const other = harmony && s.harmonyTo !== 'same' && s.harmonyTo !== 'new' ? p.tracks.find((t) => t.id === s.harmonyTo && t.id !== track?.id && t.kind !== 'audio') : undefined;
   const wantBass = kind === 'bass';
   const instrument: InstrumentId = s.newInstrument ?? (wantBass ? 'bass' : track && harmony ? track.instrument : 'piano');
   const target = making ? null : other ?? track;
@@ -186,17 +194,17 @@ export function ComposePanel() {
       <div className="cmp-fields">
         {!variation && <Pick label="Where" value={where} onChange={(v) => set({ where: v })} options={[
           { value: 'section', label: `All of ${section.name}` },
-          { value: 'loop', label: 'reason' in loop ? 'Loop range (none here)' : `Loop range, ${barsLabel(loop, p)}`, disabled: 'reason' in loop && where !== 'loop' },
+          { value: 'loop', label: 'reason' in loop ? 'Loop range (none here)' : `Loop range, ${barsLabel(loop, ts)}`, disabled: 'reason' in loop && where !== 'loop' },
           ...(kind === 'chords' ? [] : [{ value: 'selection' as const, label: picked ? `Selected notes (${chosen.length})` : 'Selected notes (none)', disabled: !picked && where !== 'selection' }]),
         ]} />}
-        {variation && <div className="cmp-row"><span>Notes</span><span className="cmp-fact">{picked && track ? `${chosen.length} selected on ${track.name}, ${barsLabel(picked, p)}` : 'None selected'}</span></div>}
+        {variation && <div className="cmp-row"><span>Notes</span><span className="cmp-fact">{picked && track ? `${chosen.length} selected on ${track.name}, ${barsLabel(picked, ts)}` : 'None selected'}</span></div>}
         {kind === 'chords' && where === 'section' && <Row label="Bars"><NumberField className="cmp-num" label="Bars to write" value={bars} min={1} max={64} onChange={(v) => set({ bars: v })} /></Row>}
         {kind === 'chords' && <Pick label="Fit to" value={fit ?? ''} onChange={(v) => setOptions(p.id, { fit: v || null })} options={[{ value: '', label: melodies.length ? 'No melody' : 'No melody here' }, ...melodies.map((t) => ({ value: t.id, label: `Notes of ${t.name}` }))]} />}
-        {harmony && track && <Pick label="Melody" value={track.id} onChange={(v) => setUi({ trackId: v, noteIds: new Set() })} options={p.tracks.map((t) => ({ value: t.id, label: t.name }))} />}
+        {harmony && track && <Pick label="Melody" value={track.id} onChange={(v) => setUi({ trackId: v, noteIds: new Set() })} options={noteTracks(p).map((t) => ({ value: t.id, label: t.name }))} />}
         {harmony && <Pick label="Write on" value={making ? 'new' : other ? other.id : 'same'} onChange={(v) => set({ harmonyTo: v, newInstrument: null })} options={[{ value: 'same', label: 'The same track' }, ...p.tracks.filter((t) => t.id !== track?.id).map((t) => ({ value: t.id, label: t.name })), { value: 'new', label: 'A new track' }]} />}
         {kind !== 'chords' && !variation && !harmony && where !== 'selection' && (
           <Pick label="Write on" value={making ? '' : track?.id ?? ''} onChange={(v) => (v ? (setUi({ trackId: v, noteIds: new Set() }), set({ newInstrument: null })) : set({ newInstrument: wantBass ? 'bass' : 'piano' }))}
-            options={[...p.tracks.map((t) => ({ value: t.id, label: t.name })), { value: '', label: 'A new track' }]} />
+            options={[...noteTracks(p).map((t) => ({ value: t.id, label: t.name })), { value: '', label: 'A new track' }]} />
         )}
         {making && (
           <Row label="Instrument"><select className="select" value={instrument} onChange={(e) => set({ newInstrument: e.target.value as InstrumentId })}>
@@ -226,7 +234,7 @@ export function ComposePanel() {
           {list.map((c) => <IdeaRow key={c.id} c={c} p={p} how={howFor(c)} heard={playingId === c.id ? phase : null} onPlay={() => play(c)} onApply={() => apply(c)} />)}
         </ol>
       )}
-      <p className="cmp-foot">Built from music theory rules on this device, in {noteName(p.tonic, flats)} {MODES[p.mode].label.toLowerCase()} and {tsLabel(p.timeSig)}. The same number and settings give the same idea. Nothing changes in the song until you choose Apply.</p>
+      <p className="cmp-foot">Built from music theory rules on this device, in {noteName(p.tonic, flats)} {MODES[p.mode].label.toLowerCase()} and {tsLabel(ts)}. The same number and settings give the same idea. Nothing changes in the song until you choose Apply.</p>
     </div>
   );
 }
@@ -245,7 +253,8 @@ function IdeaRow({ c, p, how, heard, onPlay, onApply }: { c: Candidate; p: Proje
   }
   const facts = isChordIdea(written) ? written.chords.map((x) => chordSymbol(x, flats, spell)).join(', ') : '';
   const target = c.request.newTrack && !p.tracks.some((t) => t.id === c.request.trackId) ? `a new ${instrumentLabel(c.request.newTrack.instrument).toLowerCase()} track` : p.tracks.find((t) => t.id === c.request.trackId)?.name;
-  const place = isChordIdea(written) ? barsLabel(c.request.range, p) : `${target}, ${barsLabel(written.range, p)}`;
+  const ts = sectionSig(p, p.sections[sectionIndex(p, c.request.sectionId)]);
+  const place = isChordIdea(written) ? barsLabel(c.request.range, ts) : `${target}, ${barsLabel(written.range, ts)}`;
   return (
     <li className="cmp-idea" data-stale={stale} data-heard={!!heard}>
       <div className="cmp-head">

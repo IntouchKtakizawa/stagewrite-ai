@@ -15,3 +15,7 @@ html[data-motion='reduced'] *, html[data-motion='reduced'] *::before, html[data-
 .set-licences summary { cursor: pointer; min-height: var(--ctl); display: flex; align-items: center; color: var(--accent-text); font-weight: 550; }
 .set-licences li { margin-bottom: 4px; }
 .set-licences a { color: var(--accent-text); }
+.set-files { max-height: 240px; overflow: auto; background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-2); }
+.set-pick { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 8px; min-height: var(--ctl); padding: 0 8px; font-size: var(--t-sm); cursor: pointer; }
+.set-pick > span:not(.mono) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.set-pick small { color: var(--muted); font-size: var(--t-xs); }

@@ -1,0 +1,13 @@
+.rec-panel { display: grid; gap: 12px; padding: 16px 18px 18px; }
+.rec-error { margin: 0; padding: 8px 10px; border: 1px solid var(--rec); border-radius: var(--r-1); background: color-mix(in srgb, var(--rec) 10%, var(--surface)); }
+.rec-gain, .rec-delay { display: flex; align-items: center; gap: 8px; }
+.rec-gain input { flex: 1; min-width: 90px; accent-color: var(--accent); }
+.rec-gain output { width: 62px; text-align: right; font-family: var(--font-mono); font-size: 12px; }
+.rec-delay .input { width: 84px; }
+.rec-note { margin: 0; }
+.in-meter { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 60px; }
+.in-meter-bar { flex: 1; height: 8px; border-radius: 2px; overflow: hidden; background: var(--surface-3); }
+.in-meter-bar i { display: block; height: 100%; transform: scaleX(0); transform-origin: left; background: linear-gradient(90deg, var(--ok) 0 78%, var(--accent) 92%, var(--rec)); }
+.in-clip { width: 24px; height: 24px; display: grid; place-items: center; }
+.in-clip::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.in-clip[data-on]::before { background: var(--rec); box-shadow: none; }

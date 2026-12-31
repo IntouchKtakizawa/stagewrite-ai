@@ -37,6 +37,8 @@
 .t-btn:hover { background: var(--stage-3); color: var(--stage-text); }
 .t-btn:active { background: var(--stage-well); }
 .t-btn.on { color: var(--stage-accent); background: var(--stage-3); }
+.t-btn.rec { color: var(--stage-rec); }
+.t-btn.rec.on { background: var(--rec); color: #fff; }
 .t-btn.play { width: 52px; color: var(--stage-text); }
 .t-btn.play.on { background: var(--accent); color: var(--accent-ink); }
 .t-btn.play.loading { animation: pulse 1s ease-in-out infinite; }
@@ -82,6 +84,9 @@
 .work-main { min-height: 0; min-width: 0; display: grid; }
 .pane { min-height: 0; min-width: 0; background: var(--paper); overflow: hidden; }
 .pane-editor { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.workspace[data-browser='true'] { grid-template-columns: 264px minmax(0, 1fr); }
+.workspace[data-browser='true'][data-inspector='true'] { grid-template-columns: 264px minmax(0, 1fr) var(--inspector-w); }
+.pane-browser { background: var(--surface); border-right: 1px solid var(--line-strong); overflow: hidden; min-height: 0; }
 .pane-inspector { background: var(--surface); border-left: 1px solid var(--line-strong); overflow: auto; }
 .splitter { position: relative; height: 7px; background: var(--surface-2); border-block: 1px solid var(--line); cursor: row-resize; touch-action: none; }
 .splitter::before { content: ''; position: absolute; inset: 1px auto auto 50%; width: 32px; height: 3px; translate: -50% 0; border-radius: 2px; background: var(--control-line); }

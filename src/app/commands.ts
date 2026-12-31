@@ -105,6 +105,35 @@ const ownsKey = (el: Element | null, combo: string) => {
   return false;
 };
 
+/**
+ * Escape lets go of whatever is being dragged, without changing anything. Every control already does that when the
+ * browser takes the pointer away, so that is what it is told.
+ */
+export function installEscape(): () => void {
+  let held: { el: Element; id: number } | null = null, last: PointerEvent | null = null;
+  const got = (e: PointerEvent) => { held = { el: e.target as Element, id: e.pointerId }; };
+  const lost = () => { held = null; };
+  const moved = (e: PointerEvent) => { last = e; };
+  const key = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || !held) return;
+    const { el, id } = held;
+    held = null;
+    e.preventDefault(); e.stopPropagation();
+    el.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: id, clientX: last?.clientX, clientY: last?.clientY }));
+    if (el.hasPointerCapture(id)) el.releasePointerCapture(id);
+  };
+  document.addEventListener('gotpointercapture', got, true);
+  document.addEventListener('lostpointercapture', lost, true);
+  document.addEventListener('pointermove', moved, true);
+  window.addEventListener('keydown', key, true);
+  return () => {
+    document.removeEventListener('gotpointercapture', got, true);
+    document.removeEventListener('lostpointercapture', lost, true);
+    document.removeEventListener('pointermove', moved, true);
+    window.removeEventListener('keydown', key, true);
+  };
+}
+
 export function installShortcuts(): () => void {
   const onKey = (e: KeyboardEvent) => {
     if (e.defaultPrevented || e.isComposing) return;

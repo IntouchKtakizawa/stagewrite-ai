@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { decodeShare, encodeShare, parseProject, playbackForGenre, type Project } from './schema';
+import { decodeShare, emptyDaw, encodeShare, parseProject, playbackForGenre, SCHEMA_VERSION, type Project } from './schema';
 
 const valid = (): Project => ({
-  schemaVersion: 3, id: 'song1', name: 'Test', tonic: 2, mode: 'dorian', genre: 'jazz', mood: 'bittersweet', complexity: 'rich', length: 8, bpm: 132,
+  ...emptyDaw(), schemaVersion: 4, id: 'song1', name: 'Test', tonic: 2, mode: 'dorian', genre: 'jazz', mood: 'bittersweet', complexity: 'rich', length: 8, bpm: 132,
   sections: [{ id: 's1', name: 'Verse', repeat: 2, bars: 4, notes: {}, chords: [{ id: 'c1', root: 2, quality: 'm7', beats: 4 }, { id: 'c2', root: 7, quality: '7', beats: 2, bass: 11, locked: true }] }],
   activeSection: 0, notes: 'la la', playback: playbackForGenre('jazz'), timeSig: { num: 4, den: 4 }, tracks: [], folder: '', favourite: false, createdAt: 1, updatedAt: 2,
 });
@@ -100,7 +100,7 @@ describe('version 3 songs', () => {
     expect(new Set(q.sections[0].notes.t.map((x) => x.id)).size).toBe(2);
   });
   it('refuses songs from a newer version instead of trimming them', () => {
-    expect(parseProject({ ...withMelody(), schemaVersion: 4 })).toBeNull();
+    expect(parseProject({ ...withMelody(), schemaVersion: SCHEMA_VERSION + 1 })).toBeNull();
   });
   it('keeps chord lengths used by other metres', () => {
     const p = parseProject({ timeSig: { num: 7, den: 8 }, sections: [{ chords: [{ root: 0, beats: 3.5 }, { root: 0, beats: 12 }] }] })!;

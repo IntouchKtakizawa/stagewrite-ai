@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { engine } from '../../audio/engine';
 import { BASS_STYLES, COMP_STYLES, DRUM_PRESETS, DRUM_VOICES, fitDrums, INSTRUMENTS, type BassStyle, type ChordInstrument, type CompStyle, type DrumPattern, type DrumVoice } from '../../audio/presets';
-import { useStudio } from '../../app/studio';
+import { useStudio, useUi } from '../../app/studio';
 import { useTransport } from '../../app/transport';
 import { MenuButton, type MenuItem } from '../../components/Menu';
 import { NumberField } from '../../components/NumberField';
 import { IconMore } from '../../components/Icons';
 import { useMediaQuery } from '../../components/ui';
-import { stepsPerBar } from '../../music/timing';
-import { updatePlayback, type PlaybackSettings } from '../../state/project';
+import { sameTs, stepsPerBar, tsLabel } from '../../music/timing';
+import { sectionSig } from '../../state/schema';
+import { isBand, updatePlayback, type PlaybackSettings } from '../../state/project';
 import { clearVoice, fillChoices, fillVoice, paint, shiftVoice, stepInfo, stepPages } from './steps';
+import { DrumStudio } from './DrumStudio';
 import './band.css';
 
 const VOICE_LABEL: Record<DrumVoice, string> = { kick: 'Kick', snare: 'Snare', hat: 'Hat', open: 'Open hat', ride: 'Ride', tom: 'Tom' };
@@ -33,12 +35,20 @@ function PageDot({ from, to }: { from: number; to: number }) {
   return here ? <i className="here" aria-hidden /> : null;
 }
 
+/** The drums of the band, or the drum studio while a drum track is chosen. */
 export function DrumEditor() {
-  const { api, project: p } = useStudio();
+  const { track } = useStudio();
+  const band = useUi((s) => isBand(s.trackId));
+  return track?.kind === 'drum' && !band ? <DrumStudio key={track.id} track={track} /> : <BandDrums />;
+}
+
+function BandDrums() {
+  const { api, project: p, section } = useStudio();
   const pb = p.playback;
   const ts = p.timeSig;
   const phone = useMediaQuery('(max-width: 767px)');
   const steps = stepsPerBar(ts);
+  const here = sectionSig(p, section), played = stepsPerBar(here);
   const paged = phone && steps > 8;
   const pages = stepPages(ts);
   const [pageAt, setPage] = useState(0);
@@ -144,6 +154,7 @@ export function DrumEditor() {
         {!phone && <><span className="band-sep" aria-hidden />{accompaniment}</>}
       </div>
 
+      {!sameTs(here, ts) && <p className="band-note">{section.name} is in {tsLabel(here)}, and this pattern is in {tsLabel(ts)}. {played < steps ? `There, the first ${played} steps are played.` : played > steps ? `There, the pattern starts again after ${steps} steps to fill the bar.` : 'There, all of it is played.'}</p>}
       <div className={`steps-wrap ${pb.drumsOn ? '' : 'off'}`}>
         {paged && (
           <div className="seg step-pages" role="group" aria-label="Beats shown">

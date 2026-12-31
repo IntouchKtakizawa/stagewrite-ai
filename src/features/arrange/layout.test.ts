@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { layoutSong } from '../../audio/arrange';
+import { metresFrom } from '../../music/metre';
 import { barBeat, barTicks, COMMON_TIME, PPQ, type TimeSignature } from '../../music/timing';
 import { emptySection, newProject, type Project } from '../../state/project';
 import {
-  fitChordName, beatMarks, clampLoop, dragRegion, dropEdge, dropIndex, fitZoom, rulerMarks, sectionBlocks, segmentsOf, snapTick, snapUnit, visible, zoomScroll,
+  fitChordName, beatMarks, clampLoop, dragRegion, dropEdge, dropIndex, fitZoom, gridAt, rulerMarks, sectionBlocks, segmentsOf, snapTick, visible, zoomScroll,
 } from './layout';
 
 const BAR = barTicks(COMMON_TIME);
+const only = (ts: TimeSignature) => metresFrom([], ts), FOUR = only(COMMON_TIME), bars = gridAt(FOUR, 30);
 const song = (parts: [number, number][], ts: TimeSignature = COMMON_TIME): Project => ({
   ...newProject(), timeSig: ts, sections: parts.map(([bars, repeat], i) => ({ ...emptySection(`S${i}`, bars), repeat })),
 });
@@ -49,21 +51,51 @@ describe('blocks', () => {
 describe('ruler', () => {
   it('counts bars in the song metre and thins out labels', () => {
     const seven: TimeSignature = { num: 7, den: 8 };
-    const marks = rulerMarks({ start: 0, end: 3 * barTicks(seven) }, seven, 100);
+    const marks = rulerMarks({ start: 0, end: 3 * barTicks(seven) }, only(seven), 100);
     expect(marks.map((m) => m.tick)).toEqual([0, 1680, 3360, 5040]);
-    expect(rulerMarks({ start: 0, end: 16 * BAR }, COMMON_TIME, 10).filter((m) => m.label).map((m) => m.bar)).toEqual([1, 5, 9, 13, 17]);
+    expect(rulerMarks({ start: 0, end: 16 * BAR }, FOUR, 10).filter((m) => m.label).map((m) => m.bar)).toEqual([1, 5, 9, 13, 17]);
   });
   it('agrees with the position display after a section that ends inside a bar', () => {
     const p = song([[1, 1], [1, 1]]);
     p.sections[0].chords = [{ id: 'c', root: 0, quality: '', beats: 6 }];
     const { segments, total } = layoutSong(p);
     expect(segments[1].start).toBe(6 * PPQ);
-    for (const m of rulerMarks({ start: 0, end: total }, COMMON_TIME, 100)) expect(barBeat(m.tick, COMMON_TIME)).toMatchObject({ bar: m.bar, beat: 1 });
+    for (const m of rulerMarks({ start: 0, end: total }, FOUR, 100)) expect(barBeat(m.tick, COMMON_TIME)).toMatchObject({ bar: m.bar, beat: 1 });
   });
   it('shows beats only when they have room', () => {
-    expect(beatMarks({ start: 0, end: BAR }, COMMON_TIME, 100)).toEqual([480, 960, 1440]);
-    expect(beatMarks({ start: 0, end: BAR }, COMMON_TIME, 20)).toEqual([]);
-    expect(beatMarks({ start: 0, end: 1440 }, { num: 6, den: 8 }, 40)).toEqual([720]);
+    expect(beatMarks({ start: 0, end: BAR }, FOUR, 100 / BAR)).toEqual([480, 960, 1440]);
+    expect(beatMarks({ start: 0, end: BAR }, FOUR, 20 / BAR)).toEqual([]);
+    expect(beatMarks({ start: 0, end: 1440 }, only({ num: 6, den: 8 }), 40 / 1440)).toEqual([720]);
+  });
+});
+
+describe('a change of metre', () => {
+  // Two bars of 4/4, three of 3/4 and two of 6/8.
+  const three: TimeSignature = { num: 3, den: 4 }, six: TimeSignature = { num: 6, den: 8 };
+  const p = song([[2, 1], [3, 1], [2, 1]]);
+  p.sections[1].timeSig = three;
+  p.sections[2].timeSig = six;
+  const { metres, total } = layoutSong(p), at3 = 2 * BAR, at6 = at3 + 3 * 1440;
+  it('draws each bar where it is, and names the metre where it changes', () => {
+    const marks = rulerMarks({ start: 0, end: total }, metres, 100);
+    expect(marks.map((m) => m.tick)).toEqual([0, BAR, at3, at3 + 1440, at3 + 2880, at6, at6 + 1440, total]);
+    expect(marks.map((m) => m.bar)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(marks.filter((m) => m.metre).map((m) => [m.bar, m.metre])).toEqual([[1, COMMON_TIME], [3, three], [6, six]]);
+  });
+  it('keeps the change in view when only some bars are drawn', () => {
+    const marks = rulerMarks({ start: 0, end: total }, metres, 10);
+    expect(marks.filter((m) => m.metre).map((m) => m.bar)).toEqual([1, 3, 6]);
+    expect(marks.map((m) => m.tick)).toEqual([...new Set(marks.map((m) => m.tick))].sort((a, b) => a - b));
+  });
+  it('draws the beats of each metre', () => {
+    expect(beatMarks({ start: at3, end: at3 + 1439 }, metres, 100 / BAR)).toEqual([at3 + 480, at3 + 960]);
+    expect(beatMarks({ start: at6, end: at6 + 1439 }, metres, 40 / 1440)).toEqual([at6 + 720]);
+  });
+  it('snaps to the bar lines that are drawn', () => {
+    const g = gridAt(metres, 30);
+    expect([at3 + 1500, at3 + 800, at6 - 300].map(g.snap)).toEqual([at3 + 1440, at3 + 1440, at6]);
+    expect([0, at3, at6].map(g.unitAt)).toEqual([BAR, 1440, 1440]);
+    expect(gridAt(metres, 100).unitAt(at6)).toBe(720);
   });
 });
 
@@ -80,10 +112,10 @@ describe('chord names', () => {
 
 describe('loop', () => {
   it('snaps to bars, or to a closer section edge', () => {
-    expect(snapUnit(COMMON_TIME, 30)).toBe(BAR);
-    expect(snapTick(BAR * 1.4, BAR, [], 9 * BAR)).toBe(BAR);
-    expect(snapTick(6.1 * PPQ, BAR, [6 * PPQ], 9 * BAR)).toBe(6 * PPQ);
-    expect(snapTick(99 * BAR, BAR, [], 9 * BAR)).toBe(9 * BAR);
+    expect(bars.unitAt(0)).toBe(BAR);
+    expect(snapTick(BAR * 1.4, bars, [], 9 * BAR)).toBe(BAR);
+    expect(snapTick(6.1 * PPQ, bars, [6 * PPQ], 9 * BAR)).toBe(6 * PPQ);
+    expect(snapTick(99 * BAR, bars, [], 9 * BAR)).toBe(9 * BAR);
   });
   it('never makes an empty region', () => {
     expect(dragRegion(BAR, BAR, BAR, 4 * BAR)).toEqual({ start: BAR, end: 2 * BAR });

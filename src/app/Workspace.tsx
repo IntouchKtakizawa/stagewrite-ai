@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import type { Arrangement } from '../audio/arrange';
-import { IconChords, IconDrums, IconLyrics, IconMixer, IconPiano, IconScore, IconX } from '../components/Icons';
+import { IconAudio, IconChords, IconDrums, IconLyrics, IconMixer, IconPiano, IconSampler, IconScore, IconX } from '../components/Icons';
 import { ArrangeView } from '../features/arrange/ArrangeView';
 import { tipOf, useAllCommands } from './commands';
 import { useLayout } from './layout';
-import { ChordsEditor, DrumEditor, Inspector, LyricsEditor, Mixer, PianoRoll, ScoreView } from './parts';
+import { AudioEditor, Browser, ChordsEditor, DrumEditor, Inspector, LyricsEditor, Mixer, PianoRoll, SamplerEditor, ScoreView } from './parts';
+import { arm, disarm, useRecording } from './recording';
 import { setUi, useStudio, useUi, type EditorId } from './studio';
 
 const EDITORS: { id: EditorId; label: string; Icon: typeof IconChords }[] = [
@@ -14,6 +15,8 @@ const EDITORS: { id: EditorId; label: string; Icon: typeof IconChords }[] = [
   { id: 'drums', label: 'Drums', Icon: IconDrums },
   { id: 'mixer', label: 'Mixer', Icon: IconMixer },
   { id: 'lyrics', label: 'Lyrics', Icon: IconLyrics },
+  { id: 'audio', label: 'Audio', Icon: IconAudio },
+  { id: 'sampler', label: 'Sampler', Icon: IconSampler },
 ];
 
 function EditorTabs() {
@@ -60,25 +63,26 @@ function EditorTabs() {
 }
 
 const closeInspector = () => setUi({ inspectorOpen: false });
+const closeBrowser = () => setUi({ browser: null });
 
 /**
  * The inspector on a tablet: it slides over the editor. The rest of the page stays usable, so the song
  * can be played or stopped while it is open; touching the music closes it.
  */
-function SlideOver({ children }: { children: ReactNode }) {
+function SlideOver({ children, label = 'Inspector', close = closeInspector }: { children: ReactNode; label?: string; close?: () => void }) {
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     const el = ref.current!;
     const opener = document.activeElement as HTMLElement | null;
     el.focus({ preventScroll: true });
-    const onDown = (e: globalThis.PointerEvent) => { if ((e.target as Element).closest('.work-main')) closeInspector(); };
+    const onDown = (e: globalThis.PointerEvent) => { if ((e.target as Element).closest('.work-main')) close(); };
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key !== 'Escape' || document.querySelector('dialog[open], [role="menu"]')) return;
       // In a number being typed, Escape first takes back the number.
       if ((e.target as Element).matches('[role="spinbutton"]')) return;
       e.preventDefault();
       e.stopPropagation();
-      closeInspector();
+      close();
     };
     document.addEventListener('pointerdown', onDown, true);
     window.addEventListener('keydown', onKey, true);
@@ -90,10 +94,10 @@ function SlideOver({ children }: { children: ReactNode }) {
       const back = opener?.isConnected && opener !== document.body ? opener : document.querySelector<HTMLElement>('[data-inspector-toggle]');
       back?.focus({ preventScroll: true });
     };
-  }, []);
+  }, [close]);
   return (
-    <aside className="pane pane-inspector slide-over" aria-label="Inspector" tabIndex={-1} ref={ref}>
-      <header className="slide-head"><h2>Inspector</h2><button type="button" className="icon-btn" aria-label="Close inspector" title="Close (Esc)" onClick={closeInspector}><IconX size={18} /></button></header>
+    <aside className="pane pane-inspector slide-over" aria-label={label} tabIndex={-1} ref={ref}>
+      <header className="slide-head"><h2>{label}</h2><button type="button" className="icon-btn" aria-label={`Close ${label.toLowerCase()}`} title="Close (Esc)" onClick={close}><IconX size={18} /></button></header>
       <div className="slide-body">{children}</div>
     </aside>
   );
@@ -106,6 +110,9 @@ export function Workspace({ arrangement }: { arrangement: Arrangement }) {
   const pane = useUi((s) => s.pane);
   const split = useUi((s) => s.split);
   const inspectorOpen = useUi((s) => s.inspectorOpen);
+  const browser = useUi((s) => s.browser);
+  const armed = useRecording((r) => r.armed), recording = useRecording((r) => r.status === 'recording' || r.status === 'saving');
+  const recordArm = (id: string) => ({ armed: armed === id, toggle: () => { if (armed === id) disarm(); else void arm(id); }, disabled: recording ? 'a recording is running' : undefined });
   const layout = useLayout();
   const phone = layout === 'phone';
   const root = useRef<HTMLDivElement>(null);
@@ -122,7 +129,8 @@ export function Workspace({ arrangement }: { arrangement: Arrangement }) {
   const showInspector = phone ? pane === 'inspector' : inspectorOpen;
   const beside = showInspector && layout !== 'tablet';
   return (
-    <div className="workspace" data-inspector={beside}>
+    <div className="workspace" data-inspector={beside} data-browser={!!browser && layout === 'desk'}>
+      {browser && (layout === 'desk' ? <aside className="pane pane-browser" aria-label="Browser"><Browser /></aside> : <SlideOver label="Browser" close={closeBrowser}><Browser /></SlideOver>)}
       {/* Hidden, not removed, behind the inspector on phones, so the arrangement keeps its place. */}
       <div className="work-main" ref={root} style={phone ? undefined : { gridTemplateRows: `minmax(96px, ${split}fr) auto minmax(160px, ${1 - split}fr)` }}>
         {showArrange && <section className="pane pane-arrange" aria-label="Arrangement"><ArrangeView arrangement={arrangement} /></section>}
@@ -143,8 +151,10 @@ export function Workspace({ arrangement }: { arrangement: Arrangement }) {
               {editor === 'piano' && <PianoRoll arrangement={arrangement} />}
               {editor === 'score' && <ScoreView arrangement={arrangement} />}
               {editor === 'drums' && <DrumEditor />}
-              {editor === 'mixer' && <Mixer />}
+              {editor === 'mixer' && <Mixer recordArm={recordArm} />}
               {editor === 'lyrics' && <LyricsEditor />}
+              {editor === 'audio' && <AudioEditor />}
+              {editor === 'sampler' && <SamplerEditor />}
             </div>
           </section>
         )}

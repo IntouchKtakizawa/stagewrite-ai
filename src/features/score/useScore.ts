@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import type { Project, Track } from '../../state/project';
+import { noteTracks } from '../../state/schema';
 import type { ScoreStaff } from './layout';
 import { partBars, scoreBars, scoreKey, writtenOctave } from './model';
 
@@ -16,7 +17,7 @@ export function useScore(p: Project, flats: boolean, shown: { all: boolean; chor
   const harmony = sections.some((s) => s.chords.length > 0);
   const trackId = shown.track?.id;
   const staves = useMemo((): ScoreStaff[] => {
-    const visible = shown.all ? tracks : tracks.filter((t) => t.id === trackId);
+    const written = noteTracks({ tracks }), visible = shown.all ? written : written.filter((t) => t.id === trackId);
     const out: ScoreStaff[] = visible.map((t) => ({
       id: t.id, name: t.name, kind: 'notes', clef: t.clef, octave: writtenOctave(t), bars: sections.flatMap((s) => partBars(s, t.id, timeSig, key)),
     }));

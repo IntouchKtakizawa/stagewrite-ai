@@ -24,6 +24,9 @@ export const IconShare = (p: P) => <svg {...base(p)}><path d="M12 3v12M7 8l5-5 5
 export const IconDownload = (p: P) => <svg {...base(p)}><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>;
 export const IconTrash = (p: P) => <svg {...base(p)}><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>;
 export const IconCopy = (p: P) => <svg {...base(p)}><rect x="8" y="8" width="12" height="12" rx="2.5" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></svg>;
+export const IconRecord = (p: P) => <svg {...base(p)}><circle cx="12" cy="12" r="6.5" fill="currentColor" /></svg>;
+export const IconAudio = (p: P) => <svg {...base(p)}><path d="M3 12h2M7 8v8M11 4v16M15 7v10M19 10v4M21 12h.01" /></svg>;
+export const IconSampler = (p: P) => <svg {...base(p)}><rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" /><rect x="4" y="13" width="7" height="7" rx="1.5" /><rect x="13" y="13" width="7" height="7" rx="1.5" fill="currentColor" /></svg>;
 export const IconX = (p: P) => <svg {...base(p)}><path d="M6 6l12 12M18 6L6 18" /></svg>;
 export const IconDice = (p: P) => <svg {...base(p)}><rect x="4" y="4" width="16" height="16" rx="4" /><circle cx="9" cy="9" r="1.2" fill="currentColor" /><circle cx="15" cy="15" r="1.2" fill="currentColor" /><circle cx="15" cy="9" r="1.2" fill="currentColor" /><circle cx="9" cy="15" r="1.2" fill="currentColor" /></svg>;
 export const IconRepeat = (p: P) => <svg {...base(p)}><path d="M17 2l3 3-3 3" /><path d="M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3" /><path d="M20 13v2a4 4 0 0 1-4 4H4" /></svg>;
@@ -60,6 +63,7 @@ export const IconPointer = (p: P) => <svg {...base(p)}><path d="M6 3.500l12.500 
 export const IconMagnet = (p: P) => <svg {...base(p)}><path d="M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4z" /><path d="M6 8h4M14 8h4" /></svg>;
 export const IconHistory = (p: P) => <svg {...base(p)}><path d="M4 12a8 8 0 1 0 2.500-5.800L4 8.500" /><path d="M4 4v4.500h4.500M12 8v4.500l3 2" /></svg>;
 export const IconCompose = (p: P) => <svg {...base(p)}><path d="M4 18c3 0 3-9 6-9s2 5 4.500 5S18 6 20.500 6" /><circle cx="4" cy="18" r="1.300" fill="currentColor" /><circle cx="20.500" cy="6" r="1.300" fill="currentColor" /></svg>;
+export const IconAutomation = (p: P) => <svg {...base(p)}><path d="M5.500 15.500l4.500-7 4.500 5 4-6.500" /><circle cx="4.500" cy="17" r="1.700" /><circle cx="19.500" cy="5.500" r="1.700" /></svg>;
 export const IconFollow = (p: P) => <svg {...base(p)}><path d="M7 4v16M3.500 4h7" /><path d="M11.500 12H20M16.500 8.500L20 12l-3.500 3.500" /></svg>;
 
 export const IconLogo = (p: P) => (

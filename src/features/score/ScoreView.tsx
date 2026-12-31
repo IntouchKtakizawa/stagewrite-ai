@@ -2,7 +2,7 @@ import { prefersCalm } from '../../app/motion';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { useCommands } from '../../app/commands';
-import { setUi, useStudio, useUi } from '../../app/studio';
+import { setUi, useNoteTrack, useStudio, useUi } from '../../app/studio';
 import { useTransport, usePlayhead } from '../../app/transport';
 import { segmentAt, type Arrangement } from '../../audio/arrange';
 import { engine } from '../../audio/engine';
@@ -10,7 +10,7 @@ import { useMediaQuery } from '../../components/ui';
 import { baseTicks, displayNotes, type DisplayNote, type NoteBase } from '../../music/measures';
 import { LETTERS, pitchOf, spokenName, type Letter, type Spelled } from '../../music/spelling';
 import { barTicks } from '../../music/timing';
-import { addTrack, editPart, LIMITS, newTrack, partNotes, sectionTicks, type Track } from '../../state/project';
+import { addTrack, editPart, LIMITS, newTrack, partNotes, sectionSig, sectionTicks, type Track } from '../../state/project';
 import { deleteNotes, type NoteEvent } from '../../music/notes';
 import * as ops from './edits';
 import { loadEngraver, stepAt, tickAt, xAt, yOfStep, type DrawnHead, type DrawnSystem } from './engrave';
@@ -31,7 +31,7 @@ const NO_WRITTEN: DisplayNote[] = [];
 interface Place { system: SystemLayout; drawn: DrawnSystem; staff: ScoreStaff; staffIndex: number; bar: number; x: number; y: number }
 
 export function ScoreView({ arrangement }: { arrangement: Arrangement }) {
-  const { api, project: p, section, track, flats, toast } = useStudio();
+  const { api, project: p, section, flats, toast } = useStudio(), track = useNoteTrack();
   const prefs = usePrefs();
   const noteIds = useUi((s) => s.noteIds);
   const [ready, setReady] = useState<'loading' | 'ready' | 'failed'>('loading');
@@ -49,7 +49,7 @@ export function ScoreView({ arrangement }: { arrangement: Arrangement }) {
   const [printing, setPrinting] = useState(false);
 
   const { key, bars, staves, chordStaff } = useScore(p, flats, { all: prefs.all, chords: prefs.chords, track });
-  const { timeSig: ts } = p;
+  const ts = sectionSig(p, section);
   const sectionIndex = p.sections.indexOf(section);
   const length = sectionTicks(section, ts);
   const notes = partNotes(section, track?.id ?? null);
@@ -77,7 +77,7 @@ export function ScoreView({ arrangement }: { arrangement: Arrangement }) {
   const margin = narrow ? 10 : 28;
   const width = Math.max(240, (view.width - margin * 2) / scale);
   const tempo = prefs.tempo ? p.bpm : null;
-  const systems = useMemo(() => layoutScore(bars, staves, key.fifths, ts, { width, narrow, tempo: tempo !== null }), [bars, staves, key, ts, width, narrow, tempo]);
+  const systems = useMemo(() => layoutScore(bars, staves, key.fifths, { width, narrow, tempo: tempo !== null }), [bars, staves, key, width, narrow, tempo]);
   const tops = useMemo(() => topsOf(systems), [systems]);
   const total = systems.length ? tops.at(-1)! + systems.at(-1)!.height : 0;
   const drawnRef = useRef(new Map<number, DrawnSystem>());
@@ -191,7 +191,7 @@ export function ScoreView({ arrangement }: { arrangement: Arrangement }) {
     return written.filter((w) => w.start >= lo && w.start <= hi).map((w) => w.id);
   };
   const chosen = useMemo(() => written.filter((w) => noteIds.has(w.id)).sort((a, b) => a.start - b.start || b.pitch - a.pitch), [written, noteIds]);
-  const audition = (t: Track | null, pitches: number[]) => { if (t && !engine.playing) for (const pitch of pitches.slice(0, 6)) void engine.preview(t.instrument, pitch, 0.7); };
+  const audition = (t: Track | null, pitches: number[]) => { if (t && !engine.playing) for (const pitch of pitches.slice(0, 6)) void engine.preview(t.instrument, pitch, 0.7, undefined, undefined, t.patch); };
 
   // ---- editing ----
   const burst = useRef(0);
@@ -367,7 +367,7 @@ export function ScoreView({ arrangement }: { arrangement: Arrangement }) {
     }
     if (extend) return;
     for (let i = sectionIndex + dir; i >= 0 && i < p.sections.length; i += dir) {
-      const list = displayNotes(partNotes(p.sections[i], track.id), sectionTicks(p.sections[i], ts), ts);
+      const list = displayNotes(partNotes(p.sections[i], track.id), sectionTicks(p.sections[i], p.timeSig), sectionSig(p, p.sections[i]));
       if (!list.length) continue;
       const to = list.reduce((a, b) => ((dir > 0 ? b.start < a.start : b.start > a.start) ? b : a));
       select(i, track.id, [to.id]);
@@ -570,7 +570,7 @@ export function ScoreView({ arrangement }: { arrangement: Arrangement }) {
           onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={() => { drag.current = null; marqueeEl.current!.hidden = true; }}
           onPointerLeave={() => { ghostEl.current!.style.display = 'none'; }} onClick={onClick}>
           {ready === 'ready' && near.map((s) => (
-            <SystemView key={s.index} system={s} bars={bars} staves={staves} fifths={key.fifths} ts={ts} tempo={tempo} narrow={narrow} width={width} top={tops[s.index]} scale={scale} register={register} />
+            <SystemView key={s.index} system={s} bars={bars} staves={staves} fifths={key.fifths} tempo={tempo} narrow={narrow} width={width} top={tops[s.index]} scale={scale} register={register} />
           ))}
           <div className="score-playhead" ref={headEl} hidden />
           <div className="score-caret" ref={caretEl} hidden />

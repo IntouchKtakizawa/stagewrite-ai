@@ -1,7 +1,7 @@
 // Standard MIDI File (format 1) writer. Reading is in midiParse.ts.
 import type { ModeId } from '../music/theory';
 import { PPQ, pulseTicks } from '../music/timing';
-import type { Project, Section } from '../state/schema';
+import { noteTracks, type Project, type Section } from '../state/schema';
 import type { Arrangement, RenderedNote } from './arrange';
 import { mixLevels } from './mix';
 import { INSTRUMENT_INFO, instrumentLabel, type DrumVoice, type InstrumentId } from './presets';
@@ -99,7 +99,6 @@ export interface MidiOptions {
 
 /** Write what is played: the band parts and every written track, muted or not. */
 export function buildMidi(arr: Arrangement, song: MidiSong, { band = true }: MidiOptions = {}): Uint8Array<ArrayBuffer> {
-  const { num, den } = song.timeSig;
   const tempo = Math.round(60_000_000 / song.bpm);
   const total = Math.round(arr.total);
   const byChannel = new Map<string, RenderedNote[]>();
@@ -111,13 +110,13 @@ export function buildMidi(arr: Arrangement, song: MidiSong, { band = true }: Mid
       { id: 'bass', name: 'Bass', instrument: 'bass' as const },
       { id: 'drums', name: 'Drums', instrument: null },
     ] : []),
-    ...song.tracks,
+    ...noteTracks(song),
   ].filter((p) => byChannel.has(p.id));
 
   const conductor: Ev[] = [
     { tick: 0, rank: RANK.meta, data: text(0x03, song.name) },
     { tick: 0, rank: RANK.meta, data: [0xff, 0x51, 0x03, (tempo >> 16) & 255, (tempo >> 8) & 255, tempo & 255] },
-    { tick: 0, rank: RANK.meta, data: [0xff, 0x58, 0x04, num, Math.log2(den), Math.min(255, (pulseTicks(song.timeSig) / PPQ) * 24), 8] },
+    ...arr.metres.map(({ tick, ts }): Ev => ({ tick: Math.round(tick), rank: RANK.meta, data: [0xff, 0x58, 0x04, ts.num, Math.log2(ts.den), Math.min(255, (pulseTicks(ts) / PPQ) * 24), 8] })),
   ];
   if (song.tonic !== undefined && song.mode) {
     conductor.push({ tick: 0, rank: RANK.meta, data: [0xff, 0x59, 0x02, keySignature(song.tonic, song.mode) & 255, song.mode === 'minor' || song.mode === 'harmonic' ? 1 : 0] });

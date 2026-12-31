@@ -1,16 +1,24 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { decodeShare, isTouched, newProject, useProject, type Project } from './state/project';
+import { assetsPersist } from './state/assets';
+import { BAND_CHANNELS, decodeShare, isTouched, newProject, useProject, type Project } from './state/project';
 import { getSong, upsertSong, writeJournal, type StartReport } from './state/library';
 import { engine, type LoadResult, type TransportOptions } from './audio/engine';
 import { renderArrangement } from './audio/arrange';
-import { mixLevels } from './audio/mix';
+import { connectRecorder, disarm, getRecording, recoverTake, stopRecording, strandedTakes, useRecording } from './app/recording';
+import type { AudioClip } from './state/daw';
+import { withoutUnder } from './state/recording';
+import { missingAssets, onAssets } from './state/assets';
+import { holds, unfreeze } from './state/freeze';
+import { channelName } from './state/mixer';
+import { liveArrangement, liveDesk, liveMix, thinArrangement } from './audio/frozen';
+import { tempoOf } from './music/tempo';
 import { prefersFlats, type Chord } from './music/theory';
 import { TopBar } from './app/TopBar';
 import { TransportBar } from './app/TransportBar';
 import { Workspace } from './app/Workspace';
 import { MobileNav } from './app/MobileNav';
 import { useGlobalCommands } from './app/globalCommands';
-import { installShortcuts } from './app/commands';
+import { installEscape, installShortcuts } from './app/commands';
 import { audition, useAudition } from './app/audition';
 import { getTransport, setTransportStatus, useTransport } from './app/transport';
 import { setUi, showEditor, StudioContext, useUi, type DialogId, type Spelling, type Studio, type ThemePref } from './app/studio';
@@ -61,7 +69,7 @@ export default function App({ report }: { report: StartReport }) {
   // Selections belong to a song and section; clear them when either changes.
   const sectionId = section.id;
   useEffect(() => { setUi({ noteIds: new Set(), chordId: null }); }, [p.id, sectionId]);
-  useEffect(() => { setUi({ trackId: null, loopRegion: null }); engine.stop(); engine.seek(0); }, [p.id]);
+  useEffect(() => { setUi({ trackId: null, loopRegion: null, clipIds: new Set(), insertId: null }); void stopRecording().then(disarm); engine.stop(); engine.seek(0); }, [p.id]);
 
   // Shared songs open as a new song in the library; the song that was open stays saved.
   const openShared = useRef<(shared: Project) => void>(() => {});
@@ -104,8 +112,10 @@ export default function App({ report }: { report: StartReport }) {
 
   // ---------- transport ----------
   // Names, lyrics and the open section do not change the sound, so they do not re-render it.
-  const { sections, tracks, playback, timeSig } = p;
-  const arrangement = useMemo(() => renderArrangement({ sections, tracks, playback, timeSig } as Project), [sections, tracks, playback, timeSig]);
+  const { sections, tracks, playback, timeSig, bpm, tempo, clips, blocks, patterns, freezes } = p;
+  const arrangement = useMemo(() => liveArrangement({ sections, tracks, playback, timeSig, bpm, tempo, clips, blocks, patterns, freezes } as Project), [sections, tracks, playback, timeSig, bpm, tempo, clips, blocks, patterns, freezes]);
+  const { strips, buses, master, automation } = p;
+  const desk = useMemo(() => liveDesk({ tracks, strips, buses, master, automation, freezes }), [tracks, strips, buses, master, automation, freezes]);
   const arrRef = useRef(arrangement);
   useEffect(() => { arrRef.current = arrangement; }, [arrangement]);
 
@@ -113,21 +123,51 @@ export default function App({ report }: { report: StartReport }) {
     const seg = arrangement.segments.find((s) => s.sectionIndex === p.activeSection);
     const whole = scope === 'section' && seg ? { start: seg.start, end: seg.start + seg.length } : { start: 0, end: arrangement.total };
     return {
-      bpm: p.bpm, humanize: playback.humanize, metronome: playback.metronome, countIn: playback.countIn,
+      bpm: p.bpm, tempo: tempoOf(p), desk, humanize: playback.humanize, metronome: playback.metronome, countIn: playback.countIn,
       loop: playback.loop ? (scope === 'song' && clampLoop(loopRegion, arrangement.total)) || whole : null,
-      mix: mixLevels(p),
+      mix: liveMix(p),
     };
-  }, [arrangement, p, playback, scope, loopRegion]);
+  }, [arrangement, p, playback, scope, loopRegion, desk]);
+  // A freeze ends with the first edit that would make it untrue, or when its recording is gone.
+  const frozen = useRef(p);
+  useEffect(() => {
+    const was = frozen.current;
+    frozen.current = p;
+    if (was.id !== p.id || was.freezes === p.freezes) return;
+    const back = Object.keys(was.freezes).filter((id) => !(id in p.freezes) && !holds(was, p, id) && (BAND_CHANNELS.some((b) => b === id) || p.tracks.some((t) => t.id === id)));
+    if (back.length) toast(`${back.map((id) => channelName(p, id)).join(', ')} ${back.length > 1 ? 'were' : 'was'} changed, so ${back.length > 1 ? 'they play' : 'it plays'} live again instead of frozen.`);
+  }, [p, toast]);
+  const { update } = api;
+  useEffect(() => {
+    const ids = Object.keys(freezes);
+    if (!ids.length) return;
+    let live = true;
+    const look = () => void missingAssets(ids.map((id) => freezes[id].asset)).then((gone) => { if (live && gone.length) update((x) => unfreeze(x, ids.filter((id) => gone.includes(freezes[id].asset))), { record: false }); }).catch(() => { /* the audio store says so itself */ });
+    look();
+    const off = onAssets(look);
+    return () => { live = false; off(); };
+  }, [freezes, update]);
   const optRef = useRef(options);
   // An audition plays a changed copy of the song. Any edit ends it, and the real song goes back afterwards.
   const auditioning = useAudition((a) => a !== null);
   useEffect(() => { optRef.current = options; audition.stop(); }, [options, arrangement]);
-  useEffect(() => { if (!auditioning) engine.update(options(), arrangement); }, [options, arrangement, auditioning]);
+  /** While recording: which recordings of the song stay silent, because they are being replaced. */
+  const replacing = useRef<((song: Project) => AudioClip[]) | null>(null);
+  /** Whether that recording goes round the loop. Punching in goes straight through. */
+  const looping = useRef(false);
+  useEffect(() => {
+    if (auditioning) return;
+    const clips = getRecording().status === 'recording' ? replacing.current?.(p) : undefined;
+    const o = options();
+    engine.update(clips ? { ...o, open: true, loop: looping.current ? o.loop : null } : o, clips ? { ...arrangement, clips } : arrangement);
+  }, [options, arrangement, auditioning, p]);
 
   // Decide from refs, not render state, so rapid taps can never leave audio running behind a "Play" button.
   const starting = useRef(false);
   const seq = useRef(0);
   const togglePlay = useCallback(async () => {
+    if (getRecording().status === 'recording') { await stopRecording(); return; }
+    if (getRecording().status === 'saving') return;
     const mine = ++seq.current;
     if (engine.playing || starting.current) { engine.stop(); starting.current = false; setTransportStatus('stopped'); return; }
     starting.current = true;
@@ -142,13 +182,50 @@ export default function App({ report }: { report: StartReport }) {
     } catch { toast('Audio could not start on this device.'); setTransportStatus('stopped'); }
     finally { if (mine === seq.current) starting.current = false; }
   }, [api, reportLoad, toast]);
+  // Recording runs the same song, but past its end, once through, and without what it is about to replace.
+  useEffect(() => connectRecorder({
+    api, toast,
+    halt: () => { engine.stop(); setTransportStatus('stopped'); },
+    begin: async (from, r) => {
+      const mine = ++seq.current;
+      setTransportStatus('loading');
+      try {
+        const opts = optRef.current(), song = api.current();
+        looping.current = r.loop;
+        const kept = (x: Project) => thinArrangement({ ...renderArrangement(x), clips: withoutUnder(x, r.trackId, r.from, r.to).filter((c) => !c.mute).sort((a, b) => a.start - b.start) }, x.freezes).clips!.slice();
+        replacing.current = kept;
+        const res = await engine.start({ ...liveArrangement(song), clips: kept(song) }, { ...opts, open: true, loop: r.loop ? opts.loop : null }, from);
+        reportLoad(res);
+        if (mine === seq.current) setTransportStatus(res.started && engine.playing ? 'playing' : 'stopped');
+        return res.started && mine === seq.current;
+      } catch { toast('Audio could not start on this device.'); setTransportStatus('stopped'); return false; }
+    },
+  }), [api, toast, reportLoad]);
+  // A crash or a closed tab may have cut off a recording. What reached the disk can still be had.
+  useEffect(() => {
+    void strandedTakes().then((takes) => {
+      if (!takes.length) return;
+      toast(takes.length === 1 ? `The recording "${takes[0].name}" was cut off when StageWrite closed.` : `${takes.length} recordings were cut off when StageWrite closed.`, { label: 'Recover', run: () => {
+        void Promise.all(takes.map(recoverTake)).then(
+          (ids) => { const n = ids.filter(Boolean).length; toast(n ? 'Recovered. You will find it under Sounds in the browser.' : 'Nothing had been written of it yet.'); },
+          () => toast('It could not be recovered. It is kept, so you can try again.'),
+        );
+      } }, true);
+    }).catch(() => { /* asked again next time */ });
+  }, [toast]);
+  // The input belongs to a track: when that is gone, so is the reason to listen.
+  const armed = useRecording((r) => (r.status === 'ready' || r.status === 'opening' ? r.armed : null));
+  useEffect(() => { if (armed && !api.current().tracks.some((t) => t.id === armed)) disarm(); }, [api, armed, p.id, p.tracks]);
+  // Without a database, sounds are gone when the page closes, and nothing else would say so.
+  useEffect(() => { void assetsPersist().then((ok) => { if (!ok) toast('Sounds cannot be stored on this device right now. Recordings and imports are lost when this page closes, unless you export the song as a package.', undefined, true); }); }, [toast]);
   const goToStart = useCallback(() => {
     const seg = arrRef.current.segments.find((s) => s.sectionIndex === api.current().activeSection);
     engine.seek(getTransport().scope === 'section' && seg ? seg.start : 0);
   }, [api]);
   useEffect(() => () => { audition.stop(); engine.stop(); }, []);
-  useEffect(() => { if (mode === 'tune' && engine.playing) engine.stop(); }, [mode]);
+  useEffect(() => { if (mode !== 'tune') return; if (getRecording().status === 'recording') void stopRecording(); else if (engine.playing) engine.stop(); }, [mode]);
   useEffect(installShortcuts, []);
+  useEffect(installEscape, []);
 
   const watching = useRef(false);
   useEffect(() => {

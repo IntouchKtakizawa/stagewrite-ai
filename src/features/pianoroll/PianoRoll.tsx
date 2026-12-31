@@ -4,9 +4,11 @@ import { engine } from '../../audio/engine';
 import { MenuPopup } from '../../components/Menu';
 import { prettySymbol, useMediaQuery } from '../../components/ui';
 import { runCommand } from '../../app/commands';
-import { selectNotes, useStudio, useUi } from '../../app/studio';
+import { selectNotes, useNoteTrack, useStudio, useUi } from '../../app/studio';
 import { usePlayhead, useTransport } from '../../app/transport';
 import { chordSymbol } from '../../music/theory';
+import { barAt } from '../../music/metre';
+import { sectionSig } from '../../state/schema';
 import { barTicks, beatTicks, gridTicks, PPQ } from '../../music/timing';
 import { LIMITS, partNotes, sectionTicks, type Track } from '../../state/project';
 import { Roll, type Callbacks, type Model } from './controller';
@@ -22,11 +24,11 @@ import { setLoop, useRollCommands } from './useRollCommands';
 import './pianoroll.css';
 
 export function PianoRoll({ arrangement }: { arrangement: Arrangement }) {
-  const { track } = useStudio();
+  const { project: p } = useStudio(), track = useNoteTrack();
   if (!track) {
     return (
       <div className="pr-none">
-        <p>This song has no tracks. The piano roll writes notes on a track.</p>
+        <p>{p.tracks.length ? 'This track holds recordings. The piano roll writes notes on an instrument track.' : 'This song has no tracks. The piano roll writes notes on a track.'}</p>
         <button type="button" className="btn primary" onClick={() => runCommand('song.track')}>Add track</button>
       </div>
     );
@@ -55,15 +57,15 @@ function Editor({ arrangement, track }: { arrangement: Arrangement; track: Track
   const noteMenu = useNoteMenu();
   const finger = useMediaQuery('(pointer: coarse)');
 
-  const ts = p.timeSig;
+  const ts = sectionSig(p, section);
   const bar = barTicks(ts), beat = beatTicks(ts), grid = gridTicks(gridValue);
   const notes = partNotes(section, track.id);
   // Undo can remove notes that are still marked as selected.
   const selected = useMemo<ReadonlySet<string>>(() => new Set(noteIds.size ? notes.filter((n) => noteIds.has(n.id)).map((n) => n.id) : []), [notes, noteIds]);
-  const length = useMemo(() => sectionTicks(section, ts), [section, ts]);
+  const length = useMemo(() => sectionTicks(section, p.timeSig), [section, p.timeSig]);
   // One bar past the end can be drawn in, unless the section is as long as a section can be.
   const content = Math.max(length, Math.min((Math.ceil(length / bar) + 1) * bar, LIMITS.bars * bar));
-  const { segments } = arrangement;
+  const { segments, metres } = arrangement;
   const sectionIndex = p.sections.indexOf(section);
   const { commit, record, endTake } = useCommit(studio, section.id, track.id);
 
@@ -83,7 +85,7 @@ function Editor({ arrangement, track }: { arrangement: Arrangement; track: Track
 
   const model: Model = {
     songId: p.id, sectionId: section.id, trackId: track.id, notes, selected, ghosts, colour: p.tracks.indexOf(track), clef: track.clef, ts, bar, beat, length, content,
-    segments, sectionIndex, chords, loop, grid, snap, newLength, scale, flats, tool: r.tool, velocityOpen: r.velocity, follow: r.follow,
+    segments, metres, sectionIndex, chords, loop, grid, snap, newLength, scale, flats, tool: r.tool, velocityOpen: r.velocity, follow: r.follow,
   };
 
   // ---------- the canvas side ----------
@@ -95,7 +97,7 @@ function Editor({ arrangement, track }: { arrangement: Arrangement; track: Track
   const callbacks: Callbacks = {
     commit: (list, select) => { commit(() => list, { select: select ?? undefined }); },
     select: (ids) => selectNotes(ids),
-    audition: (pitch, vel = 90) => { void engine.preview(track.instrument, pitch, vel / 127); },
+    audition: (pitch, vel = 90) => { void engine.preview(track.instrument, pitch, vel / 127, undefined, undefined, track.patch); },
     chord: (i) => auditionChord(section.chords[i]),
     seek: (tick) => { const pass = activePass(segments, sectionIndex, engine.tick); if (pass) engine.seek(pass.start + Math.min(tick, pass.length - 1)); },
     loop: (range) => { const pass = activePass(segments, sectionIndex, engine.tick); if (pass) setLoop(studio, pass, range); },
@@ -126,13 +128,13 @@ function Editor({ arrangement, track }: { arrangement: Arrangement; track: Track
   // ---------- recording ----------
   useEffect(() => { endTake(); }, [playing, armed, endTake]);
   useLiveInput({
-    on: midi.status === 'on', armed, instrument: track.instrument, bpm: p.bpm, swing: p.playback.swing, bar: barTicks(p.timeSig), segments, sectionIndex, target: `${p.id}/${section.id}/${track.id}`,
+    on: midi.status === 'on', armed, instrument: track.instrument, patch: track.patch, bpm: p.bpm, swing: p.playback.swing, bar, segments, sectionIndex, target: `${p.id}/${section.id}/${track.id}`,
     repeats: section.repeat > 1 || (p.playback.loop && (scope === 'section' || p.sections.length === 1 || (!!loop && loop.end >= length))),
     write: record, light: (pitch, on) => roll.current?.setLit(pitch, on),
   });
 
   // ---------- words for screen readers ----------
-  const firstBar = useCallback(() => { const pass = locate(segments, sectionIndex, engine.tick)?.seg ?? segments.find((s) => s.sectionIndex === sectionIndex); return pass ? Math.floor(pass.start / bar) + 1 : 1; }, [segments, sectionIndex, bar]);
+  const firstBar = useCallback(() => { const pass = locate(segments, sectionIndex, engine.tick)?.seg ?? segments.find((s) => s.sectionIndex === sectionIndex); return pass ? barAt(metres, pass.start).bar + 1 : 1; }, [segments, metres, sectionIndex]);
   const chosen = useMemo(() => (selected.size ? notes.filter((n) => selected.has(n.id)) : []), [notes, selected]);
   const [said, setSaid] = useState('');
   useEffect(() => {

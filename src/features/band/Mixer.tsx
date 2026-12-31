@@ -1,87 +1,50 @@
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import { engine } from '../../audio/engine';
-import { setUi, useStudio } from '../../app/studio';
-import { MenuButton, MenuPopup } from '../../components/Menu';
-import { LIMITS, updatePlayback } from '../../state/project';
-import { listChannels, type Channel } from './channels';
+import { useLayout } from '../../app/layout';
+import { useStudio } from '../../app/studio';
+import { IconPlus, IconX } from '../../components/Icons';
+import { Seg } from '../../components/ui';
+import { channelPan } from '../../state/mixer';
+import { updatePlayback } from '../../state/project';
+import { useBounceJob } from '../mixer/bounceJob';
+import { Level, Strip, type RecordArm } from '../mixer/Strip';
+import { setAllWide, setView, useView } from '../mixer/view';
+import { listBuses, listChannels, type Channel } from './channels';
 import { Fader } from './Fader';
-import { InlineName } from './InlineName';
-import { PanKnob } from './Knob';
 import { MASTER_DEFAULT, setMaster, useMaster } from './master';
-import { hasChannelMeters, useMeter } from './meters';
-import { dbLabel, dbToGain, FADER_MARKS, gainToPos, panLabel } from './taper';
+import { dbLabel } from './taper';
 import { useChannelActions, useSelectedChannel } from './useChannelActions';
 import './band.css';
+import '../mixer/mixer.css';
 
-/** Levels of a new song, which a double-click goes back to. */
-const RESET: Record<string, number> = { chords: 0.8, bass: 0.75, drums: 0.7, click: 0.5 };
+const Mastering = lazy(() => import('../mixer/Mastering').then((m) => ({ default: m.Mastering })));
 
-function Meter({ id }: { id: string }) { return <div className="strip-meter" ref={useMeter(id)} aria-hidden />; }
-
-/** Fader, scale, meter and readout: the lower half of every strip. */
-function Level({ id, name, value, reset, meter, onPreview, onCommit }: { id: string; name: string; value: number; reset: number; meter: boolean; onPreview: (v: number) => void; onCommit: (v: number, key?: string) => void }) {
-  const [draft, setDraft] = useState<number | null>(null);
+/** How loud this device plays. It is not in the song and not in what is exported. */
+function Monitor() {
+  const level = useMaster();
   return (
-    <>
-      <div className="strip-level">
-        <div className="strip-scale" aria-hidden>{FADER_MARKS.map((db) => <span key={db} style={{ bottom: `${gainToPos(dbToGain(db)) * 100}%` }}>{-db}</span>)}</div>
-        <Fader vertical value={value} reset={reset} label={`${name} volume`} onPreview={onPreview} onCommit={onCommit} onShow={setDraft} />
-        {meter && <Meter id={id} />}
-      </div>
-      <output className="strip-db" aria-label={`${name} level in decibels`}>{dbLabel(draft ?? value)}</output>
-    </>
-  );
-}
-
-function Strip({ channel: c, pan, selected, actions: a }: { channel: Channel; pan: number | null; selected: boolean; actions: ReturnType<typeof useChannelActions> }) {
-  const [renaming, setRenaming] = useState(false);
-  const [menu, setMenu] = useState<DOMRect | null>(null);
-  const [panDraft, setPanDraft] = useState<number | null>(null);
-  const select = () => setUi({ trackId: c.id });
-  const context = (e: MouseEvent) => {
-    e.preventDefault();
-    select();
-    const r = e.currentTarget.getBoundingClientRect();
-    setMenu(e.clientX ? new DOMRect(e.clientX, e.clientY, 0, 0) : new DOMRect(r.left, r.top + 30, 0, 0));
-  };
-  return (
-    <div className={`strip ${selected ? 'selected' : ''}`} style={{ '--c': c.colour } as CSSProperties} role="group" aria-label={c.name} data-channel={c.id} onContextMenu={context}>
-      {renaming
-        ? <InlineName value={c.name} max={LIMITS.trackName} label="Track name" onDone={(name) => { if (name) a.rename(c.id, name); setRenaming(false); }} />
-        : <button type="button" className="strip-name" aria-pressed={selected} title={c.band ? c.name : `${c.name}. Double-click to rename`} onClick={select} onDoubleClick={c.band ? undefined : () => setRenaming(true)}>{c.name}</button>}
-      <MenuButton className="strip-sound" label={`${c.name} sound: ${c.sound}`} title={c.sound} items={a.soundItems(c.id)}><span>{c.sound}</span></MenuButton>
-      {pan === null ? <div className="strip-pan" /> : (
-        <div className="strip-pan">
-          <PanKnob value={pan} label={`${c.name} pan`} onPreview={(v) => a.previewPan(c.id, v)} onCommit={(v, key) => a.setPan(c.id, v, key)} onShow={setPanDraft} />
-          <small aria-hidden>{panLabel(panDraft ?? pan)}</small>
-        </div>
-      )}
-      <div className="strip-ms">
-        <button type="button" className="ms mute" aria-pressed={c.mute} aria-label={`Mute ${c.name}`} title="Mute" onClick={() => a.toggle(c.id, 'mute')}>M</button>
-        <button type="button" className="ms solo" aria-pressed={c.solo} aria-label={`Solo ${c.name}`} title="Solo" onClick={() => a.toggle(c.id, 'solo')}>S</button>
-      </div>
-      <Level id={c.id} name={c.name} value={c.volume} reset={RESET[c.id] ?? 0.8} meter={hasChannelMeters()} onPreview={(v) => a.previewVolume(c.id, v)} onCommit={(v, key) => a.setVolume(c.id, v, key)} />
-      {menu && <MenuPopup items={a.menuItems(c.id, () => setRenaming(true))} anchor={menu} label={`${c.name} menu`} onClose={() => setMenu(null)} />}
+    <div className="monitor" title="How loud this device plays. It is not part of the song, and an export does not hear it.">
+      <span>Monitor <small>(this device only)</small></span>
+      <Fader value={level} reset={MASTER_DEFAULT} label="Monitor level, this device only" onPreview={(v) => engine.setMonitor(v)} onCommit={(v) => setMaster(v)} />
+      <output>{dbLabel(level)}</output>
     </div>
   );
 }
 
-const Plain = ({ name, note, className, children }: { name: string; note: ReactNode; className?: string; children: ReactNode }) => (
-  <div className={`strip ${className ?? ''}`} role="group" aria-label={name}>
-    <div className="strip-name">{name}</div>
-    {note}
-    {children}
-  </div>
-);
+export interface MixerProps {
+  /** Gives the record button of an audio track. Without it, no strip has one. */
+  recordArm?: (trackId: string) => RecordArm | undefined;
+}
 
-export function Mixer() {
+export function Mixer({ recordArm }: MixerProps) {
   const { api, project: p } = useStudio();
   const actions = useChannelActions();
   const selectedId = useSelectedChannel();
-  const master = useMaster();
+  const view = useView(), job = useBounceJob(), phone = useLayout() === 'phone';
   const list = useRef<HTMLDivElement>(null);
-  const channels = listChannels(p);
   const pb = p.playback;
+  const master: Channel = { id: 'master', name: 'Master', sound: p.master.style === 'classic' ? 'Classic' : 'Clean', colour: 'var(--text)', band: false, kind: 'bus' as const, volume: p.master.volume, mute: false, solo: false };
+  const picked = [...view.picked].filter((id) => id !== 'master');
 
   // Choosing a track elsewhere brings its strip into view.
   useEffect(() => {
@@ -90,20 +53,42 @@ export function Mixer() {
     if (!el || !strip) return;
     if (strip.offsetLeft < el.scrollLeft) el.scrollLeft = strip.offsetLeft;
     else if (strip.offsetLeft + strip.offsetWidth > el.scrollLeft + el.clientWidth) el.scrollLeft = strip.offsetLeft + strip.offsetWidth - el.clientWidth;
-  }, [selectedId]);
+  }, [selectedId, p.buses.length]);
 
+  const show = (c: Channel) => <Strip key={c.id} channel={c} pan={channelPan(p, c.id)} selected={c.id === selectedId} actions={actions} arm={p.tracks.some((t) => t.id === c.id && t.kind === 'audio') ? recordArm?.(c.id) : undefined} />;
+  const end = show(master);
   return (
     <div className="mixer">
-      <div className="mix-strips" ref={list}>
-        {channels.map((c) => <Strip key={c.id} channel={c} pan={p.tracks.find((t) => t.id === c.id)?.pan ?? null} selected={c.id === selectedId} actions={actions} />)}
-        <Plain name="Click" note={<><div className="strip-sound strip-note">Metronome</div><div className="strip-pan" /></>}>
-          <div className="strip-ms"><button type="button" className="ms solo" aria-pressed={pb.metronome} aria-label="Metronome" title="Play the click with the song" onClick={() => api.update((prev) => updatePlayback(prev, { metronome: !prev.playback.metronome }))}>{pb.metronome ? 'On' : 'Off'}</button></div>
-          <Level id="click" name="Click" value={pb.mix.click} reset={RESET.click} meter={hasChannelMeters()} onPreview={(v) => actions.previewVolume('click', v)} onCommit={(v, key) => actions.setVolume('click', v, key)} />
-        </Plain>
+      <div className="mix-bar">
+        <Seg label="Page of the mixer" value={view.page} options={[{ value: 'strips', label: 'Channels' }, { value: 'mastering', label: 'Mastering' }]} onChange={(page) => setView({ page })} />
+        {view.page === 'strips' && (
+          <>
+            <Seg label="Width of the strips" value={view.turned.size ? '' : view.wide ? 'wide' : 'narrow'} options={[{ value: 'wide', label: 'Wide' }, { value: 'narrow', label: 'Narrow' }]} onChange={(w) => setAllWide(w === 'wide')} />
+            <button type="button" className="btn" disabled={actions.busesFull} title="Add a bus, which several channels can go through together" onClick={() => actions.createBus()}><IconPlus size={13} />Bus</button>
+            <button type="button" className="btn" disabled={!picked.length || actions.busesFull} title={picked.length ? 'Send the picked channels through a new bus' : 'Shift-click the names of channels to pick them first'} onClick={actions.group}>Group{picked.length > 0 && ` ${picked.length}`}</button>
+          </>
+        )}
+        {job && <div className="bounce-job" role="status"><span>Rendering {job.name}</span><progress max={1} value={job.share} aria-label="Rendering" /><button type="button" className="icon-btn" aria-label="Cancel the bounce" title="Cancel" onClick={job.cancel}><IconX size={14} /></button></div>}
+        <Monitor />
       </div>
-      <Plain name="Master" className="master" note={<><div className="strip-sound strip-note" title="Kept on this device, not in the song">All channels</div><div className="strip-pan" /><div className="strip-ms" /></>}>
-        <Level id="master" name="Master" value={master} reset={MASTER_DEFAULT} meter onPreview={(v) => engine.setMaster(v)} onCommit={(v) => setMaster(v)} />
-      </Plain>
+      {view.page === 'mastering' ? <Suspense fallback={null}><Mastering /></Suspense> : (
+        <div className="mix-desk">
+          <div className="mix-strips" ref={list}>
+            {listChannels(p).map(show)}
+            <div className="strip click" role="group" aria-label="Click">
+              <div className="strip-name">Click</div>
+              <div className="strip-sound strip-note">Metronome</div>
+              <div className="strip-blank" />
+              <div className="strip-pan" />
+              <div className="strip-ms"><button type="button" className="ms solo" aria-pressed={pb.metronome} aria-label="Metronome" title="Play the click with the song" onClick={() => api.update((prev) => updatePlayback(prev, { metronome: !prev.playback.metronome }))}>{pb.metronome ? 'On' : 'Off'}</button></div>
+              <Level id="click" name="Click" value={pb.mix.click} reset={0.5} onPreview={(v) => actions.previewVolume('click', v)} onCommit={(v, key) => actions.setVolume('click', v, key)} />
+            </div>
+            {listBuses(p).map(show)}
+            {phone && end}
+          </div>
+          {!phone && end}
+        </div>
+      )}
     </div>
   );
 }

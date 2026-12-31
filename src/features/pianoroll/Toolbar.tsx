@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { isMac, keyLabel, runCommand } from '../../app/commands';
 import { setUi, useStudio, useUi } from '../../app/studio';
+import { noteTracks } from '../../state/schema';
 import { IconChevron, IconMagnet, IconMore, IconPencil, IconPointer, IconTrash } from '../../components/Icons';
 import { MenuButton, type MenuItem } from '../../components/Menu';
 import { GRID_VALUES, type GridValue } from '../../music/timing';
@@ -65,7 +66,7 @@ export function Toolbar({ count, cramped, armed, onArm }: Props) {
   const canMidi = midiSupported();
 
   const places: MenuItem[] = [
-    ...p.tracks.map((t) => ({ id: t.id, label: t.name, checked: t.id === track?.id, run: () => setUi({ trackId: t.id }) })),
+    ...noteTracks(p).map((t) => ({ id: t.id, label: t.name, checked: t.id === track?.id, run: () => setUi({ trackId: t.id }) })),
     ...p.sections.map((s, i) => ({ id: s.id, label: s.name, checked: s.id === section.id, rule: i === 0, run: () => { api.update((prev) => (prev.activeSection === i ? prev : { ...prev, activeSection: i }), { record: false }); } })),
   ];
   const more: MenuItem[] = [

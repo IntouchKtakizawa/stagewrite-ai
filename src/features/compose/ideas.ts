@@ -7,10 +7,10 @@ import { ceilBar } from '../../music/compose/meter';
 import { chordAt, chordSpans, comfortable, pcOf, tonesOf } from '../../music/compose/scale';
 import { fitAround, isSingleLine, vary, type VaryKind } from '../../music/compose/vary';
 import type { NoteEvent } from '../../music/notes';
-import { barTicks } from '../../music/timing';
+import { barTicks, type TimeSignature } from '../../music/timing';
 import { noteName, prefersFlats, uid, type Chord, type Complexity } from '../../music/theory';
 import { pitchName } from '../pianoroll/names';
-import { LIMITS, partNotes, sectionTicks, updatePlayback, type Project, type Section, type Track } from '../../state/project';
+import { LIMITS, partNotes, sectionSig, sectionTicks, updatePlayback, type Project, type Section, type Track } from '../../state/project';
 
 export type WriteKind = 'chords' | 'melody' | 'harmony' | 'bass' | 'accompaniment' | 'variation';
 export type Where = 'section' | 'loop' | 'selection';
@@ -70,7 +70,7 @@ export function pitchRange(r: ComposeRequest, track: Track): [number, number] {
 export function writeIdea(p: Project, r: ComposeRequest, seed: number): Written {
   const s = p.sections[sectionIndex(p, r.sectionId)];
   if (!s) return { reason: 'This section is no longer in the song.' };
-  const { timeSig: ts, tonic, mode } = p, o = r.options, bar = barTicks(ts);
+  const { tonic, mode } = p, ts = sectionSig(p, s), o = r.options, bar = barTicks(ts);
   if (r.kind === 'chords') {
     const melody = o.fit ? partNotes(s, o.fit) : undefined;
     const written = writeChords(s.chords, {
@@ -94,7 +94,7 @@ export function writeIdea(p: Project, r: ComposeRequest, seed: number): Written 
   if (r.kind === 'variation' && picked) {
     // A variation may go wherever the original went, even past the comfortable range.
     const lo = Math.min(low, ...picked.map((n) => n.pitch)), hi = Math.max(high, ...picked.map((n) => n.pitch));
-    const out = vary(o.vary, picked, { ...context, low: lo, high: hi, contour: o.contour, length: sectionTicks(s, ts) });
+    const out = vary(o.vary, picked, { ...context, low: lo, high: hi, contour: o.contour, length: sectionTicks(s, p.timeSig) });
     if ('reason' in out) return out;
     const ids = new Set(r.noteIds), rest = partNotes(s, r.trackId).filter((n) => !ids.has(n.id));
     if (out.range) return { notes: out.notes, range: out.range, removes: null };
@@ -173,10 +173,10 @@ export const bandIsPlaying = (p: Project, kind: WriteKind): boolean => {
 export function basis(p: Project, r: ComposeRequest): string {
   const s = p.sections[sectionIndex(p, r.sectionId)];
   if (!s) return 'gone';
-  const { tonic, mode, timeSig } = p;
+  const { tonic, mode, timeSig } = p, ts = sectionSig(p, s);
   const slim = (n: NoteEvent) => [n.start, n.dur, n.pitch];
   const harmony = s.chords.map((c) => [c.root, c.quality, c.bass ?? null, c.beats]);
-  const base = [tonic, mode, timeSig.num, timeSig.den];
+  const base = [tonic, mode, ts.num, ts.den];
   if (r.kind === 'chords') {
     const spans = chordSpans(s.chords);
     const stays = s.chords.flatMap((c, i) => (c.locked || (r.where !== 'section' && (spans[i].start < r.range.start || spans[i].end > r.range.end)) ? [[c.id, spans[i].start, ...harmony[i]]] : []));
@@ -215,14 +215,14 @@ export function describe(p: Project, r: ComposeRequest, idea: Idea, flats = pref
 
 // ---------- where to write ----------
 
-/** The whole bars of the open section that a loop over song ticks covers, or why there are none. */
-export function loopRange(loop: Range | null, segment: { start: number; length: number } | undefined, p: Project): Range | { reason: string } {
+/** The whole bars of the open section that a loop over song ticks covers, or why there are none. `ts` is the metre of the section. */
+export function loopRange(loop: Range | null, segment: { start: number; length: number } | undefined, ts: TimeSignature): Range | { reason: string } {
   if (!loop) return { reason: 'Set a loop range on the arrangement ruler to use it here.' };
   if (!segment) return { reason: 'The loop range does not cover this section.' };
   const start = Math.max(0, loop.start - segment.start), end = Math.min(segment.length, loop.end - segment.start);
   if (end <= start) return { reason: 'The loop range does not cover this section.' };
-  const bar = barTicks(p.timeSig);
-  return { start: Math.floor(start / bar) * bar, end: Math.min(Math.max(segment.length, bar), ceilBar(end, p.timeSig)) };
+  const bar = barTicks(ts);
+  return { start: Math.floor(start / bar) * bar, end: Math.min(Math.max(segment.length, bar), ceilBar(end, ts)) };
 }
 /** From the first chosen note to the end of the last one. */
 export function selectionRange(notes: readonly NoteEvent[]): Range | null {

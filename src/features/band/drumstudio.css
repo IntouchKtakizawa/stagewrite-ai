@@ -1,0 +1,98 @@
+/* The drum studio: a pattern of up to 64 steps over the pads of a kit. Shares its bar with the band editor. */
+.ds { height: 100%; }
+.ds-bar { gap: 6px 14px; }
+.ds-pair { display: inline-flex; align-items: center; gap: 4px; }
+.ds-pair .seg button { min-width: 32px; font-family: var(--font-mono); font-weight: 400; }
+.ds-pair .band-field .num { width: 76px; }
+.ds-bar select.ds-which { width: 150px; font-weight: 600; }
+.ds-bar .inline-name { width: 150px; height: var(--ctl); }
+.ds-play { margin-left: auto; }
+.ds-rec i { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+.ds-rec[aria-pressed='true'] { background: var(--accent); border-color: transparent; color: var(--accent-ink); }
+.ds-rec[aria-pressed='true'] i { background: currentColor; }
+
+.ds-main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 236px; }
+.ds-scroll { min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; container-type: size; }
+.ds-grid { --head: 196px; --cell: minmax(24px, 1fr); position: relative; min-width: calc(var(--head) + var(--n) * 24px); max-width: calc(var(--head) + var(--n) * 60px); padding-bottom: 4px; }
+.ds-head, .ds-lane { display: grid; grid-template-columns: var(--head) repeat(var(--n), var(--cell)); }
+.ds-head { position: sticky; top: 0; z-index: 3; height: 20px; background: var(--paper); font: 400 11px/20px var(--font-mono); color: var(--muted); }
+.ds-head span { grid-row: 1; padding-left: 4px; }
+.ds-head .ds-hint { position: sticky; left: 0; grid-column: 1; padding-left: 12px; background: var(--paper); font-family: var(--font-ui); }
+.ds-lane { height: max(28px, var(--ctl)); }
+.ds-lane-head { position: sticky; left: 0; z-index: 2; display: flex; align-items: center; gap: 2px; min-width: 0; padding: 0 8px 0 4px; background: var(--paper); }
+.ds-lane-name { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 6px; height: calc(100% - 2px); padding: 0 8px; border-radius: var(--r-1); text-align: left; font-weight: 500; }
+.ds-lane-name span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-lane-name kbd { flex: none; min-width: 17px; padding: 1px 4px; border: 1px solid var(--line-strong); border-radius: var(--r-1); font: 400 11px/1.2 var(--font-mono); text-align: center; color: var(--muted); }
+.ds-lane-name:hover { background: var(--surface-2); }
+.ds-lane-name[data-lit] { background: var(--surface-3); }
+.ds-lane.chosen .ds-lane-name { background: var(--surface-3); font-weight: 650; }
+.ds-lane.off .ds-lane-name span { opacity: 0.6; }
+.ds-lane .ms { flex: none; width: 24px; height: 24px; }
+.ds-lane .ms:not(.solo)[aria-pressed='true'] { background: var(--text); color: var(--paper); box-shadow: none; }
+.ds-lane .icon-btn { width: 24px; height: 24px; }
+.ds-step { position: relative; min-width: 0; touch-action: pan-x pan-y; border: solid var(--paper); border-width: 1px 1.5px; border-radius: 4px; background: var(--surface-2); background-clip: padding-box; }
+.ds-step.alt { background-color: var(--surface); }
+.ds-step:hover { background-color: var(--surface-3); }
+/* A hit is as tall as it is loud, and as solid as it is certain. */
+.ds-step::before { content: ''; position: absolute; inset: auto 0 0; height: calc(18% + var(--v, 0) * 82%); border-radius: 2px; background: var(--c-hit); opacity: calc(0.3 + var(--p, 0) * 0.7); scale: 1 0; transform-origin: bottom; }
+.ds-step.on::before { scale: 1; }
+.ds-grid { --c-hit: color-mix(in srgb, var(--text) 72%, var(--paper)); }
+.ds-step.accent { --c-hit: var(--text); }
+.ds-step.accent::after { content: ''; position: absolute; inset: 0 0 auto; height: 4px; border-radius: 2px 2px 0 0; background: var(--accent); }
+.ds-step.maybe { box-shadow: inset 0 0 0 1px var(--control-line); }
+.ds-lane.off .ds-step { opacity: 0.45; }
+.ds-step:focus-visible { z-index: 1; outline-offset: -1px; }
+.ds-now { position: absolute; z-index: 1; top: 0; bottom: 0; width: calc((100% - var(--head)) / var(--n)); left: calc(var(--head) + var(--at) * (100% - var(--head)) / var(--n)); pointer-events: none; border-radius: 3px; box-shadow: inset 0 3px var(--accent); background: var(--accent-soft); }
+.ds-add { position: sticky; left: 4px; grid-column: 1; justify-content: flex-start; min-height: 24px; margin: 2px 4px; padding: 0 8px; font-size: var(--t-sm); }
+.ds-values { --head: 196px; position: sticky; bottom: 0; z-index: 3; display: grid; grid-template-columns: var(--head) minmax(0, 1fr); min-width: calc(var(--head) + var(--n) * 24px); max-width: calc(var(--head) + var(--n) * 60px); height: 66px; border-top: 1px solid var(--line-strong); background: var(--paper); }
+.ds-values .ds-lane-head { padding: 0 8px 0 12px; }
+.ds-bars { position: relative; margin: 3px 0; background: var(--surface); cursor: ns-resize; touch-action: none; }
+.ds-bars p { margin: 0; padding: 0 10px; font-size: var(--t-sm); line-height: 60px; color: var(--muted); }
+.ds-value { position: absolute; left: calc(var(--at) * 100% / var(--n)); width: calc(100% / var(--n)); top: 0; bottom: 0; }
+.ds-value::before { content: ''; position: absolute; left: calc(50% - 5px); width: 10px; bottom: 0; height: max(3px, var(--v) * 100%); border-top: 3px solid var(--text); background: color-mix(in srgb, var(--text) 26%, transparent); }
+
+.ds-side { min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 8px 10px; border-left: 1px solid var(--line); background: var(--surface); }
+.ds-kit { padding-bottom: 10px; }
+.ds-pad { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); container-type: inline-size; }
+.ds-pad-name { font-weight: 600; }
+.ds-pad .patch-controls { grid-template-columns: repeat(4, 1fr); padding: 2px 0; }
+.ds-pad-flags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ds-pad-flags .band-field select.select { min-width: 74px; }
+
+.ds-line { display: flex; align-items: center; gap: 6px; padding: 6px 12px; min-width: 0; border-top: 1px solid var(--line); background: var(--surface); }
+.ds-line > .btn { flex: none; }
+.ds-line p { margin: 0 0 0 6px; font-size: var(--t-sm); color: var(--muted); }
+.ds-line ol { display: flex; gap: 4px; min-width: 0; margin: 0 0 0 6px; padding: 2px; overflow-x: auto; scrollbar-width: thin; list-style: none; }
+.ds-line li { flex: none; display: flex; align-items: center; border-radius: var(--r-1); background: var(--surface-3); }
+.ds-line li.here { box-shadow: inset 0 -2px var(--accent); }
+.ds-line li .icon-btn { width: 24px; height: 24px; }
+.ds-block { display: flex; align-items: baseline; gap: 6px; min-height: max(24px, calc(var(--ctl) - 4px)); padding: 3px 4px 3px 8px; font-size: var(--t-sm); font-weight: 600; white-space: nowrap; }
+.ds-block small { font: 400 var(--t-xs) var(--font-mono); color: var(--muted); }
+
+.ds-none { align-items: flex-start; gap: 10px; padding: 24px; }
+.ds-none h2 { margin: 0; font-size: var(--t-xl); }
+.ds-none p { margin: 0; color: var(--muted); }
+.ds-none div { display: flex; flex-wrap: wrap; gap: 6px; max-width: 720px; }
+
+@media (max-width: 1100px) { .ds-play { margin-left: 0; } }
+@media (max-width: 767px) {
+  .ds { height: auto; }
+  .ds-bar { display: flex; }
+  .ds-bar .band-field .num { width: 76px; }
+  .ds-bar select.ds-which, .ds-bar .inline-name { width: 170px; }
+  .ds-play { flex-wrap: wrap; }
+  .ds-main { grid-template-columns: minmax(0, 1fr); }
+  .ds-scroll { container-type: normal; overflow: auto hidden; }
+  .ds-bar .band-field { display: inline-flex; }
+  .ds-grid, .ds-values { --head: 104px; }
+  .ds-lane { height: 58px; }
+  .ds-lane .ds-lane-head { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: 1fr 26px; gap: 0 2px; padding: 2px 4px 2px 2px; }
+  .ds-lane-name { grid-column: 1 / -1; height: 100%; padding: 0 6px; font-size: 13px; }
+  .ds-lane-name kbd { display: none; }
+  .ds-lane .ms, .ds-lane .icon-btn { width: 100%; height: 26px; }
+  .ds-hint { visibility: hidden; }
+  .ds-values .ds-lane-head { padding: 0; }
+  .ds-values .seg button { padding: 0 4px; font-size: 12px; }
+  .ds-side { border-left: 0; border-top: 1px solid var(--line); }
+  .ds-line { flex-wrap: wrap; padding-bottom: 12px; }
+}

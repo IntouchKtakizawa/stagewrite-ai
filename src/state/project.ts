@@ -1,9 +1,11 @@
+import { DAW_LIMITS } from './daw';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { generateProgression, GENRES, transposeChord, uid, type Chord } from '../music/theory';
 import { clampPitch, type NoteEvent } from '../music/notes';
-import { barQuarters, COMMON_TIME, stepsPerBar, type TimeSignature } from '../music/timing';
+import { barQuarters, COMMON_TIME, sameTs, stepsPerBar, type TimeSignature } from '../music/timing';
 import { fitDrums, instrumentLabel, isBassInstrument, type InstrumentId } from '../audio/presets';
-import { BAND_CHANNELS, LIMITS, playbackForGenre, SCHEMA_VERSION, type BandChannel, type PlaybackSettings, type Project, type Section, type Track } from './schema';
+import { thawChanged } from './freeze';
+import { BAND_CHANNELS, cleanDaw, emptyDaw, LIMITS, TRACK_BASE, playbackForGenre, SCHEMA_VERSION, sectionSig, type BandChannel, type PlaybackSettings, type Project, type Section, type Track } from './schema';
 import {
   acceptOverwrite, acceptRemote, addSnapshot, checkOpenSong, getCurrentId, getSong, isUnsaved, journalWaiting, keepChangesBeside, onRemoteChange,
   openInEditor, readSong, sameSong, sameWork, saveOpen, setCurrentId, writeJournal,
@@ -18,7 +20,7 @@ export const fitToBar = (chords: Chord[], ts: TimeSignature): Chord[] => chords.
 export const emptySection = (name: string, bars = 4): Section => ({ id: uid(), name, chords: [], repeat: 1, bars, notes: {} });
 
 export const newTrack = (instrument: InstrumentId, name = instrumentLabel(instrument)): Track => ({
-  id: uid(), name, instrument, volume: 0.8, pan: 0, mute: false, solo: false, clef: isBassInstrument(instrument) ? 'bass' : 'treble',
+  ...TRACK_BASE, id: uid(), name, instrument, volume: 0.8, pan: 0, mute: false, solo: false, clef: isBassInstrument(instrument) ? 'bass' : 'treble',
 });
 
 export function newProject(): Project {
@@ -27,6 +29,7 @@ export function newProject(): Project {
   const chords = generateProgression({ tonic, mode: 'major', genre, complexity: 'standard', length: 4 });
   const now = Date.now();
   return {
+    ...emptyDaw(),
     schemaVersion: SCHEMA_VERSION,
     id: uid(),
     name: 'Untitled song',
@@ -98,8 +101,10 @@ export const updateTrack = (p: Project, id: string, patch: Partial<Omit<Track, '
 
 export const addTrack = (p: Project, track: Track): Project => (p.tracks.length >= LIMITS.tracks ? p : { ...p, tracks: [...p.tracks, track] });
 
+/** Take out a track with its notes, recordings, effects and automation. */
 export const removeTrack = (p: Project, id: string): Project => ({
   ...p,
+  ...withoutChannel(p, id),
   tracks: p.tracks.filter((t) => t.id !== id),
   sections: p.sections.map((s) => {
     if (!s.notes[id]) return s;
@@ -107,6 +112,17 @@ export const removeTrack = (p: Project, id: string): Project => ({
     return { ...s, notes };
   }),
 });
+
+/** The studio parts of a song without anything that belongs to one channel. */
+export function withoutChannel(p: Project, id: string) {
+  const { [id]: _gone, ...strips } = p.strips;
+  return {
+    strips: id in p.strips ? strips : p.strips,
+    clips: p.clips.some((c) => c.trackId === id) ? p.clips.filter((c) => c.trackId !== id) : p.clips,
+    blocks: p.blocks.some((b) => b.trackId === id) ? p.blocks.filter((b) => b.trackId !== id) : p.blocks,
+    automation: p.automation.some((l) => l.channel === id) ? p.automation.filter((l) => l.channel !== id) : p.automation,
+  };
+}
 
 export const partNotes = (s: Section | undefined, trackId: string | null): NoteEvent[] => (s && trackId ? s.notes[trackId] ?? NO_NOTES : NO_NOTES);
 const NO_NOTES: NoteEvent[] = [];
@@ -150,13 +166,24 @@ export const transposeSong = (p: Project, semis: number): Project => ({
   })),
 });
 
-/** Change the metre. Chords that filled whole bars keep filling them, and drum patterns are refitted. */
+const refill = (chords: Chord[], from: number, to: number) => chords.map((c) => (c.beats % from === 0 ? { ...c, beats: Math.min(32, (c.beats / from) * to) } : c));
+
+/** Give one section a metre of its own, or null for that of the song. Its chords follow as they do when the song changes; its notes stay where they are. */
+export function setSectionTimeSignature(p: Project, index: number, ts: TimeSignature | null): Project {
+  const s = p.sections[index];
+  if (!s || (ts ? !!s.timeSig && sameTs(s.timeSig, ts) : !s.timeSig)) return p;
+  const { timeSig: _was, ...rest } = s, to = ts ?? p.timeSig;
+  return updateSection(p, index, () => ({ ...rest, ...(ts ? { timeSig: ts } : {}), chords: refill(s.chords, barQuarters(sectionSig(p, s)), barQuarters(to)) }));
+}
+
+/** Change the metre of the song. Chords that filled whole bars keep filling them, and drum patterns are refitted. */
 export function setTimeSignature(p: Project, ts: TimeSignature): Project {
   const from = barQuarters(p.timeSig), to = barQuarters(ts);
   if (p.timeSig.num === ts.num && p.timeSig.den === ts.den) return p;
   return {
     ...p, timeSig: ts,
-    sections: p.sections.map((s) => ({ ...s, chords: s.chords.map((c) => (c.beats % from === 0 ? { ...c, beats: Math.min(32, (c.beats / from) * to) } : c)) })),
+    // Sections with a metre of their own keep it.
+    sections: p.sections.map((s) => (s.timeSig ? s : { ...s, chords: refill(s.chords, from, to) })),
     playback: { ...p.playback, drums: fitDrums(p.playback.drums, stepsPerBar(ts)) },
   };
 }
@@ -189,10 +216,29 @@ export function moveTrack(p: Project, from: number, to: number): Project {
 export function duplicateTrack(p: Project, id: string, copyId = uid()): Project {
   const at = p.tracks.findIndex((t) => t.id === id);
   if (at < 0 || p.tracks.length >= LIMITS.tracks) return p;
+  const copied = copyChannel(p, id, copyId);
+  // What is over a limit would be cut off when the song is opened next.
+  if (copied.clips.length > DAW_LIMITS.clips || copied.blocks.length > DAW_LIMITS.blocks || copied.automation.length > DAW_LIMITS.lanes) return p;
   const copy: Track = { ...p.tracks[at], id: copyId, name: `${p.tracks[at].name.slice(0, LIMITS.trackName - 5)} copy`, solo: false };
   return {
-    ...p, tracks: [...p.tracks.slice(0, at + 1), copy, ...p.tracks.slice(at + 1)],
+    ...p, ...copied, tracks: [...p.tracks.slice(0, at + 1), copy, ...p.tracks.slice(at + 1)],
     sections: p.sections.map((s) => (s.notes[id]?.length ? { ...s, notes: { ...s.notes, [copyId]: s.notes[id].map((n) => ({ ...n, id: uid() })) } } : s)),
+  };
+}
+
+/** Give `copyId` the recordings, patterns, effects and automation of a channel. */
+function copyChannel(p: Project, id: string, copyId: string) {
+  const strip = p.strips[id];
+  // Automation names an effect by its id, so both get their new ids together.
+  const fresh = new Map((strip?.inserts ?? []).map((i) => [i.id, uid() + uid()]));
+  const takes = new Map<string, string>();
+  const take = (t: string | null) => { if (!t) return t; if (!takes.has(t)) takes.set(t, uid() + uid()); return takes.get(t)!; };
+  const target = (t: string) => { const [kind, insert, param] = t.split(':'); return kind === 'fx' && fresh.has(insert) ? `fx:${fresh.get(insert)}:${param}` : t; };
+  return {
+    strips: strip ? { ...p.strips, [copyId]: { ...strip, inserts: strip.inserts.map((i) => ({ ...i, id: fresh.get(i.id)! })) } } : p.strips,
+    clips: [...p.clips, ...p.clips.filter((c) => c.trackId === id).map((c) => ({ ...c, id: uid() + uid(), trackId: copyId, takes: take(c.takes) }))],
+    blocks: [...p.blocks, ...p.blocks.filter((b) => b.trackId === id).map((b) => ({ ...b, id: uid() + uid(), trackId: copyId }))],
+    automation: [...p.automation, ...p.automation.filter((l) => l.channel === id).map((l) => ({ ...l, id: uid() + uid(), channel: copyId, target: target(l.target), points: l.points.map((q) => ({ ...q, id: uid() + uid() })) }))],
   };
 }
 
@@ -201,8 +247,18 @@ export function restoreTrack(p: Project, from: Project, id: string): Project {
   const at = from.tracks.findIndex((t) => t.id === id);
   if (at < 0 || p.tracks.some((t) => t.id === id) || p.tracks.length >= LIMITS.tracks) return p;
   const notes = new Map(from.sections.map((s) => [s.id, s.notes[id]]));
+  const tracks = [...p.tracks.slice(0, at), from.tracks[at], ...p.tracks.slice(at)];
+  // Buses and patterns may have gone since, so the connections are checked again.
+  const daw = cleanDaw({
+    ...p,
+    strips: from.strips[id] ? { ...p.strips, [id]: from.strips[id] } : p.strips,
+    clips: [...p.clips, ...from.clips.filter((c) => c.trackId === id)],
+    blocks: [...p.blocks, ...from.blocks.filter((b) => b.trackId === id)],
+    automation: [...p.automation, ...from.automation.filter((l) => l.channel === id)],
+    // An effect may be waiting for another deleted channel, which can still come back too.
+  }, [...tracks, ...Object.values(p.strips).flatMap((s) => s.inserts.flatMap((i) => (i.side && !p.buses.some((b) => b.id === i.side) ? [{ id: i.side }] : [])))]);
   return {
-    ...p, tracks: [...p.tracks.slice(0, at), from.tracks[at], ...p.tracks.slice(at)],
+    ...p, strips: daw.strips, clips: daw.clips, blocks: daw.blocks, automation: daw.automation, tracks: [...p.tracks.slice(0, at), from.tracks[at], ...p.tracks.slice(at)],
     sections: p.sections.map((s) => { const n = notes.get(s.id); return n?.length ? { ...s, notes: { ...s.notes, [id]: n } } : s; }),
   };
 }
@@ -210,9 +266,10 @@ export function restoreTrack(p: Project, from: Project, id: string): Project {
 export const isBand = (id: string | null): id is BandChannel => BAND_CHANNELS.some((c) => c === id);
 export const updatePlayback = (p: Project, patch: Partial<PlaybackSettings>): Project => ({ ...p, playback: { ...p.playback, ...patch } });
 
-/** Flip mute or solo on a band channel or a track. */
+/** Flip mute or solo on a band channel, a track or a bus. */
 export function toggleChannel(p: Project, id: string, what: 'mute' | 'solo'): Project {
   if (isBand(id)) return updatePlayback(p, { [what]: { ...p.playback[what], [id]: !p.playback[what][id] } });
+  if (p.buses.some((b) => b.id === id)) return { ...p, buses: p.buses.map((b) => (b.id === id ? { ...b, [what]: !b[what] } : b)) };
   return { ...p, tracks: p.tracks.map((t) => (t.id === id ? { ...t, [what]: !t[what] } : t)) };
 }
 
@@ -220,10 +277,12 @@ export function toggleChannel(p: Project, id: string, what: 'mute' | 'solo'): Pr
 export function setChannelVolume(p: Project, id: string, volume: number): Project {
   const v = Math.min(1, Math.max(0, volume));
   if (isBand(id) || id === 'click') return updatePlayback(p, { mix: { ...p.playback.mix, [id]: v } });
+  if (id === 'master') return { ...p, master: { ...p.master, volume: v } };
+  if (p.buses.some((b) => b.id === id)) return { ...p, buses: p.buses.map((b) => (b.id === id ? { ...b, volume: v } : b)) };
   return updateTrack(p, id, { volume: v });
 }
 export const channelVolume = (p: Project, id: string): number =>
-  (isBand(id) || id === 'click' ? p.playback.mix[id] : p.tracks.find((t) => t.id === id)?.volume ?? 0);
+  (isBand(id) || id === 'click' ? p.playback.mix[id] : id === 'master' ? p.master.volume : (p.tracks.find((t) => t.id === id) ?? p.buses.find((b) => b.id === id))?.volume ?? 0);
 
 // ---------- hook: open song, undo/redo, autosave ----------
 
@@ -360,7 +419,7 @@ export function useProject() {
   /** Apply a change. Returns the new project so a caller can later check it is still the latest. */
   const update = useCallback((fn: (p: Project) => Project, opts: ChangeOptions = {}): Project => {
     const prev = ref.current;
-    const changed = fn(prev.present);
+    const changed = thawChanged(prev.present, fn(prev.present));
     if (changed === prev.present) return changed;
     // Looking at another section is not an edit: it does not date the song or count as unsaved work.
     const view = opts.record === false && sameWork(prev.present, changed);
@@ -444,6 +503,8 @@ export function useProject() {
     project: h.present, update, switchTo, undo, redo, undoIfLatest, saveState, flush, conflict, resolveConflict,
     /** Latest state, for event handlers that outlive a render. */
     current: useCallback(() => ref.current.present, []),
+    /** Every state that undo and redo can bring back, and the present one. */
+    states: useCallback(() => [...ref.current.past, ref.current.present, ...ref.current.future], []),
     canUndo: h.past.length > 0, canRedo: h.future.length > 0,
   };
 }

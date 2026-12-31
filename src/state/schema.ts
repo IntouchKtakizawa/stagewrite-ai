@@ -11,8 +11,12 @@ import {
 } from '../audio/presets';
 import { barTicks, COMMON_TIME, PPQ, stepsPerBar, type TimeSignature } from '../music/timing';
 import { clampPitch, clampVel, MIN_NOTE_TICKS, sortNotes, type NoteEvent } from '../music/notes';
+import { bool, isObj, num, oneOf, str, unit } from './parse';
+import { cleanDaw, emptyDaw, parseDaw, parsePatch, type DawState, type Patch } from './daw';
 
-export const SCHEMA_VERSION = 3;
+export * from './daw';
+
+export const SCHEMA_VERSION = 4;
 
 /** Notes are kept per section and per track, so sections can be repeated, moved and reused. */
 export interface Section {
@@ -23,14 +27,25 @@ export interface Section {
   repeat: number;
   /** Shortest length in bars. The section grows past it when its chords are longer. */
   bars: number;
+  /** Its own metre. Without one it has the metre of the song: ask `sectionSig`. */
+  timeSig?: TimeSignature;
   /** Track id to notes, in ticks from the start of the section. */
   notes: Record<string, NoteEvent[]>;
 }
 
+/** audio: holds recordings and imported sound. instrument and drum: hold notes. */
+export type TrackKind = 'instrument' | 'audio' | 'drum';
+
 export interface Track {
   id: string;
   name: string;
+  kind: TrackKind;
+  /** What plays the notes, unless `patch` does. Always set: it also chooses the clef and the MIDI programme. */
   instrument: InstrumentId;
+  /** A synthesiser, sampler or drum pads that play this track in place of `instrument`. */
+  patch: Patch | null;
+  /** One of the eight track colours, or null for the next one in order. */
+  colour: number | null;
   /** 0..1 */
   volume: number;
   /** -1 (left) .. 1 (right) */
@@ -39,6 +54,12 @@ export interface Track {
   solo: boolean;
   clef: 'treble' | 'bass';
 }
+
+/** What a track has besides its name and level when nothing else is said. */
+export const TRACK_BASE = { kind: 'instrument', patch: null, colour: null } satisfies Partial<Track>;
+
+/** Tracks that hold notes: what notation, MIDI and the piano roll work with. */
+export const noteTracks = (p: Pick<Project, 'tracks'>): Track[] => (p.tracks.some((t) => t.kind === 'audio') ? p.tracks.filter((t) => t.kind !== 'audio') : p.tracks);
 
 /** Channels played by the band: they follow the chords instead of holding notes. */
 export type BandChannel = 'chords' | 'bass' | 'drums';
@@ -61,7 +82,7 @@ export interface PlaybackSettings {
   solo: Record<BandChannel, boolean>;
 }
 
-export interface Project {
+export interface Project extends DawState {
   schemaVersion: number;
   id: string;
   name: string;
@@ -85,7 +106,7 @@ export interface Project {
   updatedAt: number;
 }
 
-export const LIMITS = { name: 80, sectionName: 24, notes: 20000, sections: 64, chordsPerSection: 256, repeat: 16, bars: 256, tracks: 24, notesPerPart: 20000, trackName: 40, folder: 40 };
+export const LIMITS = { name: 80, sectionName: 24, notes: 20000, sections: 64, chordsPerSection: 256, repeat: 16, bars: 256, tracks: 64, notesPerPart: 20000, trackName: 40, folder: 40 };
 /** Chord lengths offered in the UI, in quarter notes. Stored lengths may be any multiple of a sixteenth note, so a bar of 7/16 fits. */
 export const CHORD_BEATS = [1, 2, 3, 4, 6, 8] as const;
 export const MAX_CHORD_BEATS = 32;
@@ -94,17 +115,7 @@ const MAX_SECTION_TICKS = LIMITS.chordsPerSection * MAX_CHORD_BEATS * PPQ;
 /** Eighteen hours at 120 BPM. Playing and drawing a song takes work for every bar, so a file must not ask for more. */
 export const MAX_SONG_TICKS = 131_072 * PPQ;
 
-type Obj = Record<string, unknown>;
-const isObj = (x: unknown): x is Obj => !!x && typeof x === 'object' && !Array.isArray(x);
-const num = (x: unknown): number | undefined => (typeof x === 'number' && Number.isFinite(x) ? x : typeof x === 'string' && x.trim() !== '' && Number.isFinite(Number(x)) ? Number(x) : undefined);
 const pc = (x: unknown): number | undefined => { const n = num(x); return n === undefined ? undefined : ((Math.round(n) % 12) + 12) % 12; };
-const str = (x: unknown, max: number, fallback: string) => (typeof x === 'string' && x.trim() ? x.slice(0, max) : fallback);
-const oneOf = <T extends string>(x: unknown, allowed: readonly T[] | Record<T, unknown>, fallback: T): T => {
-  const list = (Array.isArray(allowed) ? allowed : Object.keys(allowed)) as readonly string[];
-  return typeof x === 'string' && list.includes(x) ? (x as T) : fallback;
-};
-const bool = (x: unknown, fallback: boolean) => (typeof x === 'boolean' ? x : fallback);
-const unit = (x: unknown, fallback: number) => { const n = num(x); return n === undefined ? fallback : Math.min(1, Math.max(0, n)); };
 
 export function parseChord(x: unknown): Chord | null {
   if (!isObj(x)) return null;
@@ -135,7 +146,10 @@ function parseTrack(x: unknown, i: number): Track | null {
     // Notes are kept by track id in a plain object, where these names already mean something.
     id: id in Object.prototype ? uid() : id,
     name: str(x.name, LIMITS.trackName, `Track ${i + 1}`),
+    kind: oneOf<TrackKind>(x.kind, ['instrument', 'audio', 'drum'], 'instrument'),
     instrument,
+    patch: parsePatch(x.patch),
+    colour: num(x.colour) === undefined ? null : ((Math.round(num(x.colour)!) % 8) + 8) % 8,
     volume: unit(x.volume, 0.8),
     pan: Math.min(1, Math.max(-1, num(x.pan) ?? 0)),
     mute: bool(x.mute, false),
@@ -157,26 +171,30 @@ function parseSection(x: unknown, i: number, trackIds: ReadonlySet<string>): Sec
       if (parsed.length) notes[id] = sortNotes(parsed);
     }
   }
-  const bars = num(x.bars);
+  const bars = num(x.bars), own = knownTimeSig(x.timeSig);
   // Before version 3 a section without chords could not exist, so an empty one there is damage.
   if (!chords.length && bars === undefined && !Object.keys(notes).length) return null;
   const repeat = Math.min(LIMITS.repeat, Math.max(1, Math.round(num(x.repeat) ?? 1)));
   return {
     id: str(x.id, 40, uid()), name: str(x.name, LIMITS.sectionName, `Part ${i + 1}`), chords, repeat,
-    bars: Math.min(LIMITS.bars, Math.max(1, Math.round(bars ?? 1))), notes,
+    bars: Math.min(LIMITS.bars, Math.max(1, Math.round(bars ?? 1))), notes, ...(own ? { timeSig: own } : {}),
   };
 }
 
-function parseTimeSig(x: unknown): TimeSignature {
-  if (!isObj(x)) return COMMON_TIME;
+function knownTimeSig(x: unknown): TimeSignature | null {
+  if (!isObj(x)) return null;
   const n = num(x.num), d = num(x.den);
-  if (n === undefined || !(d === 2 || d === 4 || d === 8 || d === 16) || n < 1 || n > 16) return COMMON_TIME;
+  if (n === undefined || !(d === 2 || d === 4 || d === 8 || d === 16) || n < 1 || n > 16) return null;
   return { num: Math.round(n), den: d };
 }
+const parseTimeSig = (x: unknown): TimeSignature => knownTimeSig(x) ?? COMMON_TIME;
 
-/** Length of one pass of a section: its chords, its notes or its minimum bars, whichever is longest, in whole bars. */
+/** The metre of a section: its own, or else that of the song. Nothing else may decide this. */
+export const sectionSig = (p: { timeSig: TimeSignature }, s: Pick<Section, 'timeSig'> | undefined): TimeSignature => s?.timeSig ?? p.timeSig;
+
+/** Length of one pass of a section: its chords, its notes or its minimum bars, whichever is longest, in whole bars. `ts` is the metre of the song. */
 export function sectionTicks(s: Section, ts: TimeSignature): number {
-  const bar = barTicks(ts);
+  const bar = barTicks(sectionSig({ timeSig: ts }, s));
   let end = s.chords.reduce((m, c) => m + c.beats * PPQ, 0);
   // Bars written out in full by the chords set the length even when they do not fill the last bar.
   const chordEnd = end;
@@ -277,7 +295,9 @@ export function parseProject(x: unknown): Project | null {
   const now = Date.now();
   const createdAt = num(x.createdAt) ?? now;
   const len = num(x.length);
+  const daw = (num(x.schemaVersion) ?? 0) >= 4 ? cleanDaw(parseDaw(x), tracks) : emptyDaw();
   return {
+    ...daw,
     schemaVersion: SCHEMA_VERSION,
     id: str(x.id, 40, uid()),
     name: str(x.name, LIMITS.name, 'Untitled song'),
@@ -308,13 +328,15 @@ export function parseProject(x: unknown): Project | null {
  * the other side. Links from every earlier version still open.
  */
 export function encodeShare(p: Project): string {
+  // Recordings cannot travel in a link.
+  const noted = noteTracks(p);
   const compact = {
-    v: SCHEMA_VERSION, n: p.name, t: p.tonic, m: p.mode, g: p.genre, b: p.bpm, o: p.notes.slice(0, 2000) || undefined,
+    v: 3, n: p.name, t: p.tonic, m: p.mode, g: p.genre, b: p.bpm, o: p.notes.slice(0, 2000) || undefined,
     q: [p.timeSig.num, p.timeSig.den],
-    k: p.tracks.length ? p.tracks.map((t) => [t.name, t.instrument, t.volume, t.pan, t.clef]) : undefined,
+    k: noted.length ? noted.map((t) => [t.name, t.instrument, t.volume, t.pan, t.clef]) : undefined,
     s: p.sections.map((s) => [
       s.name, s.repeat, s.chords.map((c) => [c.root, c.quality, c.beats, c.bass ?? -1]), s.bars,
-      p.tracks.map((t) => (s.notes[t.id] ?? []).flatMap((n) => [n.pitch, n.start, n.dur, n.vel])),
+      noted.map((t) => (s.notes[t.id] ?? []).flatMap((n) => [n.pitch, n.start, n.dur, n.vel])), ...(s.timeSig ? [[s.timeSig.num, s.timeSig.den]] : []),
     ]),
   };
   const bytes = new TextEncoder().encode(JSON.stringify(compact));
@@ -346,9 +368,9 @@ export function decodeShare(code: string): Project | null {
       timeSig: Array.isArray(c.q) ? { num: c.q[0], den: c.q[1] } : undefined, tracks,
       id: uid(), name: typeof c.n === 'string' ? c.n : 'Shared song', tonic: c.t, mode: c.m, genre: c.g, bpm: c.b, notes: c.o,
       sections: c.s.map((s: unknown) => {
-        const [name, repeat, chords, bars, parts] = Array.isArray(s) ? s : [];
+        const [name, repeat, chords, bars, parts, sig] = Array.isArray(s) ? s : [];
         return {
-          name, repeat, bars,
+          name, repeat, bars, timeSig: Array.isArray(sig) ? { num: sig[0], den: sig[1] } : undefined,
           notes: Object.fromEntries(trackIds.map((id, i) => [id, unpack(Array.isArray(parts) ? parts[i] : undefined)])),
           chords: Array.isArray(chords) ? chords.map((ch: unknown) => {
             const [root, quality, beats, bass] = Array.isArray(ch) ? ch : [];

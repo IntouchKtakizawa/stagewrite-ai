@@ -1,0 +1,26 @@
+import type { CSSProperties } from 'react';
+import { setUi, useStudio } from '../../app/studio';
+import { IconX } from '../../components/Icons';
+import { laneOf, removeLane, setLaneOn } from '../../state/mixer';
+import type { Channel } from '../band/channels';
+import type { Target } from './automation';
+import { chooseTarget } from './view';
+
+/** The head of a row while automation is shown: which control its line moves, and whether it does. */
+export function AutomationHead({ channel: c, target, targets, selected }: { channel: Channel; target: string; targets: readonly Target[]; selected: boolean }) {
+  const { api, project: p } = useStudio(), lane = laneOf(p, c.id, target), groups = [...new Set(targets.map((t) => t.group))];
+  const used = (id: string) => (laneOf(p, c.id, id) ? ' •' : '');
+  return (
+    <div className={`arr-head auto ${selected ? 'selected' : ''}`} style={{ '--c': c.colour } as CSSProperties} role="group" aria-label={c.name} data-channel={c.id}>
+      <i className="arr-head-colour" />
+      <button type="button" className="arr-head-name" aria-pressed={selected} onClick={() => { if (c.kind !== 'bus') setUi({ trackId: c.id }); }}><span>{c.name}</span></button>
+      <span className="arr-ms">
+        <button type="button" className="ms" aria-pressed={!!lane?.on} disabled={!lane} aria-label={`Use this automation of ${c.name}`} title={lane ? 'Use this line, or leave the control alone' : 'Nothing is drawn yet'} onClick={() => api.update((prev) => setLaneOn(prev, lane!.id, !lane!.on))}>A</button>
+        <button type="button" className="ms" disabled={!lane} aria-label={`Clear this automation of ${c.name}`} title="Take this line away" onClick={() => api.update((prev) => removeLane(prev, lane!.id))}><IconX size={11} /></button>
+      </span>
+      <select className="select arr-auto-target" value={target} aria-label={`Control to automate on ${c.name}`} onChange={(e) => chooseTarget(p.id, c.id, e.target.value)}>
+        {groups.map((g) => <optgroup key={g} label={g}>{targets.filter((t) => t.group === g).map((t) => <option key={t.id} value={t.id}>{t.name}{used(t.id)}</option>)}</optgroup>)}
+      </select>
+    </div>
+  );
+}

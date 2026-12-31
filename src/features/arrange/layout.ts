@@ -1,16 +1,14 @@
 // Timeline geometry as pure functions: ticks to pixels, what is visible, what is under the pointer.
 import type { Arrangement, Segment } from '../../audio/arrange';
+import { barAt, gridSize, metreAt, snapToGrid, tickOfBar, type GridSize, type Metres } from '../../music/metre';
 import { barTicks, beatTicks, pulseTicks, type TimeSignature } from '../../music/timing';
 
 export interface Span { start: number; end: number }
 
-/** Zoom is kept as pixels per bar, because that is what a person sees. */
+/** Zoom is kept as pixels per bar of the song's metre, because that is what a person sees. */
 export const ZOOM_MIN = 2;
 export const ZOOM_MAX = 640;
 export const clampZoom = (z: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
-
-/** Bars in the song, counting a part bar at the end as one. */
-export const barCount = (total: number, ts: TimeSignature) => Math.max(1, Math.ceil(total / barTicks(ts)));
 
 /** The zoom at which the whole song fits, leaving a little air after it. */
 export const fitZoom = (total: number, ts: TimeSignature, width: number) => clampZoom(Math.max(1, width - 48) / (Math.max(1, total) / barTicks(ts)));
@@ -41,34 +39,44 @@ export function visible<T extends { start: number }>(items: readonly T[], span: 
   return out;
 }
 
-export interface RulerMark { tick: number; bar: number; label: boolean }
+export interface RulerMark { tick: number; bar: number; label: boolean; /** Set where the metre changes. */ metre?: TimeSignature }
 /** Bar lines in view. Bars are counted through the whole song, like the position display. */
-export function rulerMarks(span: Span, ts: TimeSignature, zoom: number): RulerMark[] {
-  const bar = barTicks(ts);
+export function rulerMarks(span: Span, metres: Metres, zoom: number): RulerMark[] {
   const every = [1, 2, 4, 8, 16, 32, 64].find((n) => n * zoom >= 34) ?? 128;
   // Below a few pixels per bar, lines for every bar would only be grey noise.
   const step = zoom >= 7 ? 1 : every;
   const out: RulerMark[] = [];
-  for (let i = Math.max(0, Math.floor(span.start / bar / step) * step); i * bar <= span.end; i += step) out.push({ tick: i * bar, bar: i + 1, label: i % every === 0 });
+  for (let i = Math.max(0, Math.floor(barAt(metres, Math.max(0, span.start)).bar / step) * step), tick = tickOfBar(metres, i); tick <= span.end; i += step, tick = tickOfBar(metres, i)) out.push({ tick, bar: i + 1, label: i % every === 0 });
+  if (metres.length > 1) for (const m of metres) {
+    if (m.tick < span.start || m.tick > span.end) continue;
+    const at = out.findIndex((x) => x.tick >= m.tick), here = { tick: m.tick, bar: m.bar + 1, label: true, metre: m.ts };
+    if (at < 0) out.push(here); else out.splice(at, out[at].tick === m.tick ? 1 : 0, here);
+  }
   return out;
 }
 
 /** Beat lines between the bars, only when there is room for them. */
-export function beatMarks(span: Span, ts: TimeSignature, zoom: number): number[] {
-  const bar = barTicks(ts), pulse = pulseTicks(ts), beat = beatTicks(ts);
-  const px = zoom / bar;
-  const step = beat * px >= 14 ? beat : pulse * px >= 9 ? pulse : 0;
+export function beatMarks(span: Span, metres: Metres, ppt: number): number[] {
   const out: number[] = [];
-  if (step) for (let t = Math.max(0, Math.floor(span.start / step) * step); t <= span.end; t += step) if (t % bar) out.push(t);
+  metres.forEach(({ tick, ts }, i) => {
+    const bar = barTicks(ts), pulse = pulseTicks(ts), beat = beatTicks(ts), end = Math.min(span.end, (metres[i + 1]?.tick ?? Infinity) - 1);
+    const step = beat * ppt >= 14 ? beat : pulse * ppt >= 9 ? pulse : 0;
+    if (step) for (let t = Math.max(0, Math.floor((span.start - tick) / step) * step); tick + t <= end; t += step) if (t % bar) out.push(tick + t);
+  });
   return out;
 }
 
+/** What a drag sticks to. The lines of the grid follow the metre, so how far apart they are depends on the place. */
+export interface Grid { snap: (tick: number) => number; unitAt: (tick: number) => number }
 /** Grid that a dragged loop edge or the playhead sticks to at this zoom. */
-export const snapUnit = (ts: TimeSignature, zoom: number) => (zoom >= 200 ? beatTicks(ts) : zoom >= 90 ? pulseTicks(ts) : barTicks(ts));
+export function gridAt(metres: Metres, zoom: number): Grid {
+  const size: GridSize = zoom >= 200 ? 'beat' : zoom >= 90 ? 'pulse' : 'bar';
+  return { snap: (tick) => snapToGrid(metres, tick, size), unitAt: (tick) => gridSize(metreAt(metres, tick).ts, size) };
+}
 
 /** Nearest grid line or section edge. Sections may start off the bar, so their edges count too. */
-export function snapTick(tick: number, unit: number, edges: readonly number[], total: number): number {
-  let best = Math.round(tick / unit) * unit;
+export function snapTick(tick: number, grid: Grid, edges: readonly number[], total: number): number {
+  let best = grid.snap(tick);
   for (const e of edges) if (Math.abs(e - tick) < Math.abs(best - tick)) best = e;
   return Math.min(total, Math.max(0, best));
 }

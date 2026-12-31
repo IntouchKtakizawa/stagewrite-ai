@@ -4,7 +4,7 @@ import { IconPlus } from '../../components/Icons';
 import { Seg } from '../../components/ui';
 import { chordSymbol } from '../../music/theory';
 import { barTicks, PPQ } from '../../music/timing';
-import { LIMITS, type Section } from '../../state/project';
+import { LIMITS, sectionSig, type Section } from '../../state/project';
 import { Sym } from '../../components/Sym';
 import { blocks, changeEnd, heading, headingOf, insertHeading, matchSections, plain, syllables } from './lyrics';
 import './lyrics.css';
@@ -147,7 +147,7 @@ function Reader({ onWrite }: { onWrite: () => void }) {
     <div className="ly-read">
       <article>
         {list.map((b, i) => {
-          const s = sections[i], bars = s ? chordBars(s, barTicks(p.timeSig), (c) => chordSymbol(c, flats, spell)) : [];
+          const s = sections[i], bars = s ? chordBars(s, barTicks(sectionSig(p, s)), (c) => chordSymbol(c, flats, spell)) : [];
           return (
             <section key={i}>
               {b.heading && <h2>{b.heading}</h2>}

@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest';
+import { effectOf, ALL_EFFECTS } from '../../audio/fx/registry';
+import type { ParamDef } from '../../audio/fx/types';
+import { measure } from './bs1770';
+import { findEffects } from './catalog';
+import { compressorOut, eq3Response, hzToX, pitchOf, xToHz } from './curves';
+import { matchTrim, measureLoudness } from './loudness';
+import { MASTER_PRESETS, masterChain } from './masterPresets';
+import { parsePresets } from './presets';
+import { nudge, parseValue, tidy } from './values';
+
+const tone = (hz: number, db: number, seconds: number, rate = 48000) => Float32Array.from({ length: seconds * rate }, (_, i) => 10 ** (db / 20) * Math.sin((2 * Math.PI * hz * i) / rate));
+
+describe.each([['own', measure], ['in use', measureLoudness]])('loudness (%s)', (_name, meter) => {
+  it.each([44100, 48000])('reads the test tones of EBU Tech 3341 at %i Hz', (rate) => {
+    for (const level of [-23, -33]) { const x = tone(1000, level, 5, rate), m = meter([x, x], rate); expect(m.integrated).toBeCloseTo(level, 1); expect(m.shortTermMax).toBeCloseTo(level, 1); expect(m.samplePeak).toBeCloseTo(level, 1); }
+  });
+  // A low sample rate keeps these long songs quick to measure.
+  it('leaves quiet parts out', () => {
+    const rate = 16000, x = new Float32Array(rate * 24);
+    [[-36, 0, 4], [-23, 4, 20], [-36, 20, 24]].forEach(([level, a, b]) => x.set(tone(1000, level, b - a, rate), a * rate));
+    expect(meter([x, x], rate).integrated).toBeCloseTo(-23, 0);
+  }, 30000);
+  it('measures the range', () => {
+    const rate = 16000, x = new Float32Array(rate * 40);
+    x.set(tone(1000, -20, 20, rate)); x.set(tone(1000, -30, 20, rate), rate * 20);
+    expect(Math.abs(meter([x, x], rate).range - 10)).toBeLessThan(1);
+  }, 30000);
+  it('finds peaks between the samples', () => {
+    const x = Float32Array.from({ length: 48000 }, (_, i) => 0.5 * Math.sin((Math.PI / 2) * i + Math.PI / 4)), m = meter([x, x], 48000);
+    expect(m.samplePeak).toBeCloseTo(-9.03, 1);
+    expect(Math.abs(m.truePeak + 6.02)).toBeLessThan(0.3);
+  });
+  it('knows silence', () => { const m = meter([new Float32Array(48000), new Float32Array(48000)], 48000); expect([m.integrated, m.truePeak, m.range]).toEqual([-Infinity, -Infinity, 0]); });
+});
+
+it('level matching only turns down', () => {
+  expect(matchTrim(-10, -16)).toBeCloseTo(0.501, 3);
+  expect([matchTrim(-16, -10), matchTrim(-Infinity, -10)]).toEqual([1, 1]);
+});
+
+it('every master preset works in this version, with values its effects know, and ends in a limiter', () => {
+  for (const preset of MASTER_PRESETS) {
+    const chain = masterChain(preset);
+    expect(chain.length).toBeGreaterThan(2);
+    expect(chain.at(-1)!.type).toBe('limiter');
+    for (const r of chain) for (const [id, v] of Object.entries(r.params ?? {})) { const d = effectOf(r.type)!.params.find((x) => x.id === id); expect(d, `${r.type} ${id}`).toBeDefined(); expect(v).toBeGreaterThanOrEqual(d!.min); expect(v).toBeLessThanOrEqual(d!.max); }
+  }
+});
+
+describe('finding effects', () => {
+  it('by name, use and other words', () => {
+    const first = (words: string) => findEffects(words, new Set())[0]?.effects[0]?.id;
+    expect([first('limi'), first('echo'), first('vocal zzz')]).toEqual(['limiter', 'reverb', undefined]);
+  });
+  it('shows all, favourites first', () => {
+    const shelves = findEffects('', new Set(['gain']));
+    expect(shelves[0]).toMatchObject({ title: 'Favourites', effects: [{ id: 'gain' }] });
+    expect(new Set(shelves.slice(1).flatMap((s) => s.effects.map((e) => e.id))).size).toBe(ALL_EFFECTS.length);
+  });
+});
+
+describe('values', () => {
+  const def = (o: Partial<ParamDef>): ParamDef => ({ id: 'x', name: 'X', min: 0, max: 100, def: 0, unit: '', ...o });
+  const hz = def({ min: 20, max: 20000, unit: 'Hz', scale: 'log' });
+  it('are read as people type them', () => {
+    expect([parseValue(hz, '2.5k'), parseValue(hz, '440 Hz'), parseValue(hz, '1,5 kHz'), parseValue(hz, 'loud')]).toEqual([2500, 440, 1500, null]);
+    expect([parseValue(def({ min: -60, max: 0, unit: 'dB' }), '−18 dB'), parseValue(def({ unit: 's' }), '250 ms'), parseValue(def({ max: 2000, unit: 'ms' }), '1 s'), parseValue(def({ min: 1, max: 20, unit: ':1' }), '4:1')]).toEqual([-18, 0.25, 1000, 4]);
+  });
+  it('always move on a key press, and stay within the limits', () => {
+    for (const d of [hz, def({ min: -18, max: 18, unit: 'dB' }), def({ min: 0, max: 200, unit: '%' }), def({ min: 0, max: 4, step: 1 })]) { const v = tidy(d, (d.min + d.max) / 3); expect(nudge(d, v, 1)).toBeGreaterThan(v); expect(nudge(d, v, -1)).toBeLessThan(v); expect(nudge(d, d.max, 10)).toBe(d.max); }
+  });
+});
+
+describe('pictures', () => {
+  it('draw what the effects do', () => {
+    const p = { low: -6, mid: 0, high: 4, lowHz: 120, midHz: 1000, highHz: 8000 };
+    expect(eq3Response(p, 25, 48000)).toBeCloseTo(-6, 0);
+    expect(Math.abs(eq3Response(p, 1000, 48000))).toBeLessThan(0.3);
+    expect(xToHz(hzToX(440))).toBeCloseTo(440);
+    const c = { threshold: -20, ratio: 4, knee: 6 };
+    expect([compressorOut(c, -40), compressorOut(c, 0)]).toEqual([-40, -15]);
+    expect(compressorOut({ ...c, knee: 0 }, -20)).toBe(-20);
+  });
+  it('name notes', () => expect([pitchOf(69), pitchOf(60.4), pitchOf(0)]).toEqual([{ name: 'A4', cents: 0 }, { name: 'C4', cents: 40 }, null]));
+});
+
+it('saved presets survive damage', () => {
+  expect(parsePresets('nonsense')).toEqual({ effects: {}, channels: [] });
+  expect(parsePresets(JSON.stringify({ effects: { eq3: [{ name: ' Air ', params: { high: 3, low: 'x' } }, 4] }, channels: [{ id: 'a', name: '', inserts: [{ type: 'eq3', params: null }, {}] }] }))).toEqual({
+    effects: { eq3: [{ name: 'Air', params: { high: 3 } }] }, channels: [{ id: 'a', name: 'Preset', inserts: [{ type: 'eq3', on: true, params: {} }] }],
+  });
+});

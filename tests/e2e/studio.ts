@@ -10,7 +10,7 @@ export async function openStudio(page: Page, ui: Ui = {}, theme?: 'light' | 'dar
     if (sessionStorage.getItem('seeded')) return;
     sessionStorage.setItem('seeded', '1');
     localStorage.setItem('sw3:workspace', JSON.stringify(u));
-    if (t) localStorage.setItem('sw2:theme', JSON.stringify(t));
+    if (t) localStorage.setItem('sw2:theme', t);
   }, [ui, theme] as const);
   await page.goto('./');
   await expect(page.locator('.topbar')).toBeVisible();

@@ -1,0 +1,379 @@
+// The signal path: channels with their effects, faders and sends, the buses they go through and the
+// master. Playback and export build the same one, on different clocks.
+//
+//   voices ─ entry ┐
+//   clips ─────────┴ input ─ effects ─┬─ line ─ fader ─ pan ─┬─ out ─ bus or master
+//                                     └─ pre-fader sends     └─ sends
+//
+// Effects may answer late (see `latency`). Every connection is held back until it lines up with the
+// latest one that ends in the same place, so parallel paths never smear.
+import { pluginOf } from './plugins/catalogue';
+import type { AutomationLane, ChannelStrip, Insert } from '../state/daw';
+import { EMPTY_STRIP } from '../state/daw';
+import { laneRamps, laneValue } from './automation';
+import { effectOf } from './fx/registry';
+import type { Driven } from './plugins/drive';
+import { fxReady, makeFx, prepareFx, type FxNode } from './fx/host';
+import { fromUnit } from './fx/types';
+import type { DeskSpec } from './mix';
+import { buildMaster, MASTER_LATENCY, type ChannelMix } from './master';
+
+interface Wire { send: string | null; pre: boolean; gain: GainNode; delay: DelayNode | null; /** Last level asked for. */ level?: number; /** A line was moving it. */ held?: boolean }
+interface Channel {
+  id: string;
+  /** Where the built-in voices go in. */
+  entry: AudioNode;
+  input: GainNode;
+  fx: Map<string, FxNode>;
+  /** Order the effects are connected in now, or '' when they are not. */
+  chain: string;
+  line: GainNode;
+  gain: GainNode;
+  pan: StereoPannerNode;
+  wires: Wire[];
+  wiring: string;
+  stereo: boolean;
+  volumeHeld?: boolean;
+  panHeld?: boolean;
+  meter?: { nodes: AnalyserNode[]; split: ChannelSplitterNode };
+  /** Holds everything back so that a channel that moves an effect here, and is late, can keep up. */
+  hold: DelayNode | null;
+  /** The last of the effects, and the place where other channels listen. */
+  after: AudioNode;
+  tap: GainNode | null;
+  /** Channels that move effects here, by effect. */
+  keys: Map<string, { how: string; fx: FxNode; tap: AudioNode; delay: DelayNode }>;
+}
+export interface Level { peak: number; left: number; right: number }
+
+const NO_LANES: readonly AutomationLane[] = [];
+export const PLAIN: DeskSpec = { strips: {}, buses: [], master: { style: 'classic', volume: 0.9 }, lanes: NO_LANES, stereo: [] };
+const MASTER = 'master';
+const NOTHING: ReadonlySet<string> = new Set();
+
+export class Desk {
+  readonly ctx: BaseAudioContext;
+  readonly out: GainNode;
+  private spec: DeskSpec = PLAIN;
+  private mix: Record<string, ChannelMix> = {};
+  private channels = new Map<string, Channel>();
+  private sum: GainNode;
+  private tail: { input: GainNode; out: AudioNode; style: string } | null = null;
+  /** Seconds each channel's sound is late when it leaves its effects. */
+  private lateness = new Map<string, number>();
+  /** Parameters that lines are moving, by channel. */
+  private held = new Map<string, Set<string>>();
+  private failed = new Map<string, string>();
+  /** Called with the id of an effect that had to be taken out of the path, and why. */
+  onFailure: ((insert: string, message: string) => void) | null = null;
+  private scope = new Float32Array(1024);
+
+  constructor(ctx: BaseAudioContext, spec: DeskSpec = PLAIN, mix: Record<string, ChannelMix> = {}) {
+    this.ctx = ctx;
+    this.mix = mix;
+    this.sum = ctx.createGain();
+    this.out = ctx.createGain();
+    this.apply(spec);
+  }
+
+  private get inserts(): Insert[] { return Object.values(this.spec.strips).flatMap((s) => s.inserts); }
+  prepare(spec = this.spec): Promise<void> { return prepareFx(this.ctx, Object.values(spec.strips).flatMap((s) => s.inserts)); }
+
+  /** Seconds everything is late at the output. */
+  get latency(): number { return (this.lateness.get(MASTER) ?? 0) + (this.spec.master.style === 'classic' ? MASTER_LATENCY : 0); }
+
+  /** Bring the path in line with a song. Only what differs is touched, so it is cheap while a knob turns. */
+  apply(spec: DeskSpec) {
+    const old = this.spec;
+    this.spec = spec;
+    // An effect that failed over its file gets another chance when it is given another one.
+    if (this.failed.size) { const files = new Map(Object.values(old.strips).flatMap((s) => s.inserts).map((i) => [i.id, i.asset])); for (const i of this.inserts) if (files.has(i.id) && files.get(i.id) !== i.asset) this.failed.delete(i.id); }
+    if (!fxReady(this.ctx, this.inserts)) void this.prepare().then(() => { if (this.spec === spec) this.apply(spec); }, () => { for (const i of this.inserts) this.fail(i.id, 'The effects could not be loaded'); });
+    this.held = new Map();
+    for (const l of spec.lanes) if (l.on && l.points.length) {
+      const set = this.held.get(l.channel) ?? new Set<string>();
+      set.add(l.target);
+      this.held.set(l.channel, set);
+    }
+    this.measure();
+    if (this.tail?.style !== spec.master.style) {
+      if (this.tail) { this.tail.input.disconnect(); this.tail.out.disconnect(); }
+      if (spec.master.style === 'classic') this.tail = { ...buildMaster(this.ctx, this.masterLevel), style: 'classic' };
+      else { const g = this.ctx.createGain(); g.gain.value = this.masterLevel; this.tail = { input: g, out: g, style: 'clean' }; }
+      this.tail.out.connect(this.out);
+      // No pan on the master: it would turn a song that is all mono down by 3 dB.
+      const { gain } = this.channel(MASTER);
+      gain.disconnect();
+      gain.connect(this.tail.input);
+    } else if (old.master.volume !== spec.master.volume || old.lanes !== spec.lanes) this.tail.input.gain.setTargetAtTime(this.masterLevel, this.ctx.currentTime, 0.015);
+    for (const b of spec.buses) this.channel(b.id);
+    for (const c of this.channels.values()) this.fit(c);
+    // How late a plugin is, is only known once it is there.
+    if (Object.values(spec.strips).some((s) => s.inserts.some((i) => pluginOf(i.type)))) { this.measure(); for (const c of this.channels.values()) this.fit(c); }
+  }
+  private get masterLevel() { return this.held.get(MASTER)?.has('volume') ? 1 : this.spec.master.volume; }
+
+  private strip(id: string): ChannelStrip { return this.spec.strips[id] ?? EMPTY_STRIP; }
+
+  /** Work out how late every channel is, from the sources to the master. */
+  private measure() {
+    const { strips, buses } = this.spec, rate = this.ctx.sampleRate;
+    const own = (id: string) => (strips[id]?.inserts ?? []).reduce((n, i) => { const e = effectOf(i.type); return n + (this.failed.has(i.id) ? 0 : e?.latency ? Math.round(e.latency(rate)) / rate : this.node(id, i.id)?.latency ?? 0); }, 0);
+    this.lateness = new Map();
+    this.arrival = new Map();
+    const busIds = new Set(buses.map((b) => b.id)), ids = Object.keys(strips).filter((id) => id !== MASTER);
+    const late = (i: Insert, id: string) => { const e = effectOf(i.type); return this.failed.has(i.id) ? 0 : e?.latency ? Math.round(e.latency(rate)) / rate : this.node(id, i.id)?.latency ?? 0; };
+    const arrive = (id: string): number => {
+      const known = this.arrival.get(id);
+      if (known !== undefined) return known;
+      this.arrival.set(id, 0);
+      let at = 0;
+      if (id === MASTER || busIds.has(id)) for (const from of new Set([...ids, ...busIds])) { const s = strips[from] ?? EMPTY_STRIP; if ((busIds.has(s.output) ? s.output : MASTER) === id || s.sends.some((x) => x.bus === id)) at = Math.max(at, leave(from)); }
+      // An effect that is moved by another channel waits for it.
+      let before = 0;
+      for (const i of strips[id]?.inserts ?? []) { if (this.keyOf(id, i)) at = Math.max(at, leave(i.side!) - before); before += late(i, id); }
+      this.arrival.set(id, at);
+      return at;
+    };
+    const leave = (id: string): number => { const known = this.lateness.get(id); if (known !== undefined) return known; const v = arrive(id) + own(id); this.lateness.set(id, v); return v; };
+    [MASTER, ...busIds, ...ids].forEach(leave);
+  }
+  private arrival = new Map<string, number>();
+  /** The channel that moves an effect, if it is there. */
+  private keyOf(channel: string, i: Insert): string | null {
+    const { side } = i;
+    return side && side !== channel && side !== MASTER && (side in this.mix || this.spec.buses.some((b) => b.id === side)) && effectOf(i.type)?.sidechain ? side : null;
+  }
+
+  private channel(id: string): Channel {
+    let c = this.channels.get(id);
+    if (c) return c;
+    const { ctx } = this, make = () => ctx.createGain();
+    const input = id === MASTER ? this.sum : make();
+    c = { id, entry: input, input, fx: new Map(), chain: '-', line: make(), gain: make(), pan: ctx.createStereoPanner(), wires: [], wiring: '', stereo: false, hold: null, after: input, tap: null, keys: new Map() };
+    // A new channel starts at its level; only later changes glide.
+    const m = this.mix[id];
+    if (m && id !== MASTER) { c.gain.gain.value = m.gain; c.pan.pan.value = m.pan; }
+    c.line.connect(c.gain);
+    if (id !== MASTER) c.gain.connect(c.pan);
+    this.channels.set(id, c);
+    this.fit(c);
+    return c;
+  }
+
+  /** Bring one channel in line with the song. */
+  private fit(c: Channel) {
+    const { ctx } = this, s = this.strip(c.id), held = this.held.get(c.id) ?? NOTHING;
+    const stereo = c.id !== MASTER && (s.inserts.length > 0 || s.sends.some((x) => x.pre) || this.spec.stereo.includes(c.id) || this.spec.buses.some((b) => b.id === c.id));
+    if (stereo !== c.stereo) {
+      c.stereo = stereo;
+      c.input.channelCountMode = stereo ? 'explicit' : 'max';
+      if (stereo && c.entry === c.input) {
+        // The fader's pan makes a mono voice 3 dB quieter on each side. Effects turn mono into stereo,
+        // which would undo that, so voices are spread by a panner of their own before them.
+        c.entry = ctx.createStereoPanner();
+        c.entry.connect(c.input);
+      } else if (!stereo && c.entry !== c.input) {
+        // As in a song that never had effects here, where voices are mono up to the fader's pan. What
+        // still sounds through the panner is made mono again at the level it had before it.
+        const mono = ctx.createGain();
+        mono.channelCount = 1; mono.channelCountMode = 'explicit'; mono.gain.value = Math.SQRT2;
+        c.entry.disconnect();
+        c.entry.connect(mono).connect(c.input);
+        c.entry = c.input;
+      }
+    }
+    const heldFx = new Map<string, Set<string>>();
+    for (const t of held) if (t.startsWith('fx:')) { const [, insert, param] = t.split(':'); heldFx.set(insert, (heldFx.get(insert) ?? new Set()).add(param)); }
+    const nodes: FxNode[] = [], wanted = new Set<string>();
+    for (const i of s.inserts) {
+      if (this.failed.has(i.id)) continue;
+      const key = `${i.id} ${i.type} ${i.asset ?? ''}`;
+      let n = c.fx.get(key);
+      if (!n) {
+        try { n = makeFx(ctx, i, (m) => this.fail(i.id, m)) ?? undefined; } catch (e) { this.fail(i.id, e instanceof Error ? e.message : String(e)); }
+        if (!n) continue;
+        c.fx.set(key, n);
+      }
+      n.apply(i, heldFx.get(i.id) ?? NOTHING);
+      wanted.add(key);
+      nodes.push(n);
+    }
+    // Buses and the master are lined up by the wires that lead to them. Other channels wait by themselves.
+    const wait = c.id === MASTER || this.spec.buses.some((b) => b.id === c.id) ? 0 : this.arrival.get(c.id) ?? 0;
+    const chain = `${wait} ${[...wanted].join('|')}`;
+    if (chain !== c.chain) {
+      c.chain = chain;
+      c.input.disconnect();
+      for (const [key, n] of c.fx) { n.output.disconnect(); if (!wanted.has(key)) { n.dispose(); c.fx.delete(key); } }
+      c.hold?.disconnect();
+      c.hold = wait ? ctx.createDelay(Math.max(1, wait + 0.1)) : null;
+      let at: AudioNode = c.input;
+      if (c.hold) { c.hold.delayTime.value = wait; at.connect(c.hold); at = c.hold; }
+      for (const n of nodes) { at.connect(n.input); at = n.output; }
+      at.connect(c.line);
+      c.after = at;
+      if (c.tap) at.connect(c.tap);
+      c.wiring = '';
+    }
+    if (!held.has('volume') && c.volumeHeld) { c.line.gain.cancelScheduledValues(0); c.line.gain.value = 1; }
+    c.volumeHeld = held.has('volume');
+    if (c.panHeld && !held.has('pan')) { c.pan.pan.cancelScheduledValues(0); c.pan.pan.value = this.mix[c.id]?.pan ?? 0; }
+    c.panHeld = held.has('pan');
+    if (c.id !== MASTER) this.wire(c, s, c.after, held);
+    this.listen(c, s);
+  }
+
+  /** Let other channels move the effects of this one. */
+  private listen(c: Channel, s: ChannelStrip) {
+    const { ctx } = this, there = new Set<string>();
+    let at = this.arrival.get(c.id) ?? 0;
+    for (const i of s.inserts) {
+      const fx = this.failed.has(i.id) ? undefined : c.fx.get(`${i.id} ${i.type} ${i.asset ?? ''}`), from = fx?.key && this.keyOf(c.id, i);
+      if (fx?.key && from) {
+        there.add(i.id);
+        const source = this.channel(from), tap = source.tap ??= ctx.createGain(), wait = Math.max(0, at - (this.lateness.get(from) ?? 0)), how = `${from} ${wait}`, was = c.keys.get(i.id);
+        if (was?.how !== how || was.fx !== fx || was.tap !== tap) {
+          if (was) { was.tap.disconnect(was.delay); was.delay.disconnect(); }
+          source.after.connect(tap);
+          const delay = ctx.createDelay(Math.max(1, wait + 0.1));
+          delay.delayTime.value = wait;
+          tap.connect(delay);
+          delay.connect(fx.key.input, 0, fx.key.index);
+          fx.key.use(true);
+          c.keys.set(i.id, { how, fx, tap, delay });
+        }
+      }
+      at += fx?.latency ?? 0;
+    }
+    for (const [id, k] of c.keys) if (!there.has(id)) { k.tap.disconnect(k.delay); k.delay.disconnect(); k.fx.key?.use(false); c.keys.delete(id); }
+  }
+
+  /** Connect a channel to where it goes, with the delays that keep everything together. */
+  private wire(c: Channel, s: ChannelStrip, afterFx: AudioNode, held: ReadonlySet<string>) {
+    const { ctx } = this, buses = new Set(this.spec.buses.map((b) => b.id));
+    const to = buses.has(s.output) ? s.output : MASTER;
+    const wait = (id: string) => Math.max(0, (this.arrival.get(id) ?? 0) - (this.lateness.get(c.id) ?? 0));
+    const sends = s.sends.filter((x) => buses.has(x.bus) && x.bus !== c.id);
+    const wiring = JSON.stringify([to, wait(to), sends.map((x) => [x.bus, x.pre, wait(x.bus)])]);
+    const m = this.mix[c.id];
+    const levelOf = (w: Wire) => (m?.only && !m.only.includes(w.send ?? to) ? 0 : w.send === null ? (m?.dry === false ? 0 : 1) : w.pre && m?.silent ? 0 : sends.find((x) => x.bus === w.send)?.level ?? 0);
+    if (wiring !== c.wiring) {
+      c.wiring = wiring;
+      for (const w of c.wires) { w.gain.disconnect(); w.delay?.disconnect(); }
+      // The effects' output also feeds the fader; only the wires are taken off it.
+      for (const w of c.wires) if (w.pre) try { afterFx.disconnect(w.gain); } catch { /* it was connected to effects that are gone */ }
+      c.pan.disconnect();
+      if (c.meter) c.pan.connect(c.meter.split);
+      const wire = (from: AudioNode, dest: string, send: string | null, pre: boolean): Wire => {
+        const w: Wire = { send, pre, gain: ctx.createGain(), delay: null, held: held.has(`send:${send}`) }, seconds = wait(dest);
+        w.gain.gain.value = levelOf(w);
+        from.connect(w.gain);
+        if (seconds > 0) { w.delay = ctx.createDelay(Math.max(1, seconds + 0.1)); w.delay.delayTime.value = seconds; w.gain.connect(w.delay); }
+        (w.delay ?? w.gain).connect(this.channel(dest).input);
+        return w;
+      };
+      c.wires = [wire(c.pan, to, null, false), ...sends.map((x) => wire(x.pre ? afterFx : c.pan, x.bus, x.bus, x.pre))];
+      return;
+    }
+    for (const w of c.wires) if (!held.has(`send:${w.send}`)) { const v = levelOf(w); if (w.held) { w.held = false; w.gain.gain.cancelScheduledValues(0); } if (w.level !== v) { if (w.level !== undefined || w.gain.gain.value !== v) w.gain.gain.setTargetAtTime(v, ctx.currentTime, 0.015); w.level = v; } } else { w.level = undefined; w.held = true; }
+  }
+
+  private fail(insert: string, message: string) {
+    if (this.failed.has(insert)) return;
+    this.failed.set(insert, message);
+    this.onFailure?.(insert, message);
+    // Not from inside `fit`, which may be running now.
+    queueMicrotask(() => this.apply(this.spec));
+  }
+  /** Why an effect was taken out of the path, if it was. */
+  failureOf(insert: string): string | undefined { return this.failed.get(insert); }
+  /** Give effects that failed another chance. */
+  retry() { if (!this.failed.size) return; this.failed.clear(); this.apply(this.spec); }
+
+  setMix(mix: Record<string, ChannelMix>) {
+    const old = this.mix;
+    this.mix = { ...old, ...mix };
+    const t = this.ctx.currentTime;
+    for (const [id, m] of Object.entries(mix)) {
+      const c = this.channels.get(id), was = old[id];
+      if (!c || (was && was.gain === m.gain && was.pan === m.pan && was.silent === m.silent && was.dry === m.dry && `${was.only}` === `${m.only}`)) continue;
+      c.gain.gain.setTargetAtTime(m.gain, t, 0.015);
+      if (!c.panHeld) c.pan.pan.setTargetAtTime(m.pan, t, 0.015);
+      if (was?.silent !== m.silent || was?.dry !== m.dry || `${was?.only}` !== `${m.only}`) this.fit(c);
+    }
+  }
+  levelOf(id: string): ChannelMix | undefined { return this.mix[id]; }
+
+  /** Where the built-in voices of a channel go in. */
+  voices(id: string): AudioNode { return this.channel(id).entry; }
+  /** Where stereo sound goes in: recordings and samples of the user. */
+  stereo(id: string): AudioNode { return this.channel(id).input; }
+
+  /** Forget channels of deleted tracks. Call while nothing is sounding. */
+  prune(keep: Record<string, ChannelMix>) {
+    for (const [id, c] of this.channels) if (id !== MASTER && !(id in keep)) {
+      for (const n of [c.entry, c.input, c.line, c.gain, c.pan]) n.disconnect();
+      for (const w of c.wires) { w.gain.disconnect(); w.delay?.disconnect(); }
+      // Channels that stay let go of it first: a connection that is gone cannot be taken apart again.
+      for (const o of this.channels.values()) for (const [insert, k] of o.keys) if (o !== c && k.tap === c.tap) { k.tap.disconnect(k.delay); k.delay.disconnect(); k.fx.key?.use(false); o.keys.delete(insert); }
+      c.hold?.disconnect(); c.tap?.disconnect();
+      for (const k of c.keys.values()) { try { k.tap.disconnect(k.delay); } catch { /* the other channel went first */ } k.delay.disconnect(); }
+      for (const n of c.fx.values()) n.dispose();
+      this.channels.delete(id);
+      delete this.mix[id];
+    }
+  }
+
+  // ---------- meters ----------
+
+  /** Peak level after the fader and pan, 0..1 and above when it is too loud. A meter is only attached once somebody looks. */
+  level(id: string): Level {
+    const c = this.channels.get(id);
+    if (!c) return { peak: 0, left: 0, right: 0 };
+    if (!c.meter) {
+      const split = this.ctx.createChannelSplitter(2);
+      split.channelCount = 2; split.channelCountMode = 'explicit';
+      const nodes = [0, 1].map((ch) => { const a = this.ctx.createAnalyser(); a.fftSize = this.scope.length; split.connect(a, ch); return a; });
+      (id === MASTER ? this.out : c.pan).connect(split);
+      c.meter = { nodes, split };
+    }
+    const [left, right] = c.meter.nodes.map((a) => { a.getFloatTimeDomainData(this.scope); let peak = 0; for (const x of this.scope) { const v = x < 0 ? -x : x; if (v > peak) peak = v; } return peak; });
+    return { peak: Math.max(left, right), left, right };
+  }
+  /** Follow the meter of an effect. */
+  watch(channel: string, insert: string, fn: (v: number) => void): () => void { return this.node(channel, insert)?.watch(fn) ?? (() => {}); }
+  node(channel: string, insert: string): FxNode | undefined { const c = this.channels.get(channel); return c && [...c.fx].find(([k]) => k.startsWith(`${insert} `))?.[1]; }
+
+  // ---------- automation ----------
+
+  /** The parameter a line moves, and how its 0..1 is turned into the parameter's own values. */
+  private target(l: AutomationLane): { param: Driven; value: (v: number) => number; bent: boolean } | null {
+    if (l.target === 'volume') return { param: this.channel(l.channel).line.gain, value: (v) => v, bent: false };
+    const c = this.channel(l.channel);
+    if (l.target === 'pan') return l.channel === MASTER ? null : { param: c.pan.pan, value: (v) => v * 2 - 1, bent: false };
+    if (l.target.startsWith('send:')) { const w = c.wires.find((x) => x.send === l.target.slice(5)); return w ? { param: w.gain.gain, value: (v) => v, bent: false } : null; }
+    if (!l.target.startsWith('fx:')) return null;
+    const [, insert, id] = l.target.split(':');
+    const def = effectOf(this.strip(l.channel).inserts.find((i) => i.id === insert)?.type ?? '')?.params.find((d) => d.id === id), param = this.node(l.channel, insert)?.param(id);
+    return param ? { param, value: def ? (v) => fromUnit(def, v) : (v) => param.minValue + v * (param.maxValue - param.minValue), bent: def?.scale === 'log' } : null;
+  }
+  private get lanes() { return this.spec.lanes.filter((l) => l.on && l.points.length); }
+
+  /** Put every automated parameter where its line is at `tick`, from `time` on. */
+  prime(tick: number, time: number) {
+    for (const l of this.lanes) { const t = this.target(l); if (!t) continue; t.param.cancelScheduledValues(time); t.param.setValueAtTime(t.value(laneValue(l, tick)), time); }
+  }
+  /** Follow the lines from one place to the next. Stretches must be given in order and without gaps. */
+  automate(from: number, to: number, timeOf: (tick: number) => number) {
+    for (const l of this.lanes) {
+      const t = this.target(l);
+      if (t) for (const r of laneRamps(l, from, to, t.bent)) { const v = t.value(r.value), at = Math.max(0, timeOf(r.tick)); if (r.jump) t.param.setValueAtTime(v, at); else t.param.linearRampToValueAtTime(v, at); }
+    }
+  }
+
+  /** Resolves once the audio thread has everything that hosted plugins were told. */
+  async settle() { await Promise.all([...this.channels.values()].flatMap((c) => [...c.fx.values()].map((n) => n.settle?.()))); }
+
+  dispose() { for (const c of this.channels.values()) for (const n of c.fx.values()) n.dispose(); }
+}

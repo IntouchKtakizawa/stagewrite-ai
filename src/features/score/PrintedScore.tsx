@@ -12,18 +12,17 @@ interface Props { project: Project; bars: ScoreBar[]; staves: ScoreStaff[]; fift
 /** The whole score for paper. It sits beside the app and only print can see it. */
 export function PrintedScore({ project, bars, staves, fifths, tempo, header, composer }: Props) {
   const root = useRef<HTMLDivElement>(null);
-  const ts = project.timeSig;
   const page = pageWidth(staves.length);
-  const systems = useMemo(() => layoutScore(bars, staves, fifths, ts, { width: page, narrow: false, tempo: tempo !== null }), [bars, staves, fifths, ts, tempo, page]);
+  const systems = useMemo(() => layoutScore(bars, staves, fifths, { width: page, narrow: false, tempo: tempo !== null }), [bars, staves, fifths, tempo, page]);
   useLayoutEffect(() => {
     document.documentElement.classList.add('score-printing');
     return () => document.documentElement.classList.remove('score-printing');
   }, []);
   useLayoutEffect(() => {
     root.current!.querySelectorAll<HTMLElement>('.score-print-system').forEach((el, i) => {
-      engraveSystem(el, { system: systems[i], bars, staves, fifths, ts, tempo, narrow: false, width: page });
+      engraveSystem(el, { system: systems[i], bars, staves, fifths, tempo, narrow: false, width: page });
     });
-  }, [systems, bars, staves, fifths, ts, tempo, page]);
+  }, [systems, bars, staves, fifths, tempo, page]);
   return (
     <div className="score-print" ref={root}>
       {header && (

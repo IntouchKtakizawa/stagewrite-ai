@@ -2,10 +2,11 @@
 // transport and puts the open song back afterwards, with the playhead where it was.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStudio } from '../../app/studio';
+import { getRecording, stopRecording } from '../../app/recording';
 import { setTransportStatus, useTransport } from '../../app/transport';
-import { renderArrangement } from '../../audio/arrange';
 import { engine } from '../../audio/engine';
-import { mixLevels } from '../../audio/mix';
+import { liveArrangement, liveDesk, liveMix } from '../../audio/frozen';
+import { tempoOf } from '../../music/tempo';
 import type { Project } from '../../state/schema';
 
 export interface Preview {
@@ -32,16 +33,18 @@ export function usePreview(): Preview {
     const p = current();
     engine.stop();
     setTransportStatus('stopped');
-    engine.update({ mix: mixLevels(p) }, renderArrangement(p));
+    engine.update({ bpm: p.bpm, tempo: tempoOf(p), desk: liveDesk(p), mix: liveMix(p) }, liveArrangement(p));
     engine.seek(back);
   }, [current]);
 
-  const play = useCallback((next: string, song: Project, from = 0) => {
+  const play = useCallback(async (next: string, song: Project, from = 0) => {
+    // Two songs cannot share the transport: what is being recorded is kept first.
+    if (getRecording().status === 'recording') await stopRecording();
     rest.current ??= engine.tick;
     setId(next);
     engine.stop();
     setTransportStatus('loading');
-    engine.start(renderArrangement(song), { bpm: song.bpm, humanize: song.playback.humanize, metronome: false, countIn: false, loop: null, mix: mixLevels(song) }, from)
+    engine.start(liveArrangement(song), { bpm: song.bpm, tempo: tempoOf(song), desk: liveDesk(song), humanize: song.playback.humanize, metronome: false, countIn: false, loop: null, mix: liveMix(song) }, from)
       .then((r) => { if (r.started) setTransportStatus('playing'); })
       .catch(() => { toast('Audio could not start on this device.'); stop(); });
   }, [stop, toast]);

@@ -48,7 +48,8 @@ export function Sheet({ open, onClose, children, label, className = 'sheet' }: {
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    const onCancel = (e: Event) => { e.preventDefault(); closeRef.current(); };
+    // Leaving the system's file chooser sends the same event from the file field, which is no reason to close.
+    const onCancel = (e: Event) => { if (e.target !== d) return; e.preventDefault(); closeRef.current(); };
     const onClosed = () => {
       document.documentElement.classList.remove('modal-open');
       const el = opener.current as HTMLElement | null;

@@ -1,5 +1,33 @@
 # Changelog
 
+## 4.0.0-beta.1
+
+[What was tested and what is missing](docs/studio-4/STATUS.md)
+
+### New
+
+- Recording from a microphone or interface, with count-in, punch, loop takes, monitoring and correction of lateness.
+- Import of WAV, MP3, FLAC, AIFF, M4A, AAC and OGG onto audio tracks, and an editor that never changes the original.
+- Time-stretch, pitch-shift, warping, and estimates of tempo and key.
+- A view of the notes in a recording of one voice, where each can be moved, split, joined, steadied and snapped to the scale.
+- A sampler with slices, 16 pads and keys, and a library of your own sounds.
+- 40 effects with presets and chains, among them pitch correction, guitar amplifiers and cabinets, and a convolution reverb that takes your own impulse responses.
+- Buses, sends, groups, automation, markers and tempo changes.
+- Sidechain: a compressor, gate or expander that is moved by another channel.
+- Freezing: a channel plays a recording of itself until it is changed. Exports use the original.
+- Sections can have a time signature of their own, also in MIDI and MusicXML files.
+- Settings for slow computers: lighter playback and a longer sound buffer. Exports are not touched.
+- Mastering with loudness and true peak, and a before and after at the same level.
+- 291 instrument presets, 15 drum kits and a drum studio.
+- Stems, and packages that carry a song with all its sounds.
+- A host for Web Audio Modules 2 plugins, with one plugin built in.
+- Templates for recording over a beat, vocals, guitar, podcasts, sampling, hip-hop and remixes.
+
+### Changed
+
+- Escape lets go of anything that is being dragged and leaves it as it was.
+- The content security policy allows WebAssembly (`'wasm-unsafe-eval'`), which stretching sound needs. It does not allow scripts from text.
+
 ## 3.0.0
 
 ### New

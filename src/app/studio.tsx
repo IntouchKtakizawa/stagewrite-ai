@@ -5,11 +5,13 @@ import type { GridValue } from '../music/timing';
 import { getLayout, onLayout } from './layout';
 
 export type Mode = 'projects' | 'studio' | 'learn' | 'tune';
-export type EditorId = 'chords' | 'piano' | 'score' | 'drums' | 'mixer' | 'lyrics';
+export type EditorId = 'chords' | 'piano' | 'score' | 'drums' | 'mixer' | 'lyrics' | 'audio' | 'sampler';
 /** On phones one pane is shown at a time. */
 export type Pane = 'arrange' | 'editor' | 'inspector';
+/** What the browser at the left shows. */
+export type BrowserTab = 'sounds' | 'instruments' | 'effects';
 export type InspectorTab = 'details' | 'compose';
-export type DialogId = 'settings' | 'export' | 'import' | 'shortcuts' | 'palette' | 'history' | 'new' | null;
+export type DialogId = 'settings' | 'export' | 'import' | 'shortcuts' | 'palette' | 'history' | 'new' | 'recording' | null;
 export type ThemePref = 'system' | 'dark' | 'light';
 export type Spelling = 'auto' | 'sharps' | 'flats';
 
@@ -42,6 +44,12 @@ export function useStudio(): Studio {
   return s;
 }
 
+/** The selected track when it holds notes. Recordings have no notes to write, engrave or compose on. */
+export function useNoteTrack(): Track | null {
+  const { track } = useStudio();
+  return track?.kind === 'audio' ? null : track;
+}
+
 // ---------- workspace state: small, outside React, readable from anywhere ----------
 
 export interface UiState {
@@ -62,6 +70,12 @@ export interface UiState {
   chordId: string | null;
   /** Loop region in song ticks; null loops everything (or the section, when playing a section). */
   loopRegion: { start: number; end: number } | null;
+  /** The browser at the left of the workspace, or null when it is closed. */
+  browser: BrowserTab | null;
+  /** Selected recordings on the timeline. The first one is open in the audio editor. */
+  clipIds: ReadonlySet<string>;
+  /** The effect whose controls are open, by the id of its insert. */
+  insertId: string | null;
 }
 
 const KEY = 'sw3:workspace';
@@ -69,10 +83,10 @@ const PERSISTED = ['mode', 'editor', 'pane', 'inspector', 'inspectorOpen', 'spli
 const NONE: ReadonlySet<string> = new Set();
 const DEFAULTS: UiState = {
   mode: 'studio', editor: 'chords', pane: 'editor', inspector: 'details', inspectorOpen: true, split: 0.36,
-  grid: '1/16', snap: true, trackId: null, noteIds: NONE, chordId: null, loopRegion: null,
+  grid: '1/16', snap: true, trackId: null, noteIds: NONE, chordId: null, loopRegion: null, browser: null, clipIds: NONE, insertId: null,
 };
 const ALLOWED: Partial<Record<keyof UiState, readonly unknown[]>> = {
-  mode: ['projects', 'studio', 'learn', 'tune'], editor: ['chords', 'piano', 'score', 'drums', 'mixer', 'lyrics'],
+  mode: ['projects', 'studio', 'learn', 'tune'], editor: ['chords', 'piano', 'score', 'drums', 'mixer', 'lyrics', 'audio', 'sampler'],
   pane: ['arrange', 'editor', 'inspector'], inspector: ['details', 'compose'],
   grid: ['1/1', '1/2', '1/4', '1/4T', '1/8', '1/8T', '1/16', '1/16T', '1/32'],
 };

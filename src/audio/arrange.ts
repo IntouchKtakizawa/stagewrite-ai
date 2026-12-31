@@ -2,9 +2,12 @@
 // export all read this list, so what is exported is what was playing.
 import { bassNote, findShapes, pianoVoicing, shapeNotes } from '../music/voicings';
 import { QUALITIES, type Chord } from '../music/theory';
+import { tempoOf } from '../music/tempo';
+import { metresFrom, type Metres } from '../music/metre';
 import { barTicks, isCompound, PPQ, STEP_TICKS, stepsPerBar, type TimeSignature } from '../music/timing';
-import { sectionTicks, type Project, type Section } from '../state/schema';
-import { DRUM_VOICES, INSTRUMENTS, type ChordInstrument, type DrumPattern, type DrumVoice, type InstrumentId } from './presets';
+import { sectionSig, sectionTicks, type AudioClip, type Patch, type Project, type Section } from '../state/schema';
+import { patternNotes } from './patterns';
+import { DRUM_VOICES, fitDrums, INSTRUMENTS, type ChordInstrument, type DrumPattern, type DrumVoice, type InstrumentId } from './presets';
 
 export interface RenderedNote {
   tick: number;
@@ -31,6 +34,23 @@ export interface Arrangement {
   chords: ChordSpan[];
   total: number;
   timeSig: TimeSignature;
+  /** Where the metre changes. The first one holds from the start. */
+  metres: Metres;
+  /** Recordings by the place they start. Muted ones are left out. */
+  clips?: readonly AudioClip[];
+  /** Sounds of tracks that do not use a built-in instrument. */
+  patches?: Readonly<Record<string, Patch>>;
+  /** Channels that are played from a recording of themselves. */
+  frozen?: readonly string[];
+}
+
+/** Last tick at which a recording or a pattern still sounds. */
+export function studioEnd(p: Pick<Project, 'clips' | 'blocks' | 'bpm' | 'tempo'>): number {
+  const tempo = tempoOf(p);
+  let end = 0;
+  for (const c of p.clips) end = Math.max(end, tempo.after(c.start, c.length));
+  for (const b of p.blocks) end = Math.max(end, b.start + b.length);
+  return end;
 }
 
 export function voicingFor(chord: Chord, instrument: ChordInstrument, prev?: number[]): number[] {
@@ -41,7 +61,7 @@ export function voicingFor(chord: Chord, instrument: ChordInstrument, prev?: num
 }
 
 /** Where every section and chord falls on the song's timeline. Cheap; use it for drawing. */
-export function layoutSong(p: Project): Pick<Arrangement, 'segments' | 'chords' | 'total' | 'timeSig'> {
+export function layoutSong(p: Project): Pick<Arrangement, 'segments' | 'chords' | 'total' | 'timeSig' | 'metres'> {
   const segments: Segment[] = [];
   const chords: ChordSpan[] = [];
   let at = 0;
@@ -57,7 +77,10 @@ export function layoutSong(p: Project): Pick<Arrangement, 'segments' | 'chords' 
       at += length;
     }
   });
-  return { segments, chords, total: at, timeSig: p.timeSig };
+  // Recordings may go on after the last section. The song then lasts to the end of their last bar.
+  const metres = metresFrom(segments.map((s) => ({ start: s.start, ts: sectionSig(p, p.sections[s.sectionIndex]) })), p.timeSig), end = p.clips?.length || p.blocks?.length ? studioEnd(p) : 0;
+  const bar = barTicks(metres[metres.length - 1].ts);
+  return { segments, chords, total: end > at ? at + Math.ceil((end - at) / bar - 1e-6) * bar : at, timeSig: p.timeSig, metres };
 }
 
 /** Strum hits as [step, up-stroke, velocity], repeated every bar from the start of a chord. */
@@ -89,7 +112,7 @@ let cache = new Map<Section, Pass[]>();
 
 const lengths = new WeakMap<Section, { bar: number; ticks: number }>();
 function sectionLength(s: Section, ts: TimeSignature): number {
-  const bar = barTicks(ts);
+  const bar = barTicks(sectionSig({ timeSig: ts }, s));
   const hit = lengths.get(s);
   if (hit?.bar === bar) return hit.ticks;
   const ticks = sectionTicks(s, ts);
@@ -100,7 +123,7 @@ function sectionLength(s: Section, ts: TimeSignature): number {
 type Band = Pick<Project, 'tracks' | 'playback' | 'timeSig'>;
 
 function renderPass(p: Band, s: Section, seg: Segment, nextChord: Chord | undefined, carry: Carry): { notes: RenderedNote[]; out: Carry } {
-  const ts = p.timeSig;
+  const ts = sectionSig(p, s);
   const pb = p.playback;
   const bar = barTicks(ts);
   const steps = stepsPerBar(ts);
@@ -182,6 +205,7 @@ function renderPass(p: Band, s: Section, seg: Segment, nextChord: Chord | undefi
   });
 
   for (const t of p.tracks) {
+    if (t.kind === 'audio') continue;
     for (const n of s.notes[t.id] ?? []) {
       if (n.start < seg.length) push({ tick: seg.start + n.start, dur: Math.min(n.dur, seg.length - n.start), pitch: n.pitch, vel: n.vel / 127, channel: t.id, instrument: t.instrument });
     }
@@ -190,13 +214,15 @@ function renderPass(p: Band, s: Section, seg: Segment, nextChord: Chord | undefi
   if (pb.drumsOn) {
     const drum = (at: number, voice: DrumVoice | 'crash', vel: number) => push({ tick: seg.start + at, dur: STEP_TICKS / 2, pitch: 0, vel, channel: 'drums', instrument: 'drums', drum: voice });
     const segSteps = seg.length / STEP_TICKS;
+    // The song has one drum pattern, in its own metre. A section in another one plays as much of it as fits, or goes round it again.
+    const kit = pb.drums.kick.length === steps ? pb.drums : fitDrums(pb.drums, steps);
     drum(0, 'crash', 0.8);
     for (let at = 0; at < segSteps; at++) {
       const step = at % steps;
       // A fill on the last beat of a section, when the section is long enough to have one.
       if (at >= segSteps - pulse && segSteps > steps) { drum(at * STEP_TICKS, at % 2 === 0 ? 'tom' : 'snare', 0.75); continue; }
       for (const v of DRUM_VOICES) {
-        if (!pb.drums[v][step] || (at === 0 && (v === 'hat' || v === 'ride'))) continue;
+        if (!kit[v][step] || (at === 0 && (v === 'hat' || v === 'ride'))) continue;
         drum(at * STEP_TICKS, v, step % 4 === 0 ? 1 : 0.78);
       }
     }
@@ -220,6 +246,7 @@ export function renderArrangement(p: Project): Arrangement {
   const next = new Map<Section, Pass[]>();
   const nextRoots = followingChords(p.sections, layout.segments);
   const lists: RenderedNote[][] = [];
+  const patterns = p.blocks?.length ? patternNotes(p) : [];
   let carry: Carry = { voicing: undefined, arp: 0 };
   let size = 0;
 
@@ -238,11 +265,19 @@ export function renderArrangement(p: Project): Arrangement {
   });
   cache = next;
 
-  const notes = new Array<RenderedNote>(size);
+  const notes = new Array<RenderedNote>(size + patterns.length);
   let at = 0;
   for (const list of lists) for (const n of list) notes[at++] = n;
-  return { ...layout, notes };
+  if (patterns.length) { for (const n of patterns) notes[at++] = n; notes.sort((a, b) => a.tick - b.tick); }
+  const patched = p.tracks.filter((t) => t.patch);
+  return {
+    ...layout, notes,
+    clips: (p.clips ?? []).filter((c) => !c.mute).sort((a, b) => a.start - b.start),
+    patches: patched.length ? Object.fromEntries(patched.map((t) => [t.id, t.patch!])) : NO_PATCHES,
+  };
 }
+
+const NO_PATCHES: Readonly<Record<string, Patch>> = {};
 
 /** For each pass, the first chord heard after it. The last pass looks round to the start of the song. */
 function followingChords(sections: Section[], segments: Segment[]): (Chord | undefined)[] {

@@ -1,0 +1,391 @@
+// The studio half of a song: recordings on the timeline, the signal path, automation, tempo changes
+// and drum patterns. Everything here is plain data that is checked on the way in, like the rest of
+// the song. Sound itself is never in here, only the ids of files in the asset store (state/assets.ts).
+import { uid } from '../music/theory';
+import { BPM_MAX, BPM_MIN } from '../music/theory';
+import type { TempoPoint } from '../music/tempo';
+import { bool, isObj, listOf, num, oneOf, safeId, str, unique, unit, within } from './parse';
+
+export type { TempoPoint } from '../music/tempo';
+
+// ---------- recordings on the timeline ----------
+
+/** Moves a moment of the source to another place, for quantising and matching tempo. Seconds. */
+export interface WarpPoint { src: number; dst: number }
+
+/**
+ * A piece of an audio file on a track. Edits never touch the file: they are all numbers here, so every
+ * one of them can be undone. `offset`, `length` and fades are in seconds of the sound as it is heard,
+ * after stretching, so audio keeps its length when the tempo changes.
+ */
+/** One sung or played note of a file, and what is done to its pitch. */
+export interface TuneNote {
+  id: string;
+  /** Seconds of the file as it was recorded. */
+  start: number;
+  end: number;
+  /** Semitones, with fractions. */
+  shift: number;
+  /** How much stays of the slow wandering within the note, 0..1. */
+  drift: number;
+  /** How much stays of the quick movement, such as vibrato, 0..1. */
+  vibrato: number;
+}
+/** Semitones a note can be moved by, up or down. */
+export const TUNE_RANGE = 24;
+/** A note that sounds as it was sung. */
+export const isNeutral = (n: Pick<TuneNote, 'shift' | 'drift' | 'vibrato'>) => !n.shift && n.drift === 1 && n.vibrato === 1;
+
+export interface AudioClip {
+  id: string;
+  trackId: string;
+  name: string;
+  /** File in the asset store. */
+  asset: string;
+  /** Song tick at which it starts. */
+  start: number;
+  offset: number;
+  length: number;
+  /** 1 leaves the level alone. */
+  gain: number;
+  fadeIn: number;
+  fadeOut: number;
+  mute: boolean;
+  reverse: boolean;
+  mono: boolean;
+  /** Repeat `loopLength` seconds from `offset` for as long as the clip lasts. 0 plays it once. */
+  loopLength: number;
+  /** Times as long as the original: 2 is half speed. Pitch stays. */
+  stretch: number;
+  /** Semitones, with fractions. Length stays. */
+  pitch: number;
+  warp: WarpPoint[];
+  /** Notes of the recording that were looked at by hand. Empty leaves it as it was sung. */
+  tune: TuneNote[];
+  /** Takes of the same passage share this. Only the chosen one is not muted. */
+  takes: string | null;
+  colour: number | null;
+}
+
+export const CLIP_DEFAULTS = {
+  offset: 0, gain: 1, fadeIn: 0, fadeOut: 0, mute: false, reverse: false, mono: false, loopLength: 0, stretch: 1, pitch: 0, warp: [] as WarpPoint[], tune: [] as TuneNote[], takes: null, colour: null,
+} satisfies Partial<AudioClip>;
+
+/** Shortest piece that can be left by trimming and splitting. */
+export const MIN_CLIP_SECONDS = 0.01;
+export const STRETCH_MIN = 0.25, STRETCH_MAX = 4;
+
+export const newClip = (c: Pick<AudioClip, 'trackId' | 'name' | 'asset' | 'start' | 'length'> & Partial<AudioClip>): AudioClip => ({ ...CLIP_DEFAULTS, id: uid() + uid(), ...c });
+
+// ---------- signal path ----------
+
+/** One effect on a channel. `type` names an entry in audio/fx/registry.ts; one it does not know is kept and passed through. */
+export interface Insert {
+  id: string;
+  type: string;
+  on: boolean;
+  /** Values in their own units, by parameter id. What is missing has its default. */
+  params: Record<string, number>;
+  /** An impulse response or another file the effect needs. */
+  asset?: string;
+  /** Channel whose sound moves this effect instead of its own. Taken after that channel's effects and before its fader, so it also works muted. */
+  side?: string;
+  /** State of a hosted plugin, as the plugin gave it. */
+  state?: unknown;
+}
+
+export interface Send { bus: string; level: number; pre: boolean }
+
+/** What a channel does to its sound besides level and pan. Channels without an entry do nothing. */
+export interface ChannelStrip {
+  inserts: Insert[];
+  sends: Send[];
+  /** 'master' or a bus id. */
+  output: string;
+}
+export const EMPTY_STRIP: ChannelStrip = { inserts: [], sends: [], output: 'master' };
+
+/** A channel that is fed by other channels: a group, or the return of an effect that is sent to. */
+export interface Bus { id: string; name: string; colour: number; volume: number; pan: number; mute: boolean; solo: boolean }
+
+/**
+ * classic: the glue compressor and limiter every StageWrite 3 song was mixed through. clean: nothing but
+ * the effects on the master channel.
+ */
+export type MasterStyle = 'classic' | 'clean';
+export interface MasterSettings { style: MasterStyle; volume: number }
+
+// ---------- instruments ----------
+
+/** Sound of a pad or sampler: `asset:<id>` for a file of the user, `sample:<path>` for a bundled recording, `drum:<name>` for a synthesised drum. */
+export type SoundRef = string;
+
+export interface Pad {
+  /** MIDI note that plays it. */
+  note: number;
+  name: string;
+  sound: SoundRef;
+  /** Part of the sound to play, as shares of its length. */
+  start: number;
+  end: number;
+  gain: number;
+  pan: number;
+  /** Semitones. */
+  pitch: number;
+  reverse: boolean;
+  attack: number;
+  release: number;
+  /** Plays to its end however short the note is. */
+  oneShot: boolean;
+  /** Pads with the same number above 0 silence each other. */
+  choke: number;
+  /** Tone: cutoff of a low-pass, in Hz. */
+  tone: number;
+  mute: boolean;
+  /** While any pad is soloed, only soloed pads sound. */
+  solo: boolean;
+}
+export const PAD_DEFAULTS = { start: 0, end: 1, gain: 1, pan: 0, pitch: 0, reverse: false, attack: 0, release: 0.02, oneShot: true, choke: 0, tone: 20000, mute: false, solo: false };
+
+export interface SynthPatch { type: 'synth'; preset: string; name: string; params: Record<string, number> }
+/** Bundled or downloaded recordings of an instrument, by the id of the set. */
+export interface SamplesPatch { type: 'samples'; set: string; name: string; params: Record<string, number> }
+export interface SamplerPatch { type: 'sampler'; name: string; sound: SoundRef; params: Record<string, number> }
+export interface PadsPatch { type: 'pads'; name: string; pads: Pad[] }
+export type Patch = SynthPatch | SamplesPatch | SamplerPatch | PadsPatch;
+
+// ---------- drum patterns ----------
+
+export interface Step { at: number; vel: number; /** Chance of being played, 0..1. */ prob: number }
+export interface PatternLane { note: number; steps: Step[] }
+/** `steps` sixteenths long. */
+export interface Pattern { id: string; name: string; steps: number; swing: number; humanize: number; lanes: PatternLane[] }
+/** A pattern on the timeline, repeated for as long as the block lasts. */
+export interface PatternBlock { id: string; trackId: string; patternId: string; start: number; length: number }
+
+// ---------- automation, tempo and markers ----------
+
+/** The line from this point to the next: straight, eased at both ends, or a step. */
+export type Curve = 'linear' | 'smooth' | 'hold';
+export interface AutoPoint { id: string; tick: number; /** 0..1 across the range of the target. */ value: number; curve: Curve }
+/** `target` is volume, pan, `fx:<insert id>:<param>`, `send:<bus id>` or `inst:<param>`. */
+export interface AutomationLane { id: string; channel: string; target: string; on: boolean; points: AutoPoint[] }
+
+export interface Marker { id: string; tick: number; name: string }
+
+export interface DawState {
+  tempo: TempoPoint[];
+  markers: Marker[];
+  clips: AudioClip[];
+  buses: Bus[];
+  /** By channel id: a band channel, a track, a bus or 'master'. */
+  strips: Record<string, ChannelStrip>;
+  automation: AutomationLane[];
+  master: MasterSettings;
+  patterns: Pattern[];
+  blocks: PatternBlock[];
+  /** Channels that play a recording of themselves, to save work. Only while playing: exports use the originals. */
+  freezes: Record<string, Freeze>;
+}
+
+export interface Freeze {
+  asset: string;
+  /** Length of the file, with what rings on after the song. */
+  seconds: number;
+}
+
+export const DAW_LIMITS = { clips: 4000, buses: 24, inserts: 16, sends: 8, lanes: 200, points: 5000, tempo: 500, markers: 200, patterns: 128, blocks: 2000, pads: 128, steps: 64, params: 128, warp: 2000, tune: 4000 };
+
+/** What a song without any studio work has. */
+export const emptyDaw = (style: MasterStyle = 'classic'): DawState => ({
+  tempo: [], markers: [], clips: [], buses: [], strips: {}, automation: [], master: { style, volume: style === 'classic' ? 0.9 : 1 }, patterns: [], blocks: [], freezes: {},
+});
+
+const MAX_TICK = 1e9;
+const id = (x: unknown) => safeId(x) ?? uid() + uid();
+const tick = (x: unknown) => { const n = num(x); return n === undefined || n < 0 || n > MAX_TICK ? null : Math.round(n); };
+
+const colour = (x: unknown) => { const n = num(x); return n === undefined ? null : ((Math.round(n) % 8) + 8) % 8; };
+
+function parseParams(x: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (isObj(x)) for (const [k, v] of Object.entries(x).slice(0, DAW_LIMITS.params)) { const n = num(v); if (n !== undefined && safeId(k)) out[k] = n; }
+  return out;
+}
+
+export function parseClip(x: unknown): AudioClip | null {
+  if (!isObj(x)) return null;
+  const asset = safeId(x.asset), trackId = safeId(x.trackId), start = tick(x.start), length = num(x.length);
+  if (!asset || !trackId || start === null || length === undefined || length <= 0) return null;
+  const long = Math.min(36_000, Math.max(MIN_CLIP_SECONDS, length));
+  const warp = listOf(x.warp, DAW_LIMITS.warp, (w) => (isObj(w) && num(w.src) !== undefined && num(w.dst) !== undefined ? { src: Math.max(0, num(w.src)!), dst: Math.max(0, num(w.dst)!) } : null))
+    .sort((a, b) => a.src - b.src).filter((w, i, all) => !i || (w.src > all[i - 1].src && w.dst > all[i - 1].dst));
+  const used = new Set<string>();
+  const tune = listOf(x.tune, DAW_LIMITS.tune, (n) => {
+    const from = isObj(n) ? num(n.start) : undefined, to = isObj(n) ? num(n.end) : undefined;
+    if (!isObj(n) || from === undefined || to === undefined || from < 0 || to > 36_000 || to - from < 0.001) return null;
+    const own = safeId(n.id), name = own && !used.has(own) ? own : uid() + uid();
+    used.add(name);
+    return { id: name, start: from, end: to, shift: within(n.shift, -TUNE_RANGE, TUNE_RANGE, 0), drift: within(n.drift, 0, 1, 1), vibrato: within(n.vibrato, 0, 1, 1) };
+  }).sort((a, b) => a.start - b.start).reduce<TuneNote[]>((all, n) => { if (!all.length || n.start >= all[all.length - 1].end - 1e-6) all.push(n); return all; }, []);
+  return {
+    id: id(x.id), trackId, asset, name: str(x.name, 80, 'Audio'), start, length: long,
+    offset: within(x.offset, 0, 36_000, 0), gain: within(x.gain, 0, 16, 1),
+    fadeIn: within(x.fadeIn, 0, long, 0), fadeOut: within(x.fadeOut, 0, long, 0),
+    mute: bool(x.mute, false), reverse: bool(x.reverse, false), mono: bool(x.mono, false),
+    loopLength: within(x.loopLength, 0, 36_000, 0), stretch: within(x.stretch, STRETCH_MIN, STRETCH_MAX, 1), pitch: within(x.pitch, -24, 24, 0),
+    warp, tune, takes: safeId(x.takes), colour: colour(x.colour),
+  };
+}
+
+export function parseInsert(x: unknown): Insert | null {
+  if (!isObj(x)) return null;
+  const type = safeId(x.type);
+  if (!type) return null;
+  const out: Insert = { id: id(x.id), type, on: bool(x.on, true), params: parseParams(x.params) };
+  const asset = safeId(x.asset);
+  if (asset) out.asset = asset;
+  const side = safeId(x.side);
+  if (side && side !== 'master') out.side = side;
+  // Plugins may keep whatever they like, as long as it stays a reasonable size.
+  if (x.state !== undefined && x.state !== null) try { if (JSON.stringify(x.state).length < 200_000) out.state = x.state; } catch { /* not plain data */ }
+  return out;
+}
+
+export function parseStrip(x: unknown): ChannelStrip | null {
+  if (!isObj(x)) return null;
+  return {
+    inserts: unique(listOf(x.inserts, DAW_LIMITS.inserts, parseInsert)),
+    sends: listOf(x.sends, DAW_LIMITS.sends, (s) => { const bus = isObj(s) ? safeId(s.bus) : null; return bus ? { bus, level: unit((s as { level?: unknown }).level, 0.5), pre: bool((s as { pre?: unknown }).pre, false) } : null; }),
+    output: safeId(x.output) ?? 'master',
+  };
+}
+
+export function parsePad(x: unknown): Pad | null {
+  if (!isObj(x)) return null;
+  const note = num(x.note), sound = str(x.sound, 200, '');
+  if (note === undefined || note < 0 || note > 127) return null;
+  const start = unit(x.start, 0), end = unit(x.end, 1);
+  return {
+    note: Math.round(note), sound, name: str(x.name, 40, 'Pad'), start: Math.min(start, end), end: Math.max(start, end),
+    gain: within(x.gain, 0, 8, 1), pan: within(x.pan, -1, 1, 0), pitch: within(x.pitch, -48, 48, 0), reverse: bool(x.reverse, false),
+    attack: within(x.attack, 0, 5, 0), release: within(x.release, 0, 10, PAD_DEFAULTS.release), oneShot: bool(x.oneShot, true),
+    choke: Math.round(within(x.choke, 0, 16, 0)), tone: within(x.tone, 20, 20000, 20000), mute: bool(x.mute, false), solo: bool(x.solo, false),
+  };
+}
+
+export function parsePatch(x: unknown): Patch | null {
+  if (!isObj(x)) return null;
+  const name = str(x.name, 60, 'Sound');
+  switch (x.type) {
+    case 'synth': return { type: 'synth', name, preset: str(x.preset, 60, ''), params: parseParams(x.params) };
+    case 'samples': { const set = safeId(x.set); return set ? { type: 'samples', name, set, params: parseParams(x.params) } : null; }
+    case 'sampler': return { type: 'sampler', name, sound: str(x.sound, 200, ''), params: parseParams(x.params) };
+    case 'pads': { const seen = new Set<number>(); return { type: 'pads', name, pads: listOf(x.pads, DAW_LIMITS.pads, parsePad).filter((p) => !seen.has(p.note) && !!seen.add(p.note)) }; }
+    default: return null;
+  }
+}
+
+function parsePattern(x: unknown): Pattern | null {
+  if (!isObj(x)) return null;
+  const steps = Math.round(within(x.steps, 1, DAW_LIMITS.steps, 16));
+  const lanes = listOf(x.lanes, DAW_LIMITS.pads, (l): PatternLane | null => {
+    const note = isObj(l) ? num(l.note) : undefined;
+    if (note === undefined || note < 0 || note > 127) return null;
+    const seen = new Set<number>();
+    return { note: Math.round(note), steps: listOf((l as { steps?: unknown }).steps, DAW_LIMITS.steps, (s): Step | null => {
+      const at = isObj(s) ? num(s.at) : undefined;
+      if (at === undefined || at < 0 || at >= steps || seen.has(Math.round(at))) return null;
+      seen.add(Math.round(at));
+      return { at: Math.round(at), vel: Math.round(within((s as { vel?: unknown }).vel, 1, 127, 100)), prob: unit((s as { prob?: unknown }).prob, 1) };
+    }).sort((a, b) => a.at - b.at) };
+  });
+  return { id: id(x.id), name: str(x.name, 40, 'Pattern'), steps, swing: unit(x.swing, 0), humanize: unit(x.humanize, 0), lanes };
+}
+
+/** Read the studio half of an untrusted song. Links between the parts are checked by `cleanDaw`. */
+export function parseDaw(x: Record<string, unknown>): DawState {
+  const strips: Record<string, ChannelStrip> = {};
+  if (isObj(x.strips)) for (const [k, v] of Object.entries(x.strips)) { const s = safeId(k) ? parseStrip(v) : null; if (s) strips[k] = s; }
+  const freezes: Record<string, Freeze> = {};
+  if (isObj(x.freezes)) for (const [k, v] of Object.entries(x.freezes)) {
+    const asset = isObj(v) ? safeId(v.asset) : null, seconds = isObj(v) ? num(v.seconds) : undefined;
+    if (safeId(k) && asset && seconds !== undefined && seconds > 0 && seconds < 86400) freezes[k] = { asset, seconds };
+  }
+  const m = isObj(x.master) ? x.master : {};
+  const style = oneOf<MasterStyle>(m.style, ['classic', 'clean'], 'classic');
+  return {
+    tempo: unique(listOf(x.tempo, DAW_LIMITS.tempo, (t): TempoPoint | null => { const at = isObj(t) ? tick(t.tick) : null; return at ? { id: id((t as { id?: unknown }).id), tick: at, bpm: within((t as { bpm?: unknown }).bpm, BPM_MIN, BPM_MAX, 120) } : null; })).sort((a, b) => a.tick - b.tick),
+    markers: unique(listOf(x.markers, DAW_LIMITS.markers, (t): Marker | null => { const at = isObj(t) ? tick(t.tick) : null; return at !== null ? { id: id((t as { id?: unknown }).id), tick: at, name: str((t as { name?: unknown }).name, 40, 'Marker') } : null; })).sort((a, b) => a.tick - b.tick),
+    clips: unique(listOf(x.clips, DAW_LIMITS.clips, parseClip)),
+    buses: unique(listOf(x.buses, DAW_LIMITS.buses, (b): Bus | null => (isObj(b) ? { id: id(b.id), name: str(b.name, 40, 'Bus'), colour: colour(b.colour) ?? 0, volume: unit(b.volume, 0.8), pan: within(b.pan, -1, 1, 0), mute: bool(b.mute, false), solo: bool(b.solo, false) } : null))),
+    strips, freezes,
+    automation: unique(listOf(x.automation, DAW_LIMITS.lanes, (l): AutomationLane | null => {
+      if (!isObj(l)) return null;
+      const channel = safeId(l.channel), target = str(l.target, 200, '');
+      if (!channel || !target) return null;
+      return { id: id(l.id), channel, target, on: bool(l.on, true), points: unique(listOf(l.points, DAW_LIMITS.points, (q): AutoPoint | null => { const at = isObj(q) ? tick(q.tick) : null; return at === null ? null : { id: id((q as { id?: unknown }).id), tick: at, value: unit((q as { value?: unknown }).value, 0.5), curve: oneOf<Curve>((q as { curve?: unknown }).curve, ['linear', 'smooth', 'hold'], 'linear') }; })).sort((a, b) => a.tick - b.tick) };
+    })),
+    master: { style, volume: unit(m.volume, style === 'classic' ? 0.9 : 1) },
+    patterns: unique(listOf(x.patterns, DAW_LIMITS.patterns, parsePattern)),
+    blocks: unique(listOf(x.blocks, DAW_LIMITS.blocks, (b): PatternBlock | null => {
+      if (!isObj(b)) return null;
+      const trackId = safeId(b.trackId), patternId = safeId(b.patternId), start = tick(b.start), length = tick(b.length);
+      return trackId && patternId && start !== null && length ? { id: id(b.id), trackId, patternId, start, length } : null;
+    })),
+  };
+}
+
+/** True when sound sent to `to` would come back to `from`, also by moving an effect. */
+export function wouldFeedBack(strips: Record<string, ChannelStrip>, from: string, to: string): boolean {
+  const seen = new Set<string>();
+  const walk = (at: string): boolean => {
+    if (at === from) return true;
+    if (at === 'master' || seen.has(at)) return false;
+    seen.add(at);
+    const s = strips[at];
+    return (!!s && (walk(s.output) || s.sends.some((x) => walk(x.bus)))) || Object.entries(strips).some(([id, x]) => x.inserts.some((i) => i.side === at) && walk(id));
+  };
+  return walk(to);
+}
+
+/**
+ * Drop what points at nothing: clips and patterns of tracks that are gone, sends to missing buses, and
+ * any connection that would feed a bus back into itself.
+ */
+export function cleanDaw(d: DawState, tracks: readonly { id: string }[]): DawState {
+  const trackIds = new Set(tracks.map((t) => t.id)), patternIds = new Set(d.patterns.map((p) => p.id));
+  const buses = d.buses.filter((b) => !trackIds.has(b.id)), busIds = new Set(buses.map((b) => b.id));
+  const known = new Set(['chords', 'bass', 'drums', 'click', 'master', ...trackIds, ...busIds]);
+  const strips: Record<string, ChannelStrip> = {};
+  for (const [id, s] of Object.entries(d.strips)) if (known.has(id)) strips[id] = { inserts: s.inserts.map(({ side: _side, ...i }) => i), output: 'master', sends: [] };
+  // Connections go back in one at a time, so a file with a loop in it loses only the last link of the loop.
+  for (const id of Object.keys(strips)) {
+    const s = d.strips[id];
+    if (id === 'master') continue;
+    const fits = (bus: string) => busIds.has(bus) && !wouldFeedBack(strips, id, bus);
+    if (fits(s.output)) strips[id] = { ...strips[id], output: s.output };
+    const seen = new Set<string>();
+    for (const x of s.sends) if (!seen.has(x.bus) && fits(x.bus)) { seen.add(x.bus); strips[id] = { ...strips[id], sends: [...strips[id].sends, x] }; }
+  }
+  for (const id of Object.keys(strips)) d.strips[id].inserts.forEach((i, k) => {
+    if (i.side && i.side !== 'click' && known.has(i.side) && !wouldFeedBack(strips, i.side, id)) strips[id] = { ...strips[id], inserts: strips[id].inserts.map((x, n) => (n === k ? { ...x, side: i.side } : x)) };
+  });
+  return {
+    ...d, buses, strips,
+    freezes: Object.fromEntries(Object.entries(d.freezes).filter(([id]) => trackIds.has(id) || id === 'chords' || id === 'bass' || id === 'drums')),
+    clips: d.clips.filter((c) => trackIds.has(c.trackId)),
+    blocks: d.blocks.filter((b) => trackIds.has(b.trackId) && patternIds.has(b.patternId)),
+    automation: d.automation.filter((l) => known.has(l.channel)),
+  };
+}
+
+/** Every file of the asset store a song uses. */
+export function assetsOf(p: Pick<DawState, 'clips' | 'strips'> & Partial<Pick<DawState, 'freezes'>> & { tracks: readonly { patch: Patch | null }[] }): Set<string> {
+  const out = new Set(p.clips.map((c) => c.asset));
+  const ref = (s: SoundRef) => { if (s.startsWith('asset:')) out.add(s.slice(6)); };
+  for (const { patch } of p.tracks) if (patch?.type === 'sampler') ref(patch.sound); else if (patch?.type === 'pads') patch.pads.forEach((x) => ref(x.sound));
+  for (const s of Object.values(p.strips)) for (const i of s.inserts) if (i.asset) out.add(i.asset);
+  for (const f of Object.values(p.freezes ?? {})) out.add(f.asset);
+  return out;
+}

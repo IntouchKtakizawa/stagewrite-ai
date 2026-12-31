@@ -23,6 +23,8 @@ export interface Voice {
   end: number;
   /** Fade out from `at`. Never clicks, whatever the envelope is doing. Later calls can only make it earlier. */
   stop(at: number, fade?: number): void;
+  /** Let go of the key at `at`: the sound ends as its own release says. Without it, a voice is faded out. */
+  release?(at: number): void;
   onended: (() => void) | null;
 }
 

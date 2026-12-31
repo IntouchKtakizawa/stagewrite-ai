@@ -68,6 +68,18 @@ export const FILE_KINDS = {
   midi: { description: 'MIDI file', mime: 'audio/midi', extension: '.mid' },
   musicxml: { description: 'MusicXML score', mime: 'application/vnd.recordare.musicxml+xml', extension: '.musicxml' },
   wav: { description: 'WAV audio', mime: 'audio/wav', extension: '.wav' },
+  zip: { description: 'ZIP archive', mime: 'application/zip', extension: '.zip' },
+  package: { description: 'StageWrite package', mime: 'application/vnd.stagewrite+zip', extension: '.stagewrite' },
   chart: { description: 'Text file', mime: 'text/plain', extension: '.txt' },
   json: { description: 'StageWrite file', mime: 'application/json', extension: '.json' },
 } as const satisfies Record<string, FileKind>;
+
+/**
+ * For files that take a while to make. The place is asked for first, because browsers refuse to open the
+ * dialog later on. When making the file fails or is cancelled, no empty file is left behind.
+ */
+export async function saveWork(name: string, kind: FileKind, make: () => Promise<Blob>): Promise<SaveOutcome> {
+  const to = await chooseDestination(name, kind);
+  if (!to) return 'cancelled';
+  try { return await to.write(await make()); } catch (e) { await to.discard(); throw e; }
+}

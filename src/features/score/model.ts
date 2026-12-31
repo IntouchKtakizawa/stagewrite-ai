@@ -4,9 +4,9 @@ import { isBassInstrument } from '../../audio/presets';
 import { notatePart, sectionBars, type StaffBar } from '../../music/measures';
 import { keyedSymbol, keyFifths } from '../../music/spelling';
 import type { Chord, ModeId } from '../../music/theory';
-import { PPQ, type TimeSignature } from '../../music/timing';
+import { PPQ, sameTs, type TimeSignature } from '../../music/timing';
 import type { NoteEvent } from '../../music/notes';
-import { sectionTicks, type Project, type Section, type Track } from '../../state/schema';
+import { sectionSig, sectionTicks, type Project, type Section, type Track } from '../../state/schema';
 
 export interface ScoreChord { /** Ticks from the start of the bar. */ tick: number; symbol: string; chord: Chord; index: number }
 export interface ScoreBar {
@@ -19,6 +19,9 @@ export interface ScoreBar {
   /** Ticks from the start of the section. */
   start: number;
   ticks: number;
+  ts: TimeSignature;
+  /** The time signature is written in this bar: it is the first of the song, or the metre changes here. */
+  signed: boolean;
   first: boolean;
   last: boolean;
   repeat: number;
@@ -39,13 +42,13 @@ export const writtenOctave = (t: Pick<Track, 'instrument' | 'clef'>) =>
 export interface ScoreKey { fifths: number; mode: ModeId; tonic: number }
 export const scoreKey = (p: Pick<Project, 'tonic' | 'mode'>, flats: boolean): ScoreKey => ({ fifths: keyFifths(p.tonic, p.mode, flats), mode: p.mode, tonic: p.tonic });
 
-const sectionCache = new WeakMap<Section, { key: string; bars: Omit<ScoreBar, 'number' | 'sectionIndex'>[] }>();
+const sectionCache = new WeakMap<Section, { key: string; bars: Omit<ScoreBar, 'number' | 'sectionIndex' | 'signed'>[] }>();
 
-/** Every written bar of the song, in order. */
-export function scoreBars(sections: readonly Section[], ts: TimeSignature, fifths: number): ScoreBar[] {
+/** Every written bar of the song, in order. `song` is the metre of the song. */
+export function scoreBars(sections: readonly Section[], song: TimeSignature, fifths: number): ScoreBar[] {
   const out: ScoreBar[] = [];
   sections.forEach((s, sectionIndex) => {
-    const key = `${ts.num}/${ts.den}/${fifths}`;
+    const ts = sectionSig({ timeSig: song }, s), key = `${ts.num}/${ts.den}/${fifths}`;
     let hit = sectionCache.get(s);
     if (!hit || hit.key !== key) {
       const starts: { at: number; chord: Chord }[] = [];
@@ -55,13 +58,13 @@ export function scoreBars(sections: readonly Section[], ts: TimeSignature, fifth
       hit = {
         key,
         bars: frame.map((b, i) => ({
-          sectionId: s.id, name: s.name, start: b.start, ticks: b.ticks, first: i === 0, last: i === frame.length - 1, repeat: s.repeat, harmony: b.start < t,
+          sectionId: s.id, name: s.name, start: b.start, ticks: b.ticks, ts, first: i === 0, last: i === frame.length - 1, repeat: s.repeat, harmony: b.start < t,
           chords: starts.flatMap((c, index) => (c.at >= b.start && c.at < b.start + b.ticks ? [{ tick: c.at - b.start, chord: c.chord, index, symbol: keyedSymbol(c.chord, fifths) }] : [])),
         })),
       };
       sectionCache.set(s, hit);
     }
-    for (const b of hit.bars) out.push({ ...b, sectionIndex, number: out.length + 1 });
+    for (const b of hit.bars) out.push({ ...b, sectionIndex, signed: !out.length || !sameTs(out[out.length - 1].ts, b.ts), number: out.length + 1 });
   });
   return out;
 }
@@ -69,7 +72,8 @@ export function scoreBars(sections: readonly Section[], ts: TimeSignature, fifth
 const partCache = new WeakMap<readonly NoteEvent[], { key: string; chords: readonly Chord[]; bars: StaffBar[] }>();
 
 /** The written bars of one track in one section. Editing one part leaves every other part's result in the cache. */
-export function partBars(s: Section, trackId: string, ts: TimeSignature, key: ScoreKey): StaffBar[] {
+export function partBars(s: Section, trackId: string, song: TimeSignature, key: ScoreKey): StaffBar[] {
+  const ts = sectionSig({ timeSig: song }, s);
   const notes = s.notes[trackId];
   const length = sectionTicks(s, ts);
   const ctx = { length, timeSig: ts, fifths: key.fifths, mode: key.mode, chords: s.chords };

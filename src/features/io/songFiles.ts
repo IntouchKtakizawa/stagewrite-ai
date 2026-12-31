@@ -1,13 +1,14 @@
 // StageWrite's own files: one song, or a backup of all of them. Also decides ids and dates for
 // anything that comes in from outside.
 import { uid } from '../../music/theory';
+import { withoutFreezes } from '../../state/freeze';
 import { getSong, loadLibrary, takenIds } from '../../state/library';
 import { isTouched, parseProject, SCHEMA_VERSION, type Project } from '../../state/project';
 
 export const slug = (s: string) => s.normalize('NFKC').trim().replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 60).toLowerCase() || 'song';
 
-export const songJson = (p: Project): string => JSON.stringify({ app: 'stagewrite', version: SCHEMA_VERSION, projects: [p] }, null, 1);
-export const backupJson = (songs: readonly Project[]): string => JSON.stringify({ app: 'stagewrite', version: SCHEMA_VERSION, projects: songs });
+export const songJson = (p: Project): string => JSON.stringify({ app: 'stagewrite', version: SCHEMA_VERSION, projects: [withoutFreezes(p)] }, null, 1);
+export const backupJson = (songs: readonly Project[]): string => JSON.stringify({ app: 'stagewrite', version: SCHEMA_VERSION, projects: songs.map(withoutFreezes) });
 
 /** Every saved song, with the open one in its latest state. */
 export function allSongs(open: Project): Project[] {
@@ -17,8 +18,8 @@ export function allSongs(open: Project): Project[] {
 
 export interface ReadSongs { songs: Project[]; warnings: string[] }
 
-/** Read a song file or a backup of any version. Throws an Error with a message for the user. */
-export function readSongsJson(text: string): ReadSongs {
+/** Read a song file or a backup of any version. Throws an Error with a message for the user. A backup of everything may hold no songs at all. */
+export function readSongsJson(text: string, mayBeEmpty = false): ReadSongs {
   let data: unknown;
   try { data = JSON.parse(text); } catch { throw new Error('This file is damaged or is not a StageWrite file.'); }
   const wrapped = (data as { projects?: unknown } | null)?.projects;
@@ -26,7 +27,7 @@ export function readSongsJson(text: string): ReadSongs {
   const newer = items.filter((x) => Number((x as { schemaVersion?: unknown } | null)?.schemaVersion) > SCHEMA_VERSION).length;
   const songs = items.map(parseProject).filter((x): x is Project => x !== null);
   const damaged = items.length - songs.length - newer;
-  if (!songs.length) {
+  if (!songs.length && !(mayBeEmpty && !items.length)) {
     if (newer) throw new Error('This was saved by a newer StageWrite. Reload the page to update, then try again.');
     throw new Error(items.length ? 'No song could be read from this file.' : 'This backup is empty.');
   }
