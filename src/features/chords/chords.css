@@ -14,6 +14,7 @@
 .ch-rule { width: 1px; height: 18px; margin: 0 4px; background: var(--line-strong); }
 .ch-ideas { margin-left: auto; }
 .ch-error { padding: 6px var(--s-3); font-size: var(--t-sm); color: var(--bad); border-bottom: 1px solid var(--line); }
+.ch-silent { display: flex; align-items: center; gap: var(--s-3); margin: 0; padding: 5px var(--s-3); font-size: var(--t-sm); color: var(--muted); border-bottom: 1px solid var(--line); }
 .ch-empty { padding: var(--s-5) var(--s-3); color: var(--muted); background: var(--paper); border-bottom: 1px solid var(--line); }
 
 .chl { flex: none; overflow-x: auto; overflow-y: hidden; background: var(--paper); border-bottom: 1px solid var(--line-strong); }

@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { storedSong } from './song';
 import { openStudio } from './studio';
 
-test.use({ launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] }, permissions: ['microphone'] });
+test.use({ launchOptions: { args: ['--disable-audio-output', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] }, permissions: ['microphone'] });
 
 interface Song { clips: { start: number }[]; automation: { points: { tick: number }[] }[]; tracks: { id: string }[] }
 const song = (page: Page) => storedSong<Song>(page, { clips: [], automation: [], tracks: [] });
@@ -40,6 +40,9 @@ test('a recording is still selected after it was dragged, and can be split while
   await expect(page.locator('.arr-clip')).toHaveCount(1);
   await page.getByRole('textbox', { name: /chord/i }).first().fill('Am F');
   await page.keyboard.press('Enter');
+  // The song began as a recording, so no track plays chords until it is asked for.
+  await page.getByRole('button', { name: 'Play them' }).click();
+  await expect(page.getByRole('button', { name: 'Play them' })).toHaveCount(0);
   const r = (await page.locator('.arr-ruler').boundingBox())!, now = await middle(page, '.arr-clip');
   await page.mouse.click(now.x, r.y + r.height - 4);
   await page.locator('.arr-chord').first().click({ position: { x: 20, y: 20 } });
@@ -142,7 +145,7 @@ test('hearing a template first keeps what was being recorded, in its place', asy
   await page.getByRole('menuitem', { name: 'New from template' }).click();
   const dialog = page.getByRole('dialog');
   await expect(page.locator('.arr-live')).toHaveCount(1);
-  await dialog.locator('.pj-template').nth(1).click();
+  await dialog.locator('.pj-template').filter({ hasText: 'Pop song' }).click();
   await dialog.getByRole('button', { name: 'Listen', exact: true }).click();
   await expect(page.locator('.arr-live')).toHaveCount(0);
   await expect.poll(async () => (await song(page)).clips.length).toBe(1);

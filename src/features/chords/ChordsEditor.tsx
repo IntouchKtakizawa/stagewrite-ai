@@ -7,7 +7,7 @@ import { GENRES, MOODS, parseChordList, uid, type Chord, type GenreId, type Mood
 import { writeChords } from '../../music/compose/harmony';
 import { pick } from '../../music/compose/random';
 import { barQuarters, barTicks } from '../../music/timing';
-import { LIMITS, sectionSig, sectionTicks, updateSection, type Project } from '../../state/project';
+import { addBand, hasBand, LIMITS, sectionSig, sectionTicks, updateSection, type Project } from '../../state/project';
 import { setGenre, setMood } from '../inspector/song';
 import { useSectionActions } from '../arrange/useSectionActions';
 import { colourOf, setSettings } from '../compose/store';
@@ -132,6 +132,7 @@ export function ChordsEditor() {
         <button type="button" className="btn ch-ideas" title={`Write chords from music theory rules (${keyLabel('Alt+G')})`} onClick={ideas}><IconCompose size={14} />Write ideas</button>
       </div>
       {error && <p className="ch-error" id={`${id}-e`} role="alert">{error}</p>}
+      {section.chords.length > 0 && !hasBand(p, 'chords') && <p className="ch-silent"><span>No track plays these chords.</span><button type="button" className="btn" onClick={() => { api.update((q) => addBand(q, 'chords')); setUi({ trackId: 'chords' }); }}>Play them</button></p>}
       {chords.length ? <ChordLane selected={chord?.id ?? null} onEdit={edit} onRemove={remove} />
         : <p className="ch-empty">{section.name} has no chords. Type some above, choose one below, or write ideas.</p>}
       <div className="ch-detail" data-alone={chord ? undefined : true}>

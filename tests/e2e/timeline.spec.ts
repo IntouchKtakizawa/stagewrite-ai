@@ -1,7 +1,7 @@
 // Recordings on the timeline, through the interface of the built app: importing, editing, recording, undo and reopening.
 import { expect, test, type Page } from '@playwright/test';
 
-test.use({ launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] }, permissions: ['microphone'] });
+test.use({ launchOptions: { args: ['--disable-audio-output', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] }, permissions: ['microphone'] });
 
 /** A 16-bit mono WAV of a tone. */
 function tone(seconds: number, hz: number): Buffer {
