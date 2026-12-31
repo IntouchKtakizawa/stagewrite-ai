@@ -8,11 +8,13 @@ const PORT = Number(process.env.AUDIO_PORT ?? 4531);
  */
 export default defineConfig({
   testDir: 'tests/audio',
+  // One folder for each port, so that runs beside each other do not clear away each other's files.
+  outputDir: `test-results/${PORT}`,
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   workers: 3,
   timeout: 120_000,
   reporter: [['list']],
-  use: { ...devices['Desktop Chrome'], headless: true, channel: 'chrome', baseURL: `http://localhost:${PORT}/`, launchOptions: { args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] } },
+  use: { ...devices['Desktop Chrome'], headless: true, channel: 'chrome', baseURL: `http://localhost:${PORT}/`, launchOptions: { args: ['--disable-audio-output', '--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] } },
   webServer: { command: `npx vite --port ${PORT} --strictPort --open false`, url: `http://localhost:${PORT}/`, reuseExistingServer: !process.env.CI },
 });
