@@ -45,9 +45,18 @@ for (const size of ['phone', 'tablet'] as const) test(`the open section moves wi
   const r = (await name(0).boundingBox())!, wide = (await page.locator('.arr-section[data-section="0"]').boundingBox())!.width;
   await h.drag({ x: r.x + 30, y: r.y + 20 }, wide * 1.7);
   await expect.poll(names).toEqual(['Chorus', 'Verse', 'Bridge']);
+  // What was recorded over it goes along.
+  expect((await read(page)).clips.map((c) => c.start)).toEqual([7680, 7680, 7680]);
   await expect(page.getByRole('menu')).toHaveCount(0);
   await undo(page);
   await expect.poll(names).toEqual(['Verse', 'Chorus', 'Bridge']);
+  // One finger on the open section and one below it zoom.
+  const q = (await name(0).boundingBox())!, low = q.y + 200;
+  await h.press({ x: q.x + 40, y: q.y + 20 }, 0); await h.move({ x: q.x + 60, y: q.y + 20 }, 0); await h.press({ x: q.x + 90, y: low }, 1);
+  for (let i = 1; i <= 8; i++) { await h.move({ x: q.x + 60 + (wide * 1.6 * i) / 8, y: q.y + 20 }, 0); await h.move({ x: q.x + 90 - i * 4, y: low }, 1); }
+  await h.lift(1); await h.lift(0);
+  await page.waitForTimeout(500);
+  expect(await names()).toEqual(['Verse', 'Chorus', 'Bridge']);
   await context.close();
 });
 

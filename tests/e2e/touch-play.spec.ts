@@ -215,3 +215,37 @@ test('the buttons at the foot of a phone go back to the editor that was open', a
   await expect(tab('Drums')).toHaveAttribute('aria-selected', 'true');
   await context.close();
 });
+
+test('a take ends with the song, and one tap begins the next', async ({ browser }) => {
+  const { page, context } = await touchPage(browser, 'phone');
+  await open(page);
+  const record = page.locator('.pl-record'), stop = page.getByRole('button', { name: /^(Stop|Pause)/ }).first();
+  for (let i = 0; i < 2; i++) {
+    await record.tap();
+    await expect(record).toHaveText('Recording');
+    await expect(stop).toBeVisible({ timeout: 15_000 });
+    await page.waitForTimeout(500);
+    await stop.tap();
+    await expect(record).toHaveText('Record');
+    await expect(record).toHaveAttribute('aria-pressed', 'false');
+  }
+  // Playing alone writes nothing.
+  await page.getByRole('button', { name: 'Play', exact: true }).tap();
+  await expect(stop).toBeVisible();
+  await expect(record).toHaveText('Record');
+  await context.close();
+});
+
+test('a kit without pads shows every key, and pads without sounds say so', async ({ browser }) => {
+  const { page, context } = await touchPage(browser, 'phone'), p = song();
+  await open(page, { ...p, tracks: [{ ...p.tracks[0], kind: 'drum' }, { ...p.tracks[2], patch: { type: 'pads', name: 'None', pads: [] } }] });
+  await expect(page.locator('.pl-piano').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Chords', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'In scale' })).toHaveCount(0);
+  await page.getByRole('button', { name: /Choose track and section$/ }).tap();
+  await page.getByRole('menu').getByText('Hits').tap();
+  await expect(page.locator('.pl-none')).toContainText('No pad of “Hits” has a sound yet');
+  await page.getByRole('button', { name: 'Open the sampler' }).tap();
+  await expect(page.getByRole('tab', { name: 'Sampler' })).toHaveAttribute('aria-selected', 'true');
+  await context.close();
+});

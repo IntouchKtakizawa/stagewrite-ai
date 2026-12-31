@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { runCommand } from '../../app/commands';
 import { setUi, useNoteTrack, useStudio } from '../../app/studio';
+import { useTransport } from '../../app/transport';
 import { engine } from '../../audio/engine';
 import { warmPatch } from '../../audio/instruments';
 import { IconArrowLeft, IconMinus, IconMore, IconPlus, IconRecord } from '../../components/Icons';
@@ -8,7 +9,7 @@ import { MenuButton, type MenuItem } from '../../components/Menu';
 import { Sym } from '../../components/Sym';
 import { prettySymbol, Seg } from '../../components/ui';
 import { chordSymbol, diatonicChords, MODES, noteName } from '../../music/theory';
-import { CONTROL, noteTracks, sectionKey } from '../../state/schema';
+import { CONTROL, noteTracks, playsPads, sectionKey } from '../../state/schema';
 import type { Track } from '../../state/project';
 import { arm, lift, liftAll, press, turn, useLive } from '../perform/live';
 import { useRecordItems } from '../perform/recordItems';
@@ -62,7 +63,11 @@ function Surface({ track }: { track: Track }) {
   useEffect(() => { held.current = sustain; });
   useEffect(() => () => { if (held.current) turn(CONTROL.sustain, 0); }, []);
 
-  const pads = patch?.type === 'pads' ? patch.pads : null, view = pads ? 'pads' : prefs.view, key = sectionKey(p, section);
+  // A take that began here ends with the song. The next one waits to be asked for.
+  const running = useTransport((s) => s.status !== 'stopped'), taking = armed && running, began = useRef(false);
+  useEffect(() => { if (!running) return; return () => { if (began.current) { began.current = false; arm(false); } }; }, [running]);
+
+  const pads = patch?.type === 'pads' ? patch.pads : null, view = pads ? 'pads' : playsPads(track) ? 'keys' : prefs.view, scale = prefs.scale && !playsPads(track), key = sectionKey(p, section);
   const keyName = `${prettySymbol(noteName(key.tonic, flats))} ${MODES[key.mode].label.toLowerCase()}`;
   const written = useMemo(() => songChords(p, section.id), [p, section.id]);
   const chords = useMemo(() => voiced(written ?? diatonicChords(key.tonic, key.mode), p.playback.instrument), [written, key.tonic, key.mode, p.playback.instrument]);
@@ -70,7 +75,7 @@ function Surface({ track }: { track: Track }) {
   const list = view === 'pads' ? pads! : view === 'chords' ? chords : [];
   const grid = padLayout(list.length, size.width, size.height, view === 'chords' ? { width: 84, height: 104 } : { width: 76, height: 60 });
   const pages = Math.max(1, Math.ceil(list.length / grid.perPage)), at = Math.min(page, pages - 1), here = [at * grid.perPage, (at + 1) * grid.perPage] as const;
-  const rows = view !== 'keys' ? [] : prefs.scale ? scaleRows(key, prefs.octave, scaleLayout(size.width, size.height)) : pianoRows(prefs.octave, pianoLayout(size.width, size.height));
+  const rows = view !== 'keys' ? [] : scale ? scaleRows(key, prefs.octave, scaleLayout(size.width, size.height)) : pianoRows(prefs.octave, pianoLayout(size.width, size.height));
   const top = Math.max(0, ...rows.flat());
   const velocity = (y: number) => (prefs.touch ? velocityAt(y) : EVEN);
 
@@ -82,15 +87,18 @@ function Surface({ track }: { track: Track }) {
     { id: 'touch', label: 'Louder towards the foot of a key', checked: prefs.touch, run: () => set({ touch: !prefs.touch }) },
     ...record,
   ];
+  if (pads && !pads.length) return (
+    <div className="pl-none"><p>No pad of “{track.name}” has a sound yet.</p><button type="button" className="btn primary" onClick={() => setUi({ editor: 'sampler' })}>Open the sampler</button></div>
+  );
   return (
     <div className="pl">
       <div className="pl-bar" role="toolbar" aria-label="Playing">
         <MenuButton items={places} label={`${track.name} in ${section.name}. Choose track and section`} title="Choose track and section" className="btn ghost pl-place">
           <i style={{ background: `var(--track-${Math.max(0, p.tracks.findIndex((t) => t.id === track.id)) % 8})` }} /><span>{track.name}</span>
         </MenuButton>
-        {!pads && <Seg label="What to play" value={prefs.view} onChange={(v) => set({ view: v })} options={[{ value: 'keys', label: 'Keys' }, { value: 'chords', label: 'Chords' }]} />}
+        {!playsPads(track) && <Seg label="What to play" value={prefs.view} onChange={(v) => set({ view: v })} options={[{ value: 'keys', label: 'Keys' }, { value: 'chords', label: 'Chords' }]} />}
         {view === 'keys' && <>
-          <button type="button" className="btn pl-toggle" aria-pressed={prefs.scale} title={`Only the notes of ${keyName}`} onClick={() => set({ scale: !prefs.scale })}>In scale</button>
+          {!playsPads(track) && <button type="button" className="btn pl-toggle" aria-pressed={scale} title={`Only the notes of ${keyName}`} onClick={() => set({ scale: !scale })}>In scale</button>}
           <span className="pl-pair">
             <button type="button" className="icon-btn" aria-label="An octave lower" title="An octave lower" disabled={prefs.octave <= 0} onClick={() => set({ octave: prefs.octave - 1 })}><IconMinus size={15} /></button>
             <button type="button" className="icon-btn" aria-label="An octave higher" title="An octave higher" disabled={prefs.octave >= 7 || top + 12 > 127} onClick={() => set({ octave: prefs.octave + 1 })}><IconPlus size={15} /></button>
@@ -102,14 +110,14 @@ function Surface({ track }: { track: Track }) {
         </span>}
         {!pads && <button type="button" className="btn pl-toggle" aria-pressed={sustain} title="Notes go on sounding until this is off" onClick={() => pedal(!sustain)}>Sustain</button>}
         <span className="pl-end">
-          <button type="button" className="btn pl-record" aria-pressed={armed} title={armed ? 'What you play is written into the song. Press to end the take' : 'Start the song and write what you play into this track'} onClick={() => { if (armed) { arm(false); return; } arm(true); if (!engine.playing) togglePlay(); }}><IconRecord size={16} />{armed ? 'Recording' : 'Record'}</button>
+          <button type="button" className="btn pl-record" aria-pressed={taking} title={taking ? 'What you play is written into the song. Press to end the take' : 'Start the song and write what you play into this track'} onClick={() => { if (taking) { arm(false); return; } began.current = true; arm(true); if (!engine.playing) togglePlay(); }}><IconRecord size={16} />{taking ? 'Recording' : 'Record'}</button>
           <MenuButton items={more} label="Playing options" className="icon-btn"><IconMore size={18} /></MenuButton>
         </span>
       </div>
       {view === 'chords' && !written && <p className="pl-note">No chords are written yet. These are the chords of {keyName}.</p>}
-      <Board ref_={body} track={track.id} slide={view === 'keys'} velocity={velocity} className={`pl-${view}`} label={view === 'keys' ? (prefs.scale ? `Notes of ${keyName}` : 'Keyboard') : view === 'chords' ? 'Chords' : 'Pads'} columns={grid.columns}>
+      <Board ref_={body} track={track.id} slide={view === 'keys'} velocity={velocity} className={`pl-${view}`} label={view === 'keys' ? (scale ? `Notes of ${keyName}` : 'Keyboard') : view === 'chords' ? 'Chords' : 'Pads'} columns={grid.columns}>
         {(cell) => <>
-          {view === 'keys' && (prefs.scale
+          {view === 'keys' && (scale
             ? rows.map((row, i) => <div key={i} className="pl-row">{row.map((n) => cell({ id: `${i}.${n}`, pitches: [n], label: pitchName(n, flats) }, <span aria-hidden>{prettySymbol(noteName(n % 12, flats))}{n % 12 === key.tonic && <small>{Math.floor(n / 12) - 1}</small>}</span>, n % 12 === key.tonic ? 'tonic' : ''))}</div>)
             : rows.map((row, i) => <Piano key={i} row={row} index={i} flats={flats} cell={cell} />))}
           {view === 'chords' && chords.slice(...here).map(({ chord, notes }, i) => {

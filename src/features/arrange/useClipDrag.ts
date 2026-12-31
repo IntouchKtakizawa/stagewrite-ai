@@ -31,6 +31,13 @@ interface Point { clientX: number; clientY: number; free: boolean }
 interface Box { x0: number; y0: number; x1: number; y1: number }
 interface Marquee extends Box { pointer: number; cx: number; cy: number; moved: boolean; /** Chosen before, when Shift or Cmd adds to it. */ base: ReadonlySet<string>; was: ReadonlySet<string> }
 /** `ids` are copies that were made, which are chosen afterwards. */
+/** A second finger is there to zoom, wherever it lands: what the first one began is given up. */
+export function onSecondFinger(fn: () => void): () => void {
+  const down = (e: globalThis.PointerEvent) => { if (e.pointerType === 'touch' && !e.isPrimary) fn(); };
+  addEventListener('pointerdown', down, true);
+  return () => removeEventListener('pointerdown', down, true);
+}
+
 type Change = (p: Project) => { project: Project; ids?: string[] };
 
 /** Near the edge of the view a finger that drags takes the view along. */
@@ -55,8 +62,6 @@ export function useClipDrag(channels: readonly Channel[], rowH: number, ppt: num
   const preview = useMemo(() => (change ? change.run(p).project : p), [change, p]);
 
   const glide = useRef(0), last = useRef<Point | null>(null), rest = () => { cancelAnimationFrame(glide.current); glide.current = 0; last.current = null; setFinger(null); };
-  useEffect(() => () => cancelAnimationFrame(glide.current), []);
-
   /** Escape comes here too, as a pointer that was cancelled. */
   const cancel = () => {
     if (gesture.current?.moved || marquee.current?.moved) escaped.current = true;
@@ -67,8 +72,7 @@ export function useClipDrag(channels: readonly Channel[], rowH: number, ppt: num
 
   /** Returns true when the press was on a region and the lanes should leave it alone. */
   const onPointerDown = (e: PointerEvent): boolean => {
-    // A second finger is there to zoom: what the first one began is given up.
-    if (e.pointerType === 'touch' && !e.isPrimary) { cancel(); return true; }
+    if (e.pointerType === 'touch' && !e.isPrimary) return true;
     escaped.current = false;
     const t = e.target as HTMLElement, el = t.closest<HTMLElement>('[data-clip], [data-block]');
     if (e.button || still) return !!el;
@@ -135,7 +139,7 @@ export function useClipDrag(channels: readonly Channel[], rowH: number, ppt: num
     if (!g || !view || !at) return;
     const r = view.getBoundingClientRect(), head = parseFloat(getComputedStyle(view).getPropertyValue('--arr-head')) || 0, by = at.clientX > Math.max(g.x, r.right - EDGE) ? PACE : at.clientX < Math.min(g.x, r.left + head + EDGE) ? -PACE : 0, was = view.scrollLeft;
     if (!by) return;
-    view.scrollLeft += by;
+    view.scrollBy(by, 0);
     if (view.scrollLeft !== was) driving.current(at);
     glide.current = requestAnimationFrame(follow);
   };
@@ -174,8 +178,9 @@ export function useClipDrag(channels: readonly Channel[], rowH: number, ppt: num
     else { const end = clipEnd(p, c), s = Math.min(Math.max(0, tempo.between(Math.min(end, tempo.after(c.start, c.length - c.fadeOut) + d), end)), c.length - c.fadeIn); setChange({ run: (x) => ({ project: each(x, (y, id) => updateClips(y, [id], { fadeOut: Math.min(s, was(id).length - was(id).fadeIn) })) }), note: `Fade out ${secs(s)}`, at: g.id }); }
   };
 
-  const driving = useRef(drive);
-  useEffect(() => { driving.current = drive; });
+  const driving = useRef(drive), giveUp = useRef(cancel);
+  useEffect(() => { driving.current = drive; giveUp.current = cancel; });
+  useEffect(() => { const off = onSecondFinger(() => giveUp.current()); return () => { off(); cancelAnimationFrame(glide.current); }; }, []);
 
   const onPointerUp = (e: PointerEvent) => {
     const chose = tap.current;
