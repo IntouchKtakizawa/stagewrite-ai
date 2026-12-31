@@ -15,6 +15,23 @@ export class Smooth {
   next(target: number): number { this.value = Number.isNaN(this.value) || Math.abs(target - this.value) < 1e-7 ? target : this.value + (target - this.value) * this.rate; return this.value; }
 }
 
+/** Samples between new filter coefficients while something moves. */
+export const CHUNK = 32;
+/** A setting of a filter on its way to a new value, asked for once every CHUNK samples. Frequencies travel in equal steps of pitch. */
+export class Knob {
+  private s: Smooth; private log: boolean; private target = NaN; private there = false;
+  constructor(sampleRate: number, log = false, seconds = 0.03) { this.s = new Smooth(sampleRate / CHUNK, seconds); this.log = log; }
+  next(target: number): number {
+    if (this.there && target === this.target) return target;
+    this.target = target;
+    const to = this.log ? Math.log(target) : target, v = this.s.next(to);
+    this.there = v === to;
+    return this.there ? target : this.log ? Math.exp(v) : v;
+  }
+  /** Start at the next value instead of moving to it. */
+  jump() { this.s.value = NaN; this.there = false; }
+}
+
 export type FilterKind = 'lowpass' | 'highpass' | 'bandpass' | 'notch' | 'peak' | 'lowshelf' | 'highshelf' | 'allpass';
 
 /** The usual second-order filter (Audio EQ Cookbook by R. Bristow-Johnson), one for each side. */

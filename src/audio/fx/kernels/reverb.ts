@@ -1,6 +1,6 @@
 // Algorithmic reverb: a few early reflections, then a feedback network of eight delays mixed by a
 // Householder matrix. Every size keeps its decay time, because the feedback is worked out from it.
-import { Biquad, DelayLine, glide, Smooth } from '../dsp';
+import { Biquad, CHUNK, DelayLine, flush, glide, Knob, Smooth } from '../dsp';
 import type { KernelEffect } from '../types';
 
 const LINES = [0.0297, 0.0371, 0.0411, 0.0437, 0.0533, 0.0617, 0.0683, 0.0719];
@@ -32,16 +32,16 @@ export const reverbFx: KernelEffect = {
     const pre = [new DelayLine(0.2 * sr), new DelayLine(0.2 * sr)], early = [new DelayLine(0.12 * sr), new DelayLine(0.12 * sr)];
     const diff = DIFFUSE.map((t) => [new DelayLine(t * sr * 1.1), new DelayLine(t * sr * 1.1)]);
     const lines = LINES.map((t) => new DelayLine(t * 2 * sr + 64)), low = new Float64Array(8), out = new Float64Array(8), fb = new Float64Array(8);
-    const cut = new Biquad(sr), size = new Smooth(sr, 0.15), mix = new Smooth(sr), lfo = new Float64Array(8).map((_, i) => i / 8);
+    const cut = new Biquad(sr), size = new Smooth(sr, 0.15), mix = new Smooth(sr), reflect = new Smooth(sr), width = new Smooth(sr), cutHz = new Knob(sr, true), lfo = new Float64Array(8).map((_, i) => i / 8);
     const lfoStep = lfo.map((_, i) => (0.31 + i * 0.073) / sr);
     return {
       process(inL, inR, outL, outR, n, p) {
-        cut.set('highpass', p.lowcut);
-        const damp = glide(1 / (2 * Math.PI * Math.min(p.damp, sr * 0.45)), sr), predelay = Math.round((p.predelay / 1000) * sr), e = p.early / 100, w = p.width / 100;
+        const damp = glide(1 / (2 * Math.PI * Math.min(p.damp, sr * 0.45)), sr), predelay = Math.round((p.predelay / 1000) * sr);
         const sz = p.size / 100;
         for (let k = 0; k < 8; k++) fb[k] = 10 ** ((-3 * LINES[k] * (Number.isNaN(size.value) ? sz : size.value)) / p.decay);
         for (let i = 0; i < n; i++) {
-          const s = size.next(sz), m = mix.next(p.mix / 100);
+          if (i % CHUNK === 0) cut.set('highpass', cutHz.next(p.lowcut));
+          const s = size.next(sz), m = mix.next(p.mix / 100), e = reflect.next(p.early / 100), w = width.next(p.width / 100);
           pre[0].write(cut.left(inL[i])); pre[1].write(cut.right(inR[i]));
           let l = pre[0].tap(predelay), r = pre[1].tap(predelay);
           early[0].write(l); early[1].write(r);
@@ -57,7 +57,7 @@ export const reverbFx: KernelEffect = {
           for (let k = 0; k < 8; k++) {
             lfo[k] += lfoStep[k]; if (lfo[k] >= 1) lfo[k] -= 1;
             const wob = (lfo[k] < 0.5 ? lfo[k] : 1 - lfo[k]) * 12;
-            low[k] += (lines[k].read(LINES[k] * s * sr + wob) - low[k]) * damp;
+            low[k] = flush(low[k] + (lines[k].read(LINES[k] * s * sr + wob) - low[k]) * damp);
             out[k] = low[k] * fb[k];
             sum += out[k];
           }
