@@ -3,6 +3,8 @@ import type { Arrangement } from '../../audio/arrange';
 import { engine } from '../../audio/engine';
 import { MenuPopup } from '../../components/Menu';
 import { useLive } from '../perform/live';
+import { ControlLane } from '../perform/ControlLane';
+import { useLane } from '../perform/lane';
 import { LiveNotice } from '../perform/LiveNotice';
 import { prettySymbol, useMediaQuery } from '../../components/ui';
 import { runCommand } from '../../app/commands';
@@ -49,6 +51,7 @@ function Editor({ arrangement, track }: { arrangement: Arrangement; track: Track
   const scope = useTransport((s) => s.scope);
   const r = useRoll();
   const lit = useLive((s) => s.lit);
+  const laneOpen = useLane().open;
   const [cramped, setCramped] = useState(false);
   const [menu, setMenu] = useState<DOMRect | null>(null);
   const noteMenu = useNoteMenu();
@@ -157,6 +160,7 @@ function Editor({ arrangement, track }: { arrangement: Arrangement; track: Track
         <div className="pr-tip" ref={tip} aria-hidden />
         {!notes.length && <p className="pr-empty">{r.tool === 'draw' ? (finger ? 'Tap to add a note.' : 'Click to add a note, or drag for a longer one.') : finger ? 'No notes yet. Double-tap to add one, or use the pencil.' : 'No notes yet. Double-click to add one, or press B to draw.'}</p>}
       </div>
+      {laneOpen && <ControlLane key={`${section.id}/${track.id}`} section={section} track={track} scroll={scroll} sizer={sizer} content={content} length={length} bar={bar} beat={beat} grid={grid} snap={snap} />}
       <p id="pr-help" className="sr-only">Left and right arrows choose a note. With a note selected, arrows move it, Shift with left and right changes its length, and Alt with left and right goes to the next note. N adds a note at the playhead.</p>
       <div className="sr-only" role="status" aria-live="polite">{said}</div>
       {chosen.length > 0 && (

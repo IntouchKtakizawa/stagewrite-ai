@@ -6,10 +6,11 @@ import { IconChevron, IconMagnet, IconMore, IconPencil, IconPointer, IconTrash }
 import { MenuButton, type MenuItem } from '../../components/Menu';
 import { GRID_VALUES, type GridValue } from '../../music/timing';
 import {
-  IconFit, IconFollow, IconGhosts, IconMidi, IconQuantise, IconRecord, IconRowsShorter, IconRowsTaller, IconScaleRows, IconVelocity, IconZoomIn, IconZoomOut,
+  IconBend, IconFit, IconFollow, IconGhosts, IconMidi, IconQuantise, IconRecord, IconRowsShorter, IconRowsTaller, IconScaleRows, IconVelocity, IconZoomIn, IconZoomOut,
 } from './icons';
 import { LengthSelect } from './LengthSelect';
 import { arm as setArmed, useLive } from '../perform/live';
+import { setLane, useLane } from '../perform/lane';
 import { askMidi, useRecordItems } from '../perform/recordItems';
 import { disconnectMidi, useMidi } from './midi';
 import { NoteOptions } from './NoteOptions';
@@ -26,6 +27,7 @@ export function Toolbar({ count, cramped }: Props) {
   const midi = useMidi();
   const armed = useLive((s) => s.armed);
   const recordItems = useRecordItems();
+  const lane = useLane().open;
   const { item, button } = useCommandButtons();
   const bar = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
@@ -69,7 +71,7 @@ export function Toolbar({ count, cramped }: Props) {
   ];
   const more: MenuItem[] = [
     ...(room < 1 ? [item('edit.selectAll'), item('edit.cut'), item('edit.copy'), item('edit.paste'), item('edit.duplicate'), item('notes.legato', true), item('notes.split'), item('notes.octaveUp'), item('notes.octaveDown'), item('notes.scaleUp'), item('notes.scaleDown')] : []),
-    ...(room < 2 ? [item('view.scale', true), item('view.ghosts'), item('view.velocity'), item('roll.follow')] : []),
+    ...(room < 2 ? [item('view.scale', true), item('view.ghosts'), item('view.velocity'), { id: 'lane', label: 'Pedal and wheel lane', checked: lane, run: () => setLane({ open: !lane }) }, item('roll.follow')] : []),
     ...(room < 3 ? [item('view.zoomIn', true), item('view.zoomOut'), item('view.taller'), item('view.shorter'), item('view.fit')] : []),
     ...(room < 1 ? [
       { id: 'midi', label: 'MIDI keyboard', checked: midi.status === 'on', rule: true, run: () => { if (midi.status === 'on') { setArmed(false); disconnectMidi(); } else void askMidi(toast); } },
@@ -104,6 +106,7 @@ export function Toolbar({ count, cramped }: Props) {
       {room < 2 && button('edit.delete', () => <IconTrash size={18} />, 'select notes first')}
       {room > 1 && <><span className="pr-rule" />{button('view.scale', IconScaleRows)}{button('view.ghosts', IconGhosts)}
         <button type="button" className="icon-btn" aria-label="Velocity lane" aria-pressed={velocity} title={cramped && velocity ? 'Velocity lane: make the editor taller to see it' : 'Velocity lane'} onClick={() => setRoll({ velocity: !velocity })}><IconVelocity /></button>
+        <button type="button" className="icon-btn" aria-label="Pedal and wheel lane" aria-pressed={lane} title="Pedal and wheel lane" onClick={() => setLane({ open: !lane })}><IconBend /></button>
         {button('roll.follow', IconFollow)}</>}
       {room > 0 && <><span className="pr-rule" />
         <button type="button" className="icon-btn" aria-label="MIDI keyboard" aria-pressed={midi.status === 'on'} title={midiTitle} disabled={midi.status === 'asking'} onClick={() => { if (midi.status === 'on') { setArmed(false); disconnectMidi(); } else void askMidi(toast); }}><IconMidi /></button>

@@ -1,6 +1,7 @@
 // Playing by hand: recording, keeping what was played, the choice of a keyboard, and pedals and wheels.
 import { expect, test, type Page } from '@playwright/test';
 import { seedJournal, storedSong } from './song';
+import { axe } from './studio';
 
 interface Note { pitch: number; start: number; dur: number; vel: number }
 interface Point { tick: number; control: number; value: number }
@@ -186,4 +187,60 @@ test('says when there is no keyboard, and when the browser cannot have one', asy
   await record(page).click();
   await expect(page.getByText('This browser cannot connect to MIDI keyboards.')).toBeVisible();
   await expect(record(page)).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('draws and erases a pedal and a bend under the notes, one undo step each', async ({ page }) => {
+  await open(page, {}, [4]);
+  await page.getByRole('button', { name: 'Pedal and wheel lane' }).click();
+  const lane = page.getByRole('slider', { name: /^Sustain pedal of Lead/ }), kind = page.getByLabel('Pedal or wheel to show');
+  await expect(lane).toBeVisible();
+  const at = async (tick: number, value: number) => {
+    const area = (await page.locator('.pf-area').boundingBox())!, g = await page.locator('.pr-sizer').evaluate((el) => ({ w: (el as HTMLElement).offsetWidth, x: el.parentElement!.scrollLeft }));
+    return { x: area.x + (tick * g.w) / (5 * BAR) - g.x, y: area.y + 5 + (1 - value) * 62 };
+  };
+  const drag = async (from: [number, number], to: [number, number], button: 'left' | 'right' = 'left') => {
+    const a = await at(...from), b = await at(...to);
+    await page.mouse.move(a.x, a.y); await page.mouse.down({ button }); await page.mouse.move(b.x, b.y, { steps: 6 }); await page.mouse.up({ button });
+  };
+  const of = async (control: number) => (await points(page)).filter((x) => x.control === control);
+  await drag([490, 0.9], [1900, 0.9]);
+  await expect.poll(async () => (await of(64)).map((x) => [x.tick, x.value])).toEqual([[480, 1], [1920, 0]]);
+  await drag([970, 0.5], [1430, 0.5], 'right');
+  await expect.poll(async () => (await of(64)).map((x) => [x.tick, x.value])).toEqual([[480, 1], [960, 0], [1440, 1], [1920, 0]]);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(async () => (await of(64)).length).toBe(2);
+
+  await kind.selectOption({ label: 'Pitch bend' });
+  await drag([1000, 0.5], [1900, 1]);
+  await expect.poll(async () => (await of(128)).length).toBeGreaterThan(8);
+  const bend = await of(128);
+  expect(Math.max(...bend.map((x) => x.value))).toBeGreaterThan(0.95);
+  // After what was drawn the wheel stands in the middle again.
+  expect(bend.at(-1)!.value).toBe(0.5);
+  expect(bend.slice(0, -1).every((x, i) => i === 0 || x.value >= bend[i - 1].value)).toBe(true);
+
+  // The same with keys only.
+  await kind.selectOption({ label: 'Modulation' });
+  await page.locator('.pf-area').focus();
+  for (const k of ['Home', 'ArrowRight', 'ArrowRight', 'ArrowUp', 'ArrowUp']) await page.keyboard.press(k);
+  await expect(page.locator('.pf-area')).toHaveAttribute('aria-valuetext', /beat 1\.5: 10%/);
+  await expect.poll(async () => (await of(1)).map((x) => [x.tick, x.value])).toEqual([[240, 0.1], [360, 0]]);
+  await page.keyboard.press('Delete');
+  await expect.poll(async () => (await of(1)).length).toBe(0);
+  await page.getByRole('button', { name: 'Erase in the lane' }).click();
+  for (const label of ['Sustain pedal (used)', 'Pitch bend (used)']) { await kind.selectOption({ label }); await drag([1, 0.5], [4 * BAR - 5, 0.5]); }
+  await expect.poll(async () => (await song(page)).sections[0].controls).toBeUndefined();
+});
+
+for (const theme of ['light', 'dark'] as const) test(`the lane is accessible in the ${theme} theme`, async ({ page }, info) => {
+  await page.addInitScript((t) => localStorage.setItem('sw2:theme', t), theme);
+  await open(page, {}, [4]);
+  await page.getByRole('button', { name: 'Pedal and wheel lane' }).click();
+  await page.getByLabel('Pedal or wheel to show').selectOption({ label: 'Pitch bend' });
+  const box = (await page.locator('.pf-area').boundingBox())!;
+  await page.mouse.move(box.x + 60, box.y + 40); await page.mouse.down(); await page.mouse.move(box.x + 200, box.y + 6, { steps: 8 }); await page.mouse.move(box.x + 320, box.y + 60, { steps: 8 }); await page.mouse.up();
+  await page.locator('.pf-area').press('ArrowRight');
+  await page.screenshot({ path: info.outputPath(`lane-${theme}.png`) });
+  // The tabs of the editors are not part of this.
+  expect(await axe(page, ['.editor-tabs'])).toEqual([]);
 });
