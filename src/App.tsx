@@ -4,7 +4,7 @@ import { BAND_CHANNELS, decodeShare, emptyProject, isTouched, newProject, usePro
 import { getSong, upsertSong, writeJournal, type StartReport } from './state/library';
 import { engine, type LoadResult, type TransportOptions } from './audio/engine';
 import { renderArrangement } from './audio/arrange';
-import { connectRecorder, disarm, getRecording, recoverTake, stopRecording, strandedTakes, useRecording } from './app/recording';
+import { connectRecorder, disarm, getRecording, putBackTakes, stopRecording, strandedTakes, useRecording } from './app/recording';
 import type { AudioClip } from './state/daw';
 import { withoutUnder } from './state/recording';
 import { missingAssets, onAssets } from './state/assets';
@@ -207,8 +207,8 @@ export default function App({ report }: { report: StartReport }) {
     void strandedTakes().then((takes) => {
       if (!takes.length) return;
       toast(takes.length === 1 ? `The recording "${takes[0].name}" was cut off when StageWrite closed.` : `${takes.length} recordings were cut off when StageWrite closed.`, { label: 'Recover', run: () => {
-        void Promise.all(takes.map(recoverTake)).then(
-          (ids) => { const n = ids.filter(Boolean).length; toast(n ? 'Recovered. You will find it under Sounds in the browser.' : 'Nothing had been written of it yet.'); },
+        void putBackTakes(takes).then(
+          ({ saved, placed }) => toast(!saved ? 'Nothing had been written of it yet.' : placed === saved ? 'Recovered, and back on its track. It is under Sounds in the browser too.' : placed ? 'Recovered. What belongs to this song is back on its track, and everything is under Sounds in the browser.' : 'Recovered. You will find it under Sounds in the browser.'),
           () => toast('It could not be recovered. It is kept, so you can try again.'),
         );
       } }, true);

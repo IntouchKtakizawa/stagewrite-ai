@@ -10,6 +10,7 @@ import { measureDelay } from '../audio/record/measure';
 import { encodeWav } from '../audio/wav';
 import { layoutSong } from '../audio/arrange';
 import { metreAt } from '../music/metre';
+import { tempoOf } from '../music/tempo';
 import { barTicks } from '../music/timing';
 import { uid } from '../music/theory';
 import { newAudioTrack } from '../state/clips';
@@ -165,7 +166,9 @@ function persist(r: Running) {
   const b = joinBlocks(r.pending, r.take.sampleRate);
   r.pending = [];
   const row: Chunk = { frame: Math.round(b.from * r.take.sampleRate), channels: b.channels }, key = chunkKey(r.take.id, r.chunk++);
-  r.writes = r.writes.then(() => writeAudio([['chunks', key, row]])).catch(() => spill(r));
+  // With the place in the song, which only the running engine knows.
+  const take: TakeInfo = r.begun && run === r ? { ...r.take, legs: engine.journey.map(({ time, tick }) => ({ time, tick })), latency: roundTrip(), punch: r.punch } : r.take;
+  r.writes = r.writes.then(() => writeAudio(take === r.take ? [['chunks', key, row]] : [['takes', take.id, take], ['chunks', key, row]])).catch(() => spill(r));
 }
 /** Nothing more of this recording reaches the disk. */
 function spill(r: Running) {
@@ -320,11 +323,35 @@ export async function strandedTakes(): Promise<TakeInfo[]> {
 }
 /** Turn what was written of a take into a file in My Sounds. Returns its id, or null when nothing was. */
 export async function recoverTake(t: TakeInfo): Promise<string | null> {
-  const chunks = await listAudio<Chunk>('chunks', `${t.id}:`);
-  let id: string | null = null;
-  if (chunks.length) id = (await importAudio(await wav(joinBlocks(chunks, t.sampleRate)), `${t.name} (recovered).wav`, 'audio/wav', 'recording')).info.id;
+  return (await recover(t))?.id ?? null;
+}
+async function recover(t: TakeInfo): Promise<{ id: string; name: string; from: number; seconds: number } | null> {
+  const chunks = await listAudio<Chunk>('chunks', `${t.id}:`), name = `${t.name} (recovered)`;
+  let got = null;
+  if (chunks.length) {
+    const pcm = joinBlocks(chunks, t.sampleRate), { info } = await importAudio(await wav(pcm), `${name}.wav`, 'audio/wav', 'recording');
+    got = { id: info.id, name, from: pcm.from, seconds: pcm.channels[0].length / t.sampleRate };
+  }
   await dropAudio([['takes', t.id], ...chunks.map((_, i): ['chunks', string] => ['chunks', chunkKey(t.id, i)])]);
-  return id;
+  return got;
+}
+/** Save cut off takes, and put those of the open song back where they were sung, as one step. A track that is gone stays gone: its takes are in My Sounds. */
+export async function putBackTakes(takes: readonly TakeInfo[]): Promise<{ saved: number; placed: number }> {
+  let saved = 0, placed = 0;
+  const key = `recover:${uid()}`;
+  for (const t of takes) {
+    const got = await recover(t);
+    if (!got) continue;
+    saved++;
+    const api = desk?.api, p = api?.current();
+    if (!api || !p || p.id !== t.songId || !t.legs?.length || !p.tracks.some((x) => x.id === t.trackId && x.kind === 'audio')) continue;
+    const tempo = tempoOf(p);
+    const clips = clipsFrom({ trackId: t.trackId, name: got.name, asset: got.id, legs: t.legs.map((l) => ({ ...l, tempo })), until: Infinity, from: got.from, seconds: got.seconds, latency: t.latency ?? 0, punch: t.punch ?? null });
+    if (!clips.length || addRecording(p, clips) === p) continue;
+    api.update((prev) => addRecording(unfreeze(prev, [t.trackId]), clips), { key });
+    placed++;
+  }
+  return { saved, placed };
 }
 
 /** Measure how late the input is by listening for clicks. Returns milliseconds, or null when they were not heard.
