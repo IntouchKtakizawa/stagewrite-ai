@@ -12,6 +12,8 @@ function tone(hz = 330, seconds = 2) {
 }
 const pick = (name: string, buffer: Buffer) => ({ name, mimeType: 'application/octet-stream', buffer });
 
+test.afterEach(async ({ browser }) => { await Promise.all(browser.contexts().map((c) => c.close())); });
+
 async function device(browser: Browser) {
   const page = await (await browser.newContext()).newPage();
   await page.addInitScript(() => { delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker; });
@@ -123,7 +125,7 @@ test('stems come in one archive, and a peak above full scale is a question', asy
   expect(text).toMatch(/01 .* - A\.wav/);
   expect(text).toMatch(/02 .* - B\.wav/);
 
-  const song = JSON.parse((await exportAs(page, /Song file/)).data.toString());
+  const { projects: [song] } = JSON.parse((await exportAs(page, /Song file/)).data.toString());
   song.id = 'loud'; song.name = 'Loud';
   for (const c of song.clips) c.gain = 12;
   await choose(page, pick('loud.json', Buffer.from(JSON.stringify(song))));

@@ -121,6 +121,8 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
     const work = start(files[0].name);
     try {
       const { assets, failed: bad } = await importAudioFiles(files, ({ done, total, name }) => { if (!work.signal.aborted) setState({ step: 'reading', name: name || files[0].name, share: done / total }); }, work.signal);
+      // Cancelled, or the dialog was closed: what has been read stays, but no song is made of it.
+      if (work.signal.aborted) return;
       const reasons = bad.map((f) => `${f.name}: ${f.reason}`).join(' ');
       if (!assets.length) { setState({ step: 'choose', error: reasons }); return; }
       let left = 0;

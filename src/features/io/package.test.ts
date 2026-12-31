@@ -57,6 +57,10 @@ describe('archives', () => {
     const zip = await broken(await make([['x', new Blob([packed])]]), (v, d) => { v.setUint16(d + 10, 8, true); v.setUint32(d + 24, 1000, true); v.setUint16(8, 8, true); });
     expect(await openArchive(zip, LIMITS).then((a) => readEntry(zip, a.get('x')!, 1000), () => null)).toBeNull();
   });
+  it('are refused beyond 2 GB, before anything is read', async () => {
+    class Huge extends Blob { override get size() { return 2 ** 31; } override slice(): Blob { throw new Error('read'); } }
+    await expect(new ArchiveWriter().add('x', new Huge())).rejects.toThrow('limited to 2 GB');
+  });
   it('are nothing at all when they are not archives', async () => {
     for (const junk of ['', 'PK', 'PK\x03\x04junk', 'x'.repeat(70_000)]) await expect(openArchive(new Blob([junk]), LIMITS), junk.slice(0, 8)).rejects.toThrow();
   });

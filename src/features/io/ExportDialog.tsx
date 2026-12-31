@@ -65,6 +65,9 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
   /** Where the file goes, kept while a decision is awaited. */
   const to = useRef<Destination | null>(null);
   const job = useRef<AbortController | null>(null);
+  const warning = useRef<HTMLDivElement>(null);
+  // On a phone it would be below the edge, under buttons that make no sense without it.
+  useEffect(() => { if (loud) warning.current?.scrollIntoView({ block: 'center' }); }, [loud]);
   const letGo = () => { const d = to.current; to.current = null; return d?.discard(); };
   useEffect(() => () => { job.current?.abort(); void letGo(); }, []);
   useEffect(() => { setError(''); setReady(null); setLoud(null); void letGo(); }, [format, rate, bits, part, bars, ring, normal, stemKind, stemFx, p]);
@@ -277,7 +280,7 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
         )}
         {blocked && <p className="io-note">{blocked}</p>}
         {loud && (
-          <div className="io-note" role="alert">
+          <div className="io-note" role="alert" ref={warning}>
             <p>{loud.what} {loud.kind === 'stems' && !loud.what.startsWith('The') ? 'go' : 'goes'} {dbText(loud.peak)} above full scale{loud.kind === 'mix' ? `, at ${loud.mix.over.toLocaleString('en-GB')} samples` : ''}. A {bits}-bit file cannot hold that: the peaks would be cut off, which can be heard as distortion.</p>
           </div>
         )}

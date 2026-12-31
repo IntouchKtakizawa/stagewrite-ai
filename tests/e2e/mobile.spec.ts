@@ -32,7 +32,7 @@ test('the tab strip shows that it scrolls and keeps the open tab in view', async
   await expect(strip).not.toHaveAttribute('data-more-left', '');
   await strip.getByRole('tab', { name: 'Chords' }).focus();
   await page.keyboard.press('End');
-  const last = strip.getByRole('tab', { name: 'Lyrics' });
+  const last = strip.getByRole('tab', { name: 'Sampler' });
   await expect(last).toBeFocused();
   await expect(last).toBeInViewport({ ratio: 1 });
   await expect(strip).toHaveAttribute('data-more-left', '');

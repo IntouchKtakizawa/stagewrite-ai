@@ -79,7 +79,7 @@ it('two songs that differ only in what version 4 added are not taken for the sam
 
 it('a song from version 3 is read, and opening it changes nothing on the disk', async () => {
   const { clips: _c, strips: _s, buses: _b, automation: _a, patterns: _p, blocks: _k, tempo: _t, markers: _m, master: _r, ...rest } = studio();
-  const v3 = { ...rest, id: 'three', schemaVersion: 3, notes: 'words', tracks: rest.tracks.map(({ kind: _, ...t }) => t), sections: [{ ...rest.sections[0], chords: [{ id: 'c', root: 2, quality: 'm7', beats: 4 }], notes: { keys: [{ id: 'n', pitch: 64, start: 0, dur: 480, vel: 80 }] } }] };
+  const v3 = { ...rest, id: 'three', schemaVersion: 3, notes: 'words', tracks: rest.tracks.map((t) => Object.fromEntries(Object.entries(t).filter(([k]) => k !== 'kind'))), sections: [{ ...rest.sections[0], chords: [{ id: 'c', root: 2, quality: 'm7', beats: 4 }], notes: { keys: [{ id: 'n', pitch: 64, start: 0, dur: 480, vel: 80 }] } }] };
   await page();
   const db = await disk();
   await db.put('songs', 'three', v3);

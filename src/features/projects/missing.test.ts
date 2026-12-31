@@ -27,7 +27,7 @@ describe('missing files', () => {
     expect(q.clips.map((c) => c.asset)).toEqual([B, B, B]);
     expect(p).toEqual(before);
     expect({ ...q, clips: p.clips, updatedAt: 0 }).toEqual({ ...p, updatedAt: 0 });
-    expect(q.clips.map(({ asset: _, ...c }) => c)).toEqual(p.clips.map(({ asset: _, ...c }) => c));
+    expect(q.clips).toEqual(p.clips.map((c) => ({ ...c, asset: B })));
   });
   it('say when a replacement is too short', () => {
     expect(clipsTooLong(song(), A, 10)).toBe(0);
