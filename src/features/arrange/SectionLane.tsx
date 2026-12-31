@@ -40,8 +40,8 @@ export function SectionLane({ blocks, names, active, ppt, span, total, actions, 
 
   const tick = (e: PointerEvent) => (e.clientX - lane.current!.getBoundingClientRect().left) / ppt;
   const onDown = (e: PointerEvent, index: number) => {
-    // Touch pans the timeline; the menu moves sections there.
-    if (e.button || e.pointerType === 'touch') return;
+    // A finger scrolls over sections. Only the open one moves with it.
+    if (e.button || (e.pointerType === 'touch' && (!e.isPrimary || index !== active))) { drag.current = null; setDrop(null); return; }
     drag.current = { index, x: e.clientX, moved: false };
     e.currentTarget.setPointerCapture(e.pointerId);
   };

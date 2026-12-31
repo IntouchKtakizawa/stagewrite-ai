@@ -1,4 +1,4 @@
-.app { height: calc(100dvh - var(--keyboard)); display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; }
+.app { height: calc(100dvh - var(--keyboard)); display: grid; grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); }
 .app[data-mode='projects'], .app[data-mode='tune'] { grid-template-rows: auto minmax(0, 1fr) auto; }
 .stage { min-height: 0; min-width: 0; display: grid; }
 .app[data-mode='projects'] .stage { overflow: auto; }

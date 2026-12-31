@@ -53,6 +53,7 @@
 .arr-section-name em { flex: none; font: 400 var(--t-xs) var(--font-mono); color: var(--muted); }
 .arr-section.active .arr-section-name, .arr-section.playing .arr-section-name { color: var(--text); }
 .arr-section-name:focus-visible { outline-offset: -2px; }
+.arr-section.active .arr-section-name { touch-action: none; }
 .arr-section-more { flex: none; width: 22px; margin-right: 7px; display: grid; place-items: center; color: var(--muted); opacity: 0; }
 .arr-section:hover .arr-section-more, .arr-section.active .arr-section-more, .arr-section-more:focus-visible { opacity: 1; }
 .arr-section-more:hover { color: var(--text); }
@@ -183,6 +184,7 @@
   .arr-clip.selected > i { top: 24px; width: min(28px, 30%); }
   .arr-clip.selected > i::after, .arr-block.selected > i::after { content: ''; position: absolute; top: 20%; bottom: 20%; width: 3px; border-radius: 2px; background: var(--text); }
   .arr-clip.selected > i[data-grip='start']::after { left: 4px; } .arr-clip.selected > i[data-grip='end']::after, .arr-block.selected > i::after { right: 4px; }
+  .arr-clip-takes { min-width: 30px; height: 26px; bottom: 5px; } .arr-clip-takes::after { content: ''; position: absolute; inset: -13px -8px -6px; }
   /* The corner is drawn small and felt large. */
   .arr-clip.selected > b { width: min(32px, 30%); height: 24px; background: none; border-radius: 0; }
   .arr-clip.selected > b[data-grip='fadeOut'] { margin-left: calc(14px - min(32px, 30%)); }
