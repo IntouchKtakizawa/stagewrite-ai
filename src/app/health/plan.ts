@@ -23,9 +23,9 @@ const voiceCost = (patch: Patch | undefined | null) => (patch?.type === 'synth' 
 
 export interface Work { id: string; name: string; /** Share of the work of all channels, 0..1. */ share: number; cost: number; frozen: boolean; /** Buses and the master cannot be frozen, nor a channel that plays nothing or lacks a file. */ freezable: boolean; /** A sound file of it is not on this device. */ lacks: boolean }
 
-/** Whether a channel uses one of the files in `gone`. */
+/** Whether a channel needs one of the files in `gone`. An effect that is off needs nothing. */
 const lacksFile = (p: Project, id: string, gone: ReadonlySet<string>) => gone.size > 0
-  && [...assetsOf({ clips: p.clips.filter((c) => c.trackId === id), strips: { [id]: stripOf(p, id) }, tracks: p.tracks.filter((t) => t.id === id) })].some((a) => gone.has(a));
+  && [...assetsOf({ clips: p.clips.filter((c) => c.trackId === id), strips: { [id]: { ...stripOf(p, id), inserts: stripOf(p, id).inserts.filter((i) => i.on) } }, tracks: p.tracks.filter((t) => t.id === id) })].some((a) => gone.has(a));
 
 /** Every channel that takes work, heaviest first. `arr` is the song as it is played now, without frozen notes, `gone` the files that are not on this device. */
 export function workOf(p: Project, arr: Pick<Arrangement, 'notes' | 'total'>, gone: ReadonlySet<string> = new Set()): Work[] {

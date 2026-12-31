@@ -25,7 +25,8 @@ export function glider() {
     el.style.transform = `translateX(${x}px)`;
     if (!speed) return;
     run = { x, speed, at: now };
-    moving = el.animate([{ transform: `translateX(${x}px)` }, { transform: `translateX(${x + speed * AHEAD}px)` }], { duration: AHEAD });
+    // Held at its end, so that a page that is busy for longer does not see the line jump back.
+    moving = el.animate([{ transform: `translateX(${x}px)` }, { transform: `translateX(${x + speed * AHEAD}px)` }], { duration: AHEAD, fill: 'forwards' });
     // From now on, not from when the browser finds the time to begin.
     moving.startTime = document.timeline.currentTime;
   };

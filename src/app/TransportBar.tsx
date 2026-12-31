@@ -95,12 +95,12 @@ function Meter() {
   const held = useRef({ level: 0, peak: 0, since: 0 });
   useEffect(() => {
     const m = held.current, off = playing ? watchLevel('master') : () => {};
-    const stop = onMeters((now, gone) => {
+    const stop = onMeters((now, gone, show) => {
       // The louder side, as on the master strip.
       const at = place(20 * Math.log10((playing ? readLevel('master', now).peak : 0) || 1e-6)), steps = gone * 0.06;
       m.level = Math.max(at, m.level - 0.02 * steps);
       if (at >= m.peak) { m.peak = at; m.since = now; } else if (now - m.since > 1200) m.peak = Math.max(at, m.peak - 0.015 * steps);
-      if (bar.current) drawAcross(bar.current, m.level, m.peak, 0.75, 0.9375);
+      if (show && bar.current) drawAcross(bar.current, m.level, m.peak, 0.75, 0.9375);
       return playing || m.level > 0 || m.peak > 0;
     });
     return () => { stop(); off(); };

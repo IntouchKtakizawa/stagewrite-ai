@@ -179,7 +179,7 @@ function drawStereo(c: HTMLCanvasElement, m: Stereo) {
   });
 }
 
-function frameStereo(now: number): boolean {
+function frameStereo(now: number, show: boolean): boolean {
   let alive = false;
   const noted = new Set<string>();
   for (const [el, m] of stereo) {
@@ -194,44 +194,45 @@ function frameStereo(now: number): boolean {
       if (m.power[c] < 1e-6) m.power[c] = 0;
       if (m.now[c] || m.held[c] || m.power[c]) alive = true;
     });
-    if (!unseen.has(el)) drawStereo(el, m);
+    if (show && !unseen.has(el)) drawStereo(el, m);
     // Counted for every channel, seen or not: the light has to be on when somebody looks.
     if (!noted.has(m.id)) { noted.add(m.id); noteLevel(m.id, peak, now, engine.tick); }
   }
   for (const id of noting.keys()) if (!noted.has(id)) { noted.add(id); noteLevel(id, readLevel(id, now).peak, now, engine.tick); }
-  if (noted.size) numbers.forEach((_, el) => writeTop(el));
+  if (show && noted.size) numbers.forEach((_, el) => writeTop(el));
   return alive;
 }
 
 /** Average time between frames, and the time of the last frame in which meters were drawn. */
 let gap = STEP, last = 0, drew = 0;
-/** How long the meters of a computer that is late with its frames wait, so that the playhead and the controls go first. Readings reach back over the wait. */
+/** How long the meters of a computer that is late with its frames wait, so that the playhead and the controls go first. They are read in every frame all the same: a reading reaches back only a little further than a late frame. */
 export const meterWait = (between: number) => Math.min(100, Math.max(0, (between - 20) * 5));
 
 function frame(now: number) {
   raf = requestAnimationFrame(frame);
-  if (last) gap += (Math.min(100, now - last) - gap) * 0.1;
+  const gone = last ? now - last : STEP, show = now - drew >= meterWait(gap) - 2;
+  if (last) gap += (Math.min(100, gone) - gap) * 0.1;
   last = now;
-  if (now - drew < meterWait(gap) - 2) return;
-  const gone = drew ? Math.min(1000, now - drew) : STEP;
-  drew = now;
-  let alive = frameStereo(now) || engine.playing;
+  if (show) drew = now;
+  let alive = frameStereo(now, show) || engine.playing;
   for (const [el, m] of meters) {
     m.held = Math.max(Math.min(1, readLevel(m.id, now).peak), m.held * FALL ** (gone / STEP));
     if (m.held < 0.001) m.held = 0; else alive = true;
     const at = Math.round(meterPos(m.held) * 100) / 100;
-    if (at !== m.drawn && !unseen.has(el)) { m.drawn = at; drawBar(el, at); }
+    if (show && at !== m.drawn && !unseen.has(el)) { m.drawn = at; drawBar(el, at); }
   }
-  for (const draw of others) if (draw(now, gone)) alive = true;
-  if (!alive || !any()) { cancelAnimationFrame(raf); raf = 0; last = drew = 0; }
+  for (const draw of others) if (draw(now, gone, show)) alive = true;
+  // What was drawn last has to be the end of the fall.
+  if ((!alive && show) || !any()) { cancelAnimationFrame(raf); raf = 0; last = drew = 0; }
 }
 const any = () => meters.size + stereo.size + noting.size + others.size > 0;
 function wake() { if (!raf && any()) raf = requestAnimationFrame(frame); }
 engine.subscribe(wake);
 
-const others = new Set<(now: number, gone: number) => boolean>();
-/** Draw another kind of meter with the rest, with the milliseconds since the last time. It says whether it still moves. */
-export function onMeters(draw: (now: number, gone: number) => boolean): () => void {
+type Other = (now: number, gone: number, show: boolean) => boolean;
+const others = new Set<Other>();
+/** Read another kind of meter with the rest, with the milliseconds since the last time, and draw it if it is to `show`. It says whether it still moves. */
+export function onMeters(draw: Other): () => void {
   others.add(draw);
   wake();
   return () => { others.delete(draw); };

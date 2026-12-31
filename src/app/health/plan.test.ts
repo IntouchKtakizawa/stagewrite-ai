@@ -55,6 +55,8 @@ describe('what can be frozen', () => {
     expect(w.find((x) => x.id === 'a')).toMatchObject({ lacks: true, freezable: false });
     expect(w.find((x) => x.id === 'c')).toMatchObject({ lacks: false, freezable: false });
     expect(planFor(w, lightest).freeze.filter((x) => x.id === 'a' || x.id === 'c')).toEqual([]);
+    const off = addInserts(without, 'a', [{ ...newInsert('convolver'), asset: 'gone', on: false }]);
+    expect(workOf(off, liveArrangement(off), new Set(['gone'])).find((x) => x.id === 'a')).toMatchObject({ lacks: false, freezable: true });
     expect(workOf(lost, liveArrangement(lost)).find((x) => x.id === 'a')).toMatchObject({ lacks: false, freezable: true });
   });
 });
