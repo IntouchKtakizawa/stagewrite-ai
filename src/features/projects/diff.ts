@@ -140,6 +140,8 @@ export function describeChanges(a: Project, b: Project): string[] {
   const reworked = b.sections.filter((s) => { const was = old.get(s.id); return was && chordText(was) !== chordText(s); });
   const metre = (s: Section) => (s.timeSig ? tsFullLabel(s.timeSig) : ''), counted = b.sections.filter((s) => { const was = old.get(s.id); return was && metre(was) !== metre(s); });
   if (counted.length) out.push(`Metre changed in ${list(counted.map((s) => s.name))}`);
+  const home = (s: Section) => (s.key ? keyLabelOf(s.key) : ''), rekeyed = b.sections.filter((s) => { const was = old.get(s.id); return was && home(was) !== home(s); });
+  if (rekeyed.length) out.push(`Key changed in ${list(rekeyed.map((s) => s.name))}`);
   if (reworked.length) out.push(`Chords changed in ${list(reworked.map((s) => s.name))}`);
   const { added, removed } = noteChanges(a, b);
   if (added && removed) out.push(`${many(Math.max(added, removed), 'note')} changed${added !== removed ? `, ${many(Math.abs(added - removed), 'note')} ${added > removed ? 'more' : 'fewer'}` : ''}`);

@@ -1,5 +1,6 @@
 import { useId, useMemo, useState } from 'react';
 import { useStudio } from '../../app/studio';
+import { useNames } from '../../app/names';
 import { ChordDiagram } from '../../components/Diagrams';
 import { IconArrowLeft, IconChevron, IconDice, IconPlay } from '../../components/Icons';
 import { NumberField } from '../../components/NumberField';
@@ -20,13 +21,13 @@ export type DiagramKind = 'guitar' | 'ukulele' | 'piano';
 
 /** The chosen chord: what it is, how long it lasts, what it does in the key and how to play it. */
 export function ChordEditor({ chord: c, index, onChange }: { chord: Chord; index: number; onChange: (patch: Partial<Chord>) => void }) {
-  const { api, project: p, section, flats, spell, auditionChord } = useStudio();
+  const { api, project: p, section, auditionChord } = useStudio(), { key, flats, spell } = useNames();
   const scrub = useScrub(api);
   const [typed, setTyped] = useState<string | null>(null);
   const [error, setError] = useState('');
   const id = useId();
   const ts = sectionSig(p, section), unit = beatTicks(ts) / PPQ, bar = barQuarters(ts);
-  const fn = chordFunction(c, p.tonic, p.mode), name = chordSymbol(c, flats, spell);
+  const fn = chordFunction(c, key.tonic, key.mode), name = chordSymbol(c, flats, spell);
   const tones = chordPitchClasses(c), toneNames = chordToneNames(c, flats, spell);
   const set = (patch: Partial<Chord>) => { onChange(patch); auditionChord({ ...c, ...patch }); };
   const commit = () => {
@@ -41,7 +42,7 @@ export function ChordEditor({ chord: c, index, onChange }: { chord: Chord; index
 
   return (
     <section className="che" aria-labelledby={`${id}-t`}>
-      <h2 id={`${id}-t`}><Sym symbol={name} /><span>{romanNumeral(c, p.tonic, p.mode)}</span></h2>
+      <h2 id={`${id}-t`}><Sym symbol={name} /><span>{romanNumeral(c, key.tonic, key.mode)}</span></h2>
       <p className="che-fn" data-fn={fn}><b>{FUNCTION_INFO[fn].label}.</b> {FUNCTION_INFO[fn].blurb}</p>
       <label className="che-row"><span>Name</span><input className="input" value={typed ?? name} spellCheck={false} autoCapitalize="off" autoComplete="off" aria-invalid={!!error} aria-describedby={error ? `${id}-e` : undefined}
         onFocus={(e) => { setTyped(typed ?? name); e.currentTarget.select(); }} onChange={(e) => { setTyped(e.target.value); setError(''); }} onBlur={commit}
@@ -68,11 +69,11 @@ export function ChordEditor({ chord: c, index, onChange }: { chord: Chord; index
 
 /** Chords to choose from: replaces the chosen chord, or adds after it. */
 export function ChordPicker({ chord, onPick }: { chord: Chord | null; onPick: (c: { root: number; quality: Quality }, how: 'replace' | 'add') => void }) {
-  const { project: p, flats, spell } = useStudio();
+  const { key, flats, spell } = useNames();
   const [how, setHow] = useState<'replace' | 'add'>('replace');
   const [sevenths, setSevenths] = useState(false);
   const id = useId();
-  const groups = useMemo(() => palette(p.tonic, p.mode, sevenths), [p.tonic, p.mode, sevenths]);
+  const groups = useMemo(() => palette(key.tonic, key.mode, sevenths), [key.tonic, key.mode, sevenths]);
   const doing = chord ? how : 'add';
   return (
     <section className="chp" aria-labelledby={id}>
@@ -86,7 +87,7 @@ export function ChordPicker({ chord, onPick }: { chord: Chord | null; onPick: (c
           <h3>{g.label}<span>{g.about}</span></h3>
           <div className="chp-keys">
             {g.chords.map((c) => {
-              const name = chordSymbol(c, flats, spell), roman = romanNumeral(c, p.tonic, p.mode);
+              const name = chordSymbol(c, flats, spell), roman = romanNumeral(c, key.tonic, key.mode);
               return (
                 <button key={name} type="button" data-fn={c.fn} aria-label={`${doing === 'add' ? 'Add' : 'Replace with'} ${name}, ${roman}, ${FUNCTION_INFO[c.fn].label}`} title={`${name}, ${FUNCTION_INFO[c.fn].label}`} onClick={() => onPick(c, doing)}>
                   <b><Sym symbol={name} /></b><small>{roman}</small>
@@ -101,10 +102,10 @@ export function ChordPicker({ chord, onPick }: { chord: Chord | null; onPick: (c
 }
 
 export function ChordSuggestions({ index, onReplace }: { index: number; onReplace: (c: Chord) => void }) {
-  const { project: p, section, flats, spell, auditionChord } = useStudio();
+  const { section, auditionChord } = useStudio(), { key, flats, spell } = useNames();
   const [shuffle, setShuffle] = useState(1);
   const id = useId();
-  const list = useMemo(() => suggestReplacements(section.chords, index, p.tonic, p.mode, seeded(shuffle)), [section.chords, index, p.tonic, p.mode, shuffle]);
+  const list = useMemo(() => suggestReplacements(section.chords, index, key.tonic, key.mode, seeded(shuffle)), [section.chords, index, key.tonic, key.mode, shuffle]);
   return (
     <section className="chs" aria-labelledby={id}>
       <div className="chs-head"><h2 id={id}>Try instead</h2><button type="button" className="btn ghost" onClick={() => setShuffle((n) => n + 1)}><IconDice size={14} />Shuffle</button></div>

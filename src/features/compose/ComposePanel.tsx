@@ -8,6 +8,7 @@ import { instrumentLabel, isBassInstrument, type InstrumentId } from '../../audi
 import { IconPlay, IconPlus, IconRedo, IconStar, IconStop, IconX } from '../../components/Icons';
 import { NumberField } from '../../components/NumberField';
 import { selectNotes, setUi, useNoteTrack, useStudio, useUi } from '../../app/studio';
+import { useNames } from '../../app/names';
 import { audition, useAudition } from '../../app/audition';
 import { chordSymbol, MODES, noteName } from '../../music/theory';
 import { barTicks, tsLabel, type TimeSignature } from '../../music/timing';
@@ -98,7 +99,7 @@ async function hear(p: Project, c: Candidate, how: 'replace' | 'add', muteBand: 
 }
 
 export function ComposePanel() {
-  const { api, project: p, section, flats, toast } = useStudio(), track = useNoteTrack();
+  const { api, project: p, section, toast } = useStudio(), track = useNoteTrack(), { key, flats } = useNames();
   const { settings: s, candidates } = useTable(p.id);
   const noteIds = useUi((u) => u.noteIds);
   const loopRegion = useUi((u) => u.loopRegion);
@@ -234,13 +235,13 @@ export function ComposePanel() {
           {list.map((c) => <IdeaRow key={c.id} c={c} p={p} how={howFor(c)} heard={playingId === c.id ? phase : null} onPlay={() => play(c)} onApply={() => apply(c)} />)}
         </ol>
       )}
-      <p className="cmp-foot">Built from music theory rules on this device, in {noteName(p.tonic, flats)} {MODES[p.mode].label.toLowerCase()} and {tsLabel(ts)}. The same number and settings give the same idea. Nothing changes in the song until you choose Apply.</p>
+      <p className="cmp-foot">Built from music theory rules on this device, in {noteName(key.tonic, flats)} {MODES[key.mode].label.toLowerCase()} and {tsLabel(ts)}. The same number and settings give the same idea. Nothing changes in the song until you choose Apply.</p>
     </div>
   );
 }
 
 function IdeaRow({ c, p, how, heard, onPlay, onApply }: { c: Candidate; p: Project; how: 'replace' | 'add'; heard: 'loading' | 'playing' | null; onPlay: () => void; onApply: () => void }) {
-  const { flats, spell } = useStudio();
+  const { flats, spell } = useNames();
   const { written } = c, name = `Idea ${c.seed}`;
   const stale = useMemo(() => basis(p, c.request) !== c.basis, [p, c]);
   if (!isIdea(written)) {

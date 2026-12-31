@@ -12,6 +12,7 @@ import type { Roll } from './controller';
 import { pasteNotes } from './gesture';
 import { getRoll, setRoll, useRoll } from './store';
 import type { Commit } from './useCommit';
+import { sectionKey } from '../../state/schema';
 import type { Segment } from '../../audio/arrange';
 
 interface Args {
@@ -33,7 +34,7 @@ const plural = (n: number) => `${n} note${n === 1 ? '' : 's'}`;
 /** Everything that can be done to notes without a pointer. */
 export function useRollCommands({ studio, notes, selected, grid, snap, bar, beat, length, content, newLength, segments, sectionIndex, roll, commit }: Args) {
   const r = useRoll();
-  const { project: p, section, track, toast } = studio;
+  const { project: p, section, track, toast } = studio, home = sectionKey(p, section);
   const some = selected.size > 0;
   const chosen = () => notes.filter((n) => selected.has(n.id));
   /** One undo step for a run of the same edit on the same notes. */
@@ -117,7 +118,7 @@ export function useRollCommands({ studio, notes, selected, grid, snap, bar, beat
     const at = Math.min(length - 1, snap ? snapDown(raw + 1, grid, bar) : Math.round(raw));
     const like = chosen().at(-1) ?? notes.findLast((n) => n.start <= at);
     let pitch = like?.pitch ?? (track.clef === 'bass' ? 48 : 60);
-    if (!like) while (!inScale(pitch, p.tonic, p.mode)) pitch++;
+    if (!like) while (!inScale(pitch, home.tonic, home.mode)) pitch++;
     const n = makeNote({ start: at, pitch, dur: Math.max(MIN_NOTE_TICKS, Math.min(newLength, length - at)), vel: like?.vel ?? 90 });
     edit((list) => placeNotes(list, [n]), { select: [n.id] });
     if (engine.playing) return;
@@ -167,8 +168,8 @@ export function useRollCommands({ studio, notes, selected, grid, snap, bar, beat
     { id: 'notes.down', label: 'Down a semitone', menu: 'Notes', group: 'pitch', keys: ['ArrowDown'], enabled: some, repeat: true, run: () => shift(-1) },
     { id: 'notes.octaveUp', label: 'Up an octave', menu: 'Notes', group: 'pitch', keys: ['Shift+ArrowUp'], enabled: some, repeat: true, run: () => shift(12) },
     { id: 'notes.octaveDown', label: 'Down an octave', menu: 'Notes', group: 'pitch', keys: ['Shift+ArrowDown'], enabled: some, repeat: true, run: () => shift(-12) },
-    { id: 'notes.scaleUp', label: 'Up a scale step', menu: 'Notes', group: 'pitch', keys: ['Mod+ArrowUp'], enabled: some, repeat: true, run: () => pitchEdit('pitch', (l) => moveInScale(l, selected, 1, p.tonic, p.mode)) },
-    { id: 'notes.scaleDown', label: 'Down a scale step', menu: 'Notes', group: 'pitch', keys: ['Mod+ArrowDown'], enabled: some, repeat: true, run: () => pitchEdit('pitch', (l) => moveInScale(l, selected, -1, p.tonic, p.mode)) },
+    { id: 'notes.scaleUp', label: 'Up a scale step', menu: 'Notes', group: 'pitch', keys: ['Mod+ArrowUp'], enabled: some, repeat: true, run: () => pitchEdit('pitch', (l) => moveInScale(l, selected, 1, home.tonic, home.mode)) },
+    { id: 'notes.scaleDown', label: 'Down a scale step', menu: 'Notes', group: 'pitch', keys: ['Mod+ArrowDown'], enabled: some, repeat: true, run: () => pitchEdit('pitch', (l) => moveInScale(l, selected, -1, home.tonic, home.mode)) },
     { id: 'notes.louder', label: 'Louder', menu: 'Notes', group: 'velocity', keys: ['Mod+Shift+ArrowUp'], enabled: some, repeat: true, run: () => edit((l) => scaleVelocity(l, selected, 5), { key: runKey('velocity') }) },
     { id: 'notes.softer', label: 'Softer', menu: 'Notes', group: 'velocity', keys: ['Mod+Shift+ArrowDown'], enabled: some, repeat: true, run: () => edit((l) => scaleVelocity(l, selected, -5), { key: runKey('velocity') }) },
     { id: 'notes.looseTime', label: 'Humanise timing', menu: 'Notes', group: 'velocity', enabled: some, run: () => edit((l) => humanizeTiming(l, selected, Math.round(secondsToTicks(LOOSE_SECONDS, p.bpm)), length)) },

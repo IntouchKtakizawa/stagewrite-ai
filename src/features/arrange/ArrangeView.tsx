@@ -245,7 +245,7 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
   const lastSection = p.sections.length - 1;
   useCommands([
     { id: 'song.rename', label: 'Rename section', menu: 'Song', group: 'section', keys: ['F2'], run: () => { reveal(active); setRenamingSection(true); } },
-    { id: 'song.length', label: 'Repeats and length…', menu: 'Song', group: 'section', run: () => setLengthOf(active) },
+    { id: 'song.length', label: 'Length, metre and key…', menu: 'Song', group: 'section', run: () => setLengthOf(active) },
     { id: 'song.repeat', label: 'Repeat section once more', menu: 'Song', group: 'section', keys: ['Alt+R'], enabled: section.repeat < LIMITS.repeat, run: () => sections.repeat(active, 1) },
     { id: 'song.repeatless', label: 'Repeat section once less', menu: 'Song', group: 'section', keys: ['Alt+Shift+R'], enabled: section.repeat > 1, run: () => sections.repeat(active, -1) },
     { id: 'song.left', label: 'Move section earlier', menu: 'Song', group: 'section', keys: ['Alt+ArrowLeft'], enabled: active > 0, run: () => sections.move(active, active - 1) },

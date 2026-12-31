@@ -33,7 +33,7 @@ export function useSectionActions() {
     if (!s) return [];
     return [
       { id: 'rename', label: 'Rename', hint: keyLabel('F2'), run: on.rename },
-      { id: 'length', label: 'Repeats and length…', run: on.length },
+      { id: 'length', label: 'Length, metre and key…', run: on.length },
       { id: 'more', label: 'Repeat once more', disabled: s.repeat >= LIMITS.repeat, hint: s.repeat >= LIMITS.repeat ? `Limit of ${LIMITS.repeat}` : keyLabel('Alt+R'), rule: true, run: () => repeat(index, 1) },
       { id: 'less', label: 'Repeat once less', disabled: s.repeat < 2, hint: s.repeat < 2 ? 'Plays once' : keyLabel('Alt+Shift+R'), run: () => repeat(index, -1) },
       { id: 'loop', label: 'Loop this section', hint: keyLabel('Alt+L'), run: on.loop },

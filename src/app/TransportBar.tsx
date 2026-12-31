@@ -3,13 +3,16 @@ import { engine } from '../audio/engine';
 import { BPM_MAX, BPM_MIN, chordSymbol, clampBpm, MODES, noteName } from '../music/theory';
 import { tempoOf } from '../music/tempo';
 import { positionAt } from '../music/metre';
-import { pulsesPerBar, TIME_SIGNATURES, tsLabel, type TimeSignature } from '../music/timing';
+import { groupings, groupsLabel, groupsOf, pulsesPerBar, tsFullLabel, tsLabel, type TimeSignature } from '../music/timing';
 import { layoutSong } from '../audio/arrange';
 import { ChordName, prettySymbol, Seg, Sheet, Switch } from '../components/ui';
 import { MenuButton, type MenuItem } from '../components/Menu';
 import { NumberField } from '../components/NumberField';
 import { IconInspector, IconLoop, IconMetronome, IconMinus, IconPlay, IconPlus, IconRecord, IconStop, IconToStart, IconX } from '../components/Icons';
-import { sectionSig, setSectionTimeSignature, setTimeSignature, transposeSong, type Project } from '../state/project';
+import { sectionSig, transposeSong, type Project } from '../state/project';
+import { namesIn, setSectionKey } from '../state/keys';
+import { nearestShift } from '../features/inspector/song';
+import { keyText, metreChoices, SectionKeyFields, SectionMetre, SongMetre, useMetre, type MetreRow } from '../features/arrange/Metre';
 import { tipOf, useAllCommands } from './commands';
 import { useAudition } from './audition';
 import { useLayout } from './layout';
@@ -52,7 +55,7 @@ function NowChord() {
   const { project, flats, spell } = useStudio();
   // While an idea is being auditioned, name the chords that are heard, not the ones they would replace.
   const heard = useAudition((a) => a?.project);
-  const p = heard ?? project;
+  const p = heard ?? project, at = useTransport((s) => (s.pos && s.pos.chordIndex >= 0 ? s.pos.sectionIndex : p.activeSection)), names = namesIn(p, p.sections[at], { flats, spell });
   const chord = useTransport((s) => (s.pos && s.pos.chordIndex >= 0 ? p.sections[s.pos.sectionIndex]?.chords[s.pos.chordIndex] : undefined));
   const section = useTransport((s) => (s.pos && s.pos.sectionIndex >= 0 ? p.sections[s.pos.sectionIndex]?.name : undefined));
   const loading = useTransport((s) => s.status === 'loading');
@@ -60,7 +63,7 @@ function NowChord() {
   const shown = chord ?? active?.chords[0];
   return (
     <div className="lcd-cell lcd-chord">
-      <span className="lcd-big">{shown ? <ChordName symbol={chordSymbol(shown, flats, spell)} /> : '–'}</span>
+      <span className="lcd-big">{shown ? <ChordName symbol={chordSymbol(shown, names.flats, names.spell)} /> : '–'}</span>
       <span className="lcd-small">{loading ? 'Loading sounds' : heard ? 'Audition' : section ?? active?.name}</span>
     </div>
   );
@@ -119,16 +122,17 @@ function useSongSettings() {
   return {
     setTonic, keyName,
     setTempo: (v: number, key: string) => update((prev) => ({ ...prev, bpm: clampBpm(v) }), { key }),
-    setMeter: (label: string) => { const ts = TIME_SIGNATURES.find((x) => tsLabel(x) === label); if (ts) update((prev) => setTimeSignature(prev, ts)); },
     flip: (k: 'loop' | 'metronome' | 'countIn' | 'humanize') => update((prev) => ({ ...prev, playback: { ...prev.playback, [k]: !prev.playback[k] } })),
   };
 }
 
+const SheetRow: MetreRow = ({ label, children }) => <div className="prop"><span className="label" aria-hidden>{label}</span>{children}</div>;
+
 /** On a phone, everything the bar has no room for. */
 function PlaybackSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { project: p } = useStudio();
+  const { project: p, section } = useStudio();
   const scope = useTransport((s) => s.scope);
-  const { setTonic, keyName, setTempo, setMeter, flip } = useSongSettings();
+  const { setTonic, keyName, setTempo, flip } = useSongSettings();
   const pb = p.playback;
   return (
     <Sheet open={open} onClose={onClose} label="Playback" className="sheet playback-sheet">
@@ -143,13 +147,14 @@ function PlaybackSheet({ open, onClose }: { open: boolean; onClose: () => void }
             <span className="muted">BPM</span>
           </div>
         </div>
-        <label className="prop"><span className="label">Time</span>
-          <select className="select" value={tsLabel(p.timeSig)} onChange={(e) => setMeter(e.target.value)}>{TIME_SIGNATURES.map((ts) => <option key={tsLabel(ts)}>{tsLabel(ts)}</option>)}</select>
-        </label>
+        <SongMetre row={SheetRow} />
         <label className="prop"><span className="label">Key</span>
           <select className="select" value={p.tonic} onChange={(e) => setTonic(Number(e.target.value))}>{Array.from({ length: 12 }, (_, pc) => <option key={pc} value={pc}>{keyName(pc)}</option>)}</select>
         </label>
         <p className="muted playback-note">Changing the key transposes the whole song.</p>
+        <h3 className="playback-part">{section.name}</h3>
+        <SectionMetre index={p.activeSection} row={SheetRow} />
+        <SectionKeyFields index={p.activeSection} row={SheetRow} />
         <Switch label="Loop" checked={pb.loop} onChange={() => flip('loop')} />
         <Switch label="Metronome" checked={pb.metronome} onChange={() => flip('metronome')} />
         <Switch label="Count-in" desc="One bar of clicks before the song starts" checked={pb.countIn} onChange={() => flip('countIn')} />
@@ -167,18 +172,25 @@ export function TransportBar({ onStart }: { onStart: () => void }) {
   const [sheet, setSheet] = useState(false);
   const commands = useAllCommands();
   const tip = (id: string, name: string) => tipOf(commands.find((c) => c.id === id), name);
-  const { setTonic, keyName, setTempo, setMeter, flip } = useSongSettings();
+  const { setTonic, keyName, setTempo, flip } = useSongSettings(), metre = useMetre();
   const pb = p.playback;
   const record = useRecording((s) => s.status), recording = record === 'recording';
   const running = status !== 'stopped';
-  const { api } = useStudio(), here = useHere(p), own = here.section?.timeSig;
+  const { api, spell } = useStudio(), here = useHere(p), own = here.section?.timeSig, names = namesIn(p, here.section, { flats, spell });
   // The menu changes what it shows: the metre of the song, or of the section when that has its own.
-  const setOwn = (ts: TimeSignature | null) => api.update((now) => setSectionTimeSignature(now, now.sections.findIndex((s) => s.id === here.section.id), ts));
+  const setMetre = (ts: TimeSignature) => (own ? metre.setSection(here.section.id, ts) : metre.setSong(ts));
+  const ways = groupings(here.ts), grouped = groupsLabel(groupsOf(here.ts));
   const meters: MenuItem[] = [
-    ...(own ? [{ id: 'song', label: `Same as the song, ${tsLabel(p.timeSig)}`, run: () => setOwn(null) }] : []),
-    ...TIME_SIGNATURES.map((ts, i): MenuItem => ({ id: tsLabel(ts), label: tsLabel(ts), rule: !!own && i === 0, checked: tsLabel(ts) === tsLabel(here.ts), run: () => (own ? setOwn(ts) : setMeter(tsLabel(ts))) })),
+    ...(own ? [{ id: 'song', label: `Same as the song, ${tsLabel(p.timeSig)}`, run: () => metre.setSection(here.section.id, null) }] : []),
+    ...metreChoices(here.ts).map((ts, i): MenuItem => ({ id: tsLabel(ts), label: tsLabel(ts), rule: !!own && i === 0, checked: tsLabel(ts) === tsLabel(here.ts), run: () => setMetre(ts) })),
+    ...(ways.length > 1 ? ways.map((g, i): MenuItem => ({ id: groupsLabel(g), label: `Beats ${groupsLabel(g)}`, rule: i === 0, checked: groupsLabel(g) === grouped, run: () => setMetre({ num: here.ts.num, den: here.ts.den, groups: g }) })) : []),
   ];
-  const keys = Array.from({ length: 12 }, (_, pc): MenuItem => ({ id: String(pc), label: keyName(pc), checked: pc === p.tonic, run: () => setTonic(pc) }));
+  // The key does the same. Either way the music moves to the new key.
+  const ownKey = here.section?.key;
+  const moveHere = (tonic: number) => api.update((now) => setSectionKey(now, now.sections.findIndex((s) => s.id === here.section.id), { tonic, mode: names.key.mode }, nearestShift(names.key.tonic, tonic)));
+  const keys: MenuItem[] = ownKey
+    ? Array.from({ length: 12 }, (_, pc): MenuItem => ({ id: String(pc), label: keyText({ tonic: pc, mode: ownKey.mode }, spell ? undefined : flats), checked: pc === ownKey.tonic, run: () => moveHere(pc) }))
+    : Array.from({ length: 12 }, (_, pc): MenuItem => ({ id: String(pc), label: keyName(pc), checked: pc === p.tonic, run: () => setTonic(pc) }));
 
   return (
     <section className="transport" aria-label="Transport">
@@ -201,12 +213,12 @@ export function TransportBar({ onStart }: { onStart: () => void }) {
           <span className="lcd-small">BPM</span>
         </div>
         {!phone && <div className="lcd-cell lcd-meter">
-          <MenuButton className="lcd-btn lcd-big" label={`Time signature, ${tsLabel(here.ts)}${own ? ` in ${here.section.name}` : ''}`} items={meters}>{tsLabel(here.ts)}</MenuButton>
+          <MenuButton className="lcd-btn lcd-big" label={`Time signature, ${tsFullLabel(here.ts)}${own ? ` in ${here.section.name}` : ''}`} items={meters}>{tsLabel(here.ts)}</MenuButton>
           <span className="lcd-small">Time</span>
         </div>}
         {!phone && <div className="lcd-cell lcd-key">
-          <MenuButton className="lcd-btn lcd-big" label={`Key, ${keyName(p.tonic)}. Changing it transposes the song`} items={keys}>{prettySymbol(noteName(p.tonic, flats))}</MenuButton>
-          <span className="lcd-small">{MODES[p.mode].label}</span>
+          <MenuButton className="lcd-btn lcd-big" label={ownKey ? `Key, ${keyText(ownKey, spell ? undefined : flats)} in ${here.section.name}. Changing it transposes the section` : `Key, ${keyName(p.tonic)}. Changing it transposes the song`} items={keys}>{prettySymbol(noteName(names.key.tonic, names.flats))}</MenuButton>
+          <span className="lcd-small">{MODES[names.key.mode].label}</span>
         </div>}
         <BeatLights ts={here.ts} />
       </div>

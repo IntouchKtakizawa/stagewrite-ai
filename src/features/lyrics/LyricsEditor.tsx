@@ -1,5 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useStudio } from '../../app/studio';
+import { ownText } from '../arrange/Metre';
+import { namesIn } from '../../state/keys';
 import { IconPlus } from '../../components/Icons';
 import { Seg } from '../../components/ui';
 import { chordSymbol } from '../../music/theory';
@@ -147,10 +149,11 @@ function Reader({ onWrite }: { onWrite: () => void }) {
     <div className="ly-read">
       <article>
         {list.map((b, i) => {
-          const s = sections[i], bars = s ? chordBars(s, barTicks(sectionSig(p, s)), (c) => chordSymbol(c, flats, spell)) : [];
+          const s = sections[i], names = namesIn(p, s ?? undefined, { flats, spell }), bars = s ? chordBars(s, barTicks(sectionSig(p, s)), (c) => chordSymbol(c, names.flats, names.spell)) : [], own = s ? ownText(p, p.sections.indexOf(s), spell ? undefined : flats) : '';
           return (
             <section key={i}>
               {b.heading && <h2>{b.heading}</h2>}
+              {own && <p className="ly-own">{own}</p>}
               {b.heading && !s && <p className="ly-none">No section of this song has this name.</p>}
               {bars.length > 0 && <p className="ly-chords" aria-label={`Chords, bar by bar: ${bars.map((x) => (x === '%' ? 'same' : x)).join(', ')}`}>{bars.map((x, k) => <span key={k} aria-hidden>{x.split(' ').map((y, j) => <Fragment key={j}>{j > 0 && ' '}<Sym symbol={y} /></Fragment>)}</span>)}</p>}
               {b.lines.map((l, k) => <p key={k}>{l || '\u00a0'}</p>)}
