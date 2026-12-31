@@ -1,7 +1,7 @@
 // Small files, made by the encoder that is part of the browser. Which one that is differs: AAC in Chrome,
 // Edge and Safari on most computers and phones, only Opus in Firefox, and none in older browsers.
 import { AAC_FRAME, aacConfig, m4aFile } from './m4a';
-import { OPUS_RATE, oggFile } from './ogg';
+import { OPUS_RATE, oggFile, opusHead } from './ogg';
 import type { Tags } from './tags';
 
 export type LossyType = 'm4a' | 'opus';
@@ -21,7 +21,7 @@ export const lossyType = () => (known ??= (async () => {
   return null;
 })());
 
-interface Packet { data: Uint8Array<ArrayBuffer>; frames: number }
+type Packet = Uint8Array<ArrayBuffer>;
 const PIECE = 9600;
 
 /** Sends sound through the encoder. `sample` gives any sample, also past the end. */
@@ -32,7 +32,7 @@ async function packetsOf(config: AudioEncoderConfig, frames: number, sample: (ch
     output(chunk, more) {
       const data = new Uint8Array(chunk.byteLength);
       chunk.copyTo(data);
-      packets.push({ data, frames: Math.round(((chunk.duration ?? 0) * rate) / 1e6) });
+      packets.push(data);
       const d = more?.decoderConfig?.description;
       if (d && !about) about = ArrayBuffer.isView(d) ? new Uint8Array(d.buffer, d.byteOffset, d.byteLength).slice() : new Uint8Array(d).slice();
     },
@@ -82,7 +82,7 @@ async function leadOf(config: AudioEncoderConfig, about: Uint8Array<ArrayBuffer>
       error() { top = 0; },
     });
     decoder.configure({ codec: config.codec, sampleRate: config.sampleRate, numberOfChannels: config.numberOfChannels, description: about });
-    packets.forEach((p, i) => decoder.decode(new EncodedAudioChunk({ type: 'key', timestamp: Math.round((i * AAC_FRAME * 1e6) / config.sampleRate), data: p.data })));
+    packets.forEach((p, i) => decoder.decode(new EncodedAudioChunk({ type: 'key', timestamp: Math.round((i * AAC_FRAME * 1e6) / config.sampleRate), data: p })));
     await decoder.flush();
     decoder.close();
     if (top > 0.1 && place >= at && place - at <= 4 * AAC_FRAME) lead = place - at;
@@ -97,10 +97,7 @@ export async function encodeLossy(sound: readonly Float32Array[], { type, rate, 
   const frames = sound[0].length, channels = sound.length, config = configOf(type, rate, channels, kbps);
   // A little silence after the end pushes out what the encoder still holds.
   const { packets, config: about } = await packetsOf(config, frames + 4 * AAC_FRAME, (c, i) => (i < frames ? sound[c][i] * gain : 0), onStep);
-  if (type === 'opus') {
-    if (!about) throw new Error('This browser did not describe the file it made. Export FLAC or WAV instead.');
-    return oggFile({ packets, head: about, frames }, tags);
-  }
+  if (type === 'opus') return oggFile({ packets, head: about ?? opusHead(channels), frames }, tags);
   const setup = about ?? Uint8Array.from(aacConfig(rate, channels));
-  return m4aFile({ packets: packets.map((p) => p.data), config: setup, rate, channels, frames, lead: await leadOf(config, setup), bitrate: kbps * 1000 }, tags);
+  return m4aFile({ packets, config: setup, rate, channels, frames, lead: await leadOf(config, setup), bitrate: kbps * 1000 }, tags);
 }

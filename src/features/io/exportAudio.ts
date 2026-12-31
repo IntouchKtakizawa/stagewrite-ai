@@ -136,7 +136,7 @@ export interface StemsResult { blob: Blob; count: number; /** Highest sample of 
 
 export const stemBytes = (count: number, seconds: number, s: Pick<AudioSettings, 'type' | 'rate' | 'bits'>) => count * soundBytes(seconds, s);
 
-function readMe(p: Project, s: StemSettings, stems: ReturnType<typeof stemsOf>, files: string[]): string {
+function readMe(p: Project, s: StemSettings, stems: ReturnType<typeof stemsOf>, files: string[], left: number): string {
   const reacting = s.kind === 'tracks' && s.effects ? busesThatReact(p) : [];
   return [
     `${p.name}: ${s.kind === 'tracks' ? 'one file per track' : 'one file per bus'}, ${s.type === 'flac' ? 'FLAC' : 'WAV'}, ${s.rate} Hz, ${s.bits === 32 ? '32-bit float' : `${s.bits}-bit`}, stereo`,
@@ -144,7 +144,7 @@ function readMe(p: Project, s: StemSettings, stems: ReturnType<typeof stemsOf>, 
     'Every file starts at the same moment and is equally long. Put them all at the beginning of a project and they line up.',
     s.effects ? 'Effects, sends, levels and pan are in the files.' : 'Levels and pan are in the files. Effects and sends are not.',
     'The effects on the master, and the glue and limiter of the classic master, are left out: they answer to the whole mix.',
-    ...(s.without?.size ? ['Some parts were left out, so the files are not the whole song.'] : s.effects ? [reacting.length ? `Together the files come close to the mix, but not exactly: ${reacting.join(', ')} ${reacting.length === 1 ? 'has' : 'have'} effects that react to everything going through them at once.` : 'Together the files make up the mix as it is before the master effects.'] : []),
+    ...(left ? ['Some parts were left out, so the files are not the whole song.'] : s.effects ? [reacting.length ? `Together the files come close to the mix, but not exactly: ${reacting.join(', ')} ${reacting.length === 1 ? 'has' : 'have'} effects that react to everything going through them at once.` : 'Together the files make up the mix as it is before the master effects.'] : []),
     ...(s.gain && s.gain !== 1 ? [`All files were turned down by ${dbText(s.gain)}, alike.`] : []),
     ...(s.extras ? ['The file called Mix is the finished song with the effects on the master. The MIDI file holds the notes of the whole song.'] : []),
     ...(stems.some((x) => x.inside) ? ['', 'Files in "Inside other buses" are already part of the bus they go into. Do not add both.'] : []),
@@ -154,7 +154,7 @@ function readMe(p: Project, s: StemSettings, stems: ReturnType<typeof stemsOf>, 
 
 /** Render every stem, one after another, into one archive. */
 export async function renderStems(p: Project, arr: Arrangement, s: StemSettings, work: Work = {}): Promise<StemsResult> {
-  const stems = stemsOf(p, arr, s.kind, s.effects).filter((x) => !s.without?.has(x.id));
+  const all = stemsOf(p, arr, s.kind, s.effects), stems = all.filter((x) => !s.without?.has(x.id));
   if (!stems.length) throw new Error('There is nothing to export yet.');
   const files = stems.length + (s.extras ? 1 : 0), { music, tail } = lengthOf(p, arr, s), size = stemBytes(files, music + tail, s);
   // How large FLAC files get is only known once they are made.
@@ -172,12 +172,12 @@ export async function renderStems(p: Project, arr: Arrangement, s: StemSettings,
   };
   for (const [i, stem] of stems.entries()) await add(i, names[i], stem.name, { project: stem.project, mix: stem.mix, whole: options.mix });
   if (s.extras) {
-    const [mix] = stemNames([{ name: 'Mix' }], p.name, extension).map((n) => n.replace(/^\d+ /, ''));
+    const beside = (what: string, end: string) => stemNames([{ name: what }], p.name.slice(0, 60), end)[0].replace(/^\d+ /, ''), mix = beside('Mix', extension);
     await add(stems.length, mix, 'Mix', {});
     names.push(mix);
-    if (arr.notes.length) { const midi = mix.slice(0, -extension.length).replace(/Mix$/, 'Notes.mid'); await zip.add(midi, buildMidi(arr, p), work.signal); names.push(midi); }
+    if (arr.notes.length) { const midi = beside('Notes', '.mid'); await zip.add(midi, buildMidi(arr, p), work.signal); names.push(midi); }
   }
-  await zip.add('Read me.txt', readMe(p, s, stems, names), work.signal);
+  await zip.add('Read me.txt', readMe(p, s, stems, names, all.length - stems.length), work.signal);
   out.blob = zip.finish();
   return out;
 }

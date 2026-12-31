@@ -6,8 +6,16 @@ function sum(page: Uint8Array) { let c = 0; for (const b of page) c = (c << 8) ^
 
 /** Opus always counts time at this rate. */
 export const OPUS_RATE = 48000;
+/** For encoders that do not describe what they make. All of them are the same one inside, which begins this much early. */
+export const opusHead = (channels: number) => joined([latin('OpusHead'), [1, channels, 312 & 255, 312 >> 8], u32le(OPUS_RATE), [0, 0, 0]]);
+/** Samples in a packet, as its first bytes say. */
+export function opusFrames(p: Uint8Array): number {
+  const mode = p[0] >> 3, many = p[0] & 3;
+  const ms = mode < 12 ? [10, 20, 40, 60][mode & 3] : mode < 16 ? [10, 20][mode & 1] : [2.5, 5, 10, 20][mode & 3];
+  return ms * (OPUS_RATE / 1000) * (many === 0 ? 1 : many === 3 ? p[1] & 63 : 2);
+}
 export interface OpusSound {
-  packets: readonly { data: Uint8Array; /** Samples it holds. */ frames: number }[];
+  packets: readonly Uint8Array[];
   /** The OpusHead of the encoder. */
   head: Uint8Array;
   frames: number;
@@ -28,9 +36,9 @@ export function oggFile({ packets, head, frames }: OpusSound, tags: Tags = {}, s
   const skip = head[10] | (head[11] << 8), end = skip + frames;
   let at = 0, waiting: Uint8Array[] = [], taken = 0;
   for (const [i, p] of packets.entries()) {
-    const room = Math.floor(p.data.length / 255) + 1;
+    const room = Math.floor(p.length / 255) + 1;
     if (taken + room > 255) { page(waiting, at, 0); waiting = []; taken = 0; }
-    waiting.push(p.data); taken += room; at += p.frames;
+    waiting.push(p); taken += room; at += opusFrames(p);
     if (at >= end || i === packets.length - 1) { page(waiting, Math.min(at, end), 4); break; }
   }
   return new Blob(pages, { type: 'audio/ogg' });

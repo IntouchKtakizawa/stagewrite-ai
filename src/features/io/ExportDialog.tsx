@@ -150,7 +150,7 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
   /** What the finished file measures. */
   const levelNote = (mix: Mix, gain: number, s: AudioSettings, missing: number) => {
     if (!mix.peak) return '. It is silent';
-    if (mix.peak * gain > 1.0001 && s.bits === 32) return `. Its loudest point is ${dbText(mix.peak * gain)} above full scale`;
+    if (mix.peak * gain > 1.0001 && s.type === 'wav' && s.bits === 32) return `. Its loudest point is ${dbText(mix.peak * gain)} above full scale`;
     return `. ${Number.isFinite(mix.integrated) ? `Loudness ${signed(mix.integrated + dB(gain))} LUFS, true` : 'True'} peak ${signed(mix.truePeak + dB(gain))} dB${missing > 0.1 ? `. ${missing.toFixed(1)} LU short of the target` : ''}`;
   };
   const mixOf = async (s: AudioSettings) => {

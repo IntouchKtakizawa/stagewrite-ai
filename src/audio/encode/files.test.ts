@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { encodeWav, wavBytes } from '../wav';
 import { aacConfig, m4aFile } from './m4a';
-import { oggFile } from './ogg';
+import { oggFile, opusFrames, opusHead } from './ogg';
 
 const bytes = async (b: Blob) => new Uint8Array(await b.arrayBuffer());
 const text = (b: Uint8Array) => new TextDecoder('latin1').decode(b);
@@ -42,8 +42,10 @@ it('an M4A file points at its first packet and skips what the encoder added', as
 });
 
 it('an Ogg file has whole pages, sums that agree, and ends where the sound ends', async () => {
-  const head = Uint8Array.from([...'OpusHead'].map((c) => c.charCodeAt(0)).concat([1, 2, 0x38, 1, 0x80, 0xbb, 0, 0, 0, 0, 0]));
-  const packets = Array.from({ length: 300 }, (_, i) => ({ data: new Uint8Array(i === 7 ? 510 : 300 + i).fill(i & 255), frames: 960 }));
+  const head = opusHead(2);
+  // What Chrome says about its own.
+  expect([...head]).toEqual([79, 112, 117, 115, 72, 101, 97, 100, 1, 2, 56, 1, 128, 187, 0, 0, 0, 0, 0]);
+  const packets = Array.from({ length: 300 }, (_, i) => new Uint8Array(i === 7 ? 510 : 300 + i).fill(31 << 3));
   const frames = 280 * 960 - 100, b = await bytes(oggFile({ packets, head, frames }, { title: 'A' }, 7)), v = new DataView(b.buffer);
   const got: number[] = [];
   let at = 0, n = 0, end = 0, held = 0;
@@ -60,5 +62,11 @@ it('an Ogg file has whole pages, sums that agree, and ends where the sound ends'
   }
   expect(end).toBe(312 + frames);
   // The two packets of the head, and as many as the sound needs with the 312 samples that are skipped.
-  expect(got.slice(2)).toEqual(packets.slice(0, 281).map((p) => p.data.length));
+  expect(got.slice(2)).toEqual(packets.slice(0, 281).map((p) => p.length));
+});
+
+it('an Opus packet says how much sound it holds', () => {
+  const frames = (mode: number, code: number, count = 0) => opusFrames(Uint8Array.from([(mode << 3) | code, count]));
+  // 20 ms in one piece, twice 10 ms, three times 2.5 ms, 60 ms, 20 ms of the middle kind.
+  expect([frames(31, 0), frames(30, 1), frames(28, 3, 3), frames(3, 0), frames(13, 0)]).toEqual([960, 960, 360, 2880, 960]);
 });

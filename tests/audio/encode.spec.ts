@@ -83,17 +83,21 @@ for (const type of ['m4a', 'opus'] as const) test(`a small ${type} file is as lo
       const { answer } = await T.process(x, { kind: 'file', file: { type, rate, bits: 16, kbps, gain: 0.5, tags: { title: 'Lied', artist: 'Zoë', bpm: 92 } } });
       const got = await T.hear(answer, rate), late = [T.lag(source[0], got[0], 20000), T.lag(source[1], got[1], n - 30000)];
       let diff = 0, all = 0;
-      for (const c of [0, 1]) for (let i = 4000; i < n - 4000; i++) { const s = source[c][i] * 0.5; diff += (got[c][i + late[0]] - s) ** 2; all += s * s; }
-      out.push({ rate, kbps, late, longer: got[0].length - n, noise: 10 * Math.log10(diff / all), rateOfFile: (answer.size * 8) / (n / rate) / 1000 });
+      for (const c of [0, 1]) for (let i = 0; i < n; i++) { const s = source[c][i] * 0.5; diff += ((got[c][i + late[0]] ?? 0) - s) ** 2; all += s * s; }
+      let end = 0, own = 0;
+      for (let i = n - 1500; i < n; i++) { end += (got[0][i] - source[0][i] * 0.5) ** 2; own += (source[0][i] * 0.5) ** 2; }
+      out.push({ rate, kbps, late, end: 10 * Math.log10(end / own), longer: got[0].length - n, noise: 10 * Math.log10(diff / all), rateOfFile: (answer.size * 8) / (n / rate) / 1000 });
     }
     return { type: await T.lossyType(), out };
-  }, type) as { type: string; out: { late: number[]; longer: number; noise: number; kbps: number; rateOfFile: number }[] };
+  }, type) as { type: string; out: { late: number[]; end: number; longer: number; noise: number; kbps: number; rateOfFile: number }[] };
   console.log(JSON.stringify(r));
   expect(r.type).toBe('m4a');
   for (const x of r.out) {
     expect(x.late.map(Math.abs).every((l) => l <= 2)).toBe(true);
     expect(Math.abs(x.longer)).toBeLessThanOrEqual(1100);
     expect(x.noise).toBeLessThan(-20);
+    // Up to the very last sample.
+    expect(x.end).toBeLessThan(-12);
     expect(x.rateOfFile).toBeLessThan(x.kbps * 1.3);
   }
 });
@@ -146,11 +150,11 @@ test('FLAC stems are the WAV stems, some can be left out, and the mix and the no
   const r = await inPage(page, async (T) => {
     const p = T.song(); p.tracks.push({ ...p.tracks[0], id: 'k2', name: 'More' }); for (const s of p.sections) s.notes.k2 = s.notes.k.map((n: { pitch: number; id: string }) => ({ ...n, id: `${n.id}b`, pitch: n.pitch + 12 }));
     const arr = T.renderArrangement(p), s = { rate: 48000, bits: 24, range: null, ring: false, kind: 'tracks', effects: true };
-    const flac = await T.unzip((await T.renderStems(p, arr, { ...s, type: 'flac', extras: true })).blob), wav = await T.unzip((await T.renderStems(p, arr, s)).blob), some = await T.unzip((await T.renderStems(p, arr, { ...s, without: new Set(['k']) })).blob);
+    const flac = await T.unzip((await T.renderStems(p, arr, { ...s, type: 'flac', extras: true, without: new Set(['not a part']) })).blob), wav = await T.unzip((await T.renderStems(p, arr, s)).blob), some = await T.unzip((await T.renderStems(p, arr, { ...s, without: new Set(['k']) })).blob);
     const [a, b, k, m] = [...await Promise.all([flac[0], wav[0], flac[1], flac[2]].map((f) => T.hear(f.blob, 48000)))];
     let worst = 0, sum = 0;
     for (let i = 0; i < a[0].length; i++) { worst = Math.max(worst, Math.abs(a[0][i] - b[0][i])); sum = Math.max(sum, Math.abs(a[0][i] + k[0][i] - m[0][i])); }
-    return { flac: flac.map((f: { name: string }) => f.name), some: some.map((f: { name: string }) => f.name), worst, sum, text: await some.at(-1).blob.text(), midi: await flac[3].blob.slice(0, 4).text() };
+    return { flac: flac.map((f: { name: string }) => f.name), some: some.map((f: { name: string }) => f.name), worst, sum, all: await flac.at(-1).blob.text(), text: await some.at(-1).blob.text(), midi: await flac[3].blob.slice(0, 4).text() };
   });
   console.log(JSON.stringify(r));
   expect(r.flac).toEqual(['01 Three parts - Keys.flac', '02 Three parts - More.flac', 'Three parts - Mix.flac', 'Three parts - Notes.mid', 'Read me.txt']);
@@ -158,5 +162,6 @@ test('FLAC stems are the WAV stems, some can be left out, and the mix and the no
   expect(r.worst).toBeLessThan(1e-4);
   expect(r.sum).toBeLessThan(1e-4);
   expect(r.text).toContain('not the whole song');
+  expect(r.all).toContain('make up the mix');
   expect(r.midi).toBe('MThd');
 });
