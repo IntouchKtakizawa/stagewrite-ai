@@ -13,13 +13,15 @@ interface Props {
   onCommit: (v: number, key?: string) => void;
   /** Called with the level being shown, also in the middle of a drag. */
   onShow?: (v: number | null) => void;
+  /** Why it cannot be moved now, such as a line that moves it instead. */
+  held?: string;
 }
 
 /**
  * A level control with a console taper. The drag is kept here and written to the song on release,
  * so it is always one undo step however long it takes.
  */
-export function Fader({ value, reset, label, vertical, onPreview, onCommit, onShow }: Props) {
+export function Fader({ value, reset, label, vertical, onPreview, onCommit, onShow, held }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const drag = useRef<{ at: number; from: number; moved: boolean } | null>(null);
   const [draft, setDraft] = useState<number | null>(null);
@@ -29,7 +31,7 @@ export function Fader({ value, reset, label, vertical, onPreview, onCommit, onSh
   /** The two clicks of a double-click are one undo step. */
   const gesture = useRef({ at: 0, id: '' });
   const down = (e: PointerEvent<HTMLDivElement>) => {
-    if (e.button) return;
+    if (e.button || held) return;
     const cap = (e.target as Element).closest('.fader-cap');
     // On a touch screen only the cap grabs, so the strip can still be swiped past.
     if (e.pointerType === 'touch' && !cap) return;
@@ -66,6 +68,7 @@ export function Fader({ value, reset, label, vertical, onPreview, onCommit, onSh
   };
   const cancel = () => { if (drag.current) { drag.current = null; onPreview(value); show(null); } };
   const key = (e: KeyboardEvent) => {
+    if (held) return;
     const by = { ArrowUp: 0.5, ArrowRight: 0.5, ArrowDown: -0.5, ArrowLeft: -0.5, PageUp: 3, PageDown: -3 }[e.key];
     const v = by !== undefined ? nudgeDb(value, by) : e.key === 'Home' ? 0 : e.key === 'End' ? 1 : null;
     if (v === null) return;
@@ -74,10 +77,10 @@ export function Fader({ value, reset, label, vertical, onPreview, onCommit, onSh
   };
 
   return (
-    <div ref={el} className={`fader ${vertical ? 'vertical' : ''}`} role="slider" tabIndex={0} aria-label={label} aria-orientation={vertical ? 'vertical' : 'horizontal'}
-      aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(gainToPos(shown) * 100)} aria-valuetext={dbText(shown)} title={`${label}: ${dbText(shown)}. Double-click to reset`}
+    <div ref={el} className={`fader ${vertical ? 'vertical' : ''} ${held ? 'held' : ''}`} aria-disabled={held ? true : undefined} role="slider" tabIndex={0} aria-label={label} aria-orientation={vertical ? 'vertical' : 'horizontal'}
+      aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(gainToPos(shown) * 100)} aria-valuetext={dbText(shown)} title={held ?? `${label}: ${dbText(shown)}. Double-click to reset`}
       style={{ '--pos': gainToPos(shown) } as CSSProperties} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}
-      onDoubleClick={() => { drag.current = null; show(null); if (value !== reset) onCommit(reset, gesture.current.id); }} onKeyDown={key}>
+      onDoubleClick={() => { if (held) return; drag.current = null; show(null); if (value !== reset) onCommit(reset, gesture.current.id); }} onKeyDown={key}>
       <i className="fader-track" /><i className="fader-cap" />
     </div>
   );

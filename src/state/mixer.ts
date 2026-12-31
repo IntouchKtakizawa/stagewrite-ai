@@ -145,7 +145,7 @@ export function newBus(p: Pick<Project, 'buses'>, name = 'Bus'): Bus {
   const taken = new Set(p.buses.map((b) => b.name));
   let free = name === 'Bus' ? 'Bus 1' : name;
   for (let n = 2; taken.has(free); n++) free = `${name} ${n}`;
-  return { id: freshId(), name: free.slice(0, 40), colour: (p.buses.length + 3) % 8, volume: 0.8, pan: 0, mute: false, solo: false };
+  return { id: freshId(), name: free.slice(0, 40), colour: (p.buses.length + 3) % 8, volume: 1, pan: 0, mute: false, solo: false };
 }
 export const addBus = (p: Project, bus: Bus): Project => (p.buses.length >= DAW_LIMITS.buses || busOf(p, bus.id) ? p : { ...p, buses: [...p.buses, bus] });
 export const updateBus = (p: Project, id: string, patch: Partial<Pick<Bus, 'name' | 'colour'>>): Project => {
@@ -168,6 +168,25 @@ export function removeBus(p: Project, id: string): Project {
   const strips: Record<string, ChannelStrip> = {};
   for (const [k, s] of Object.entries(p.strips)) if (k !== id) strips[k] = s.output === id || s.sends.some((x) => x.bus === id) ? { ...s, output: s.output === id ? MASTER : s.output, sends: s.sends.filter((x) => x.bus !== id) } : s;
   return { ...p, buses: p.buses.filter((b) => b.id !== id), strips, automation: dropLanes(p.automation, (l) => l.channel === id || l.target === `send:${id}`) };
+}
+
+/** Bring back a removed bus with everything that led to it, into a song that may have changed since. */
+export function restoreBus(p: Project, before: Project, id: string): Project {
+  const at = before.buses.findIndex((b) => b.id === id);
+  if (at < 0 || busOf(p, id) || p.buses.length >= DAW_LIMITS.buses) return p;
+  let next: Project = { ...p, buses: [...p.buses.slice(0, at), before.buses[at], ...p.buses.slice(at)] };
+  const own = before.strips[id];
+  if (own) {
+    next = setStrip(next, id, { inserts: own.inserts });
+    next = setOutput(next, id, own.output);
+    for (const s of own.sends) next = addSend(next, id, s.bus, s.level, s.pre);
+  }
+  for (const [k, s] of Object.entries(before.strips)) if (k !== id && hasStrip(next, k)) {
+    if (s.output === id && stripOf(next, k).output === MASTER) next = setOutput(next, k, id);
+    for (const x of s.sends) if (x.bus === id) next = addSend(next, k, id, x.level, x.pre);
+  }
+  const lanes = before.automation.filter((l) => (l.channel === id || l.target === `send:${id}`) && targetExists(next, l.channel, l.target) && !laneOf(next, l.channel, l.target));
+  return { ...next, automation: [...next.automation, ...lanes].slice(0, DAW_LIMITS.lanes) };
 }
 
 /** Send the output of these channels through a new bus. The bus takes over where they went, when they all went to the same place. */

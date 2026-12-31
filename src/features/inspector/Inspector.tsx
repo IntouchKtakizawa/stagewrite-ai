@@ -12,6 +12,8 @@ import { useSectionActions } from '../arrange/useSectionActions';
 import { DB_FLOOR, dbText, dbToGain, gainToDb, panText } from '../band/taper';
 import { pitchName } from '../pianoroll/names';
 import { ComposePanel } from '../compose/ComposePanel';
+import { EffectPanel } from '../mixer/EffectPanel';
+import { useOpenInsert } from '../mixer/inserts';
 import { InstrumentOptions } from './InstrumentOptions';
 import { formatLength, formatPlace, nearestShift, parseLength, parsePitch, parsePlace, setGenre, setMode, setMood, transposeSection, transposeTrack } from './song';
 import { useScrub } from './useScrub';
@@ -20,6 +22,7 @@ import './inspector.css';
 export function Inspector() {
   const tab = useUi((s) => s.inspector);
   const base = useId();
+  const effect = useOpenInsert();
   const tabs: { id: InspectorTab; label: string }[] = [{ id: 'details', label: 'Details' }, { id: 'compose', label: 'Compose' }];
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
@@ -28,6 +31,7 @@ export function Inspector() {
     setUi({ inspector: to });
     document.getElementById(`${base}-${to}`)?.focus();
   };
+  if (effect) return <EffectPanel key={effect.insert.id} place={effect} />;
   return (
     <div className="insp">
       <div className="insp-tabs" role="tablist" aria-label="Inspector" data-owns-arrows onKeyDown={onKey}>

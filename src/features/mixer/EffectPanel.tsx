@@ -1,0 +1,156 @@
+import { useState, type CSSProperties } from 'react';
+import { effectOf } from '../../audio/fx/registry';
+import { fillParams, formatParam, type EffectBase, type ParamDef } from '../../audio/fx/types';
+import { useStudio } from '../../app/studio';
+import { IconMore, IconTrash, IconX } from '../../components/Icons';
+import { MenuButton, type MenuItem } from '../../components/Menu';
+import { Seg, Switch } from '../../components/ui';
+import { channelName, findInsert, insertsFull, isAutomated, laneOf, loadInsertParams, mixerOrder, moveInsert, removeInsert, removeLane, setInsertOn, setInsertParams, setLaneOn, type InsertPlace } from '../../state/mixer';
+import { listBuses, listChannels } from '../band/channels';
+import { eqShape } from './curves';
+import { CompressorDisplay, EqDisplay, FxMeter, PitchDisplay } from './displays';
+import { closeInsert, effectName, openInsert, preview, retryEffects, useFailure } from './inserts';
+import { ParamKnob } from './ParamKnob';
+import { dropFxPreset, saveFxPreset, usePresets } from './presets';
+import './mixer.css';
+import './effect.css';
+
+const HELD = 'A line of automation moves this. Turn the line off to set it by hand.';
+const same = (a: Record<string, number>, b: Record<string, number>) => Object.keys(a).every((k) => a[k] === b[k]);
+
+/** The two settings that are compared, by effect. They last until the page is closed. */
+const slots = new Map<string, { active: 'A' | 'B'; A?: Record<string, number>; B?: Record<string, number> }>();
+
+/** Everything about one effect: what it is doing, its controls, presets and comparison. */
+export function EffectPanel({ place }: { place: InsertPlace }) {
+  const { project: p } = useStudio();
+  const { insert, channel } = place, effect = effectOf(insert.type), failure = useFailure(insert.id);
+  const colour = [...listChannels(p), ...listBuses(p)].find((c) => c.id === channel)?.colour ?? 'var(--text)';
+  return (
+    <section className="fx-panel" aria-label={`${effectName(insert.type)} on ${channelName(p, channel)}`} style={{ '--c': colour } as CSSProperties} key={insert.id}>
+      <header className="fx-head">
+        <div><small>{channelName(p, channel)}</small><h2>{effectName(insert.type)}</h2></div>
+        <button type="button" className="icon-btn" aria-label="Close the effect" title="Close" onClick={closeInsert}><IconX size={16} /></button>
+      </header>
+      {effect ? <Controls place={place} effect={effect} failure={failure} /> : <Unknown place={place} />}
+    </section>
+  );
+}
+
+function Unknown({ place }: { place: InsertPlace }) {
+  const { api } = useStudio();
+  return (
+    <div className="fx-trouble" role="note">
+      <p>This version of StageWrite does not have the effect "{place.insert.type}". The sound passes it unchanged, and its settings stay in the song for a version that has it.</p>
+      <button type="button" className="btn" onClick={() => { api.update((q) => removeInsert(q, place.insert.id)); closeInsert(); }}><IconTrash size={13} />Remove it</button>
+    </div>
+  );
+}
+
+function Controls({ place: { insert, channel }, effect, failure }: { place: InsertPlace; effect: EffectBase; failure?: string }) {
+  const { api, project: p, toast } = useStudio();
+  const own = usePresets().effects[insert.type] ?? [];
+  const [draft, setDraft] = useState<Record<string, number> | null>(null);
+  const [naming, setNaming] = useState(false);
+  const [band, setBand] = useState(0);
+  const [, redraw] = useState(0);
+  const saved = fillParams(effect.params, insert.params), values = { ...saved, ...draft };
+
+  const show = (patch: Record<string, number>) => { setDraft(patch); preview(setInsertParams(api.current(), insert.id, patch)); };
+  const commit = (patch: Record<string, number>, key?: string) => { setDraft(null); const next = api.update((q) => setInsertParams(q, insert.id, patch), { key: key && `${key}-${insert.id}` }); preview(next); };
+  const heldBy = (param: string) => isAutomated(p, channel, `fx:${insert.id}:${param}`);
+  const lines = effect.params.filter((d) => heldBy(d.id));
+
+  // After an undo the values may be those of the other side, and then that is the side being heard.
+  const slot = slots.get(insert.id) ?? { active: 'A' as const };
+  const rest = slot.active === 'A' ? 'B' : 'A', other = slot[rest];
+  const active = other && slot[slot.active] && same(saved, other) && !same(saved, slot[slot.active]!) ? rest : slot.active;
+  const compare = (to: 'A' | 'B') => {
+    if (to === active) return;
+    const next = { ...slot, [active]: saved, active: to };
+    next[to] ??= saved;
+    slots.set(insert.id, next);
+    if (same(next[to]!, saved)) redraw((n) => n + 1); else api.update((q) => loadInsertParams(q, insert.id, next[to]!));
+  };
+
+  const load = (name: string, params: Record<string, number>) => { api.update((q) => loadInsertParams(q, insert.id, params)); toast(`Loaded ${name}`); };
+  const presets: MenuItem[] = [
+    { id: 'default', label: 'Default settings', run: () => load('the default settings', {}) },
+    ...(effect.presets ?? []).map((x, i): MenuItem => ({ id: `b${i}`, label: x.name, rule: i === 0, checked: same(fillParams(effect.params, x.params), saved), run: () => load(x.name, x.params) })),
+    ...own.map((x, i): MenuItem => ({ id: `u${i}`, label: x.name, hint: 'yours', rule: i === 0, checked: same(fillParams(effect.params, x.params), saved), run: () => load(x.name, x.params) })),
+    { id: 'save', label: 'Save these settings', rule: true, run: () => setNaming(true) },
+    ...(own.length ? [{ id: 'drop', label: 'Delete a preset', items: own.map((x, i): MenuItem => ({ id: `d${i}`, label: x.name, danger: true, run: () => { dropFxPreset(insert.type, x.name); toast(`Deleted the preset ${x.name}`, { label: 'Undo', run: () => saveFxPreset(insert.type, x.name, x.params) }); } })) }] : []),
+  ];
+  const chosen = [...(effect.presets ?? []), ...own].find((x) => same(fillParams(effect.params, x.params), saved))?.name;
+  const more: MenuItem[] = [
+    ...(lines.length ? [
+      { id: 'auto-off', label: 'Turn its automation off', run: () => api.update((q) => lines.reduce((n, d) => { const l = laneOf(n, channel, `fx:${insert.id}:${d.id}`); return l ? setLaneOn(n, l.id, false) : n; }, q)) },
+      { id: 'auto-drop', label: 'Delete its automation', danger: true, run: () => api.update((q) => lines.reduce((n, d) => { const l = laneOf(n, channel, `fx:${insert.id}:${d.id}`); return l ? removeLane(n, l.id) : n; }, q)) },
+    ] : []),
+    { id: 'move', label: 'Move to channel', items: mixerOrder(p).filter((c) => c !== channel).map((c) => ({ id: c, label: channelName(p, c), disabled: insertsFull(p, c), why: 'no room for more effects', run: () => { api.update((q) => moveInsert(q, insert.id, c, Infinity)); if (findInsert(api.current(), insert.id)?.channel === c) openInsert(c, insert.id); } })) },
+    { id: 'remove', label: 'Remove effect', danger: true, rule: true, run: () => { api.update((q) => removeInsert(q, insert.id)); closeInsert(); } },
+  ];
+
+  const shape = eqShape(effect.id), eight = effect.id === 'eq8' && !!shape;
+  const heldText = (d: ParamDef) => (heldBy(d.id) ? HELD : undefined);
+  const control = (d: ParamDef) => (d.options
+    ? <Choice key={d.id} def={d} value={saved[d.id]} held={heldText(d)} onChange={(v) => commit({ [d.id]: v })} />
+    : <ParamKnob key={d.id} def={d} value={saved[d.id]} held={heldText(d)} onPreview={(v) => show({ [d.id]: v })} onCommit={(v, key) => commit({ [d.id]: v }, key)} />);
+  const shown = eight ? effect.params.filter((d) => !/\d$/.test(d.id) || d.id.endsWith(String(band + 1))) : effect.params;
+  const groups = [...new Set(shown.map((d) => (eight && /\d$/.test(d.id) ? `Band ${band + 1}` : d.group ?? '')))].map((name) => ({ name, defs: shown.filter((d) => (eight && /\d$/.test(d.id) ? `Band ${band + 1}` : d.group ?? '') === name) }));
+  return (
+    <>
+      {failure && (
+        <div className="fx-trouble" role="alert">
+          <p>This effect could not run, so the sound passes it unchanged. {failure}</p>
+          <button type="button" className="btn" onClick={retryEffects}>Try again</button>
+        </div>
+      )}
+      <div className="fx-bar">
+        <Switch checked={insert.on} label="On" onChange={(on) => api.update((q) => setInsertOn(q, insert.id, on))} />
+        <Seg label="Compare two settings" value={active} options={[{ value: 'A', label: 'A' }, { value: 'B', label: 'B' }]} onChange={compare} />
+        <MenuButton className="btn fx-presets" label={`Presets${chosen ? `: ${chosen}` : ''}`} items={presets}><span>{chosen ?? 'Presets'}</span></MenuButton>
+        <MenuButton label="More about this effect" items={more}><IconMore size={16} /></MenuButton>
+      </div>
+      {naming && <SaveAs label="Name of the preset" onDone={(name) => { setNaming(false); if (name && !saveFxPreset(insert.type, name, saved)) toast('The browser would not keep the preset. It is there until the page closes.'); }} />}
+      <div className="fx-view" data-off={!insert.on || undefined}>
+        {shape && <EqDisplay insert={insert} channel={channel} params={values} shape={shape} selected={eight ? band : undefined} onSelect={eight ? setBand : undefined} held={heldBy} onPreview={show} onCommit={commit} />}
+        {effect.id === 'compressor' ? <CompressorDisplay effect={effect} insert={insert} channel={channel} params={values} /> : effect.id === 'tune' ? <PitchDisplay insert={insert} channel={channel} /> : effect.meter && <FxMeter effect={effect} insert={insert} channel={channel} />}
+        {eight && <Seg label="Band" value={band} options={Array.from({ length: 8 }, (_, i) => ({ value: i, label: i + 1 }))} onChange={setBand} />}
+        {groups.map((g) => (
+          <fieldset key={g.name} className="fx-group">
+            {g.name && <legend>{g.name}</legend>}
+            {g.defs.map(control)}
+          </fieldset>
+        ))}
+      </div>
+      <p className="fx-about">{effect.about}{lines.length > 0 && ` Automated: ${lines.map((d) => d.name).join(', ')}.`}</p>
+    </>
+  );
+}
+
+/** A control with names instead of numbers. */
+function Choice({ def: d, value, held, onChange }: { def: ParamDef; value: number; held?: string; onChange: (v: number) => void }) {
+  const options = d.options!.map((label, i) => ({ value: d.min + i, label }));
+  const few = options.length <= 3 && options.every((o) => o.label.length < 12);
+  return (
+    <div className="param-choice">
+      <span className="param-name" aria-hidden>{d.name}</span>
+      {held ? <span className="param-held" title={held}>Auto</span>
+        : few ? <Seg label={d.name} value={Math.round(value)} options={options} onChange={onChange} />
+          : <select className="select" aria-label={d.name} value={Math.round(value)} onChange={(e) => onChange(Number(e.target.value))}>{options.map((o) => <option key={o.value} value={o.value}>{formatParam(d, o.value)}</option>)}</select>}
+    </div>
+  );
+}
+
+/** A line to type a name in. */
+export function SaveAs({ label, onDone }: { label: string; onDone: (name: string | null) => void }) {
+  const [name, setName] = useState('');
+  return (
+    <form className="save-as" onSubmit={(e) => { e.preventDefault(); if (name.trim()) onDone(name.trim()); }}>
+      <input className="input" aria-label={label} placeholder={label} maxLength={40} autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onDone(null); } }} />
+      <button type="submit" className="btn" disabled={!name.trim()}>Save</button>
+      <button type="button" className="icon-btn" aria-label="Do not save" title="Cancel" onClick={() => onDone(null)}><IconX size={14} /></button>
+    </form>
+  );
+}

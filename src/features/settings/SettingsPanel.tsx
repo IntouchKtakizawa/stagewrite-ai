@@ -44,8 +44,8 @@ export function SettingsPanel({ prefs, onClose }: { prefs: Prefs; onClose: () =>
       </section>
       <section className="set-group">
         <h3>Playback</h3>
-        <Row label="Master volume">
-          <span className="set-volume"><input type="range" min={0} max={100} value={Math.round(master * 100)} aria-label="Master volume" onChange={(e) => setMaster(Number(e.target.value) / 100)} onDoubleClick={() => setMaster(MASTER_DEFAULT)} /><span className="mono">{Math.round(master * 100)}%</span></span>
+        <Row label="Monitor level">
+          <span className="set-volume"><input type="range" min={0} max={100} value={Math.round(master * 100)} aria-label="Monitor level, this device only" onChange={(e) => setMaster(Number(e.target.value) / 100)} onDoubleClick={() => setMaster(MASTER_DEFAULT)} /><span className="mono">{Math.round(master * 100)}%</span></span>
         </Row>
         <OfflineSounds />
       </section>

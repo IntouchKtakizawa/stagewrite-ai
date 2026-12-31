@@ -3,7 +3,7 @@ import { newInsert } from '../audio/fx/registry';
 import { change, startHistory, undo } from './history';
 import {
   addBus, addInserts, bounceSong, placeBounce, addLane, addPoint, addSend, cleanLanes, copyStrip, findInsert, groupChannels, isAutomated, loadInsertParams, moveBus, moveInsert, movePoints, newBus, pasteStrip, removeBus,
-  removeInsert, removeLane, removePoints, removeSend, replaceInserts, routeRefusal, setChannelPan, setCurve, setInsertAsset, setInsertOn, setInsertParams, setLaneOn, setMasterStyle, setOutput, setSend, stripOf, targetValue, updateBus,
+  removeInsert, removeLane, removePoints, removeSend, replaceInserts, restoreBus, routeRefusal, setChannelPan, setCurve, setInsertAsset, setInsertOn, setInsertParams, setLaneOn, setMasterStyle, setOutput, setSend, stripOf, targetValue, updateBus,
 } from './mixer';
 import { DAW_LIMITS } from './daw';
 import { newProject, newTrack, parseProject, type Project } from './project';
@@ -110,6 +110,15 @@ describe('buses', () => {
     survives(q);
     expect(undo(h).present).toBe(p);
     survives(p);
+  });
+  it('one that was removed comes back into a song that went on', () => {
+    const p = wired(), q = restoreBus(updateBus(removeBus(p, 'a'), 'b', { name: 'Later' }), p, 'a');
+    expect(q.buses.map((b) => b.name)).toEqual(['A', 'Later']);
+    expect(q.strips).toEqual(p.strips);
+    expect(new Set(q.automation)).toEqual(new Set(p.automation));
+    expect(restoreBus(p, p, 'a')).toBe(p);
+    // What was routed elsewhere in the meantime stays there.
+    expect(stripOf(restoreBus(setOutput(removeBus(p, 'a'), 't1', 'b'), p, 'a'), 't1').output).toBe('b');
   });
   it('group channels, and take their place in the path', () => {
     let p = setOutput(setOutput(bus(song(), 'all'), 't1', 'all'), 't2', 'all');
