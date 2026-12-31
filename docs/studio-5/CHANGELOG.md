@@ -1,6 +1,6 @@
 # StageWrite Studio 5
 
-Not released yet. Everything here is on the branch `feat/studio-5`.
+Version 5.0.0-beta.1. Not released yet. Everything here is on the branch `feat/studio-5`.
 
 ## New
 

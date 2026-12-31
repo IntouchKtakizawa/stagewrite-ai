@@ -20,6 +20,7 @@ import { useGlobalCommands } from './app/globalCommands';
 import { installEscape, installShortcuts } from './app/commands';
 import { audition, useAudition } from './app/audition';
 import { getTransport, setTransportStatus, useTransport } from './app/transport';
+import { getLive } from './features/perform/live';
 import { releaseSong } from './app/health/release';
 import { connectLevels, getUi, setUi, showEditor, StudioContext, useUi, type DialogId, type Spelling, type Studio, type ThemePref } from './app/studio';
 import { useMediaQuery } from './components/ui';
@@ -175,7 +176,7 @@ export default function App({ report }: { report: StartReport }) {
     setTransportStatus('loading');
     try {
       const opts = optRef.current();
-      if (!arrRef.current.notes.length && !arrRef.current.clips?.length && !opts.metronome) toast('This song is empty. Add a chord, a note or a recording.');
+      if (!arrRef.current.notes.length && !arrRef.current.clips?.length && !opts.metronome && !getLive().armed) toast('This song is empty. Add a chord, a note or a recording.');
       const seg = arrRef.current.segments.find((s) => s.sectionIndex === api.current().activeSection);
       const inSection = seg && engine.tick >= seg.start && engine.tick < seg.start + seg.length;
       const r = await engine.start(arrRef.current, opts, getTransport().scope === 'section' && seg && !inSection ? seg.start : undefined);

@@ -34,6 +34,8 @@ export const useLive = <T,>(select: (s: State) => T): T => useSyncExternalStore(
 
 /** Notes pressed up to an eighth note before the song starts belong to its first beat. */
 const EARLY = PPQ / 2;
+/** A tap is at least this long, in seconds. The clock of the sound moves in steps, so a quick one can begin and end at the same time. */
+const TAP = 0.03;
 /** Milliseconds without a note that end a phrase. */
 const PAUSE = 4000;
 /** Notes that are remembered. More than anybody plays without a pause. */
@@ -117,10 +119,9 @@ function withMoves(p: Project, trackId: string): Project {
 
 function writeNote(h: Held, pitch: number, at: number) {
   if (!h.spot) return;
-  const p = host?.api.current(), end = engine.heardAt(at);
-  // Let go again before the song began.
-  if (!p || end <= h.spot.sec) return;
-  const { tick, sec } = h.spot, note: PlayedNote = { pitch, vel: h.vel, tick, dur: tempoOf(p).after(tick, end - sec) - tick };
+  const p = host?.api.current();
+  if (!p) return;
+  const { tick, sec } = h.spot, end = Math.max(engine.heardAt(at), sec + TAP), note: PlayedNote = { pitch, vel: h.vel, tick, dur: tempoOf(p).after(tick, end - sec) - tick };
   if (h.recording) {
     let full = false;
     write(h.trackId, (x) => {

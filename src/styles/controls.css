@@ -138,6 +138,8 @@ html.modal-open { overflow: hidden; }
 .toast span { flex: 1; padding: 6px 8px 6px 0; }
 .toast button { font-weight: 600; color: var(--stage-accent); min-height: max(30px, var(--ctl)); padding: 0 10px; border-radius: var(--r-2); }
 .toast button:hover { background: var(--stage-3); }
+/* Fingers go through the words of a message to what is under it, such as a key that is being played. */
+@media (pointer: coarse) { .toast { pointer-events: none; } .toast button { pointer-events: auto; } }
 .toast .toast-close { display: grid; place-items: center; color: var(--stage-muted); }
 .toast :focus-visible { outline-color: var(--stage-accent); }
 

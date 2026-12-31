@@ -306,7 +306,8 @@ test.describe('by touch', () => {
     for (const b of await chosen.getByRole('button').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await actions(page, 'Folder', 'New folder');
     await expect(heads(page)).toHaveText(['Chords', 'Bass', 'Drums', 'Folder', 'Lead', 'Pad', 'Violin', 'Bells']);
-    await nameOf(page, 'Violin').tap();
+    // The first tap chooses it, and the second opens its menu.
+    await nameOf(page, 'Violin').tap(); await page.waitForTimeout(400); await nameOf(page, 'Violin').tap();
     await item(page, 'Hide').click();
     await expect(page.getByRole('button', { name: '1 hidden track' })).toBeAttached();
     await shot(page, 'phone-folder');
