@@ -1,6 +1,6 @@
 // Loudness as broadcasters and streaming services measure it: ITU-R BS.1770-4 for loudness and true
 // peak, EBU Tech 3342 for loudness range. Mastering and export use the functions here on finished
-// sound; the loudness meter in kernels/ uses the same filters while the song plays.
+// sound; the loudness meter in kernels/ and the meters in audio/metering use the same filters while the song plays.
 import { Biquad } from './dsp';
 
 /** Loudness of a mean square, in LUFS. The constant makes a 997 Hz sine at full scale in one channel read -3.01. */
@@ -60,6 +60,31 @@ export function truePeak(channels: readonly Float32Array[]): number {
     }
   }
   return top;
+}
+
+/** The same reading for sound that comes in pieces, a dozen samples late. */
+export class PeakReader {
+  private near = new Float32Array(TAPS - 1);
+  private line = new Float32Array(0);
+  /** The higher of `top` and what this piece brings. */
+  read(x: Float32Array, top = 0): number {
+    const kept = TAPS - 1, n = x.length;
+    if (this.line.length !== kept + n) this.line = new Float32Array(kept + n);
+    const { line } = this;
+    line.set(this.near); line.set(x, kept);
+    let most = 0;
+    for (const v of line) { const a = Math.abs(v); if (a > most) most = a; }
+    // The samples themselves, up to the same place as the points between them.
+    for (let i = 0; i < n; i++) { const a = Math.abs(line[i + TAPS / 2 - 1]); if (a > top) top = a; }
+    if (most * MOST > top) for (let i = 0; i < n; i++) for (const taps of BETWEEN) {
+      let sum = 0;
+      for (let t = 0; t < TAPS; t++) sum += line[i + t] * taps[t];
+      const a = Math.abs(sum);
+      if (a > top) top = a;
+    }
+    this.near.set(line.subarray(n));
+    return top;
+  }
 }
 
 export interface Loudness {

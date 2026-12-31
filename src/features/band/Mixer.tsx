@@ -14,12 +14,15 @@ import { hiddenIn } from '../../state/stacks';
 import { listBuses, listRows, type Channel } from './channels';
 import { Fader } from './Fader';
 import { MASTER_DEFAULT, setMaster, useMaster } from './master';
+import { MonitorButtons } from '../meters/Monitoring';
+import { metersOf } from './meters';
 import { useChosen } from './selection';
 import { dbLabel } from './taper';
 import { useChannelActions, useSelectedChannel } from './useChannelActions';
 import './band.css';
 import '../mixer/mixer.css';
 
+const MetersPanel = lazy(() => import('../meters/MetersPanel').then((m) => ({ default: m.MetersPanel })));
 const Mastering = lazy(() => import('../mixer/Mastering').then((m) => ({ default: m.Mastering })));
 
 /** How loud this device plays. It is not in the song and not in what is exported. */
@@ -30,6 +33,7 @@ function Monitor() {
       <span>Monitor <small>(this device only)</small></span>
       <Fader value={level} reset={MASTER_DEFAULT} label="Monitor level, this device only" onPreview={(v) => engine.setMonitor(v)} onCommit={(v) => setMaster(v)} />
       <output>{dbLabel(level)}</output>
+      <MonitorButtons />
     </div>
   );
 }
@@ -50,6 +54,7 @@ export function Mixer({ recordArm }: MixerProps) {
   const rows = listRows(p), buses = listBuses(p), hidden = hiddenIn(p);
   const chosen = useChosen(selectedId, [...rows.filter((c) => c.kind !== 'stack'), ...buses].map((c) => c.id)), picked = chosen.ids;
 
+  useEffect(() => { metersOf(p.id); }, [p.id]);
   // Choosing a track elsewhere brings its strip into view.
   useEffect(() => {
     const el = list.current;
@@ -76,10 +81,11 @@ export function Mixer({ recordArm }: MixerProps) {
           </>
         )}
         {job && <div className="bounce-job" role="status"><span>Rendering {job.name}</span><progress max={1} value={job.share} aria-label="Rendering" /><button type="button" className="icon-btn" aria-label="Cancel the bounce" title="Cancel" onClick={job.cancel}><IconX size={14} /></button></div>}
+        <button type="button" className="btn mix-meters" aria-pressed={view.meters} title="Loudness, stereo, spectrum and a reference track" onClick={() => setView({ meters: !view.meters })}>Meters</button>
         <Monitor />
       </div>
-      {view.page === 'mastering' ? <Suspense fallback={null}><Mastering /></Suspense> : (
-        <div className="mix-desk">
+      <div className="mix-desk">
+        {view.page === 'mastering' ? <Suspense fallback={null}><Mastering /></Suspense> : <>
           <div className="mix-strips" ref={list}>
             {rows.map((c) => (c.kind === 'stack' ? <StackTab key={c.id} channel={c} actions={actions} chosen={chosen} /> : show(c)))}
             <div className="strip click" role="group" aria-label="Click">
@@ -94,8 +100,9 @@ export function Mixer({ recordArm }: MixerProps) {
             {phone && end}
           </div>
           {!phone && end}
-        </div>
-      )}
+        </>}
+        {view.meters && <Suspense fallback={null}><MetersPanel /></Suspense>}
+      </div>
     </div>
   );
 }

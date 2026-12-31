@@ -6,9 +6,10 @@ import { mixLevels } from '../../audio/mix';
 import { renderPcm } from '../../audio/renderAudio';
 import { stripOf } from '../../state/mixer';
 import type { Project } from '../../state/project';
-import { measureLoudness, type Loudness } from './loudness';
+import { measureLoudness, type Loudness } from '../../audio/fx/loudness';
+import { partsOf, type Part } from '../meters/sections';
 
-export interface Analysis { song: Project; after: Loudness; /** The song without the effects of the master, when it has any. */ before: Loudness | null }
+export interface Analysis { song: Project; after: Loudness; /** The song without the effects of the master, when it has any. */ before: Loudness | null; /** Each section by itself, as the song is now. */ parts: Part[] }
 export interface State { phase: 'idle' | 'running' | 'failed'; share: number; message: string; result: Analysis | null }
 
 /** The song with the effects of the master bypassed. They stay in the path, so nothing shifts in time. */
@@ -38,7 +39,7 @@ export async function analyse(p: Project) {
       return measureLoudness(pcm, RATE);
     };
     const after = await read(p, 0), before = both ? await read(withoutMaster(p), 1) : null;
-    set({ phase: 'idle', result: { song: p, after, before } });
+    set({ phase: 'idle', result: { song: p, after, before, parts: partsOf(p, after.momentary) } });
   } catch (e) {
     if (own.signal.aborted) set({ phase: 'idle' });
     else set({ phase: 'failed', message: e instanceof Error ? e.message : 'The song could not be rendered.' });
