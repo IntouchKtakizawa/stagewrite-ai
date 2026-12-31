@@ -5,5 +5,7 @@ import { compressorFx, eq3Fx, gainFx } from './basics';
 import { limiterFx } from './limiter';
 import { tuneFx } from './pitch';
 import { reverbFx } from './reverb';
+import { doublerFx, harmoniserFx } from './voice';
+import { tunerFx } from '../tuner';
 
-export const KERNELS: readonly KernelEffect[] = [gainFx, eq3Fx, compressorFx, limiterFx, reverbFx, tuneFx];
+export const KERNELS: readonly KernelEffect[] = [gainFx, eq3Fx, compressorFx, limiterFx, reverbFx, tuneFx, doublerFx, harmoniserFx, tunerFx];

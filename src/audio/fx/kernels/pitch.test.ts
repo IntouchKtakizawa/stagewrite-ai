@@ -42,6 +42,15 @@ describe('finding the pitch', () => {
     expect(wrong / frames).toBeLessThan(0.01); expect(missed / frames).toBeLessThan(0.03);
   });
 
+  it('follows a leap of an octave, in both directions', () => {
+    for (const vowel of ['iMale', 'aFemale', 'uFemale'] as Vowel[]) for (const low of [48, 60]) for (const leap of [12, -12]) {
+      const at = (t: number) => (leap > 0 ? low : low + 12) + leap * Math.min(1, Math.max(0, (t - 0.3) / 0.06)), x = sing(SR, { seconds: 0.7, vowel, pitch: at }), t = new PitchTracker(SR, 85, 1000);
+      let wrong = 0;
+      for (let i = 0; i + 128 <= x.length; i += 128) if (t.push(x.subarray(i, i + 128), 128) && i > 4000 && Math.abs(hzToMidi(SR / t.period) - at((t.now - t.lag) / SR)) > 3) wrong++;
+      expect(wrong).toBeLessThan(3);
+    }
+  });
+
   it('hears no pitch in silence, noise or hiss', () => {
     const r = noise(3);
     for (const make of [() => 0, () => r() * 0.3, () => r() * 1e-4]) {
@@ -118,7 +127,7 @@ describe('correcting', () => {
 
   it('keeps as much vibrato as it is told, and goes on correcting its middle', () => {
     const x = sing(SR, { seconds: 2, vowel: 'aFemale', breath: 0.1, pitch: (t) => 62.3 + 0.5 * Math.sin(2 * Math.PI * 5.5 * t) }), swing = (p: Record<string, number>) => { const o = centsOff(tune(x, p), SR, 62, span(0.8, 1.71)); return [mean(o), (Math.max(...o) - Math.min(...o)) / 2]; };
-    const all = swing({ mode: 1, speed: 0, vibrato: 1 }), some = swing({ mode: 1, speed: 0, vibrato: 0.2 }), none = swing({ mode: 1, speed: 0, vibrato: 0 });
+    const all = swing({ mode: 1, speed: 0, vibrato: 100 }), some = swing({ mode: 1, speed: 0, vibrato: 20 }), none = swing({ mode: 1, speed: 0, vibrato: 0 });
     console.log(`vibrato of 50 cents: kept ${all.map((v) => v.toFixed(1))}, held to 20 ${some.map((v) => v.toFixed(1))}, removed ${none.map((v) => v.toFixed(1))} (middle, swing)`);
     for (const [middle] of [all, some, none]) expect(Math.abs(middle)).toBeLessThan(4);
     expect(all[1]).toBeGreaterThan(42); expect(some[1]).toBeGreaterThan(14); expect(some[1]).toBeLessThan(24); expect(none[1]).toBeLessThan(5);

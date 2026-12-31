@@ -196,6 +196,14 @@ const SINC = (() => {
   return t;
 })();
 
+/** The sound between samples. Needs `TAPS / 2` samples on both sides. */
+export function readBetween(h: History, x: number): number {
+  let i = Math.floor(x), p = Math.round((x - i) * PHASES), y = 0;
+  if (p === PHASES) { i++; p = 0; }
+  for (let k = 0, q = p * TAPS, j = i - TAPS / 2 + 1; k < TAPS; k++, q++, j++) y += SINC[q] * h.data[j & h.mask];
+  return y;
+}
+
 /** Samples by which a shifter's result is late: enough for two and a half of the longest periods. */
 export const shifterLatency = (sampleRate: number) => Math.ceil((2.5 * sampleRate) / LOWEST_HZ) + TAPS;
 
@@ -374,7 +382,7 @@ const SWING = 0.19;
 const SETTLE = 0.16;
 
 /** Decides how far to move each measured pitch. */
-class Corrector {
+export class Corrector {
   /** The note it is correcting to. */
   note = NaN;
   private readonly step: number;
@@ -424,16 +432,16 @@ export const tuneFx: KernelEffect = {
     { id: 'mode', name: 'Mode', min: 0, max: 2, def: 0, unit: '', options: ['Natural', 'Modern', 'Hard'], group: 'Correction' },
     { id: 'strength', name: 'Strength', min: 0, max: 100, def: 100, unit: '%', group: 'Correction' },
     { id: 'speed', name: 'Retune time', min: 0, max: 400, def: 60, unit: 'ms', group: 'Correction' },
-    { id: 'vibrato', name: 'Keep vibrato', min: 0, max: 1, def: 0.5, unit: 'st', group: 'Correction' },
+    { id: 'vibrato', name: 'Keep vibrato (cents)', min: 0, max: 100, def: 50, unit: '', group: 'Correction' },
     { id: 'transpose', name: 'Transpose', min: -12, max: 12, def: 0, unit: 'st', step: 1, group: 'Voice' },
-    { id: 'detune', name: 'Detune', min: -1, max: 1, def: 0, unit: 'st', step: 0.01, group: 'Voice' },
+    { id: 'detune', name: 'Detune (cents)', min: -100, max: 100, def: 0, unit: '', step: 1, group: 'Voice' },
     { id: 'formants', name: 'Keep formants', min: 0, max: 100, def: 100, unit: '%', group: 'Voice' },
     { id: 'throat', name: 'Formant shift', min: -12, max: 12, def: 0, unit: 'st', group: 'Voice' },
     { id: 'mix', name: 'Mix', min: 0, max: 100, def: 100, unit: '%' },
   ],
   presets: [
-    { name: 'Gentle', params: { mode: 0, strength: 80, speed: 120, vibrato: 0.7 } },
-    { name: 'Pop', params: { mode: 1, strength: 100, speed: 25, vibrato: 0.3 } },
+    { name: 'Gentle', params: { mode: 0, strength: 80, speed: 120, vibrato: 70 } },
+    { name: 'Pop', params: { mode: 1, strength: 100, speed: 25, vibrato: 30 } },
     { name: 'Hard', params: { mode: 2, strength: 100, speed: 0, vibrato: 0 } },
     { name: 'Octave down', params: { strength: 0, transpose: -12 } },
   ],
@@ -451,11 +459,11 @@ export const tuneFx: KernelEffect = {
         if (r !== range) { range = r; tracker.setRange(VOICE_RANGES[r].low, VOICE_RANGES[r].high); }
         listen(inL, inR, mid, n);
         if (tracker.push(mid, n)) {
-          let shift = p.transpose + p.detune;
+          let shift = p.transpose + p.detune / 100;
           const mode = pick(p.mode, 3);
           if (tracker.voiced) {
             heard = hzToMidi(sr / tracker.period);
-            shift += fix.next(heard, p.key, p.scale, mode, p.speed / 1000, p.vibrato) * (p.strength / 100);
+            shift += fix.next(heard, p.key, p.scale, mode, p.speed / 1000, p.vibrato / 100) * (p.strength / 100);
           } else { heard = 0; fix.rest(); }
           track.add(tracker.now / tracker.hop, tracker.voiced, tracker.period, shift, mode > 0 && p.strength > 0);
         }
