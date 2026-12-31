@@ -12,7 +12,15 @@ export const OLD_FORMAT = 4;
 
 type Song = Pick<Project, 'tracks' | 'sections' | 'timeSig'> & Omit<DawState, 'clips' | 'buses' | 'markers' | 'master' | 'freezes'>;
 
-const newInTrack = (t: Track) => !!t.arp || t.bend !== undefined || t.patch?.type === 'zones';
+/** Effects and synth sounds that version 4 does not have. It passes the sound by, or plays a plain synth instead. */
+export const NEW_EFFECTS: ReadonlySet<string> = new Set(['graphiceq', 'dynamiceq', 'denoise']);
+export const NEW_SOUNDS: ReadonlySet<string> = new Set([
+  'bass-boom-deep', 'bass-boom-short', 'bass-boom-bright', 'bass-boom-slide', 'fx-faller', 'fx-impact', 'fx-drop', 'fx-sweep', 'fx-siren', 'fx-sonar', 'fx-surf', 'fx-static',
+  'perc-taiko', 'perc-hand-drum', 'perc-temple', 'perc-pipe',
+]);
+
+const newSound = (t: Track) => t.patch?.type === 'synth' && NEW_SOUNDS.has(t.patch.preset);
+const newInTrack = (t: Track) => !!t.arp || t.bend !== undefined || t.patch?.type === 'zones' || newSound(t);
 const newInSection = (s: Section) => !!(s.key || s.drums || s.controls || s.colour !== undefined || s.timeSig?.groups);
 const plainTs = ({ groups: _g, ...ts }: TimeSignature): TimeSignature => ts;
 
@@ -26,11 +34,13 @@ export function newerParts(p: Song): string[] {
   add(p.tempo.some((t) => t.glide), 'gradual tempo changes');
   add(Object.values(p.strips).some((s) => !!s.trim || !!s.invert), 'input level and polarity of channels');
   add(Object.values(p.strips).some((s) => !!s.macros?.length), 'macro knobs');
+  add(Object.values(p.strips).some((s) => s.inserts.some((i) => NEW_EFFECTS.has(i.type))), 'effects that are new in version 5');
   add(p.automation.some((l) => l.points.some((q) => q.curve === 'slow' || q.curve === 'fast')), 'bent automation curves');
   add(p.patterns.some((x) => !!x.grid || x.lanes.some((l) => l.steps.some((s) => !!s.roll))), 'rolls and triplets in drum patterns');
   add(p.blocks.some((b) => !!b.lead), 'drum blocks that begin in the middle of their pattern');
   add(p.tracks.some((t) => !!t.arp), 'arpeggiators');
   add(p.tracks.some((t) => t.patch?.type === 'zones'), 'instruments made of several recordings');
+  add(p.tracks.some(newSound), 'instruments that are new in version 5');
   add(!!p.timeSig.groups || p.sections.some((s) => !!s.timeSig?.groups), 'how the beats of a bar are grouped');
   add(p.sections.some((s) => !!s.key), 'key changes');
   add(p.sections.some((s) => !!s.drums), 'beats of single sections');
@@ -43,7 +53,7 @@ export function newerParts(p: Song): string[] {
 /** The number a song is saved with. Runs after every edit, so it stops at the first thing it finds. */
 export function formatOf(p: Song): number {
   const newer = p.band.length < 3 || !!p.timeSig.groups || p.order.length > 0 || p.stacks.length > 0 || !!p.memo || p.tracks.some(newInTrack) || p.sections.some(newInSection)
-    || p.blocks.some((b) => !!b.lead) || Object.keys(p.looks).length > 0 || p.tempo.some((t) => t.glide) || Object.values(p.strips).some((s) => !!s.trim || !!s.invert || !!s.macros?.length)
+    || p.blocks.some((b) => !!b.lead) || Object.keys(p.looks).length > 0 || p.tempo.some((t) => t.glide) || Object.values(p.strips).some((s) => !!s.trim || !!s.invert || !!s.macros?.length || s.inserts.some((i) => NEW_EFFECTS.has(i.type)))
     || p.automation.some((l) => l.points.some((q) => q.curve === 'slow' || q.curve === 'fast')) || p.patterns.some((x) => !!x.grid || x.lanes.some((l) => l.steps.some((s) => !!s.roll)));
   return newer ? FORMAT : OLD_FORMAT;
 }
@@ -57,15 +67,16 @@ export const stamped = <T extends Project>(p: T): T => { const v = formatOf(p); 
 export function forVersion4(p: Project): Project {
   const muted = { ...p.playback.mute };
   for (const c of ['chords', 'bass', 'drums'] as const) if (!p.band.includes(c)) muted[c] = true;
+  const gone = Object.values(p.strips).flatMap((s) => s.inserts.filter((i) => NEW_EFFECTS.has(i.type)).map((i) => `fx:${i.id}:`));
   return {
     ...p, schemaVersion: OLD_FORMAT, timeSig: plainTs(p.timeSig), band: ['chords', 'bass', 'drums'], order: [], looks: {}, stacks: [], memo: '',
     playback: { ...p.playback, mute: muted },
     tempo: p.tempo.map(({ glide: _g, ...t }) => t),
-    strips: Object.fromEntries(Object.entries(p.strips).map(([k, { trim: _t, invert: _i, macros: _m, ...s }]) => [k, s])),
-    automation: p.automation.map((l) => ({ ...l, points: l.points.map((q) => (q.curve === 'slow' || q.curve === 'fast' ? { ...q, curve: 'linear' as const } : q)) })),
+    strips: Object.fromEntries(Object.entries(p.strips).map(([k, { trim: _t, invert: _i, macros: _m, ...s }]) => [k, s.inserts.some((i) => NEW_EFFECTS.has(i.type)) ? { ...s, inserts: s.inserts.filter((i) => !NEW_EFFECTS.has(i.type)) } : s])),
+    automation: p.automation.filter((l) => !gone.some((g) => l.target.startsWith(g))).map((l) => ({ ...l, points: l.points.map((q) => (q.curve === 'slow' || q.curve === 'fast' ? { ...q, curve: 'linear' as const } : q)) })),
     patterns: p.patterns.filter((x) => !x.grid).map((x) => ({ ...x, lanes: x.lanes.map((l) => ({ ...l, steps: l.steps.map(({ roll: _r, ...s }) => s) })) })),
     blocks: p.blocks.filter((b) => !p.patterns.find((x) => x.id === b.patternId)?.grid).map(({ lead: _l, ...b }) => b),
-    tracks: p.tracks.map(({ arp: _a, bend: _b, ...t }) => (t.patch?.type === 'zones' ? { ...t, patch: null } : t)),
+    tracks: p.tracks.map(({ arp: _a, bend: _b, ...t }) => (t.patch?.type === 'zones' || newSound(t) ? { ...t, patch: null } : t)),
     sections: p.sections.map(({ key: _k, drums: _d, controls: _c, colour: _h, ...s }) => (s.timeSig ? { ...s, timeSig: plainTs(s.timeSig) } : s)),
   };
 }

@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { newInsert } from '../../audio/fx/registry';
-import { newClip } from '../../state/daw';
+import { assetsOf, newClip } from '../../state/daw';
 import { newProject, newTrack } from '../../state/project';
 import { parseProject, type Project } from '../../state/schema';
 import type { AssetInfo } from '../../state/assets';
@@ -28,6 +28,13 @@ describe('missing files', () => {
     expect(p).toEqual(before);
     expect({ ...q, clips: p.clips, updatedAt: 0 }).toEqual({ ...p, updatedAt: 0 });
     expect(q.clips).toEqual(p.clips.map((c) => ({ ...c, asset: B })));
+  });
+  it('are found and replaced in an instrument made of several recordings', () => {
+    const zone = { low: 0, high: 60, soft: 0, loud: 127, root: 50, tune: 0, gain: 1, pan: 0, loopStart: 0, loopEnd: 0 }, p = song();
+    const q = parseProject({ ...p, clips: [], tracks: [{ ...p.tracks[0], kind: 'instrument', name: 'Harp', patch: { type: 'zones', name: 'My harp', params: {}, zones: [{ ...zone, sound: `asset:${A}` }, { ...zone, low: 61, high: 127, sound: `asset:${B}` }] } }] })!;
+    expect(usesOf(q, B)).toEqual({ name: 'My harp', where: ['Harp'] });
+    expect(usesOf(relinkAsset(q, A, B), A).where).toEqual([]);
+    expect(assetsOf(relinkAsset(q, A, B))).toEqual(new Set([B]));
   });
   it('say when a replacement is too short', () => {
     expect(clipsTooLong(song(), A, 10)).toBe(0);

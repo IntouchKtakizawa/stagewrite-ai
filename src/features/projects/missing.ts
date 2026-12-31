@@ -3,6 +3,7 @@ import { effectOf } from '../../audio/fx/registry';
 import { getAsset, missingAssets } from '../../state/assets';
 import { assetsOf, type AudioClip, type Insert, type Patch } from '../../state/daw';
 import { withoutFreezes } from '../../state/freeze';
+import { channelName } from '../../state/mixer';
 import type { Project } from '../../state/schema';
 
 export interface MissingFile {
@@ -17,8 +18,7 @@ export interface Missing { files: MissingFile[]; effects: MissingEffect[] }
 export const NOTHING_MISSING: Missing = { files: [], effects: [] };
 
 const REF = 'asset:';
-const channelName = (p: Project, id: string) => p.tracks.find((t) => t.id === id)?.name ?? p.buses.find((b) => b.id === id)?.name ?? ({ chords: 'Chords', bass: 'Bass', drums: 'Drums', master: 'Master' } as Record<string, string>)[id] ?? 'a channel';
-const soundsOf = (patch: Patch | null | undefined) => (patch?.type === 'sampler' ? [{ sound: patch.sound, name: patch.name }] : patch?.type === 'pads' ? patch.pads : []);
+const soundsOf = (patch: Patch | null | undefined) => (patch?.type === 'sampler' ? [{ sound: patch.sound, name: patch.name }] : patch?.type === 'pads' ? patch.pads : patch?.type === 'zones' ? patch.zones.map((z) => ({ sound: z.sound, name: patch.name })) : []);
 
 /** Where a song uses a file, and the name it has there. */
 export function usesOf(p: Project, id: string): { name: string; where: string[] } {
@@ -73,6 +73,7 @@ export function relinkAssets(p: Project, map: ReadonlyMap<string, string>): Proj
     const patch = t.patch;
     if (patch?.type === 'sampler' && ref(patch.sound) !== patch.sound) return { ...t, patch: { ...patch, sound: ref(patch.sound) } };
     if (patch?.type === 'pads' && patch.pads.some((x) => ref(x.sound) !== x.sound)) return { ...t, patch: { ...patch, pads: patch.pads.map((x) => ({ ...x, sound: ref(x.sound) })) } };
+    if (patch?.type === 'zones' && patch.zones.some((x) => ref(x.sound) !== x.sound)) return { ...t, patch: { ...patch, zones: patch.zones.map((x) => ({ ...x, sound: ref(x.sound) })) } };
     return t;
   });
   const strips = Object.fromEntries(Object.entries(p.strips).map(([id, s]) => {

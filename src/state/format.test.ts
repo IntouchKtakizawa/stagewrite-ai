@@ -2,7 +2,9 @@
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { FORMAT, formatOf, forVersion4, newerParts, OLD_FORMAT, stamped } from './format';
+import { ALL_EFFECTS, effectOf } from '../audio/fx/registry';
+import { isPreset, PRESETS } from '../audio/instruments/presets';
+import { FORMAT, formatOf, forVersion4, NEW_EFFECTS, NEW_SOUNDS, newerParts, OLD_FORMAT, stamped } from './format';
 import { newProject, newTrack } from './project';
 import { decodeShare, encodeShare, parseProject, type Project } from './schema';
 
@@ -16,6 +18,8 @@ const NEWER: Record<string, (p: Project) => Project> = {
   glide: (p) => ({ ...p, tempo: [{ id: 't', tick: 960, bpm: 90, glide: true }] }),
   trim: (p) => ({ ...p, strips: { keys: { inserts: [], sends: [], output: 'master', trim: -6 } } }), invert: (p) => ({ ...p, strips: { keys: { inserts: [], sends: [], output: 'master', invert: true } } }),
   macros: (p) => ({ ...p, strips: { keys: { inserts: [{ id: 'i', type: 'reverb', on: true, params: { mix: 20 } }], sends: [], output: 'master', macros: [{ id: 'm', name: 'Space', value: 0.5, maps: [{ insert: 'i', param: 'mix', from: 0, to: 0.4 }] }] } } }),
+  effect: (p) => ({ ...p, strips: { keys: { inserts: [{ id: 'i', type: 'reverb', on: true, params: { out: 0 } }, { id: 'j', type: 'graphiceq', on: true, params: { out: 3 } }], sends: [], output: 'master' } }, automation: [{ id: 'l', channel: 'keys', target: 'fx:j:out', on: true, points: [{ id: 'q', tick: 0, value: 1, curve: 'linear' }] }] }),
+  sound: (p) => ({ ...p, tracks: [{ ...p.tracks[0], patch: { type: 'synth', preset: 'fx-siren', name: 'Siren', params: {} } }] }),
   curve: (p) => ({ ...p, automation: [{ id: 'l', channel: 'keys', target: 'volume', on: true, points: [{ id: 'q', tick: 0, value: 1, curve: 'slow' }] }] }),
   grid: (p) => ({ ...p, patterns: [{ id: 'x', name: 'x', steps: 12, grid: 160, swing: 0, humanize: 0, lanes: [] }] }),
   roll: (p) => ({ ...p, patterns: [{ id: 'x', name: 'x', steps: 16, swing: 0, humanize: 0, lanes: [{ note: 36, steps: [{ at: 0, vel: 100, prob: 1, roll: 3 }] }] }] }),
@@ -43,6 +47,18 @@ describe('the format of a song', () => {
     expect(formatOf(old)).toBe(OLD_FORMAT);
     expect(newerParts(old)).toEqual([]);
     expect(parseProject(JSON.parse(JSON.stringify(old)))).toEqual(old);
+  });
+  it('knows every effect and sound that version 4 lacks', () => {
+    // Version 4 had 41 effects with the one hosted plugin, and 291 sounds. One that is added later has to be put in the lists in format.ts.
+    expect(ALL_EFFECTS.filter((e) => !NEW_EFFECTS.has(e.id))).toHaveLength(41);
+    expect(PRESETS.filter((x) => !NEW_SOUNDS.has(x.id))).toHaveLength(291);
+    for (const id of NEW_EFFECTS) expect(effectOf(id)?.id).toBe(id);
+    for (const id of NEW_SOUNDS) expect(isPreset(id), id).toBe(true);
+  });
+  it('takes only the new effects away from a channel, with their automation', () => {
+    const old = forVersion4(NEWER.effect(plain()));
+    expect(old.strips.keys.inserts.map((i) => i.type)).toEqual(['reverb']);
+    expect(old.automation).toEqual([]);
   });
   it('goes back when the new thing is taken out again', () => {
     expect(stamped({ ...NEWER.memo(plain()), schemaVersion: FORMAT, memo: '' }).schemaVersion).toBe(OLD_FORMAT);

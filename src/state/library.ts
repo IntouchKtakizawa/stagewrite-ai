@@ -515,7 +515,7 @@ export async function listUserTemplates(): Promise<UserTemplate[]> {
   }).sort((a, b) => a.name.localeCompare(b.name));
 }
 export async function putUserTemplates(items: UserTemplate[]): Promise<boolean> {
-  try { await db.change(items.map((t): Change => ({ store: 'meta', key: TEMPLATE + t.id, decide: () => t }))); return db.persistent; } catch (e) { noteProblem(problemOf(e)); return false; }
+  try { await db.change(items.map((t): Change => ({ store: 'meta', key: TEMPLATE + t.id, decide: () => ({ ...t, project: stamped(t.project) }) }))); return db.persistent; } catch (e) { noteProblem(problemOf(e)); return false; }
 }
 export async function removeUserTemplate(id: string): Promise<boolean> {
   try { await db.remove('meta', TEMPLATE + id); return true; } catch { return false; }
