@@ -143,7 +143,7 @@ function Editor({ arrangement, track }: { arrangement: Arrangement; track: Track
   const part = panelPart(section.id, track.id), panel = r.panel?.part === part ? r.panel.id : null;
   const root = useRef<HTMLDivElement>(null), [anchor, setAnchor] = useState<DOMRect | null>(null), [short, setShort] = useState(false);
   useLayoutEffect(() => { setAnchor(panel ? anchorOf(root.current!, panel) : null); setShort(!root.current!.querySelector('.pr-length')); }, [panel]);
-  useEffect(() => () => setRoll({ panel: null }), []);
+  useEffect(() => () => setRoll({ panel: null }), [part]);
   const close = useCallback((refocus: boolean) => { setRoll({ panel: null }); if (refocus) scroll.current?.focus({ preventScroll: true }); }, []);
 
 

@@ -26,6 +26,7 @@
 .pr-length { flex: none; width: 124px; margin-left: 4px; }
 .pr-split { flex: none; display: flex; align-items: center; margin-left: 2px; }
 .pr-caret { width: calc(var(--ctl) * 0.7); }
+@media (pointer: coarse) { .pr-caret { width: var(--ctl); } .pr-bar .pr-tools button { min-width: var(--ctl); } }
 .pr-caret svg { rotate: 90deg; }
 .pr-bar .pr-record[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); }
 .pr-bar[data-room='0'] { gap: 0; padding-inline: 2px; }

@@ -698,7 +698,7 @@ export class Roll {
     if (g?.kind !== 'erase') return;
     const v = this.view, to = { x: p.x + v.x, y: p.y + v.y };
     for (const q of along(g.last, to, 4)) {
-      const hit = hitTest(this.index, v, q.x - v.x, q.y - v.y, { edge: 0, slop: 0 });
+      const hit = hitTest(this.index, v, q.x - v.x, q.y - v.y, { edge: 0, slop: 0, whole: 0 });
       if (hit) g.gone.add(hit.note.id);
     }
     g.last = to;

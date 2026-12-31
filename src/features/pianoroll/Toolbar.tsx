@@ -41,7 +41,7 @@ export function Toolbar({ cramped, chord, others, melodic }: Props) {
   useEffect(() => {
     const el = bar.current!;
     const measure = () => {
-      const units = el.clientWidth / (el.querySelector<HTMLElement>('.icon-btn')?.offsetHeight || 28);
+      const units = el.clientWidth / (el.querySelector<HTMLElement>('.icon-btn')?.offsetHeight || 28) - (matchMedia('(pointer: coarse)').matches ? 1 : 0); // Narrow buttons are full size for a finger.
       setTight(units < 8);
       setRoom(units >= 36 ? 3 : units >= 28.5 ? 2 : units >= 20 ? 1 : 0);
     };

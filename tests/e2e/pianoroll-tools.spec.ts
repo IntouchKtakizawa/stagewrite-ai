@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { devices, expect, test, type Page } from '@playwright/test';
 import { storedSong } from './song';
 
 interface Note { id: string; pitch: number; start: number; dur: number; vel: number }
@@ -278,4 +278,55 @@ for (const width of [390, 820, 1280]) test(`the tools can be reached and seen wh
   await expect(page.getByRole('dialog', { name: 'Strum' })).toBeInViewport({ ratio: 1 });
   await page.waitForTimeout(400);
   await page.screenshot({ path: info.outputPath(`panel-${width}.png`) });
+});
+
+test('the pedal and wheel lane leaves room for the notes and their velocity', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await open(page, CHORDS);
+  const rows = () => page.locator('.pr-body').evaluate((b) => [b.querySelector('.pr-scroll')!.clientHeight, b.querySelector<HTMLElement>('.pr-velocity')!.clientHeight]);
+  await expect.poll(async () => (await rows())[1]).toBeGreaterThan(40);
+  await page.getByRole('button', { name: 'Pedal and wheel lane' }).click();
+  await expect(page.locator('.pf-lane')).toBeVisible();
+  await page.waitForTimeout(300);
+  const [grid, velocity] = await rows();
+  expect(grid).toBeGreaterThan(80);
+  expect(velocity).toBeGreaterThan(40);
+});
+
+test('a panel closes for good when another track is opened, and keeps what it did', async ({ page }) => {
+  await open(page, CHORDS);
+  await choose(page, 'Note tools', 'Strum');
+  await expect.poll(async () => (await brief(page))[1][0]).toBe(19);
+  const go = async (name: string) => { await page.getByRole('button', { name: 'Choose track and section' }).click(); await page.getByRole('menu').locator('[data-item]').filter({ hasText: name }).first().click(); };
+  await go('Low');
+  await expect(page.getByRole('dialog', { name: 'Strum' })).toHaveCount(0);
+  await go('Lead');
+  await expect(page.getByRole('dialog', { name: 'Strum' })).toHaveCount(0);
+  expect((await brief(page))[1][0]).toBe(19);
+  // Undoing while a panel is open is a step of its own, and closing it then changes nothing more.
+  await choose(page, 'Note tools', 'Chop');
+  await expect.poll(async () => (await lead(page)).length).toBeGreaterThan(6);
+  await page.locator('.pr-options-title').click();
+  await undo(page);
+  await expect.poll(async () => (await lead(page)).length).toBe(6);
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  expect((await brief(page))[1][0]).toBe(19);
+});
+
+test('on a touch screen every button of the bar is large enough and none is cut off', async ({ browser, baseURL }) => {
+  test.slow();
+  const context = await browser.newContext({ ...devices['Pixel 7'], baseURL }), page = await context.newPage();
+  await open(page, CHORDS);
+  const wrong: string[] = [];
+  // The buttons of a group look 40 pixels high, and take a touch 2 pixels above and below.
+  for (const width of [360, 412, 600, 768, 834, 912, 1024, 1112, 1180, 1280, 1366, 1600, 1700]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.waitForTimeout(150);
+    wrong.push(...await page.locator('.pr-bar').evaluate((bar, w) => {
+      const r = bar.getBoundingClientRect();
+      return [...bar.querySelectorAll('button')].map((b) => ({ b: b.getBoundingClientRect(), name: b.getAttribute('aria-label') })).filter(({ b }) => b.right > r.right + 0.5 || b.width < 43.5 || b.height < 39.5).map((x) => `${w}: ${x.name} ${Math.round(x.b.width)}x${Math.round(x.b.height)}`);
+    }, width));
+  }
+  expect(wrong).toEqual([]);
+  await context.close();
 });

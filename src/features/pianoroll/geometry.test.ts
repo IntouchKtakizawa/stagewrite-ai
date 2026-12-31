@@ -31,6 +31,10 @@ describe('piano roll geometry', () => {
   });
   it('finds a long note that started far to the left', () => {
     const ix = indexNotes([note('long', 0, 60, 9000), ...Array.from({ length: 50 }, (_, i) => note(`n${i}`, 100 + i * 100, 70, 50))]);
+    // A finger covers a short note, so all of it moves the note and its length is held beside it.
+    const short = indexNotes([note('s', 480, 60, 240)]), sv = { ...v, x: 0, ppt: 0.1 }, sy = pitchToY(sv, 60) + 5;
+    expect([49, 60, 71, 80, 40].map((x) => hitTest(short, sv, x, sy, TOUCH)?.zone)).toEqual(['body', 'body', 'body', 'end', 'start']);
+    expect(hitTest(short, sv, 71, sy, MOUSE)?.zone).toBe('end');
     expect(hitTest(ix, { ...v, x: 500 }, 350, pitchToY(v, 60) + 5, MOUSE)?.note.id).toBe('long');
   });
   it('can always move a very short note', () => {
