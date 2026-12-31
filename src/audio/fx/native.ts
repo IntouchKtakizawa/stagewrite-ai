@@ -1,5 +1,6 @@
 // Effects built from the browser's own nodes, for work it does far faster than a kernel could.
 import { fitResponse, ROOMS, roomResponse } from './rooms';
+import { cabFx } from './kernels/guitar';
 import type { EffectBase, Params } from './types';
 
 export interface NativeParts {
@@ -95,4 +96,4 @@ export const convolutionFx: NativeEffect = {
   },
 };
 
-export const NATIVE: readonly NativeEffect[] = [convolutionFx];
+export const NATIVE: readonly NativeEffect[] = [convolutionFx, cabFx];

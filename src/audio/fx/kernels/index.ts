@@ -10,6 +10,10 @@ import { chorusFx, flangerFx, phaserFx, tremoloFx, vibratoFx } from './modulatio
 import { reverbFx } from './reverb';
 import { bitcrusherFx, distortionFx, fuzzFx, lofiFx, overdriveFx, tapeFx, tubeFx } from './saturation';
 import { imagerFx, loudnessFx, monoFx, polarityFx } from './utility';
+import { ampFx, octaverFx, wahFx } from './guitar';
+import { tuneFx } from './pitch';
+import { doublerFx, harmoniserFx } from './voice';
+import { tunerFx } from '../tuner';
 
 export const KERNELS: readonly KernelEffect[] = [
   gainFx, eq3Fx, compressorFx, limiterFx, reverbFx,
@@ -20,4 +24,5 @@ export const KERNELS: readonly KernelEffect[] = [
   tapeFx, tubeFx, overdriveFx, distortionFx, fuzzFx, bitcrusherFx, lofiFx,
   imagerFx, monoFx, polarityFx,
   loudnessFx,
+  tuneFx, doublerFx, harmoniserFx, tunerFx, ampFx, wahFx, octaverFx,
 ];
