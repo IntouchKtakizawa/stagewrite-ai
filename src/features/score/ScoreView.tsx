@@ -191,7 +191,7 @@ export function ScoreView({ arrangement }: { arrangement: Arrangement }) {
     return written.filter((w) => w.start >= lo && w.start <= hi).map((w) => w.id);
   };
   const chosen = useMemo(() => written.filter((w) => noteIds.has(w.id)).sort((a, b) => a.start - b.start || b.pitch - a.pitch), [written, noteIds]);
-  const audition = (t: Track | null, pitches: number[]) => { if (t && !engine.playing) for (const pitch of pitches.slice(0, 6)) void engine.preview(t.instrument, pitch, 0.7); };
+  const audition = (t: Track | null, pitches: number[]) => { if (t && !engine.playing) for (const pitch of pitches.slice(0, 6)) void engine.preview(t.instrument, pitch, 0.7, undefined, undefined, t.patch); };
 
   // ---- editing ----
   const burst = useRef(0);

@@ -48,6 +48,12 @@ export async function prepareNotes(patches: Readonly<Record<string, Patch>>, not
   void work(rest);
 }
 
+/** Get a patch ready to be played by hand: its sounds, and every key of a keyboard from the middle outwards. */
+export async function warmPatch(patch: Patch, ctx: BaseAudioContext): Promise<void> {
+  await loadPatches([patch], ctx);
+  if (patch.type === 'synth') await prepareNotes({ live: patch }, Array.from({ length: 61 }, (_, i) => ({ tick: Math.abs(i - 24) + 1, pitch: 36 + i, channel: 'live' })), 0, 0, ctx.sampleRate);
+}
+
 /** Empty when the patch has nothing to play for this note, or its sound is not ready. */
 export function startPatch(ctx: BaseAudioContext, dest: AudioNode, patch: Patch, n: PatchNote): Voice[] {
   switch (patch.type) {

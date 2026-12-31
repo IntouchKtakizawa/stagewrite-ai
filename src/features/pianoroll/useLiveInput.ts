@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { engine, type InstrumentId } from '../../audio/engine';
 import { getTransport } from '../../app/transport';
+import { warmPatch } from '../../audio/instruments';
+import type { Patch } from '../../state/daw';
 import type { NoteEvent } from '../../music/notes';
 import { PPQ, secondsToTicks } from '../../music/timing';
 import type { Segment } from '../../audio/arrange';
@@ -11,6 +13,8 @@ export interface LiveInput {
   on: boolean;
   armed: boolean;
   instrument: InstrumentId;
+  /** The sound of the track when it is not one of the bundled instruments. */
+  patch: Patch | null;
   bpm: number;
   swing: number;
   /** Length of a bar in ticks. */
@@ -35,8 +39,14 @@ const EARLY = PPQ / 2;
 export function useLiveInput(input: LiveInput) {
   const ref = useRef(input);
   useEffect(() => { ref.current = input; });
-  const { on, instrument, target, armed } = input;
-  useEffect(() => { if (on) void engine.preload(instrument); }, [on, instrument]);
+  const { on, instrument, patch, target, armed } = input;
+  useEffect(() => {
+    if (!on) return;
+    if (!patch) { void engine.preload(instrument); return; }
+    // Its controls may be turning at this moment: get ready when they come to rest.
+    const wait = setTimeout(() => { void warmPatch(patch, engine.ensure()); }, 250);
+    return () => clearTimeout(wait);
+  }, [on, instrument, patch]);
 
   useEffect(() => {
     if (!on) return;
@@ -87,7 +97,7 @@ export function useLiveInput(input: LiveInput) {
       // engine.tick is what is heard at this moment; the key went down slightly earlier.
       const lag = secondsToTicks(Math.max(0, performance.now() - at) / 1000, now.bpm);
       held.set(msg.pitch, {
-        release: engine.hold(now.instrument, msg.pitch, msg.vel / 127), at, vel: msg.vel, countIn, up: false,
+        release: engine.hold(now.instrument, msg.pitch, msg.vel / 127, undefined, now.patch), at, vel: msg.vel, countIn, up: false,
         tick: countIn ? engine.tick : Math.max(0, engine.tick - lag), recording: now.armed && engine.playing,
       });
       now.light(msg.pitch, true);
