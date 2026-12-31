@@ -123,3 +123,106 @@ test('a block is copied, duplicated, made unique and opened', async ({ page }) =
   await expect(drums(page).getByLabel('Pattern', { exact: true }).locator('option:checked')).toHaveText('Beat');
   await expect(step(page, 'Snare', 5)).toHaveAttribute('aria-pressed', 'false');
 });
+
+const steps = async (page: Page) => (await song(page)).patterns[0]?.lanes.map((l) => [l.note, ...l.steps]);
+test('a step gets a roll, timing, pitch and pan, and goes back to the pad', async ({ page }) => {
+  await openKit(page);
+  await step(page, 'Snare', 5).click();
+  await step(page, 'Snare', 5).click({ button: 'right' });
+  await item(page, /^Roll/).click();
+  await item(page, '4 strikes').click();
+  await expect(step(page, 'Snare', 5)).toHaveAccessibleName('Snare, step 5, velocity 96, roll of 4');
+  await step(page, 'Snare', 5).click({ button: 'right' });
+  await item(page, /^Roll/).click();
+  await item(page, 'Getting louder').click();
+  const values = drums(page).getByLabel('Values shown');
+  const press = async (kind: string, name: string, ...keys: string[]) => { await values.selectOption(kind); const s = drums(page).getByRole('slider', { name: `${name} of Snare, step 5` }); await s.focus(); for (const k of keys) await page.keyboard.press(k); };
+  await press('shift', 'Timing', 'PageDown', 'PageDown', 'ArrowUp');
+  await press('pitch', 'Pitch', 'PageUp', 'ArrowDown');
+  await press('pan', 'Pan', 'PageDown');
+  await expect.poll(() => steps(page)).toEqual([[38, { at: 4, vel: 96, prob: 1, roll: 4, ramp: 1, shift: -7, pitch: 3, pan: -0.2 }]]);
+  await expect(step(page, 'Snare', 5)).toHaveAccessibleName(/roll of 4, getting louder, \d+ ms early, 3 st up, 20% left$/);
+
+  // By pointer: from the middle up is later. The whole stroke is one step of undo.
+  await values.selectOption('shift');
+  const bar = (await drums(page).getByRole('slider', { name: 'Timing of Snare, step 5' }).boundingBox())!;
+  await page.mouse.move(bar.x + bar.width / 2, bar.y + bar.height / 2); await page.mouse.down(); await page.mouse.move(bar.x + bar.width / 2, bar.y + 3, { steps: 5 }); await page.mouse.up();
+  await expect.poll(async () => ((await steps(page))[0][1] as { shift: number }).shift).toBeGreaterThan(50);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(async () => ((await steps(page))[0][1] as { shift: number }).shift).toBe(-7);
+
+  await step(page, 'Snare', 5).click({ button: 'right' });
+  await item(page, 'Same as the pad').click();
+  await expect.poll(() => steps(page)).toEqual([[38, { at: 4, vel: 96, prob: 1 }]]);
+});
+
+test('steps become triplets, and a lane keeps out of the swing', async ({ page }) => {
+  await openKit(page);
+  await step(page, 'Kick', 5).click();
+  await drums(page).getByRole('button', { name: 'Closed hat menu' }).click();
+  await item(page, 'Every other step').click();
+  await drums(page).getByRole('button', { name: 'Closed hat menu' }).click();
+  await item(page, /^Swing/).click();
+  await item(page, 'Straight').click();
+  await expect.poll(async () => (await song(page)).patterns[0].lanes.map((l) => l.swing)).toEqual([undefined, 0]);
+  await drums(page).getByLabel('Length of a step').selectOption('1/8 triplets');
+  await expect(step(page, 'Kick', 4)).toHaveAttribute('aria-pressed', 'true');
+  await expect(step(page, 'Kick', 13)).toHaveCount(0);
+  await expect.poll(async () => { const x = (await song(page)).patterns[0]; return [x.steps, x.grid]; }).toEqual([12, 160]);
+  await expect(drums(page).getByLabel('Pattern swing')).toHaveCount(0);
+  await drums(page).getByRole('button', { name: 'Place at playhead' }).click();
+  await expect.poll(async () => (await song(page)).blocks[0]?.length).toBe(1920);
+});
+
+test('listening to a pattern leaves the loop as it was', async ({ page }) => {
+  await openKit(page);
+  await step(page, 'Kick', 1).click();
+  const loop = async () => (await song(page)).playback.loop, before = await loop();
+  await drums(page).getByRole('button', { name: 'Loop it' }).click();
+  await expect(drums(page).locator('.ds-now')).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('.loop-region, .ruler-loop, [class*="loop"][class*="region"]').first().or(page.locator('.arr-lanes'))).toBeVisible();
+  expect(await loop()).toBe(true);
+  await page.keyboard.press('Space');
+  await expect.poll(loop).toBe(before);
+  // Undo takes back the placing, not the loop.
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(async () => (await song(page)).blocks.length).toBe(0);
+});
+
+test('a pad on the screen that is held repeats into the pattern', async ({ page }) => {
+  await openKit(page);
+  await drums(page).getByLabel('Note repeat').selectOption('Twice a step');
+  await drums(page).getByRole('button', { name: 'Record' }).click();
+  await expect(drums(page).locator('.ds-now')).toBeVisible({ timeout: 15_000 });
+  const pad = drums(page).getByRole('button', { name: 'Snare, play and choose', exact: true }), r = (await pad.boundingBox())!;
+  await page.mouse.move(r.x + 20, r.y + 10); await page.mouse.down();
+  await page.waitForTimeout(1100);
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  const got = async () => (await song(page)).patterns[0]?.lanes[0];
+  await expect.poll(async () => (await got())?.note).toBe(38);
+  const all = (await got()).steps;
+  expect(all.length).toBeGreaterThan(5);
+  expect(all.length).toBeLessThan(13);
+  expect(all.every((s) => s.roll === 2 && s.vel === 96)).toBe(true);
+  // Let go, nothing more is written.
+  await page.waitForTimeout(700);
+  expect((await got()).steps.length).toBe(all.length);
+  // A single press writes a single hit.
+  await drums(page).getByLabel('Note repeat').selectOption('Off');
+  await drums(page).getByRole('button', { name: 'Kick, play and choose', exact: true }).click();
+  await expect.poll(async () => (await song(page)).patterns[0].lanes.map((l) => [l.note, l.steps.length > 1])).toEqual([[36, false], [38, true]]);
+  await page.keyboard.press('Space');
+});
+
+for (const theme of ['light', 'dark'] as const) test(`the step values are accessible in the ${theme} theme`, async ({ page }, info) => {
+  await openKit(page, theme);
+  await step(page, 'Snare', 5).click();
+  await step(page, 'Snare', 5).click({ button: 'right' });
+  await item(page, /^Roll/).click(); await item(page, '3 strikes').click();
+  await drums(page).getByLabel('Values shown').selectOption('pitch');
+  await drums(page).getByRole('slider', { name: 'Pitch of Snare, step 5' }).focus(); await page.keyboard.press('PageUp');
+  await page.screenshot({ path: info.outputPath(`steps-${theme}.png`) });
+  expect(await axe(page, ['.browser-tabs'])).toEqual([]);
+  expect(await weakControls(page, '.ds-grid')).toEqual([]);
+});

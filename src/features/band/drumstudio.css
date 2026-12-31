@@ -41,6 +41,13 @@
 .ds-step.accent::after { content: ''; position: absolute; inset: 0 0 auto; height: 4px; border-radius: 2px 2px 0 0; background: var(--accent); }
 .ds-step.maybe { box-shadow: inset 0 0 0 1px var(--control-line); }
 .ds-lane.off .ds-step { opacity: 0.45; }
+/* A roll shows its strikes, and a step that is moved lies where it sounds. */
+.ds-step::before { translate: calc(var(--shift, 0) * 100%); }
+.ds-step.roll::before { mask-image: repeating-linear-gradient(90deg, #000 0 calc(100% / var(--roll) - 1.5px), transparent 0 calc(100% / var(--roll))); }
+.ds-step.rise::before { clip-path: polygon(0 75%, 100% 0, 100% 100%, 0 100%); }
+.ds-step.fall::before { clip-path: polygon(0 0, 100% 75%, 100% 100%, 0 100%); }
+/* It has a pitch or pan of its own. */
+.ds-step i { position: absolute; top: 3px; right: 3px; width: 5px; height: 5px; border-radius: 50%; background: var(--text); outline: 1px solid var(--surface); }
 .ds-step:focus-visible { z-index: 1; outline-offset: -1px; }
 .ds-now { position: absolute; z-index: 1; top: 0; bottom: 0; width: calc((100% - var(--head)) / var(--n)); left: calc(var(--head) + var(--at) * (100% - var(--head)) / var(--n)); pointer-events: none; border-radius: 3px; box-shadow: inset 0 3px var(--accent); background: var(--accent-soft); }
 .ds-add { position: sticky; left: 4px; grid-column: 1; justify-content: flex-start; min-height: 24px; margin: 2px 4px; padding: 0 8px; font-size: var(--t-sm); }
@@ -49,7 +56,12 @@
 .ds-bars { position: relative; margin: 3px 0; background: var(--surface); cursor: ns-resize; touch-action: none; }
 .ds-bars p { margin: 0; padding: 0 10px; font-size: var(--t-sm); line-height: 60px; color: var(--muted); }
 .ds-value { position: absolute; left: calc(var(--at) * 100% / var(--n)); width: calc(100% / var(--n)); top: 0; bottom: 0; }
-.ds-value::before { content: ''; position: absolute; left: calc(50% - 5px); width: 10px; bottom: 0; height: max(3px, var(--v) * 100%); border-top: 3px solid var(--text); background: color-mix(in srgb, var(--text) 26%, transparent); }
+.ds-bars.middle::before { content: ''; position: absolute; inset: 50% 0 auto; border-top: 1px solid var(--line-strong); }
+.ds-values .ds-values-head { flex-direction: column; align-items: stretch; justify-content: center; gap: 1px; }
+.ds-values-head .select { height: 26px; }
+.ds-values-head span { height: 16px; overflow: hidden; font-size: 11px; line-height: 16px; white-space: nowrap; color: var(--muted); }
+.ds-still span { padding: 0 6px; color: var(--muted); }
+.ds-value::before { content: ''; position: absolute; left: calc(50% - 5px); width: 10px; bottom: calc(var(--from, 0) * 100%); height: max(3px, var(--v) * 100%); border-top: 3px solid var(--text); background: color-mix(in srgb, var(--text) 26%, transparent); }
 
 .ds-side { min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 8px 10px; border-left: 1px solid var(--line); background: var(--surface); }
 .ds-kit { padding-bottom: 10px; }
@@ -92,7 +104,6 @@
   .ds-lane .ms, .ds-lane .icon-btn { width: 100%; height: 26px; }
   .ds-hint { visibility: hidden; }
   .ds-values .ds-lane-head { padding: 0; }
-  .ds-values .seg button { padding: 0 4px; font-size: 12px; }
   .ds-side { border-left: 0; border-top: 1px solid var(--line); }
   .ds-line { flex-wrap: wrap; padding-bottom: 12px; }
 }

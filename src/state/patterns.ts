@@ -59,6 +59,8 @@ export const hitStep = (p: Pattern, note: number, at: number, vel: number) => ed
 export const clearLane = (p: Pattern, note: number) => editLane(p, note, (old) => (old.length ? [] : old));
 /** A step on every `every`-th place. */
 export const fillLane = (p: Pattern, note: number, every: number, offset = 0) => editLane(p, note, (old) => Array.from({ length: Math.max(0, Math.ceil((p.steps - offset) / every)) }, (_, i) => old.find((s) => s.at === offset + i * every) ?? { at: offset + i * every, vel: STEP_VEL, prob: 1 }));
+/** A step on each of these places. Those that are there already stay as they are. */
+export const fillAt = (p: Pattern, note: number, places: readonly number[]) => editLane(p, note, (old) => places.map((at) => old.find((s) => s.at === at) ?? { at, vel: STEP_VEL, prob: 1 }));
 /** Move a lane in time. What leaves at one end comes back at the other. */
 export const shiftLane = (p: Pattern, note: number, by: number) => editLane(p, note, (old) => (old.length ? old.map((s) => ({ ...s, at: (((s.at + by) % p.steps) + p.steps) % p.steps })) : old));
 

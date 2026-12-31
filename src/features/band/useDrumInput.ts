@@ -7,6 +7,7 @@ import { secondsToTicks, ticksToSeconds } from '../../music/timing';
 import type { Pad, Pattern, PatternBlock } from '../../state/daw';
 import type { Track } from '../../state/project';
 import { ACCENT_VEL, nearestStep } from '../../state/patterns';
+import { repeatTicks, strikesBetween, type Repeat } from './repeat';
 import { claimMidi } from '../pianoroll/midi';
 import { parseMidi } from '../pianoroll/record';
 
@@ -24,7 +25,9 @@ interface Input {
   bpm: number;
   /** The block of this pattern that sounds at a tick. */
   blockAt: (tick: number) => PatternBlock | null;
-  write: (note: number, step: number, vel: number) => void;
+  write: (note: number, step: number, vel: number, roll?: number) => void;
+  /** A pad that is held is struck again and again. */
+  repeat: Repeat | null;
   /** A pad was played, to light it up. */
   onHit: (note: number) => void;
 }
@@ -36,14 +39,49 @@ export function placeHit(tick: number, block: PatternBlock, pattern: Pick<Patter
   return { step, ahead: step === 0 && at > length / 2 ? length - at : due - at };
 }
 
+/** Seconds that strikes are planned ahead, so that they are even however busy the page is. */
+const AHEAD = 0.1;
+/** Strike a pad for as long as it is held: with the steps of the pattern while that plays, at the tempo of the song otherwise. */
+function strikeOn(ref: { readonly current: Input }, note: number, vel: number): () => void {
+  let upTo = engine.ensure().currentTime, next = upTo + 0.005, written = -1;
+  const timers = new Set<ReturnType<typeof setTimeout>>();
+  const later = (time: number, run: () => void) => { const t = setTimeout(() => { timers.delete(t); run(); }, Math.max(0, time - engine.ensure().currentTime) * 1000); timers.add(t); };
+  const plan = () => {
+    const { track, pattern, repeat, recording, bpm, blockAt, write, onHit } = ref.current, now = engine.ensure().currentTime, to = now + AHEAD;
+    if (!repeat || !pattern) return;
+    const strike = (time: number, dur: number) => { engine.strike(track.id, track.patch!, { pitch: note, time, dur, vel: vel / 127 }); later(time, () => onHit(note)); };
+    const block = engine.playing && !getTransport().pos?.countIn ? blockAt(engine.tick) : null;
+    if (block) {
+      const lane = pattern.lanes.find((l) => l.note === note);
+      for (const s of strikesBetween(engine.journey, Math.max(upTo, now - 0.02), to, block, pattern, repeat, lane?.swing)) {
+        // What the pattern has there already, it plays itself.
+        if (lane?.steps.some((x) => x.at === s.step) && written !== s.step) continue;
+        strike(Math.max(s.time, now), s.dur);
+        // Written before the step is over, what is left of it would be played a second time.
+        if (recording && s.first) { written = s.step; later(s.time + Math.max(0.03, s.dur * repeat.per - AHEAD), () => write(note, s.step, vel, repeat.per)); }
+      }
+      next = to;
+    } else {
+      const every = ticksToSeconds(repeatTicks(pattern, repeat), bpm);
+      for (; next <= to; next += every) strike(Math.max(next, now), every);
+    }
+    upTo = to;
+  };
+  plan();
+  const clock = setInterval(plan, 25);
+  // What is planned still comes, which is less than a tenth of a second. What was played is still written.
+  return () => clearInterval(clock);
+}
+
 export function useDrumInput(input: Input) {
   const ref = useRef(input);
   useEffect(() => { ref.current = input; });
 
   /** `at` is when the key went down, on the page clock. */
   const hit = useRef((note: number, vel: number, at: number): (() => void) => {
-    const { track, pads, pattern, recording, bpm, blockAt, write, onHit } = ref.current;
+    const { track, pads, pattern, recording, bpm, blockAt, write, onHit, repeat } = ref.current;
     if (!pads.some((x) => x.note === note)) return () => {};
+    if (repeat && pattern) return strikeOn(ref, note, vel);
     // On the channel of the track, so its effects are heard and choke groups work against the pattern.
     const release = engine.hold(track.instrument, note, vel / 127, track.id, track.patch);
     onHit(note);
