@@ -121,9 +121,30 @@ for (const [width, height, touch] of [[1440, 900, false], [1240, 820, false], [1
     const name = (await page.getByLabel('Song name').boundingBox())!, mark = (await state.boundingBox())!, doc = (await page.locator('.doc').boundingBox())!;
     expect(name.width).toBeGreaterThanOrEqual(60);
     expect(mark.x + mark.width).toBeLessThanOrEqual(doc.x + doc.width + 1);
-    // The section fits its cell on the phone.
-    if (width === 390) expect(await page.locator('.lcd-chord .lcd-small').evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${width}${touch ? 't' : 'm'}.png` });
     await page.context().close();
   });
 }
+
+test('on a phone the usual names fit, and a warning about loudness leaves by itself', async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, permissions: ['microphone'] })).newPage();
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Empty project' }).click();
+  const section = page.locator('.lcd-chord .lcd-small');
+  await expect(section).toHaveText('Section 1');
+  expect(await section.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+  await page.locator('.t-btn.rec').click();
+  await expect(page.locator('.t-btn.rec')).toHaveAttribute('aria-pressed', 'true');
+  await page.waitForTimeout(1500);
+  await page.locator('.t-btn.rec').click();
+  const loud = page.locator('.toast').filter({ hasText: 'Too loud' });
+  await expect(loud).toBeVisible();
+  await expect(loud).toHaveCount(0, { timeout: 12_000 });
+  await page.locator('.tabbar').getByRole('button', { name: 'Projects' }).click();
+  // Measured as text, since a field does not tell when it cuts what it shows.
+  expect(await page.getByRole('combobox', { name: 'Show' }).evaluate((e: HTMLSelectElement) => {
+    const s = getComputedStyle(e), pen = document.createElement('canvas').getContext('2d')!; pen.font = s.font;
+    return e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) - pen.measureText(e.selectedOptions[0].text).width;
+  })).toBeGreaterThanOrEqual(0);
+  await page.context().close();
+});

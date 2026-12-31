@@ -47,7 +47,9 @@ export const levelOfCommand = (id: string): Level => COMMANDS[id] ?? 'simple';
 
 /** Other words people look for, by command. */
 export const WORDS: Readonly<Record<string, string>> = {
-  'file.new': 'create start', 'file.empty': 'blank clear', 'file.template': 'genre style example demo', 'file.projects': 'songs library recent folder', 'file.import': 'midi audio wav mp3 load upload backup restore package',
+  'region.cut': 'clip', 'region.copy': 'clip', 'region.paste': 'clip', 'region.duplicate': 'clip', 'region.delete': 'clip', 'region.all': 'clip',
+  'clip.split': 'clip region slice', 'clip.join': 'clip region merge glue', 'clip.reverse': 'clip region', 'clip.normalise': 'clip region',
+  'file.new': 'create start', 'file.empty': 'blank clear project', 'file.template': 'genre style example demo', 'file.projects': 'project songs library recent folder', 'file.import': 'midi audio wav mp3 load upload backup restore package',
   'file.export': 'share link save download bounce mixdown render wav mp3 midi stems package backup print pdf', 'file.history': 'backup restore older version', 'file.settings': 'preferences options storage theme language backup',
   'song.section': 'verse chorus bridge part pattern', 'song.track': 'instrument channel', 'song.up': 'key higher pitch', 'song.down': 'key lower pitch', 'song.compose': 'generate write melody bassline drums ideas', 'song.tempo': 'bpm speed ritardando', 'song.marker': 'cue locator',
   'play.record': 'microphone audio midi take', 'play.input': 'microphone latency monitor device', 'play.loop': 'cycle repeat', 'play.metronome': 'click', 'play.countin': 'pre-roll click', 'play.humanize': 'groove feel swing', 'play.section': 'pattern solo loop',

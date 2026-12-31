@@ -176,7 +176,8 @@
   .t-btn, .t-btn.play { width: 44px; height: 44px; }
   .lcd { flex: 1; min-width: 0; height: 46px; }
   .lcd-cell { flex: 1 1 0; width: auto; min-width: 0; padding-inline: 4px; align-items: center; }
-  .lcd-position { flex-grow: 1.2; }
+  .lcd-position { flex-grow: 1.1; }
+  .lcd-chord { flex-grow: 1.1; padding-inline: 2px; }
   .lcd-position .lcd-big { margin-left: -1ch; }
   .lcd-big { font-size: 16px; }
   .lcd-chord .lcd-big { font-size: 18px; }

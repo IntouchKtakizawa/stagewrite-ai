@@ -115,7 +115,7 @@
 .pj-foot .btn.danger { color: var(--bad); }
 
 @media (max-width: 767px) {
-  .pj-bar { flex-wrap: wrap; }
+  .pj-bar { flex-wrap: wrap; gap: 8px 4px; }
   .pj-search { flex: 1 0 100%; max-width: none; }
   .pj-place { flex: 1 1 0; }
   .pj-bar .pj-grow { display: none; }
