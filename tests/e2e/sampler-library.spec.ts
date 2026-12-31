@@ -104,3 +104,100 @@ test('the pads of a chopped loop are brought to the tempo of the song, and back 
   await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(async () => (await pads())[0].sound).toBe(before[0].sound);
 });
+
+interface Full extends Song { patterns: { name: string }[]; blocks: { start: number }[]; sections: { notes: Record<string, { pitch: number; start: number }[]> }[] }
+const full = async (page: Page) => (await kept(page)) as Full;
+const search = (page: Page) => page.getByLabel('Search your sounds');
+const loops = (page: Page) => page.locator('[data-loop]');
+
+test('the starter library is there without a file: found, marked, heard, and added as a pattern or as notes', async ({ page }) => {
+  const errors: string[] = [], asked: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await openStudio(page, { mode: 'studio', editor: 'sampler', pane: 'editor' });
+  await page.keyboard.press('b');
+  await expect(page.getByText('Your recordings and the audio files you import live here.')).toBeVisible();
+  expect(await loops(page).count()).toBeGreaterThan(50);
+
+  // By kind and style, by tempo, by key: the song is in C major, so its loops are.
+  await search(page).fill('house bass');
+  await expect(loops(page)).toHaveCount(1);
+  await search(page).fill('drums 120-126');
+  await expect(page.getByRole('button', { name: 'Play Classic house' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Play Dusty boom bap' })).toHaveCount(0);
+  await search(page).fill('c major bass');
+  expect(await loops(page).count()).toBeGreaterThan(5);
+  await search(page).fill('f# minor bass');
+  await expect(page.getByText('No sound fits.')).toBeVisible();
+  await page.getByRole('button', { name: 'Show all' }).click();
+  await page.getByRole('button', { name: 'Fits this song' }).click();
+  await expect(page.getByRole('button', { name: 'Play Straight pop beat' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Play Trap rolls' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Fits this song' }).click();
+
+  // Heard, and stopped. No recording is fetched for it; the piano belongs to the song.
+  page.on('request', (r) => { if (/\.(wav|mp3|ogg|flac|m4a|aac)$/.test(r.url()) && !r.url().includes('/samples/piano/')) asked.push(r.url()); });
+  await page.getByRole('button', { name: 'Play Straight pop beat' }).click();
+  await expect(page.getByRole('button', { name: 'Stop Straight pop beat' })).toBeVisible();
+  await page.getByRole('button', { name: 'Stop Straight pop beat' }).click();
+  await expect(page.getByRole('button', { name: 'Play Straight pop beat' })).toBeVisible();
+  expect(asked).toEqual([]);
+
+  // A favourite, and what was used, survive a reload.
+  await page.getByRole('button', { name: 'Favourite, Pop roots' }).click();
+  await act(page, 'Straight pop beat', 'Add as a pattern');
+  await expect.poll(async () => (await full(page)).blocks.length).toBe(1);
+  await act(page, 'Pop roots', 'Add as notes');
+  const added = async () => { const s = await full(page), t = s.tracks.at(-1)!; return s.sections.flatMap((x) => Object.entries(x.notes)).filter(([, n]) => n.length).length && t.name; };
+  await expect.poll(added).toBe('Pop roots');
+  expect((await full(page)).clips).toEqual([]);
+  await page.locator('.topbar').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(async () => (await full(page)).tracks.length).toBe(2);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(async () => { const s = await full(page); return [s.tracks.length, s.blocks.length, s.patterns.length]; }).toEqual([1, 0, 0]);
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Arrangement' })).toBeVisible();
+  await page.keyboard.press('b');
+  await page.getByRole('button', { name: 'Favourites' }).click();
+  await expect(loops(page).locator('[data-part="name"] > span')).toHaveText(['Pop roots']);
+  await page.getByRole('button', { name: 'Favourites' }).click();
+  await page.getByLabel('Order').selectOption('used');
+  await expect(loops(page).locator('[data-part="name"] > span')).toHaveText(['Pop roots', 'Straight pop beat']);
+  expect(errors).toEqual([]);
+});
+
+/** Drag with the pointer, as a hand does. */
+async function drag(page: Page, from: ReturnType<Page['locator']>, x: number, y: number) {
+  await from.scrollIntoViewIfNeeded();
+  const a = (await from.boundingBox())!;
+  await page.mouse.move(a.x + 60, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(a.x + 80, a.y + a.height / 2 + 6, { steps: 3 });
+  await page.mouse.move(x, y, { steps: 6 });
+  await page.mouse.up();
+}
+test('a loop is dragged to a bar of the timeline as notes, past the sections as audio, and onto a pad', async ({ page }) => {
+  await openStudio(page, { mode: 'studio', editor: 'sampler', pane: 'editor' });
+  await page.keyboard.press('b');
+  const row = (id: string) => page.locator(`[data-loop="${id}"] .snd-row`), lanes = (await page.locator('.arr-lanes').boundingBox())!;
+  // The new song has one section of four bars, which the timeline is fitted to.
+  await search(page).fill('pop');
+  await drag(page, row('d-pop'), lanes.x + 335, lanes.y + 60);
+  await expect.poll(async () => (await full(page)).blocks.map((b) => b.start)).toEqual([3840]);
+  expect((await full(page)).tracks.at(-1)).toMatchObject({ name: 'Straight pop beat', kind: 'drum' });
+  await drag(page, row('b-pop'), lanes.x + 645, lanes.y + 60);
+  await expect.poll(async () => (await full(page)).clips.length).toBe(1);
+  const song = await full(page);
+  expect(song.clips[0].start).toBeGreaterThanOrEqual(1920 * 4);
+  expect(song.clips[0].length).toBeCloseTo((16 * 60) / song.bpm, 3);
+  await expect(page.getByText(/as audio, because there is no section there/)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Empty pads' }).click();
+  await expect(page.getByRole('region', { name: 'Pads editor' })).toBeVisible();
+  await search(page).fill('trap clap');
+  const pad = (await page.getByRole('button', { name: /^Pad 2\b/ }).boundingBox())!;
+  await drag(page, row('s-clap'), pad.x + pad.width / 2, pad.y + pad.height / 2);
+  await expect.poll(async () => (await patches(page)).at(-1)!.pads.map((p) => p.sound.slice(0, 6))).toEqual(['asset:']);
+  await search(page).fill('');
+  await expect(page.getByRole('button', { name: 'Play Trap clap.wav' })).toBeVisible();
+});

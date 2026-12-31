@@ -43,7 +43,7 @@ export const songTime = (current: () => Project): SongTime => () => { const p = 
 
 /** The last few that were made, so that hearing one again does not take time. */
 const made = new Map<string, Promise<AudioBuffer | null>>();
-function remembered(key: string, make: () => Promise<AudioBuffer | null>): Promise<AudioBuffer | null> {
+export function remembered(key: string, make: () => Promise<AudioBuffer | null>): Promise<AudioBuffer | null> {
   const p = made.get(key) ?? make();
   made.delete(key); made.set(key, p);
   p.catch(() => made.delete(key));

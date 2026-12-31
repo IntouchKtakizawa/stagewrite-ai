@@ -1,9 +1,11 @@
 // Putting something from the browser on the timeline, wherever it was dropped or asked for.
 import { setUi, type Studio } from '../../app/studio';
+import { starterOf } from '../../audio/loops/starter';
 import { getAsset, type AssetInfo } from '../../state/assets';
 import { placeAssets } from '../../state/clips';
 import { soundFor } from './inTime';
 import { touchSound } from './library';
+import { placeStarter } from './starterSounds';
 
 export type Placer = Pick<Studio, 'api' | 'toast'>;
 /** Another song may be open by the time a sound is ready. */
@@ -21,7 +23,8 @@ export function placeClip({ api, toast }: Placer, info: AssetInfo, tick: number,
 }
 /** `to` is an audio track, or null for a new one. */
 export async function placeFromBrowser(studio: Placer, id: string, tick: number, to: string | null): Promise<void> {
-  const { api, toast } = studio, song = api.current().id;
+  const { api, toast } = studio, song = api.current().id, starter = starterOf(id);
+  if (starter) { await placeStarter(studio, starter, tick, to); return; }
   try {
     const info = await getAsset(id);
     if (!info) { toast('This sound is not on this device any more.'); return; }
