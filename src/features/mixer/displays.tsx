@@ -130,7 +130,7 @@ export function EqDisplay({ insert, channel, params: p, shape, selected, onSelec
               onPointerMove={(e) => { const d = drag.current; if (!d || d.i !== i) return; d.patch = change(e, h); onPreview(d.patch); }}
               onPointerUp={up} onPointerCancel={() => { drag.current = null; onPreview({}); }}
               onDoubleClick={() => { if (h.on) onCommit({ [h.on]: isOn(h) ? 0 : 1 }); else if (h.gain) onCommit({ [h.gain]: 0 }); }}>
-              <circle className="hit" r={13} /><circle r={7} /><text textAnchor="middle" dy="3">{h.label}</text>
+              <circle className="hit" r={13} /><circle r={7} /><text textAnchor="middle" dy={h.label.length > 2 ? 2 : 3} className={h.label.length > 2 ? 'long' : undefined}>{h.label}</text>
             </g>
           );
         })}

@@ -33,6 +33,7 @@
 .handle circle { fill: var(--stage-3); stroke: var(--stage-text); stroke-width: 1.2; }
 .handle .hit { fill: transparent; stroke: none; }
 .handle text { fill: var(--stage-text); font-weight: 500; pointer-events: none; }
+.handle text.long { font-size: 6px; }
 .handle.off circle:not(.hit) { fill: var(--stage-well); stroke-opacity: 0.45; stroke-dasharray: 2 2; }
 .handle.off text { fill: var(--stage-muted); }
 .handle.selected circle:not(.hit) { fill: var(--stage-accent); stroke: var(--stage-accent); }
