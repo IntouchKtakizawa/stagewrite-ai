@@ -16,7 +16,7 @@ import type { Driven } from './plugins/drive';
 import { fxReady, makeFx, prepareFx, type FxNode } from './fx/host';
 import { fromUnit } from './fx/types';
 import type { DeskSpec } from './mix';
-import { buildMaster, MASTER_LATENCY, type ChannelMix } from './master';
+import { buildMaster, MASTER_LATENCY, warmUp, type ChannelMix } from './master';
 
 interface Wire { send: string | null; pre: boolean; gain: GainNode; delay: DelayNode | null; /** Last level asked for. */ level?: number; /** A line was moving it. */ held?: boolean }
 interface Channel {
@@ -85,7 +85,7 @@ export class Desk {
   prepare(spec = this.spec): Promise<void> { return prepareFx(this.ctx, Object.values(spec.strips).flatMap((s) => s.inserts)); }
 
   /** Seconds everything is late at the output. */
-  get latency(): number { return (this.lateness.get(MASTER) ?? 0) + (this.spec.master.style === 'classic' ? MASTER_LATENCY : 0); }
+  get latency(): number { return (this.lateness.get(MASTER) ?? 0) + (this.spec.master.style === 'classic' ? MASTER_LATENCY + warmUp(this.ctx) : 0); }
 
   /** Bring the path in line with a song. Only what differs is touched, so it is cheap while a knob turns. */
   apply(spec: DeskSpec) {

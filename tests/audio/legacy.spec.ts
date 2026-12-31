@@ -83,8 +83,13 @@ for (const [version, songs, file] of [[3, SONGS, FILE], [4, SONGS4, new URL('./f
   for (const [name, w] of Object.entries(want)) {
     const got = levels[name];
     expect(got.frames, name).toBe(w.frames);
-    expect(got.peak, name).toBeCloseTo(w.peak, 3);
-    const worst = Math.max(...w.rms.map((x, i) => Math.abs(x - got.rms[i])));
+    // Versions 3 and 4 made the first moments of a file too quiet, because the browser's compressor was
+    // still waking up. Those may only have become louder, up to 9 dB. Everything after them is as it was.
+    const half = w.rms.length / 2, waking = (i: number) => i % half < 4;
+    for (const [i, x] of w.rms.entries()) if (waking(i)) { expect(got.rms[i], `${name}: start`).toBeGreaterThan(x - 0.0005); expect(got.rms[i], `${name}: start`).toBeLessThan(x * 2.9 + 0.0005); }
+    expect(got.peak, name).toBeGreaterThan(w.peak - 0.0005);
+    expect(got.peak, name).toBeLessThanOrEqual(1);
+    const worst = Math.max(...w.rms.map((x, i) => (waking(i) ? 0 : Math.abs(x - got.rms[i]))));
     expect(worst, `${name}: largest change in level`).toBeLessThan(0.0005);
   }
 });

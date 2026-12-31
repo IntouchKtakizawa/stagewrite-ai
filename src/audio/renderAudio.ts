@@ -8,6 +8,7 @@ import { isPlain, loadAsset, loadBuffer, moved } from './clips/buffers';
 import { chainTail, effectOf } from './fx/registry';
 import { loadPatches } from './instruments';
 import { deskOf, type DeskSpec } from './mix';
+import { WARM_UP } from './master';
 import { Player, seeded, type ChannelMix } from './player';
 import { loadSamples, pathsFor } from './samples';
 import { encodeWav, peakOf, type BitDepth } from './wav';
@@ -87,7 +88,7 @@ export async function renderPcm(arr: Arrangement, o: RenderOptions): Promise<Flo
   const tail = o.tail ?? tailOf(o.project);
   const frames = Math.round((seconds + tail) * o.sampleRate);
   // Room for effects that answer late. How late is known once they are in place.
-  const spare = Math.round(o.sampleRate * 0.5);
+  const spare = Math.round(o.sampleRate * (0.5 + WARM_UP));
   // Muted parts need no work at all.
   const quiet = (mix: Record<string, ChannelMix>) => (channel: string) => { const m = mix[channel]; return !!m && !m.key && (m.silent || (m.gain === 0 && !spec?.strips[channel]?.sends.some((x) => x.pre))); };
   const silent = quiet(o.mix), unmixed = quiet(o.whole ?? o.mix);
