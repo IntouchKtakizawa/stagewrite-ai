@@ -65,6 +65,32 @@ test('"tempo" goes to the number, ready to type', async ({ page }) => {
   expect(await level(page)).toBe('simple');
 });
 
+test('the first hit is what was meant', async ({ page }) => {
+  await open(page, base('hits'), { level: 'studio' });
+  await pick(page, 'Keys');
+  for (const [words, says] of [['microphone', 'Recording input'], ['eq', 'Add an effect'], ['delete track', 'Delete track: Keys'], ['cut', 'Trim'], ['dark mode', 'heme'], ['record vocal', 'Record']]) {
+    await find(page, words);
+    await expect(first(page), words).toContainText(says);
+    await page.keyboard.press('Escape');
+  }
+  // It needs a recording, so it is last here, but it is found.
+  await find(page, 'normalize');
+  await expect(page.getByRole('option', { name: /Normalise/ })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await find(page, 'delete');
+  await expect(first(page)).not.toContainText('Delete section');
+});
+
+test('the chosen strip stays clear of Master when a panel takes room', async ({ page }) => {
+  await open(page, base('clear'), { level: 'studio', editor: 'mixer', inspectorOpen: false });
+  const strip = page.locator('.strip[data-channel="empty"]');
+  await strip.locator('.strip-name').click();
+  await page.keyboard.press('ControlOrMeta+k'); await page.getByRole('combobox', { name: /command/i }).fill('add an effect'); await page.keyboard.press('Enter');
+  await page.locator('.pane-browser').getByRole('button', { name: 'Add Compressor to Empty' }).click();
+  await expect(page.locator('.fx-panel')).toBeVisible();
+  await expect.poll(async () => { const a = (await strip.boundingBox())!, m = (await page.locator('.strip.master').boundingBox())!; return a.x + a.width - m.x; }).toBeLessThanOrEqual(1);
+});
+
 test('a track can be renamed from the search', async ({ page }) => {
   await open(page, base('rename'));
   await pick(page, 'Keys');

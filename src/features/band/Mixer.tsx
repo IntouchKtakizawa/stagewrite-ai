@@ -63,8 +63,15 @@ export function Mixer({ recordArm }: MixerProps) {
     const el = list.current;
     const strip = el && [...el.children].find((x) => (x as HTMLElement).dataset.channel === selectedId) as HTMLElement | undefined;
     if (!el || !strip) return;
-    if (strip.offsetLeft < el.scrollLeft) el.scrollLeft = strip.offsetLeft;
-    else if (strip.offsetLeft + strip.offsetWidth > el.scrollLeft + el.clientWidth) el.scrollLeft = strip.offsetLeft + strip.offsetWidth - el.clientWidth;
+    const bring = () => {
+      if (strip.offsetLeft < el.scrollLeft) el.scrollLeft = strip.offsetLeft;
+      else if (strip.offsetLeft + strip.offsetWidth > el.scrollLeft + el.clientWidth) el.scrollLeft = strip.offsetLeft + strip.offsetWidth - el.clientWidth;
+    };
+    bring();
+    // A panel that opens beside the mixer takes room from it.
+    const watch = new ResizeObserver(bring);
+    watch.observe(el);
+    return () => watch.disconnect();
   }, [selectedId, p.buses.length, view.wide]);
 
   const show = (c: Channel) => <Strip key={c.id} channel={c} pan={channelPan(p, c.id)} selected={c.id === selectedId} actions={actions} chosen={chosen} arm={p.tracks.some((t) => t.id === c.id && t.kind === 'audio') ? recordArm?.(c.id) : undefined} />;
