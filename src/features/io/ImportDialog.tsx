@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { setUi, useStudio } from '../../app/studio';
 import { layoutSong } from '../../audio/arrange';
-import { instrumentLabel } from '../../audio/presets';
+import { trackSound } from '../band/channels';
 import { Seg } from '../../components/ui';
 import { IconFile } from '../../components/Icons';
 import { MODES, noteName, prefersFlats } from '../../music/theory';
@@ -237,7 +237,7 @@ function SongPreview({ p }: { p: Project }) {
             <thead><tr><th scope="col">Track</th><th scope="col">Instrument</th><th scope="col">{p.clips.length ? 'Content' : 'Notes'}</th></tr></thead>
             <tbody>{p.tracks.map((t) => {
               const audio = t.kind === 'audio';
-              return <tr key={t.id}><td>{t.name}</td><td>{audio ? 'Audio' : instrumentLabel(t.instrument)}</td><td className="mono">{audio ? many(clipCount(p, t.id), 'clip') : p.clips.length ? many(noteCount(p, t.id), 'note') : noteCount(p, t.id)}</td></tr>;
+              return <tr key={t.id}><td>{t.name}</td><td>{trackSound(t)}</td><td className="mono">{audio ? many(clipCount(p, t.id), 'clip') : p.clips.length ? many(noteCount(p, t.id), 'note') : noteCount(p, t.id)}</td></tr>;
             })}</tbody>
           </table>
         </div>

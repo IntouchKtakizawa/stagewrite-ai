@@ -25,7 +25,7 @@ const id = (n: number) => String(n).padStart(32, 'a');
 const song = (name: string, asset: string, how: 'clip' | 'pads' = 'clip'): Project => {
   const p = { ...newProject(), id: `song-${name}`, name };
   if (how === 'clip') return { ...p, clips: [newClip({ trackId: p.tracks[0].id, asset, name: 'x', start: 0, length: 1 })] };
-  return { ...p, tracks: p.tracks.map((t, i) => (i ? t : { ...t, patch: { type: 'pads', name: 'Kit', pads: [{ note: 36, name: 'a', sound: `asset:${asset}`, start: 0, end: 1, gain: 1, pan: 0, pitch: 0, reverse: false, attack: 0, release: 0, oneShot: true, choke: 0, tone: 20000 }] } })) };
+  return { ...p, tracks: p.tracks.map((t, i) => (i ? t : { ...t, patch: { type: 'pads', name: 'Kit', pads: [{ note: 36, name: 'a', sound: `asset:${asset}`, start: 0, end: 1, gain: 1, pan: 0, pitch: 0, reverse: false, attack: 0, release: 0, mute: false, solo: false, oneShot: true, choke: 0, tone: 20000 }] } })) };
 };
 const start = async () => { vi.resetModules(); const lib = await import('./library'); await lib.initLibrary(); return { lib, assets: await import('./assets'), usage: await import('./usage'), db: await import('./db') }; };
 

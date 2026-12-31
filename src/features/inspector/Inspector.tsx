@@ -1,5 +1,6 @@
 import { useId, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { setUi, useStudio, useUi, type InspectorTab } from '../../app/studio';
+import { trackSound } from '../band/channels';
 import { IconChevron, IconCopy } from '../../components/Icons';
 import { NumberField } from '../../components/NumberField';
 import { prettySymbol, Seg } from '../../components/ui';
@@ -166,10 +167,11 @@ function TrackGroup({ track: t }: { track: Track }) {
   return (
     <Group title="Track" about={`${p.tracks.indexOf(t) + 1} of ${p.tracks.length}`}>
       <Row label="Name"><TextField label="Name of this track" value={t.name} max={LIMITS.trackName} onChange={(v) => api.update((now) => updateTrack(now, t.id, { name: v }), { key: `track-name-${t.id}` })} /></Row>
-      {!audio && <Row label="Instrument"><select className="select" aria-label="Instrument" value={t.instrument} onChange={(e) => api.update((now) => updateTrack(now, t.id, { instrument: e.target.value as InstrumentId }))}><InstrumentOptions /></select></Row>}
+      {t.kind === 'instrument' && <Row label="Instrument"><select className="select" aria-label="Instrument" value={t.patch ? '' : t.instrument} onChange={(e) => api.update((now) => updateTrack(now, t.id, { instrument: e.target.value as InstrumentId, patch: null }))}>{t.patch && <option value="" disabled>{t.patch.name}</option>}<InstrumentOptions /></select></Row>}
+      {!audio && <Row label={t.kind === 'drum' ? 'Kit' : ''}><button type="button" className="btn" onClick={() => setUi({ browser: 'instruments' })}>{t.kind === 'drum' ? trackSound(t) : 'Browse instruments'}</button></Row>}
       <Row label="Volume"><NumberField label="Volume" value={db} min={DB_FLOOR} max={0} step={0.1} coarse={0.5} format={(v) => dbText(dbToGain(v))} parse={(s) => (/^silent$/i.test(s.trim()) ? DB_FLOOR : Number.isNaN(parseFloat(s.replace('−', '-'))) ? null : parseFloat(s.replace('−', '-')))} onChange={(v, g) => set(g, { volume: dbToGain(v) })} /></Row>
       <Row label="Pan"><NumberField label="Pan" value={Math.round(t.pan * 50)} min={-50} max={50} format={(v) => panText(v / 50)} parse={parsePan} onChange={(v, g) => set(g, { pan: v / 50 })} /></Row>
-      {!audio && <><Row label="Clef"><Seg label="Clef" value={t.clef} options={[{ value: 'treble', label: 'Treble' }, { value: 'bass', label: 'Bass' }]} onChange={(clef) => api.update((now) => updateTrack(now, t.id, { clef }))} /></Row>
+      {t.kind === 'instrument' && <><Row label="Clef"><Seg label="Clef" value={t.clef} options={[{ value: 'treble', label: 'Treble' }, { value: 'bass', label: 'Bass' }]} onChange={(clef) => api.update((now) => updateTrack(now, t.id, { clef }))} /></Row>
       <Row label="Transpose"><Shift label="Move this track" disabled={empty ? 'This track has no notes' : ''} onShift={(semis) => api.update((now) => transposeTrack(now, t.id, semis))} /></Row></>}
     </Group>
   );

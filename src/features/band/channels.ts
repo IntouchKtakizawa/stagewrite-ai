@@ -17,6 +17,8 @@ export interface Channel {
 }
 
 export const trackColour = (index: number) => `var(--track-${index % 8})`;
+/** What plays a track, in words: a loaded sound goes before the plain instrument. */
+export const trackSound = (t: Pick<Track, 'kind' | 'patch' | 'instrument'>) => (t.kind === 'audio' ? 'Audio' : t.patch?.name ?? (t.kind === 'drum' ? 'No kit' : instrumentLabel(t.instrument)));
 /** The colour a track was given, or the one of its place in the song. */
 const colourOf = (t: Track, index: number) => trackColour(t.colour ?? index);
 const BAND_NAMES = { chords: 'Chords', bass: 'Bass', drums: 'Drums' };
@@ -31,7 +33,7 @@ export function bandSound(p: Project, id: 'chords' | 'bass' | 'drums'): string {
 /** Band first, then the written tracks, in song order. */
 export const listChannels = (p: Project): Channel[] => [
   ...BAND_CHANNELS.map((id) => ({ id, name: BAND_NAMES[id], sound: bandSound(p, id), colour: 'var(--faint)', band: true, kind: 'instrument' as const, volume: p.playback.mix[id], mute: p.playback.mute[id], solo: p.playback.solo[id] })),
-  ...p.tracks.map((t, i) => ({ id: t.id, name: t.name, sound: t.kind === 'audio' ? 'Audio' : instrumentLabel(t.instrument), colour: colourOf(t, i), band: false, kind: t.kind, volume: t.volume, mute: t.mute, solo: t.solo })),
+  ...p.tracks.map((t, i) => ({ id: t.id, name: t.name, sound: trackSound(t), colour: colourOf(t, i), band: false, kind: t.kind, volume: t.volume, mute: t.mute, solo: t.solo })),
 ];
 
 /** The buses, which only the mixer shows. */

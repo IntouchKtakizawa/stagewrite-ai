@@ -151,7 +151,10 @@ export function useChannelActions() {
     ];
     const t = p.tracks.find((x) => x.id === id);
     if (!t || t.kind === 'audio') return [];
-    return TRACK_INSTRUMENT_IDS.map((i) => ({ id: i, label: instrumentLabel(i), checked: t.instrument === i, run: () => update((prev) => updateTrack(prev, id, { instrument: i })) }));
+    const browse: MenuItem = { id: 'browse', label: t.kind === 'drum' ? 'Browse kits…' : 'Browse instruments…', run: () => { setUi({ trackId: id, browser: 'instruments' }); } };
+    if (t.kind === 'drum') return [browse];
+    // A plain instrument takes the place of a loaded sound, which would otherwise go on playing.
+    return [browse, ...TRACK_INSTRUMENT_IDS.map((i, k) => ({ id: i, label: instrumentLabel(i), rule: k === 0, checked: !t.patch && t.instrument === i, run: () => update((prev) => updateTrack(prev, id, { instrument: i, patch: null })) }))];
   };
   const addItems = (): MenuItem[] => [
     { id: 'audio', label: 'Audio track', disabled: full, hint: fullHint, run: addAudio },
