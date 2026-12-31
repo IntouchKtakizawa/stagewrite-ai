@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { renderArrangement } from '../audio/arrange';
 import { STEP_TICKS } from '../music/timing';
 import { addTrack, emptySection, newProject, newTrack, updatePlayback, type Project } from './project';
-import { addPattern, blockAt, blocksOf, chainPattern, clearLane, setRounds, duplicatePattern, editPattern, fillLane, freeName, hitStep, laneOf, nearestStep, newPattern, paintSteps, pastePattern, placePattern, removePattern, renamePattern, resizePattern, setStepChance, setStepVelocity, shiftLane, stepAt, toggleAccent, isAccent, writeToNotes } from './patterns';
+import { addPattern, moveBlock, blockAt, blocksOf, chainPattern, clearLane, setRounds, duplicatePattern, editPattern, fillLane, freeName, hitStep, laneOf, nearestStep, newPattern, paintSteps, pastePattern, placePattern, removePattern, renamePattern, resizePattern, setStepChance, setStepVelocity, shiftLane, stepAt, toggleAccent, isAccent, writeToNotes } from './patterns';
 import { parseProject } from './schema';
 
 const places = (p: ReturnType<typeof newPattern>, note: number) => laneOf(p, note).map((s) => s.at);
@@ -128,5 +128,17 @@ describe('writing a pattern out as notes', () => {
     expect(w.lost).toBe(17);
     expect(w.count).toBe(17);
     expect(writeToNotes(p, new Set())).toMatchObject({ project: p, count: 0 });
+  });
+});
+
+describe('a block that is moved', () => {
+  it('cuts what it lands on, keeps its own length, and leaves other tracks alone', () => {
+    const block = (id: string, trackId: string, start: number) => ({ id, trackId, patternId: 'x', start, length: 1920 });
+    const p = { ...newProject(), blocks: [block('a', 't', 0), block('b', 't', 3840), block('c', 'u', 0)] };
+    const at = (q: Project) => blocksOf(q, 't').map((b) => [b.id, b.start, b.length]);
+    expect(at(moveBlock(p, 'b', 960, 1920))).toEqual([['a', 0, 960], ['b', 960, 1920]]);
+    expect(at(moveBlock(p, 'a', 3840, 1920))).toEqual([['a', 3840, 1920]]);
+    expect(moveBlock(p, 'b', 960, 1920).blocks.find((b) => b.id === 'c')).toEqual(p.blocks[2]);
+    expect(moveBlock(p, 'a', 0, 1920)).toBe(p);
   });
 });

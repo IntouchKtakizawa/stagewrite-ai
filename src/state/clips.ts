@@ -17,7 +17,7 @@ const freshId = () => uid() + uid();
 
 export const clipEnd = (p: Pick<Project, 'bpm' | 'tempo'>, c: Pick<AudioClip, 'start' | 'length'>) => tempoOf(p).after(c.start, c.length);
 /** Fades can never be longer than what is left of a clip. */
-const fitFades = (c: AudioClip): AudioClip => {
+export const fitFades = (c: AudioClip): AudioClip => {
   const fadeIn = Math.min(c.fadeIn, c.length), fadeOut = Math.min(c.fadeOut, c.length - fadeIn);
   return fadeIn === c.fadeIn && fadeOut === c.fadeOut ? c : { ...c, fadeIn, fadeOut };
 };
@@ -73,7 +73,11 @@ export function trimStart(p: Project, id: string, tick: number): Project {
     let d = tempo.between(c.start, Math.max(0, tick));
     d = Math.min(c.length - MIN_CLIP_SECONDS, c.loopLength ? Math.max(0, d) : Math.max(-c.offset, d));
     if (Math.abs(d) < 1e-6) return c;
-    return fitFades({ ...c, start: Math.max(0, Math.round(tempo.after(c.start, d))), offset: c.offset + d, length: c.length - d });
+    // Clips begin on whole ticks. The sound is cut exactly there, or it would creep a little with every trim.
+    const start = Math.max(0, Math.round(tempo.after(c.start, d)) || 0), whole = tempo.between(c.start, start === c.start ? Math.max(0, start + Math.sign(d)) : start);
+    const fits = whole !== 0 && (c.loopLength ? whole > 0 : whole >= -c.offset) && whole <= c.length - MIN_CLIP_SECONDS;
+    if (fits) d = whole;
+    return fitFades({ ...c, start: fits ? Math.round(tempo.after(c.start, d)) : start, offset: c.offset + d, length: c.length - d });
   });
 }
 /** Move the back edge to a tick. `seconds` is how long the sound is after stretching; only a loop can go on past it. */
@@ -89,8 +93,17 @@ export const stretchClips = (p: Project, ids: Ids, stretch: number): Project => 
   const k = stretch / c.stretch;
   return k === 1 ? c : { ...c, stretch, offset: c.offset * k, length: Math.max(MIN_CLIP_SECONDS, c.length * k), loopLength: c.loopLength * k, fadeIn: c.fadeIn * k, fadeOut: c.fadeOut * k };
 });
+/** Timing markers of a sound that is played the other way round. `long` is how long it is with them, at its own speed. */
+const turned = (warp: AudioClip['warp'], long: number): AudioClip['warp'] => {
+  const last = warp.at(-1);
+  if (!last) return warp;
+  const file = last.src + long - last.dst;
+  // The beginning becomes the end, which has to be held as well.
+  return [...warp.map((w) => ({ src: file - w.src, dst: long - w.dst })).filter((w) => w.src > 1e-6 && w.dst > 1e-6).reverse(), { src: file, dst: long }];
+};
 /** Play backwards. The same part of the file is heard; `seconds` is how long the sound is after stretching. */
-export const reverseClip = (p: Project, id: string, seconds: number): Project => mapClips(p, [id], (c) => ({ ...c, reverse: !c.reverse, offset: Math.max(0, seconds - c.offset - (c.loopLength || c.length)), fadeIn: c.fadeOut, fadeOut: c.fadeIn }));
+export const reverseClip = (p: Project, id: string, seconds: number): Project => mapClips(p, [id], (c) => ({
+  ...c, reverse: !c.reverse, warp: turned(c.warp, seconds / c.stretch), offset: Math.max(0, seconds - c.offset - (c.loopLength || c.length)), fadeIn: c.fadeOut, fadeOut: c.fadeIn }));
 
 /** Fade clips on the same track over each other where they overlap. */
 export function crossfade(p: Project, ids: Ids): Project {

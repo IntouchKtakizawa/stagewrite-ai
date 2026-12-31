@@ -8,5 +8,7 @@ declare module 'signalsmith-stretch' {
     stop(when?: number): Promise<unknown>;
     latency(): Promise<number>;
   }
-  export default function SignalsmithStretch(ctx: BaseAudioContext, options?: AudioWorkletNodeOptions): Promise<StretchNode>;
+  function SignalsmithStretch(ctx: BaseAudioContext, options?: AudioWorkletNodeOptions): Promise<StretchNode>;
+  namespace SignalsmithStretch { /** Where the module for the audio thread is. A blob is made of it otherwise. */ let moduleUrl: string | undefined; }
+  export default SignalsmithStretch;
 }

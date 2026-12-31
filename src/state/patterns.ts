@@ -107,6 +107,16 @@ export const blocksOf = (p: Pick<Project, 'blocks'>, trackId: string): PatternBl
 /** The block of a track that sounds at a tick. */
 export const blockAt = (p: Pick<Project, 'blocks'>, trackId: string, tick: number) => p.blocks.find((b) => b.trackId === trackId && tick >= b.start && tick < b.start + b.length);
 
+const makeRoom = (blocks: readonly PatternBlock[], trackId: string, at: number, end: number) => blocks.flatMap((b) => {
+  if (b.trackId !== trackId || b.start >= end || b.start + b.length <= at) return [b];
+  return b.start < at ? [{ ...b, length: at - b.start }] : [];
+});
+/** Move a block or change how long it is. What it lands on gives way. */
+export function moveBlock<P extends Project>(p: P, id: string, start: number, length: number): P {
+  const b = p.blocks.find((x) => x.id === id), at = Math.max(0, Math.round(start)), long = Math.max(STEP_TICKS, Math.round(length));
+  if (!b || (b.start === at && b.length === long)) return p;
+  return { ...p, blocks: [...makeRoom(p.blocks.filter((x) => x.id !== id), b.trackId, at, at + long), { ...b, start: at, length: long }] };
+}
 /**
  * Put `rounds` rounds of a pattern on a track. What is there already gives way: a block that began
  * earlier ends here, and one that begins inside the new one goes.
@@ -115,10 +125,7 @@ export function placePattern<P extends Project>(p: P, trackId: string, patternId
   const pattern = p.patterns.find((x) => x.id === patternId);
   if (!pattern || !p.tracks.some((t) => t.id === trackId && t.kind !== 'audio')) return p;
   const at = Math.max(0, Math.round(start)), length = pattern.steps * STEP_TICKS * Math.max(1, Math.round(rounds)), end = at + length;
-  const blocks = p.blocks.flatMap((b) => {
-    if (b.trackId !== trackId || b.start >= end || b.start + b.length <= at) return [b];
-    return b.start < at ? [{ ...b, length: at - b.start }] : [];
-  });
+  const blocks = makeRoom(p.blocks, trackId, at, end);
   return blocks.length >= DAW_LIMITS.blocks ? p : { ...p, blocks: [...blocks, { id, trackId, patternId, start: at, length }] };
 }
 /** Put a pattern after the last block of the track. */

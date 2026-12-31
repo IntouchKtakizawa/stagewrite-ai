@@ -1,0 +1,7 @@
+/* The audio editor shares its parts with the sampler: see features/sampler/sampler.css. */
+.sm-head .ae-name { font-family: var(--font-display); font-size: var(--t-lg); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ae-status { font-size: var(--t-sm); color: var(--muted); }
+.ae-takes { display: inline-flex; align-items: center; gap: var(--s-2); font-size: var(--t-sm); }
+.ae-takes .select { max-width: 180px; }
+.ae-loading { flex: 1 1 200px; min-height: 172px; display: grid; place-items: center; color: var(--muted); }
+.ae-playhead { position: absolute; inset-block: 0; width: 1px; background: var(--accent); pointer-events: none; }

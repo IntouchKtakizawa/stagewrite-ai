@@ -2,7 +2,7 @@
 // parameters. The kernel knows nothing of Web Audio: tests run it on plain arrays, and
 // fx/worklet.ts runs the same code in the audio thread, live and in export.
 
-export type Unit = 'dB' | 'Hz' | '%' | 'ms' | 's' | 'st' | ':1' | '';
+export type Unit = 'dB' | 'Hz' | '%' | 'ms' | 's' | 'st' | 'ct' | ':1' | '';
 
 export interface ParamDef {
   /** Letters and digits only: automation and saved songs name it. Never rename one. */

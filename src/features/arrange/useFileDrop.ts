@@ -1,13 +1,15 @@
 import { useEffect, useState, type DragEvent, type RefObject } from 'react';
 import type { TimeSignature } from '../../music/timing';
 import type { Channel } from '../band/channels';
+import { SOUND_DRAG } from '../sampler/library';
 import { snapUnit } from './layout';
 
-interface Args { scroller: RefObject<HTMLDivElement | null>; headW: number; rowH: number; ppt: number; zoom: number; ts: TimeSignature; channels: readonly Channel[]; onPlace: (files: File[], tick: number, trackId: string | null) => void }
+interface Args { scroller: RefObject<HTMLDivElement | null>; headW: number; rowH: number; ppt: number; zoom: number; ts: TimeSignature; channels: readonly Channel[]; onPlace: (files: File[], tick: number, trackId: string | null) => void ; onSound: (assetId: string, tick: number, trackId: string | null) => void }
 const hasFiles = (e: { dataTransfer: DataTransfer | null }) => !!e.dataTransfer?.types.includes('Files');
+const fits = (e: DragEvent) => hasFiles(e) || e.dataTransfer.types.includes(SOUND_DRAG);
 
-/** Files dropped on the timeline land where they are let go: on an audio track, or on new tracks of their own. */
-export function useFileDrop({ scroller, headW, rowH, ppt, zoom, ts, channels, onPlace }: Args) {
+/** Files, and sounds from My Sounds, dropped on the timeline land where they are let go: on an audio track, or on new tracks of their own. */
+export function useFileDrop({ scroller, headW, rowH, ppt, zoom, ts, channels, onPlace, onSound }: Args) {
   const [over, setOver] = useState<{ track: Channel | null } | null>(null);
   // A file that misses the timeline would otherwise replace the app with itself.
   useEffect(() => {
@@ -24,17 +26,18 @@ export function useFileDrop({ scroller, headW, rowH, ppt, zoom, ts, channels, on
   };
   const handlers = {
     onDragOver: (e: DragEvent) => {
-      if (!hasFiles(e)) return;
+      if (!fits(e)) return;
       e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
       const { track } = target(e);
       setOver((o) => (o && o.track?.id === track?.id ? o : { track }));
     },
     onDragLeave: (e: DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(null); },
     onDrop: (e: DragEvent) => {
-      if (!hasFiles(e)) return;
+      if (!fits(e)) return;
       e.preventDefault(); setOver(null);
       const { tick, track } = target(e), files = [...e.dataTransfer.files];
-      if (files.length) onPlace(files, tick, track?.id ?? null);
+      const sound = e.dataTransfer.getData(SOUND_DRAG);
+      if (sound) onSound(sound, tick, track?.id ?? null); else if (files.length) onPlace(files, tick, track?.id ?? null);
     },
   };
   return { over: !!over, track: over?.track?.name ?? null, handlers };

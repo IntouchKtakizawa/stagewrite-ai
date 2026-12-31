@@ -215,7 +215,7 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
   // ---------- recordings ----------
   const clips = useClipActions();
   const [clipMenu, setClipMenu] = useState<{ anchor: DOMRect; takes: boolean } | null>(null);
-  const drop = useFileDrop({ scroller, headW, rowH, ppt, zoom, ts, channels, onPlace: clips.place });
+  const drop = useFileDrop({ scroller, headW, rowH, ppt, zoom, ts, channels, onPlace: clips.place, onSound: clips.placeSound });
 
   // ---------- commands ----------
   const channel = channels.find((c) => c.id === selectedId);

@@ -136,6 +136,31 @@ test.describe('the drum studio', () => {
     await expect.poll(async () => { const s = await storedSong(page); return [s.blocks.length, (s.sections[0].notes[s.tracks[1].id] ?? []).length > 8]; }).toEqual([1, true]);
   });
 
+  test('moves, lengthens and removes patterns on the timeline', async ({ page }) => {
+    await openKit(page);
+    await step(page, 'Kick', 1).click();
+    await drums(page).getByRole('button', { name: 'Place at playhead' }).click();
+    const blocks = async () => (await storedSong(page)).blocks.map((x) => [x.start, x.length]);
+    await expect.poll(blocks).toEqual([[0, 1920]]);
+    const block = page.locator('.arr-block');
+    await expect(block).toHaveAccessibleName('Beat, pattern of 16 steps, 1 rounds');
+    const drag = async (fromEnd: boolean, bars: number) => {
+      const r = (await block.boundingBox())!, x = fromEnd ? r.x + r.width - 3 : r.x + r.width / 2, y = r.y + r.height - 6, bar = r.width / ((await blocks())[0][1] / 1920);
+      await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + bar * bars, y, { steps: 5 }); await page.mouse.up();
+    };
+    await drag(false, 1);
+    await expect.poll(blocks).toEqual([[1920, 1920]]);
+    await drag(true, 2);
+    await expect.poll(blocks).toEqual([[1920, 5760]]);
+    await page.locator('.arr-lanes').focus();
+    await page.keyboard.press('Shift+ArrowLeft');
+    await expect.poll(async () => (await blocks())[0][0]).toBeLessThan(1920);
+    await page.keyboard.press('Delete');
+    await expect.poll(blocks).toEqual([]);
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect.poll(async () => (await blocks()).length).toBe(1);
+  });
+
   test('keeps several patterns', async ({ page }) => {
     await openKit(page);
     await step(page, 'Kick', 1).click();

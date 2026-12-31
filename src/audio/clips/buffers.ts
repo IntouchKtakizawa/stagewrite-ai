@@ -137,11 +137,12 @@ export function loadPeaks(id: string): Promise<Peaks | null> {
 export interface Leg { from: number; to: number; at: number; end: number }
 /** How the source, in seconds, is laid out over the result: straight stretches from one warp point to the next. */
 export function warpLegs(seconds: number, s: Pick<Shape, 'stretch' | 'warp'>): Leg[] {
-  const points = s.warp.filter((w) => w.src > 0 && w.src < seconds && w.dst > 0);
+  // A marker may hold the very end. Decoding can make a file a little shorter than its header says.
+  const points = s.warp.filter((w) => w.src > 0 && w.src < seconds + 0.05 && w.dst > 0).map((w) => (w.src > seconds ? { ...w, src: seconds } : w));
   const legs: Leg[] = [];
   let from = 0, at = 0;
   for (const w of points) { const end = w.dst * s.stretch; if (end - at < 0.001) continue; legs.push({ from, to: w.src, at, end }); from = w.src; at = end; }
-  legs.push({ from, to: seconds, at, end: at + (seconds - from) * s.stretch });
+  if (seconds - from > 1e-6 || !legs.length) legs.push({ from, to: seconds, at, end: at + (seconds - from) * s.stretch });
   return legs;
 }
 export const shapedSeconds = (seconds: number, s: Pick<Shape, 'stretch' | 'warp'>) => { const l = warpLegs(seconds, s); return l[l.length - 1].end; };

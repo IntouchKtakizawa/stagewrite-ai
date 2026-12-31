@@ -9,7 +9,7 @@ import type { Grip } from './ClipRow';
 import { snapTick } from './layout';
 import { audioFile } from './useAudioFiles';
 
-interface Gesture { id: string; ids: string[]; grip: Grip; x: number; y: number; pointer: number; moved: boolean; copy: boolean }
+interface Gesture { id: string; ids: string[]; grip: Grip; x: number; y: number; pointer: number; moved: boolean; copy: boolean; only: boolean }
 type Change = (p: Project) => Project;
 
 /**
@@ -43,7 +43,7 @@ export function useClipDrag(channels: readonly Channel[], rowH: number, ppt: num
     if (add) { if (next.has(id)) (next as Set<string>).delete(id); else (next as Set<string>).add(id); }
     setUi({ trackId: clip.trackId, clipIds: next });
     if (!next.has(id)) return true;
-    gesture.current = { id, ids: grip === 'body' ? [...next] : [id], grip, x: e.clientX, y: e.clientY, pointer: e.pointerId, moved: false, copy: e.altKey };
+    gesture.current = { id, ids: grip === 'body' ? [...next] : [id], grip, x: e.clientX, y: e.clientY, pointer: e.pointerId, moved: false, copy: e.altKey, only: !add && next.size > 1 };
     return true;
   };
 
@@ -82,6 +82,8 @@ export function useClipDrag(channels: readonly Channel[], rowH: number, ppt: num
 
   const onPointerUp = () => {
     const g = gesture.current;
+    // A click without a drag on one of several selected clips chooses that one.
+    if (g && !g.moved && g.only) setUi({ clipIds: new Set([g.id]) });
     if (g?.moved && change) { api.update(change.run); const track = change.run(p).clips.find((c) => c.id === g.id)?.trackId; if (track) setUi({ trackId: track }); }
     gesture.current = null;
     setChange(null);

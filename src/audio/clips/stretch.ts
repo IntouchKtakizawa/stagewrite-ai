@@ -1,11 +1,21 @@
 // Time-stretching and pitch-shifting with Signalsmith Stretch (MIT), run faster than real time.
 import SignalsmithStretch from 'signalsmith-stretch';
+import moduleUrl from './stretchWorklet.ts?worker&url';
 import type { Leg } from './buffers';
+
+// The library would otherwise run its audio code from a blob, which the Content-Security-Policy in public/_headers forbids.
+SignalsmithStretch.moduleUrl = moduleUrl;
+
+/** Where the audio thread cannot start the module, it says nothing at all. */
+const ready = <T>(p: Promise<T>): Promise<T> => {
+  let timer: ReturnType<typeof setTimeout>;
+  return Promise.race([p, new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error('Time-stretching could not start in this browser.')), 20000); })]).finally(() => clearTimeout(timer));
+};
 
 export async function stretchBuffer(b: AudioBuffer, legs: readonly Leg[], semitones: number): Promise<AudioBuffer> {
   const seconds = legs[legs.length - 1].end;
   const ctx = new OfflineAudioContext(b.numberOfChannels, Math.max(1, Math.round(seconds * b.sampleRate)), b.sampleRate);
-  const node = await SignalsmithStretch(ctx, { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [b.numberOfChannels] });
+  const node = await ready(SignalsmithStretch(ctx, { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [b.numberOfChannels] }));
   await node.addBuffers(Array.from({ length: b.numberOfChannels }, (_, c) => b.getChannelData(c).slice()));
   const play = (l: Leg, outputTime: number) => node.schedule({ active: true, outputTime, output: l.at, input: l.from, rate: (l.to - l.from) / (l.end - l.at), semitones });
   await play(legs[0], 0);
