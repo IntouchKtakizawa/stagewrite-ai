@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { renderArrangement } from '../../audio/arrange';
-import { mixLevels } from '../../audio/mix';
+import { getRecording } from '../../app/recording';
+import { deskOf, mixLevels } from '../../audio/mix';
+import { tempoOf } from '../../music/tempo';
 import { instrumentLabel, isBassInstrument, type InstrumentId } from '../../audio/presets';
 import { IconPlay, IconPlus, IconRedo, IconStar, IconStop, IconX } from '../../components/Icons';
 import { NumberField } from '../../components/NumberField';
@@ -71,6 +73,8 @@ const barsLabel = (r: Range, p: Project) => {
 
 /** Play an idea in the song, from its first bar, without putting it in the song. */
 async function hear(p: Project, c: Candidate, how: 'replace' | 'add', muteBand: boolean): Promise<{ failed: number } | { reason: string } | null> {
+  // Two songs cannot share the transport.
+  if (['recording', 'saving'].includes(getRecording().status)) return { reason: 'Stop the recording to hear an idea.' };
   if (!isIdea(c.written)) return null;
   const made = applyIdea(p, c.request, c.written, how, muteBand);
   if ('reason' in made) return made;
@@ -86,7 +90,7 @@ async function hear(p: Project, c: Candidate, how: 'replace' | 'add', muteBand: 
   const from = seg.start + floorBar(range.start, p.timeSig), to = Math.min(seg.start + seg.length, seg.start + ceilBar(range.end, p.timeSig));
   return audition.start({
     key: c.id, project: temp, from, arrangement: { ...arrangement, total: to },
-    options: { bpm: p.bpm, humanize: p.playback.humanize, metronome: false, countIn: false, loop: null, mix: mixLevels(temp) },
+    options: { bpm: p.bpm, tempo: tempoOf(temp), desk: deskOf(temp), humanize: p.playback.humanize, metronome: false, countIn: false, loop: null, mix: mixLevels(temp) },
   });
 }
 

@@ -182,7 +182,6 @@
 .arr-lane.automated > :not(.arr-auto-cell) { opacity: 0.34; pointer-events: none; }
 .arr-auto-cell { position: absolute; inset: 0; z-index: 3; }
 .arr-auto { position: absolute; inset: 0; cursor: crosshair; touch-action: pan-x pan-y; outline-offset: -2px; }
-.arr-auto [data-point] { touch-action: none; }
 .arr-auto svg { position: absolute; inset: 0; overflow: visible; }
 .arr-auto .line { fill: none; stroke: color-mix(in srgb, var(--c) 78%, var(--text)); stroke-width: 1.75; }
 .arr-auto .line.rest { stroke-dasharray: 4 4; opacity: 0.75; }

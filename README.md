@@ -44,7 +44,7 @@ Songs from versions 2 and 3 open in version 4. Songs of version 2 are copied, an
 | Audio | WAV, MP3, FLAC, AIFF, M4A, AAC, OGG | WAV at 16, 24 or 32 bit, up to 20 minutes, whole or as stems |
 | Package (`.stagewrite`) | Yes | A song with every sound in it |
 | Backup (`.json`) | Yes | Yes, without recordings, old versions and deleted songs |
-| Share link | Yes | Yes |
+| Share link | Yes | Yes, without recordings |
 
 ## Develop
 

@@ -11,6 +11,8 @@ class Capture extends AudioWorkletProcessor {
   private buf: Float32Array[] = [];
   private at = 0;
   private frame = 0;
+  /** The frame after the last one heard. */
+  private next = 0;
   private keep = false;
   private peak = 0;
   private open = true;
@@ -32,8 +34,11 @@ class Capture extends AudioWorkletProcessor {
   process([input]: Float32Array[][]): boolean {
     if (!input?.length) return this.open;
     if (this.buf.length !== input.length) { this.send(); this.buf = input.map(() => new Float32Array(BLOCK)); }
-    if (!this.at) this.frame = scope.currentFrame;
-    const n = input[0].length;
+    // Chrome sometimes gives the number of the block before once more, and then jumps by two. Taken at its word,
+    // that would lay one block over another and leave a hole after it.
+    const n = input[0].length, now = Math.max(scope.currentFrame, this.next);
+    this.next = now + n;
+    if (!this.at) this.frame = now;
     for (let c = 0; c < input.length; c++) {
       const x = input[c];
       this.buf[c].set(x, this.at);

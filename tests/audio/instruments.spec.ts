@@ -182,7 +182,6 @@ test('live playing gives the same samples as an export', async ({ page }) => {
     for (const [name, patch] of Object.entries(patches)) {
       const notes = name === 'pads' ? [T.note(46, 0, 0.1), T.note(36, 0.1, 0.1), T.note(42, 0.4, 0.1), T.note(38, 0.5, 0.1)] : [T.note(48, 0, 0.6), T.note(55, 0.5, 0.5)];
       await T.loadPatches([patch], off);
-      const file = await T.play(patch, notes, 1.6);
       const tap = new AudioWorkletNode(live, 'tap', { channelCount: 2, channelCountMode: 'explicit' }), dest = live.createGain(), got: [number, Float32Array][] = [];
       dest.connect(tap).connect(live.destination);
       tap.port.onmessage = (e) => { got.push(e.data); };
@@ -194,6 +193,13 @@ test('live playing gives the same samples as an export', async ({ page }) => {
       }
       while (live.currentTime < start / 48000 + 1.7) await new Promise((f) => setTimeout(f, 20));
       dest.disconnect();
+      // At a few moments Chrome puts a point of an envelope one sample to the side, here as in an export. So the export begins at the same moment.
+      const whole = new OfflineAudioContext(2, start + 76800, 48000);
+      await T.loadPatches([patch], whole);
+      for (const n of notes) T.startPatch(whole, whole.destination, patch, { ...n, time: start / 48000 + n.time });
+      const file = [(await whole.startRendering()).getChannelData(0).slice(start)];
+      // Chrome sometimes gives the number of the block before once more.
+      got.forEach((g, k) => { if (k) g[0] = Math.max(g[0], got[k - 1][0] + 128); });
       let d = 0, e = 0, frames = 0;
       for (const [f, l] of got) for (let i = 0; i < l.length; i++) { const at = f + i - start; if (at < 0 || at >= file[0].length) continue; frames++; d += (l[i] - file[0][at]) ** 2; e += file[0][at] ** 2; }
       out[name] = frames < 70000 ? NaN : 10 * Math.log10(d / e + 1e-20);

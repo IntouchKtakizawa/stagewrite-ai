@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import { useStudio } from '../../app/studio';
 import { laneValue } from '../../audio/automation';
 import { engine } from '../../audio/engine';
@@ -20,6 +20,12 @@ export function AutomationLane({ channel: c, target, name, ppt, span, unit, heig
   const lane = laneOf(p, c.id, target), stands = targetValue(p, c.id, target);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set()), [menu, setMenu] = useState<DOMRect | null>(null), [drag, setDrag] = useState<Drag | null>(null);
   const box = useRef<HTMLDivElement>(null), live = useRef<Drag | null>(null);
+  // A point is dragged and the lane under it scrolls. `touch-action` cannot say so: it does nothing inside a drawing.
+  useEffect(() => {
+    const el = box.current!, hold = (e: TouchEvent) => { if (e.touches.length === 1 && (e.target as Element).closest('[data-point]')) e.preventDefault(); };
+    el.addEventListener('touchstart', hold, { passive: false });
+    return () => el.removeEventListener('touchstart', hold);
+  }, []);
   const show = (d: Drag | null) => { live.current = d; setDrag(d); };
   const inner = height - 2 * PAD;
   // While dragging, the song stays as it is and the line is drawn as it will be.

@@ -67,7 +67,8 @@ test('a sound is previewed at the level that is set, and stops', async ({ page }
     const { info } = await importAudio(await (await encodeWav([x], 44100, 24)).arrayBuffer(), 'tone', 'audio/wav');
     const ctx: AudioContext = engine.ensure(); await ctx.resume();
     const meter = ctx.createAnalyser(); meter.fftSize = 2048; engine.channelInput('preview').connect(meter);
-    const level = async () => { await new Promise((ok) => setTimeout(ok, 350)); const d = new Float32Array(2048); meter.getFloatTimeDomainData(d); return Math.max(...d.map(Math.abs)); };
+    // By the clock of the sound: on a busy computer it can stand still for longer than any wait.
+    const level = async () => { const until = ctx.currentTime + 0.35; while (ctx.currentTime < until) await new Promise((ok) => setTimeout(ok, 20)); const d = new Float32Array(2048); meter.getFloatTimeDomainData(d); return Math.max(...d.map(Math.abs)); };
     setPreviewLevel(1); const ok = await playPreview(info.id), loud = await level();
     setPreviewLevel(0.25); const quiet = await level();
     stopPreview(); const off = await level();

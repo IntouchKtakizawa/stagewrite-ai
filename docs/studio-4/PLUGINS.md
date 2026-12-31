@@ -13,7 +13,7 @@ A plugin runs with the same rights as the app: it could read every song on the d
 - **Starting.** Each plugin is made before it is heard, live and in an export. One that fails, or needs longer than 15 seconds, is passed by, and the effect says why. An export stops with that message instead of leaving the plugin out.
 - **Values.** The song holds them, and the plugin follows. What is changed in the plugin's own window is read back and kept with its state when the pointer or key is let go.
 - **Automation.** The format has events instead of `AudioParam`s. `drive.ts` turns ramps into events 10 ms apart. An export waits until they have arrived before it goes on.
-- **Latency.** What a plugin reports is evened out like that of any effect.
+- **Latency.** What a plugin reports is evened out like that of any effect. The plugin that is included reports none, so this is untested.
 - **Guard.** Behind each plugin stands a processor that replaces values that are not numbers and holds peaks to +24 dB, so a broken plugin cannot silence the mix or damage ears.
 
 A plugin that never returns from its audio code blocks the audio thread, and nothing in a browser can prevent that.

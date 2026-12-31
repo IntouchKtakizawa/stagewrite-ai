@@ -38,9 +38,11 @@ test('a recording is still selected after it was dragged, and can be split while
   await expect(page.locator('.arr-clip')).toHaveCount(0);
   await page.keyboard.press('ControlOrMeta+z');
   await expect(page.locator('.arr-clip')).toHaveCount(1);
+  await page.getByRole('textbox', { name: /chord/i }).first().fill('Am F');
+  await page.keyboard.press('Enter');
   const r = (await page.locator('.arr-ruler').boundingBox())!, now = await middle(page, '.arr-clip');
   await page.mouse.click(now.x, r.y + r.height - 4);
-  await page.locator('.arr-lanes [data-chord]').first().click();
+  await page.locator('.arr-chord').first().click({ position: { x: 20, y: 20 } });
   await page.mouse.click(now.x, now.y);
   await page.keyboard.press('Alt+p');
   await expect(page.locator('.arr-clip')).toHaveCount(2);
@@ -112,4 +114,66 @@ test('says so when sounds cannot be stored on this device', async ({ page }) => 
   });
   await openStudio(page, { mode: 'studio' });
   await expect(page.getByText(/Sounds cannot be stored on this device right now/)).toBeVisible();
+});
+
+test('an idea is not played over a recording', async ({ page }) => {
+  await openStudio(page, { mode: 'studio', editor: 'mixer', pane: 'editor', inspectorOpen: true });
+  await page.getByRole('tab', { name: 'Compose' }).click();
+  await page.getByRole('button', { name: /^Write/ }).first().click();
+  const listen = page.getByRole('button', { name: /^Listen to/ }).first();
+  await expect(listen).toBeVisible();
+  await page.getByRole('button', { name: 'Record audio' }).click();
+  await expect(page.locator('.arr-live')).toBeVisible();
+  await page.waitForTimeout(800);
+  await listen.click();
+  await expect(page.getByText('Stop the recording to hear an idea.')).toBeVisible();
+  await expect(page.locator('.arr-live')).toBeVisible();
+  await page.getByRole('button', { name: 'Record audio' }).click();
+  await expect.poll(async () => (await song(page)).clips.length).toBe(1);
+  expect((await song(page)).clips[0].start).toBeLessThan(200);
+});
+
+test('hearing a template first keeps what was being recorded, in its place', async ({ page }) => {
+  await openStudio(page, { mode: 'studio', editor: 'mixer', pane: 'editor' });
+  await page.getByRole('button', { name: 'Record audio' }).click();
+  await expect(page.locator('.arr-live')).toBeVisible();
+  await page.waitForTimeout(1500);
+  await page.getByRole('menuitem', { name: 'File' }).or(page.getByRole('button', { name: 'File', exact: true })).first().click();
+  await page.getByRole('menuitem', { name: 'New from template' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(page.locator('.arr-live')).toHaveCount(1);
+  await dialog.locator('.pj-template').nth(1).click();
+  await dialog.getByRole('button', { name: 'Listen', exact: true }).click();
+  await expect(page.locator('.arr-live')).toHaveCount(0);
+  await expect.poll(async () => (await song(page)).clips.length).toBe(1);
+  expect((await song(page)).clips[0].start).toBeLessThan(200);
+});
+
+test.describe('by touch', () => {
+  test.use({ viewport: { width: 820, height: 1100 }, hasTouch: true });
+  test('a finger scrolls over automation, a tap adds a point, and a point can be dragged', async ({ page }) => {
+    await openStudio(page, { mode: 'studio', editor: 'mixer', pane: 'arrange' });
+    await page.getByRole('button', { name: 'Show automation' }).tap();
+    for (let i = 0; i < 4; i++) await page.getByRole('button', { name: /Zoom (arrangement )?in/ }).first().tap();
+    const lane = page.getByRole('slider', { name: /^Volume automation of Bass\./ }), r = (await lane.boundingBox())!, points = page.locator('.arr-auto .point');
+    const scroll = page.getByTestId('arrange-scroll'), left = () => scroll.evaluate((e) => e.scrollLeft), cdp = await page.context().newCDPSession(page);
+    const swipe = async (x: number, y: number, dx: number, dy = 0) => {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+      for (let i = 1; i <= 10; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + (dx * i) / 10, y: y + (dy * i) / 10 }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    const box = (await scroll.boundingBox())!, x = box.x + box.width * 0.7, y = r.y + r.height * 0.6;
+    await swipe(x, y, -200);
+    await expect.poll(left).toBeGreaterThan(80);
+    await expect(points).toHaveCount(0);
+    await page.waitForTimeout(600);
+    await page.touchscreen.tap(x, y);
+    // The one at the start of the song is out of sight.
+    await expect(points).toHaveCount(1);
+    const at = await points.last().locator('circle').last().boundingBox(), was = await left();
+    await swipe(at!.x + at!.width / 2, at!.y + at!.height / 2, -120, -8);
+    await expect.poll(async () => (await points.last().locator('circle').last().boundingBox())!.x).toBeLessThan(at!.x - 60);
+    expect(await left()).toBe(was);
+    await expect(points).toHaveCount(1);
+  });
 });

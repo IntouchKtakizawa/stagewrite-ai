@@ -177,3 +177,18 @@ test('importing a file again repairs a damaged one', async ({ page }) => {
   });
   expect(r).toEqual({ damaged: 1, after: 0 });
 });
+
+test('losing the database in the middle of the work fails out loud, and is over when it is back', async ({ page }) => {
+  const r = await inPage(page, async (R) => {
+    const row = ['sounds', 'x', { a: 1 }], open = indexedDB.open.bind(indexedDB);
+    await R.assets.writeAudio([row]);
+    // Another tab asks for the database to be deleted: this one lets go of it, and cannot have it again for now.
+    await new Promise((ok) => { const q = indexedDB.deleteDatabase('stagewrite-audio'); q.onsuccess = ok; q.onerror = ok; });
+    IDBFactory.prototype.open = () => { throw new Error('refused'); };
+    const write = () => R.assets.writeAudio([row]).then(() => 'kept', (e: Error) => e.name);
+    const during = [await write(), await write()];
+    IDBFactory.prototype.open = open;
+    return { during, after: await write(), there: (await R.assets.audioKeys('sounds')).includes('x') };
+  });
+  expect(r).toEqual({ during: ['StorageError', 'StorageError'], after: 'kept', there: true });
+});

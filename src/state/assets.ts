@@ -37,24 +37,35 @@ const done = <T,>(r: IDBRequest<T>) => new Promise<T>((ok, no) => { r.onsuccess 
 const memory = new Map<AudioStore, Map<string, unknown>>(STORES.map((s) => [s, new Map()]));
 let opening: Promise<IDBDatabase | null> | null = null;
 
+/** Once there was a database, doing without it would lose what is stored from then on, and nobody would know. */
+let hadOne = false;
+
 function open(): Promise<IDBDatabase | null> {
-  opening ??= new Promise<IDBDatabase | null>((ok) => {
+  if (opening) return opening;
+  const made = new Promise<IDBDatabase | null>((ok, no) => {
+    const without = (e?: unknown) => {
+      if (hadOne) no(new StorageError('failed', e)); else ok(null);
+    };
     let req: IDBOpenDBRequest;
     let late = false;
-    const timer = setTimeout(() => { late = true; ok(null); }, OPEN_TIMEOUT_MS);
-    try { req = indexedDB.open(DB_NAME, 1); } catch { clearTimeout(timer); ok(null); return; }
+    const timer = setTimeout(() => { late = true; without(); }, OPEN_TIMEOUT_MS);
+    try { req = indexedDB.open(DB_NAME, 1); } catch (e) { clearTimeout(timer); without(e); return; }
     req.onupgradeneeded = () => { for (const s of STORES) if (!req.result.objectStoreNames.contains(s)) req.result.createObjectStore(s); };
-    req.onerror = () => { clearTimeout(timer); ok(null); };
+    req.onerror = () => { clearTimeout(timer); without(req.error); };
     req.onsuccess = () => {
       clearTimeout(timer);
       const db = req.result;
       if (late) { db.close(); return; }
+      hadOne = true;
       db.onversionchange = () => { db.close(); opening = null; };
       db.onclose = () => { opening = null; };
       ok(db);
     };
   });
-  return opening;
+  opening = made;
+  // The next one to ask tries again.
+  made.catch(() => { if (opening === made) opening = null; });
+  return made;
 }
 
 /** False when files are only held until the page closes. */
