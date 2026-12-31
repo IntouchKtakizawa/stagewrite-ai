@@ -2,7 +2,7 @@
 // that an older StageWrite would lose, so most songs go on opening in version 4, and a copy without the
 // new parts can be made for the rest.
 import type { TimeSignature } from '../music/timing';
-import type { DawState } from './daw';
+import type { AudioClip, DawState } from './daw';
 import type { Project, Section, Track } from './schema';
 
 /** The newest format. */
@@ -10,10 +10,11 @@ export const FORMAT = 5;
 /** The oldest one that is still written. */
 export const OLD_FORMAT = 4;
 
-type Song = Pick<Project, 'tracks' | 'sections' | 'timeSig'> & Omit<DawState, 'clips' | 'buses' | 'markers' | 'master' | 'freezes'>;
+type Song = Pick<Project, 'tracks' | 'sections' | 'timeSig'> & Omit<DawState, 'buses' | 'markers' | 'master' | 'freezes'>;
 
 const newInTrack = (t: Track) => !!t.arp || t.bend !== undefined || t.patch?.type === 'zones';
 const newInSection = (s: Section) => !!(s.key || s.drums || s.controls || s.colour !== undefined || s.timeSig?.groups);
+const comped = (c: AudioClip) => !!c.takes && c.take !== undefined;
 const plainTs = ({ groups: _g, ...ts }: TimeSignature): TimeSignature => ts;
 
 /** What in a song version 4 would lose, in words for the user. */
@@ -37,6 +38,7 @@ export function newerParts(p: Song): string[] {
   add(p.sections.some((s) => !!s.controls), 'pedal, wheel and pitch bend');
   add(p.tracks.some((t) => t.bend !== undefined), 'how far pitch bend goes');
   add(p.sections.some((s) => s.colour !== undefined), 'colours of sections');
+  add(p.clips.some(comped), 'recordings put together from parts of several takes');
   return out;
 }
 
@@ -44,7 +46,7 @@ export function newerParts(p: Song): string[] {
 export function formatOf(p: Song): number {
   const newer = p.band.length < 3 || !!p.timeSig.groups || p.order.length > 0 || p.stacks.length > 0 || !!p.memo || p.tracks.some(newInTrack) || p.sections.some(newInSection)
     || p.blocks.some((b) => !!b.lead) || Object.keys(p.looks).length > 0 || p.tempo.some((t) => t.glide) || Object.values(p.strips).some((s) => !!s.trim || !!s.invert || !!s.macros?.length)
-    || p.automation.some((l) => l.points.some((q) => q.curve === 'slow' || q.curve === 'fast')) || p.patterns.some((x) => !!x.grid || x.lanes.some((l) => l.steps.some((s) => !!s.roll)));
+    || p.automation.some((l) => l.points.some((q) => q.curve === 'slow' || q.curve === 'fast')) || p.patterns.some((x) => !!x.grid || x.lanes.some((l) => l.steps.some((s) => !!s.roll))) || p.clips.some(comped);
   return newer ? FORMAT : OLD_FORMAT;
 }
 /** The same song with the right number on it. The same object when it was right already. */
@@ -66,6 +68,8 @@ export function forVersion4(p: Project): Project {
     patterns: p.patterns.filter((x) => !x.grid).map((x) => ({ ...x, lanes: x.lanes.map((l) => ({ ...l, steps: l.steps.map(({ roll: _r, ...s }) => s) })) })),
     blocks: p.blocks.filter((b) => !p.patterns.find((x) => x.id === b.patternId)?.grid).map(({ lead: _l, ...b }) => b),
     tracks: p.tracks.map(({ arp: _a, bend: _b, ...t }) => (t.patch?.type === 'zones' ? { ...t, patch: null } : t)),
+    // The parts go on sounding as they are. The takes they came from stay with them, muted.
+    clips: p.clips.map(({ take: _t, piece: _p, ...c }) => c),
     sections: p.sections.map(({ key: _k, drums: _d, controls: _c, colour: _h, ...s }) => (s.timeSig ? { ...s, timeSig: plainTs(s.timeSig) } : s)),
   };
 }

@@ -24,10 +24,21 @@ export const fitFades = (c: AudioClip): AudioClip => {
 
 export const updateClips = (p: Project, ids: Ids, patch: Partial<Omit<AudioClip, 'id'>>): Project => mapClips(p, ids, (c) => fitFades({ ...c, ...patch }));
 export const addClips = (p: Project, clips: readonly AudioClip[]): Project => (p.clips.length + clips.length > DAW_LIMITS.clips ? p : { ...p, clips: [...p.clips, ...clips] });
-export const removeClips = (p: Project, ids: Ids): Project => { const clips = p.clips.filter((c) => !has(ids, c.id)); return clips.length === p.clips.length ? p : { ...p, clips }; };
+/** When what is heard of a passage goes, its latest other take is heard instead of silence. */
+export const removeClips = (p: Project, ids: Ids): Project => {
+  const clips = p.clips.filter((c) => !has(ids, c.id)), gone = new Set(p.clips.flatMap((c) => (c.takes && !c.mute && has(ids, c.id) ? [c.takes] : [])));
+  if (clips.length === p.clips.length) return p;
+  return [...gone].reduce((x, takes) => { const left = x.clips.filter((c) => c.takes === takes); return left.some((c) => c.piece || !c.mute) || !left.length ? x : chooseTake(x, left[left.length - 1].id); }, { ...p, clips });
+};
+/** These clips, with the takes that wait behind them and the parts beside them. */
+export const withTakes = (p: Pick<Project, 'clips'>, ids: Ids): string[] => {
+  const groups = new Set(p.clips.flatMap((c) => (c.takes && has(ids, c.id) ? [c.takes] : [])));
+  return p.clips.filter((c) => has(ids, c.id) || (c.takes && groups.has(c.takes))).map((c) => c.id);
+};
 
-/** Move by a number of ticks, together, and not past the start of the song. */
-export function moveClips(p: Project, ids: Ids, by: number, trackId?: string): Project {
+/** Move by a number of ticks, together, and not past the start of the song. The other takes of a passage come along. */
+export function moveClips(p: Project, only: Ids, by: number, trackId?: string): Project {
+  const ids = withTakes(p, only);
   const mine = p.clips.filter((c) => has(ids, c.id));
   const d = Math.max(Math.round(by), -Math.min(...mine.map((c) => c.start)));
   return mapClips(p, ids, (c) => (d || (trackId && trackId !== c.trackId) ? { ...c, start: c.start + d, trackId: trackId ?? c.trackId } : c));
@@ -117,11 +128,15 @@ export function crossfade(p: Project, ids: Ids): Project {
   return mapClips(p, ids, (c) => next.get(c.id) ?? c);
 }
 
-/** Choose one take of a passage. The others stay, muted. */
+/** Choose one take of a passage, all of it. The others stay, muted. */
 export function chooseTake(p: Project, id: string): Project {
   const chosen = p.clips.find((c) => c.id === id);
   if (!chosen?.takes) return p;
-  return { ...p, clips: p.clips.map((c) => (c.takes === chosen.takes && c.mute !== (c.id !== id) ? { ...c, mute: c.id !== id } : c)) };
+  return { ...p, clips: p.clips.filter((c) => c.takes !== chosen.takes || !c.piece).map((c) => {
+    if (c.takes !== chosen.takes || (c.mute === (c.id !== id) && c.take === undefined)) return c;
+    const { take: _t, ...rest } = c;
+    return { ...rest, mute: c.id !== id };
+  }) };
 }
 
 /** Name without its ending, for tracks and clips made from a file. */
