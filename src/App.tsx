@@ -3,7 +3,8 @@ import { decodeShare, isTouched, newProject, useProject, type Project } from './
 import { getSong, upsertSong, writeJournal, type StartReport } from './state/library';
 import { engine, type LoadResult, type TransportOptions } from './audio/engine';
 import { renderArrangement } from './audio/arrange';
-import { mixLevels } from './audio/mix';
+import { deskOf, mixLevels } from './audio/mix';
+import { tempoOf } from './music/tempo';
 import { prefersFlats, type Chord } from './music/theory';
 import { TopBar } from './app/TopBar';
 import { TransportBar } from './app/TransportBar';
@@ -104,8 +105,10 @@ export default function App({ report }: { report: StartReport }) {
 
   // ---------- transport ----------
   // Names, lyrics and the open section do not change the sound, so they do not re-render it.
-  const { sections, tracks, playback, timeSig } = p;
-  const arrangement = useMemo(() => renderArrangement({ sections, tracks, playback, timeSig } as Project), [sections, tracks, playback, timeSig]);
+  const { sections, tracks, playback, timeSig, bpm, tempo, clips, blocks, patterns } = p;
+  const arrangement = useMemo(() => renderArrangement({ sections, tracks, playback, timeSig, bpm, tempo, clips, blocks, patterns } as Project), [sections, tracks, playback, timeSig, bpm, tempo, clips, blocks, patterns]);
+  const { strips, buses, master, automation } = p;
+  const desk = useMemo(() => deskOf({ tracks, strips, buses, master, automation }), [tracks, strips, buses, master, automation]);
   const arrRef = useRef(arrangement);
   useEffect(() => { arrRef.current = arrangement; }, [arrangement]);
 
@@ -113,11 +116,11 @@ export default function App({ report }: { report: StartReport }) {
     const seg = arrangement.segments.find((s) => s.sectionIndex === p.activeSection);
     const whole = scope === 'section' && seg ? { start: seg.start, end: seg.start + seg.length } : { start: 0, end: arrangement.total };
     return {
-      bpm: p.bpm, humanize: playback.humanize, metronome: playback.metronome, countIn: playback.countIn,
+      bpm: p.bpm, tempo: tempoOf(p), desk, humanize: playback.humanize, metronome: playback.metronome, countIn: playback.countIn,
       loop: playback.loop ? (scope === 'song' && clampLoop(loopRegion, arrangement.total)) || whole : null,
       mix: mixLevels(p),
     };
-  }, [arrangement, p, playback, scope, loopRegion]);
+  }, [arrangement, p, playback, scope, loopRegion, desk]);
   const optRef = useRef(options);
   // An audition plays a changed copy of the song. Any edit ends it, and the real song goes back afterwards.
   const auditioning = useAudition((a) => a !== null);

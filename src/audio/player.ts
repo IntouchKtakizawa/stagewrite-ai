@@ -3,49 +3,17 @@
 import type { RenderedNote } from './arrange';
 import { startClick, startDrum, startNote, type NoteSpec, type Voice } from './voices';
 import type { DrumVoice } from './presets';
+import { Desk, type Level } from './desk';
+import type { ChannelMix } from './master';
+import type { DeskSpec } from './mix';
+import { startClip } from './clips/play';
+import type { AudioClip, Patch } from '../state/daw';
+import { startPatch, type PatchNote } from './instruments';
 
-export interface ChannelMix { gain: number; pan: number }
-
-/** Seconds by which the two compressors delay everything they pass. */
-export const MASTER_LATENCY = 0.012;
-const CEILING = 0.97;
-const KNEE = 0.8;
-
-/** Straight through up to the knee, then bent so that no input can pass the ceiling. */
-function ceilingCurve(range: number): Float32Array<ArrayBuffer> {
-  const n = 8193, out = new Float32Array(n);
-  for (let i = 0; i < n; i++) {
-    const x = ((i / (n - 1)) * 2 - 1) * range, a = Math.abs(x);
-    out[i] = Math.sign(x) * (a <= KNEE ? a : KNEE + (CEILING - KNEE) * Math.tanh((a - KNEE) / (CEILING - KNEE)));
-  }
-  return out;
-}
-
-/** Output chain: level, gentle glue, limiter, ceiling. Connect `out` to a destination. */
-export function buildMaster(ctx: BaseAudioContext, level: number): { input: GainNode; out: AudioNode } {
-  const input = ctx.createGain();
-  input.gain.value = level;
-  const glue = ctx.createDynamicsCompressor();
-  glue.threshold.value = -14;
-  glue.ratio.value = 3;
-  const limit = ctx.createDynamicsCompressor();
-  limit.threshold.value = -3;
-  limit.knee.value = 0;
-  limit.ratio.value = 20;
-  limit.attack.value = 0.002;
-  limit.release.value = 0.12;
-  // A DynamicsCompressor adds make-up gain by itself; take the limiter's back out. The shaper only
-  // accepts -1..1, so the signal goes through it scaled down.
-  const range = 4;
-  const trim = ctx.createGain();
-  trim.gain.value = 10 ** (-(0.6 * 3 * (1 - 1 / 20)) / 20) / range;
-  const ceiling = ctx.createWaveShaper();
-  ceiling.curve = ceilingCurve(range);
-  input.connect(glue).connect(limit).connect(trim).connect(ceiling);
-  return { input, out: ceiling };
-}
+export { buildMaster, MASTER_LATENCY, type ChannelMix } from './master';
 
 interface Live { voice: Voice; channel: string; tag: DrumVoice | 'crash' | null }
+interface LiveClip { voice: Voice; clip: AudioClip }
 
 /** Repeatable randomness, so exporting the same song twice gives the same file. */
 export function seeded(seed: number): () => number {
@@ -58,73 +26,31 @@ export function seeded(seed: number): () => number {
   };
 }
 
-interface Channel { gain: GainNode; pan: StereoPannerNode; meter?: AnalyserNode }
-
 export class Player {
   readonly ctx: BaseAudioContext;
-  readonly master: GainNode;
+  readonly desk: Desk;
   readonly out: AudioNode;
-  private channels = new Map<string, Channel>();
+  /** Sounds of tracks that do not use a built-in instrument. */
+  patches: Readonly<Record<string, Patch>> = {};
   private mix: Record<string, ChannelMix> = {};
   private live = new Set<Live>();
+  private clips = new Set<LiveClip>();
   private maxVoices: number;
   private random: () => number;
-  private scope = new Float32Array(1024);
 
-  constructor(ctx: BaseAudioContext, opts: { level: number; maxVoices: number; random?: () => number }) {
+  constructor(ctx: BaseAudioContext, opts: { maxVoices: number; random?: () => number; desk?: DeskSpec; mix?: Record<string, ChannelMix> }) {
     this.ctx = ctx;
     this.maxVoices = opts.maxVoices;
     this.random = opts.random ?? Math.random;
-    const { input, out } = buildMaster(ctx, opts.level);
-    this.master = input;
-    this.out = out;
+    this.mix = opts.mix ?? {};
+    this.desk = new Desk(ctx, opts.desk, this.mix);
+    this.out = this.desk.out;
   }
 
-  private channel(id: string): Channel {
-    let c = this.channels.get(id);
-    if (!c) {
-      c = { gain: this.ctx.createGain(), pan: this.ctx.createStereoPanner() };
-      // A new channel starts at its level; only later changes glide.
-      const m = this.mix[id];
-      if (m) { c.gain.gain.value = m.gain; c.pan.pan.value = m.pan; }
-      c.gain.connect(c.pan).connect(this.master);
-      this.channels.set(id, c);
-    }
-    return c;
-  }
-
-  setMix(mix: Record<string, ChannelMix>) {
-    const old = this.mix;
-    this.mix = { ...old, ...mix };
-    const t = this.ctx.currentTime;
-    for (const [id, m] of Object.entries(mix)) {
-      const c = this.channels.get(id);
-      const was = old[id];
-      if (!c || (was && was.gain === m.gain && was.pan === m.pan)) continue;
-      c.gain.gain.setTargetAtTime(m.gain, t, 0.015);
-      c.pan.pan.setTargetAtTime(m.pan, t, 0.015);
-    }
-  }
-
+  setMix(mix: Record<string, ChannelMix>) { this.mix = { ...this.mix, ...mix }; this.desk.setMix(mix); }
   /** Forget channels of deleted tracks. Call while nothing is sounding. */
-  prune(keep: Record<string, ChannelMix>) {
-    for (const [id, c] of this.channels) if (!(id in keep)) { c.pan.disconnect(); c.gain.disconnect(); this.channels.delete(id); delete this.mix[id]; }
-  }
-
-  /** Peak level of a channel after its fader, 0..1. A meter is only attached once somebody looks. */
-  level(id: string): number {
-    const c = this.channels.get(id);
-    if (!c) return 0;
-    if (!c.meter) {
-      c.meter = this.ctx.createAnalyser();
-      c.meter.fftSize = this.scope.length;
-      c.gain.connect(c.meter);
-    }
-    c.meter.getFloatTimeDomainData(this.scope);
-    let peak = 0;
-    for (const x of this.scope) { const a = x < 0 ? -x : x; if (a > peak) peak = a; }
-    return Math.min(1, peak);
-  }
+  prune(keep: Record<string, ChannelMix>) { this.desk.prune(keep); this.mix = { ...keep }; }
+  level(id: string): Level { return this.desk.level(id); }
 
   private add(voice: Voice | null, channel: string, tag: Live['tag'] = null): Voice | null {
     if (!voice) return null;
@@ -155,18 +81,26 @@ export class Player {
   /** Null when the instrument's sample has not loaded. */
   note(n: NoteSpec, channel: string): Voice | null {
     this.makeRoom(n.time);
-    return this.add(startNote(this.ctx, this.channel(channel).gain, n), channel);
+    return this.add(startNote(this.ctx, this.desk.voices(channel), n), channel);
+  }
+
+  /** Play a note of a patch. More than one voice may answer: an instrument can have layers. */
+  patchNote(patch: Patch, n: PatchNote, channel: string): Voice[] {
+    this.makeRoom(n.time);
+    const voices = startPatch(this.ctx, this.desk.stereo(channel), patch, n);
+    for (const v of voices) this.add(v, channel);
+    return voices;
   }
 
   drum(voice: DrumVoice | 'crash', time: number, vel: number) {
     this.makeRoom(time);
     // Closing the hi-hat silences an open one.
     if (voice === 'hat') for (const l of this.live) if (l.tag === 'open' && l.voice.start < time) l.voice.stop(time, 0.04);
-    this.add(startDrum(this.ctx, this.channel('drums').gain, voice, time, vel, this.random()), 'drums', voice);
+    this.add(startDrum(this.ctx, this.desk.voices('drums'), voice, time, vel, this.random()), 'drums', voice);
   }
 
   click(time: number, accent: boolean) {
-    this.add(startClick(this.ctx, this.channel('click').gain, time, accent), 'click');
+    this.add(startClick(this.ctx, this.desk.voices('click'), time, accent), 'click');
   }
 
   /**
@@ -178,18 +112,41 @@ export class Player {
     const t = Math.max(o.earliest, time + (o.offset ? 0 : n.delay ?? 0) + (band ? (this.random() - 0.5) * 0.014 : 0));
     const vel = band ? n.vel * (0.85 + this.random() * 0.15) : n.vel;
     if (n.instrument === 'drums') this.drum(n.drum!, t, vel);
+    else if (this.patches[n.channel]) this.patchNote(this.patches[n.channel], { pitch: n.pitch, time: t, dur: o.seconds, vel, offset: o.offset }, n.channel);
     else this.note({ instrument: n.instrument, pitch: n.pitch, time: t, dur: o.seconds, vel, offset: o.offset }, n.channel);
   }
+
+  /**
+   * Play a recording from `into` seconds after its beginning, for at most `seconds`. Recordings are
+   * the song itself, so they do not count towards the voices and are never cut to make room.
+   */
+  clip(clip: AudioClip, buffer: AudioBuffer, time: number, into: number, seconds: number) {
+    const voice = startClip(this.ctx, this.desk.stereo(clip.trackId), clip, buffer, time, into, seconds);
+    if (!voice) return;
+    const entry = { voice, clip };
+    this.clips.add(entry);
+    voice.onended = () => { this.clips.delete(entry); };
+  }
+
+  /** Stop recordings that are no longer in the song as they were when they started. */
+  dropClips(keep: ReadonlySet<AudioClip>, at = this.ctx.currentTime) {
+    for (const c of this.clips) if (!keep.has(c.clip)) { c.voice.stop(at, 0.01); this.clips.delete(c); }
+  }
+  /** Recordings that sound now or are about to. */
+  playing(): Set<AudioClip> { return new Set([...this.clips].map((c) => c.clip)); }
 
   /** Fade everything out from `at`, including notes that have not started yet. */
   silence(at = this.ctx.currentTime, fade = 0.03) {
     for (const l of this.live) l.voice.stop(at, fade);
     this.live.clear();
+    for (const c of this.clips) c.voice.stop(at, fade);
+    this.clips.clear();
   }
 
   /** Cancel notes due at or after `time`, leaving what already sounds alone. */
   cancelFrom(time: number) {
     for (const l of this.live) if (l.voice.start >= time - 0.0005) { l.voice.stop(Math.max(this.ctx.currentTime, 0), 0.005); this.live.delete(l); }
+    for (const c of this.clips) if (c.voice.start >= time - 0.0005) { c.voice.stop(Math.max(this.ctx.currentTime, 0), 0.005); this.clips.delete(c); }
   }
 
   get voiceCount() { return this.live.size; }

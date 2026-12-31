@@ -102,7 +102,7 @@ export function Mixer() {
         </Plain>
       </div>
       <Plain name="Master" className="master" note={<><div className="strip-sound strip-note" title="Kept on this device, not in the song">All channels</div><div className="strip-pan" /><div className="strip-ms" /></>}>
-        <Level id="master" name="Master" value={master} reset={MASTER_DEFAULT} meter onPreview={(v) => engine.setMaster(v)} onCommit={(v) => setMaster(v)} />
+        <Level id="master" name="Master" value={master} reset={MASTER_DEFAULT} meter onPreview={(v) => engine.setMonitor(v)} onCommit={(v) => setMaster(v)} />
       </Plain>
     </div>
   );
