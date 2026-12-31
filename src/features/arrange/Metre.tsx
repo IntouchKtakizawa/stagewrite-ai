@@ -2,30 +2,14 @@ import { useState, type ReactNode } from 'react';
 import { useStudio } from '../../app/studio';
 import { prettySymbol } from '../../components/ui';
 import { MODES, noteName, prefersFlats, type ModeId } from '../../music/theory';
-import { chosenTs, groupings, groupsLabel, groupUnits, sameTs, TIME_SIGNATURES, tsFullLabel, tsLabel, type TimeSignature } from '../../music/timing';
+import { groupings, groupsLabel, groupUnits, tsLabel, type TimeSignature } from '../../music/timing';
 import { sameKey, setSectionKey } from '../../state/keys';
-import { sectionKey, sectionSig, setSectionTimeSignature, setTimeSignature, type Project, type SongKey } from '../../state/project';
+import { sectionKey, type SongKey } from '../../state/project';
 import { nearestShift } from '../inspector/song';
+import { keyText, metreChoices, useMetre } from './useMetre';
 import './metre.css';
 
 export type MetreRow = (props: { label: string; children: ReactNode }) => ReactNode;
-
-/** The metres to choose from. One that came in with a file is among them. */
-export const metreChoices = (now: TimeSignature): TimeSignature[] => (TIME_SIGNATURES.some((x) => tsLabel(x) === tsLabel(now)) ? TIME_SIGNATURES : [now, ...TIME_SIGNATURES]);
-
-/** Change a metre, and say so when recordings moved along, because that can be off screen. */
-export function useMetre() {
-  const { api, toast } = useStudio();
-  const run = (change: (p: Project) => Project) => {
-    const was = api.current(), done = api.update(change), before = new Map(was.clips.map((c) => [c.id, c.start]));
-    if (done === was || !done.clips.some((c) => before.has(c.id) && before.get(c.id) !== c.start)) return;
-    toast('Recordings after the change moved with the music', { label: 'Undo', run: () => { if (!api.undoIfLatest(done)) toast('The song has changed since then. Use Undo to step back.'); } });
-  };
-  return {
-    setSong: (ts: TimeSignature) => run((now) => setTimeSignature(now, chosenTs(ts))),
-    setSection: (id: string, ts: TimeSignature | null) => run((now) => setSectionTimeSignature(now, now.sections.findIndex((s) => s.id === id), ts && chosenTs(ts))),
-  };
-}
 
 /** A metre, and under it how its beats are grouped where there is more than one usual way. */
 function MetreFields({ row: Row, label, value, same, onPick }: { row: MetreRow; label: string; value: TimeSignature | null; same?: TimeSignature; onPick: (ts: TimeSignature | null) => void }) {
@@ -53,8 +37,6 @@ export function SectionMetre({ index, row }: { index: number; row: MetreRow }) {
 }
 
 const MODE_IDS = Object.keys(MODES) as ModeId[];
-/** "E♭ Minor", by its own usual name unless Settings asks for one spelling throughout. */
-export const keyText = (key: SongKey, forced?: boolean) => `${prettySymbol(noteName(key.tonic, forced ?? prefersFlats(key.tonic, key.mode)))} ${MODES[key.mode].label}`;
 
 /** The key of one section. When it holds music, a new key asks whether the music should move. */
 export function SectionKeyFields({ index, row: Row }: { index: number; row: MetreRow }) {
@@ -85,10 +67,4 @@ export function SectionKeyFields({ index, row: Row }: { index: number; row: Metr
       {(s.key || to) && <Row label="Scale"><select className="select" aria-label="Scale of this section" value={now.mode} onChange={(e) => set({ tonic: now.tonic, mode: e.target.value as ModeId })}>{MODE_IDS.map((m) => <option key={m} value={m}>{MODES[m].label}</option>)}</select></Row>}
     </>
   );
-}
-
-/** "7/8 (2+3+2), E♭ Minor": what sets this section apart from the song. Empty when nothing does. */
-export function ownText(p: Project, index: number, forced?: boolean): string {
-  const s = p.sections[index], ts = sectionSig(p, s), key = sectionKey(p, s);
-  return [s?.timeSig && !sameTs(ts, p.timeSig) ? tsFullLabel(ts) : '', s?.key && !sameKey(key, p) ? keyText(key, forced) : ''].filter(Boolean).join(', ');
 }

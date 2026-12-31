@@ -12,7 +12,8 @@ import { IconInspector, IconLoop, IconMetronome, IconMinus, IconPlay, IconPlus, 
 import { sectionSig, transposeSong, type Project } from '../state/project';
 import { namesIn, setSectionKey } from '../state/keys';
 import { nearestShift } from '../features/inspector/song';
-import { keyText, metreChoices, SectionKeyFields, SectionMetre, SongMetre, useMetre, type MetreRow } from '../features/arrange/Metre';
+import { SectionKeyFields, SectionMetre, SongMetre, type MetreRow } from '../features/arrange/Metre';
+import { keyText, metreChoices, useMetre } from '../features/arrange/useMetre';
 import { tipOf, useAllCommands } from './commands';
 import { useAudition } from './audition';
 import { useLayout } from './layout';
@@ -157,7 +158,7 @@ function PlaybackSheet({ open, onClose }: { open: boolean; onClose: () => void }
         <SectionKeyFields index={p.activeSection} row={SheetRow} />
         <Switch label="Loop" checked={pb.loop} onChange={() => flip('loop')} />
         <Switch label="Metronome" checked={pb.metronome} onChange={() => flip('metronome')} />
-        <Switch label="Count-in" desc="One bar of clicks before the song starts" checked={pb.countIn} onChange={() => flip('countIn')} />
+        <Switch label="Count-in" desc="A bar of clicks before the song starts, and the beats up to there from inside a bar" checked={pb.countIn} onChange={() => flip('countIn')} />
         <Switch label="Humanise the band" desc="Small changes in timing and loudness" checked={pb.humanize} onChange={() => flip('humanize')} />
       </div>
     </Sheet>

@@ -163,7 +163,7 @@ function renderPass(p: Band, s: Section, seg: Segment, nextChord: Chord | undefi
   const strum = strumPattern(ts);
   let { voicing: prev, arp } = carry;
   // A metre that says how its beats are grouped is played by them. One from an older song is played as it always was.
-  const felt = ts.groups ? groupStarts(ts).map((t) => t / STEP_TICKS) : null;
+  const felt = ts.groups && ts.groups.length > 1 ? groupStarts(ts).map((t) => t / STEP_TICKS) : null;
 
   let start = seg.start;
   s.chords.forEach((chord, i) => {

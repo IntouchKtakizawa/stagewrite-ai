@@ -46,6 +46,11 @@ describe('the band in a metre with felt beats', () => {
       for (const n of renderArrangement(p).notes) if (n.channel === 'chords' || n.channel === 'bass') { const end = (Math.floor(n.tick / barTicks(ts)) + 1) * barTicks(ts); expect(n.tick + n.dur, `${comp} ${bass}`).toBeLessThanOrEqual(end); }
     }
   });
+  it('plays off the beat in a metre of one felt beat as it does without groups', () => {
+    const at = (ts: TimeSignature) => starts(song(ts, 'offbeat', 'eighths', [3]), 'chords');
+    expect(at(T(3, 8, [3]))).toEqual(at(T(3, 8)));
+    expect(at(T(3, 8, [3])).length).toBeGreaterThan(0);
+  });
   it('leaves a song that does not say how its beats are grouped as it was', () => {
     const p = song(T(7, 8), 'pulse', 'eighths');
     expect([...heard(p, 'bass')].filter(([, v]) => v === 0.8).map(([t]) => t).slice(0, 4)).toEqual([0, 4, 8, 12]);

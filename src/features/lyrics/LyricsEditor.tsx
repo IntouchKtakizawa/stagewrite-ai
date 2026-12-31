@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useStudio } from '../../app/studio';
-import { ownText } from '../arrange/Metre';
+import { ownText } from '../arrange/useMetre';
 import { namesIn } from '../../state/keys';
 import { IconPlus } from '../../components/Icons';
 import { Seg } from '../../components/ui';
