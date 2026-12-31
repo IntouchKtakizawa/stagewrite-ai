@@ -5,7 +5,7 @@ import { renderArrangement } from '../audio/arrange';
 import { barTicks, COMMON_TIME, PPQ } from '../music/timing';
 import { tempoOf } from '../music/tempo';
 import { newClip } from './daw';
-import { duplicateSection, emptyProject, emptySection, moveSection, newTrack, removeSection, restoreSection, type Project } from './project';
+import { duplicateSection, emptyProject, emptySection, moveSection, newTrack, removeSection, restoreSection, setSectionTimeSignature, setTimeSignature, type Project } from './project';
 import { cutTime, insertTime } from './ripple';
 
 const BAR = barTicks(COMMON_TIME), L = 2 * BAR;
@@ -99,5 +99,42 @@ describe('time', () => {
     expect(map.seconds(16 * PPQ)).toBeCloseTo(16 * Math.LN2, 3);
     expect([map.bpmAt(0) > 60, map.bpmAt(16 * PPQ)]).toEqual([true, 120]);
     for (const t of [0, 777, 5000, 16 * PPQ, 20000]) expect(map.tick(map.seconds(t))).toBeCloseTo(t, 6);
+  });
+});
+
+describe('a section that changes its metre', () => {
+  const block = (id: string, start: number, length: number) => ({ id, trackId: 'k', patternId: 'x', start, length });
+  const full = song({
+    sections: ['A', 'B', 'C'].map((name) => ({ ...emptySection(name, 2), id: name, repeat: name === 'B' ? 2 : 1 })),
+    clips: [clip('a', 480, 9), clip('b1', L, 1), clip('tail', L + BAR + 1800, 2), clip('b2', 2 * L + 960, 1), clip('c', 3 * L, 4), clip('after', 5 * L, 3)],
+    patterns: [{ id: 'x', name: 'x', steps: 16, swing: 0, humanize: 0, lanes: [] }],
+    blocks: [block('whole', L, L), block('last', 2 * L + BAR + 1440, 480), block('next', 3 * L, BAR)],
+    markers: [{ id: 'm', tick: 3 * L, name: 'Solo' }], tempo: [{ id: 't', tick: 3 * L, bpm: 90 }],
+    automation: [{ id: 'l', channel: 'v', target: 'volume', on: true, points: [{ id: 'p', tick: 0, value: 0.2, curve: 'linear' }, { id: 'q', tick: 3 * L + 480, value: 0.9, curve: 'linear' }] }],
+  });
+  const starts = (p: Project) => Object.fromEntries(p.clips.map((c) => [c.id, c.start]));
+  it('takes everything after it along when it gets shorter, and loses no recording', () => {
+    const q = setSectionTimeSignature(full, 1, { num: 3, den: 4 }), S = 2 * 1440, by = 2 * (S - L);
+    expect(starts(q)).toEqual({ a: 480, b1: L, tail: L + S, b2: L + S + 960, c: 3 * L + by, after: 5 * L + by });
+    expect(q.clips.map((c) => [c.length, c.offset])).toEqual(full.clips.map((c) => [c.length, c.offset]));
+    // A drum block that filled the section still fills it. One in the bar that is gone went with it.
+    expect(q.blocks.map((b) => [b.id, b.start, b.length])).toEqual([['whole', L, S], ['next', 3 * L + by, BAR]]);
+    expect([q.markers[0].tick, q.tempo[0].tick]).toEqual([3 * L + by, 3 * L + by]);
+    expect(q.automation[0].points.map((x) => x.tick)).toEqual([0, 3 * L + by + 480]);
+  });
+  it('takes it along when it gets longer', () => {
+    const q = setSectionTimeSignature(full, 1, { num: 5, den: 4 }), S = 2 * 2400;
+    expect(starts(q)).toEqual({ a: 480, b1: L, tail: L + BAR + 1800, b2: L + S + 960, c: L + 2 * S, after: 5 * L + 2 * (S - L) });
+    expect(setSectionTimeSignature(q, 1, null).clips).toEqual(full.clips);
+  });
+  it('is the same for the metre of the song, except in sections with their own', () => {
+    const p = setSectionTimeSignature(full, 1, { num: 4, den: 4 }), q = setTimeSignature(p, { num: 6, den: 8 }), S = 2 * 1440;
+    expect(p.clips).toBe(full.clips);
+    expect(starts(q).c).toBe(3 * L + (S - L));
+    expect(q.tempo[0].tick).toBe(3 * L + (S - L));
+  });
+  it('keeps a beat from the list whole on the way through a short metre', () => {
+    const back = setTimeSignature(setTimeSignature(full, { num: 3, den: 4 }), COMMON_TIME);
+    expect(back.playback.drums).toEqual(full.playback.drums);
   });
 });

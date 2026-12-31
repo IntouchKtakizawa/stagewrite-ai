@@ -3,10 +3,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { generateProgression, GENRES, transposeChord, uid, type Chord } from '../music/theory';
 import { clampPitch, type NoteEvent } from '../music/notes';
 import { barQuarters, COMMON_TIME, sameTs, stepsPerBar, type TimeSignature } from '../music/timing';
-import { fitDrums, instrumentLabel, isBassInstrument, type InstrumentId } from '../audio/presets';
+import { DRUM_PRESETS, fitDrums, instrumentLabel, isBassInstrument, type InstrumentId } from '../audio/presets';
+import { refitChords } from '../music/refit';
 import { formatOf, OLD_FORMAT, stamped } from './format';
 import { thawChanged } from './freeze';
-import { withSections } from './ripple';
+import { resized, withSections } from './ripple';
 import { BAND_CHANNELS, cleanDaw, emptyDaw, LIMITS, TRACK_BASE, playbackForGenre, sectionSig, type BandChannel, type ChannelLook, type PlaybackSettings, type Project, type Section, type Track } from './schema';
 import {
   acceptOverwrite, acceptRemote, addSnapshot, checkOpenSong, getCurrentId, getSong, isUnsaved, journalWaiting, keepChangesBeside, onRemoteChange,
@@ -168,37 +169,43 @@ export function moveSection(p: Project, from: number, to: number): Project {
   return withSections(p, { ...p, sections, activeSection: Math.max(0, sections.findIndex((s) => s.id === active)) });
 }
 
-/** Move the whole song: key, chords and written notes together. */
+/** Move the whole song: its keys, chords and written notes together. */
 export const transposeSong = (p: Project, semis: number): Project => ({
   ...p,
   tonic: (((p.tonic + semis) % 12) + 12) % 12,
   sections: p.sections.map((s) => ({
-    ...s,
+    ...s, ...(s.key ? { key: { ...s.key, tonic: (((s.key.tonic + semis) % 12) + 12) % 12 } } : {}),
     chords: s.chords.map((c) => transposeChord(c, semis)),
-    notes: Object.fromEntries(Object.entries(s.notes).map(([k, v]) => [k, v.map((n) => ({ ...n, pitch: clampPitch(n.pitch + semis) }))])),
+    notes: Object.fromEntries(Object.entries(s.notes).map(([k, v]) => [k, isDrum(p, k) ? v : v.map((n) => ({ ...n, pitch: clampPitch(n.pitch + semis) }))])),
   })),
 });
+/** The pitches of a drum track are its pads, which no key moves. */
+const isDrum = (p: Project, trackId: string) => p.tracks.find((t) => t.id === trackId)?.kind === 'drum';
 
-const refill = (chords: Chord[], from: number, to: number) => chords.map((c) => (c.beats % from === 0 ? { ...c, beats: Math.min(32, (c.beats / from) * to) } : c));
-
-/** Give one section a metre of its own, or null for that of the song. Its chords follow as they do when the song changes; its notes stay where they are. */
+/**
+ * Give one section a metre of its own, or null for that of the song. Its chords stay in their bars and its notes where
+ * they are. What comes later, recordings and tempo changes too, moves by as much as the section grows or shrinks.
+ */
 export function setSectionTimeSignature(p: Project, index: number, ts: TimeSignature | null): Project {
   const s = p.sections[index];
-  if (!s || (ts ? !!s.timeSig && sameTs(s.timeSig, ts) : !s.timeSig)) return p;
-  const { timeSig: _was, ...rest } = s, to = ts ?? p.timeSig;
-  return updateSection(p, index, () => ({ ...rest, ...(ts ? { timeSig: ts } : {}), chords: refill(s.chords, barQuarters(sectionSig(p, s)), barQuarters(to)) }));
+  if (!s || (ts ? !!s.timeSig && identical(s.timeSig, ts) : !s.timeSig)) return p;
+  const { timeSig: _was, ...rest } = s, from = sectionSig(p, s), to = ts ?? p.timeSig;
+  return resized(p, updateSection(p, index, () => ({ ...rest, ...(ts ? { timeSig: ts } : {}), chords: sameTs(from, to) ? s.chords : refitChords(s.chords, from, to) })));
 }
+const identical = (a: TimeSignature, b: TimeSignature) => sameTs(a, b) && !a.groups === !b.groups;
 
-/** Change the metre of the song. Chords that filled whole bars keep filling them, and drum patterns are refitted. */
+/** Change the metre of the song. Chords and what lies on the timeline follow as they do for one section. */
 export function setTimeSignature(p: Project, ts: TimeSignature): Project {
-  const from = barQuarters(p.timeSig), to = barQuarters(ts);
-  if (p.timeSig.num === ts.num && p.timeSig.den === ts.den) return p;
-  return {
+  if (identical(p.timeSig, ts)) return p;
+  const same = sameTs(p.timeSig, ts), pb = p.playback, steps = stepsPerBar(ts);
+  // A beat from the list is fitted from its full bar, so that going to a short metre and back loses nothing.
+  const listed = DRUM_PRESETS[pb.drumPreset]?.pattern, whole = listed && JSON.stringify(fitDrums(listed, stepsPerBar(p.timeSig))) === JSON.stringify(pb.drums) ? listed : pb.drums;
+  return resized(p, {
     ...p, timeSig: ts,
     // Sections with a metre of their own keep it.
-    sections: p.sections.map((s) => (s.timeSig ? s : { ...s, chords: refill(s.chords, from, to) })),
-    playback: { ...p.playback, drums: fitDrums(p.playback.drums, stepsPerBar(ts)) },
-  };
+    sections: same ? p.sections : p.sections.map((s) => (s.timeSig ? s : { ...s, chords: refitChords(s.chords, p.timeSig, ts) })),
+    playback: pb.drums.kick.length === steps ? pb : { ...pb, drums: fitDrums(whole, steps) },
+  });
 }
 
 /** Remove a section. In place of the last one comes an empty one of the same length, because a song always has one: recordings stay then. */
