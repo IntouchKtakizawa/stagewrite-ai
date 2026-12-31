@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
-import { useStudio } from '../../app/studio';
+import { setUi, useStudio } from '../../app/studio';
 import { loadAsset } from '../../audio/clips/buffers';
 import { curveOf } from '../../audio/clips/tuneRun';
 import { engine } from '../../audio/engine';
@@ -8,12 +8,15 @@ import type { ParamDef } from '../../audio/fx/types';
 import { NumberField } from '../../components/NumberField';
 import { tempoOf } from '../../music/tempo';
 import { fileTime, heardTime } from '../../state/clipTiming';
+import { LIMITS } from '../../state/schema';
 import { isNeutral, TUNE_RANGE, type AudioClip, type TuneNote } from '../../state/daw';
 import { centres, foundNotes, joinNotes, moveNotes, nearestInScale, nextInScale, patchNotes, resetNotes, setTune, snapNotes, splitNote, untouched, type Notes } from '../../state/tune';
 import { IconZoomIn, IconZoomOut } from '../pianoroll/icons';
 import { pitchName } from '../pianoroll/names';
 import { Dial } from '../sampler/Dial';
 import { playBuffer, stopPreview, usePreview } from '../sampler/preview';
+import { GRIDS } from './grids';
+import { addHarmony, HARMONIES, keyAt, levelsOf, melodyOf, writeMelody } from './melody';
 
 type Found = { state: 'working'; share: number } | { state: 'ready'; curve: PitchCurve; notes: TuneNote[] } | { state: 'failed' };
 interface Drag { x: number; y: number; id: string; ids: ReadonlySet<string>; by: number; moved: boolean; only: boolean }
@@ -59,10 +62,10 @@ export function NotesView(props: Props) {
 }
 
 function Editor({ clip: c, seconds, sound, curve, found }: Props & { curve: PitchCurve; found: TuneNote[] }) {
-  const { api, project: p, flats, toast } = useStudio(), preview = usePreview(), key = { tonic: p.tonic, mode: p.mode };
+  const { api, project: p, flats, toast } = useStudio(), preview = usePreview(), key = keyAt(p, c.start);
   const notes: Notes = c.tune.length ? c.tune : found;
   const own = useMemo(() => centres(curve, notes), [curve, notes]);
-  const [chosen, setChosen] = useState(NONE), [focus, setFocus] = useState<string | null>(null), [strength, setStrength] = useState(100);
+  const [chosen, setChosen] = useState(NONE), [focus, setFocus] = useState<string | null>(null), [strength, setStrength] = useState(100), [timing, setTiming] = useState(0), [steps, setSteps] = useState<number>(2);
   const [drag, setDrag] = useState<Drag | null>(null), [box, setBox] = useState<Box | null>(null);
   const live = useRef<Drag | null>(null), scroll = useRef<HTMLDivElement>(null), grid = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(0), [view, setView] = useState({ left: 0, width: 800 });
@@ -207,6 +210,23 @@ function Editor({ clip: c, seconds, sound, curve, found }: Props & { curve: Pitc
     return `${pitchName(near, flats)}${off ? `, ${Math.abs(off)} cents ${off > 0 ? 'sharp' : 'flat'}` : ''}, ${n.start.toFixed(2)} to ${n.end.toFixed(2)} seconds${n.shift ? `, moved by ${semitones(n.shift)}` : ''}`;
   };
 
+  // ---------- taking them further ----------
+  const copy = async () => {
+    const b = await loadAsset(c.asset, engine.ensure().sampleRate).catch(() => null), now = api.current(), those = notes.filter((n) => target.has(n.id));
+    if (now !== p) { toast('The song changed in the meantime. Try again.'); return; }
+    const w = writeMelody(now, c, melodyOf(now, c, seconds, those, own, b ? levelsOf(b, those) : undefined), timing || null);
+    if (!w.count) { toast(w.outside ? 'These notes lie after the end of the song. Make a section longer first.' : now.tracks.length >= LIMITS.tracks ? 'This song has as many tracks as it can hold.' : 'There is no note here to write.'); return; }
+    const done = api.update(() => w.project);
+    setUi({ trackId: w.trackId });
+    toast([`${w.count} ${w.count === 1 ? 'note' : 'notes'} written to a new track.`, w.repeats && 'A section repeats, so its notes play each time.', w.outside && `${w.outside} after the end of the song ${w.outside === 1 ? 'was' : 'were'} left out.`].filter(Boolean).join(' '), { label: 'Undo', run: () => { api.undoIfLatest(done); } });
+  };
+  const harmonise = () => {
+    const name = HARMONIES.find(([, n]) => n === steps)![0], r = addHarmony(api.current(), c, seconds, notes, own, steps, name);
+    if (!r.clipId) { toast('This song has as many tracks or recordings as it can hold.'); return; }
+    const done = api.update(() => r.project);
+    toast(`${name} added on a track of its own.`, { label: 'Undo', run: () => { api.undoIfLatest(done); } });
+  };
+
   // ---------- listening ----------
   const mine = `notes:${c.id}`, playing = preview.id === mine;
   const listen = () => {
@@ -230,7 +250,7 @@ function Editor({ clip: c, seconds, sound, curve, found }: Props & { curve: Pitc
         <div className="pn-keys" aria-hidden>{lanes.map((m) => <span key={m} className={nearestInScale(m, key) === m ? '' : 'out'}>{pitchName(m, flats)}</span>)}</div>
         <svg className="pn-back" style={{ left: KEYS }} width={width} height={rows * ROW} aria-hidden>
           {lanes.map((m, i) => (nearestInScale(m, key) === m ? null : <rect key={m} className="out" x={0} y={i * ROW} width={width} height={ROW} />))}
-          {lanes.map((m, i) => (((m % 12) + 12) % 12 === p.tonic ? <line key={m} className="tonic" x1={0} x2={width} y1={(i + 1) * ROW} y2={(i + 1) * ROW} /> : null))}
+          {lanes.map((m, i) => (((m % 12) + 12) % 12 === key.tonic ? <line key={m} className="tonic" x1={0} x2={width} y1={(i + 1) * ROW} y2={(i + 1) * ROW} /> : null))}
         </svg>
         <div ref={grid} className="pn-notes" style={{ left: KEYS, width }} role="listbox" aria-multiselectable aria-label={`Notes of ${c.name}. Up and down move a note through the scale, with Shift by 10 cents`}
           onPointerDown={start} onPointerMove={stretch} onPointerUp={() => { if (box && Math.hypot(box.x2 - box.x, box.y2 - box.y) < 3 && !box.keep.size) setChosen(NONE); setBox(null); }}
@@ -272,6 +292,14 @@ function Editor({ clip: c, seconds, sound, curve, found }: Props & { curve: Pitc
         <button type="button" className="btn ghost" disabled={!chosenNow.some((n) => !isNeutral(n))} onClick={() => commit(resetNotes(notes, ids))}>Reset chosen</button>
         <button type="button" className="btn ghost" disabled={!c.tune.length} onClick={() => { api.update((now) => setTune(now, c.id, [])); setChosen(NONE); }}>Reset all</button>
       </div></section>
+      <section className="sm-panel"><h3>Copy to a track</h3><div className="sm-row">
+        <label className="sm-field"><span>Timing</span><select className="select" aria-label="Timing of the copied notes" value={timing} onChange={(e) => setTiming(Number(e.target.value))}><option value={0}>As sung</option>{GRIDS.map(([n, v]) => <option key={v} value={v}>{n}</option>)}</select></label>
+        <button type="button" className="btn" onClick={() => void copy()}>{ids.size ? 'Copy chosen as MIDI' : 'Copy as MIDI'}</button>
+      </div></section>
+      <section className="sm-panel"><h3>Harmony</h3><div className="sm-row">
+        <label className="sm-field"><span>In the key</span><select className="select" aria-label="Harmony" value={steps} onChange={(e) => setSteps(Number(e.target.value))}>{HARMONIES.map(([n, v]) => <option key={v} value={v}>{n}</option>)}</select></label>
+        <button type="button" className="btn" onClick={harmonise}>Make harmony</button>
+      </div><p className="ae-note">For one voice at a time. It follows the key, not the chords, so listen for notes that rub.</p></section>
     </div>
   </>);
 }

@@ -29,6 +29,8 @@ import { GRIDS } from './grids';
 import { heardTempo } from './heardTempo';
 import { Together } from './Together';
 import { useShaped } from './useShaped';
+import { useSpectrum } from './useSpectrum';
+import { BreathPanel } from './BreathPanel';
 
 const def = (id: string, name: string, min: number, max: number, usual: number, unit: Unit, step?: number, scale?: 'log'): ParamDef => ({ id, name, min, max, def: usual, unit, step, scale });
 const LEVEL = def('level', 'Level', -36, 18, 0, 'dB', 0.1), PITCH = def('pitch', 'Pitch', -24, 24, 0, 'st', 1), FINE = def('fine', 'Fine', -50, 50, 0, 'ct', 1), SPEED = def('speed', 'Speed', 25, 400, 100, '%', 0.1, 'log');
@@ -42,7 +44,7 @@ const MANY = 300;
 const db = (gain: number) => (gain > 0.001 ? 20 * Math.log10(gain) : -36);
 
 /** What was looked at last. Another recording opens the same way. */
-let lastView: 'sound' | 'notes' = 'sound';
+let lastView: 'sound' | 'notes' | 'spectrum' = 'sound';
 
 /** Everything about the recording that is selected on the timeline. The file itself is never changed. */
 export function AudioEditor() {
@@ -72,6 +74,7 @@ function ClipEditor({ clip: c }: { clip: AudioClip }) {
   const [sense, setSense] = useState(0.5), [grid, setGrid] = useState(120), [strength, setStrength] = useState(100), [floor, setFloor] = useState(-48);
   const [facts, setFacts] = useState<{ asset: string; facts: SoundFacts } | null>(null);
   const [view, setView] = useState(lastView);
+  const spectrum = useSpectrum(sound.buffer ?? null, view === 'spectrum');
   const known = facts?.asset === c.asset ? facts.facts : null, bpm = known?.tempo?.bpm ?? null;
   const edit = (f: (now: Project) => Project, key?: string) => api.update(f, key ? { key: `${c.id}-${key}` } : undefined);
   const patch = (x: Partial<AudioClip>, key?: string) => edit((now) => updateClips(now, [c.id], x), key);
@@ -86,12 +89,16 @@ function ClipEditor({ clip: c }: { clip: AudioClip }) {
     for (let t = Math.ceil(c.start / grid) * grid; t <= last && out.length < 4000; t += grid) out.push({ at: c.offset + tempo.between(c.start, t), beat: t % 480 === 0 });
     return out;
   }, [p, c.start, c.offset, long, grid]);
+  const soft = useMemo(() => (seconds ? (c.dips ?? []).filter((d) => d.db < 0).map((d) => [d.start, d.end].map((t) => heardTime(seconds, c, c.reverse ? seconds - t : t)).sort((a, b) => a - b)) : []), [c, seconds]), under = spectrum.draw;
   const paint = useCallback((view: View) => (ctx: CanvasRenderingContext2D, w: number, h: number, token: (n: string) => string) => {
     const x = (s: number) => ((s - view.from) / (view.to - view.from)) * w;
+    under?.(view, ctx, w, h, token);
     // The grid that hits are fitted to, once its lines are far enough apart to be told from each other.
     const gap = total ? (w * (beats[1]?.at - beats[0]?.at)) / total / (view.to - view.from) : 0;
     ctx.fillStyle = token('--line-strong');
     if (gap * (480 / grid) >= 7) for (const b of beats) if (b.beat || gap >= 7) { ctx.globalAlpha = b.beat ? 0.9 : 0.45; ctx.fillRect(Math.round(x(b.at / total)), 0, 1, h); }
+    ctx.globalAlpha = 0.18; ctx.fillStyle = token('--accent');
+    for (const [a, b] of soft) ctx.fillRect(x(a / total), 0, Math.max(1, x(b / total) - x(a / total)), h);
     ctx.globalAlpha = 0.72; ctx.fillStyle = token('--paper');
     ctx.fillRect(0, 0, Math.max(0, x(from)), h); ctx.fillRect(Math.min(w, x(to)), 0, w, h);
     ctx.globalAlpha = 1; ctx.strokeStyle = token('--accent'); ctx.lineWidth = 1.5; ctx.beginPath();
@@ -101,7 +108,7 @@ function ClipEditor({ clip: c }: { clip: AudioClip }) {
     ctx.globalAlpha = 0.6; ctx.lineWidth = 1; ctx.beginPath();
     if (!editing || lines.length > MANY) for (const { heard } of lines) { const s = heard / total; if (s >= view.from && s <= view.to) { ctx.moveTo(x(s), 0); ctx.lineTo(x(s), 10); } }
     ctx.stroke(); ctx.globalAlpha = 1;
-  }, [from, to, fadeIn, fadeOut, lines, c.loopLength, beats, grid, total, editing]);
+  }, [from, to, fadeIn, fadeOut, lines, c.loopLength, beats, grid, total, editing, soft, under]);
 
   const move = (id: string, share: number) => {
     const heard = share * total;
@@ -203,8 +210,8 @@ function ClipEditor({ clip: c }: { clip: AudioClip }) {
       <header className="sm-head">
         <h2 className="ae-name">{c.name}</h2>
         <span className="sm-facts"><span>{c.length.toFixed(2)} s</span>{file.info && <span>{file.info.channels === 1 ? 'Mono' : 'Stereo'}, {(file.info.sampleRate / 1000).toFixed(1)} kHz</span>}{known?.key && <span>{keyName(known.key, flats)}{known.key.estimated ? ' (estimate)' : ''}</span>}</span>
-        <Seg label="View" value={view} options={[{ value: 'sound', label: 'Sound' }, { value: 'notes', label: 'Notes' }]} onChange={(v) => { lastView = v; setView(v); }} />
-        <span role="status" className="ae-status">{sound.working || busy ? 'Working…' : ''}</span>
+        <Seg label="View" value={view} options={[{ value: 'sound', label: 'Sound' }, { value: 'notes', label: 'Notes' }, { value: 'spectrum', label: 'Spectrum' }]} onChange={(v) => { lastView = v; setView(v); }} />
+        <span role="status" className="ae-status">{sound.working || busy || spectrum.working ? 'Working…' : spectrum.failed ? 'The spectrum could not be worked out.' : ''}</span>
         <span className="sm-gap" />
         {takes.length > 1 && <label className="ae-takes">Take <select className="select" value={takeOf(p, c)?.id} onChange={(e) => { const id = e.target.value; const next = swapTake(api.current(), c.id, id), now = heardAt(next, c.takes, c.start + 1); edit(() => next); if (now) setUi({ clipIds: new Set([now.id]) }); }}>{takes.map((x) => <option key={x.id} value={x.id}>Take {takeNumber(takes, x)}, {x.length.toFixed(1)} s</option>)}</select></label>}
         <button type="button" className="btn" onClick={() => openInSampler(c.asset)}>Open in sampler</button>
@@ -213,7 +220,7 @@ function ClipEditor({ clip: c }: { clip: AudioClip }) {
       <div className="sm-body"><div className="sm-main">
         {view === 'notes' && seconds ? <NotesView clip={c} seconds={seconds} sound={sound.state === 'ready' && !sound.working ? sound.buffer : null} /> : <>
         {sound.wave && total ? (
-          <WaveView wave={sound.wave} label={`Waveform of ${c.name}. Double-click to add a ${editing ? 'hit' : 'timing marker'}`} over={paint} onDouble={(s) => { if (!off) edit((now) => (editing ? addHit : addMarker)(now, c.id, seconds, s * total)); }}
+          <WaveView wave={sound.wave} label={`${view === 'spectrum' ? 'Spectrum' : 'Waveform'} of ${c.name}. Double-click to add a ${editing ? 'hit' : 'timing marker'}`} over={paint} onDouble={(s) => { if (!off) edit((now) => (editing ? addHit : addMarker)(now, c.id, seconds, s * total)); }}
             tools={<>
               <Toggle on={c.reverse} label="Reverse" onChange={() => edit((now) => reverseClip(now, c.id, total))} />
               <Toggle on={!!c.loopLength} label="Loop" title="Repeat the part between the two edges for as long as the clip lasts" onChange={() => patch({ loopLength: c.loopLength ? 0 : c.length })} />
@@ -279,6 +286,7 @@ function ClipEditor({ clip: c }: { clip: AudioClip }) {
             </div>
             {editing && lines.length > MANY && <p className="ae-note">There are too many hits to move one. Lower the sensitivity.</p>}
           </section>
+          <BreathPanel clip={c} off={off} />
           <section className="sm-panel"><h3>Silence</h3><div className="sm-row">
             <label className="sm-field"><span>Quieter than</span><NumberField label="Silence is quieter than" value={floor} min={-80} max={-12} onChange={setFloor} format={(v) => `${v} dB`} /></label>
             <button type="button" className="btn" disabled={off || !!c.loopLength} onClick={silence}>Cut out silence</button>

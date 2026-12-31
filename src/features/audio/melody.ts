@@ -36,6 +36,17 @@ export function melodyOf(p: Project, c: AudioClip, seconds: number, notes: Notes
   return out.sort((x, y) => x.tick - y.tick);
 }
 
+/** How loud each note was sung, in decibels. */
+export function levelsOf(b: Pick<AudioBuffer, 'getChannelData' | 'sampleRate' | 'length'>, notes: Notes): Map<string, number> {
+  const x = b.getChannelData(0);
+  return new Map(notes.map((n) => {
+    const from = Math.round(n.start * b.sampleRate), to = Math.max(from + 1, Math.min(b.length, Math.round(n.end * b.sampleRate)));
+    let sum = 0;
+    for (let i = from; i < to; i++) sum += (x[i] ?? 0) ** 2;
+    return [n.id, 10 * Math.log10(sum / (to - from) + 1e-9)];
+  }));
+}
+
 const beside = (p: Project, trackId: string, t: Track): Project => { const i = p.tracks.findIndex((x) => x.id === trackId); return { ...p, tracks: [...p.tracks.slice(0, i + 1), t, ...p.tracks.slice(i + 1)] }; };
 const segmentAt = (segments: readonly Segment[], tick: number) => segments.find((s) => tick >= s.start && tick < s.start + s.length);
 

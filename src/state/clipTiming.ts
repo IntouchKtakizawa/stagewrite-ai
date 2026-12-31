@@ -19,7 +19,7 @@ export function fileTime(seconds: number, c: Timing, heard: number): number {
 export function heardTime(seconds: number, c: Timing, file: number): number {
   // Drums have gaps between their slices, so a marker belongs to the slice that begins there, or ends there when they play backwards.
   const legs = warpLegs(seconds, c), l = (c.reverse || c.character !== 'drums' ? legs.find((x) => file <= x.to + 1e-9) : legs.findLast((x) => x.from <= file + 1e-9)) ?? legs[legs.length - 1];
-  return l.at + (Math.max(0, file - l.from) / Math.max(1e-9, l.to - l.from)) * (l.end - l.at);
+  return l.at + (Math.max(0, Math.min(l.to, file) - l.from) / Math.max(1e-9, l.to - l.from)) * (l.end - l.at);
 }
 
 /** Markers in order, none too close to the one before it. */
