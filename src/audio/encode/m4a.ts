@@ -28,7 +28,8 @@ export interface AacSound {
 }
 
 export function m4aFile(s: AacSound, tags: Tags = {}): Blob {
-  const { packets, rate, channels } = s, size = packets.reduce((n, p) => n + p.length, 0), whole = packets.length * AAC_FRAME, frames = Math.min(s.frames, whole - s.lead);
+  // Some players go on to the last packet, so there is none after the end.
+  const { rate, channels } = s, packets = s.packets.slice(0, Math.ceil((s.lead + s.frames) / AAC_FRAME)), size = packets.reduce((n, p) => n + p.length, 0), whole = packets.length * AAC_FRAME, frames = Math.min(s.frames, whole - s.lead);
   const type = box('ftyp', latin('M4A '), u32be(0x200), latin('M4A mp42isom'));
   const esds = box('esds', u32be(0), described(3, u16(1), [0],
     described(4, [0x40, 0x15], [0, 0x18, 0], u32be(s.bitrate), u32be(s.bitrate), described(5, s.config)), described(6, [2])));
