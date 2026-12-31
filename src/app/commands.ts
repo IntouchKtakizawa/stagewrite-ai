@@ -27,15 +27,20 @@ export interface Command {
   timeline?: boolean;
 }
 
-const groups = new Map<symbol, { commands: Command[]; base: boolean }>();
-let all: Command[] = [];
+/** 'app' for the commands of the app itself, true for those of a part that is always there, false for an open editor. */
+type Base = boolean | 'app';
+const groups = new Map<symbol, { commands: Command[]; base: Base }>();
+let all: Command[] = [], shown: Command[] = [];
 const listeners = new Set<() => void>();
 const rebuild = () => {
   // The open editor wins over the commands of the app itself, in whichever order they were registered:
   // an editor that is ready before the first picture registers first. After that, later wins.
   const byId = new Map<string, Command>();
-  for (const base of [true, false]) for (const g of groups.values()) if (g.base === base) for (const c of g.commands) { byId.delete(c.id); byId.set(c.id, c); }
+  for (const base of [true, false]) for (const g of groups.values()) if (!!g.base === base) for (const c of g.commands) { byId.delete(c.id); byId.set(c.id, c); }
   all = [...byId.values()];
+  // Parts of the page are ready before the page itself, but in menus and the search the app's own commands come first.
+  const own = new Set([...groups.values()].filter((g) => g.base === 'app').flatMap((g) => g.commands.map((c) => c.id)));
+  shown = [...all.filter((c) => own.has(c.id)), ...all.filter((c) => !own.has(c.id))];
   listeners.forEach((l) => l());
 };
 
@@ -43,7 +48,7 @@ export const getCommands = () => all;
 export const getCommand = (id: string) => all.find((c) => c.id === id);
 export const runCommand = (id: string) => { const c = getCommand(id); if (c && c.enabled !== false) c.run(); };
 export function useAllCommands(): Command[] {
-  return useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, getCommands);
+  return useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, () => shown);
 }
 
 export const useCommand = (id: string): Command | undefined => useAllCommands().find((c) => c.id === id);
@@ -56,7 +61,7 @@ export const tipOf = (c: Command | undefined, name = c?.label ?? ''): string =>
  * is only rebuilt when something visible (label, state, keys) changes. `base` is for the commands of
  * the app itself, which give way to an open editor that uses the same keys.
  */
-export function useCommands(commands: Command[], base = false) {
+export function useCommands(commands: Command[], base: Base = false) {
   const latest = useRef(commands);
   useEffect(() => { latest.current = commands; });
   const shape = JSON.stringify(commands.map(({ run: _run, ...c }) => c));

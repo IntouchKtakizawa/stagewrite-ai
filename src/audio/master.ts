@@ -55,7 +55,11 @@ export function buildMaster(ctx: BaseAudioContext, level: number): { input: Gain
   const ceiling = ctx.createWaveShaper();
   ceiling.curve = ceilingCurve(range);
   const wait = warmUp(ctx);
-  if (wait) { const late = ctx.createDelay(wait); late.delayTime.value = wait; input.connect(late).connect(glue); } else input.connect(glue);
+  if (wait) {
+    // Two channels throughout. Else the browser empties it when the last voice ends and the input turns mono.
+    const late = new DelayNode(ctx, { maxDelayTime: wait, delayTime: wait, channelCount: 2, channelCountMode: 'explicit' });
+    input.connect(late).connect(glue);
+  } else input.connect(glue);
   glue.connect(limit).connect(trim).connect(ceiling);
   return { input, out: ceiling };
 }

@@ -76,5 +76,5 @@ export function useGlobalCommands({ studio, goToStart, newSong, newEmpty, theme,
     { id: 'help.shortcuts', label: 'Keyboard shortcuts', menu: 'Help', keys: ['?'], run: () => openDialog('shortcuts') },
     { id: 'help.update', label: 'Update StageWrite', menu: 'Help', group: 'update', hidden: !installUpdate, enabled: !!installUpdate, run: () => installUpdate?.() },
   ];
-  useCommands(commands, true);
+  useCommands(commands, 'app');
 }
