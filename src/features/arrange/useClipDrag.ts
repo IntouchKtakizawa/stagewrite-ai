@@ -1,6 +1,8 @@
-import { useMemo, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { getUi, setUi, useStudio, useUi } from '../../app/studio';
+import { layoutSong } from '../../audio/arrange';
 import { shapedSeconds } from '../../audio/clips/buffers';
+import { positionAt } from '../../music/metre';
 import { tempoOf } from '../../music/tempo';
 import { STEP_TICKS } from '../../music/timing';
 import { clipEnd, slipClips, updateClips, withTakes } from '../../state/clips';
@@ -19,11 +21,20 @@ interface Gesture {
   id: string; ids: ReadonlySet<string>; grip: Grip; x: number; y: number; pointer: number; moved: boolean; copy: boolean; slip: boolean;
   /** What a press that goes nowhere does: leave only this one chosen, or let go of it. */
   click: 'only' | 'drop' | null;
+  /** What scrolls, and where it stood when a finger took hold. Null for a mouse. */
+  view: HTMLElement | null; left: number;
 }
+/** A finger on a region that is not chosen yet: it chooses when it is lifted, unless it scrolled. */
+interface Tap { id: string; trackId: string; pointer: number }
+/** What a move of the pointer needs to know, also when it is thought up while the view scrolls by itself. */
+interface Point { clientX: number; clientY: number; free: boolean }
 interface Box { x0: number; y0: number; x1: number; y1: number }
 interface Marquee extends Box { pointer: number; cx: number; cy: number; moved: boolean; /** Chosen before, when Shift or Cmd adds to it. */ base: ReadonlySet<string>; was: ReadonlySet<string> }
 /** `ids` are copies that were made, which are chosen afterwards. */
 type Change = (p: Project) => { project: Project; ids?: string[] };
+
+/** Near the edge of the view a finger that drags takes the view along. */
+const EDGE = 40, PACE = 7;
 
 /** How much sound a clip has after stretching. A file that is not here gives what is used of it. */
 export const soundOf = (c: Project['clips'][number]) => { const info = audioFile(c.asset).info; return info ? shapedSeconds(info.seconds, c) : c.offset + (c.loopLength || c.length); };
@@ -37,22 +48,27 @@ export function useClipDrag(channels: readonly Channel[], rowH: number, ppt: num
   const { api, project: p } = useStudio();
   const clipIds = useUi((s) => s.clipIds), blockIds = useUi((s) => s.blockIds), selected = useMemo(() => new Set([...clipIds, ...blockIds]), [clipIds, blockIds]);
   const { tool, relative, cross, snap: choice } = useArrange();
-  const gesture = useRef<Gesture | null>(null), marquee = useRef<Marquee | null>(null);
+  const gesture = useRef<Gesture | null>(null), marquee = useRef<Marquee | null>(null), tap = useRef<Tap | null>(null);
   /** Taken back halfway: letting go of the pointer afterwards is not a click. */
   const escaped = useRef(false);
-  const [change, setChange] = useState<{ run: Change; note: string; at: string } | null>(null), [box, setBox] = useState<Box | null>(null);
+  const [change, setChange] = useState<{ run: Change; note: string; at: string } | null>(null), [box, setBox] = useState<Box | null>(null), [finger, setFinger] = useState<{ x: number; y: number; grip: Grip } | null>(null);
   const preview = useMemo(() => (change ? change.run(p).project : p), [change, p]);
+
+  const glide = useRef(0), last = useRef<Point | null>(null), rest = () => { cancelAnimationFrame(glide.current); glide.current = 0; last.current = null; setFinger(null); };
+  useEffect(() => () => cancelAnimationFrame(glide.current), []);
 
   /** Escape comes here too, as a pointer that was cancelled. */
   const cancel = () => {
     if (gesture.current?.moved || marquee.current?.moved) escaped.current = true;
     if (marquee.current?.moved) chooseRegions(p, marquee.current.was);
-    gesture.current = null; marquee.current = null; setChange(null); setBox(null);
+    gesture.current = null; marquee.current = null; tap.current = null; setChange(null); setBox(null); rest();
   };
   const dragging = change !== null || box !== null;
 
   /** Returns true when the press was on a region and the lanes should leave it alone. */
   const onPointerDown = (e: PointerEvent): boolean => {
+    // A second finger is there to zoom: what the first one began is given up.
+    if (e.pointerType === 'touch' && !e.isPrimary) { cancel(); return true; }
     escaped.current = false;
     const t = e.target as HTMLElement, el = t.closest<HTMLElement>('[data-clip], [data-block]');
     if (e.button || still) return !!el;
@@ -64,15 +80,19 @@ export function useClipDrag(channels: readonly Channel[], rowH: number, ppt: num
       const r = e.currentTarget.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, was = chosenRegions();
       marquee.current = { x0: x, y0: y, x1: x, y1: y, pointer: e.pointerId, cx: e.clientX, cy: e.clientY, moved: false, base: add || e.pointerType === 'touch' ? was : new Set(), was };
       // Choosing with a finger adds and takes away, one tap at a time.
-      if (region) gesture.current = { id: region.id, ids: new Set(), grip, x: e.clientX, y: e.clientY, pointer: e.pointerId, moved: false, copy: false, slip: false, click: !(add || e.pointerType === 'touch') ? 'only' : selected.has(region.id) ? 'drop' : null };
+      if (region) gesture.current = { id: region.id, ids: new Set(), grip, x: e.clientX, y: e.clientY, pointer: e.pointerId, moved: false, copy: false, slip: false, click: !(add || e.pointerType === 'touch') ? 'only' : selected.has(region.id) ? 'drop' : null, view: null, left: 0 };
       if (region && !selected.has(region.id)) { chooseRegions(p, [...(add || e.pointerType === 'touch' ? selected : []), region.id]); setUi({ trackId: region.trackId }); }
       return !!region;
     }
     if (grip === 'takes') return true;
+    const touch = e.pointerType === 'touch';
+    // A finger scrolls over regions, and only takes hold of what is chosen.
+    if (touch && tool !== 'slip' && !selected.has(region.id)) { tap.current = { id: region.id, trackId: region.trackId, pointer: e.pointerId }; return true; }
+    const view = touch ? e.currentTarget.closest<HTMLElement>('.arr-scroll') : null;
     const had = selected.has(region.id), next = had ? selected : new Set(add ? [...selected, region.id] : [region.id]);
     if (!had) chooseRegions(p, next);
     if (getUi().trackId !== region.trackId) setUi({ trackId: region.trackId });
-    gesture.current = { id: region.id, ids: next, grip, x: e.clientX, y: e.clientY, pointer: e.pointerId, moved: false, copy: e.altKey && !e.shiftKey, slip: tool === 'slip' || (e.altKey && e.shiftKey), click: had && add ? 'drop' : next.size > 1 && !add ? 'only' : null };
+    gesture.current = { id: region.id, ids: next, grip, x: e.clientX, y: e.clientY, pointer: e.pointerId, moved: false, copy: e.altKey && !e.shiftKey, slip: tool === 'slip' || (e.altKey && e.shiftKey), click: had && add ? 'drop' : next.size > 1 && !add ? 'only' : null, view, left: view?.scrollLeft ?? 0 };
     return true;
   };
 
@@ -96,16 +116,38 @@ export function useClipDrag(channels: readonly Channel[], rowH: number, ppt: num
     if ((gesture.current || marquee.current) && !e.buttons) { cancel(); return; }
     if (marquee.current) { drawBox(e, marquee.current); return; }
     const g = gesture.current;
-    if (!g) return;
-    const dx = e.clientX - g.x, dy = e.clientY - g.y;
+    if (!g || g.pointer !== e.pointerId) return;
     if (!g.moved) {
-      if (Math.hypot(dx, dy) < 4) return;
+      if (Math.hypot(e.clientX - g.x, e.clientY - g.y) < (g.view ? 8 : 4)) return;
       g.moved = true;
       (e.currentTarget as Element).setPointerCapture(g.pointer);
     }
+    const point = { clientX: e.clientX, clientY: e.clientY, free: e.metaKey || e.ctrlKey };
+    drive(point);
+    if (!g.view) return;
+    last.current = point; setFinger({ x: e.clientX, y: e.clientY, grip: g.grip });
+    if (!glide.current) glide.current = requestAnimationFrame(follow);
+  };
+  /** Scroll for as long as the finger rests near the edge that it went to. */
+  const follow = () => {
+    const g = gesture.current, view = g?.view, at = last.current;
+    glide.current = 0;
+    if (!g || !view || !at) return;
+    const r = view.getBoundingClientRect(), head = parseFloat(getComputedStyle(view).getPropertyValue('--arr-head')) || 0, by = at.clientX > Math.max(g.x, r.right - EDGE) ? PACE : at.clientX < Math.min(g.x, r.left + head + EDGE) ? -PACE : 0, was = view.scrollLeft;
+    if (!by) return;
+    view.scrollLeft += by;
+    if (view.scrollLeft !== was) driving.current(at);
+    glide.current = requestAnimationFrame(follow);
+  };
+
+  /** Show what the drag does when the pointer is here. */
+  const drive = ({ clientX, clientY, free }: Point) => {
+    const g = gesture.current;
+    if (!g) return;
+    const dx = clientX - g.x + (g.view ? g.view.scrollLeft - g.left : 0), dy = clientY - g.y;
     const all = regionsOf(p), mine = all.filter((x) => g.ids.has(x.id)), region = mine.find((x) => x.id === g.id), c = p.clips.find((x) => x.id === g.id);
     if (!region) { cancel(); return; }
-    const free = e.metaKey || e.ctrlKey, tempo = tempoOf(p), d = dx / ppt;
+    const tempo = tempoOf(p), d = dx / ppt;
     // Regions stick to the grid, to sections and to the edges of others, but not of their own passage, which moves with them. Holding Cmd or Ctrl lets go of them.
     const own = new Set([...g.ids, ...withTakes(p, g.ids)]), near = free || !sticks(choice) ? [] : [...edges, ...all.filter((x) => !own.has(x.id)).flatMap((x) => [x.start, Math.round(x.end)])];
     const snap = (tick: number) => (free ? Math.max(0, Math.round(tick)) : snapTick(tick, grid, near, Infinity));
@@ -132,7 +174,15 @@ export function useClipDrag(channels: readonly Channel[], rowH: number, ppt: num
     else { const end = clipEnd(p, c), s = Math.min(Math.max(0, tempo.between(Math.min(end, tempo.after(c.start, c.length - c.fadeOut) + d), end)), c.length - c.fadeIn); setChange({ run: (x) => ({ project: each(x, (y, id) => updateClips(y, [id], { fadeOut: Math.min(s, was(id).length - was(id).fadeIn) })) }), note: `Fade out ${secs(s)}`, at: g.id }); }
   };
 
-  const onPointerUp = () => {
+  const driving = useRef(drive);
+  useEffect(() => { driving.current = drive; });
+
+  const onPointerUp = (e: PointerEvent) => {
+    const chose = tap.current;
+    tap.current = null;
+    if (chose?.pointer === e.pointerId) { chooseRegions(p, [chose.id]); setUi({ trackId: chose.trackId }); return false; }
+    // Another finger than the one that drags.
+    if (gesture.current && gesture.current.pointer !== e.pointerId) return true;
     const g = gesture.current, m = marquee.current;
     if (g && !g.moved && g.click) chooseRegions(p, g.click === 'only' ? [g.id] : [...selected].filter((id) => id !== g.id));
     if (g?.moved && change) {
@@ -143,8 +193,17 @@ export function useClipDrag(channels: readonly Channel[], rowH: number, ppt: num
       if (track) setUi({ trackId: track });
     }
     gesture.current = null; marquee.current = null;
-    setChange(null); setBox(null);
+    setChange(null); setBox(null); rest();
     return !!g?.moved || !!m?.moved || escaped.current;
   };
-  return { clips: preview.clips, blocks: preview.blocks, box, note: change?.note ?? '', noteAt: change?.at ?? null, dragging, onPointerDown, onPointerMove, onPointerUp, cancel };
+  /** What a finger hides, in words: where the region begins, or where the edge is that it holds. */
+  const says = () => {
+    if (!finger || !change) return '';
+    if (change.note) return change.note;
+    const r = regionsOf(preview).find((x) => x.id === change.at);
+    if (!r) return '';
+    const { bar, beat, sixteenth } = positionAt(layoutSong(preview).metres, Math.round(finger.grip === 'end' ? r.end : r.start));
+    return `Bar ${bar}, beat ${beat}${sixteenth > 1 ? `.${sixteenth}` : ''}`;
+  };
+  return { finger: finger && { ...finger, says: says() }, clips: preview.clips, blocks: preview.blocks, box, note: change?.note ?? '', noteAt: change?.at ?? null, dragging, onPointerDown, onPointerMove, onPointerUp, cancel };
 }

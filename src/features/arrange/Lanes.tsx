@@ -167,7 +167,7 @@ export function Lanes({ lines, arrangement, channels, rows, rowH, ppt, zoom, spa
     <div className="arr-lanes" role="grid" aria-label="Regions. Arrow keys choose a track and a section, Enter opens the editor" aria-rowcount={channels.length} tabIndex={0} data-owns-arrows
       data-tool={tool} aria-multiselectable
       aria-activedescendant={clipIds.size ? `clip-${[...clipIds][0]}` : blockIds.size ? `block-${[...blockIds][0]}` : selectedRow >= 0 ? `arr-${selectedRow}-${active}-0` : undefined} style={{ height, width }} onClick={onClick} onDoubleClick={onDouble} onContextMenu={onMenu} onKeyDown={onKey}
-      onPointerDown={(e: PointerEvent) => { dragged.current = false; drag.onPointerDown(e); }} onPointerMove={drag.onPointerMove} onPointerUp={() => { dragged.current = drag.onPointerUp(); }} onPointerCancel={drag.cancel}>
+      onPointerDown={(e: PointerEvent) => { dragged.current = false; drag.onPointerDown(e); }} onPointerMove={drag.onPointerMove} onPointerUp={(e) => { dragged.current = drag.onPointerUp(e); }} onPointerCancel={drag.cancel}>
       <svg className="arr-grid" width={width} height={height} aria-hidden><path className="beats fine" d={grid.fine} /><path className="beats" d={grid.beats} /><path className="bars" d={grid.bars} /></svg>
       {rows.map((row) => {
         const c = channels[row];
@@ -196,6 +196,7 @@ export function Lanes({ lines, arrangement, channels, rows, rowH, ppt, zoom, spa
           </div>
         );
       })}
+      {drag.finger?.says && <output className="arr-bubble" style={{ left: drag.finger.x, top: drag.finger.y }}>{drag.finger.says}</output>}
       {drag.box && <i className="arr-marquee" style={{ left: Math.min(drag.box.x0, drag.box.x1), top: Math.min(drag.box.y0, drag.box.y1), width: Math.abs(drag.box.x1 - drag.box.x0), height: Math.abs(drag.box.y1 - drag.box.y0) }} />}
     </div>
   );

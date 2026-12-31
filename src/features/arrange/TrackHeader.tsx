@@ -65,8 +65,8 @@ export function TrackHeader({ channel: c, selected, compact, renaming, dragging,
       {renaming
         ? <InlineName value={c.name} max={LIMITS.trackName} label="Track name" onDone={(name) => { if (name) a.rename(c.id, name); onRename(null); }} />
         : (
-          <button type="button" className="arr-head-name" aria-pressed={several ? picked : selected || picked} aria-haspopup={compact && !several ? 'menu' : undefined} title={compact ? c.name : `${c.name}${c.band ? ', follows the chords' : ''}. Double-click to rename, drag to reorder. Shift, Cmd or Ctrl and a click choose several`}
-            onClick={(e) => { if (hold.skip()) return; const how = howOf(e); if (several || how !== 'only') { chosen.choose(c.id, several && how === 'only' ? 'toggle' : how); return; } chosen.choose(c.id, 'only'); if (compact) setMenu(e.currentTarget.getBoundingClientRect()); }} onDoubleClick={compact ? undefined : startRename}>
+          <button type="button" className="arr-head-name" aria-pressed={several ? picked : selected || picked} aria-haspopup={compact && selected && !several ? 'menu' : undefined} title={compact ? c.name : `${c.name}${c.band ? ', follows the chords' : ''}. Double-click to rename, drag to reorder. Shift, Cmd or Ctrl and a click choose several`}
+            onClick={(e) => { if (hold.skip()) return; const how = howOf(e); if (several || how !== 'only') { chosen.choose(c.id, several && how === 'only' ? 'toggle' : how); return; } chosen.choose(c.id, 'only'); if (compact && selected) setMenu(e.currentTarget.getBoundingClientRect()); }} onDoubleClick={compact ? undefined : startRename}>
             <span>{compact && <TrackIcon id={c.icon} size={13} />}{c.name}</span>{compact && <small>{c.sound}</small>}
           </button>
         )}

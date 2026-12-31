@@ -375,10 +375,11 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
           <button type="button" className="btn ghost" onClick={chosen.clear}>Done</button>
         </div>
       )}
-      {!chosen.ids.length && (tool !== 'move' || clips.chosen.size > 1) && (
+      {!chosen.ids.length && (tool !== 'move' || clips.chosen.size > (coarse ? 0 : 1)) && (
         <div className="arr-chosen" role="group" aria-label="Chosen regions">
-          <span role="status">{clips.chosen.size > 1 ? `${clips.chosen.size} regions` : tool === 'slip' ? 'Drag a recording to move its sound' : tool === 'select' ? 'Drag over regions to choose them' : ''}</span>
+          <span role="status">{clips.chosen.size > 1 ? `${clips.chosen.size} regions` : tool === 'slip' ? 'Drag a recording to move its sound' : tool === 'select' ? (coarse ? 'Tap regions to choose them' : 'Drag over regions to choose them') : clips.name}</span>
           {clips.chosen.size > 0 && <MenuButton className="btn" label="What to do with the chosen regions" title="Copy, move, join, delete" items={clips.items()}>Actions</MenuButton>}
+          {coarse && tool === 'move' && <button type="button" className="btn" title="Tap other regions to add them" onClick={() => setArrange({ tool: 'select' })}>Select more</button>}
           <button type="button" className="btn ghost" onClick={() => { setUi({ clipIds: new Set() }); setArrange({ tool: 'move' }); }}>Done</button>
         </div>
       )}
