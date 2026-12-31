@@ -25,6 +25,8 @@
 .fx-screen .zero { stroke: var(--stage-text); stroke-opacity: 0.3; fill: none; vector-effect: non-scaling-stroke; }
 .fx-screen .curve { fill: none; stroke: var(--stage-text); stroke-width: 1.8; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .fx-screen .curve-fill { fill: var(--stage-text); fill-opacity: 0.07; }
+.fx-screen .curve.still { stroke-opacity: 0.45; }
+.fx-screen .reach { fill: none; stroke: var(--stage-text); stroke-opacity: 0.45; stroke-width: 1.2; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
 .eq-screen canvas { position: absolute; inset: 0; width: 100%; height: 100%; color: rgba(79, 181, 142, 0.38); }
 .handle { cursor: grab; touch-action: none; }
 .handle:active { cursor: grabbing; }

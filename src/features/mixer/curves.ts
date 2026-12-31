@@ -1,6 +1,8 @@
 // The arithmetic behind the pictures of the effect panel: what an equaliser or a compressor does, drawn
 // from the same filters and formulas as the sound.
 import { Biquad } from '../../audio/fx/dsp';
+import { dynamicNow, dynamicReach, dynamicResponse } from '../../audio/fx/kernels/dynamicEq';
+import { GRAPHIC_HZ, graphicResponse } from '../../audio/fx/kernels/graphicEq';
 import type { Params } from '../../audio/fx/types';
 
 export const F_LOW = 20, F_HIGH = 20000;
@@ -24,14 +26,16 @@ const kernels = import.meta.glob<Record<string, unknown>>(['../../audio/fx/kerne
 const eq8Response = Object.values(kernels).map((m) => m.eq8Response).find((f): f is Response => typeof f === 'function');
 
 /** One point of an equaliser that can be dragged, by the names of the parameters it moves. */
-export interface Handle { label: string; hz: string; gain?: string; q?: string; on?: string }
-export interface EqShape { response: Response; /** Range up and down, in dB. */ range: number; handles: (p: Params) => Handle[] }
+export interface Handle { label: string; /** A number is a frequency that stays where it is. */ hz: string | number; gain?: string; q?: string; on?: string }
+export interface EqShape { response: Response; /** Range up and down, in dB. */ range: number; handles: (p: Params) => Handle[]; /** How many bands, where one is shown at a time. */ bands?: number; /** For bands that move: the furthest they go, and where a reading of the meter has them. */ reach?: Response; now?: (p: Params, meter: number, hz: number, sampleRate: number) => number }
 
 /** Types of a band of the eight-band equaliser that have a gain. */
 const WITH_GAIN = new Set([1, 2, 4]);
 export function eqShape(type: string): EqShape | null {
   if (type === 'eq3') return { response: eq3Response, range: 20, handles: () => [{ label: 'L', hz: 'lowHz', gain: 'low' }, { label: 'M', hz: 'midHz', gain: 'mid' }, { label: 'H', hz: 'highHz', gain: 'high' }] };
-  if (type === 'eq8' && eq8Response) return { response: eq8Response, range: 26, handles: (p) => Array.from({ length: 8 }, (_, i) => { const n = i + 1; return { label: String(n), hz: `f${n}`, gain: WITH_GAIN.has(Math.round(p[`t${n}`])) ? `g${n}` : undefined, q: `q${n}`, on: `on${n}` }; }) };
+  if (type === 'eq8' && eq8Response) return { response: eq8Response, range: 26, bands: 8, handles: (p) => Array.from({ length: 8 }, (_, i) => { const n = i + 1; return { label: String(n), hz: `f${n}`, gain: WITH_GAIN.has(Math.round(p[`t${n}`])) ? `g${n}` : undefined, q: `q${n}`, on: `on${n}` }; }) };
+  if (type === 'graphiceq') return { response: graphicResponse, range: 16, handles: () => GRAPHIC_HZ.map((hz, i) => ({ label: hz >= 1000 ? `${hz / 1000}k` : String(Math.floor(hz)), hz, gain: `b${i + 1}` })) };
+  if (type === 'dynamiceq') return { response: dynamicResponse, reach: dynamicReach, now: dynamicNow, range: 26, bands: 4, handles: () => Array.from({ length: 4 }, (_, i) => { const n = i + 1; return { label: String(n), hz: `f${n}`, gain: `g${n}`, q: `q${n}`, on: `on${n}` }; }) };
   return null;
 }
 

@@ -89,11 +89,17 @@ export function EqDisplay({ insert, channel, params: p, shape, selected, onSelec
   });
   useEffect(() => () => { if (analyser.current) release(analyser.current); analyser.current = null; }, []);
 
-  const path = Array.from({ length: W / 2 + 1 }, (_, k) => { const x = k * 2; return `${k ? 'L' : 'M'}${x} ${y(shape.response(p, Math.min(rate / 2 - 1, xToHz(x / W)), rate)).toFixed(1)}`; }).join('');
+  const trace = (f: (hz: number) => number) => Array.from({ length: W / 2 + 1 }, (_, k) => { const x = k * 2; return `${k ? 'L' : 'M'}${x} ${y(f(Math.min(rate / 2 - 1, xToHz(x / W)))).toFixed(1)}`; }).join('');
+  const path = trace((hz) => shape.response(p, hz, rate));
+  const live = useRef<SVGPathElement>(null), drawn = useRef(NaN);
+  // Only drawn again when a band has moved. The still curve lies under it while nothing does.
+  useMeterValue(channel, insert, (v) => { if (shape.now && v !== drawn.current) { drawn.current = v; live.current?.setAttribute('d', v ? trace((hz) => shape.now!(p, v, hz, rate)) : ''); } });
+  const furthest = shape.reach ? trace((hz) => shape.reach!(p, hz, rate)) : '';
+  useEffect(() => { drawn.current = NaN; }, [path, furthest]);
   const isOn = (h: Handle) => !h.on || p[h.on] >= 0.5;
   const change = (e: PointerEvent, h: Handle): Record<string, number> => {
     const r = svg.current!.getBoundingClientRect(), patch: Record<string, number> = {};
-    if (!held(h.hz)) patch[h.hz] = Number(xToHz((e.clientX - r.left) / r.width).toPrecision(3));
+    if (typeof h.hz === 'string' && !held(h.hz)) patch[h.hz] = Number(xToHz((e.clientX - r.left) / r.width).toPrecision(3));
     if (h.gain && !held(h.gain)) patch[h.gain] = Math.round((0.5 - (e.clientY - r.top) / r.height) * 2 * shape.range * 10) / 10;
     // Taking hold of a band that is off turns it on.
     if (h.on && !isOn(h) && !held(h.on)) patch[h.on] = 1;
@@ -112,9 +118,11 @@ export function EqDisplay({ insert, channel, params: p, shape, selected, onSelec
         {LINES.map((hz) => <g key={hz}><path className="grid" d={`M${hzToX(hz) * W} 0V${H}`} />{[100, 1000, 10000].includes(hz) && <text x={hzToX(hz) * W + 2} y={H - 3}>{short(hz)}</text>}</g>)}
         {[-12, 0, 12].map((db) => <g key={db}><path className={db ? 'grid' : 'zero'} d={`M0 ${y(db)}H${W}`} />{db !== 0 && <text x={2} y={y(db) - 2}>{db > 0 ? `+${db}` : db}</text>}</g>)}
         <path className="curve-fill" d={`${path}L${W} ${H / 2}L0 ${H / 2}Z`} />
-        <path className="curve" d={path} />
+        {furthest && <path className="reach" d={furthest} />}
+        <path className={`curve ${shape.now ? 'still' : ''}`} d={path} />
+        {shape.now && <path className="curve" ref={live} />}
         {handles.map((h, i) => {
-          const cx = Math.min(W - 6, Math.max(6, hzToX(Math.min(F_HIGH, Math.max(F_LOW, p[h.hz]))) * W)), cy = h.gain ? Math.min(H - 8, Math.max(8, y(p[h.gain]))) : H / 2;
+          const cx = Math.min(W - 6, Math.max(6, hzToX(Math.min(F_HIGH, Math.max(F_LOW, typeof h.hz === 'number' ? h.hz : p[h.hz]))) * W)), cy = h.gain ? Math.min(H - 8, Math.max(8, y(p[h.gain]))) : H / 2;
           return (
             <g key={h.label} data-handle={i} className={`handle ${isOn(h) ? '' : 'off'} ${selected === i ? 'selected' : ''}`} transform={`translate(${cx} ${cy})`}
               onPointerDown={(e) => { if (e.button) return; e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); drag.current = { i, patch: null }; onSelect?.(i); }}

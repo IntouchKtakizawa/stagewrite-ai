@@ -88,8 +88,8 @@ describe.each(KERNELS.map((k) => [k.id, k] as const))('%s', (_, fx) => {
     const x = tone(100, 0.25, 0.5), y = make(0.5, (t) => 0.2 * Math.sin(2 * Math.PI * 80 * t + 1)), own = step(x), report: string[] = [];
     const worst = (r: { l: Float32Array; r: Float32Array }, from: number, to?: number) => Math.max(step(r.l, from, to), step(r.r, from, to));
     // A band at 0 dB does nothing, wherever it is moved.
-    const busy = Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].flatMap((n) => [[`on${n}`, 1], [`g${n}`, 6]]));
-    const base = fillParams(fx.params, fx.id === 'lofi' ? { hiss: 0, crackle: 0 } : fx.id === 'eq8' ? busy : {});
+    const busy = Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].flatMap((n) => [[`on${n}`, 1], [`g${n}`, 6]])), lively = Object.fromEntries([1, 2, 3, 4].flatMap((n) => [[`g${n}`, 4], [`d${n}`, -8], [`h${n}`, -40]]));
+    const base = fillParams(fx.params, fx.id === 'lofi' ? { hiss: 0, crackle: 0 } : fx.id === 'eq8' ? busy : fx.id === 'dynamiceq' ? lively : {});
     for (const d of fx.params) {
       const a = { ...base, [d.id]: d.min }, b = { ...base, [d.id]: d.max };
       // Effects that bend the wave have steps of their own, so compare with standing still.

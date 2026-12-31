@@ -95,13 +95,13 @@ function Controls({ place: { insert, channel }, effect, failure }: { place: Inse
     { id: 'remove', label: 'Remove effect', danger: true, rule: true, run: () => { api.update((q) => removeInsert(q, insert.id)); closeInsert(); } },
   ];
 
-  const shape = eqShape(effect.id), eight = effect.id === 'eq8' && !!shape;
+  const shape = eqShape(effect.id), bands = shape?.bands;
   const heldText = (d: ParamDef) => (heldBy(d.id) ? HELD : undefined);
   const control = (d: ParamDef) => (d.options
     ? <Choice key={d.id} def={d} value={saved[d.id]} held={heldText(d)} onChange={(v) => commit({ [d.id]: v })} />
     : <ParamKnob key={d.id} def={d} value={saved[d.id]} held={heldText(d)} onPreview={(v) => show({ [d.id]: v })} onCommit={(v, key) => commit({ [d.id]: v }, key)} />);
-  const shown = eight ? effect.params.filter((d) => !/\d$/.test(d.id) || d.id.endsWith(String(band + 1))) : effect.params;
-  const groups = [...new Set(shown.map((d) => (eight && /\d$/.test(d.id) ? `Band ${band + 1}` : d.group ?? '')))].map((name) => ({ name, defs: shown.filter((d) => (eight && /\d$/.test(d.id) ? `Band ${band + 1}` : d.group ?? '') === name) }));
+  const shown = bands ? effect.params.filter((d) => !/\d$/.test(d.id) || d.id.endsWith(String(band + 1))) : effect.params;
+  const groups = [...new Set(shown.map((d) => (bands && /\d$/.test(d.id) ? `Band ${band + 1}` : d.group ?? '')))].map((name) => ({ name, defs: shown.filter((d) => (bands && /\d$/.test(d.id) ? `Band ${band + 1}` : d.group ?? '') === name) }));
   return (
     <>
       {failure && (
@@ -118,10 +118,10 @@ function Controls({ place: { insert, channel }, effect, failure }: { place: Inse
       </div>
       {naming && <SaveAs label="Name of the preset" onDone={(name) => { setNaming(false); if (name && !saveFxPreset(insert.type, name, saved)) toast('The browser would not keep the preset. It is there until the page closes.'); }} />}
       <div className="fx-view" data-off={!insert.on || undefined}>
-        {shape && <EqDisplay insert={insert} channel={channel} params={values} shape={shape} selected={eight ? band : undefined} onSelect={eight ? setBand : undefined} held={heldBy} onPreview={show} onCommit={commit} />}
+        {shape && <EqDisplay insert={insert} channel={channel} params={values} shape={shape} selected={bands ? band : undefined} onSelect={bands ? setBand : undefined} held={heldBy} onPreview={show} onCommit={commit} />}
         {effect.id === 'compressor' ? <CompressorDisplay effect={effect} insert={insert} channel={channel} params={values} /> : effect.id === 'tune' ? <PitchDisplay insert={insert} channel={channel} /> : effect.meter && <FxMeter effect={effect} insert={insert} channel={channel} />}
         {effect.sidechain && <Sidechain insert={insert} channel={channel} />}
-        {eight && <Seg label="Band" value={band} options={Array.from({ length: 8 }, (_, i) => ({ value: i, label: i + 1 }))} onChange={setBand} />}
+        {bands && <Seg label="Band" value={band} options={Array.from({ length: bands }, (_, i) => ({ value: i, label: i + 1 }))} onChange={setBand} />}
         {effect.id.startsWith(PLUGIN) && <PluginWindow insert={insert} channel={channel} name={effect.name} />}
         {groups.map((g) => (
           <fieldset key={g.name} className="fx-group">
