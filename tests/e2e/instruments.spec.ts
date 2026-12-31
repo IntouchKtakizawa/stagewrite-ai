@@ -74,10 +74,8 @@ test.describe('the instrument browser', () => {
     await expect(page.getByText('My Sunday organ is saved with your presets')).toBeVisible();
 
     await page.reload();
-    // The letter is a shortcut only once the workspace is there.
-    await expect(page.locator('.steps-grid')).toBeVisible();
-    await page.keyboard.press('b');
-    await page.getByRole('tab', { name: 'Instruments' }).click();
+    // The browser comes back as it was left.
+    await expect(page.getByRole('tab', { name: 'Instruments' })).toHaveAttribute('aria-selected', 'true');
     await inst(page).getByLabel('Show', { exact: true }).selectOption({ label: 'Favourites (1)' });
     await expect(inst(page).locator('.inst-name')).toHaveText([name]);
     await inst(page).getByLabel('Show', { exact: true }).selectOption({ label: 'Your presets (1)' });

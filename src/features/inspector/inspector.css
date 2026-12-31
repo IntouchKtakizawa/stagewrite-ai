@@ -28,3 +28,6 @@
 .insp-ask { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: var(--s-2) 0 var(--s-2) var(--s-3); border-left: 2px solid var(--accent); }
 .insp-ask p { margin: 0; line-height: 1.4; }
 @media (prefers-reduced-motion: reduce) { .insp-group h2 svg { transition: none; } }
+
+.insp-knobs { display: grid; gap: 8px; justify-items: start; }
+.insp-knobs .macros { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 8px; }

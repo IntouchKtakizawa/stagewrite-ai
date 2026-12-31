@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import type { Arrangement } from '../../audio/arrange';
 import { engine } from '../../audio/engine';
-import { useCommands } from '../../app/commands';
-import { setUi, showEditor, useStudio, useUi } from '../../app/studio';
+import { useCommands, type Command } from '../../app/commands';
+import { setUi, showEditor, useShows, useStudio, useUi } from '../../app/studio';
 import { setPlayScope, usePlayhead, useTransport } from '../../app/transport';
 import { MenuButton, MenuPopup, type MenuItem } from '../../components/Menu';
 import { IconAutomation, IconFollow, IconMinus, IconMore, IconPlus } from '../../components/Icons';
@@ -32,6 +32,7 @@ import { TakeHeader } from '../takes/TakeHeader';
 import { dropPast, owners, useOpenTakes, withTakeRows } from '../takes/rows';
 import { useTakes } from '../takes/useTakes';
 import { TrackHeader } from './TrackHeader';
+import { laneOf } from '../../state/mixer';
 import { useClipActions } from './useClipActions';
 import { useFileDrop } from './useFileDrop';
 import { useSectionActions } from './useSectionActions';
@@ -54,7 +55,9 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
   const sections = useSectionActions();
   const tracks = useChannelActions();
   const selectedId = useSelectedChannel();
-  const { zoom: mode, follow, tall, automation, targets, snap, relative, cross, tool } = useArrange();
+  const { zoom: mode, follow, targets, snap, relative, cross, tool, ...chosenView } = useArrange();
+  // What the level has no control for is as if it was off, and comes back with the level.
+  const studio = useShows('studio'), advanced = useShows('advanced'), automation = chosenView.automation && studio, tall = chosenView.tall && advanced;
   const rowH = (phone ? 72 : coarse ? 60 : 46) + (tall ? 40 : !automation || phone ? 0 : coarse ? 36 : 18);
   // Buses and the master have nothing on the timeline but their automation.
   const openTakes = useOpenTakes();
@@ -65,8 +68,10 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
   const selectedRow = rowOf(p, channels, selectedId);
   const lines = useMemo(() => (automation ? new Map(channels.map((c) => {
     const all = targetsOf(p, c.id), chosen = targets[`${p.id}/${c.id}`];
-    return [c.id, { all, target: all.find((t) => t.id === chosen) ?? all.find((t) => t.id === firstTarget(p, c.id)) ?? all[0] }] as const;
-  })) : null), [p, channels, automation, targets]);
+    const target = all.find((t) => t.id === chosen) ?? all.find((t) => t.id === firstTarget(p, c.id)) ?? all[0];
+    // Below Advanced: volume, pan, and whatever has a line already.
+    return [c.id, { all: advanced ? all : all.filter((t) => t === target || t.id === 'volume' || t.id === 'pan' || laneOf(p, c.id, t.id)), target }] as const;
+  })) : null), [p, channels, automation, targets, advanced]);
   const loopRegion = useUi((s) => s.loopRegion);
   const playing = useTransport((s) => s.status === 'playing');
   const { total, segments, metres, timeSig: ts } = arrangement;
@@ -267,7 +272,7 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
   // ---------- commands ----------
   const channel = channels.find((c) => c.id === selectedId), several = chosen.ids.length > 1, kind = chosen.ids.some((id) => p.buses.some((b) => b.id === id)) ? 'channel' : 'track', them = several ? `${chosen.ids.length} ${kind}s` : channel?.name ?? 'track';
   const section = p.sections[active];
-  const lastSection = p.sections.length - 1;
+  const lastSection = p.sections.length - 1, own = selectedId ? tracks.channelItems(selectedId) : [];
   useCommands([
     { id: 'song.rename', label: 'Rename section', menu: 'Song', group: 'section', keys: ['F2'], run: () => { reveal(active); setRenamingSection(true); } },
     { id: 'song.length', label: 'Length, metre and key…', menu: 'Song', group: 'section', run: () => setLengthOf(active) },
@@ -283,6 +288,7 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
     { id: 'song.trackshow', label: 'Show hidden tracks', menu: 'Song', group: 'track', enabled: hidden.length > 0, why: 'no track is hidden', run: () => tracks.show(hidden) },
     { id: 'song.marker', label: 'Add marker at the playhead', menu: 'Song', group: 'marks', keys: ['Alt+J'], run: addMark },
     { id: 'song.tempo', label: 'Change tempo at the playhead…', menu: 'Song', group: 'marks', keys: ['Alt+B'], run: addTempo },
+    ...(['bounce', 'freeze'] as const).map((id): Command => { const it = selectedId ? own.find((m) => m.id === id) : undefined; return { id: `song.${id}`, label: it ? `${it.label}: ${channel?.name ?? 'track'}` : id === 'freeze' ? 'Freeze a track' : 'Bounce a track', menu: 'Song', group: 'track', hidden: true, enabled: !!it && !it.disabled, why: it?.why ?? 'choose a track first', run: () => it?.run?.() }; }),
     { id: 'play.loopsection', label: 'Loop this section', menu: 'Playback', group: 'loop', keys: ['Alt+L'], run: () => loopSection(active) },
     { id: 'play.loopclear', label: 'Clear loop region', menu: 'Playback', group: 'loop', keys: ['Alt+Shift+L'], enabled: !!loop, run: () => setUi({ loopRegion: null }) },
     ...takes.commands,
@@ -323,10 +329,12 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
                 <MenuButton label="Arrangement view" items={[
                   { id: 'in', label: 'Zoom in', run: () => zoomBy(1.6) }, { id: 'out', label: 'Zoom out', run: () => zoomBy(1 / 1.6) },
                   { id: 'fit', label: 'Fit song', checked: mode === 'fit', run: () => setArrange({ zoom: 'fit' }) },
-                  { id: 'follow', label: 'Follow the playhead', checked: follow, run: () => setArrange({ follow: !follow }), rule: true },
-                  { id: 'automation', label: 'Show automation', checked: automation, run: () => setArrange({ automation: !automation }) },
-                  { id: 'tall', label: 'Taller tracks', checked: tall, run: () => setArrange({ tall: !tall }) },
-                  { id: 'snap', label: 'Snap to the grid', items: snapItems }, { id: 'tool', label: 'What dragging does', items: toolItems.map((x) => ({ ...x, rule: false })) },
+                  ...(studio ? [
+                    { id: 'follow', label: 'Follow the playhead', checked: follow, run: () => setArrange({ follow: !follow }), rule: true },
+                    { id: 'automation', label: 'Show automation', checked: automation, run: () => setArrange({ automation: !automation }) },
+                    ...(advanced ? [{ id: 'tall', label: 'Taller tracks', checked: tall, run: () => setArrange({ tall: !tall }) }] : []),
+                    { id: 'snap', label: 'Snap to the grid', items: snapItems }, { id: 'tool', label: 'What dragging does', items: toolItems.map((x) => ({ ...x, rule: false })) },
+                  ] : []),
                   { id: 'loop', label: 'Loop this section', run: () => loopSection(active) },
                   { id: 'clear', label: 'Clear loop region', disabled: !loop, hint: loop ? undefined : 'No loop set', run: () => setUi({ loopRegion: null }) },
                 ]}><IconMore size={18} /></MenuButton>
@@ -334,9 +342,9 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
             ) : (
               <>
                 <span className="arr-corner-start">{addButton}{hidden.length > 0 && <MenuButton className="arr-hidden" label={`${hidden.length} hidden ${hidden.length === 1 ? 'track' : 'tracks'}`} title="Tracks that play without being shown" items={tracks.hiddenItems()}>{hidden.length} hidden</MenuButton>}</span>
-                <MenuButton className="arr-snap" label={`Snap: ${snapName.label}`} title="What dragging sticks to, and what it does" items={[...snapItems, ...toolItems]}>{snapName.short}</MenuButton>
+                {studio && <><MenuButton className="arr-snap" label={`Snap: ${snapName.label}`} title="What dragging sticks to, and what it does" items={[...snapItems, ...toolItems]}>{snapName.short}</MenuButton>
                 <button type="button" className="icon-btn automation" aria-pressed={automation} aria-label="Show automation" title="Show automation" onClick={() => setArrange({ automation: !automation })}><IconAutomation size={15} /></button>
-                <button type="button" className="icon-btn" aria-pressed={follow} aria-label="Follow the playhead" title="Follow the playhead" onClick={() => setArrange({ follow: !follow })}><IconFollow size={15} /></button>
+                <button type="button" className="icon-btn" aria-pressed={follow} aria-label="Follow the playhead" title="Follow the playhead" onClick={() => setArrange({ follow: !follow })}><IconFollow size={15} /></button></>}
                 <span className="arr-zoom" role="group" aria-label="Zoom">
                   <button type="button" className="icon-btn" aria-label="Zoom out" title="Zoom out" onClick={() => zoomBy(1 / 1.35)}><IconMinus size={13} /></button>
                   <button type="button" className="arr-fit" aria-pressed={mode === 'fit'} title="Fit the whole song" onClick={() => setArrange({ zoom: 'fit' })}>Fit</button>

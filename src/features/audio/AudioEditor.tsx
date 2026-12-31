@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { setUi, useStudio, useUi } from '../../app/studio';
+import { setUi, useShows, useStudio, useUi } from '../../app/studio';
 import { soundingRegions, toMono } from '../../audio/analysis';
 import { analyse } from '../../audio/analysis/run';
 import { isSliced, loadAsset, shapedSeconds } from '../../audio/clips/buffers';
@@ -73,7 +73,7 @@ function ClipEditor({ clip: c }: { clip: AudioClip }) {
   const [editing, setEditing] = useState(false), [hit, setHit] = useState<number | null>(null), [busy, setBusy] = useState(false);
   const [sense, setSense] = useState(0.5), [grid, setGrid] = useState(120), [strength, setStrength] = useState(100), [floor, setFloor] = useState(-48);
   const [facts, setFacts] = useState<{ asset: string; facts: SoundFacts } | null>(null);
-  const [view, setView] = useState(lastView);
+  const [chosenView, setView] = useState(lastView), studio = useShows('studio'), advanced = useShows('advanced'), view = advanced ? chosenView : 'sound';
   const spectrum = useSpectrum(sound.buffer ?? null, view === 'spectrum');
   const known = facts?.asset === c.asset ? facts.facts : null, bpm = known?.tempo?.bpm ?? null;
   const edit = (f: (now: Project) => Project, key?: string) => api.update(f, key ? { key: `${c.id}-${key}` } : undefined);
@@ -212,12 +212,12 @@ function ClipEditor({ clip: c }: { clip: AudioClip }) {
       <header className="sm-head">
         <h2 className="ae-name">{c.name}</h2>
         <span className="sm-facts"><span>{c.length.toFixed(2)} s</span>{file.info && <span>{file.info.channels === 1 ? 'Mono' : 'Stereo'}, {(file.info.sampleRate / 1000).toFixed(1)} kHz</span>}{known?.key && <span>{keyName(known.key, flats)}{known.key.estimated ? ' (estimate)' : ''}</span>}</span>
-        <Seg label="View" value={view} options={[{ value: 'sound', label: 'Sound' }, { value: 'notes', label: 'Notes' }, { value: 'spectrum', label: 'Spectrum' }]} onChange={(v) => { lastView = v; setView(v); }} />
+        {advanced && <Seg label="View" value={view} options={[{ value: 'sound', label: 'Sound' }, { value: 'notes', label: 'Notes' }, { value: 'spectrum', label: 'Spectrum' }]} onChange={(v) => { lastView = v; setView(v); }} />}
         <span role="status" className="ae-status">{sound.working || busy || spectrum.working ? 'Working…' : spectrum.failed ? 'The spectrum could not be worked out.' : ''}</span>
         <span className="sm-gap" />
         {takes.length > 1 && <label className="ae-takes">Take <select className="select" value={takeOf(p, c)?.id} onChange={(e) => { const id = e.target.value; const next = swapTake(api.current(), c.id, id), now = heardAt(next, c.takes, c.start + 1); edit(() => next); if (now) setUi({ clipIds: new Set([now.id]) }); }}>{takes.map((x) => <option key={x.id} value={x.id}>Take {takeNumber(takes, x)}, {x.length.toFixed(1)} s</option>)}</select></label>}
-        <button type="button" className="btn" onClick={() => openInSampler(c.asset)}>Open in sampler</button>
-        <button type="button" className="btn" onClick={() => chopSample(c.asset)}>Chop</button>
+        {studio && <><button type="button" className="btn" onClick={() => openInSampler(c.asset)}>Open in sampler</button>
+        <button type="button" className="btn" onClick={() => chopSample(c.asset)}>Chop</button></>}
       </header>
       <div className="sm-body"><div className="sm-main">
         {view === 'notes' && seconds ? <NotesView clip={c} seconds={seconds} sound={sound.state === 'ready' && !sound.working ? sound.buffer : null} /> : <>
@@ -271,7 +271,7 @@ function ClipEditor({ clip: c }: { clip: AudioClip }) {
               <button type="button" className="btn" onClick={() => edit((now) => stretchClips(now, [c.id], speedForTempo(now, c, bpm)))}>Match the song, {+songBpm.toFixed(1)} BPM</button>
             </>}
           </section>
-          <section className="sm-panel"><h3>Timing</h3>
+          {studio && <><section className="sm-panel"><h3>Timing</h3>
             <div className="sm-row">
               <label className="sm-field"><span>Sensitivity</span><input type="range" min={0} max={1} step={0.05} value={sense} aria-label="Sensitivity of finding hits" onChange={(e) => { const s = Number(e.target.value); setSense(s); if (c.hits) again(s); }} /></label>
               <label className="sm-field"><span>Grid</span><select className="select" aria-label="Grid to fit to" value={grid} onChange={(e) => setGrid(Number(e.target.value))}>{GRIDS.map(([n, v]) => <option key={v} value={v}>{n}</option>)}</select></label>
@@ -281,7 +281,7 @@ function ClipEditor({ clip: c }: { clip: AudioClip }) {
               <button type="button" className="btn" disabled={off} onClick={() => void quantise()}>Fit to the beat</button>
               <button type="button" className="btn ghost" disabled={off} onClick={() => void find()}>{lines.length ? `${lines.length} hits` : 'Find hits'}</button>
               <button type="button" className="btn ghost" disabled={off} onClick={() => void markHits()}>Mark hits</button>
-              <button type="button" className="btn ghost" disabled={!c.warp.length} onClick={() => { edit((now) => clearMarkers(now, c.id, seconds)); setMarker(null); }}>Clear markers</button>
+              <button type="button" className="btn ghost" disabled={!c.warp.length} title={c.warp.length ? undefined : 'There are no timing markers'} onClick={() => { edit((now) => clearMarkers(now, c.id, seconds)); setMarker(null); }}>Clear markers</button>
             </div>
             <div className="sm-row">
               <Toggle on={editing} label="Edit hits" title="Drag a hit to move it, Delete to take it away, double-click the waveform to add one" onChange={setEditing} />
@@ -294,7 +294,7 @@ function ClipEditor({ clip: c }: { clip: AudioClip }) {
           <section className="sm-panel"><h3>Silence</h3><div className="sm-row">
             <label className="sm-field"><span>Quieter than</span><NumberField label="Silence is quieter than" value={floor} min={-80} max={-12} onChange={setFloor} format={(v) => `${v} dB`} /></label>
             <button type="button" className="btn" disabled={off || !!c.loopLength} onClick={silence}>Cut out silence</button>
-          </div></section>
+          </div></section></>}
         </div>
         </>}
       </div></div>

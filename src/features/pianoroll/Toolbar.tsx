@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { isMac, keyLabel, runCommand, useCommand } from '../../app/commands';
-import { setUi, useStudio, useUi } from '../../app/studio';
+import { setUi, useShows, useStudio, useUi } from '../../app/studio';
 import { noteTracks } from '../../state/schema';
 import { IconChevron, IconMagnet, IconMore, IconPencil, IconPointer, IconTrash } from '../../components/Icons';
 import { MenuButton, type MenuItem } from '../../components/Menu';
@@ -25,7 +25,7 @@ import { isItem, useCommandButtons } from './useCommandButtons';
 interface Props { cramped: boolean; /** Name of the chord that the selected notes make. */ chord: string | null; others: ReturnType<typeof otherParts>; /** False where the rows are sounds and not notes. */ melodic: boolean }
 
 export function Toolbar({ cramped, chord, others, melodic }: Props) {
-  const quantiser = useCommand('notes.quantise');
+  const quantiser = useCommand('notes.quantise'), studio = useShows('studio');
   const { api, project: p, section, track, toast } = useStudio();
   const grid = useUi((s) => s.grid);
   const snap = useUi((s) => s.snap);
@@ -124,14 +124,14 @@ export function Toolbar({ cramped, chord, others, melodic }: Props) {
         <button type="button" className={room > 1 ? 'btn ghost' : 'icon-btn'} aria-label="Quantise" title={`Quantise to ${groove ? grooves.find((g) => g.id === groove)?.name : gridLabel} (Q)`} disabled={quantiser?.enabled === false} onClick={() => runCommand('notes.quantise')}><IconQuantise />{room > 1 && 'Quantise'}</button>
         <button type="button" className="icon-btn pr-caret" aria-label="Quantise options" title="Quantise options" aria-haspopup="dialog" aria-expanded={panel?.id === 'quantise'} data-panel="quantise" onClick={() => open('quantise')}><IconChevron size={13} /></button>
       </div>}
-      {room > 0 && <span className="pr-anchor" data-panel="strum chop arpeggiate flam humanise chords arp"><MenuButton items={tools} label="Note tools" className={room > 1 ? 'btn ghost' : 'icon-btn'}><IconTools />{room > 1 && 'Tools'}</MenuButton></span>}
+      {room > 0 && studio && <span className="pr-anchor" data-panel="strum chop arpeggiate flam humanise chords arp"><MenuButton items={tools} label="Note tools" className={room > 1 ? 'btn ghost' : 'icon-btn'}><IconTools />{room > 1 && 'Tools'}</MenuButton></span>}
       {track?.arp && room > 0 && <button type="button" className="btn ghost pr-arp" aria-label="Arpeggiator is on" title="Arpeggiator is on: held notes are played one after another" onClick={() => open('arp')}>Arp</button>}
       {room < 2 && button('edit.delete', () => <IconTrash size={18} />, 'select notes first')}
       {room > 1 && <><span className="pr-rule" />
         <MenuButton items={scales} label="Scale" title={melodic && stay ? `Notes stay in ${keyName}` : 'Scale'} className={`icon-btn ${melodic && stay ? 'on' : ''}`}><IconScaleRows /></MenuButton>
-        <MenuButton items={behind} label="Notes of other tracks"><IconGhosts /></MenuButton>
-        <button type="button" className="icon-btn" aria-label="Velocity lane" aria-pressed={velocity} title={cramped && velocity ? 'Velocity lane: make the editor taller to see it' : 'Velocity lane'} onClick={() => setRoll({ velocity: !velocity })}><IconVelocity /></button>
-        <button type="button" className="icon-btn" aria-label="Pedal and wheel lane" aria-pressed={lane} title="Pedal and wheel lane" onClick={() => setLane({ open: !lane })}><IconBend /></button></>}
+        {studio && <MenuButton items={behind} label="Notes of other tracks"><IconGhosts /></MenuButton>}
+        {(studio || velocity) && <button type="button" className="icon-btn" aria-label="Velocity lane" aria-pressed={velocity} title={cramped && velocity ? 'Velocity lane: make the editor taller to see it' : 'Velocity lane'} onClick={() => setRoll({ velocity: !velocity })}><IconVelocity /></button>}
+        {(studio || lane) && <button type="button" className="icon-btn" aria-label="Pedal and wheel lane" aria-pressed={lane} title="Pedal and wheel lane" onClick={() => setLane({ open: !lane })}><IconBend /></button>}</>}
       {room > 0 && <><span className="pr-rule" />
         <button type="button" className="icon-btn" aria-label="MIDI keyboard" aria-pressed={midi.status === 'on'} title={midiTitle} disabled={midi.status === 'asking'} onClick={() => { if (midi.status === 'on') { setArmed(false); disconnectMidi(); } else void askMidi(toast); }}><IconMidi /></button>
         <button type="button" className="icon-btn pr-record" aria-label="Record" aria-pressed={armed} title={armed ? 'Recording is on: press play and play your MIDI keyboard' : 'Record from a MIDI keyboard while the song plays'} onClick={() => { void arm(); }}><IconRecord /></button>

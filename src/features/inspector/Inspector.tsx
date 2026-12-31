@@ -1,5 +1,5 @@
 import { useId, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { setUi, useStudio, useUi, type InspectorTab } from '../../app/studio';
+import { setUi, useShows, useStudio, useUi, type InspectorTab } from '../../app/studio';
 import { trackSound } from '../band/channels';
 import { IconChevron, IconCopy } from '../../components/Icons';
 import { NumberField } from '../../components/NumberField';
@@ -19,6 +19,7 @@ import { EffectPanel } from '../mixer/EffectPanel';
 import { useOpenInsert } from '../mixer/inserts';
 import { ProjectNotes } from '../projects/ProjectNotes';
 import { showLine, useAutomation } from '../mixer/useAutomation';
+import { FinishRow, SoundKnobs } from './SimpleGroups';
 import { InstrumentOptions } from './InstrumentOptions';
 import { formatLength, formatPlace, nearestShift, parseLength, parsePitch, parsePlace, setGenre, setMode, setMood, transposeSection, transposeTrack } from './song';
 import { useScrub } from './useScrub';
@@ -27,7 +28,8 @@ import './inspector.css';
 export function Inspector() {
   const tab = useUi((s) => s.inspector);
   const base = useId();
-  const effect = useOpenInsert();
+  // Below Studio an effect has no controls of its own. It stays chosen, and shows again with its level.
+  const open = useOpenInsert(), effect = useShows('studio') ? open : null;
   const tabs: { id: InspectorTab; label: string }[] = [{ id: 'details', label: 'Details' }, { id: 'compose', label: 'Compose' }];
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
@@ -49,13 +51,14 @@ export function Inspector() {
 
 function Details() {
   const { section, track } = useStudio();
-  const noteIds = useUi((s) => s.noteIds);
+  const noteIds = useUi((s) => s.noteIds), simple = !useShows('studio');
   const notes = track ? partNotes(section, track.id).filter((n) => noteIds.has(n.id)) : [];
   return (
     <>
       {notes.length > 0 && track && <NoteGroup key={`${section.id}-${track.id}`} notes={notes} track={track} />}
       <SectionGroup key={section.id} />
       {track ? <TrackGroup key={track.id} track={track} /> : <Group title="Track"><p className="insp-note">This song has no tracks yet. Add one in the arrangement to write notes.</p></Group>}
+      {simple && <Group title="Sound"><SoundKnobs /></Group>}
       <SongGroup />
       <Group title="Project notes"><ProjectNotes /></Group>
     </>
@@ -139,6 +142,7 @@ const Even = ({ label, text, onClick }: { label: string; text: string; onClick: 
 // ---------- section ----------
 
 function SectionGroup() {
+  const studio = useShows('studio');
   const { api, project: p, section } = useStudio();
   const act = useSectionActions(), scrub = useScrub(api);
   const i = p.sections.findIndex((s) => s.id === section.id), bar = barTicks(sectionSig(p, section));
@@ -151,9 +155,9 @@ function SectionGroup() {
       <Row label="Bars"><NumberField label="Bars" value={bars} min={filled} max={LIMITS.bars} onChange={(v, g) => scrub(`${section.id}-${g}`, (now) => setSectionBars(now, at(now), v))} />
         {filled > 1 && <span className="insp-unit">{filled === bars ? 'filled by its music' : `${filled} have music`}</span>}</Row>
       <Row label="Repeats"><NumberField label="Repeats" value={section.repeat} min={1} max={LIMITS.repeat} format={(v) => (v === 1 ? 'Plays once' : `${v} times`)} onChange={(v, g) => scrub(`${section.id}-${g}`, (now) => setSectionRepeat(now, at(now), v))} /></Row>
-      <SectionMetre index={i} row={Row} />
-      <SectionKeyFields index={i} row={Row} />
-      <Row label="Transpose"><Shift label="Move this section" disabled={empty ? 'This section is empty' : ''} onShift={(semis) => api.update((now) => transposeSection(now, at(now), semis))} /></Row>
+      {(studio || section.timeSig) && <SectionMetre index={i} row={Row} />}
+      {(studio || section.key) && <SectionKeyFields index={i} row={Row} />}
+      {studio && <Row label="Transpose"><Shift label="Move this section" disabled={empty ? 'This section is empty' : ''} onShift={(semis) => api.update((now) => transposeSection(now, at(now), semis))} /></Row>}
       <div className="insp-acts">
         <button type="button" className="btn" disabled={i === 0} title={i === 0 ? 'This is the first section' : 'Move the section earlier'} onClick={() => act.move(i, i - 1)}>Earlier</button>
         <button type="button" className="btn" disabled={i === p.sections.length - 1} title={i === p.sections.length - 1 ? 'This is the last section' : 'Move the section later'} onClick={() => act.move(i, i + 1)}>Later</button>
@@ -168,7 +172,7 @@ function SectionGroup() {
 function TrackGroup({ track: t }: { track: Track }) {
   const { api, project: p } = useStudio();
   const scrub = useScrub(api);
-  const volume = useAutomation(t.id, 'volume'), pan = useAutomation(t.id, 'pan');
+  const studio = useShows('studio'), volume = useAutomation(t.id, 'volume'), pan = useAutomation(t.id, 'pan');
   const set = (g: string, patch: Partial<Track>) => scrub(`${t.id}-${g}`, (now) => updateTrack(now, t.id, patch));
   const db = Math.max(DB_FLOOR, Math.round(gainToDb(t.volume) * 10) / 10);
   const empty = !p.sections.some((s) => partNotes(s, t.id).length), audio = t.kind === 'audio';
@@ -181,7 +185,7 @@ function TrackGroup({ track: t }: { track: Track }) {
         : <NumberField label="Volume" value={db} min={DB_FLOOR} max={0} step={0.1} coarse={0.5} format={(v) => dbText(dbToGain(v))} parse={(s) => (/^silent$/i.test(s.trim()) ? DB_FLOOR : Number.isNaN(parseFloat(s.replace('−', '-'))) ? null : parseFloat(s.replace('−', '-')))} onChange={(v, g) => scrub(`${t.id}-${g}`, (now) => setFader(now, [t.id], t.id, dbToGain(v)))} />}</Row>
       <Row label="Pan">{pan.automated ? <button type="button" className="btn" title="A line of automation moves this. Show the line on the timeline." onClick={() => showLine(p.id, t.id, 'pan')}>{panText((pan.value ?? 0.5) * 2 - 1)}, automated</button>
         : <NumberField label="Pan" value={Math.round(t.pan * 50)} min={-50} max={50} format={(v) => panText(v / 50)} parse={parsePan} onChange={(v, g) => set(g, { pan: v / 50 })} />}</Row>
-      {t.kind === 'instrument' && <><Row label="Clef"><Seg label="Clef" value={t.clef} options={[{ value: 'treble', label: 'Treble' }, { value: 'bass', label: 'Bass' }]} onChange={(clef) => api.update((now) => updateTrack(now, t.id, { clef }))} /></Row>
+      {studio && t.kind === 'instrument' && <><Row label="Clef"><Seg label="Clef" value={t.clef} options={[{ value: 'treble', label: 'Treble' }, { value: 'bass', label: 'Bass' }]} onChange={(clef) => api.update((now) => updateTrack(now, t.id, { clef }))} /></Row>
       <Row label="Transpose"><Shift label="Move this track" disabled={empty ? 'This track has no notes' : ''} onShift={(semis) => api.update((now) => transposeTrack(now, t.id, semis))} /></Row></>}
     </Group>
   );
@@ -199,6 +203,7 @@ function parsePan(text: string): number | null {
 function SongGroup() {
   const { api, project: p, flats, toast } = useStudio();
   const scrub = useScrub(api);
+  const studio = useShows('studio');
   const [asked, setAsked] = useState<{ tonic: number; song: string } | null>(null);
   const holdsMusic = p.sections.some((s) => s.chords.length || Object.values(s.notes).some((n) => n.length));
   const to = asked && asked.song === p.id && asked.tonic !== p.tonic ? asked.tonic : null;
@@ -225,6 +230,7 @@ function SongGroup() {
       <Row label="Scale"><select className="select" aria-label="Scale" value={p.mode} onChange={(e) => api.update((now) => setMode(now, e.target.value as ModeId))}>{(Object.keys(MODES) as ModeId[]).map((m) => <option key={m} value={m}>{MODES[m].label}</option>)}</select></Row>
       <Row label="Tempo"><NumberField label="Tempo" value={p.bpm} min={BPM_MIN} max={BPM_MAX} format={(v) => `${v} BPM`} onChange={(v, g) => scrub(g, (now) => ({ ...now, bpm: clampBpm(v) }))} /></Row>
       <SongMetre row={Row} />
+      {!studio && <Row label="Finish"><FinishRow /></Row>}
       <Row label="Genre"><select className="select" aria-label="Genre" value={p.genre} onChange={(e) => genre(e.target.value as GenreId)}>{(Object.keys(GENRES) as GenreId[]).map((g) => <option key={g} value={g}>{GENRES[g].label}</option>)}</select></Row>
       <Row label="Mood"><select className="select" aria-label="Mood" value={p.mood} onChange={(e) => api.update((now) => setMood(now, e.target.value as MoodId))}>{(Object.keys(MOODS) as MoodId[]).map((m) => <option key={m} value={m}>{MOODS[m].label}, {MODES[MOODS[m].mode].label.toLowerCase()}</option>)}</select></Row>
       <p className="insp-note">Scale and mood name the notes the song uses. They do not move music that is already written. Genre shapes the band and the chords Compose writes.</p>

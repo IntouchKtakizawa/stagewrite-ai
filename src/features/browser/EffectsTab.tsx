@@ -1,5 +1,5 @@
 import { useState, type DragEvent } from 'react';
-import { useStudio } from '../../app/studio';
+import { useShows, useStudio } from '../../app/studio';
 import { IconSearch, IconStar, IconTrash } from '../../components/Icons';
 import { uid } from '../../music/theory';
 import { chainMacros } from '../../audio/fx/chains';
@@ -7,7 +7,7 @@ import { macroRecipes, replaceChain, type MacroRecipe } from '../../state/macros
 import { addInserts, channelName, insertsFull, stripOf } from '../../state/mixer';
 import { useSelectedChannel } from '../band/useChannelActions';
 import { CHAINS } from '../mixer/chains';
-import { findEffects, toggleFavourite, useFavourites } from '../mixer/catalog';
+import { effectsAt, findEffects, toggleFavourite, useFavourites } from '../mixer/catalog';
 import { SaveAs } from '../mixer/EffectPanel';
 import { DRAG_RECIPES, effectName, fromRecipes, openInsert, type Recipe } from '../mixer/inserts';
 import { dropChannelPreset, saveChannelPreset, usePresets } from '../mixer/presets';
@@ -20,10 +20,10 @@ const carry = (list: readonly Recipe[]) => (e: DragEvent) => { e.dataTransfer.se
 export function EffectsTab() {
   const { api, project: p, toast } = useStudio();
   const channel = useSelectedChannel() ?? 'master', name = channelName(p, channel);
-  const [words, setWords] = useState('');
+  const [words, setWords] = useState(''), advanced = useShows('advanced');
   const [naming, setNaming] = useState(false);
   const favourites = useFavourites(), mine = usePresets().channels, strip = stripOf(p, channel);
-  const shelves = findEffects(words, favourites), full = insertsFull(p, channel);
+  const studio = useShows('studio'), shelves = studio ? effectsAt(findEffects(words, favourites), advanced) : [], full = insertsFull(p, channel);
   const want = words.toLowerCase().split(/\s+/).filter(Boolean);
   const fits = (...text: string[]) => want.every((w) => text.join(' ').toLowerCase().includes(w));
   const chains = CHAINS.filter((c) => fits(c.name, c.for, c.about, 'chain channel')), own = mine.filter((c) => fits(c.name, 'preset channel', ...c.inserts.map((i) => effectName(i.type))));
@@ -46,8 +46,8 @@ export function EffectsTab() {
   return (
     <div className="effects-tab">
       <div className="fx-tab-head">
-        <label className="fx-search"><IconSearch size={14} /><input type="search" className="input" value={words} onChange={(e) => setWords(e.target.value)} placeholder="Search effects" aria-label="Search effects" autoComplete="off" spellCheck={false} /></label>
-        <p>{full ? <>{name} has no room for more effects.</> : <>A click adds to <strong>{name}</strong>. Drag to any other channel.</>}</p>
+        <label className="fx-search"><IconSearch size={14} /><input type="search" className="input" value={words} onChange={(e) => setWords(e.target.value)} placeholder={studio ? 'Search effects' : 'Search sounds'} aria-label="Search effects" autoComplete="off" spellCheck={false} /></label>
+        <p>{full && studio ? <>{name} has no room for more effects.</> : studio ? <>A click adds to <strong>{name}</strong>. Drag to any other channel.</> : <>A click gives <strong>{name}</strong> a ready-made sound. Its knobs are in the inspector.</>}</p>
       </div>
       {shelves.map((s) => (
         <section key={s.title} aria-label={s.title}>
@@ -62,11 +62,11 @@ export function EffectsTab() {
       ))}
       {chains.length > 0 && (
         <section aria-label="Channel chains">
-          <h2>Channel chains</h2>
+          <h2>{studio ? 'Channel chains' : 'Ready-made sounds'}</h2>
           {chains.map((c) => <div key={c.id} className="fx-row" draggable onDragStart={carry(c.inserts)}><button type="button" className="fx-item" title={`Takes the place of the effects on ${name}`} onClick={() => load(c.name, c.inserts, chainMacros(c))}><strong>{c.name}</strong><small>{c.for}. {c.about}</small></button></div>)}
         </section>
       )}
-      <section aria-label="Your channel presets">
+      {(studio || own.length > 0) && <section aria-label="Your channel presets">
         <h2>Your channel presets</h2>
         {own.map((c) => (
           <div key={c.id} className="fx-row" draggable onDragStart={carry(c.inserts)}>
@@ -75,8 +75,8 @@ export function EffectsTab() {
           </div>
         ))}
         {naming ? <SaveAs label="Name of the channel preset" onDone={save} />
-          : <button type="button" className="btn fx-save" disabled={!strip.inserts.length} title={strip.inserts.length ? undefined : `${name} has no effects yet`} onClick={() => setNaming(true)}>Save the effects of {name}</button>}
-      </section>
+          : studio && <button type="button" className="btn fx-save" disabled={!strip.inserts.length} title={strip.inserts.length ? undefined : `${name} has no effects yet`} onClick={() => setNaming(true)}>Save the effects of {name}</button>}
+      </section>}
       {!shelves.length && !chains.length && !own.length && <p className="fx-none">Nothing matches "{words}".</p>}
     </div>
   );

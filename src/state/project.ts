@@ -406,16 +406,17 @@ export type SaveState = 'new' | 'saved' | 'saving' | 'failed' | 'conflict';
 export interface SongConflict { theirs: Project | null }
 export type ConflictChoice = 'both' | 'mine' | 'theirs';
 
-function initialProject(): Project {
+function initialProject(fresh: () => Project): Project {
   const id = getCurrentId();
-  return (id ? getSong(id) : undefined) ?? newProject();
+  return (id ? getSong(id) : undefined) ?? fresh();
 }
 
 /** How the open song stands before anything is done to it. */
 const restState = (p: Project): SaveState => (!getSong(p.id) ? 'new' : isUnsaved(p.id) ? 'failed' : 'saved');
 
-export function useProject() {
-  const [h, setH] = useState<History<Project>>(() => startHistory(initialProject()));
+/** `fresh` makes the song that opens when there is none to go back to. */
+export function useProject(fresh: () => Project = newProject) {
+  const [h, setH] = useState<History<Project>>(() => startHistory(initialProject(fresh)));
   // Mirror for synchronous reads inside callbacks (never read during render).
   const ref = useRef(h);
   const [saveState, setSaveState] = useState<SaveState>(() => restState(h.present));

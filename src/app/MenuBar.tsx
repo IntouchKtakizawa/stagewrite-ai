@@ -1,24 +1,18 @@
 import { useCallback, useRef, useState, type KeyboardEvent } from 'react';
-import { MenuPopup, type MenuItem } from '../components/Menu';
-import { keyLabel, MENUS, useAllCommands, type Command, type MenuId } from './commands';
-
-export function menuItems(commands: Command[], menu: MenuId): MenuItem[] {
-  const list = commands.filter((c) => c.menu === menu && !c.hidden);
-  const order = [...new Set(list.map((c) => c.group ?? ''))];
-  return order.flatMap((g, gi) => list.filter((c) => (c.group ?? '') === g).map((c, i) => ({
-    id: c.id, label: c.label, hint: c.keys?.[0] && keyLabel(c.keys[0]), disabled: c.enabled === false, why: c.why, checked: c.checked, rule: gi > 0 && i === 0, run: c.run,
-  })));
-}
+import { MenuPopup } from '../components/Menu';
+import { MENUS, useAllCommands, type MenuId } from './commands';
+import { inMenu, menuItems } from './menus';
+import { useLevel } from './studio';
 
 /** File, Edit, Song… as in a desktop application. Left and right arrows move between open menus. */
 export function MenuBar() {
-  const commands = useAllCommands();
+  const commands = useAllCommands(), level = useLevel();
   const [open, setOpen] = useState<{ menu: MenuId; anchor: DOMRect; start: 'first' | 'last' | 'menu' } | null>(null);
   /** The one title that Tab reaches: the last one used. */
   const [entry, setEntry] = useState<MenuId>('File');
   const refs = useRef(new Map<MenuId, HTMLButtonElement>());
   const show = (menu: MenuId, start: 'first' | 'last' | 'menu') => { setEntry(menu); setOpen({ menu, start, anchor: refs.current.get(menu)!.getBoundingClientRect() }); };
-  const menus = MENUS.filter((m) => commands.some((c) => c.menu === m && !c.hidden));
+  const menus = MENUS.filter((m) => commands.some((c) => inMenu(c, m, level)));
   const side = (from: MenuId, dir: 1 | -1) => menus[(menus.indexOf(from) + dir + menus.length) % menus.length];
   const focus = (m: MenuId | undefined) => { if (m) { setEntry(m); refs.current.get(m)?.focus(); } };
   const openMenu = open?.menu;
@@ -46,7 +40,7 @@ export function MenuBar() {
           onPointerEnter={() => { if (open && openMenu !== m) show(m, 'menu'); }}
           onClick={(e) => { if (e.detail === 0) show(m, 'first'); }} onKeyDown={(e) => onKey(e, m)}>{m}</button>
       ))}
-      {open && <MenuPopup key={open.menu} items={menuItems(commands, open.menu)} anchor={open.anchor} start={open.start} label={open.menu} onClose={close} onSide={(d) => show(side(open.menu, d), 'first')} />}
+      {open && <MenuPopup key={open.menu} items={menuItems(commands, open.menu, level)} anchor={open.anchor} start={open.start} label={open.menu} onClose={close} onSide={(d) => show(side(open.menu, d), 'first')} />}
     </div>
   );
 }

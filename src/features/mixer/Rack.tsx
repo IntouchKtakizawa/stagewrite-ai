@@ -1,7 +1,7 @@
 import { useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react';
 import { effectOf } from '../../audio/fx/registry';
 import type { ParamDef } from '../../audio/fx/types';
-import { useStudio, useUi } from '../../app/studio';
+import { useShows, useStudio, useUi } from '../../app/studio';
 import { IconMore, IconPlus } from '../../components/Icons';
 import { MenuButton, MenuPopup, type MenuItem } from '../../components/Menu';
 import { macrosOf, mappedParam, removeMacro, renameMacro, turnMacro } from '../../state/macros';
@@ -23,7 +23,7 @@ const accepts = (e: DragEvent) => e.dataTransfer.types.includes(DRAG_INSERT) || 
 export function Rack({ id, name, actions }: { id: string; name: string; actions: Actions }) {
   const { api, project: p, toast } = useStudio();
   const strip = stripOf(p, id), macros = macrosOf(p, id), master = id === 'master';
-  const list = useRef<HTMLOListElement>(null);
+  const list = useRef<HTMLOListElement>(null), advanced = useShows('advanced');
   const [gap, setGap] = useState<number | null>(null);
   const [said, setSaid] = useState('');
 
@@ -67,7 +67,7 @@ export function Rack({ id, name, actions }: { id: string; name: string; actions:
             ...busItems(sendTo).map((m) => (sends.some((s) => s.bus === m.id) ? { ...m, disabled: true, why: 'already sends there' } : sends.length >= DAW_LIMITS.sends ? { ...m, disabled: true, why: `a channel holds up to ${DAW_LIMITS.sends} sends` } : m)),
             { id: 'new', label: 'New bus', rule: true, disabled: actions.busesFull, why: `a song holds up to ${DAW_LIMITS.buses} buses`, run: () => sendTo(actions.createBus()) },
           ]}><IconPlus size={12} />Send</MenuButton>
-          <MenuButton className="rack-out" label={`Output of ${name}: ${channelName(p, strip.output)}`} title="Where this channel goes" items={outputs}><small>To</small><span>{channelName(p, strip.output)}</span></MenuButton>
+          {(advanced || strip.output !== 'master') && <MenuButton className="rack-out" label={`Output of ${name}: ${channelName(p, strip.output)}`} title="Where this channel goes" items={outputs}><small>To</small><span>{channelName(p, strip.output)}</span></MenuButton>}
         </>
       )}
       <span className="sr-only" role="status">{said}</span>
@@ -111,7 +111,7 @@ function Slot({ insert: i, index, count, channel, gap, onShift }: { insert: Inse
 }
 
 /** One knob for several controls. Its menu names them and leads to their effects, where the ranges are set. */
-function MacroKnob({ macro: m, channel }: { macro: Macro; channel: string }) {
+export function MacroKnob({ macro: m, channel }: { macro: Macro; channel: string }) {
   const { api, project: p } = useStudio();
   const [naming, setNaming] = useState(false);
   const def: ParamDef = { id: `macro-${m.id}`, name: m.name, min: 0, max: 100, def: 50, unit: '%' };

@@ -87,6 +87,9 @@
 .arr-head-sound span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .arr-head-sound:hover, .arr-head-sound[aria-expanded='true'] { background: var(--surface-2); color: var(--text); }
 .arr-head .fader { grid-area: 2 / 3; }
+.arr-head-badge { grid-area: 2 / 2; justify-self: end; position: relative; z-index: 1; height: 18px; padding: 0 5px; border-radius: var(--r-1); border: 1px solid var(--control-line); background: var(--surface); font-size: var(--t-xs); color: var(--text); }
+.arr-head-badge:hover { background: var(--surface-2); }
+.arr-head-sound:has(+ .arr-head-badge) { max-width: calc(100% - 62px); }
 .arr-head-more { grid-area: 1 / 4 / 3 / 5; width: 22px; height: 28px; display: grid; place-items: center; border-radius: var(--r-1); color: var(--faint); }
 .arr-head-more:hover, .arr-head-more[aria-expanded='true'] { background: var(--surface-2); color: var(--text); }
 .arr-head .inline-name { grid-area: 1 / 2; }

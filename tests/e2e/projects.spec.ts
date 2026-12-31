@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { returning } from './studio';
 
 /** A song as version 2 stored it. */
 const v2Song = (id: string, name: string, more: Record<string, unknown> = {}) => ({
@@ -24,7 +25,7 @@ async function start(page: Page, library: unknown[] = LIBRARY, more: Record<stri
 const row = (page: Page, name: string) => page.locator('[data-song]').filter({ hasText: name });
 const names = (page: Page) => page.locator('[data-song] .pj-name').allTextContents();
 const list = (page: Page) => page.getByRole('grid', { name: 'Songs' });
-const mode = (page: Page, name: 'Projects' | 'Studio') => page.getByRole('button', { name, exact: true }).first().click();
+const mode = (page: Page, name: 'Projects' | 'Song') => page.getByRole('button', { name, exact: true }).first().click();
 const command = async (page: Page, name: string) => {
   await page.keyboard.press('ControlOrMeta+k');
   await expect(page.getByLabel('Command', { exact: true })).toBeFocused();
@@ -201,6 +202,7 @@ test.describe('safety', () => {
 
   test('without storage the app works and says that nothing is kept', async ({ page }) => {
     await page.addInitScript(() => { Object.defineProperty(window, 'indexedDB', { get() { throw new DOMException('no', 'SecurityError'); } }); });
+    await returning(page);
     await page.goto('/');
     await addSection(page);
     await expect(page.locator('.doc-state')).toHaveText('Not saved');
@@ -352,7 +354,7 @@ test.describe('project browser', () => {
     test.slow();
     await start(page, []);
     await command(page, 'New from template');
-    const dialog = page.getByRole('dialog', { name: 'New song' });
+    const dialog = page.getByRole('dialog', { name: 'New from template' });
     await dialog.getByText('Pop song', { exact: true }).click();
     await dialog.getByRole('button', { name: 'Create song' }).click();
     await saved(page);
@@ -407,7 +409,7 @@ test.describe('templates and versions', () => {
     await saved(page);
     const before = JSON.stringify((await stored(page)).find((s) => (s as { id: string }).id === 's2'));
     await command(page, 'New from template');
-    const dialog = page.getByRole('dialog', { name: 'New song' });
+    const dialog = page.getByRole('dialog', { name: 'New from template' });
     await expect(dialog.getByRole('button', { name: 'Listen' })).toBeDisabled();
     await dialog.getByText('Waltz', { exact: true }).click();
     await dialog.getByRole('button', { name: 'Listen' }).click();
@@ -425,7 +427,7 @@ test.describe('templates and versions', () => {
     await start(page);
     await row(page, 'Night bus').dblclick();
     await command(page, 'New from template');
-    const dialog = page.getByRole('dialog', { name: 'New song' });
+    const dialog = page.getByRole('dialog', { name: 'New from template' });
     await dialog.getByRole('button', { name: 'Save this song as a template' }).click();
     await page.getByLabel('Template name').fill('My form');
     await page.getByRole('button', { name: 'Save template' }).click();

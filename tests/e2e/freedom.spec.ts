@@ -1,9 +1,9 @@
 // Every channel can go, down to nothing, and nothing comes back until the user asks for it.
 import { expect, test, type Page } from '@playwright/test';
-import { openStudio } from './studio';
+import { openStudio, returning } from './studio';
 
 const names = (page: Page) => page.locator('.arr-head').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
-const start = async (page: Page) => { await page.goto('/'); await expect(page.locator('.arr')).toBeVisible(); };
+const start = async (page: Page) => { await returning(page); await page.goto('/'); await expect(page.locator('.arr')).toBeVisible(); };
 
 test('deletes the generated chords, bass, drums and melody, saves, and stays empty after a reload', async ({ page }) => {
   const errors: string[] = [];

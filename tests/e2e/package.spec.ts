@@ -1,6 +1,7 @@
 // A song with a recording on its way to another device and back, through the dialogs a person uses.
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { returning } from './studio';
 
 /** Two seconds of a tone that changes, 16-bit mono. `hz` makes different files. */
 function tone(hz = 330, seconds = 2) {
@@ -17,6 +18,7 @@ test.afterEach(async ({ browser }) => { await Promise.all(browser.contexts().map
 async function device(browser: Browser) {
   const page = await (await browser.newContext()).newPage();
   await page.addInitScript(() => { delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker; });
+  await returning(page);
   await page.goto('/');
   await expect(page.locator('main')).toBeVisible();
   return page;

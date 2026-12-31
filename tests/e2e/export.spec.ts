@@ -2,6 +2,7 @@
 import { readFile } from 'node:fs/promises';
 import AxeBuilder from 'axe-core';
 import { expect, test, type Page } from '@playwright/test';
+import { returning } from './studio';
 
 const note = (pitch: number, start: number) => ({ pitch, start, dur: 400, vel: 100 });
 const song = (over: Record<string, unknown> = {}) => ({
@@ -13,6 +14,7 @@ const song = (over: Record<string, unknown> = {}) => ({
 
 async function open(page: Page, over?: Record<string, unknown>) {
   await page.addInitScript(() => { delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker; });
+  await returning(page);
   await page.goto('/');
   await expect(page.locator('main')).toBeVisible();
   await page.keyboard.press('ControlOrMeta+i');

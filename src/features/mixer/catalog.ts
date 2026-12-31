@@ -1,5 +1,6 @@
 // The effects as somebody looks for them: by category, by what they are called or do, and favourites first.
 import { useSyncExternalStore } from 'react';
+import { PLUGIN } from '../../audio/plugins/catalogue';
 import { ALL_EFFECTS } from '../../audio/fx/registry';
 import type { EffectBase, FxCategory } from '../../audio/fx/types';
 
@@ -12,6 +13,8 @@ const ALSO: Partial<Record<FxCategory, string>> = {
 };
 
 export interface Shelf { title: string; effects: EffectBase[] }
+/** Hosted plugins belong to Advanced. */
+export const effectsAt = (shelves: Shelf[], advanced: boolean): Shelf[] => (advanced ? shelves : shelves.flatMap((s) => { const effects = s.effects.filter((e) => !e.id.startsWith(PLUGIN)); return effects.length ? [{ ...s, effects }] : []; }));
 /** Every word must be found somewhere. Without words, everything, with the favourites on top. */
 export function findEffects(words: string, favourites: ReadonlySet<string>, list: readonly EffectBase[] = ALL_EFFECTS): Shelf[] {
   const want = words.toLowerCase().split(/\s+/).filter(Boolean);

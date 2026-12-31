@@ -18,7 +18,7 @@ export function Dialogs({ open, onClose, prefs, arrangement }: { open: DialogId;
       <Sheet open={open === 'settings'} onClose={onClose} label="Settings"><SettingsPanel prefs={prefs} onClose={onClose} /></Sheet>
       <Dialog open={open === 'export'} onClose={onClose} title="Export"><ExportDialog arrangement={arrangement} onClose={onClose} /></Dialog>
       <Dialog open={open === 'import'} onClose={onClose} title="Import"><ImportDialog onClose={onClose} /></Dialog>
-      <Dialog open={open === 'new'} onClose={onClose} title="New song" size="wide"><TemplateDialog onClose={onClose} /></Dialog>
+      <Dialog open={open === 'new'} onClose={onClose} title="New from template" size="wide"><TemplateDialog onClose={onClose} /></Dialog>
       <Dialog open={open === 'history'} onClose={onClose} title="Version history"><HistoryDialog onClose={onClose} /></Dialog>
       <Dialog open={open === 'recording'} onClose={onClose} title="Recording"><RecordingPanel /></Dialog>
       <Dialog open={open === 'shortcuts'} onClose={onClose} title="Keyboard shortcuts" size="wide"><ShortcutList /></Dialog>
