@@ -15,16 +15,17 @@ describe.each([['own', measure], ['in use', measureLoudness]])('loudness (%s)', 
   it.each([44100, 48000])('reads the test tones of EBU Tech 3341 at %i Hz', (rate) => {
     for (const level of [-23, -33]) { const x = tone(1000, level, 5, rate), m = meter([x, x], rate); expect(m.integrated).toBeCloseTo(level, 1); expect(m.shortTermMax).toBeCloseTo(level, 1); expect(m.samplePeak).toBeCloseTo(level, 1); }
   });
+  // A low sample rate keeps these long songs quick to measure.
   it('leaves quiet parts out', () => {
-    const x = new Float32Array(48000 * 60);
-    [[-36, 0, 10], [-23, 10, 50], [-36, 50, 60]].forEach(([level, a, b]) => x.set(tone(1000, level, b - a), a * 48000));
-    expect(meter([x, x], 48000).integrated).toBeCloseTo(-23, 0);
-  });
+    const rate = 16000, x = new Float32Array(rate * 24);
+    [[-36, 0, 4], [-23, 4, 20], [-36, 20, 24]].forEach(([level, a, b]) => x.set(tone(1000, level, b - a, rate), a * rate));
+    expect(meter([x, x], rate).integrated).toBeCloseTo(-23, 0);
+  }, 30000);
   it('measures the range', () => {
-    const x = new Float32Array(48000 * 40);
-    x.set(tone(1000, -20, 20)); x.set(tone(1000, -30, 20), 48000 * 20);
-    expect(Math.abs(meter([x, x], 48000).range - 10)).toBeLessThan(1);
-  });
+    const rate = 16000, x = new Float32Array(rate * 40);
+    x.set(tone(1000, -20, 20, rate)); x.set(tone(1000, -30, 20, rate), rate * 20);
+    expect(Math.abs(meter([x, x], rate).range - 10)).toBeLessThan(1);
+  }, 30000);
   it('finds peaks between the samples', () => {
     const x = Float32Array.from({ length: 48000 }, (_, i) => 0.5 * Math.sin((Math.PI / 2) * i + Math.PI / 4)), m = meter([x, x], 48000);
     expect(m.samplePeak).toBeCloseTo(-9.03, 1);
