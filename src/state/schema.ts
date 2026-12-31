@@ -229,7 +229,10 @@ function knownTimeSig(x: unknown): TimeSignature | null {
   if (!isObj(x)) return null;
   const n = num(x.num), d = num(x.den);
   if (n === undefined || !(d === 2 || d === 4 || d === 8 || d === 16) || n < 1 || n > 16) return null;
-  return { num: Math.round(n), den: d };
+  const beats = Math.round(n), groups = Array.isArray(x.groups) ? x.groups.map(Number) : [];
+  // Felt beats are kept only when they fill the bar exactly.
+  const fits = d >= 8 && groups.length > 0 && groups.every((g) => Number.isInteger(g) && g > 0) && groups.reduce((a, g) => a + g, 0) === beats;
+  return { num: beats, den: d, ...(fits ? { groups } : {}) };
 }
 const parseTimeSig = (x: unknown): TimeSignature => knownTimeSig(x) ?? COMMON_TIME;
 
@@ -371,6 +374,9 @@ export function parseProject(x: unknown): Project | null {
 
 // ---------- share links ----------
 
+const packTs = (ts: TimeSignature) => [ts.num, ts.den, ...(ts.groups ? [ts.groups] : [])];
+const unpackTs = (x: unknown) => (Array.isArray(x) ? { num: x[0], den: x[1], groups: x[2] } : undefined);
+
 /**
  * Compact share payload: chords, melody tracks, metre and lyrics. Band settings follow the genre on
  * the other side. Links from every earlier version still open.
@@ -380,11 +386,11 @@ export function encodeShare(p: Project): string {
   const noted = noteTracks(p);
   const compact = {
     v: 3, n: p.name, t: p.tonic, m: p.mode, g: p.genre, b: p.bpm, o: p.notes.slice(0, 2000) || undefined,
-    q: [p.timeSig.num, p.timeSig.den],
+    q: packTs(p.timeSig),
     k: noted.length ? noted.map((t) => [t.name, t.instrument, t.volume, t.pan, t.clef]) : undefined,
     s: p.sections.map((s) => [
       s.name, s.repeat, s.chords.map((c) => [c.root, c.quality, c.beats, c.bass ?? -1]), s.bars,
-      noted.map((t) => (s.notes[t.id] ?? []).flatMap((n) => [n.pitch, n.start, n.dur, n.vel])), ...(s.timeSig || s.key ? [s.timeSig ? [s.timeSig.num, s.timeSig.den] : null] : []), ...(s.key ? [[s.key.tonic, s.key.mode]] : []),
+      noted.map((t) => (s.notes[t.id] ?? []).flatMap((n) => [n.pitch, n.start, n.dur, n.vel])), ...(s.timeSig || s.key ? [s.timeSig ? packTs(s.timeSig) : null] : []), ...(s.key ? [[s.key.tonic, s.key.mode]] : []),
     ]),
     ...(p.band.length < 3 ? { x: p.band } : {}),
   };
@@ -416,12 +422,12 @@ export function decodeShare(code: string): Project | null {
     return parseProject({
       // Links from before the band could be deleted do not mention it. The rest of the studio half never travels in a link.
       ...(Array.isArray(c.x) ? { ...emptyDaw(), schemaVersion: SCHEMA_VERSION, band: c.x } : {}),
-      timeSig: Array.isArray(c.q) ? { num: c.q[0], den: c.q[1] } : undefined, tracks,
+      timeSig: unpackTs(c.q), tracks,
       id: uid(), name: typeof c.n === 'string' ? c.n : 'Shared song', tonic: c.t, mode: c.m, genre: c.g, bpm: c.b, notes: c.o,
       sections: c.s.map((s: unknown) => {
         const [name, repeat, chords, bars, parts, sig, key] = Array.isArray(s) ? s : [];
         return {
-          name, repeat, bars, timeSig: Array.isArray(sig) ? { num: sig[0], den: sig[1] } : undefined, key: Array.isArray(key) ? { tonic: key[0], mode: key[1] } : undefined,
+          name, repeat, bars, timeSig: unpackTs(sig), key: Array.isArray(key) ? { tonic: key[0], mode: key[1] } : undefined,
           notes: Object.fromEntries(trackIds.map((id, i) => [id, unpack(Array.isArray(parts) ? parts[i] : undefined)])),
           chords: Array.isArray(chords) ? chords.map((ch: unknown) => {
             const [root, quality, beats, bass] = Array.isArray(ch) ? ch : [];

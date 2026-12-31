@@ -1,6 +1,7 @@
 // Which format a song is saved in. A song only gets the number of a newer format when it holds something
 // that an older StageWrite would lose, so most songs go on opening in version 4, and a copy without the
 // new parts can be made for the rest.
+import type { TimeSignature } from '../music/timing';
 import type { DawState } from './daw';
 import type { Project, Section, Track } from './schema';
 
@@ -9,10 +10,11 @@ export const FORMAT = 5;
 /** The oldest one that is still written. */
 export const OLD_FORMAT = 4;
 
-type Song = Pick<Project, 'tracks' | 'sections'> & Omit<DawState, 'clips' | 'buses' | 'markers' | 'master' | 'freezes'>;
+type Song = Pick<Project, 'tracks' | 'sections' | 'timeSig'> & Omit<DawState, 'clips' | 'buses' | 'markers' | 'master' | 'freezes'>;
 
 const newInTrack = (t: Track) => !!t.arp || t.patch?.type === 'zones';
-const newInSection = (s: Section) => !!(s.key || s.drums || s.controls || s.colour !== undefined);
+const newInSection = (s: Section) => !!(s.key || s.drums || s.controls || s.colour !== undefined || s.timeSig?.groups);
+const plainTs = ({ groups: _g, ...ts }: TimeSignature): TimeSignature => ts;
 
 /** What in a song version 4 would lose, in words for the user. */
 export function newerParts(p: Song): string[] {
@@ -28,6 +30,7 @@ export function newerParts(p: Song): string[] {
   add(p.blocks.some((b) => !!b.lead), 'drum blocks that begin in the middle of their pattern');
   add(p.tracks.some((t) => !!t.arp), 'arpeggiators');
   add(p.tracks.some((t) => t.patch?.type === 'zones'), 'instruments made of several recordings');
+  add(!!p.timeSig.groups || p.sections.some((s) => !!s.timeSig?.groups), 'how the beats of a bar are grouped');
   add(p.sections.some((s) => !!s.key), 'key changes');
   add(p.sections.some((s) => !!s.drums), 'beats of single sections');
   add(p.sections.some((s) => !!s.controls), 'pedal, wheel and pitch bend');
@@ -37,7 +40,7 @@ export function newerParts(p: Song): string[] {
 
 /** The number a song is saved with. Runs after every edit, so it stops at the first thing it finds. */
 export function formatOf(p: Song): number {
-  const newer = p.band.length < 3 || p.order.length > 0 || p.stacks.length > 0 || !!p.memo || p.tracks.some(newInTrack) || p.sections.some(newInSection)
+  const newer = p.band.length < 3 || !!p.timeSig.groups || p.order.length > 0 || p.stacks.length > 0 || !!p.memo || p.tracks.some(newInTrack) || p.sections.some(newInSection)
     || p.blocks.some((b) => !!b.lead) || Object.keys(p.looks).length > 0 || p.tempo.some((t) => t.glide) || Object.values(p.strips).some((s) => !!s.trim || !!s.invert)
     || p.automation.some((l) => l.points.some((q) => q.curve === 'slow' || q.curve === 'fast')) || p.patterns.some((x) => !!x.grid || x.lanes.some((l) => l.steps.some((s) => !!s.roll)));
   return newer ? FORMAT : OLD_FORMAT;
@@ -53,7 +56,7 @@ export function forVersion4(p: Project): Project {
   const muted = { ...p.playback.mute };
   for (const c of ['chords', 'bass', 'drums'] as const) if (!p.band.includes(c)) muted[c] = true;
   return {
-    ...p, schemaVersion: OLD_FORMAT, band: ['chords', 'bass', 'drums'], order: [], looks: {}, stacks: [], memo: '',
+    ...p, schemaVersion: OLD_FORMAT, timeSig: plainTs(p.timeSig), band: ['chords', 'bass', 'drums'], order: [], looks: {}, stacks: [], memo: '',
     playback: { ...p.playback, mute: muted },
     tempo: p.tempo.map(({ glide: _g, ...t }) => t),
     strips: Object.fromEntries(Object.entries(p.strips).map(([k, { trim: _t, invert: _i, ...s }]) => [k, s])),
@@ -61,6 +64,6 @@ export function forVersion4(p: Project): Project {
     patterns: p.patterns.filter((x) => !x.grid).map((x) => ({ ...x, lanes: x.lanes.map((l) => ({ ...l, steps: l.steps.map(({ roll: _r, ...s }) => s) })) })),
     blocks: p.blocks.filter((b) => !p.patterns.find((x) => x.id === b.patternId)?.grid).map(({ lead: _l, ...b }) => b),
     tracks: p.tracks.map(({ arp: _a, ...t }) => (t.patch?.type === 'zones' ? { ...t, patch: null } : t)),
-    sections: p.sections.map(({ key: _k, drums: _d, controls: _c, colour: _h, ...s }) => s),
+    sections: p.sections.map(({ key: _k, drums: _d, controls: _c, colour: _h, ...s }) => (s.timeSig ? { ...s, timeSig: plainTs(s.timeSig) } : s)),
   };
 }

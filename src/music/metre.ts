@@ -11,13 +11,14 @@ export interface Metre {
 }
 export type Metres = readonly Metre[];
 
-/** Metres of parts that follow one another. Only a real change makes an entry. */
+/** Metres of parts that follow one another. An entry is made where the metre changes, and where a part begins off the
+    bar because the one before stopped inside it: bars are counted from there again. */
 export function metresFrom(parts: readonly { start: number; ts: TimeSignature }[], fallback: TimeSignature): Metres {
   const out: Metre[] = [];
   for (const { start, ts } of parts) {
     const last = out[out.length - 1];
     if (!last) out.push({ tick: 0, ts, bar: 0 });
-    else if (!sameTs(last.ts, ts)) out.push({ tick: start, ts, bar: last.bar + Math.ceil((start - last.tick) / barTicks(last.ts) - 1e-6) });
+    else if (!sameTs(last.ts, ts) || (start - last.tick) % barTicks(last.ts)) out.push({ tick: start, ts, bar: last.bar + Math.ceil((start - last.tick) / barTicks(last.ts) - 1e-6) });
   }
   return out.length ? out : [{ tick: 0, ts: fallback, bar: 0 }];
 }
@@ -64,9 +65,27 @@ export const metresLabel = (metres: Metres): string => [...new Set(metres.map((m
 export type GridSize = 'bar' | 'pulse' | 'beat';
 export const gridSize = (ts: TimeSignature, size: GridSize) => (size === 'bar' ? barTicks(ts) : size === 'pulse' ? pulseTicks(ts) : beatTicks(ts));
 
-/** The nearest line of the grid. It starts again at every change of metre. */
+/** The nearest line of the grid. It starts again at every entry, which is a line itself. */
 export function snapToGrid(metres: Metres, tick: number, size: GridSize): number {
   const m = metreAt(metres, tick), unit = gridSize(m.ts, size), at = m.tick + Math.round((tick - m.tick) / unit) * unit;
   const next = metres[metres.indexOf(m) + 1];
-  return next && at > next.tick ? next.tick : at;
+  return next && Math.abs(next.tick - tick) <= Math.abs(at - tick) ? next.tick : at;
+}
+
+/**
+ * The time signatures to write for programs that count bars from them. A bar that is cut short gets a signature of its
+ * own, so that the bar lines after it are where they are here.
+ */
+export function writtenSignatures(metres: Metres): { tick: number; ts: TimeSignature }[] {
+  return metres.flatMap(({ tick, ts }, i) => {
+    const next = metres[i + 1], over = next ? (next.tick - tick) % barTicks(ts) : 0;
+    const same = i > 0 && sameTs(metres[i - 1].ts, ts) && (tick - metres[i - 1].tick) % barTicks(ts) === 0;
+    const out = same ? [] : [{ tick, ts }], unit = over % beatTicks(ts) === 0 ? ts.den : 16;
+    const num = over / ((beatTicks(ts) * ts.den) / unit);
+    if (over && Number.isInteger(num)) {
+      const short = { tick: next!.tick - over, ts: { num, den: unit } as TimeSignature };
+      if (short.tick === tick) out[0] = short; else out.push(short);
+    }
+    return out;
+  });
 }

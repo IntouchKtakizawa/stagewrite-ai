@@ -1,7 +1,7 @@
 // Timeline geometry as pure functions: ticks to pixels, what is visible, what is under the pointer.
 import type { Arrangement, Segment } from '../../audio/arrange';
 import { barAt, gridSize, metreAt, snapToGrid, tickOfBar, type GridSize, type Metres } from '../../music/metre';
-import { barTicks, beatTicks, pulseTicks, type TimeSignature } from '../../music/timing';
+import { barTicks, beatTicks, pulseTicks, sameTs, type TimeSignature } from '../../music/timing';
 
 export interface Span { start: number; end: number }
 
@@ -47,9 +47,9 @@ export function rulerMarks(span: Span, metres: Metres, zoom: number): RulerMark[
   const step = zoom >= 7 ? 1 : every;
   const out: RulerMark[] = [];
   for (let i = Math.max(0, Math.floor(barAt(metres, Math.max(0, span.start)).bar / step) * step), tick = tickOfBar(metres, i); tick <= span.end; i += step, tick = tickOfBar(metres, i)) out.push({ tick, bar: i + 1, label: i % every === 0 });
-  if (metres.length > 1) for (const m of metres) {
+  if (metres.length > 1) for (const [i, m] of metres.entries()) {
     if (m.tick < span.start || m.tick > span.end) continue;
-    const at = out.findIndex((x) => x.tick >= m.tick), here = { tick: m.tick, bar: m.bar + 1, label: true, metre: m.ts };
+    const at = out.findIndex((x) => x.tick >= m.tick), here = { tick: m.tick, bar: m.bar + 1, label: true, ...(i && sameTs(metres[i - 1].ts, m.ts) ? {} : { metre: m.ts }) };
     if (at < 0) out.push(here); else out.splice(at, out[at].tick === m.tick ? 1 : 0, here);
   }
   return out;

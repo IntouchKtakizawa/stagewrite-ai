@@ -1,6 +1,7 @@
 // Standard MIDI File (format 1) writer. Reading is in midiParse.ts.
 import { tempoOf } from '../music/tempo';
 import type { ModeId } from '../music/theory';
+import { writtenSignatures } from '../music/metre';
 import { PPQ, pulseTicks } from '../music/timing';
 import { noteTracks, type Project, type Section } from '../state/schema';
 import type { Arrangement, RenderedNote } from './arrange';
@@ -116,7 +117,7 @@ export function buildMidi(arr: Arrangement, song: MidiSong, { band = true }: Mid
   const conductor: Ev[] = [
     { tick: 0, rank: RANK.meta, data: text(0x03, song.name) },
     ...tempoOf(song).steps.map(({ tick, bpm }): Ev => { const t = Math.round(60_000_000 / bpm); return { tick: Math.round(tick), rank: RANK.meta, data: [0xff, 0x51, 0x03, (t >> 16) & 255, (t >> 8) & 255, t & 255] }; }),
-    ...arr.metres.map(({ tick, ts }): Ev => ({ tick: Math.round(tick), rank: RANK.meta, data: [0xff, 0x58, 0x04, ts.num, Math.log2(ts.den), Math.min(255, (pulseTicks(ts) / PPQ) * 24), 8] })),
+    ...writtenSignatures(arr.metres).map(({ tick, ts }): Ev => ({ tick: Math.round(tick), rank: RANK.meta, data: [0xff, 0x58, 0x04, ts.num, Math.log2(ts.den), Math.min(255, (pulseTicks(ts) / PPQ) * 24), 8] })),
   ];
   if (song.tonic !== undefined && song.mode) {
     conductor.push({ tick: 0, rank: RANK.meta, data: [0xff, 0x59, 0x02, keySignature(song.tonic, song.mode) & 255, song.mode === 'minor' || song.mode === 'harmonic' ? 1 : 0] });

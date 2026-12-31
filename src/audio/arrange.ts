@@ -247,7 +247,7 @@ export function renderArrangement(p: Written): Arrangement {
   const pb = p.playback;
   // Everything outside the section that shapes its sound. Levels, pan, names and mutes are mixing, not notes.
   const shared = JSON.stringify([
-    p.timeSig.num, p.timeSig.den, pb.instrument, pb.comp, pb.bass, pb.swing, pb.drumsOn, p.band, p.tracks.map((t) => [t.id, t.instrument, t.arp]),
+    p.timeSig.num, p.timeSig.den, p.timeSig.groups, pb.instrument, pb.comp, pb.bass, pb.swing, pb.drumsOn, p.band, p.tracks.map((t) => [t.id, t.instrument, t.arp]),
   ]);
   const next = new Map<Section, Pass[]>();
   const nextRoots = followingChords(p.sections, layout.segments);

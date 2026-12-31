@@ -35,7 +35,7 @@ function basis(p: Project, id: string): unknown[] {
     return [s.output, ...s.sends.map((x) => x.bus)].some((b) => keys.includes(b)) && (isBand(k) ? p.playback.mute[k] : (p.tracks.find((t) => t.id === k) ?? p.buses.find((b) => b.id === k))?.mute);
   };
   return [
-    p.bpm, p.tempo, p.playback.swing, ...p.sections.flatMap((s) => [s.id, s.repeat, sectionTicks(s, p.timeSig), sectionSig(p, s).num, sectionSig(p, s).den]), p.timeSig.num, p.timeSig.den,
+    p.bpm, p.tempo, p.playback.swing, ...p.sections.flatMap((s) => [s.id, s.repeat, sectionTicks(s, p.timeSig), sectionSig(p, s).num, sectionSig(p, s).den, sectionSig(p, s).groups?.join()]), p.timeSig.num, p.timeSig.den,
     // A mono recording follows the pan of a mono channel only.
     pansStereo(p, id), ...played(p, id), ...p.automation.filter((l) => l.channel === id && /^(fx|inst):/.test(l.target)),
     // Channels that move its effects, with their way through the buses.
