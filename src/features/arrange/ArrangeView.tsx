@@ -4,7 +4,7 @@ import { engine } from '../../audio/engine';
 import { useCommands } from '../../app/commands';
 import { setUi, showEditor, useStudio, useUi } from '../../app/studio';
 import { setPlayScope, usePlayhead, useTransport } from '../../app/transport';
-import { MenuButton, MenuPopup } from '../../components/Menu';
+import { MenuButton, MenuPopup, type MenuItem } from '../../components/Menu';
 import { IconAutomation, IconFollow, IconMinus, IconMore, IconPlus } from '../../components/Icons';
 import { useMediaQuery } from '../../components/ui';
 import { tempoOf } from '../../music/tempo';
@@ -19,7 +19,8 @@ import { useChannelActions, useSelectedChannel } from '../band/useChannelActions
 import { firstTarget, targetsOf } from './automation';
 import { AutomationHead } from './AutomationHead';
 import { Lanes } from './Lanes';
-import { clampLoop, clampZoom, fitZoom, openingZoom, gridAt, sectionBlocks, segmentsOf, zoomScroll, type Span } from './layout';
+import { clampLoop, clampZoom, fitZoom, openingZoom, sectionBlocks, segmentsOf, zoomScroll, type Span } from './layout';
+import { gridFor, SNAPS } from './snap';
 import { MarkDialog, MarksLane } from './MarksLane';
 import { Ruler } from './Ruler';
 import { SectionDialog } from './SectionDialog';
@@ -53,7 +54,7 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
   const sections = useSectionActions();
   const tracks = useChannelActions();
   const selectedId = useSelectedChannel();
-  const { zoom: mode, follow, tall, automation, targets } = useArrange();
+  const { zoom: mode, follow, tall, automation, targets, snap, relative, cross, tool } = useArrange();
   const rowH = (phone ? 72 : coarse ? 60 : 46) + (tall ? 40 : automation && !coarse ? 18 : 0);
   // Buses and the master have nothing on the timeline but their automation.
   const openTakes = useOpenTakes();
@@ -77,7 +78,7 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
   const viewW = Math.max(60, size.w - headW);
   const zoom = mode === 'fit' ? fitZoom(total, ts, viewW) : mode === 'open' ? openingZoom(total, ts, viewW) : clampZoom(mode);
   const ppt = zoom / barTicks(ts);
-  const grid = useMemo(() => gridAt(metres, zoom), [metres, zoom]);
+  const grid = useMemo(() => gridFor(metres, zoom, snap), [metres, zoom, snap]);
   const width = Math.max(viewW, Math.ceil(total * ppt) + (mode === 'fit' ? 48 : TAIL));
   // On a phone, the row after the last track says what is hidden.
   const height = channels.length * rowH + (phone && hidden.length ? 44 : 0);
@@ -284,7 +285,7 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
     { id: 'song.tempo', label: 'Change tempo at the playhead…', menu: 'Song', group: 'marks', keys: ['Alt+B'], run: addTempo },
     { id: 'play.loopsection', label: 'Loop this section', menu: 'Playback', group: 'loop', keys: ['Alt+L'], run: () => loopSection(active) },
     { id: 'play.loopclear', label: 'Clear loop region', menu: 'Playback', group: 'loop', keys: ['Alt+Shift+L'], enabled: !!loop, run: () => setUi({ loopRegion: null }) },
-    ...clips.commands, ...takes.commands,
+    ...takes.commands,
     { id: 'view.zoomin', label: 'Zoom arrangement in', menu: 'View', group: 'zoom', keys: ['Alt+X'], repeat: true, run: () => zoomBy(1.35) },
     { id: 'view.zoomout', label: 'Zoom arrangement out', menu: 'View', group: 'zoom', keys: ['Alt+C'], repeat: true, run: () => zoomBy(1 / 1.35) },
     { id: 'view.zoomfit', label: 'Fit song', menu: 'View', group: 'zoom', keys: ['Alt+Z'], checked: mode === 'fit', run: () => setArrange({ zoom: 'fit' }) },
@@ -292,6 +293,23 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
     { id: 'view.tall', label: 'Taller tracks', menu: 'View', group: 'tracks', keys: ['Alt+H'], checked: tall, run: () => setArrange({ tall: !tall }) },
     { id: 'view.follow', label: 'Follow the playhead', menu: 'View', group: 'zoom', keys: ['Alt+F'], checked: follow, run: () => setArrange({ follow: !follow }) },
   ]);
+
+  // The open editor uses some of the same keys, and goes first while the timeline does not have the focus.
+  useCommands(clips.commands, true);
+
+  const snapItems: MenuItem[] = [
+    ...SNAPS.map((s) => ({ id: s.id, label: s.label, checked: snap === s.id, run: () => setArrange({ snap: s.id }) })),
+    { id: 'relative', label: 'Keep the distance from the grid', checked: relative, rule: true, run: () => setArrange({ relative: !relative }) },
+    { id: 'cross', label: 'Crossfade where recordings overlap', checked: cross, run: () => setArrange({ cross: !cross }) },
+  ];
+  const toolItems: MenuItem[] = [
+    { id: 'move', label: 'Drag moves regions', checked: tool === 'move', rule: true, run: () => setArrange({ tool: 'move' }) },
+    { id: 'select', label: 'Drag selects with a rectangle', checked: tool === 'select', run: () => setArrange({ tool: 'select' }) },
+    { id: 'slip', label: 'Drag slips the sound inside a region', checked: tool === 'slip', run: () => setArrange({ tool: 'slip' }) },
+  ];
+  const snapName = SNAPS.find((s) => s.id === snap)!;
+  // Clicking the ruler to place the playhead must not take the focus from the timeline, or pasting there would go elsewhere.
+  const keepFocus = (e: PointerEvent) => { const lanes = document.activeElement; if (lanes instanceof HTMLElement && lanes.matches('.arr-lanes') && !(e.target as Element).closest('button, input')) requestAnimationFrame(() => { if (document.activeElement === document.body) lanes.focus({ preventScroll: true }); }); };
 
   const addButton = <MenuButton className="arr-add" label="Add track" title={tracks.full ? `A song can have ${LIMITS.tracks} tracks` : 'Add track'} items={tracks.addItems()}><IconPlus size={14} />{!phone && <span>Track</span>}</MenuButton>;
   return (
@@ -308,6 +326,7 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
                   { id: 'follow', label: 'Follow the playhead', checked: follow, run: () => setArrange({ follow: !follow }), rule: true },
                   { id: 'automation', label: 'Show automation', checked: automation, run: () => setArrange({ automation: !automation }) },
                   { id: 'tall', label: 'Taller tracks', checked: tall, run: () => setArrange({ tall: !tall }) },
+                  { id: 'snap', label: 'Snap to the grid', items: snapItems }, { id: 'tool', label: 'What dragging does', items: toolItems.map((x) => ({ ...x, rule: false })) },
                   { id: 'loop', label: 'Loop this section', run: () => loopSection(active) },
                   { id: 'clear', label: 'Clear loop region', disabled: !loop, hint: loop ? undefined : 'No loop set', run: () => setUi({ loopRegion: null }) },
                 ]}><IconMore size={18} /></MenuButton>
@@ -315,6 +334,7 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
             ) : (
               <>
                 <span className="arr-corner-start">{addButton}{hidden.length > 0 && <MenuButton className="arr-hidden" label={`${hidden.length} hidden ${hidden.length === 1 ? 'track' : 'tracks'}`} title="Tracks that play without being shown" items={tracks.hiddenItems()}>{hidden.length} hidden</MenuButton>}</span>
+                <MenuButton className="arr-snap" label={`Snap: ${snapName.label}`} title="What dragging sticks to, and what it does" items={[...snapItems, ...toolItems]}>{snapName.short}</MenuButton>
                 <button type="button" className="icon-btn automation" aria-pressed={automation} aria-label="Show automation" title="Show automation" onClick={() => setArrange({ automation: !automation })}><IconAutomation size={15} /></button>
                 <button type="button" className="icon-btn" aria-pressed={follow} aria-label="Follow the playhead" title="Follow the playhead" onClick={() => setArrange({ follow: !follow })}><IconFollow size={15} /></button>
                 <span className="arr-zoom" role="group" aria-label="Zoom">
@@ -325,7 +345,7 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
               </>
             )}
           </div>
-          <div className="arr-top">
+          <div className="arr-top" onPointerDown={keepFocus}>
             <Ruler metres={metres} grid={grid} total={total} ppt={ppt} zoom={zoom} span={span} edges={edges} loop={loop} loopOn={pb.loop} onLoop={setLoop} onSeek={onSeek}
               onToggleLoop={() => api.update((prev) => updatePlayback(prev, { loop: !prev.playback.loop }))} />
             {marked && <MarksLane ppt={ppt} span={span} metres={metres} grid={grid} onSeek={(t) => onSeek(t, true)} onEdit={setMark} />}
@@ -355,8 +375,15 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
           <button type="button" className="btn ghost" onClick={chosen.clear}>Done</button>
         </div>
       )}
+      {!chosen.ids.length && (tool !== 'move' || clips.chosen.size > 1) && (
+        <div className="arr-chosen" role="group" aria-label="Chosen regions">
+          <span role="status">{clips.chosen.size > 1 ? `${clips.chosen.size} regions` : tool === 'slip' ? 'Drag a recording to move its sound' : tool === 'select' ? 'Drag over regions to choose them' : ''}</span>
+          {clips.chosen.size > 0 && <MenuButton className="btn" label="What to do with the chosen regions" title="Copy, move, join, delete" items={clips.items()}>Actions</MenuButton>}
+          <button type="button" className="btn ghost" onClick={() => { setUi({ clipIds: new Set() }); setArrange({ tool: 'move' }); }}>Done</button>
+        </div>
+      )}
       <MarkDialog id={mark} onClose={() => setMark(null)} />
-      {clipMenu && <MenuPopup items={clips.items()} anchor={clipMenu} label="Recording" onClose={() => setClipMenu(null)} />}
+      {clipMenu && <MenuPopup items={clips.items()} anchor={clipMenu} label="Region" onClose={() => setClipMenu(null)} />}
       {(clips.busy || takes.busy) && <p className="arr-busy" role="status">{clips.busy ?? 'Putting the takes together'}</p>}
       {drop.over && <p className="arr-busy" aria-hidden>Drop to add {drop.track ? `to ${drop.track}` : 'a new audio track'}</p>}
       <SectionDialog index={lengthOf} onClose={closeLength} />

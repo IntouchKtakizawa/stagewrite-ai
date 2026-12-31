@@ -23,6 +23,8 @@ export interface Command {
   hidden?: boolean;
   /** Fire repeatedly while the key is held. */
   repeat?: boolean;
+  /** It changes regions on the timeline, so its keys do nothing while the editor below has the focus. */
+  timeline?: boolean;
 }
 
 const groups = new Map<symbol, { commands: Command[]; base: boolean }>();
@@ -142,7 +144,7 @@ export function installShortcuts(): () => void {
     const combo = comboOf(e);
     if (isTyping(el) || ownsKey(el, combo)) return;
     // Search from the end so an open editor's keys win over global ones.
-    const c = getCommands().findLast((x) => x.enabled !== false && x.keys?.includes(combo));
+    const c = getCommands().findLast((x) => x.enabled !== false && x.keys?.includes(combo) && !(x.timeline && el?.closest('#editor-panel')));
     if (!c) return;
     e.preventDefault();
     if (e.repeat && !c.repeat) return;
