@@ -1,14 +1,15 @@
 import { useId, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { setUi, useShows, useStudio, useUi, type InspectorTab } from '../../app/studio';
+import { setUi, showEditor, useShows, useStudio, useUi, type InspectorTab } from '../../app/studio';
 import { trackSound } from '../band/channels';
+import { useSelectedChannel } from '../band/useChannelActions';
 import { IconChevron, IconCopy } from '../../components/Icons';
 import { NumberField } from '../../components/NumberField';
 import { prettySymbol, Seg } from '../../components/ui';
-import type { InstrumentId } from '../../audio/presets';
+import { BASS_STYLES, COMP_STYLES, INSTRUMENTS, type BassStyle, type ChordInstrument, type CompStyle, type InstrumentId } from '../../audio/presets';
 import { BPM_MAX, BPM_MIN, clampBpm, GENRES, MODES, MOODS, noteName, prefersFlats, type GenreId, type ModeId, type MoodId } from '../../music/theory';
 import { clampVel, MIN_NOTE_TICKS, moveNotes, type NoteEvent } from '../../music/notes';
 import { barTicks, gridTicks } from '../../music/timing';
-import { LIMITS, partNotes, sectionSig, sectionTicks, setPart, setSectionBars, setSectionRepeat, transposeSong, updateSection, updateTrack, type Project, type Track } from '../../state/project';
+import { bandName, channelCount, channelOrder, channelVolume, hasBand, LIMITS, partNotes, sectionSig, sectionTicks, setLook, setPart, setSectionBars, setSectionRepeat, transposeSong, updatePlayback, updateSection, updateTrack, type BandChannel, type PlaybackSettings, type Project, type Track } from '../../state/project';
 import { setFader } from '../../state/stacks';
 import { SectionKeyFields, SectionMetre, SongMetre } from '../arrange/Metre';
 import { useSectionActions } from '../arrange/useSectionActions';
@@ -50,15 +51,15 @@ export function Inspector() {
 }
 
 function Details() {
-  const { section, track } = useStudio();
+  const { project: p, section, track } = useStudio(), id = useSelectedChannel();
   const noteIds = useUi((s) => s.noteIds), simple = !useShows('studio');
   const notes = track ? partNotes(section, track.id).filter((n) => noteIds.has(n.id)) : [];
   return (
     <>
       {notes.length > 0 && track && <NoteGroup key={`${section.id}-${track.id}`} notes={notes} track={track} />}
       <SectionGroup key={section.id} />
-      {track ? <TrackGroup key={track.id} track={track} /> : <Group title="Track"><p className="insp-note">This song has no tracks yet. Add one in the arrangement to write notes.</p></Group>}
-      {simple && <Group title="Sound"><SoundKnobs /></Group>}
+      {hasBand(p, id) ? <BandGroup key={id} id={id} /> : track ? <TrackGroup key={track.id} track={track} /> : <Group title="Track"><p className="insp-note">{p.band.length ? 'Choose a track to see its settings.' : 'This song has no tracks yet. Add one in the arrangement.'}</p></Group>}
+      {simple && id && <Group title="Sound"><SoundKnobs /></Group>}
       <SongGroup />
       <Group title="Project notes"><ProjectNotes /></Group>
     </>
@@ -169,20 +170,46 @@ function SectionGroup() {
 
 // ---------- track ----------
 
+const placeOf = (p: Project, id: string) => `${channelOrder(p).indexOf(id) + 1} of ${channelCount(p)}`;
+
+function VolumeRow({ id }: { id: string }) {
+  const { api, project: p } = useStudio(), scrub = useScrub(api), line = useAutomation(id, 'volume'), gain = channelVolume(p, id);
+  return (
+    <Row label="Volume">{line.automated ? <button type="button" className="btn" title="A line of automation moves this. Show the line on the timeline." onClick={() => showLine(p.id, id, 'volume')}>{dbText(line.value ?? gain)}, automated</button>
+      : <NumberField label="Volume" value={Math.max(DB_FLOOR, Math.round(gainToDb(gain) * 10) / 10)} min={DB_FLOOR} max={0} step={0.1} coarse={0.5} format={(v) => dbText(dbToGain(v))} parse={(s) => (/^silent$/i.test(s.trim()) ? DB_FLOOR : Number.isNaN(parseFloat(s.replace('−', '-'))) ? null : parseFloat(s.replace('−', '-')))} onChange={(v, g) => scrub(`${id}-${g}`, (now) => setFader(now, [id], id, dbToGain(v)))} />}</Row>
+  );
+}
+
+/** A track that is played from the chords or the beat. */
+function BandGroup({ id }: { id: BandChannel }) {
+  const { api, project: p } = useStudio(), pb = p.playback;
+  const set = (patch: Partial<PlaybackSettings>) => api.update((now) => updatePlayback(now, patch));
+  return (
+    <Group title="Track" about={placeOf(p, id)}>
+      <Row label="Name"><TextField label="Name of this track" value={bandName(p, id)} max={LIMITS.trackName} onChange={(v) => api.update((now) => setLook(now, id, { name: v }), { key: `track-name-${id}` })} /></Row>
+      {id === 'chords' && <>
+        <Row label="Instrument"><select className="select" aria-label="Instrument" value={pb.instrument} onChange={(e) => set({ instrument: e.target.value as ChordInstrument })}>{(Object.keys(INSTRUMENTS) as ChordInstrument[]).map((i) => <option key={i} value={i}>{INSTRUMENTS[i].label}</option>)}</select></Row>
+        <Row label="Rhythm"><select className="select" aria-label="Rhythm" value={pb.comp} onChange={(e) => set({ comp: e.target.value as CompStyle })}>{COMP_STYLES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></Row>
+      </>}
+      {id === 'bass' && <Row label="Line"><select className="select" aria-label="Line" value={pb.bass} onChange={(e) => set({ bass: e.target.value as BassStyle })}>{BASS_STYLES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></Row>}
+      {id === 'drums' && <Row label="Beat"><button type="button" className="btn" onClick={() => showEditor('drums')}>Edit the beat</button></Row>}
+      <VolumeRow id={id} />
+    </Group>
+  );
+}
+
 function TrackGroup({ track: t }: { track: Track }) {
   const { api, project: p } = useStudio();
   const scrub = useScrub(api);
-  const studio = useShows('studio'), volume = useAutomation(t.id, 'volume'), pan = useAutomation(t.id, 'pan');
+  const studio = useShows('studio'), pan = useAutomation(t.id, 'pan');
   const set = (g: string, patch: Partial<Track>) => scrub(`${t.id}-${g}`, (now) => updateTrack(now, t.id, patch));
-  const db = Math.max(DB_FLOOR, Math.round(gainToDb(t.volume) * 10) / 10);
   const empty = !p.sections.some((s) => partNotes(s, t.id).length), audio = t.kind === 'audio';
   return (
-    <Group title="Track" about={`${p.tracks.indexOf(t) + 1} of ${p.tracks.length}`}>
+    <Group title="Track" about={placeOf(p, t.id)}>
       <Row label="Name"><TextField label="Name of this track" value={t.name} max={LIMITS.trackName} onChange={(v) => api.update((now) => updateTrack(now, t.id, { name: v }), { key: `track-name-${t.id}` })} /></Row>
       {t.kind === 'instrument' && <Row label="Instrument"><select className="select" aria-label="Instrument" value={t.patch ? '' : t.instrument} onChange={(e) => api.update((now) => updateTrack(now, t.id, { instrument: e.target.value as InstrumentId, patch: null }))}>{t.patch && <option value="" disabled>{t.patch.name}</option>}<InstrumentOptions /></select></Row>}
       {!audio && <Row label={t.kind === 'drum' ? 'Kit' : ''}><button type="button" className="btn" onClick={() => setUi({ browser: 'instruments' })}>{t.kind === 'drum' ? trackSound(t) : 'Browse instruments'}</button></Row>}
-      <Row label="Volume">{volume.automated ? <button type="button" className="btn" title="A line of automation moves this. Show the line on the timeline." onClick={() => showLine(p.id, t.id, 'volume')}>{dbText(volume.value ?? t.volume)}, automated</button>
-        : <NumberField label="Volume" value={db} min={DB_FLOOR} max={0} step={0.1} coarse={0.5} format={(v) => dbText(dbToGain(v))} parse={(s) => (/^silent$/i.test(s.trim()) ? DB_FLOOR : Number.isNaN(parseFloat(s.replace('−', '-'))) ? null : parseFloat(s.replace('−', '-')))} onChange={(v, g) => scrub(`${t.id}-${g}`, (now) => setFader(now, [t.id], t.id, dbToGain(v)))} />}</Row>
+      <VolumeRow id={t.id} />
       <Row label="Pan">{pan.automated ? <button type="button" className="btn" title="A line of automation moves this. Show the line on the timeline." onClick={() => showLine(p.id, t.id, 'pan')}>{panText((pan.value ?? 0.5) * 2 - 1)}, automated</button>
         : <NumberField label="Pan" value={Math.round(t.pan * 50)} min={-50} max={50} format={(v) => panText(v / 50)} parse={parsePan} onChange={(v, g) => set(g, { pan: v / 50 })} />}</Row>
       {studio && t.kind === 'instrument' && <><Row label="Clef"><Seg label="Clef" value={t.clef} options={[{ value: 'treble', label: 'Treble' }, { value: 'bass', label: 'Bass' }]} onChange={(clef) => api.update((now) => updateTrack(now, t.id, { clef }))} /></Row>

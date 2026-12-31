@@ -265,6 +265,8 @@ export interface DawState {
   freezes: Record<string, Freeze>;
   /** Which channels of the band the song has. One that was deleted stays away until the user asks for it. */
   band: BandChannel[];
+  /** Channels of the band that the user took out, so that music which needs one does not bring it back. */
+  gone?: BandChannel[];
   /** Channels and tracks from top to bottom. Empty is the band and then the tracks; ask `channelOrder`. */
   order: string[];
   looks: Record<string, ChannelLook>;
@@ -435,6 +437,12 @@ function parseLook(x: unknown): ChannelLook | null {
   return Object.keys(out).length ? out : null;
 }
 
+/** Channels of the band that were taken out. One that the song has is not gone. */
+function goneFrom({ gone, band }: Record<string, unknown>): Pick<DawState, 'gone'> {
+  const out = Array.isArray(gone) && Array.isArray(band) ? BAND_CHANNELS.filter((b) => (gone as unknown[]).includes(b) && !(band as unknown[]).includes(b)) : [];
+  return out.length ? { gone: out } : {};
+}
+
 /** Read the studio half of an untrusted song. Links between the parts are checked by `cleanDaw`. */
 export function parseDaw(x: Record<string, unknown>): DawState {
   const strips: Record<string, ChannelStrip> = {};
@@ -455,6 +463,7 @@ export function parseDaw(x: Record<string, unknown>): DawState {
     buses: unique(listOf(x.buses, DAW_LIMITS.buses, (b): Bus | null => (isObj(b) ? { id: id(b.id), name: str(b.name, 40, 'Bus'), colour: colour(b.colour) ?? 0, volume: unit(b.volume, 0.8), pan: within(b.pan, -1, 1, 0), mute: bool(b.mute, false), solo: bool(b.solo, false) } : null))),
     strips, freezes, looks,
     // Songs from before the band could be deleted have all of it.
+    ...goneFrom(x),
     band: Array.isArray(x.band) ? BAND_CHANNELS.filter((b) => (x.band as unknown[]).includes(b)) : BAND_CHANNELS,
     order: [...new Set(listOf(x.order, 1000, safeId))],
     stacks: unique(listOf(x.stacks, DAW_LIMITS.stacks, (s): TrackStack | null => (isObj(s) ? { id: id(s.id), name: str(s.name, 40, 'Folder'), colour: colour(s.colour) ?? 0, closed: bool(s.closed, false), ...(safeId(s.bus) ? { bus: safeId(s.bus)! } : {}), ...(s.linked === true ? { linked: true as const } : {}) } : null))),

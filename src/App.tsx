@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { assetsPersist } from './state/assets';
-import { BAND_CHANNELS, decodeShare, emptyProject, isTouched, newProject, useProject, type Project } from './state/project';
+import { addBand, BAND_CHANNELS, decodeShare, emptyProject, isTouched, newProject, silentChords, useProject, type Project } from './state/project';
 import { getSong, upsertSong, writeJournal, type StartReport } from './state/library';
 import { engine, type LoadResult, type TransportOptions } from './audio/engine';
 import { renderArrangement } from './audio/arrange';
@@ -177,7 +177,10 @@ export default function App({ report }: { report: StartReport }) {
     setTransportStatus('loading');
     try {
       const opts = optRef.current();
-      if (!arrRef.current.notes.length && !arrRef.current.clips?.length && !opts.metronome && !getLive().armed) toast('This song is empty. Add a chord, a note or a recording.');
+      if (!arrRef.current.notes.length && !arrRef.current.clips?.length && !opts.metronome && !getLive().armed) {
+        if (silentChords(api.current())) toast('No track plays the chords of this song.', { label: 'Play them', run: () => { api.update((q) => addBand(q, 'chords')); } });
+        else toast('This song is empty. Add a chord, a note or a recording.');
+      }
       const seg = arrRef.current.segments.find((s) => s.sectionIndex === api.current().activeSection);
       const inSection = seg && engine.tick >= seg.start && engine.tick < seg.start + seg.length;
       const r = await engine.start(arrRef.current, opts, getTransport().scope === 'section' && seg && !inSection ? seg.start : undefined);

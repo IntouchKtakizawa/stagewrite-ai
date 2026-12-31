@@ -10,7 +10,7 @@ import { Sym } from '../../components/Sym';
 import { prettySymbol, Seg } from '../../components/ui';
 import { chordSymbol, diatonicChords, MODES, noteName } from '../../music/theory';
 import { CONTROL, noteTracks, playsPads, sectionKey } from '../../state/schema';
-import type { Track } from '../../state/project';
+import { playedForYou, type Track } from '../../state/project';
 import { arm, lift, liftAll, press, turn, useLive } from '../perform/live';
 import { useRecordItems } from '../perform/recordItems';
 import { pitchName } from '../pianoroll/names';
@@ -36,7 +36,7 @@ export function PlayEditor() {
   const tracks = noteTracks(p);
   return (
     <div className="pl-none">
-      <p>{tracks.length ? 'This track holds recordings. Choose one with an instrument to play.' : p.tracks.length ? 'The tracks of this song hold recordings. Add one with an instrument to play.' : 'This song has no tracks yet. Add one with an instrument to play.'}</p>
+      <p>{tracks.length ? 'This track holds recordings. Choose one with an instrument to play.' : p.tracks.length ? 'The tracks of this song hold recordings. Add one with an instrument to play.' : `${playedForYou(p) || 'This song has no tracks yet.'} Add a track with an instrument to play yourself.`}</p>
       <div className="pl-choices">
         {tracks.slice(0, 6).map((t) => <button key={t.id} type="button" className="btn" onClick={() => setUi({ trackId: t.id })}>{t.name}</button>)}
         <button type="button" className={`btn ${tracks.length ? 'ghost' : 'primary'}`} onClick={() => runCommand('song.track')}>Add track</button>

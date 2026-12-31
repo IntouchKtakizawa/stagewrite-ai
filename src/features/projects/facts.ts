@@ -6,6 +6,7 @@ import { barsUntil, metresLabel } from '../../music/metre';
 import { tempoOf } from '../../music/tempo';
 import { clipEnd } from '../../state/clips';
 import { assetsOf } from '../../state/daw';
+import { channelCount } from '../../state/project';
 import type { Project } from '../../state/schema';
 import { keyLabelOf } from './diff';
 
@@ -126,7 +127,7 @@ export function sortSongs(songs: Project[], { by, down }: Sort): Project[] {
     tempo: (a, b) => a.bpm - b.bpm,
     metre: (a, b) => a.timeSig.den - b.timeSig.den || a.timeSig.num - b.timeSig.num,
     length: (a, b) => factsOf(a).seconds - factsOf(b).seconds,
-    parts: (a, b) => a.sections.length - b.sections.length || a.tracks.length - b.tracks.length,
+    parts: (a, b) => a.sections.length - b.sections.length || channelCount(a) - channelCount(b),
     edited: (a, b) => a.updatedAt - b.updatedAt,
   };
   // Equal songs keep a fixed order, whichever way the column runs.

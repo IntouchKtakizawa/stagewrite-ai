@@ -217,7 +217,7 @@ test('asks what a track is for, and starts it off for that', async ({ page }) =>
 
 test('an empty song asks what to begin with, and plays chords when asked to', async ({ page }) => {
   await openStudio(page, { mode: 'studio', editor: 'chords', inspectorOpen: false });
-  const empty = page.getByRole('heading', { name: 'What do you want to begin with?' });
+  const empty = page.getByRole('heading', { name: 'Add your first track' });
   await heads(page).first().click();
   await heads(page).last().click({ modifiers: ['Shift'] });
   await actions(page, /^Delete/);
@@ -325,7 +325,7 @@ test.describe('by touch', () => {
     await expect(heads(page)).toHaveText(['Violin']);
     await nameOf(page, 'Violin').tap();
     await item(page, 'Delete track').click();
-    await expect(page.getByRole('heading', { name: 'What do you want to begin with?' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Add your first track' })).toBeVisible();
     await shot(page, 'phone-empty');
     expect(await axe(page, ['.toasts'])).toEqual([]);
   });

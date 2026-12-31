@@ -397,7 +397,7 @@ export function encodeShare(p: Project): string {
       s.name, s.repeat, s.chords.map((c) => [c.root, c.quality, c.beats, c.bass ?? -1]), s.bars,
       noted.map((t) => (s.notes[t.id] ?? []).flatMap((n) => [n.pitch, n.start, n.dur, n.vel])), ...(s.timeSig || s.key ? [s.timeSig ? packTs(s.timeSig) : null] : []), ...(s.key ? [[s.key.tonic, s.key.mode]] : []),
     ]),
-    ...(p.band.length < 3 ? { x: p.band } : {}),
+    ...(p.band.length < 3 ? { x: p.band, y: p.gone } : {}),
   };
   const bytes = new TextEncoder().encode(JSON.stringify(compact));
   let bin = '';
@@ -426,7 +426,7 @@ export function decodeShare(code: string): Project | null {
     };
     return parseProject({
       // Links from before the band could be deleted do not mention it. The rest of the studio half never travels in a link.
-      ...(Array.isArray(c.x) ? { ...emptyDaw(), schemaVersion: SCHEMA_VERSION, band: c.x } : {}),
+      ...(Array.isArray(c.x) ? { ...emptyDaw(), schemaVersion: SCHEMA_VERSION, band: c.x, gone: c.y } : {}),
       timeSig: unpackTs(c.q), tracks,
       id: uid(), name: typeof c.n === 'string' ? c.n : 'Shared song', tonic: c.t, mode: c.m, genre: c.g, bpm: c.b, notes: c.o,
       sections: c.s.map((s: unknown) => {

@@ -74,7 +74,7 @@ export const stamped = <T extends Project>(p: T): T => { const v = formatOf(p); 
  * A copy that version 4 opens. What it has no place for is left out, and channels of the band that were
  * deleted come back muted, because version 4 always has them.
  */
-export function forVersion4(p: Project): Project {
+export function forVersion4({ gone: _taken, ...p }: Project): Project {
   const muted = { ...p.playback.mute };
   for (const c of ['chords', 'bass', 'drums'] as const) if (!p.band.includes(c)) muted[c] = true;
   const gone = Object.values(p.strips).flatMap((s) => s.inserts.filter((i) => NEW_EFFECTS.has(i.type)).map((i) => `fx:${i.id}:`));

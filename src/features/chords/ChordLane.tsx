@@ -55,6 +55,9 @@ export function ChordLane({ selected, onEdit, onRemove }: { selected: string | n
     if (left < el.scrollLeft) el.scrollLeft = left - 8;
     else if (right > el.scrollLeft + el.clientWidth) el.scrollLeft = right - el.clientWidth + 8;
   }, [selected]); // eslint-disable-line react-hooks/exhaustive-deps
+  // One that was added at the end without being chosen comes into view too.
+  const count = useRef(chords.length);
+  useLayoutEffect(() => { if (at < 0 && box.current && chords.length > count.current) box.current.scrollLeft = starts[chords.length - 1] * ppt - 8; count.current = chords.length; }, [chords.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const focus = (id: string) => requestAnimationFrame(() => box.current?.querySelector<HTMLElement>(`[data-chord="${id}"]`)?.focus());
   const choose = (c: Chord | undefined, hear: boolean) => { if (!c) return; setUi({ chordId: c.id }); if (hear) auditionChord(c); };

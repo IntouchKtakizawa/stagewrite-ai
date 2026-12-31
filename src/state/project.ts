@@ -300,6 +300,14 @@ export const hasBand = (p: Pick<Project, 'band'>, id: string | null): id is Band
 const BAND_NAMES: Record<BandChannel, string> = { chords: 'Chords', bass: 'Bass', drums: 'Drums' };
 export const bandName = (p: { looks?: Project['looks'] }, id: BandChannel): string => p.looks?.[id]?.name ?? BAND_NAMES[id];
 
+/** What plays without notes of its own, in a sentence, for places that have only written tracks to show. */
+export const playedForYou = (p: Project): string => {
+  const names = BAND_CHANNELS.filter((c) => hasBand(p, c)).map((c) => bandName(p, c));
+  return names.length ? `${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ` : ''}${names.at(-1)} ${names.length > 1 ? 'are' : 'is'} played for you.` : '';
+};
+/** Tracks as the user sees them: those of the band are among them. */
+export const channelCount = (p: Pick<Project, 'band' | 'tracks'>): number => p.band.length + p.tracks.length;
+
 /** Every channel of the band and every track, from top to bottom. */
 export function channelOrder(p: Pick<Project, 'band' | 'tracks' | 'order'>): string[] {
   const there = [...BAND_CHANNELS.filter((c) => p.band.includes(c)), ...p.tracks.map((t) => t.id)];
@@ -329,6 +337,10 @@ export const setLook = (p: Project, id: string, patch: ChannelLook): Project => 
   return { ...p, looks: Object.keys(next).length ? { ...rest, [id]: next } : rest };
 };
 
+/** The band without a channel that the user takes out. */
+export const withoutBand = (p: Project, id: BandChannel): Pick<Project, 'band' | 'gone'> => ({ band: p.band.filter((c) => c !== id), gone: [...stillGone(p, id) ?? [], id] });
+const stillGone = (p: Project, back: BandChannel): Project['gone'] => { const left = p.gone?.filter((c) => c !== back); return left?.length ? left : undefined; };
+
 /** Take out channels of any kind with everything on them. What their sound moved in other channels rests until they come back. */
 export function removeChannels(p: Project, ids: Iterable<string>): Project {
   let next = p;
@@ -336,7 +348,7 @@ export function removeChannels(p: Project, ids: Iterable<string>): Project {
     if (next.tracks.some((t) => t.id === id)) next = removeTrack(next, id);
     else if (hasBand(next, id)) {
       const { [id]: _gone, ...freezes } = next.freezes;
-      next = { ...next, ...withoutChannel(next, id), freezes: id in next.freezes ? freezes : next.freezes, band: next.band.filter((c) => c !== id), playback: { ...next.playback, solo: { ...next.playback.solo, [id]: false } } };
+      next = { ...next, ...withoutChannel(next, id), freezes: id in next.freezes ? freezes : next.freezes, ...withoutBand(next, id), playback: { ...next.playback, solo: { ...next.playback.solo, [id]: false } } };
     }
   }
   return next;
@@ -349,7 +361,7 @@ export function restoreChannels(p: Project, from: Project, ids: Iterable<string>
     if (hasBand(next, id)) continue;
     const band = BAND_CHANNELS.filter((c) => c === id || next.band.includes(c));
     next = {
-      ...next, band, playback: { ...next.playback, solo: { ...next.playback.solo, [id]: from.playback.solo[id] } },
+      ...next, band, gone: stillGone(next, id), playback: { ...next.playback, solo: { ...next.playback.solo, [id]: from.playback.solo[id] } },
       ...rejoined(next, from, id, [...next.tracks], band), looks: from.looks[id] ? { ...next.looks, [id]: from.looks[id] } : next.looks,
     };
   }
@@ -357,9 +369,16 @@ export function restoreChannels(p: Project, from: Project, ids: Iterable<string>
 }
 /** Give the song a channel of the band that it does not have, as a new song has it. */
 export const addBand = (p: Project, id: BandChannel): Project => (hasBand(p, id) ? p : {
-  ...p, band: BAND_CHANNELS.filter((c) => c === id || p.band.includes(c)),
+  ...p, band: BAND_CHANNELS.filter((c) => c === id || p.band.includes(c)), gone: stillGone(p, id),
   playback: { ...p.playback, mute: { ...p.playback.mute, [id]: false }, ...(id === 'drums' ? { drumsOn: true } : id === 'bass' && p.playback.bass === 'off' ? { bass: 'root' as const } : {}) },
 });
+/** The same, for music that needs the channel to be heard. One that the user took out stays away. */
+export const needBand = (p: Project, id: BandChannel): Project => (p.gone?.includes(id) ? p : addBand(p, id));
+const hasChords = (p: Project) => p.sections.some((s) => s.chords.length > 0);
+/** Whether the song has chords that no track of the band plays. */
+export const silentChords = (p: Project) => hasChords(p) && !hasBand(p, 'chords');
+/** An edit of the chords. The first chords of a song bring the track that plays them. */
+export const withChords = (was: Project, now: Project): Project => (hasChords(was) || !hasChords(now) ? now : needBand(now, 'chords'));
 /** The whole band, with a progression to play in the open section when the song has no chords at all. */
 export function startBand(p: Project): Project {
   const next = BAND_CHANNELS.reduce(addBand, p);

@@ -1,6 +1,6 @@
 import { BASS_STYLES, COMP_STYLES, DRUM_PRESETS, fitDrums, instrumentLabel, INSTRUMENTS, TRACK_INSTRUMENT_IDS, type ChordInstrument, type InstrumentId } from '../../audio/presets';
 import type { MenuItem } from '../../components/Menu';
-import { setUi, showEditor, useShows, useStudio, useUi } from '../../app/studio';
+import { getUi, setUi, showEditor, useShows, useStudio, useUi, visibleEditor } from '../../app/studio';
 import { runCommand } from '../../app/commands';
 import { arm, disarm } from '../../app/recording';
 import { newAudioTrack } from '../../state/clips';
@@ -28,7 +28,7 @@ import { choosable, clearChosen, together } from './selection';
 const COLOURS = ['Pine', 'Blue', 'Ochre', 'Violet', 'Rose', 'Moss', 'Lagoon', 'Clay'];
 
 /** One way to begin: what the user wants to do, and what comes of it. */
-export interface Start { id: string; label: string; about: string; icon: IconId; disabled?: boolean; items?: MenuItem[]; run?: () => void }
+export interface Start { id: string; label: string; about: string; icon: IconId; disabled?: boolean; /** Why it is disabled, when that is not the number of tracks. */ why?: string; items?: MenuItem[]; run?: () => void }
 
 /** The selected channel: a band channel, a bus or the master when one was picked, otherwise a written track. */
 export function useSelectedChannel(): string | null {
@@ -44,7 +44,7 @@ export function useChannelActions() {
   const { update } = api;
   const copied = useCopied(), bouncing = useBounceJob();
   const busesFull = p.buses.length >= DAW_LIMITS.buses;
-  const full = p.tracks.length >= LIMITS.tracks;
+  const full = p.tracks.length >= LIMITS.tracks, simple = !useShows('studio');
   const fullHint = full ? `Limit of ${LIMITS.tracks}` : undefined;
 
   const freeName = (base: string) => {
@@ -57,6 +57,8 @@ export function useChannelActions() {
     const t = newTrack(instrument, freeName(instrumentLabel(instrument)));
     update((prev) => addTrack(prev, t));
     setUi({ trackId: t.id });
+    // The chords and the beat have nothing to play it with.
+    if (simple && ['chords', 'drums'].includes(visibleEditor(getUi()))) showEditor('play');
   };
   const addAudio = () => {
     const t = newAudioTrack(freeName('Audio'));
@@ -304,7 +306,7 @@ export function useChannelActions() {
   /** Chords, bass and drums that play by themselves, with a progression to begin from when the song has none. */
   const addPlayers = () => { update(startBand); setUi({ trackId: 'chords' }); showEditor('chords'); };
   /** What a track can be added for. The menu and an empty song offer the same. */
-  const simple = !useShows('studio'), advanced = useShows('advanced');
+  const advanced = useShows('advanced');
   /** With few controls, drums are the beat of the band. It needs no kit, and there is one of it. */
   const addBeat = () => { if (!hasBand(api.current(), 'drums')) update((prev) => addBand(prev, 'drums')); setUi({ trackId: 'drums' }); showEditor('drums'); };
   const starts = (): Start[] => [
@@ -315,13 +317,14 @@ export function useChannelActions() {
       { id: 'browse', label: 'Browse all instruments…', run: () => setUi({ browser: 'instruments' }) },
       ...instrumentItems().map((m, i) => (i ? m : { ...m, rule: true })),
     ] },
-    { id: 'drums', label: 'Drums', about: 'Build beats from steps and pads', icon: 'drums', disabled: full && !simple, run: () => { if (simple) addBeat(); else void addKit(); } },
+    { id: 'drums', label: 'Drums', about: 'Build beats from steps and pads', icon: 'drums', disabled: simple ? hasBand(p, 'drums') : full, why: simple ? 'This song has drums' : undefined, run: () => { if (simple) addBeat(); else void addKit(); } },
     { id: 'audio-import', label: 'Audio from files…', about: 'Bring in recordings or loops', icon: 'wave', disabled: full, run: () => runCommand('clip.import') },
     ...(missing.length === BAND_CHANNELS.length ? [{ id: 'band', label: 'Chords, bass and drums, played for you', about: 'Begin with a chord progression', icon: 'chords' as const, run: addPlayers }] : []),
   ];
   const addItems = (): MenuItem[] => [
-    ...starts().map(({ id, label, icon, disabled, items, run }): MenuItem => ({ id, label, icon: <TrackIcon id={icon} size={16} />, disabled, hint: disabled ? fullHint : undefined, items, run, rule: id === 'instrument' || id === 'audio-import' || id === 'band' })),
-    ...missing.map((c, i): MenuItem => ({ id: `band-${c}`, label: `${bandName(p, c)}, played for you`, icon: <TrackIcon id={c} size={16} />, rule: i === 0 && missing.length < BAND_CHANNELS.length, run: () => { update((prev) => addBand(prev, c)); setUi({ trackId: c }); } })),
+    ...starts().map(({ id, label, icon, disabled, why, items, run }): MenuItem => ({ id, label, icon: <TrackIcon id={icon} size={16} />, disabled, hint: disabled ? why ?? fullHint : undefined, items, run, rule: id === 'instrument' || id === 'audio-import' || id === 'band' })),
+    // With few controls, Drums above is the same.
+    ...missing.filter((c) => !simple || c !== 'drums').map((c, i): MenuItem => ({ id: `band-${c}`, label: `${bandName(p, c)}, played for you`, icon: <TrackIcon id={c} size={16} />, rule: i === 0 && missing.length < BAND_CHANNELS.length, run: () => { update((prev) => addBand(prev, c)); setUi({ trackId: c }); } })),
     { id: 'audio', label: 'Empty audio track', rule: true, disabled: full, hint: fullHint, run: addAudio },
   ];
   const instrumentItems = (): MenuItem[] => TRACK_INSTRUMENT_IDS.map((i) => ({ id: i, label: instrumentLabel(i), disabled: full, hint: fullHint, run: () => add(i) }));

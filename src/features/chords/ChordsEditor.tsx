@@ -7,7 +7,7 @@ import { GENRES, MOODS, parseChordList, uid, type Chord, type GenreId, type Mood
 import { writeChords } from '../../music/compose/harmony';
 import { pick } from '../../music/compose/random';
 import { barQuarters, barTicks } from '../../music/timing';
-import { addBand, hasBand, LIMITS, sectionSig, sectionTicks, updateSection, type Project } from '../../state/project';
+import { addBand, LIMITS, sectionSig, sectionTicks, silentChords, updateSection, withChords, type Project } from '../../state/project';
 import { setGenre, setMood } from '../inspector/song';
 import { useSectionActions } from '../arrange/useSectionActions';
 import { colourOf, setSettings } from '../compose/store';
@@ -38,13 +38,14 @@ export function ChordsEditor() {
     const i = now.sections.findIndex((s) => s.id === section.id);
     if (i < 0) return now;
     const was = now.sections[i].chords, next = fn(was);
-    return next === was ? now : updateSection(now, i, (s) => ({ ...s, chords: next }));
+    return next === was ? now : withChords(now, updateSection(now, i, (s) => ({ ...s, chords: next })));
   }, { key });
-  const add = (made: Omit<Chord, 'id'>[], after: string | null) => {
+  /** With `quiet` nothing is selected, so that the next one goes after it and the cards stay where they are. */
+  const add = (made: Omit<Chord, 'id'>[], after: string | null, quiet = false) => {
     if (chords.length + made.length > LIMITS.chordsPerSection) { toast(`A section holds up to ${LIMITS.chordsPerSection} chords.`); return false; }
     const fresh = made.map((c) => ({ ...c, id: uid() }));
     edit((l) => insertAfter(l, after, fresh));
-    setUi({ chordId: fresh[fresh.length - 1].id });
+    if (!quiet) setUi({ chordId: fresh[fresh.length - 1].id });
     return true;
   };
   const addTyped = (e: FormEvent) => {
@@ -52,7 +53,7 @@ export function ChordsEditor() {
     if (!typed.trim()) { setError(`Type one or more chords. ${CANNOT_READ}`); return; }
     const { chords: read, bad } = parseChordList(typed);
     if (bad.length) { setError(`${bad.map((b) => `"${b}"`).join(' and ')} ${bad.length > 1 ? 'are not chord names' : 'is not a chord name'}. ${CANNOT_READ}`); return; }
-    if (add(read.map((c) => ({ ...c, beats: bar })), chord?.id ?? null)) { setTyped(''); setError(''); if (read.length === 1) auditionChord({ ...read[0], id: '', beats: bar }); }
+    if (add(read.map((c) => ({ ...c, beats: bar })), chord?.id ?? null, !chord)) { setTyped(''); setError(''); if (read.length === 1) auditionChord({ ...read[0], id: '', beats: bar }); }
   };
   const remove = (gone: string) => {
     const at = chords.findIndex((c) => c.id === gone);
@@ -78,7 +79,7 @@ export function ChordsEditor() {
       if (i < 0) return now;
       const q = { ...setMood(setGenre(now, genre), mood), tonic, sections: now.sections.map((x, k) => { const { key: _own, ...rest } = x; return k === i ? rest : x; }) }, s = q.sections[i], sig = sectionSig(q, s), bars = Math.max(1, Math.ceil(sectionTicks(s, q.timeSig) / barTicks(sig)));
       const made = writeChords(s.chords, { tonic, mode: q.mode, ts: sig, genre, complexity: colourOf(q), cadence: 'any', rhythm: 'medium', range: { start: 0, end: Infinity }, until: bars * barTicks(sig), seed });
-      return updateSection(q, i, (x) => ({ ...x, bars, chords: made.chords.map((c): Chord => (c.id ? (c as Chord) : { ...c, id: uid() })) }));
+      return withChords(now, updateSection(q, i, (x) => ({ ...x, bars, chords: made.chords.map((c): Chord => (c.id ? (c as Chord) : { ...c, id: uid() })) })));
     });
     setUi({ chordId: null });
     toast(`${GENRES[genre].label}, ${MOODS[mood].label.toLowerCase()}. Notes already written were not moved.`, { label: 'Undo', run: () => { if (!api.undoIfLatest(done)) toast('The song has changed since then. Use Undo to step back.'); } });
@@ -108,7 +109,7 @@ export function ChordsEditor() {
 
   const choose = (c: { root: number; quality: Quality }, how: 'replace' | 'add') => {
     if (how === 'replace' && chord) edit((l) => setChordAt(l, chord.id, { root: c.root, quality: c.quality, bass: undefined }));
-    else add([{ root: c.root, quality: c.quality, beats: chord?.beats ?? chords.at(-1)?.beats ?? bar }], chord?.id ?? null);
+    else add([{ root: c.root, quality: c.quality, beats: chord?.beats ?? chords.at(-1)?.beats ?? bar }], chord?.id ?? null, !chord);
     auditionChord({ ...c, id: '', beats: 1 });
   };
 
@@ -129,12 +130,12 @@ export function ChordsEditor() {
         <button type="button" className="icon-btn" aria-label={chord ? 'Copy chord' : 'Copy all chords'} disabled={!chords.length} title={withKey(chord ? 'Copy chord' : 'Copy all chords', 'edit.copy', 'Mod+C')} onClick={copy}><IconCopy size={16} /></button>
         <button type="button" className="icon-btn" aria-label="Delete chord" disabled={!chord} title={chord ? withKey('Delete chord', 'edit.delete', 'Backspace') : 'Select a chord to delete it'} onClick={() => chord && remove(chord.id)}><IconTrash size={16} /></button>
         <MenuButton label="More chord actions" items={more}><IconMore size={16} /></MenuButton>
-        <button type="button" className="btn ch-ideas" title={withKey('Write chords from music theory rules', 'chord.ideas', 'Alt+G')} onClick={ideas}><IconCompose size={14} />Write ideas</button>
+        <button type="button" className="btn ch-ideas" title={withKey('Write chords from music theory rules', 'chord.ideas', 'Alt+G')} onClick={ideas}><IconCompose size={14} />Chord ideas…</button>
       </div>
       {error && <p className="ch-error" id={`${id}-e`} role="alert">{error}</p>}
-      {section.chords.length > 0 && !hasBand(p, 'chords') && <p className="ch-silent"><span>No track plays these chords.</span><button type="button" className="btn" onClick={() => { api.update((q) => addBand(q, 'chords')); setUi({ trackId: 'chords' }); }}>Play them</button></p>}
+      {section.chords.length > 0 && silentChords(p) && <p className="ch-silent"><span>No track plays these chords.</span><button type="button" className="btn" onClick={() => { api.update((q) => addBand(q, 'chords')); setUi({ trackId: 'chords' }); }}>Play them</button></p>}
       {chords.length ? <ChordLane selected={chord?.id ?? null} onEdit={edit} onRemove={remove} />
-        : <p className="ch-empty">{section.name} has no chords. Type some above, choose one below, or write ideas.</p>}
+        : <p className="ch-empty">{section.name} has no chords. Type some above, choose one below, or get ideas.</p>}
       <div className="ch-detail" data-alone={chord ? undefined : true}>
         {chord && <ChordEditor key={chord.id} chord={chord} index={index} onChange={(patch) => edit((l) => setChordAt(l, chord.id, patch))} />}
         <ChordPicker chord={chord} onPick={choose} />

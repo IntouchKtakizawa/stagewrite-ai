@@ -56,3 +56,11 @@
 .ae .wv { flex: 1 0 auto; min-height: 172px; }
 .ae .ae-intro { flex: none; }
 .ae-under { padding: 0 var(--s-3) var(--s-2); font-size: var(--t-xs); color: var(--muted); }
+
+/* A track that waits for a recording, and the recording while it is made */
+.rec-go { min-width: 160px; min-height: 48px; justify-content: center; gap: 10px; font-size: var(--t-lg); font-weight: 600; color: var(--rec); border-color: var(--rec); }
+.rec-go.on { color: var(--paper); background: var(--rec); }
+.rec-here .in-meter { flex: none; width: min(100%, 260px); }
+.rec-time { font-size: var(--t-2xl); }
+.rec-wave { width: min(100%, 720px); height: 72px; }
+.rec-wave path { stroke: var(--rec); stroke-width: 2; vector-effect: non-scaling-stroke; }

@@ -15,7 +15,7 @@ import { chordSymbol } from '../../music/theory';
 import { barAt } from '../../music/metre';
 import { sectionSig } from '../../state/schema';
 import { barTicks, beatTicks, gridTicks, PPQ } from '../../music/timing';
-import { LIMITS, partNotes, sectionTicks, type Track } from '../../state/project';
+import { LIMITS, partNotes, playedForYou, sectionTicks, type Track } from '../../state/project';
 import { Roll, type Callbacks, type Model } from './controller';
 import { activePass, indexNotes, locate } from './geometry';
 import { describeNote } from './names';
@@ -40,7 +40,7 @@ export function PianoRoll({ arrangement }: { arrangement: Arrangement }) {
   if (!track) {
     return (
       <div className="pr-none">
-        <p>{p.tracks.length ? 'This track holds recordings. The piano roll writes notes on an instrument track.' : 'This song has no tracks. The piano roll writes notes on a track.'}</p>
+        <p>{p.tracks.length ? 'This track holds recordings. The piano roll writes notes on an instrument track.' : `${playedForYou(p) || 'This song has no tracks.'} The piano roll writes notes on a track of your own.`}</p>
         <button type="button" className="btn primary" onClick={() => runCommand('song.track')}>Add track</button>
       </div>
     );

@@ -23,14 +23,14 @@ export function StartView() {
   const made = (p: Project): Project => ({ ...p, updatedAt: Math.max(Date.now(), p.createdAt + 1) });
   const ways: Way[] = [
     { id: 'record', label: 'Record something', about: 'Your voice or an instrument, through the microphone', icon: <TrackIcon id="voice" size={26} />, run: () => {
-      const track = newAudioTrack('Recording');
+      const track = newAudioTrack('Audio');
       begin(made(addTrack(emptyProject(), track)), () => { setUi({ trackId: track.id }); showEditor('audio'); });
     } },
     { id: 'beat', label: 'Make a beat', about: 'A drum pattern to change step by step', icon: <TrackIcon id="drums" size={26} />, run: () => {
       const p = addBand(emptyProject(), 'drums');
       begin(made({ ...p, playback: { ...p.playback, loop: true } }), () => { setUi({ trackId: 'drums' }); showEditor('drums'); });
     } },
-    { id: 'chords', label: 'Chords played for me', about: 'A progression with chords, bass and drums', icon: <TrackIcon id="chords" size={26} />, run: () => begin(made(startBand(emptyProject())), () => showEditor('chords')) },
+    { id: 'chords', label: 'Chords played for me', about: 'A progression with chords, bass and drums', icon: <TrackIcon id="chords" size={26} />, run: () => begin(made(startBand(emptyProject())), () => { setUi({ trackId: 'chords' }); showEditor('chords'); }) },
     { id: 'empty', label: 'Empty project', about: 'Eight bars and nothing in them', icon: <TrackIcon id="folder" size={26} />, run: () => begin(emptyProject(), () => setUi({ pane: 'arrange', fresh: 'empty' })) },
     { id: 'import', label: 'Import', about: 'A song, MIDI, MusicXML or a backup', icon: <TrackIcon id="wave" size={26} />, run: () => openDialog('import') },
   ];

@@ -9,7 +9,7 @@ import { IconMore } from '../../components/Icons';
 import { Seg, useMediaQuery } from '../../components/ui';
 import { groupStarts, sameTs, STEP_TICKS, stepsPerBar, tsLabel } from '../../music/timing';
 import { playsPads, sectionSig, type Section } from '../../state/schema';
-import { isBand, updatePlayback, type PlaybackSettings } from '../../state/project';
+import { addBand, hasBand, isBand, needBand, updatePlayback, type PlaybackSettings, type Project } from '../../state/project';
 import { clearVoice, fillChoices, fillVoice, paint, shiftVoice, stepInfo, stepPages } from './steps';
 import { DrumStudio } from './DrumStudio';
 import { beatsFor, sameBeat } from './metreBeats';
@@ -53,7 +53,7 @@ export function DrumEditor() {
 
 function BandDrums() {
   const { api, project: p, section, toast } = useStudio();
-  const pb = p.playback;
+  const pb = p.playback, there = hasBand(p, 'drums'), playing = there && pb.drumsOn;
   /** The beat of the open section, when it has one of its own. */
   const own = section.drums;
   const here = sectionSig(p, section), ts = own ? here : p.timeSig;
@@ -70,11 +70,15 @@ function BandDrums() {
 
   const set = (patch: Partial<PlaybackSettings>, key?: string) => api.update((prev) => updatePlayback(prev, patch), { key });
   const only = section.name.length > 16 ? 'Only this section' : `Only ${section.name}`;
+  /** A beat that is written is heard, unless the user took the drums out of the song. */
+  const heard = (q: Project) => needBand(updatePlayback(q, { drumsOn: true }), 'drums');
   const setOwn = (drums: DrumPattern | undefined) => api.update((prev) => {
     const i = prev.sections.findIndex((s) => s.id === section.id), { drums: _d, ...rest } = prev.sections[i] ?? {};
-    return i < 0 ? prev : { ...prev, sections: prev.sections.map((s, j) => (j === i ? (drums ? { ...s, drums } : rest as Section) : s)), ...(drums && !prev.playback.drumsOn ? { playback: { ...prev.playback, drumsOn: true } } : {}) };
+    if (i < 0) return prev;
+    const next = { ...prev, sections: prev.sections.map((s, j) => (j === i ? (drums ? { ...s, drums } : rest as Section) : s)) };
+    return drums ? heard(next) : next;
   });
-  const setDrums = (drums: DrumPattern, preset = 'custom') => { if (drums === beat) return; if (own) setOwn(drums); else set({ drums, drumPreset: preset, drumsOn: true }); };
+  const setDrums = (drums: DrumPattern, preset = 'custom') => { if (drums === beat) return; if (own) setOwn(drums); else api.update((prev) => heard(updatePlayback(prev, { drums, drumPreset: preset }))); };
   const beats = useMemo(() => beatsFor(ts), [ts]), named = own ? beats.find((b) => sameBeat(b.pattern, beat)) : beats.find((b) => b.id === pb.drumPreset || (b.own && sameBeat(b.pattern, beat)));
   const choose = (kind: 'song' | 'own') => {
     if ((kind === 'own') === !!own) return;
@@ -147,26 +151,26 @@ function BandDrums() {
   ];
 
   /** Chord and bass players. Phones show them after the grid, which is what the page is for. */
-  const accompaniment = (
+  const accompaniment = (hasBand(p, 'chords') || hasBand(p, 'bass')) && (
     <>
-        <label className="band-field">Chords
+        {hasBand(p, 'chords') && <><label className="band-field">Chords
           <select className="select" value={pb.instrument} aria-label="Chord instrument" onChange={(e) => set({ instrument: e.target.value as ChordInstrument })}>
             {(Object.keys(INSTRUMENTS) as ChordInstrument[]).map((id) => <option key={id} value={id}>{INSTRUMENTS[id].label}</option>)}
           </select>
         </label>
         <label className="band-field">Rhythm
           <select className="select" value={pb.comp} aria-label="Chord rhythm" onChange={(e) => set({ comp: e.target.value as CompStyle })}>{COMP_STYLES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select>
-        </label>
-        <label className="band-field">Bass line
+        </label></>}
+        {hasBand(p, 'bass') && <label className="band-field">Bass line
           <select className="select" value={pb.bass} aria-label="Bass line" onChange={(e) => set({ bass: e.target.value as BassStyle })}>{BASS_STYLES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select>
-        </label>
+        </label>}
     </>
   );
 
   return (
     <div className="band">
       <div className="band-bar" role="group" aria-label="Band settings">
-        <label className="band-field toggle"><button type="button" role="switch" className="switch" aria-checked={pb.drumsOn} aria-label="Drums" onClick={() => set({ drumsOn: !pb.drumsOn })} />Drums</label>
+        <label className="band-field toggle"><button type="button" role="switch" className="switch" aria-checked={playing} aria-label="Drums" onClick={() => api.update((prev) => (playing ? updatePlayback(prev, { drumsOn: false }) : addBand(updatePlayback(prev, { drumsOn: true }), 'drums')))} />Drums</label>
         <label className="band-field toggle"><button type="button" role="switch" className="switch" aria-checked={pb.humanize} aria-label="Humanise" title="Small differences in timing and loudness" onClick={() => set({ humanize: !pb.humanize })} />Humanise</label>
         <Seg label={`Beat of ${section.name}`} value={own ? 'own' : 'song'} options={[{ value: 'song', label: 'Song beat' }, { value: 'own', label: only }]} onChange={choose} />
         <label className="band-field">Beat
@@ -176,11 +180,12 @@ function BandDrums() {
           </select>
         </label>
         <span className="band-field">Swing<NumberField label="Swing" value={Math.round(pb.swing * 100)} min={0} max={100} format={(v) => `${v}%`} onChange={(v, key) => set({ swing: v / 100 }, key)} /></span>
-        {!phone && <><span className="band-sep" aria-hidden />{accompaniment}</>}
+        {!phone && accompaniment && <><span className="band-sep" aria-hidden />{accompaniment}</>}
       </div>
 
       {!own && !sameTs(here, ts) && <p className="band-note">{section.name} is in {tsLabel(here)}, and this pattern is in {tsLabel(ts)}. {played < steps ? `There, the first ${played} steps are played.` : played > steps ? `There, the pattern starts again after ${steps} steps to fill the bar.` : 'There, all of it is played.'} Choose “{only}” to give it a beat of its own in {tsLabel(here)}.</p>}
-      <div className={`steps-wrap ${pb.drumsOn ? '' : 'off'}`}>
+      {p.gone?.includes('drums') && <p className="band-note">The Drums track was deleted, so this beat is not heard. <button type="button" className="btn" onClick={() => api.update((prev) => addBand(prev, 'drums'))}>Add drums</button></p>}
+      <div className={`steps-wrap ${playing ? '' : 'off'}`}>
         {paged && (
           <div className="seg step-pages" role="group" aria-label="Beats shown">
             {pages.map((x, i) => <button key={x.from} type="button" aria-pressed={i === page} onClick={() => setPage(i)}>{pages.length > 3 ? i + 1 : x.label}<PageDot from={x.from} to={x.to} /></button>)}
@@ -203,10 +208,10 @@ function BandDrums() {
               // Pointer presses are handled by the grid; this is for the keyboard and screen readers.
               onClick={(e) => { if (e.detail === 0) setDrums(paint(beat, v, s.step, s.step, !beat[v][s.step])); }} />
           )))}
-          <NowColumn from={from} to={to} />
+          {playing && <NowColumn from={from} to={to} />}
         </div>
       </div>
-      {phone && <div className="band-bar band-more" role="group" aria-label="Chords and bass">{accompaniment}</div>}
+      {phone && accompaniment && <div className="band-bar band-more" role="group" aria-label="Chords and bass">{accompaniment}</div>}
     </div>
   );
 }
