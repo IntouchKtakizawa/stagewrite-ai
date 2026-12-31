@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { useStudio } from '../../app/studio';
 import { prettySymbol } from '../../components/ui';
 import { MODES, noteName, prefersFlats, type ModeId } from '../../music/theory';
-import { chosenTs, groupings, groupsLabel, groupsOf, sameTs, TIME_SIGNATURES, tsFullLabel, tsLabel, type TimeSignature } from '../../music/timing';
+import { chosenTs, groupings, groupsLabel, groupUnits, sameTs, TIME_SIGNATURES, tsFullLabel, tsLabel, type TimeSignature } from '../../music/timing';
 import { sameKey, setSectionKey } from '../../state/keys';
 import { sectionKey, sectionSig, setSectionTimeSignature, setTimeSignature, type Project, type SongKey } from '../../state/project';
 import { nearestShift } from '../inspector/song';
@@ -29,7 +29,7 @@ export function useMetre() {
 
 /** A metre, and under it how its beats are grouped where there is more than one usual way. */
 function MetreFields({ row: Row, label, value, same, onPick }: { row: MetreRow; label: string; value: TimeSignature | null; same?: TimeSignature; onPick: (ts: TimeSignature | null) => void }) {
-  const shown = value ?? same!, ways = value ? groupings(value) : [], now = groupsLabel(groupsOf(shown));
+  const shown = value ?? same!, ways = value ? groupings(value) : [], now = groupsLabel(groupUnits(shown));
   return (
     <>
       <Row label="Metre"><select className="select" aria-label={label} value={value ? tsLabel(value) : ''} title="Chords stay in their bars. Notes stay where they are"

@@ -38,7 +38,7 @@ async function setup() {
   };
   /** Arm the track and measure the way the panel does. The delay of the page's own stream differs each time it is opened. */
   const calibrate = async () => { await rec.arm('vox'); return rec.measureInput(dest); };
-  Object.assign(window, { R: { rec, engine, wait, clicks, calibrate, toasts, assets, studio, song: () => song, set: (o: { countIn?: boolean; loop?: unknown }) => { countIn = o.countIn ?? false; loop = o.loop ?? null; }, vox: () => song.clips.filter((c: { trackId: string }) => c.trackId === 'vox') } });
+  Object.assign(window, { R: { rec, engine, wait, clicks, calibrate, toasts, assets, studio, song: () => song, change: (fn: (p: unknown) => unknown) => { song = fn(song); }, set: (o: { countIn?: boolean; loop?: unknown }) => { countIn = o.countIn ?? false; loop = o.loop ?? null; }, vox: () => song.clips.filter((c: { trackId: string }) => c.trackId === 'vox') } });
 }
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const inPage = <R,>(page: Page, fn: (R: any) => Promise<R>) => page.evaluate(`(${fn.toString()})(window.R)`) as Promise<R>;
@@ -101,6 +101,28 @@ test('punching in replaces only the region, and the old take can come back', asy
   expect(heard.map((c) => [c.start, c.asset === r.first])).toEqual([[0, true], [1920, false], [2880, true]]);
   expect(r.clips.filter((c) => c.mute)).toHaveLength(1);
   for (const c of r.clips) for (const d of drift(c.heard)) expect(Math.abs(d)).toBeLessThan(3);
+});
+
+test('punching in where the metre changes runs up through the bar before, and fills the region exactly', async ({ page }) => {
+  const r = await inPage(page, async (R) => {
+    // One bar of 4/4, then two of 7/8.
+    R.change((p: { sections: object[] }) => ({ ...p, sections: [{ ...p.sections[0], bars: 1 }, { ...p.sections[0], id: 'odd', bars: 2, timeSig: { num: 7, den: 8 } }] }));
+    await R.calibrate();
+    R.rec.setInput({ punch: true });
+    const from: number[] = [];
+    for (const [start, end] of [[1920, 3600], [3600, 5280]]) {
+      R.studio.setUi({ loopRegion: { start, end } });
+      R.engine.seek(start);
+      await R.rec.startRecording(); from.push(R.engine.tick); await R.wait(4300); await R.rec.stopRecording();
+    }
+    return { from, clips: await Promise.all(R.vox().map(async (c: { start: number; length: number }) => ({ start: c.start, length: c.length, heard: await R.clicks(c) }))) };
+  });
+  console.log(JSON.stringify([r.from, r.clips.map((c) => ({ ...c, heard: drift(c.heard) }))]));
+  // The run-up is four quarters before the change, and seven eighths before the next bar.
+  expect(r.from[0]).toBeLessThan(240);
+  expect(Math.abs(r.from[1] - 1920)).toBeLessThan(240);
+  expect(r.clips.map((c) => c.start).sort((a, b) => a - b)).toEqual([1920, 3600]);
+  for (const c of r.clips) { expect(c.length).toBeCloseTo(1.75, 3); expect(c.heard.length).toBeGreaterThan(0); for (const d of drift(c.heard)) expect(Math.abs(d)).toBeLessThan(3); }
 });
 
 test('a take that was cut off is recovered from the disk', async ({ page }) => {

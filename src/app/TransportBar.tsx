@@ -3,7 +3,7 @@ import { engine } from '../audio/engine';
 import { BPM_MAX, BPM_MIN, chordSymbol, clampBpm, MODES, noteName } from '../music/theory';
 import { tempoOf } from '../music/tempo';
 import { positionAt } from '../music/metre';
-import { groupings, groupsLabel, groupsOf, pulsesPerBar, tsFullLabel, tsLabel, type TimeSignature } from '../music/timing';
+import { groupings, groupsLabel, groupUnits, pulsesPerBar, tsFullLabel, tsLabel, type TimeSignature } from '../music/timing';
 import { layoutSong } from '../audio/arrange';
 import { ChordName, prettySymbol, Seg, Sheet, Switch } from '../components/ui';
 import { MenuButton, type MenuItem } from '../components/Menu';
@@ -179,7 +179,7 @@ export function TransportBar({ onStart }: { onStart: () => void }) {
   const { api, spell } = useStudio(), here = useHere(p), own = here.section?.timeSig, names = namesIn(p, here.section, { flats, spell });
   // The menu changes what it shows: the metre of the song, or of the section when that has its own.
   const setMetre = (ts: TimeSignature) => (own ? metre.setSection(here.section.id, ts) : metre.setSong(ts));
-  const ways = groupings(here.ts), grouped = groupsLabel(groupsOf(here.ts));
+  const ways = groupings(here.ts), grouped = groupsLabel(groupUnits(here.ts));
   const meters: MenuItem[] = [
     ...(own ? [{ id: 'song', label: `Same as the song, ${tsLabel(p.timeSig)}`, run: () => metre.setSection(here.section.id, null) }] : []),
     ...metreChoices(here.ts).map((ts, i): MenuItem => ({ id: tsLabel(ts), label: tsLabel(ts), rule: !!own && i === 0, checked: tsLabel(ts) === tsLabel(here.ts), run: () => setMetre(ts) })),
