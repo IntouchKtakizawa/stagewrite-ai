@@ -308,8 +308,9 @@ test.describe('drums', () => {
     await undo(page).click();
     await expect(step(5)).toHaveAttribute('aria-pressed', 'false');
     await expect(undo(page)).toBeDisabled();
+    // Space plays the song from here, so it is Enter that turns a step on.
     await step(1).focus();
-    await page.keyboard.press('Space');
+    await page.keyboard.press('Enter');
     await expect(step(1)).toHaveAttribute('aria-pressed', 'true');
     await page.keyboard.press('ArrowRight');
     await expect(step(2)).toBeFocused();
