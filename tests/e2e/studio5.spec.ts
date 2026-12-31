@@ -248,3 +248,46 @@ test('H: a song of version 4 opens, is used, saved, and opens again, and its old
   expect(kept).toEqual([4]);
   expect(errors).toEqual([]);
 });
+
+test('I: one song made at all three levels, and nothing is lost on the way up or down', async ({ browser }) => {
+  const { page, errors } = await studio(browser);
+  const level = (name: string) => page.getByRole('group', { name: 'How much is shown' }).getByRole('button', { name, exact: true }).click();
+  const state = async () => { const { updatedAt: _u, ...rest } = await song(page) as unknown as Record<string, unknown>; return rest; };
+  const undo = page.getByRole('button', { name: 'Undo', exact: true }).first();
+
+  // Simple: a recording is brought in, next to the band.
+  await level('Simple');
+  await bring(page, file('hum.wav', wav(4, (t) => 0.3 * sine(330, t))));
+  await expect.poll(async () => (await song(page)).clips.length).toBe(1);
+
+  // Studio: an effect. Advanced: another one.
+  await level('Studio');
+  await page.getByRole('tab', { name: 'Mixer' }).click();
+  await effect(page, 'hum', 'Compressor');
+  await level('Advanced');
+  await effect(page, 'hum', 'Stereo delay');
+  await saved(page);
+  const made = await state(), before = await mixdown(page);
+  expect(tone(before, 330)).toBeGreaterThan(0.01);
+  // Browsers do not add channels in the same order each time, so two mixes at one level differ by a few last bits too.
+  // A compressor and a delay hand that on, so a hundred thousandth, 100 dB below full level, counts as the same.
+  const same = 1e-5;
+  expect(apart(before, await mixdown(page)), 'two mixes at one level').toBeLessThan(same);
+
+  // Down to Simple, a reload there, and up again.
+  for (const name of ['Simple', 'Studio', 'Simple']) { await level(name); expect(await state(), name).toEqual(made); }
+  expect(apart(before, await mixdown(page)), 'the sound in Simple').toBeLessThan(same);
+  await page.reload();
+  await expect(page.locator('.arr')).toBeVisible();
+  expect(await state(), 'after a reload in Simple').toEqual(made);
+
+  // Work in Simple leaves what it does not show alone, and Undo takes back only that work, also from another level.
+  await page.locator('.arr-head').getByRole('button', { name: 'Mute Bass' }).click();
+  await expect.poll(state).not.toEqual(made);
+  await level('Advanced');
+  await undo.click();
+  await expect.poll(state).toEqual(made);
+  await page.getByRole('tab', { name: 'Mixer' }).click();
+  for (const name of ['Compressor', 'Stereo delay']) await expect(page.getByRole('button', { name: new RegExp(`^${name}`) }).first()).toBeVisible();
+  expect(errors).toEqual([]);
+});

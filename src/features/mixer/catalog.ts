@@ -19,7 +19,8 @@ export const effectsAt = (shelves: Shelf[], advanced: boolean): Shelf[] => (adva
 export function findEffects(words: string, favourites: ReadonlySet<string>, list: readonly EffectBase[] = ALL_EFFECTS): Shelf[] {
   const want = words.toLowerCase().split(/\s+/).filter(Boolean);
   const hit = (e: EffectBase) => { const text = `${e.name} ${e.category} ${e.about} ${ALSO[e.category] ?? ''}`.toLowerCase(); return want.every((w) => text.includes(w)); };
-  const starts = (e: EffectBase) => (want.length && e.name.toLowerCase().startsWith(want[0]) ? 0 : 1);
+  // The name counts most, its beginning before the rest, then what is said about the effect, then its shelf.
+  const starts = (e: EffectBase) => { const name = e.name.toLowerCase(), w = want[0]; return !w || name.startsWith(w) ? 0 : name.includes(w) ? 1 : e.about.toLowerCase().includes(w) ? 2 : 3; };
   const found = list.filter(hit), shelves = CATEGORIES.map((title) => ({ title: title as string, effects: found.filter((e) => e.category === title).sort((a, b) => starts(a) - starts(b)) })).filter((s) => s.effects.length);
   if (want.length) return shelves.sort((a, b) => Math.min(...a.effects.map(starts)) - Math.min(...b.effects.map(starts)));
   const loved = found.filter((e) => favourites.has(e.id));

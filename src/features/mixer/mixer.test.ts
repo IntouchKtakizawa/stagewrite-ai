@@ -55,7 +55,8 @@ it('every master preset works in this version, with values its effects know, and
 describe('finding effects', () => {
   it('by name, use and other words', () => {
     const first = (words: string) => findEffects(words, new Set())[0]?.effects[0]?.id;
-    expect([first('limi'), first('echo'), first('vocal zzz')]).toEqual(['limiter', 'reverb', undefined]);
+    expect(first('delay')).toBe('delay');
+    expect([first('limi'), first('echo'), first('vocal zzz')]).toEqual(['limiter', 'delay', undefined]);
   });
   it('shows all, favourites first', () => {
     const shelves = findEffects('', new Set(['gain']));

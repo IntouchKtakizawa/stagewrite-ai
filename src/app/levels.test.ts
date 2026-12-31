@@ -92,5 +92,5 @@ describe('finding commands', () => {
 
 it('every editor has one level and one place', () => {
   expect(new Set(EDITORS.map((e) => e.id)).size).toBe(9);
-  expect(EDITORS.filter((e) => shows('simple', e.level)).map((e) => e.id)).toEqual(['chords', 'piano', 'drums', 'lyrics', 'audio']);
+  expect(EDITORS.filter((e) => shows('simple', e.level)).map((e) => e.id)).toEqual(['chords', 'piano', 'drums', 'lyrics', 'audio', 'play']);
 });
