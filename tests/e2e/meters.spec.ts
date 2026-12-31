@@ -118,3 +118,15 @@ test('the faders of a folder move together once they are tied, as one step', asy
   await expect(level('Chords')).toHaveText(before[0].toFixed(1)); await expect(level('Bass')).toHaveText(before[1].toFixed(1));
   await expect(link).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('the measurement lists the loudness of each section', async ({ page }) => {
+  await openStudio(page, { mode: 'studio', editor: 'mixer', pane: 'both' });
+  await page.getByRole('button', { name: 'Add a section' }).or(page.getByRole('button', { name: 'Add section' })).first().click();
+  const pick = page.getByRole('menuitem').first();
+  if (await pick.isVisible().catch(() => false)) await pick.click();
+  await page.locator('.mix-bar').getByText('Mastering').click();
+  await page.locator('.mastering').getByRole('button', { name: 'Measure the song' }).click();
+  const parts = page.getByRole('table', { name: 'Loudness of each section' });
+  await expect(parts.getByRole('row')).toHaveCount(2, { timeout: 25_000 });
+  await expect(parts.getByRole('row').first()).toHaveText(/Verse.*−\d+\.\d/);
+});

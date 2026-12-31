@@ -26,3 +26,4 @@
 .mastering table[data-stale] { opacity: 0.6; }
 .mastering p.ms-stale { color: var(--warn); }
 .mastering p.ms-bad { color: var(--bad); }
+.ms-parts caption { padding: 4px 0; text-align: left; font-size: var(--t-sm); font-weight: 600; }

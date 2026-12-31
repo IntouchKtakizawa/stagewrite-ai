@@ -7,7 +7,7 @@
 .strip-read .strip-db { flex: 1 1 0; }
 .strip-read .clip-light { flex: 0 0 29px; width: 29px; height: 20px; padding: 0; display: grid; place-items: center; font: 400 var(--t-xs)/1 var(--font-mono); letter-spacing: -0.03em; color: var(--muted); cursor: pointer; }
 .strip-read .clip-light[data-lit='true'] { color: var(--stage-well); }
-@media (pointer: coarse), (max-width: 767px) { .strip-read .clip-light { flex-basis: 34px; width: 34px; height: 24px; } .strip-read .clip-light::after { inset: -10px 0; } }
+@media (pointer: coarse), (max-width: 767px) { .strip-read .clip-light { flex-basis: 34px; width: 34px; height: 24px; } .strip-read .clip-light::after { inset: -14px 0 -6px; } }
 
 /* Ways to listen */
 .mon-btn { padding: 0 8px; }

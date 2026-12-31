@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { clearClip, getClips as clips, noteLevel, topLabel } from '../band/meters';
 import { trims } from './reference';
+import { newProject, type Project } from '../../state/project';
+import { measureLoudness } from '../../audio/fx/loudness';
+import { loudnessBetween, partsOf } from './sections';
 import { BOTTOM, hzOf, spectrumLine, xOf } from './spectrum';
 
 describe('over full level', () => {
@@ -36,4 +39,17 @@ describe('the axis of the spectrum', () => {
     const line = spectrumLine(bins, hertz, 220), top = line.indexOf(Math.max(...line));
     expect(line[top]).toBe(-10); expect(Math.abs(top - xOf(9000) * 220)).toBeLessThan(2); expect(Math.min(...line)).toBe(BOTTOM);
   });
+});
+
+describe('the loudness of each section', () => {
+  // Eight seconds at -30, eight at -20, eight at -14: four bars of 4/4 at 120.
+  const x = Float32Array.from({ length: 48000 * 24 }, (_, i) => 10 ** ([-30, -20, -14][Math.floor(i / 384000)] / 20) * Math.sin((2 * Math.PI * 1000 * i) / 48000));
+  const { momentary } = measureLoudness([x, x], 48000);
+  it('reads each by itself, passes of a repeated one too', () => {
+    const p = newProject(), s = { ...p.sections[0], chords: [], bars: 4 }, song: Project = { ...p, bpm: 120, tempo: [], sections: [{ ...s, id: 'a', name: 'Verse', repeat: 2 }, { ...s, id: 'b', name: 'Chorus', repeat: 1 }] };
+    const parts = partsOf(song, momentary);
+    expect(parts.map((q) => q.name)).toEqual(['Verse (1)', 'Verse (2)', 'Chorus']);
+    [-30, -20, -14].forEach((want, i) => expect(Math.abs(parts[i].loudness - want)).toBeLessThan(0.1));
+  });
+  it('has nothing to say about a part that is too short or past the end', () => { expect(loudnessBetween(momentary, 3, 3.2)).toBe(-Infinity); expect(loudnessBetween(momentary, 40, 50)).toBe(-Infinity); });
 });

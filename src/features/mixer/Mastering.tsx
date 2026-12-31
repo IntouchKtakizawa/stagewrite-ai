@@ -85,6 +85,12 @@ export function Mastering() {
               <thead><tr><th scope="col"><span className="sr-only">Reading</span></th>{mine.before && <th scope="col">Without</th>}<th scope="col">{mine.before ? 'With' : 'Song'}</th></tr></thead>
               <tbody>{READINGS.map((r) => <tr key={r.label}><th scope="row" title={r.about}>{r.label} <small>{r.unit}</small></th>{mine.before && <td>{r.read(mine.before)}</td>}<td>{r.read(mine.after)}</td></tr>)}</tbody>
             </table>
+            {mine.parts.length > 1 && (
+              <table className="ms-parts" data-stale={stale || undefined}>
+                <caption>Loudness of each section</caption>
+                <tbody>{mine.parts.map((s, i) => <tr key={i}><th scope="row">{s.name}</th><td>{number(s.loudness)}</td></tr>)}</tbody>
+              </table>
+            )}
             {mine.after.truePeak > -0.5 && <p className="ms-stale">The true peak is close to full level. Streaming services may distort it when they convert the song; a ceiling of −1 dB is safer.</p>}
             {Math.abs(step) >= 0.5 && <button type="button" className="btn" title="Changes the input gain of the limiter by what is missing. Measure again afterwards." onClick={raise}>{step > 0 ? 'Raise' : 'Lower'} the limiter by {Math.abs(step).toFixed(1)} dB towards {String(preset.target).replace('-', '−')} LUFS</button>}
           </>
