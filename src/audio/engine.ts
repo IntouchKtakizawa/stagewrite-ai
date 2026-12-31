@@ -331,7 +331,7 @@ class Engine {
   update(opts: Partial<TransportOptions>, arr?: Arrangement) {
     const changed = !!arr && arr !== this.arr;
     const looping = this.playing && this.boundary().loop !== null;
-    const before = this.arr.clips;
+    const before = this.arr.clips, wasFrozen = this.arr.frozen ?? [];
     if (arr) this.arr = arr;
     if (opts.mix) this.setMix(opts.mix);
     if (!this.opts) { if (opts.desk && opts.bpm !== undefined) this.opts = opts as TransportOptions; return; }
@@ -349,10 +349,28 @@ class Engine {
       this.player!.dropClips(new Set(), time);
       this.chaseClips(this.cursor, time);
     }
-    if (changed) void Promise.all([this.preloadNotes(this.arr.notes), loadPatches(Object.values(this.arr.patches ?? {}), this.ctx), prepareNotes(this.arr.patches ?? {}, this.arr.notes, this.cursor, 0, this.ctx.sampleRate)]);
+    const loaded = !changed ? null : Promise.all([this.preloadNotes(this.arr.notes), loadPatches(Object.values(this.arr.patches ?? {}), this.ctx), prepareNotes(this.arr.patches ?? {}, this.arr.notes, this.cursor, 0, this.ctx.sampleRate)]);
+    const frozen = this.arr.frozen ?? [], thawed = wasFrozen.filter((id) => !frozen.includes(id));
+    for (const id of frozen) if (!wasFrozen.includes(id)) this.freezing.add(id);
+    for (const id of thawed) this.freezing.delete(id);
     if (this.arr.clips !== before) this.refitClips();
+    if (loaded && thawed.length) this.rejoin(thawed, loaded);
     if (lanes) this.refitLines();
     this.refit(looping);
+  }
+
+  /** Channels whose notes still sound while the recording that takes their place is being loaded. */
+  private freezing = new Set<string>();
+  /** Channels that play their notes again: pick up those that are held now, and those the scheduler has passed already. */
+  private rejoin(thawed: readonly string[], loaded: Promise<unknown>) {
+    const until = this.cursor, anchor = this.anchors[this.anchors.length - 1], { session } = this;
+    void loaded.then(() => {
+      // A jump or a new round of the loop has picked them up by itself.
+      if (!this.playing || session !== this.session || anchor !== this.anchors[this.anchors.length - 1]) return;
+      const ids = new Set(thawed.filter((id) => !this.arr.frozen?.includes(id))), time = this.ctx!.currentTime + 0.01, tick = this.tickAt(time), { end } = this.boundary(), { tempo } = this;
+      this.chaseNotes(Math.min(tick, until), time, ids);
+      for (const n of this.arr.notes) if (n.tick >= tick && n.tick < until && ids.has(n.channel)) this.player!.perform(n, this.timeOf(n.tick), { seconds: tempo.between(n.tick, Math.min(n.tick + n.dur, end)), humanize: this.opts.humanize, earliest: time });
+    }, () => { /* sounds that cannot be loaded are reported when playback starts */ });
   }
 
   /** After an edit of the recordings: restart what is sounding differently now, and start what should be sounding. */
@@ -362,6 +380,8 @@ class Engine {
     const join = () => {
       if (!this.playing || this.arr !== arr) return;
       const time = this.ctx!.currentTime + 0.01, tick = this.tickAt(time), going = this.player!.playing();
+      this.player!.silenceChannels(this.freezing, time);
+      this.freezing.clear();
       this.chaseClips(tick, time, going);
       // What starts between here and the cursor has been passed by the scheduler already.
       if (tick < this.cursor) this.scheduleClips(tick, this.cursor, time, this.boundary().end, going);
@@ -437,11 +457,13 @@ class Engine {
     const ctx = this.ensure();
     this.opts = opts;
     this.arr = arr;
+    this.freezing.clear();
     if (this.last <= 0) return { started: false, failed: 0 };
     this.player!.prune(opts.mix);
     this.player!.patches = arr.patches ?? {};
-    if (opts.desk) this.player!.desk.apply(opts.desk);
+    // The levels go first: the desk connects an effect only to a channel it knows.
     this.setMix(opts.mix);
+    if (opts.desk) this.player!.desk.apply(opts.desk);
     this.restTick = from;
     const [notes, clips, patches] = await Promise.all([
       this.preloadNotes(arr.notes), loadShapes(arr.clips ?? [], ctx.sampleRate), loadPatches(Object.values(arr.patches ?? {}), ctx), prepareNotes(arr.patches ?? {}, arr.notes, from, STEP_TICKS * 32, ctx.sampleRate),
@@ -505,13 +527,14 @@ class Engine {
   /** Start notes that began before `tick` and are still held there, from the middle. */
   private chase(tick: number, time: number) {
     if (tick <= 0) return;
-    const { notes } = this.arr;
-    const { tempo } = this;
-    const { end } = this.boundary();
     this.chaseClips(tick, time);
+    this.chaseNotes(tick, time);
+  }
+  private chaseNotes(tick: number, time: number, only?: ReadonlySet<string>) {
+    const { notes } = this.arr, { tempo } = this, { end } = this.boundary();
     for (let i = 0; i < notes.length && notes[i].tick < tick; i++) {
       const n = notes[i];
-      if (n.instrument === 'drums') continue;
+      if (n.instrument === 'drums' || (only && !only.has(n.channel))) continue;
       const left = tempo.between(tick, Math.min(n.tick + n.dur, end));
       if (left < MIN_CHASE) continue;
       this.player!.perform(n, time, { seconds: left, humanize: false, earliest: time, offset: tempo.between(n.tick, tick) });

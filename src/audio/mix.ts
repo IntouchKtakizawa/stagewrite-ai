@@ -45,8 +45,10 @@ export function mixLevels(p: Parts): Record<string, ChannelMix> {
     ...Object.fromEntries(buses.map((b) => [b.id, channel(b.id, b.volume, b.pan, b.mute)])),
   };
   // What a solo silences may still move an effect of what is heard.
-  return soloed.size ? withKeys({ strips, buses }, all, mixLevels({ ...p, tracks: p.tracks.map((t) => ({ ...t, solo: false })), buses: buses.map((b) => ({ ...b, solo: false })), playback: { ...p.playback, solo: { chords: false, bass: false, drums: false } } })) : withKeys({ strips, buses }, all, all);
+  return withKeys({ strips, buses }, all, soloed.size ? wholeLevels(p) : all);
 }
+/** Levels of the song with nothing soloed. What moves an effect does so whatever is soloed at the moment. */
+export const wholeLevels = (p: Parts): Record<string, ChannelMix> => mixLevels({ ...p, tracks: p.tracks.map((t) => ({ ...t, solo: false })), buses: (p.buses ?? []).map((b) => ({ ...b, solo: false })), playback: { ...p.playback, solo: { chords: false, bass: false, drums: false } } });
 
 type Paths = Pick<Project, 'strips' | 'buses'>;
 /** Channels whose effects are at work when the ones in `heard` are: those that move their effects, and what those are made of. */

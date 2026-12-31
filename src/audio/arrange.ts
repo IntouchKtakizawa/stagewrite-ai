@@ -40,6 +40,8 @@ export interface Arrangement {
   clips?: readonly AudioClip[];
   /** Sounds of tracks that do not use a built-in instrument. */
   patches?: Readonly<Record<string, Patch>>;
+  /** Channels that are played from a recording of themselves. */
+  frozen?: readonly string[];
 }
 
 /** Last tick at which a recording or a pattern still sounds. */

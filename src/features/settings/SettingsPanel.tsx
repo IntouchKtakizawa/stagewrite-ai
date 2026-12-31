@@ -7,6 +7,7 @@ import { setQuality, useQuality, type Quality } from '../../audio/quality';
 import { Seg, Switch } from '../../components/ui';
 import { IconX } from '../../components/Icons';
 import type { GridValue } from '../../music/timing';
+import { stopPreview } from '../sampler/preview';
 import { MASTER_DEFAULT, setMaster, useMaster } from '../band/master';
 import { setMotion, useMotion } from './motion';
 import { Row } from './Row';
@@ -33,6 +34,7 @@ export function SettingsPanel({ prefs, onClose }: { prefs: Prefs; onClose: () =>
     setQuality(patch);
     // An open input belongs to the sound that is closed here, so it is let go of first.
     disarm();
+    stopPreview();
     engine.reopen();
   };
 

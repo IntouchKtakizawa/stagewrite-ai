@@ -143,6 +143,11 @@ export class Player {
     this.clips.clear();
   }
 
+  /** Stop the notes of some channels, also those that have not started yet. */
+  silenceChannels(ids: ReadonlySet<string>, at: number) {
+    for (const l of this.live) if (ids.has(l.channel)) { l.voice.stop(at, 0.01); this.live.delete(l); }
+  }
+
   /** Cancel notes due at or after `time`, leaving what already sounds alone. */
   cancelFrom(time: number) {
     for (const l of this.live) if (l.voice.start >= time - 0.0005) { l.voice.stop(Math.max(this.ctx.currentTime, 0), 0.005); this.live.delete(l); }

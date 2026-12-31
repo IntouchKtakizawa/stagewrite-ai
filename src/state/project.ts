@@ -255,7 +255,8 @@ export function restoreTrack(p: Project, from: Project, id: string): Project {
     clips: [...p.clips, ...from.clips.filter((c) => c.trackId === id)],
     blocks: [...p.blocks, ...from.blocks.filter((b) => b.trackId === id)],
     automation: [...p.automation, ...from.automation.filter((l) => l.channel === id)],
-  }, tracks);
+    // An effect may be waiting for another deleted channel, which can still come back too.
+  }, [...tracks, ...Object.values(p.strips).flatMap((s) => s.inserts.flatMap((i) => (i.side && !p.buses.some((b) => b.id === i.side) ? [{ id: i.side }] : [])))]);
   return {
     ...p, strips: daw.strips, clips: daw.clips, blocks: daw.blocks, automation: daw.automation, tracks: [...p.tracks.slice(0, at), from.tracks[at], ...p.tracks.slice(at)],
     sections: p.sections.map((s) => { const n = notes.get(s.id); return n?.length ? { ...s, notes: { ...s.notes, [id]: n } } : s; }),

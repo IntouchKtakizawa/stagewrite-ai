@@ -2,7 +2,7 @@
 import { renderArrangement } from '../../audio/arrange';
 import { importAudio } from '../../audio/clips/buffers';
 import { engine } from '../../audio/engine';
-import { mixLevels, withKeys } from '../../audio/mix';
+import { wholeLevels, withKeys } from '../../audio/mix';
 import { renderPcm } from '../../audio/renderAudio';
 import { encodeWav } from '../../audio/wav';
 import type { Freeze } from '../../state/daw';
@@ -11,7 +11,7 @@ import type { Project } from '../../state/project';
 import type { BounceOptions } from './bounce';
 
 export async function renderFreeze(p: Project, id: string, o: BounceOptions = {}): Promise<Freeze> {
-  const made = bounceSong(p, id), whole = mixLevels(p), silent = Object.fromEntries(Object.keys(whole).map((k) => [k, { gain: 0, pan: 0, silent: true }]));
+  const made = bounceSong(p, id), whole = wholeLevels(p), silent = Object.fromEntries(Object.keys(whole).map((k) => [k, { gain: 0, pan: 0, silent: true }]));
   // Pan stays with the live channel, with its automation.
   const song = { ...made, automation: made.automation.filter((l) => !(l.channel === id && l.target === 'pan')), tracks: made.tracks.map((t) => (t.id === id ? { ...t, pan: 0 } : t)) };
   const own = engine.ctx?.sampleRate, sampleRate = o.sampleRate ?? (own === 44100 ? 44100 : 48000);

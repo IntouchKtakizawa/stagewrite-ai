@@ -29,12 +29,17 @@ function played(p: Project, id: string): unknown[] {
 /** Everything a freeze of this channel depends on. */
 function basis(p: Project, id: string): unknown[] {
   const keys = [...keysOf(p, [id])].sort();
+  // Muting takes a channel out of a bus. What moves an effect by itself is heard before its fader.
+  const muted = (k: string) => {
+    const s = stripOf(p, k);
+    return [s.output, ...s.sends.map((x) => x.bus)].some((b) => keys.includes(b)) && (isBand(k) ? p.playback.mute[k] : (p.tracks.find((t) => t.id === k) ?? p.buses.find((b) => b.id === k))?.mute);
+  };
   return [
     p.bpm, p.tempo, p.playback.swing, ...p.sections.flatMap((s) => [s.id, s.repeat, sectionTicks(s, p.timeSig), sectionSig(p, s).num, sectionSig(p, s).den]), p.timeSig.num, p.timeSig.den,
     // A mono recording follows the pan of a mono channel only.
     pansStereo(p, id), ...played(p, id), ...p.automation.filter((l) => l.channel === id && /^(fx|inst):/.test(l.target)),
     // Channels that move its effects, with their way through the buses.
-    ...keys.flatMap((k) => ['|', k, p.strips[k], channelVolume(p, k), p.tracks.find((t) => t.id === k)?.pan ?? p.buses.find((b) => b.id === k)?.pan, ...p.automation.filter((l) => l.channel === k), ...played(p, k)]),
+    ...keys.flatMap((k) => ['|', k, p.strips[k], muted(k), channelVolume(p, k), p.tracks.find((t) => t.id === k)?.pan ?? p.buses.find((b) => b.id === k)?.pan, ...p.automation.filter((l) => l.channel === k), ...played(p, k)]),
   ];
 }
 /** Whether a freeze made of `then` is still true of `now`. */

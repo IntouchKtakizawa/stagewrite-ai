@@ -17,7 +17,7 @@ export function thinArrangement(arr: Arrangement, freezes: Project['freezes']): 
   const ids = Object.keys(freezes);
   if (!ids.length) return arr;
   return {
-    ...arr, notes: arr.notes.filter((n) => !(n.channel in freezes)), patches: Object.fromEntries(Object.entries(arr.patches ?? {}).filter(([id]) => !(id in freezes))),
+    ...arr, frozen: ids, notes: arr.notes.filter((n) => !(n.channel in freezes)), patches: Object.fromEntries(Object.entries(arr.patches ?? {}).filter(([id]) => !(id in freezes))),
     clips: [...ids.map((id) => clipOf(id, freezes[id])), ...(arr.clips ?? []).filter((c) => !(c.trackId in freezes))],
   };
 }

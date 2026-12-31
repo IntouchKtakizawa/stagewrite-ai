@@ -87,10 +87,10 @@ export function moveInsert(p: Project, insertId: string, channel: string, to: nu
   const there = [...stripOf(p, channel).inserts];
   there.splice(within(to, there.length), 0, at.insert);
   const mine = (l: AutomationLane) => l.target.startsWith(`fx:${insertId}:`);
-  return {
+  return withFittingKeys({
     ...setStrip(setStrip(p, at.channel, { inserts: from.filter((x) => x.id !== insertId) }), channel, { inserts: there }),
     automation: p.automation.some(mine) ? p.automation.map((l) => (mine(l) ? { ...l, channel } : l)) : p.automation,
-  };
+  }, channel);
 }
 
 const editInsert = (p: Project, insertId: string, fn: (i: Insert) => Insert): Project => {
@@ -127,6 +127,12 @@ export const setInsertKey = (p: Project, insertId: string, from: string | null):
   if (now === from || (from && keyRefusal(p, insertId, from))) return p;
   return editInsert(p, insertId, ({ side: _was, ...i }) => (from ? { ...i, side: from } : i));
 };
+/** Effects that came from elsewhere keep the channel that moves them only where that is possible. */
+function withFittingKeys(p: Project, channel: string): Project {
+  const { inserts } = stripOf(p, channel);
+  if (!inserts.some((i) => i.side)) return p;
+  return inserts.reduce((q, i) => (i.side ? setInsertKey(q, i.id, i.side) : q), setStrip(p, channel, { inserts: inserts.map(({ side: _side, ...i }) => i) }));
+}
 /** Why sound of `from` may not go to `to`, in words for the user, or null when it may. */
 export function routeRefusal(p: Project, from: string, to: string): string | null {
   if (from === MASTER) return 'The master is the end of the path and goes nowhere else.';
@@ -193,7 +199,7 @@ export function restoreBus(p: Project, before: Project, id: string): Project {
   let next: Project = { ...p, buses: [...p.buses.slice(0, at), before.buses[at], ...p.buses.slice(at)] };
   const own = before.strips[id];
   if (own) {
-    next = setStrip(next, id, { inserts: own.inserts });
+    next = setStrip(next, id, { inserts: own.inserts.map(({ side: _side, ...i }) => i) });
     next = setOutput(next, id, own.output);
     for (const s of own.sends) next = addSend(next, id, s.bus, s.level, s.pre);
   }
@@ -201,6 +207,7 @@ export function restoreBus(p: Project, before: Project, id: string): Project {
     if (s.output === id && stripOf(next, k).output === MASTER) next = setOutput(next, k, id);
     for (const x of s.sends) if (x.bus === id) next = addSend(next, k, id, x.level, x.pre);
   }
+  for (const i of own?.inserts ?? []) if (i.side) next = setInsertKey(next, i.id, i.side);
   const lanes = before.automation.filter((l) => (l.channel === id || l.target === `send:${id}`) && targetExists(next, l.channel, l.target) && !laneOf(next, l.channel, l.target));
   return { ...next, automation: [...next.automation, ...lanes].slice(0, DAW_LIMITS.lanes) };
 }
@@ -238,13 +245,14 @@ export function pasteStrip(p: Project, id: string, copy: StripCopy): Project {
   const old = new Set(stripOf(p, id).inserts.map((i) => i.id));
   const wanted = new Set(copy.strip.sends.map((s) => s.bus));
   const kept = p.automation.filter((l) => l.channel !== id || !(old.has(l.target.split(':')[1]) || (l.target.startsWith('send:') && !wanted.has(l.target.slice(5)))));
-  let next: Project = { ...p, strips: { ...p.strips, [id]: { inserts: fresh.inserts, sends: [], output: MASTER } } };
+  let next: Project = { ...p, strips: { ...p.strips, [id]: { inserts: fresh.inserts.map(({ side: _side, ...i }) => i), sends: [], output: MASTER } } };
   if (id !== MASTER) {
     next = setOutput(next, id, copy.strip.output);
     for (const s of copy.strip.sends) next = addSend(next, id, s.bus, s.level, s.pre);
     if (copy.pan !== null && channelPan(next, id) !== null) next = setChannelPan(next, id, copy.pan);
     next = setVolume(next, id, copy.volume);
   }
+  for (const i of fresh.inserts) if (i.side) next = setInsertKey(next, i.id, i.side);
   return cleanLanes({ ...next, automation: [...kept, ...fresh.lanes].slice(0, DAW_LIMITS.lanes) });
 }
 function setVolume(p: Project, id: string, v: number): Project {

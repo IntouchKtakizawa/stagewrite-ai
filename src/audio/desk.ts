@@ -315,6 +315,8 @@ export class Desk {
     for (const [id, c] of this.channels) if (id !== MASTER && !(id in keep)) {
       for (const n of [c.entry, c.input, c.line, c.gain, c.pan]) n.disconnect();
       for (const w of c.wires) { w.gain.disconnect(); w.delay?.disconnect(); }
+      // Channels that stay let go of it first: a connection that is gone cannot be taken apart again.
+      for (const o of this.channels.values()) for (const [insert, k] of o.keys) if (o !== c && k.tap === c.tap) { k.tap.disconnect(k.delay); k.delay.disconnect(); k.fx.key?.use(false); o.keys.delete(insert); }
       c.hold?.disconnect(); c.tap?.disconnect();
       for (const k of c.keys.values()) { try { k.tap.disconnect(k.delay); } catch { /* the other channel went first */ } k.delay.disconnect(); }
       for (const n of c.fx.values()) n.dispose();

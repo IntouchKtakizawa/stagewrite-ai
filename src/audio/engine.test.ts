@@ -77,6 +77,21 @@ describe('engine', () => {
     expect(gaps()[0]).toBe(0.5);
     expect(gaps().at(-1)).toBe(1);
   });
+  it('picks up held notes when a frozen channel plays them again, and drops them when it is frozen', async () => {
+    const live = { ...arr(16), notes: [0, 8].map((b) => ({ tick: b * PPQ, dur: 8 * PPQ, pitch: 60, vel: 1, channel: 't', instrument: 'piano' as const })) }, frozen = { ...live, notes: [], clips: [], frozen: ['t'] };
+    await engine.start(live, opts, 0); engine.stop();
+    starts.length = offsets.length = 0;
+    await engine.start(frozen, opts, 0);
+    run(1); expect(starts).toEqual([]);
+    engine.update({}, live); await vi.advanceTimersByTimeAsync(0);
+    expect(starts).toHaveLength(1); expect(offsets[0]).toBeCloseTo(1, 0);
+    run(4); expect(starts).toHaveLength(2);
+    stops.length = 0; const now = ctx.currentTime;
+    engine.update({}, { ...frozen, clips: [] }); await vi.advanceTimersByTimeAsync(0);
+    expect(stops.some((t) => t >= now && t < now + 0.2)).toBe(true);
+    // Nothing is left to be stopped twice, and a restart begins afresh.
+    engine.stop(); starts.length = 0; await engine.start(live, opts, 0); run(0.2); expect(starts).toHaveLength(1);
+  });
   it('seeks while playing and keeps its place when stopped', async () => {
     await engine.start(arr(16), opts, 0);
     run(0.5);

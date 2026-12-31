@@ -276,6 +276,28 @@ test('one channel moves the effect of another, in the song, in stems, in a bounc
   expect(r.loop).toBeNull(); expect(r.why).toBeTruthy();
 });
 
+test('a song plays on after the channel that moved an effect is deleted, and a bounce does not depend on what is soloed', async ({ page }) => {
+  const r = await inPage(page, async (T) => {
+    const { m, engine, wait } = T, tone = await T.sound('tone', 4, T.tone()), hit = await T.sound('hit', 4, (t: number) => (t >= 1 && t < 2 ? 0.5 * Math.sin(2 * Math.PI * 90 * t) : 0));
+    let p = { ...T.song(), clips: [T.clip({ trackId: 't1', name: 'hit', asset: hit.id, start: 0, length: 4 }), T.clip({ trackId: 't2', name: 'tone', asset: tone.id, start: 0, length: 4 })] };
+    p = m.addInserts(p, 't2', [{ ...T.fx('compressor', { threshold: -40, ratio: 20, attack: 1, release: 20 }), id: 'k' }]);
+    const keyed = m.setInsertKey(p, 'k', 't1'), buf = new Float32Array(1024);
+    const level = async () => { for (let n = 0; n < 400 && engine.tick < 700; n++) await wait(10); engine.analyser.getFloatTimeDomainData(buf); return T.db(Math.sqrt(buf.reduce((a, v) => a + v * v, 0) / buf.length) / 0.35355); };
+    const play = async (q: object) => { try { await engine.start(T.arrange(q), T.opts(q), 0); return await level(); } catch (e) { return String(e); } finally { engine.stop(); } };
+    const before = await play(keyed), without = T.project.removeTrack(keyed, 't1'), after = [await play(without), await play(without)], back = await play(T.project.restoreTrack(without, keyed, 't1'));
+    // The key is a bus, and something else is soloed while the channel is bounced.
+    let viaBus = m.addBus(p, { ...m.newBus(p), id: 'b', name: 'b' }); viaBus = m.setInsertKey(m.setOutput(viaBus, 't1', 'b'), 'k', 'b');
+    const done = await T.bounce.bounceChannel(T.project.toggleChannel(viaBus, 'bass', 'solo'), 't2', { sampleRate: 48000 }), placed = m.placeBounce(viaBus, 't2', done, 'new');
+    const [l] = await T.render({ ...placed, tracks: placed.tracks.map((t: { id: string }) => (t.id === 't1' ? { ...t, mute: true } : t)) });
+    return { before, after, back, bounced: [T.db(T.rms(l, 0.4, 0.9) / 0.35355), T.db(T.rms(l, 1.3, 1.9) / 0.35355)] };
+  });
+  console.log(JSON.stringify(r));
+  // Without the other channel the effect hears its own sound again.
+  near(r.before as number, 0, 0.5); near(r.back as number, 0, 0.5);
+  for (const x of r.after) near(x as number, -31, 1);
+  near(r.bounced[0], 0, 0.3); expect(r.bounced[1]).toBeLessThan(-20);
+});
+
 test('lighter playback changes what is played and never what is exported', async ({ page }) => {
   const r = await inPage(page, async (T) => {
     const { m, engine, wait } = T, q = await import(/* @vite-ignore */ '/src/audio/quality.ts' as string), a = await T.sound('tone', 4, T.tone(1000, 0.3));

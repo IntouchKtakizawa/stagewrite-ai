@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { newInsert } from '../audio/fx/registry';
 import { assetsOf, newClip } from './daw';
 import { freeze, thawChanged, unfreeze, withoutFreezes } from './freeze';
-import { addInserts, addSend, setChannelPan, setInsertKey, setInsertParams } from './mixer';
+import { addInserts, addSend, setChannelPan, setInsertKey, setInsertParams, setOutput } from './mixer';
 import { newProject, newTrack, parseProject, setChannelVolume, updatePlayback, updateSection, updateTrack, type Project } from './project';
 
 const base = (): Project => {
@@ -33,6 +33,12 @@ describe('a freeze holds until something that shaped it changes', () => {
     ['the track itself', (p) => ({ ...p, tracks: p.tracks.filter((t) => t.id !== 'a') }), ['a']],
   ])('%s', (_, change, expected) => { expect(thawed(change).sort()).toEqual([...expected].sort()); });
 
+  it('follows mute only where it takes a channel out of the bus that moves an effect', () => {
+    const mute = (p: Project) => { const n = thawChanged(p, updateTrack(p, 'k', { mute: true })); return 'b' in n.freezes; };
+    expect(mute(base())).toBe(true);
+    const p = base(), viaBus = setInsertKey(setOutput(p, 'k', 'bus'), 'c', 'bus');
+    expect(mute({ ...viaBus, freezes: p.freezes })).toBe(false);
+  });
   it('comes back with undo, is read from a file and stays on this device', () => {
     const p = base();
     expect(parseProject(JSON.parse(JSON.stringify(p)))!.freezes).toEqual(p.freezes);
