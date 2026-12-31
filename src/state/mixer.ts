@@ -31,14 +31,18 @@ function pruned(s: ChannelStrip): ChannelStrip {
 const setStrip = (p: Project, id: string, patch: Partial<ChannelStrip>): Project => ({ ...p, strips: { ...p.strips, [id]: pruned({ ...stripOf(p, id), ...patch }) } });
 const dropLanes = (lanes: AutomationLane[], gone: (l: AutomationLane) => boolean) => (lanes.some(gone) ? lanes.filter((l) => !gone(l)) : lanes);
 
-/** Pan of a track or a bus, -1..1. Band channels have none. */
+/** Pan of a channel, -1..1. */
 export function setChannelPan(p: Project, id: string, pan: number): Project {
   const v = Math.min(1, Math.max(-1, pan));
+  if (isBand(id)) {
+    const { pan: was, ...rest } = p.playback, { [id]: _now, ...others } = was ?? {}, next = v ? { ...others, [id]: v } : others;
+    return { ...p, playback: Object.keys(next).length ? { ...rest, pan: next } : rest };
+  }
   if (busOf(p, id)) return { ...p, buses: p.buses.map((b) => (b.id === id ? { ...b, pan: v } : b)) };
   return updateTrack(p, id, { pan: v });
 }
 /** Null for channels without a pan. */
-export const channelPan = (p: Project, id: string): number | null => (p.tracks.find((t) => t.id === id) ?? busOf(p, id))?.pan ?? null;
+export const channelPan = (p: Project, id: string): number | null => (isBand(id) ? p.playback.pan?.[id] ?? 0 : (p.tracks.find((t) => t.id === id) ?? busOf(p, id))?.pan ?? null);
 
 /** The level that suits each style. The older chain expects to be fed a little lower. */
 const STYLE_LEVEL: Record<MasterStyle, number> = { classic: 0.9, clean: 1 };
@@ -351,8 +355,9 @@ export function bounceSong(p: Project, id: string): Project {
   const baked = !pansStereo(p, id), own = { [id]: { ...stripOf(p, id), sends: [], output: MASTER } };
   // Channels that move its effects are at work too, without being heard.
   const keys = keysOf({ buses: p.buses, strips: { ...p.strips, ...own, [MASTER]: EMPTY_STRIP } }, [id]);
+  const { pan: sides, ...playback } = p.playback, side = baked && isBand(id) ? sides?.[id] : undefined;
   return {
-    ...p, buses: p.buses.filter((b) => keys.has(b.id)), master: { style: 'clean', volume: 1 },
+    ...p, buses: p.buses.filter((b) => keys.has(b.id)), master: { style: 'clean', volume: 1 }, playback: side ? { ...playback, pan: { [id]: side } } : playback,
     strips: { ...Object.fromEntries(Object.entries(p.strips).filter(([k]) => keys.has(k))), ...own },
     automation: p.automation.filter((l) => keys.has(l.channel) || l.channel === id && (l.target.startsWith('fx:') || (baked && l.target === 'pan'))),
     tracks: p.tracks.map((t) => ({ ...t, volume: 1, mute: false, solo: false, pan: t.id === id && baked ? t.pan : 0 })),
@@ -365,7 +370,7 @@ export interface Bounced { asset: string; /** Seconds of the song. */ seconds: n
 export function placeBounce(p: Project, id: string, b: Bounced, trackId = freshId()): Project {
   if (p.tracks.length >= LIMITS.tracks || (!hasBand(p, id) && !p.tracks.some((t) => t.id === id))) return p;
   const at = p.tracks.findIndex((t) => t.id === id), was = p.tracks[at], live = pansStereo(p, id), { mute, solo } = isBand(id) ? { mute: p.playback.mute[id], solo: p.playback.solo[id] } : was;
-  const track: Track = { ...newTrack('piano', `${channelName(p, id).slice(0, LIMITS.trackName - 10)} (bounced)`), id: trackId, kind: 'audio', volume: channelVolume(p, id), pan: live ? was?.pan ?? 0 : 0, clef: was?.clef ?? 'treble', colour: was?.colour ?? null, mute, solo };
+  const track: Track = { ...newTrack('piano', `${channelName(p, id).slice(0, LIMITS.trackName - 10)} (bounced)`), id: trackId, kind: 'audio', volume: channelVolume(p, id), pan: live ? channelPan(p, id) ?? 0 : 0, clef: was?.clef ?? 'treble', colour: was?.colour ?? null, mute, solo };
   const s = stripOf(p, id);
   const lanes = p.automation.filter((l) => l.channel === id && (l.target === 'volume' || l.target.startsWith('send:') || (live && l.target === 'pan'))).slice(0, DAW_LIMITS.lanes - p.automation.length);
   const tracks = [...p.tracks.slice(0, at + 1), track, ...p.tracks.slice(at + 1)];

@@ -3,7 +3,7 @@
 // edit goes through `thawChanged`, which lets go of the ones that are not true any more.
 import { keysOf } from '../audio/mix';
 import type { Freeze } from './daw';
-import { pansStereo, stripOf } from './mixer';
+import { channelPan, pansStereo, stripOf } from './mixer';
 import { channelVolume, hasBand, isBand, type Project } from './project';
 import { sectionSig, sectionTicks } from './schema';
 
@@ -39,7 +39,7 @@ function basis(p: Project, id: string): unknown[] {
     // A mono recording follows the pan of a mono channel only.
     pansStereo(p, id), ...played(p, id), ...p.automation.filter((l) => l.channel === id && /^(fx|inst):/.test(l.target)),
     // Channels that move its effects, with their way through the buses.
-    ...keys.flatMap((k) => ['|', k, p.strips[k], muted(k), channelVolume(p, k), p.tracks.find((t) => t.id === k)?.pan ?? p.buses.find((b) => b.id === k)?.pan, ...p.automation.filter((l) => l.channel === k), ...played(p, k)]),
+    ...keys.flatMap((k) => ['|', k, p.strips[k], muted(k), channelVolume(p, k), channelPan(p, k), ...p.automation.filter((l) => l.channel === k), ...played(p, k)]),
   ];
 }
 /** Whether a freeze made of `then` is still true of `now`. */

@@ -7,7 +7,7 @@ import { keysOf, wholeLevels, withKeys } from '../../audio/mix';
 import { renderPcm } from '../../audio/renderAudio';
 import { encodeWav } from '../../audio/wav';
 import { tempoOf } from '../../music/tempo';
-import { bounceSong, channelName, type Bounced } from '../../state/mixer';
+import { bounceSong, channelName, channelPan, type Bounced } from '../../state/mixer';
 import type { Project } from '../../state/project';
 
 export interface BounceOptions { onProgress?: (share: number) => void; signal?: AbortSignal; sampleRate?: 44100 | 48000 }
@@ -20,7 +20,7 @@ const AUDIBLE = 0.003;
 /** `rings` says that the sound goes on past the end of the song, where the new clip stops. */
 export async function bounceChannel(p: Project, id: string, o: BounceOptions = {}): Promise<Bounced & { rings: boolean }> {
   const song = bounceSong(p, id), arr = renderArrangement(song), whole = wholeLevels(p), silent = Object.fromEntries(Object.keys(whole).map((k) => [k, { gain: 0, pan: 0, silent: true }]));
-  const mix = withKeys(song, { ...silent, [id]: { gain: 1, pan: song.tracks.find((t) => t.id === id)?.pan ?? 0 } }, whole);
+  const mix = withKeys(song, { ...silent, [id]: { gain: 1, pan: channelPan(song, id) ?? 0 } }, whole);
   const own = engine.ctx?.sampleRate, sampleRate = o.sampleRate ?? (own === 44100 ? 44100 : 48000);
   const pcm = await renderPcm(arr, { bpm: p.bpm, humanize: p.playback.humanize, project: song, mix, sampleRate, bits: 24, onProgress: o.onProgress, signal: o.signal });
   const seconds = tempoOf(p).seconds(arr.total), end = Math.round(seconds * sampleRate);

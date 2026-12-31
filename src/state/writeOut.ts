@@ -4,6 +4,7 @@ import { KITS, kitPatch } from '../audio/instruments/kits';
 import type { NoteEvent } from '../music/notes';
 import { uid } from '../music/theory';
 import type { BandChannel, ChannelStrip } from './daw';
+import { channelPan, setChannelPan } from './mixer';
 import { bandName, channelOrder, hasBand, LIMITS, newTrack } from './project';
 import type { Project, Track } from './schema';
 
@@ -26,7 +27,7 @@ export function writeOut(p: Project, part: BandChannel): { project: Project; id:
   }
   const plain = newTrack(part === 'bass' ? 'bass' : part === 'chords' ? pb.instrument : 'piano', name);
   const track: Track = {
-    ...plain, id, volume: pb.mix[part], mute: pb.mute[part], solo: pb.solo[part],
+    ...plain, id, volume: pb.mix[part], pan: channelPan(p, part) ?? 0, mute: pb.mute[part], solo: pb.solo[part],
     ...(part === 'drums' ? { kind: 'drum' as const, patch: kitPatch(KITS[0]) } : {}),
   };
   const now = (x: string) => (x === part ? id : x), { [part]: _frozen, ...freezes } = p.freezes;
@@ -37,7 +38,7 @@ export function writeOut(p: Project, part: BandChannel): { project: Project; id:
       ...p, strips, freezes, tracks: [...p.tracks, track], band: p.band.filter((c) => c !== part), order: channelOrder(p).map(now),
       looks: Object.fromEntries(Object.entries(p.looks).map(([k, v]) => [now(k), v])),
       automation: p.automation.map((l) => (l.channel === part ? { ...l, channel: id } : l)),
-      playback: { ...pb, mute: { ...pb.mute, [part]: false }, solo: { ...pb.solo, [part]: false } },
+      playback: { ...setChannelPan(p, part, 0).playback, mute: { ...pb.mute, [part]: false }, solo: { ...pb.solo, [part]: false } },
       sections: p.sections.map((s) => (notes.has(s.id) ? { ...s, notes: { ...s.notes, [id]: notes.get(s.id)! } } : s)),
     },
   };
