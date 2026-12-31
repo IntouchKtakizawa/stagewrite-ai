@@ -275,9 +275,9 @@ suite('putting an idea into the song', () => {
 
 it('a loop range is taken in whole bars of the open section', () => {
   const p = song({ num: 3, den: 4 }, KEYS[0], [], 4), bar = 1440;
-  expect(loopRange({ start: bar * 4 + 100, end: bar * 6 - 100 }, { start: bar * 4, length: bar * 4 }, p)).toEqual({ start: 0, end: bar * 2 });
-  expect(loopRange({ start: 0, end: bar }, { start: bar * 4, length: bar * 4 }, p)).toHaveProperty('reason');
-  expect(loopRange(null, { start: 0, length: bar }, p)).toHaveProperty('reason');
+  expect(loopRange({ start: bar * 4 + 100, end: bar * 6 - 100 }, { start: bar * 4, length: bar * 4 }, p.timeSig)).toEqual({ start: 0, end: bar * 2 });
+  expect(loopRange({ start: 0, end: bar }, { start: bar * 4, length: bar * 4 }, p.timeSig)).toHaveProperty('reason');
+  expect(loopRange(null, { start: 0, length: bar }, p.timeSig)).toHaveProperty('reason');
 });
 
 suite('faults found in review', () => {

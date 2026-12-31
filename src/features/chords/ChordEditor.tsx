@@ -11,7 +11,7 @@ import {
 import { barQuarters, beatTicks, PPQ } from '../../music/timing';
 import { seeded } from '../../music/compose/random';
 import { findShapes } from '../../music/voicings';
-import { MAX_CHORD_BEATS, updateSection } from '../../state/project';
+import { MAX_CHORD_BEATS, sectionSig, updateSection } from '../../state/project';
 import { useScrub } from '../inspector/useScrub';
 import { Sym } from '../../components/Sym';
 import { beatsLabel, CANNOT_READ, MIN_BEATS, moveRoot, palette, resize } from './edit';
@@ -25,7 +25,7 @@ export function ChordEditor({ chord: c, index, onChange }: { chord: Chord; index
   const [typed, setTyped] = useState<string | null>(null);
   const [error, setError] = useState('');
   const id = useId();
-  const ts = p.timeSig, unit = beatTicks(ts) / PPQ, bar = barQuarters(ts);
+  const ts = sectionSig(p, section), unit = beatTicks(ts) / PPQ, bar = barQuarters(ts);
   const fn = chordFunction(c, p.tonic, p.mode), name = chordSymbol(c, flats, spell);
   const tones = chordPitchClasses(c), toneNames = chordToneNames(c, flats, spell);
   const set = (patch: Partial<Chord>) => { onChange(patch); auditionChord({ ...c, ...patch }); };

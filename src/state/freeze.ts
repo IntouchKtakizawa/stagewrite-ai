@@ -5,7 +5,7 @@ import { keysOf } from '../audio/mix';
 import type { Freeze } from './daw';
 import { pansStereo, stripOf } from './mixer';
 import { channelVolume, isBand, type Project } from './project';
-import { sectionTicks } from './schema';
+import { sectionSig, sectionTicks } from './schema';
 
 const NONE: Record<string, Freeze> = {};
 export const isFrozen = (p: Pick<Project, 'freezes'>, id: string) => id in p.freezes;
@@ -30,7 +30,7 @@ function played(p: Project, id: string): unknown[] {
 function basis(p: Project, id: string): unknown[] {
   const keys = [...keysOf(p, [id])].sort();
   return [
-    p.bpm, p.tempo, p.playback.swing, ...p.sections.flatMap((s) => [s.id, s.repeat, sectionTicks(s, p.timeSig)]), p.timeSig.num, p.timeSig.den,
+    p.bpm, p.tempo, p.playback.swing, ...p.sections.flatMap((s) => [s.id, s.repeat, sectionTicks(s, p.timeSig), sectionSig(p, s).num, sectionSig(p, s).den]), p.timeSig.num, p.timeSig.den,
     // A mono recording follows the pan of a mono channel only.
     pansStereo(p, id), ...played(p, id), ...p.automation.filter((l) => l.channel === id && /^(fx|inst):/.test(l.target)),
     // Channels that move its effects, with their way through the buses.

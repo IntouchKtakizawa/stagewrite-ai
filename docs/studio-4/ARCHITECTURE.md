@@ -43,6 +43,8 @@ Plugins are effects whose id begins with `wam-`. See `PLUGINS.md`.
 
 `Project.automation` holds lanes of points in ticks, each for a channel and one of its targets (`AutomationLane` in `daw.ts`). `src/features/arrange/automation.ts` says what can be a target and draws the line; the `Desk` turns it into ramps on `AudioParam`s, the same live and in an export. Tempo changes are `Project.tempo`, and `TempoMap` is the only place that turns ticks into seconds.
 
+A section may have its own metre (`Section.timeSig`). `sectionSig` says which one holds, and `src/music/metre.ts` turns ticks into bars. Never count bars with `Project.timeSig` alone.
+
 ## Instruments
 
 `startPatch(ctx, dest, patch, note)` in `src/audio/instruments/index.ts` returns the voices that answer a note, live and offline. `loadPatches` gets their sounds ready before playback.

@@ -143,7 +143,7 @@ function greedy(widths: number[], room: (line: number) => number): number[] {
   return [...ends, widths.length];
 }
 
-export function layoutScore(bars: ScoreBar[], staves: ScoreStaff[], fifths: number, ts: TimeSignature, { width, narrow, tempo }: LayoutOptions): SystemLayout[] {
+export function layoutScore(bars: ScoreBar[], staves: ScoreStaff[], fifths: number, { width, narrow, tempo }: LayoutOptions): SystemLayout[] {
   const written = staves.filter((s) => s.kind === 'notes');
   const slash = staves.some((s) => s.kind === 'slash');
   const out: SystemLayout[] = [];
@@ -157,7 +157,9 @@ export function layoutScore(bars: ScoreBar[], staves: ScoreStaff[], fifths: numb
     while (b < bars.length && !bars[b].first) b++;
     const natural = bars.slice(a, b).map((bar, i) => barWidth(bar, a + i, written, slash));
     const leftOf = (system: number) => bracket + (system === 0 ? nameRoom : 0);
-    const room = (line: number) => right - leftOf(out.length + line) - headerWidth(fifths, out.length + line === 0 ? ts : null);
+    /** A change of metre is written where a section starts, which is always the start of a line. */
+    const sign = (line: number) => (line === 0 && bars[a].signed ? bars[a].ts : null);
+    const room = (line: number) => right - leftOf(out.length + line) - headerWidth(fifths, sign(line));
     // `out` must not grow while lines are being measured.
     const ends = breakLines(natural, room);
     const rooms = ends.map((_, line) => room(line));
@@ -170,7 +172,7 @@ export function layoutScore(bars: ScoreBar[], staves: ScoreStaff[], fifths: numb
       const target = wanted > rooms[line] * 0.7 ? rooms[line] : wanted;
       const scale = target / sum;
       out.push(place({
-        index: out.length, from: a + from, to: a + to, left: leftOf(out.length), right: 0, header: headerWidth(fifths, out.length === 0 ? ts : null),
+        index: out.length, from: a + from, to: a + to, left: leftOf(out.length), right: 0, header: headerWidth(fifths, sign(line)),
         widths: part.map((w) => w * scale), tops: [], chordY: 0, markY: 0, height: 0,
       }, bars, staves, narrow, tempo));
       from = to;

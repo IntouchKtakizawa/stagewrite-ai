@@ -5,7 +5,8 @@ import { trackSound } from '../band/channels';
 import { Seg } from '../../components/ui';
 import { IconFile } from '../../components/Icons';
 import { MODES, noteName, prefersFlats } from '../../music/theory';
-import { barTicks, tsLabel } from '../../music/timing';
+import { metresLabel } from '../../music/metre';
+import { barsOf } from '../projects/diff';
 import { placeAssets } from '../../state/clips';
 import { upsertSongs } from '../../state/library';
 import { LIMITS } from '../../state/schema';
@@ -27,7 +28,6 @@ type State = { step: 'choose'; error?: string } | { step: 'reading'; name: strin
 /** Touch screens have nothing to drag files with. */
 const canDrag = matchMedia('(hover: hover)').matches;
 
-const barsOf = (p: Project) => { const l = layoutSong(p); return Math.ceil(l.total / barTicks(p.timeSig)); };
 const noteCount = (p: Project, trackId: string) => p.sections.reduce((n, s) => n + (s.notes[trackId]?.length ?? 0), 0);
 const clipCount = (p: Project, trackId: string) => p.clips.filter((c) => c.trackId === trackId).length;
 const many = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
@@ -228,7 +228,7 @@ function SongPreview({ p }: { p: Project }) {
       <dl className="io-facts">
         <div className="io-fact"><dt>Length</dt><dd>{bars} {bars === 1 ? 'bar' : 'bars'} in {p.sections.length} {p.sections.length === 1 ? 'section' : 'sections'}</dd></div>
         <div className="io-fact"><dt>Tempo</dt><dd>{p.bpm} BPM</dd></div>
-        <div className="io-fact"><dt>Metre</dt><dd>{tsLabel(p.timeSig)}</dd></div>
+        <div className="io-fact"><dt>Metre</dt><dd>{metresLabel(layoutSong(p).metres)}</dd></div>
         <div className="io-fact"><dt>Key</dt><dd>{noteName(p.tonic, flats)} {MODES[p.mode].label.toLowerCase()}</dd></div>
       </dl>
       {p.tracks.length > 0 && (
@@ -251,7 +251,7 @@ function SongList({ songs }: { songs: Project[] }) {
     <div className="io-table">
       <table>
         <thead><tr><th scope="col">Song</th><th scope="col">Bars</th><th scope="col">Tempo</th><th scope="col">Metre</th></tr></thead>
-        <tbody>{songs.map((s, i) => <tr key={`${s.id}-${i}`}><td>{s.name}</td><td className="mono">{barsOf(s)}</td><td className="mono">{s.bpm}</td><td className="mono">{tsLabel(s.timeSig)}</td></tr>)}</tbody>
+        <tbody>{songs.map((s, i) => <tr key={`${s.id}-${i}`}><td>{s.name}</td><td className="mono">{barsOf(s)}</td><td className="mono">{s.bpm}</td><td className="mono">{metresLabel(layoutSong(s).metres)}</td></tr>)}</tbody>
       </table>
     </div>
   );

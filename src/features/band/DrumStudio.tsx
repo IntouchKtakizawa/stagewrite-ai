@@ -8,13 +8,15 @@ import { MenuButton, MenuPopup, type MenuItem } from '../../components/Menu';
 import { NumberField } from '../../components/NumberField';
 import { IconCopy, IconMore, IconPlay, IconPlus, IconTrash } from '../../components/Icons';
 import { Seg } from '../../components/ui';
+import { layoutSong } from '../../audio/arrange';
+import { barAt } from '../../music/metre';
 import { barTicks, STEP_TICKS, stepsPerBar } from '../../music/timing';
 import { DAW_LIMITS, PAD_DEFAULTS, type Pad, type PadsPatch, type Pattern, type PatternBlock, type Step } from '../../state/daw';
 import {
   ACCENT_VEL, addPattern, blockAt, blocksOf, chainPattern, clearLane, clearPattern, duplicatePattern, editPattern, fillLane, freeName, hitStep, isAccent, isEmpty, laneOf, newPattern, paintSteps, pastePattern, placePattern,
   removeBlock, removePattern, renamePattern, resizePattern, setRounds, setStepChance, setStepVelocity, shiftLane, STEP_VEL, stepAt, toggleAccent, writeToNotes,
 } from '../../state/patterns';
-import { updateTrack, type Project, type Track } from '../../state/project';
+import { sectionSig, updateTrack, type Project, type Track } from '../../state/project';
 import { connectMidi, midiSupported, useMidi } from '../pianoroll/midi';
 import { InlineName } from './InlineName';
 import { PadPanel } from './PadPanel';
@@ -40,8 +42,9 @@ export function DrumStudio({ track }: { track: Track }) {
 }
 
 function Studio({ track, patch }: { track: Track; patch: PadsPatch }) {
-  const { api, project: p, toast, togglePlay } = useStudio();
-  const pads = patch.pads, bar = barTicks(p.timeSig), perBar = stepsPerBar(p.timeSig);
+  const { api, project: p, section, toast, togglePlay } = useStudio();
+  const { metres } = useMemo(() => layoutSong(p), [p]);
+  const pads = patch.pads, perBar = stepsPerBar(sectionSig(p, section));
   useEffect(() => { const t = setTimeout(() => { void warmPatch(patch, engine.ensure()); }, 200); return () => clearTimeout(t); }, [patch]);
 
   // ---------- which pattern ----------
@@ -100,11 +103,11 @@ function Studio({ track, patch }: { track: Track; patch: PadsPatch }) {
     const length = pattern.steps * STEP_TICKS;
     let block: PatternBlock | null = here(engine.tick) ?? blocks.find((b) => b.patternId === pattern.id) ?? null;
     if (!block) {
-      const start = Math.floor(engine.tick / bar) * bar, taken = blockAt(p, track.id, start);
+      const { start } = barAt(metres, engine.tick), taken = blockAt(p, track.id, start);
       const now = api.update((q) => (taken ? chainPattern(withPattern(q), track.id, pattern.id) : placePattern(withPattern(q), track.id, pattern.id, start)));
       block = blocksOf(now, track.id).filter((b) => b.patternId === pattern.id).at(-1) ?? null;
       setChosen(pattern.id);
-      if (block) toast(`${pattern.name} is on the timeline, from bar ${Math.floor(block.start / bar) + 1}`);
+      if (block) toast(`${pattern.name} is on the timeline, from bar ${barAt(metres, block.start).bar + 1}`);
     }
     if (!block) return;
     setUi({ loopRegion: { start: block.start, end: block.start + Math.min(block.length, length) } });
@@ -122,7 +125,7 @@ function Studio({ track, patch }: { track: Track; patch: PadsPatch }) {
 
   // ---------- timeline ----------
   const place = () => {
-    const start = Math.floor(engine.tick / bar) * bar;
+    const { start } = barAt(metres, engine.tick);
     api.update((now) => placePattern(withPattern(now), track.id, pattern.id, start));
     setChosen(pattern.id);
   };
@@ -190,7 +193,7 @@ function Studio({ track, patch }: { track: Track; patch: PadsPatch }) {
           <ol>
             {blocks.map((b) => {
               const of = p.patterns.find((x) => x.id === b.patternId), rounds = of ? b.length / (of.steps * STEP_TICKS) : 1, whole = Math.max(1, Math.ceil(rounds - 1e-6));
-              const from = b.start / bar + 1, name = of?.name ?? 'Pattern', at = Number.isInteger(from) ? String(from) : from.toFixed(1);
+              const line = barAt(metres, b.start), from = line.bar + 1 + (b.start - line.start) / barTicks(line.ts), name = of?.name ?? 'Pattern', at = Number.isInteger(from) ? String(from) : from.toFixed(1);
               return (
                 <li key={b.id} className={b.patternId === pattern.id ? 'here' : ''}>
                   <button type="button" className="ds-block" title={`${name}, from bar ${at}. Click to open it there`} onClick={() => { setChosen(b.patternId); engine.seek(b.start); }}><small>{at}</small>{name}{whole > 1 && <small>×{whole}</small>}</button>

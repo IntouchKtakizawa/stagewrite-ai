@@ -1,6 +1,7 @@
 // What is different between two versions of a song, in words a musician uses.
 import { chordSymbol, MODES, noteName, prefersFlats } from '../../music/theory';
-import { barTicks, tsLabel } from '../../music/timing';
+import { barsUntil } from '../../music/metre';
+import { tsLabel } from '../../music/timing';
 import { layoutSong } from '../../audio/arrange';
 import { effectOf } from '../../audio/fx/registry';
 import type { AudioClip, Insert } from '../../state/daw';
@@ -8,7 +9,7 @@ import { sameSong } from '../../state/library';
 import type { Project, Section } from '../../state/schema';
 
 const many = (n: number, one: string, more = `${one}s`) => `${n.toLocaleString('en-GB')} ${n === 1 ? one : more}`;
-export const barsOf = (p: Project) => Math.ceil(layoutSong(p).total / barTicks(p.timeSig));
+export const barsOf = (p: Project) => { const { metres, total } = layoutSong(p); return barsUntil(metres, total); };
 export const keyLabelOf = (p: Pick<Project, 'tonic' | 'mode'>) => `${noteName(p.tonic, prefersFlats(p.tonic, p.mode)).replace('#', '♯').replace(/([A-G])b/, '$1♭')} ${MODES[p.mode].label.toLowerCase()}`;
 const list = (names: string[]) => {
   const q = names.map((n) => `"${n}"`);
@@ -137,6 +138,8 @@ export function describeChanges(a: Project, b: Project): string[] {
   compareParts(a.tracks, b.tracks, 'track', out);
   const old = new Map(a.sections.map((s) => [s.id, s]));
   const reworked = b.sections.filter((s) => { const was = old.get(s.id); return was && chordText(was) !== chordText(s); });
+  const metre = (s: Section) => (s.timeSig ? tsLabel(s.timeSig) : ''), counted = b.sections.filter((s) => { const was = old.get(s.id); return was && metre(was) !== metre(s); });
+  if (counted.length) out.push(`Metre changed in ${list(counted.map((s) => s.name))}`);
   if (reworked.length) out.push(`Chords changed in ${list(reworked.map((s) => s.name))}`);
   const { added, removed } = noteChanges(a, b);
   if (added && removed) out.push(`${many(Math.max(added, removed), 'note')} changed${added !== removed ? `, ${many(Math.abs(added - removed), 'note')} ${added > removed ? 'more' : 'fewer'}` : ''}`);

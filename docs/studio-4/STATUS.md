@@ -40,7 +40,7 @@ What is there, how it was checked, and what is missing. Checked in Chrome on one
 | Freezing a channel | Tested | Not for buses. When a loop jumps back, the tail of a frozen reverb stops instead of ringing on. Files of old freezes stay until unused files are cleaned up |
 | Automation | Tested | Not for the settings of instruments, or the size of the convolution reverb |
 | Markers and tempo changes | Tested | |
-| Time signature changes inside a song | Planned | One time signature for the whole song |
+| Time signature changes inside a song | Tested | A change comes at the start of a section, not inside one. The song has one drum pattern, which is cut or repeated to fit a section in another metre |
 | Mastering, loudness, true peak, matched before and after | Tested | The export dialog shows sample peaks, not true peaks |
 | Export: WAV at 16, 24, 32 bit, ranges, stems, buses | Partial | No MP3 or FLAC. Stems leave out the master's effects |
 | Packages with every sound | Tested | Share links and song files carry no recordings: only packages do |

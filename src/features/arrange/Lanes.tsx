@@ -15,7 +15,7 @@ import { ClipRow } from './ClipRow';
 import { LiveClip } from './LiveClip';
 import type { useClipActions } from './useClipActions';
 import { useClipDrag } from './useClipDrag';
-import { beatMarks, fitChordName, rulerMarks, snapUnit, visible, type Span } from './layout';
+import { beatMarks, fitChordName, rulerMarks, visible, type Grid, type Span } from './layout';
 import { bandNotes, drumPath, partPath, pitchPath, trackRange, within } from './preview';
 
 interface RegionProps { id: string; row: number; seg: number; section: number; left: number; width: number; length: number; path: string; ghost: boolean; selected: boolean; label: string; hint?: string }
@@ -62,16 +62,16 @@ function ChordRow({ arrangement, span, ppt, active, selected }: { arrangement: A
   );
 }
 
-interface Props { /** The control whose line is shown on each channel, or null to edit regions. */ lines: ReadonlyMap<string, { target: Target }> | null; arrangement: Arrangement; channels: Channel[]; rows: readonly number[]; rowH: number; ppt: number; zoom: number; span: Span; width: number; active: number; selectedId: string | null; edges: readonly number[]; clipActions: ReturnType<typeof useClipActions>; onClipMenu: (anchor: DOMRect, takes: boolean) => void; onSelect: (section: number) => void }
+interface Props { /** The control whose line is shown on each channel, or null to edit regions. */ lines: ReadonlyMap<string, { target: Target }> | null; arrangement: Arrangement; channels: Channel[]; rows: readonly number[]; rowH: number; ppt: number; zoom: number; span: Span; width: number; snapping: Grid; active: number; selectedId: string | null; edges: readonly number[]; clipActions: ReturnType<typeof useClipActions>; onClipMenu: (anchor: DOMRect, takes: boolean) => void; onSelect: (section: number) => void }
 
-export function Lanes({ lines, arrangement, channels, rows, rowH, ppt, zoom, span, width, active, selectedId, edges, clipActions, onClipMenu, onSelect }: Props) {
+export function Lanes({ lines, arrangement, channels, rows, rowH, ppt, zoom, span, width, snapping, active, selectedId, edges, clipActions, onClipMenu, onSelect }: Props) {
   const finger = useMediaQuery('(pointer: coarse)');
   const { api, project: p } = useStudio();
   const band = useMemo(() => bandNotes(arrangement), [arrangement]);
   const segs = visible(arrangement.segments, span, (s) => s.start + s.length);
   const pb = p.playback;
-  const unit = snapUnit(p.timeSig, zoom), tempo = useMemo(() => tempoOf(p), [p.bpm, p.tempo]); // eslint-disable-line react-hooks/exhaustive-deps
-  const drag = useClipDrag(channels, rowH, ppt, unit, edges);
+  const { metres } = arrangement, tempo = useMemo(() => tempoOf(p), [p.bpm, p.tempo]); // eslint-disable-line react-hooks/exhaustive-deps
+  const drag = useClipDrag(channels, rowH, ppt, snapping, edges);
   const clipIds = useUi((s) => s.clipIds);
   const [blockId, setBlock] = useState<string | null>(null), block = p.blocks.find((b) => b.id === blockId && b.trackId === selectedId) ?? null;
   const selectedRow = channels.findIndex((c) => c.id === selectedId);
@@ -79,8 +79,8 @@ export function Lanes({ lines, arrangement, channels, rows, rowH, ppt, zoom, spa
 
   const grid = useMemo(() => {
     const line = (t: number) => `M${Math.round(t * ppt) + 0.5} 0V${height}`;
-    return { bars: rulerMarks(span, p.timeSig, zoom).map((m) => line(m.tick)).join(''), beats: beatMarks(span, p.timeSig, zoom).map(line).join('') };
-  }, [span, p.timeSig, zoom, ppt, height]);
+    return { bars: rulerMarks(span, metres, zoom).map((m) => line(m.tick)).join(''), beats: beatMarks(span, metres, ppt).map(line).join('') };
+  }, [span, metres, zoom, ppt, height]);
 
   const open = (id: string) => showEditor(channels.find((c) => c.id === id)?.kind === 'audio' ? 'audio' : id === 'drums' || channels.find((c) => c.id === id)?.kind === 'drum' ? 'drums' : isBand(id) ? 'chords' : 'piano');
   // Dragging captures the pointer, so the click that ends it lands on the lanes and not on the clip.
@@ -123,10 +123,10 @@ export function Lanes({ lines, arrangement, channels, rows, rowH, ppt, zoom, spa
   const onClipKey = (e: KeyboardEvent): boolean => {
     if ((e.key === 'Delete' || e.key === 'Backspace') && clipIds.size) { clipActions.remove(); return true; }
     if (block && (e.key === 'Delete' || e.key === 'Backspace')) { api.update((prev) => removeBlock(prev, block.id)); return true; }
-    if (block && e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { api.update((prev) => moveBlock(prev, block.id, block.start + (e.key === 'ArrowRight' ? unit : -unit), block.length), { key: `block-${block.id}` }); return true; }
+    if (block && e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { api.update((prev) => moveBlock(prev, block.id, block.start + (e.key === 'ArrowRight' ? 1 : -1) * snapping.unitAt(block.start), block.length), { key: `block-${block.id}` }); return true; }
     if (channels[selectedRow]?.kind !== 'audio' || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return false;
     const dir = e.key === 'ArrowRight' ? 1 : -1;
-    if (e.shiftKey && clipIds.size) { clipActions.nudge(dir * unit); return true; }
+    if (e.shiftKey && clipIds.size) { clipActions.nudge(dir * snapping.unitAt(Math.min(...p.clips.filter((c) => clipIds.has(c.id)).map((c) => c.start)))); return true; }
     const mine = p.clips.filter((c) => c.trackId === selectedId && !(c.takes && c.mute)).sort((a, b) => a.start - b.start);
     if (!mine.length) return false;
     const now = mine.findIndex((c) => clipIds.has(c.id)), next = mine[now < 0 ? (dir > 0 ? 0 : mine.length - 1) : Math.min(mine.length - 1, Math.max(0, now + dir))];
@@ -176,8 +176,8 @@ export function Lanes({ lines, arrangement, channels, rows, rowH, ppt, zoom, spa
                     label={`${c.name}, ${section.name}${s.pass ? `, repeat ${s.pass + 1}` : ''}${c.band ? '' : `, ${notes?.length ?? 0} notes`}`} hint={!path && !lines && !c.band && c.kind !== 'drum' && selected && width > 190 ? `Double-${finger ? 'tap' : 'click'} to write notes` : undefined} />
                 );
               })}
-            {lines && <div role="gridcell" className="arr-auto-cell"><AutomationLane key={lines.get(c.id)!.target.id} channel={c} target={lines.get(c.id)!.target.id} name={lines.get(c.id)!.target.name} ppt={ppt} span={span} unit={unit} height={rowH - 1} /></div>}
-            {c.kind === 'drum' && <PatternRow trackId={c.id} ppt={ppt} unit={unit} span={span} selected={block?.id ?? null} onSelect={(id) => { setBlock(id); setUi({ trackId: c.id, clipIds: new Set() }); }} />}
+            {lines && <div role="gridcell" className="arr-auto-cell"><AutomationLane key={lines.get(c.id)!.target.id} channel={c} target={lines.get(c.id)!.target.id} name={lines.get(c.id)!.target.name} ppt={ppt} span={span} grid={snapping} height={rowH - 1} /></div>}
+            {c.kind === 'drum' && <PatternRow trackId={c.id} ppt={ppt} grid={snapping} span={span} selected={block?.id ?? null} onSelect={(id) => { setBlock(id); setUi({ trackId: c.id, clipIds: new Set() }); }} />}
           </div>
         );
       })}

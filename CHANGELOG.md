@@ -15,6 +15,7 @@
 - Buses, sends, groups, automation, markers and tempo changes.
 - Sidechain: a compressor, gate or expander that is moved by another channel.
 - Freezing: a channel plays a recording of itself until it is changed. Exports use the original.
+- Sections can have a time signature of their own, also in MIDI and MusicXML files.
 - Settings for slow computers: lighter playback and a longer sound buffer. Exports are not touched.
 - Mastering with loudness and true peak, and a before and after at the same level.
 - 291 instrument presets, 15 drum kits and a drum studio.

@@ -6,7 +6,7 @@ import { clipEnd, duplicateClips, moveClips, trimEnd, trimStart, updateClips } f
 import type { Project } from '../../state/project';
 import type { Channel } from '../band/channels';
 import type { Grip } from './ClipRow';
-import { snapTick } from './layout';
+import { snapTick, type Grid } from './layout';
 import { audioFile } from './useAudioFiles';
 
 interface Gesture { id: string; ids: string[]; grip: Grip; x: number; y: number; pointer: number; moved: boolean; copy: boolean; only: boolean }
@@ -16,7 +16,7 @@ type Change = (p: Project) => Project;
  * Moving, trimming and fading clips with the pointer. While the pointer is down the song itself is left
  * alone: the timeline draws a preview, and letting go makes one change that one undo takes back.
  */
-export function useClipDrag(channels: readonly Channel[], rowH: number, ppt: number, unit: number, edges: readonly number[]) {
+export function useClipDrag(channels: readonly Channel[], rowH: number, ppt: number, grid: Grid, edges: readonly number[]) {
   const { api, project: p } = useStudio();
   const selected = useUi((s) => s.clipIds);
   const gesture = useRef<Gesture | null>(null);
@@ -62,7 +62,7 @@ export function useClipDrag(channels: readonly Channel[], rowH: number, ppt: num
     const free = e.metaKey || e.ctrlKey, tempo = tempoOf(p);
     // Clips stick to the grid, to sections and to each other's edges. Holding Cmd or Ctrl lets go of them.
     const near = free ? [] : [...edges, ...p.clips.filter((x) => !g.ids.includes(x.id)).flatMap((x) => [x.start, Math.round(clipEnd(p, x))])];
-    const snap = (tick: number) => (free ? Math.max(0, Math.round(tick)) : snapTick(tick, unit, near, Infinity));
+    const snap = (tick: number) => (free ? Math.max(0, Math.round(tick)) : snapTick(tick, grid, near, Infinity));
     const d = dx / ppt;
     let run: Change;
     if (g.grip === 'body') {

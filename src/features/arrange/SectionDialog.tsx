@@ -2,7 +2,7 @@ import { Dialog } from '../../components/ui';
 import { NumberField } from '../../components/NumberField';
 import { useStudio } from '../../app/studio';
 import { barTicks } from '../../music/timing';
-import { LIMITS, sectionTicks, setSectionBars, setSectionRepeat } from '../../state/project';
+import { LIMITS, sectionSig, sectionTicks, setSectionBars, setSectionRepeat } from '../../state/project';
 
 const bars = (n: number) => { const v = Math.round(n * 100) / 100; return `${v} bar${v === 1 ? '' : 's'}`; };
 
@@ -10,7 +10,7 @@ const bars = (n: number) => { const v = Math.round(n * 100) / 100; return `${v} 
 export function SectionDialog({ index, onClose }: { index: number | null; onClose: () => void }) {
   const { api, project: p } = useStudio();
   const s = index === null ? undefined : p.sections[index];
-  const pass = s ? sectionTicks(s, p.timeSig) / barTicks(p.timeSig) : 0;
+  const pass = s ? sectionTicks(s, p.timeSig) / barTicks(sectionSig(p, s)) : 0;
   return (
     <Dialog open={!!s} onClose={onClose} title={s ? s.name : 'Section'}>
       {s && index !== null && (

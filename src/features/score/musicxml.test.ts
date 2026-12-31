@@ -65,6 +65,17 @@ describe('round trip', () => {
     expect(shape(back).sections[0].chords).toEqual(shape(p).sections[0].chords);
   });
 
+  it('keeps a change of metre from one section to the next', () => {
+    const p = song();
+    p.sections[1] = { ...p.sections[1], repeat: 2, bars: 2, timeSig: { num: 3, den: 4 }, chords: [chord(2, 'm', 3), chord(7, '', 3)], notes: { [p.tracks[0].id]: [note(74, 1440, 360)] } };
+    const xml = exportMusicXml(p), { project, warnings } = importMusicXmlDetailed(xml);
+    // Written where it changes and where it changes back, in each part.
+    expect(xml.match(/<beats>/g)).toHaveLength(3 * p.tracks.length);
+    expect(project.sections.map((s) => s.timeSig)).toEqual([undefined, { num: 3, den: 4 }, undefined]);
+    expect(shape(project)).toEqual(shape(p));
+    expect(warnings).toEqual([]);
+  });
+
   it('keeps every instrument', () => {
     const p = { ...newProject(), tracks: TRACK_INSTRUMENT_IDS.map((id) => newTrack(id, `My ${id}`)) };
     p.sections = [{ ...p.sections[0], notes: Object.fromEntries(p.tracks.map((t) => [t.id, [{ id: uid(), pitch: 60, start: 0, dur: 480, vel: 90 }]])) }];
@@ -153,7 +164,7 @@ describe('import', () => {
 
   it('warns about what it leaves out', () => {
     const { warnings } = importMusicXmlDetailed(score(`<measure>${ATT}<note><grace/><pitch><step>C</step><octave>4</octave></pitch></note><note><unpitched/><duration>8</duration></note></measure><measure><attributes><time><beats>3</beats><beat-type>4</beat-type></time><key><fifths>3</fifths></key></attributes>${N('C', 4, 6)}</measure>`));
-    expect(warnings.join(' ')).toMatch(/Grace notes.*time signature|time signature.*Grace notes/s);
+    expect(warnings.join(' ')).toMatch(/Grace notes/);
     expect(warnings.join(' ')).toMatch(/key changes/);
     expect(warnings.join(' ')).toMatch(/percussion/);
   });

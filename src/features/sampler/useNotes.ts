@@ -6,7 +6,7 @@ import { engine } from '../../audio/engine';
 import { loadPatches } from '../../audio/instruments';
 import { barTicks, PPQ, secondsToTicks } from '../../music/timing';
 import type { Patch } from '../../state/daw';
-import { sectionTicks, type Track } from '../../state/project';
+import { sectionSig, sectionTicks, type Track } from '../../state/project';
 import { onMidi, useMidi } from '../pianoroll/midi';
 import { parseMidi, takeToNote } from '../pianoroll/record';
 import { useCommit } from '../pianoroll/useCommit';
@@ -70,7 +70,7 @@ export function useNotes(studio: Studio, track: Track, patch: Patch, armed: bool
       if (ticks - played > EARLY || played <= 0) return;
       ticks = played;
     }
-    const note = takeToNote({ pitch, vel: h.vel, tick: h.tick, held: ticks }, { segments: list, sectionIndex: index, repeats, swing: song.playback.swing, bar: barTicks(song.timeSig) });
+    const note = takeToNote({ pitch, vel: h.vel, tick: h.tick, held: ticks }, { segments: list, sectionIndex: index, repeats, swing: song.playback.swing, bar: barTicks(sectionSig(song, song.sections[index])) });
     if (note) write(note);
   }, [show]);
 

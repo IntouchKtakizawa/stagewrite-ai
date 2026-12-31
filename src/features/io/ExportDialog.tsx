@@ -4,7 +4,7 @@ import { renderArrangement, type Arrangement } from '../../audio/arrange';
 import { busesThatReact, stemsOf, type StemKind } from '../../audio/stems';
 import { wavBytes, type BitDepth } from '../../audio/wav';
 import { Seg, Switch } from '../../components/ui';
-import { barTicks } from '../../music/timing';
+import { barsUntil, tickOfBar } from '../../music/metre';
 import { getAsset, missingAssets } from '../../state/assets';
 import { assetsOf } from '../../state/daw';
 import { encodeShare, type Project } from '../../state/project';
@@ -49,7 +49,7 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
   const [rate, setRate] = useState<44100 | 48000>(48000);
   const [bits, setBits] = useState<BitDepth>(24);
   const [part, setPart] = useState<Part>('song');
-  const bar = barTicks(p.timeSig), barCount = Math.max(1, Math.ceil(arrangement.total / bar));
+  const { metres } = arrangement, barCount = Math.max(1, barsUntil(metres, arrangement.total));
   const [bars, setBars] = useState<[number, number]>([1, barCount]);
   const [ring, setRing] = useState(true);
   const [normal, setNormal] = useState(false);
@@ -73,7 +73,7 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
   useEffect(() => { setError(''); setReady(null); setLoud(null); void letGo(); }, [format, rate, bits, part, bars, ring, normal, stemKind, stemFx, p]);
 
   const region = clampLoop(useUi((s) => s.loopRegion), arrangement.total);
-  const range = part === 'loop' && region ? region : part === 'bars' ? { start: (bars[0] - 1) * bar, end: Math.min(arrangement.total, bars[1] * bar) } : null;
+  const range = part === 'loop' && region ? region : part === 'bars' ? { start: tickOfBar(metres, bars[0] - 1), end: Math.min(arrangement.total, tickOfBar(metres, bars[1])) } : null;
   const settings: AudioSettings = { rate, bits, range, ring };
   const { music, tail } = lengthOf(p, arrangement, settings), seconds = music + tail;
 

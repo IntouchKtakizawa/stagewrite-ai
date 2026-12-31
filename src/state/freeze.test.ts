@@ -28,6 +28,7 @@ describe('a freeze holds until something that shaped it changes', () => {
     ['the beat', (p) => updatePlayback(p, { drumsOn: !p.playback.drumsOn }), ['chords', 'drums']],
     ['the tempo', (p) => ({ ...p, bpm: p.bpm + 1 }), ['a', 'b', 'chords', 'drums']],
     ['the length of a section', (p) => updateSection(p, 0, (s) => ({ ...s, repeat: s.repeat + 1 })), ['a', 'b', 'chords', 'drums']],
+    ['the metre of a section', (p) => updateSection(p, 0, (s) => ({ ...s, timeSig: { num: 6, den: 8 } })), ['a', 'b', 'chords', 'drums']],
     ['a send before the fader, which changes how pan works', (p) => addSend(p, 'a', 'bus', 0.5, true), ['a']],
     ['the track itself', (p) => ({ ...p, tracks: p.tracks.filter((t) => t.id !== 'a') }), ['a']],
   ])('%s', (_, change, expected) => { expect(thawed(change).sort()).toEqual([...expected].sort()); });
