@@ -25,11 +25,8 @@ import { useClipDrag } from './useClipDrag';
 import { chooseRegions, chosenRegions, useRegions } from './dragSelect';
 import { fineMarks } from './snap';
 import { useArrange } from './view';
-import { beatMarks, fitChordName, rulerMarks, visible, type Grid, type Span } from './layout';
+import { follows, beatMarks, fitChordName, rulerMarks, visible, type Grid, type Span } from './layout';
 import { bandNotes, drumPath, partPath, pitchPath, trackRange, within } from './preview';
-
-/** What a section plays goes where its section goes. */
-export const follows = (name: string) => `${name} follows the section. Duplicate the section to copy it.`;
 
 interface RegionProps { id: string; row: number; seg: number; section: number; left: number; width: number; length: number; path: string; ghost: boolean; selected: boolean; label: string; hint?: string }
 
@@ -176,7 +173,7 @@ export function Lanes({ lines, arrangement, channels, rows, rowH, ppt, zoom, spa
   const onDown = (e: PointerEvent) => { dragged.current = false; const cell = (e.target as Element).closest<HTMLElement>('[data-row][data-section]:not(.blank)'); pressed.current = cell && tool === 'move' ? channels[Number(cell.dataset.row)].id : null; drag.onPointerDown(e); };
   const onUp = (e: PointerEvent) => {
     dragged.current = drag.onPointerUp(e);
-    if (dragged.current && pressed.current && !chosenRegions().size) { chosen.choose(pressed.current, 'only'); toast(follows(channels.find((c) => c.id === pressed.current)!.name)); }
+    if (dragged.current && drag.box && pressed.current && !chosenRegions().size) { chosen.choose(pressed.current, 'only'); toast(follows(channels.find((c) => c.id === pressed.current)!.name)); }
   };
   const current = channels[selectedRow], bare = !current || (current.kind !== 'instrument' && current.kind !== 'drum') || (current.id === 'drums' && !pb.drumsOn) || (current.id === 'bass' && pb.bass === 'off');
 

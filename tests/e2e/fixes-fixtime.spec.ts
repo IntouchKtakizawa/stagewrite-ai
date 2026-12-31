@@ -123,10 +123,14 @@ test('what a section plays has a menu, and an edit that cannot work there says w
 
 test('dragging what a section plays says why it stays', async ({ page }) => {
   await openBand(page);
-  const r = (await cellOf(page, 'Bass').boundingBox())!;
-  await page.mouse.move(r.x + 20, r.y + r.height / 2); await page.mouse.down();
-  await page.mouse.move(r.x + 60, r.y + r.height / 2, { steps: 4 }); await page.mouse.up();
-  await expect(page.getByRole('status').filter({ hasText: 'Bass follows the section.' }).first()).toBeVisible();
+  const r = (await cellOf(page, 'Bass').boundingBox())!, why = page.getByRole('status').filter({ hasText: 'Bass follows the section.' });
+  const drag = async () => { await page.mouse.move(r.x + 20, r.y + r.height / 2); await page.mouse.down(); await page.mouse.move(r.x + 60, r.y + r.height / 2, { steps: 4 }); };
+  // Escape ends the drag, and there is nothing to explain.
+  await drag(); await page.keyboard.press('Escape'); await page.mouse.up();
+  await page.waitForTimeout(400);
+  await expect(why).toHaveCount(0);
+  await drag(); await page.mouse.up();
+  await expect(why.first()).toBeVisible();
 });
 
 test('the heads of all tracks are one stop of Tab, arrows reach every control, and F6 goes from part to part', async ({ page }) => {
@@ -200,4 +204,45 @@ test('without a microphone the message says so and leads to the input, and who s
   await expect(message).toBeVisible();
   await message.getByRole('button', { name: 'Choose input' }).click();
   await expect(page.getByRole('dialog', { name: 'Recording', exact: true })).toBeVisible();
+});
+
+test('the takes of a second recording are offered, and the name of a recording stays readable', async ({ page }) => {
+  await openStudio(page, { mode: 'studio', editor: 'mixer', pane: 'editor' });
+  await record(page, 4000); await record(page, 1200);
+  await page.locator('.toast').filter({ hasText: 'Both takes are kept.' }).getByRole('button', { name: 'Show takes' }).click();
+  await expect(page.locator('.take-clip').first()).toBeVisible();
+  const clip = page.locator('.arr-clip.selected'), apart = await clip.evaluate((el) => {
+    const range = document.createRange(); range.selectNodeContents(el.querySelector('.arr-clip-name')!);
+    return range.getBoundingClientRect().left - Math.max(...[...el.querySelectorAll('b[data-grip]')].map((b) => b.getBoundingClientRect()).filter((b) => b.left < el.getBoundingClientRect().left + 20).map((b) => b.right));
+  });
+  expect(apart).toBeGreaterThanOrEqual(0);
+  // The fake microphone is as loud as it can be.
+  await page.locator('.toast').getByRole('button', { name: 'Set the level' }).first().click();
+  await expect(page.getByRole('dialog', { name: 'Recording', exact: true })).toBeVisible();
+});
+
+test('the bar numbers and the search set a loop and move a region', async ({ page }) => {
+  await openBand(page);
+  await page.locator('.arr-ruler').click({ button: 'right', position: { x: 150, y: 24 } });
+  await page.getByRole('menuitem', { name: 'End the loop here' }).click();
+  await expect(page.locator('.arr-loop').first()).toBeVisible();
+  await page.locator('.arr-clip').nth(1).click();
+  await page.locator('.arr-lanes').focus();
+  await page.getByRole('menuitem', { name: 'Edit', exact: true }).or(page.getByRole('button', { name: 'Edit', exact: true })).first().click();
+  await page.getByRole('menuitem', { name: 'Move regions to the playhead' }).click();
+  await expect.poll(async () => (await whole(page)).clips.find((c) => c.id === 'c2')!.start).toBe(0);
+});
+
+for (const [name, size] of [['desktop', { width: 1440, height: 900 }], ['phone', { width: 375, height: 812 }]] as const) test(`the controls of a track head do not cover each other, ${name}`, async ({ page }) => {
+  await openBand(page);
+  await page.setViewportSize(size);
+  if (name === 'phone') await page.getByRole('button', { name: 'Arrange', exact: true }).click();
+  await expect(page.locator('.arr-head .ms:visible').first()).toBeVisible();
+  const bad = await page.locator('.arr-head').evaluateAll((heads) => heads.flatMap((h) => {
+    const r = [...h.querySelectorAll('button, select, [role=slider]')].filter((e) => e.getClientRects().length).map((e) => ({ n: e.getAttribute('aria-label') ?? e.textContent, b: e.getBoundingClientRect(), e })), box = h.getBoundingClientRect(), out: string[] = [];
+    r.forEach((a, i) => { if (a.b.bottom > box.bottom + 1 || a.b.top < box.top - 1) out.push(`${a.n} leaves its row`); r.slice(i + 1).forEach((c) => { if (!a.e.contains(c.e) && !c.e.contains(a.e) && Math.min(a.b.right, c.b.right) - Math.max(a.b.left, c.b.left) > 1 && Math.min(a.b.bottom, c.b.bottom) - Math.max(a.b.top, c.b.top) > 1) out.push(`${a.n} / ${c.n}`); }); });
+    return out;
+  }));
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/heads-${name}.png` });
+  expect(bad).toEqual([]);
 });
