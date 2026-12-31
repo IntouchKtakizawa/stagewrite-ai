@@ -331,10 +331,10 @@ test('a frozen channel sounds as before, does less work and leaves the export al
 test('an effect that had nothing to do for long still follows the channel that moves it', async ({ page }) => {
   const level = await inPage(page, async (T) => {
     const { m } = T, long = await T.sound('long', 12, T.tone(90)), late = await T.sound('late', 2, T.tone()), base = T.song();
-    let p = { ...base, sections: [{ ...base.sections[0], bars: 6 }], tracks: base.tracks.map((t: { id: string }) => (t.id === 't1' ? { ...t, mute: true } : t)), clips: [T.clip({ trackId: 't1', name: 'long', asset: long.id, start: 0, length: 12 }), T.clip({ trackId: 't2', name: 'late', asset: late.id, start: 9600, length: 2 })] };
+    let p = { ...base, sections: [{ ...base.sections[0], bars: 6 }], tracks: base.tracks.map((t: { id: string }) => (t.id === 't1' ? { ...t, mute: true } : t)), clips: [T.clip({ trackId: 't1', name: 'long', asset: long.id, start: 8640, length: 3 }), T.clip({ trackId: 't2', name: 'late', asset: late.id, start: 9600, length: 2 })] };
     p = m.setInsertKey(m.addInserts(p, 't2', [{ ...T.fx('compressor', { threshold: -40, ratio: 20, attack: 200 }), id: 'k' }]), 'k', 't1');
     const [l] = await T.render(p); return T.db(T.rms(l, 10.01, 10.04) / 0.35355);
   });
-  // Its slow attack was over long before.
+  // The other channel began after nine seconds of silence, and one second later the slow attack is over.
   expect(level).toBeLessThan(-20);
 });
