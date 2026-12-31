@@ -43,7 +43,7 @@ test('another channel can move an effect, but not in a circle, and it is kept', 
   await expect(by).toHaveValue('');
   await by.selectOption({ label: 'Lead' });
   await expect(panel(page).getByText('Follows Lead before its fader')).toBeVisible();
-  await expect.poll(async () => (await song(page)).strips.t1.inserts[0]).toMatchObject({ side: 't0' });
+  await expect.poll(async () => (await song(page)).strips.t1?.inserts[0]).toMatchObject({ side: 't0' });
   expect(await axe(page)).toEqual([]);
   await add(page, 'Lead', 'Gate');
   await expect(by.getByRole('option', { name: 'Pad' })).toBeDisabled();
@@ -52,7 +52,7 @@ test('another channel can move an effect, but not in a circle, and it is kept', 
   await add(page, 'Lead', 'Reverb');
   await expect(by).toHaveCount(0);
   await page.reload();
-  await expect.poll(async () => (await song(page)).strips.t1.inserts[0]).toMatchObject({ side: 't0' });
+  await expect.poll(async () => (await song(page)).strips.t1?.inserts[0]).toMatchObject({ side: 't0' });
 });
 
 test('freezes a channel until it is changed, and undo freezes it again', async ({ page }) => {
