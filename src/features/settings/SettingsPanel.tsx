@@ -36,6 +36,7 @@ export function SettingsPanel({ prefs, onClose }: { prefs: Prefs; onClose: () =>
     disarm();
     stopPreview();
     engine.reopen();
+    engine.ensure();
   };
 
   return (
@@ -56,6 +57,7 @@ export function SettingsPanel({ prefs, onClose }: { prefs: Prefs; onClose: () =>
         </Row>
         <Row label="Detail while playing"><Seg value={quality.detail} onChange={(detail) => requality({ detail })} label="Detail while playing" options={[{ value: 'full', label: 'Full' }, { value: 'light', label: 'Light' }]} /></Row>
         <Row label="Sound buffer"><Seg value={quality.buffer} onChange={(buffer) => requality({ buffer })} label="Sound buffer" options={[{ value: 'interactive', label: 'Short' }, { value: 'balanced', label: 'Medium' }, { value: 'playback', label: 'Long' }]} /></Row>
+        <OutputDelay />
         <p className="set-note">{busy ? 'These can be changed once the recording has ended.' : 'If playback crackles, choose Light or a longer buffer. Light plays distortion with less precision and fewer notes at once. A long buffer makes keys and monitoring answer later. Exports are always made in full.'}</p>
         <OfflineSounds />
       </section>
@@ -83,6 +85,14 @@ export function SettingsPanel({ prefs, onClose }: { prefs: Prefs; onClose: () =>
       </section>
     </>
   );
+}
+
+/** What the browser made of the buffer that was asked for. Some take no notice of it, which shows here. */
+function OutputDelay() {
+  const read = () => { const { ctx } = engine; return ctx && ctx.state === 'running' ? Math.round(((ctx.baseLatency || 0) + (ctx.outputLatency || 0)) * 1000) : null; };
+  const [ms, setMs] = useState(read);
+  useEffect(() => { const t = setInterval(() => setMs(read()), 500); return () => clearInterval(t); }, []);
+  return ms === null ? null : <Row label="Output delay"><output data-output-delay>{ms < 1 ? 'under 1 ms' : `${ms} ms`}</output></Row>;
 }
 
 const Out = ({ to, children }: { to: string; children: ReactNode }) => <a href={to} target="_blank" rel="noopener noreferrer">{children}</a>;

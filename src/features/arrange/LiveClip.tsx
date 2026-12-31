@@ -1,10 +1,10 @@
 import { useEffect, useRef } from 'react';
-import { livePeaks, useRecording } from '../../app/recording';
+import { isArmed, peaksOf, useRecording } from '../../app/recording';
 import { engine } from '../../audio/engine';
 
 /** The recording while it is being made: it grows with the playhead, and starts again with every round of the loop. */
 export function LiveClip({ trackId, ppt }: { trackId: string; ppt: number }) {
-  const on = useRecording((s) => s.status === 'recording' && s.armed === trackId);
+  const on = useRecording((s) => s.status === 'recording' && isArmed(s, trackId));
   const box = useRef<HTMLDivElement>(null), path = useRef<SVGPathElement>(null);
   useEffect(() => {
     if (!on) return;
@@ -13,7 +13,7 @@ export function LiveClip({ trackId, ppt }: { trackId: string; ppt: number }) {
       raf = requestAnimationFrame(draw);
       if (now - last < 50 || !box.current || !path.current) return;
       last = now;
-      const legs = engine.journey, leg = legs[legs.length - 1], tick = engine.tick;
+      const livePeaks = peaksOf(trackId), legs = engine.journey, leg = legs[legs.length - 1], tick = engine.tick;
       if (!leg || !engine.playing || tick <= leg.tick) { box.current.style.width = '0'; return; }
       // A recording that began in the playing song does not begin where the song did.
       const began = livePeaks[0] && livePeaks[0].time > leg.time + 0.1 ? leg.tempo.after(leg.tick, livePeaks[0].time - leg.time) : leg.tick;
@@ -33,7 +33,7 @@ export function LiveClip({ trackId, ppt }: { trackId: string; ppt: number }) {
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [on, ppt]);
+  }, [on, ppt, trackId]);
   if (!on) return null;
   return <div className="arr-live" ref={box} role="img" aria-label="Recording"><svg preserveAspectRatio="none" aria-hidden><path ref={path} /></svg></div>;
 }

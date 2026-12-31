@@ -2,7 +2,7 @@ import { BASS_STYLES, COMP_STYLES, DRUM_PRESETS, fitDrums, instrumentLabel, INST
 import type { MenuItem } from '../../components/Menu';
 import { setUi, showEditor, useStudio, useUi } from '../../app/studio';
 import { runCommand } from '../../app/commands';
-import { arm, disarm, getRecording } from '../../app/recording';
+import { arm, disarm } from '../../app/recording';
 import { newAudioTrack } from '../../state/clips';
 import { uid } from '../../music/theory';
 import { stepsPerBar } from '../../music/timing';
@@ -67,7 +67,8 @@ export function useChannelActions() {
     update((prev) => addInserts(addTrack(prev, t), t.id, inserts));
     setUi({ trackId: t.id });
     if (chain) toast(`${t.name} begins with the effects "${chain.name}". What is recorded stays as it came in.`, { label: 'Without effects', run: () => update((prev) => inserts.reduce((q, i) => removeInsert(q, i.id), prev)) });
-    void arm(t.id);
+    // The dialog that opens says it when the input is refused.
+    void arm(t.id, { quiet: true });
     openDialog('recording');
   };
   /** A drum track with a kit that needs no download. Another one is a choice away on the track. */
@@ -130,8 +131,7 @@ export function useChannelActions() {
   const hide = (ids: readonly string[]) => {
     const before = api.current(), order = shownOrder(before), gone = order.filter((id) => ids.includes(id));
     if (!gone.length) return;
-    const armed = getRecording().armed;
-    if (armed && gone.includes(armed)) disarm();
+    gone.forEach((id) => disarm(id));
     const now = update((prev) => setHidden(prev, gone, true)), what = gone.length === 1 ? channelName(now, gone[0]) : `${gone.length} tracks`;
     const next = [...order.slice(order.indexOf(gone[0])), ...order.slice(0, order.indexOf(gone[0])).reverse()].find((id) => !now.looks[id]?.hidden);
     clearChosen();

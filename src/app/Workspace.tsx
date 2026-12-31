@@ -111,8 +111,8 @@ export function Workspace({ arrangement }: { arrangement: Arrangement }) {
   const split = useUi((s) => s.split);
   const inspectorOpen = useUi((s) => s.inspectorOpen);
   const browser = useUi((s) => s.browser);
-  const armed = useRecording((r) => r.armed), recording = useRecording((r) => r.status === 'recording' || r.status === 'saving');
-  const recordArm = (id: string) => ({ armed: armed === id, toggle: () => { if (armed === id) disarm(); else void arm(id); }, disabled: recording ? 'a recording is running' : undefined });
+  const arms = useRecording((r) => r.arms), recording = useRecording((r) => r.status === 'recording' || r.status === 'saving');
+  const recordArm = (id: string) => ({ armed: arms.some((a) => a.id === id), toggle: () => { if (arms.some((a) => a.id === id)) disarm(id); else void arm(id); }, disabled: recording ? 'a recording is running' : undefined });
   const layout = useLayout();
   const phone = layout === 'phone';
   const root = useRef<HTMLDivElement>(null);

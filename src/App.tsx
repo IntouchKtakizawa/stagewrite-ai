@@ -4,9 +4,8 @@ import { BAND_CHANNELS, decodeShare, emptyProject, isTouched, newProject, usePro
 import { getSong, upsertSong, writeJournal, type StartReport } from './state/library';
 import { engine, type LoadResult, type TransportOptions } from './audio/engine';
 import { renderArrangement } from './audio/arrange';
-import { connectRecorder, disarm, getRecording, putBackTakes, stopRecording, strandedTakes, useRecording } from './app/recording';
+import { connectRecorder, disarm, followSong, getRecording, heardMeanwhile, putBackTakes, stopRecording, strandedTakes, type Taking } from './app/recording';
 import type { AudioClip } from './state/daw';
-import { withoutUnder } from './state/recording';
 import { missingAssets, onAssets } from './state/assets';
 import { holds, unfreeze } from './state/freeze';
 import { channelName } from './state/mixer';
@@ -50,7 +49,7 @@ export default function App({ report }: { report: StartReport }) {
   const [spelling, setSpelling] = useState<Spelling>(() => pref<Spelling>('sw2:spelling', 'auto', ['auto', 'sharps', 'flats']));
   const [diagram, setDiagram] = useState<DiagramKind>(() => pref<DiagramKind>('sw2:diagram', 'guitar', ['guitar', 'ukulele', 'piano']));
   const [dialog, setDialog] = useState<DialogId>(null);
-  const { toasts, toast, dismiss } = useToasts();
+  const { toasts, toast, untoast, dismiss } = useToasts();
   const [installUpdate, setInstallUpdate] = useState<(() => void) | null>(null);
 
   const flats = spelling === 'auto' ? prefersFlats(p.tonic, p.mode) : spelling === 'flats';
@@ -70,7 +69,7 @@ export default function App({ report }: { report: StartReport }) {
   // Selections belong to a song and section; clear them when either changes.
   const sectionId = section.id;
   useEffect(() => { setUi({ noteIds: new Set(), chordId: null }); }, [p.id, sectionId]);
-  useEffect(() => { setUi({ trackId: null, loopRegion: null, clipIds: new Set(), insertId: null }); void stopRecording().then(disarm); engine.stop(); engine.seek(0); }, [p.id]);
+  useEffect(() => { setUi({ trackId: null, loopRegion: null, clipIds: new Set(), insertId: null }); void stopRecording().then(() => disarm()); engine.stop(); engine.seek(0); }, [p.id]);
 
   // Shared songs open as a new song in the library; the song that was open stays saved.
   const openShared = useRef<(shared: Project) => void>(() => {});
@@ -185,11 +184,10 @@ export default function App({ report }: { report: StartReport }) {
   }, [api, reportLoad, toast]);
   // Recording runs the same song, but past its end, once through, and without what it is about to replace.
   useEffect(() => {
-    type Taking = Parameters<Parameters<typeof connectRecorder>[0]['begin']>[1];
     /** The recordings of the song that are heard meanwhile. */
-    const aside = (r: Taking) => { looping.current = r.loop; return (replacing.current = (x: Project) => thinArrangement({ ...renderArrangement(x), clips: withoutUnder(x, r.trackId, r.from, r.to).filter((c) => !c.mute).sort((a, b) => a.start - b.start) }, x.freezes).clips!.slice()); };
+    const aside = (r: Taking) => { looping.current = r.loop; return (replacing.current = (x: Project) => thinArrangement({ ...renderArrangement(x), clips: heardMeanwhile(x, r).filter((c) => !c.mute).sort((a, b) => a.start - b.start) }, x.freezes).clips!.slice()); };
     connectRecorder({
-    api, toast,
+    api, toast, untoast, explain: () => setDialog('recording'),
     halt: () => { engine.stop(); setTransportStatus('stopped'); },
     begin: async (from, r) => {
       const mine = ++seq.current;
@@ -206,7 +204,7 @@ export default function App({ report }: { report: StartReport }) {
     join: (r) => { const o = optRef.current(), song = api.current(); engine.update({ ...o, open: true, loop: r.loop ? o.loop : null }, { ...liveArrangement(song), clips: aside(r)(song) }); },
     leave: () => { const song = api.current(); engine.update({ ...optRef.current(), open: false }, liveArrangement(song)); },
     });
-  }, [api, toast, reportLoad]);
+  }, [api, toast, untoast, reportLoad]);
   // A crash or a closed tab may have cut off a recording. What reached the disk can still be had.
   useEffect(() => {
     void strandedTakes().then((takes) => {
@@ -219,9 +217,8 @@ export default function App({ report }: { report: StartReport }) {
       } }, true);
     }).catch(() => { /* asked again next time */ });
   }, [toast]);
-  // The input belongs to a track: when that is gone, so is the reason to listen.
-  const armed = useRecording((r) => (r.status === 'ready' || r.status === 'opening' ? r.armed : null));
-  useEffect(() => { if (armed && !api.current().tracks.some((t) => t.id === armed)) disarm(); }, [api, armed, p.id, p.tracks]);
+  // The input belongs to a track: when that is gone, so is the reason to listen. What is heard of it follows the knobs.
+  useEffect(() => followSong(p), [p]);
   // Without a database, sounds are gone when the page closes, and nothing else would say so.
   useEffect(() => { void assetsPersist().then((ok) => { if (!ok) toast('Sounds cannot be stored on this device right now. Recordings and imports are lost when this page closes, unless you export the song as a package.', undefined, true); }); }, [toast]);
   const goToStart = useCallback(() => {

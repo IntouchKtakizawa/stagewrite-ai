@@ -1,6 +1,6 @@
 import { useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
 import { useStudio } from '../../app/studio';
-import { arm, disarm, useRecording } from '../../app/recording';
+import { arm, disarm, isArmed, useRecording } from '../../app/recording';
 import { MenuButton, MenuPopup } from '../../components/Menu';
 import { IconMore } from '../../components/Icons';
 import { LIMITS } from '../../state/project';
@@ -9,6 +9,7 @@ import { Fader } from '../band/Fader';
 import { InlineName } from '../band/InlineName';
 import { TrackIcon } from '../band/icons';
 import { hasChannelMeters, useMeter } from '../band/meters';
+import { InputEdge } from '../record/InputMeter';
 import { howOf, useHold, type Chosen } from '../band/selection';
 import type { useChannelActions } from '../band/useChannelActions';
 
@@ -35,7 +36,7 @@ export const BAND_LEVELS: Record<string, number> = { chords: 0.8, bass: 0.75, dr
 export function TrackHeader({ channel: c, selected, compact, renaming, dragging, onRename, actions: a, chosen, folder, onDragStart }: Props) {
   const { openDialog } = useStudio();
   const [menu, setMenu] = useState<DOMRect | null>(null);
-  const armed = useRecording((s) => s.armed === c.id), busy = useRecording((s) => s.status === 'recording' || s.status === 'saving');
+  const armed = useRecording((s) => isArmed(s, c.id)), busy = useRecording((s) => s.status === 'recording' || s.status === 'saving');
   const picked = chosen.has(c.id), several = compact && chosen.ids.length > 0;
   const select = () => { if (!picked) chosen.choose(c.id, 'only'); };
   const hold = useHold(() => chosen.choose(c.id, picked ? 'only' : 'toggle'));
@@ -65,7 +66,7 @@ export function TrackHeader({ channel: c, selected, compact, renaming, dragging,
       <span className="arr-ms">
         <button type="button" className="ms mute" aria-pressed={c.mute} aria-label={`Mute ${c.name}`} title="Mute" onClick={() => a.toggle(c.id, 'mute')}>M</button>
         <button type="button" className="ms solo" aria-pressed={c.solo} aria-label={`Solo ${c.name}`} title="Solo" onClick={() => a.toggle(c.id, 'solo')}>S</button>
-        {c.kind === 'audio' && <button type="button" className="ms arm" aria-pressed={armed} disabled={busy} aria-label={`Arm ${c.name} for recording`} title="Arm for recording" onClick={() => { if (armed) disarm(); else void arm(c.id); }}>R</button>}
+        {c.kind === 'audio' && <button type="button" className="ms arm" aria-pressed={armed} disabled={busy} aria-label={`Arm ${c.name} for recording`} title="Arm for recording. Shift, Cmd or Ctrl and a click add it to another armed track" onClick={(e) => { if (armed) disarm(c.id); else void arm(c.id, { add: e.shiftKey || e.metaKey || e.ctrlKey }); }}>R</button>}
       </span>
       {!compact && (
         <>
@@ -74,7 +75,7 @@ export function TrackHeader({ channel: c, selected, compact, renaming, dragging,
           <MenuButton className="arr-head-more" label={`${c.name} menu`} title="More" items={items()}><IconMore size={16} /></MenuButton>
         </>
       )}
-      {hasChannelMeters() && <HeaderMeter id={c.id} />}
+      {armed ? <InputEdge trackId={c.id} /> : hasChannelMeters() && <HeaderMeter id={c.id} />}
       {menu && <MenuPopup items={items()} anchor={menu} label={`${c.name} menu`} onClose={() => setMenu(null)} />}
     </div>
   );

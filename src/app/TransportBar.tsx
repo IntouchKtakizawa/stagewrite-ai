@@ -20,6 +20,7 @@ import { finishRecording, startRecording, useRecording } from './recording';
 import { setPlayScope, usePlayhead, useTransport } from './transport';
 import { useStudio } from './studio';
 import { readLevel, watchLevel } from '../features/band/meters';
+import { ArmedInput } from '../features/record/InputMeter';
 import { MonitorReminder, useMonitoringNames } from '../features/meters/Monitoring';
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
@@ -140,6 +141,7 @@ function PlaybackSheet({ open, onClose }: { open: boolean; onClose: () => void }
     <Sheet open={open} onClose={onClose} label="Playback" className="sheet playback-sheet">
       <div className="sheet-head"><h2>Playback</h2><button type="button" className="icon-btn" aria-label="Close" onClick={onClose}><IconX size={18} /></button></div>
       <div className="playback-rows">
+        <ArmedInput />
         {listening && <div className="prop"><span className="label">This device</span><MonitorReminder /></div>}
         <div className="prop"><span className="label">Play</span><Seg value={scope} onChange={setPlayScope} label="Play" options={[{ value: 'song', label: 'Whole song' }, { value: 'section', label: 'This section' }]} /></div>
         <div className="prop"><span className="label">Tempo</span>
@@ -238,6 +240,7 @@ export function TransportBar({ onStart }: { onStart: () => void }) {
             <button type="button" aria-pressed={scope === 'section'} title={tip('play.section', 'Play only the open section')} onClick={() => setPlayScope('section')}>Section</button>
           </div>
           <MonitorReminder />
+          <ArmedInput />
           <Meter />
         </div>
       )}

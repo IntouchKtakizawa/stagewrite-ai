@@ -9,9 +9,9 @@ test.beforeEach(async ({ page }) => { await page.route('**/bare.html', (r) => r.
 
 async function setup() {
   const load = (p: string) => import(/* @vite-ignore */ p);
-  const [{ importAudio, loadAsset }, { encodeWav }, schema, project, daw, { renderArrangement }, mix, { engine }, rec, { tempoOf }, { withoutUnder }, studio, assets] = await Promise.all([
+  const [{ importAudio, loadAsset }, { encodeWav }, schema, project, daw, { renderArrangement }, mix, { engine }, rec, { tempoOf }, studio, assets] = await Promise.all([
     load('/src/audio/clips/buffers.ts'), load('/src/audio/wav.ts'), load('/src/state/schema.ts'), load('/src/state/project.ts'), load('/src/state/daw.ts'), load('/src/audio/arrange.ts'), load('/src/audio/mix.ts'), load('/src/audio/engine.ts'),
-    load('/src/app/recording.ts'), load('/src/music/tempo.ts'), load('/src/state/recording.ts'), load('/src/app/studio.tsx'), load('/src/state/assets.ts')]);
+    load('/src/app/recording.ts'), load('/src/music/tempo.ts'), load('/src/app/studio.tsx'), load('/src/state/assets.ts')]);
   const rate = 48000, wait = (ms: number) => new Promise((r) => { setTimeout(r, ms); });
   // A click on every half second, each with its own height, so that none can be taken for another.
   const x = new Float32Array(rate * 16);
@@ -24,13 +24,13 @@ async function setup() {
   const dest = ctx.createMediaStreamDestination();
   engine.analyser.connect(dest);
   rec.feedRecorder(dest.stream);
-  let countIn = false, loop: unknown = null;
-  type Taking = { trackId: string; from: number; to: number; loop: boolean };
-  const heardWith = (r: Taking) => ({ ...renderArrangement(song), clips: withoutUnder(song, r.trackId, r.from, r.to).filter((c: { mute: boolean }) => !c.mute) });
+  let edits = 0, countIn = false, loop: unknown = null;
+  type Taking = { trackIds: string[]; from: number; to: number; loop: boolean };
+  const heardWith = (r: Taking) => ({ ...renderArrangement(song), clips: rec.heardMeanwhile(song, r).filter((c: { mute: boolean }) => !c.mute) });
   rec.connectRecorder({
     join: (r: Taking) => engine.update({ open: true, loop: r.loop ? loop : null }, heardWith(r)),
     leave: () => engine.update({ open: false }, renderArrangement(song)),
-    api: { current: () => song, update: (fn: (p: unknown) => unknown) => { song = fn(song); } }, toast: (m: string) => toasts.push(m), halt: () => engine.stop(),
+    api: { current: () => song, update: (fn: (p: unknown) => unknown) => { const was = song; song = fn(song); if (song !== was) edits++; } }, toast: (m: string) => toasts.push(m), halt: () => engine.stop(),
     begin: async (from: number, r: Taking) => (await engine.start(heardWith(r), { bpm: 120, tempo: tempoOf(song), desk: mix.deskOf(song), humanize: false, metronome: false, countIn, open: true, loop: r.loop ? loop : null, mix: mix.mixLevels(song) }, from)).started,
   });
   /** Clicks heard in a clip: the song time of each in seconds, and its height. */
@@ -43,7 +43,7 @@ async function setup() {
   /** Arm the track and measure the way the panel does. The delay of the page's own stream differs each time it is opened. */
   const calibrate = async () => { await rec.arm('vox'); return rec.measureInput(dest); };
   const play = (from: number) => engine.start(renderArrangement(song), { bpm: 120, tempo: tempoOf(song), desk: mix.deskOf(song), humanize: false, metronome: false, countIn: false, loop: null, mix: mix.mixLevels(song) }, from);
-  Object.assign(window, { R: { play, rec, engine, wait, clicks, calibrate, toasts, assets, studio, song: () => song, change: (fn: (p: unknown) => unknown) => { song = fn(song); }, set: (o: { countIn?: boolean; loop?: unknown }) => { countIn = o.countIn ?? false; loop = o.loop ?? null; }, vox: () => song.clips.filter((c: { trackId: string }) => c.trackId === 'vox') } });
+  Object.assign(window, { R: { play, rec, engine, wait, clicks, calibrate, toasts, assets, studio, song: () => song, edits: () => edits, dest, mix, change: (fn: (p: unknown) => unknown) => { song = fn(song); }, set: (o: { countIn?: boolean; loop?: unknown }) => { countIn = o.countIn ?? false; loop = o.loop ?? null; }, vox: () => song.clips.filter((c: { trackId: string }) => c.trackId === 'vox') } });
 }
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const inPage = <R,>(page: Page, fn: (R: any) => Promise<R>) => page.evaluate(`(${fn.toString()})(window.R)`) as Promise<R>;
@@ -274,4 +274,20 @@ test('recording begins and ends in the playing song without stopping it, and onl
   expect(heard[1].heard.length).toBeGreaterThanOrEqual(3);
   // The old take was silent meanwhile, or each click in the input would be as loud as two.
   for (const c of heard[1].heard) expect(Math.abs(c.h - (0.3 + 0.02 * Math.round(c.at * 2)))).toBeLessThan(0.02);
+});
+
+test('what was played along without recording lands on the beat when it is kept afterwards', async ({ page }) => {
+  const r = await inPage(page, async (R) => {
+    await R.calibrate();
+    R.rec.setInput({ remember: true });
+    await R.play(1920); await R.wait(3200); R.engine.stop(); await R.wait(200);
+    await R.rec.keepPast();
+    const [c] = R.vox();
+    return { clips: R.vox().length, start: c?.start, heard: c ? await R.clicks(c) : [] };
+  });
+  console.log(JSON.stringify({ ...r, heard: drift(r.heard) }));
+  expect([r.clips, r.start]).toEqual([1, 1920]);
+  expect(r.heard.length).toBeGreaterThanOrEqual(5);
+  for (const d of drift(r.heard)) expect(Math.abs(d)).toBeLessThan(3);
+  r.heard.forEach((h) => expect(Math.abs(h.h - (0.3 + 0.02 * Math.round(h.at * 2)))).toBeLessThan(0.0135));
 });

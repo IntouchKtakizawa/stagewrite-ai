@@ -12,7 +12,9 @@ export function useToasts() {
     setToasts((t) => [...t.filter((x) => x.msg !== msg).slice(-2), { id: uid(), msg, action, stay }]);
   }, []);
   const dismiss = useCallback((id: string) => setToasts((t) => t.filter((x) => x.id !== id)), []);
-  return { toasts, toast, dismiss };
+  /** Take away a message that is no longer true. */
+  const untoast = useCallback((msg: string) => setToasts((t) => (t.some((x) => x.msg === msg) ? t.filter((x) => x.msg !== msg) : t)), []);
+  return { toasts, toast, untoast, dismiss };
 }
 
 function Toast({ item, dismiss }: { item: Item; dismiss: (id: string) => void }) {
