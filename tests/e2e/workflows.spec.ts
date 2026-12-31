@@ -62,7 +62,8 @@ test('B: a producer cuts a record into sixteen, plays it anew and places it in t
   await page.keyboard.press('Space');
   await page.waitForTimeout(600);
   await page.getByRole('button', { name: 'Pad 1, Slice 1', exact: true }).focus();
-  for (const k of ['Digit1', 'Digit2', 'KeyV']) { await page.keyboard.down(k); await page.waitForTimeout(220); await page.keyboard.up(k); await page.waitForTimeout(120); }
+  // Slices last a quarter of a second. The gaps leave room for a busy computer, so that no two sound at once.
+  for (const k of ['Digit1', 'Digit2', 'KeyV']) { await page.keyboard.down(k); await page.waitForTimeout(300); await page.keyboard.up(k); await page.waitForTimeout(400); }
   await page.getByRole('button', { name: 'Recording is on' }).click();
   await page.keyboard.press('Space');
   const played = async () => { const s = await song(page), t = s.tracks.findLast((x) => x.patch)!; return s.sections.flatMap((x) => x.notes[t.id] ?? []).sort((a, b) => a.start - b.start); };
