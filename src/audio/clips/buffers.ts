@@ -2,12 +2,13 @@
 // result is made once and shared by playback, export, the editors and the waveforms, so what is
 // exported is the very sound that was heard.
 import { assetBytes, getAsset, putAsset, readAudio, writeAudio, type AssetInfo, type AssetSource, type Peaks } from '../../state/assets';
-import { isNeutral, type AudioClip } from '../../state/daw';
+import { isNeutral, type AudioClip, type TuneNote } from '../../state/daw';
 import { decodeAiff, isAiff } from './aiff';
 import { makePeaks } from './peaks';
+import { slicedLegs, sliceSound } from './slices';
 
 /** What about a clip changes the samples themselves. Level, fades and position are applied while playing. */
-export type Shape = Pick<AudioClip, 'asset' | 'reverse' | 'mono' | 'stretch' | 'pitch' | 'warp'> & Partial<Pick<AudioClip, 'tune'>>;
+export type Shape = Pick<AudioClip, 'asset' | 'reverse' | 'mono' | 'stretch' | 'pitch' | 'warp'> & Partial<Pick<AudioClip, 'tune' | 'character' | 'formants' | 'dips'>>;
 
 const movedNames = new WeakMap<object, string>();
 /** The notes that sound different from how they were sung, as a name for the result. Asked for while scheduling, so it is kept. */
@@ -17,8 +18,15 @@ export function moved(s: Pick<Shape, 'tune'>): string {
   if (name === undefined) movedNames.set(s.tune, name = s.tune.filter((n) => !isNeutral(n)).map((n) => `${n.start}:${n.end}:${n.shift}:${n.drift}:${n.vibrato}`).join());
   return name;
 }
-export const isPlain = (s: Shape) => !s.reverse && !s.mono && s.stretch === 1 && !s.pitch && !s.warp.length && !moved(s);
-const keyOf = (s: Shape, rate: number) => `${s.asset}|${rate}|${isPlain(s) ? '' : `${+s.reverse}${+s.mono}|${s.stretch}|${s.pitch}|${s.warp.map((w) => `${w.src}:${w.dst}`).join()}|${moved(s)}`}`;
+const dipsOf = (s: Pick<Shape, 'dips'>) => s.dips?.filter((d) => d.db < 0) ?? [];
+/** Whether the sound goes through the time-stretcher or the slicer at all. */
+const worked = (s: Shape) => s.stretch !== 1 || !!s.pitch || !!s.warp.length || !!s.formants;
+/** Settings that version 4 did not have. Empty where they make no difference, so the names of all other sounds stay as they were. */
+const manner = (s: Shape) => [worked(s) && s.character, worked(s) && s.formants !== undefined && `f${s.formants}`, dipsOf(s).map((d) => `${d.start}:${d.end}:${d.db}`).join()].filter(Boolean).map((x) => `|${x}`).join('');
+export const isPlain = (s: Shape) => !s.reverse && !s.mono && !worked(s) && !moved(s) && !dipsOf(s).length;
+/** A name for the sound that a clip plays. Two clips with the same one play the same samples. */
+export const shapeName = (s: Shape) => keyOf(s, 0);
+const keyOf = (s: Shape, rate: number) => `${s.asset}|${rate}|${isPlain(s) ? '' : `${+s.reverse}${+s.mono}|${s.stretch}|${s.pitch}|${s.warp.map((w) => `${w.src}:${w.dst}`).join()}|${moved(s)}${manner(s)}`}`;
 
 // ---------- a memory that forgets what was used longest ago ----------
 
@@ -71,7 +79,24 @@ export async function loadShapes(shapes: readonly Shape[], rate: number, pin = t
   return [...bad];
 }
 
-async function make(s: Shape, rate: number): Promise<AudioBuffer | null> {
+/**
+ * One voice that keeps its formants is moved the way the note editor does it, which measured nearer to a real voice
+ * at the new pitch than the time-stretcher. What lies between the notes moves along.
+ */
+export function sung(s: Shape): Shape {
+  if (s.character !== 'voice' || s.formants === undefined || !s.pitch) return s;
+  const tune: TuneNote[] = [];
+  let at = 0;
+  const rest = (end: number) => { if (end > at) tune.push({ id: `rest${tune.length}`, start: at, end, shift: s.pitch, drift: 1, vibrato: 1 }); };
+  for (const n of [...s.tune ?? []].sort((a, b) => a.start - b.start)) { rest(n.start); tune.push({ ...n, shift: n.shift + s.pitch }); at = Math.max(at, n.end); }
+  rest(LONGEST);
+  return { ...s, pitch: 0, tune };
+}
+/** Longer than any recording, in seconds. */
+const LONGEST = 36_000;
+
+async function make(wanted: Shape, rate: number): Promise<AudioBuffer | null> {
+  const s = sung(wanted);
   if (isPlain(s)) { const b = await assetBytes(s.asset); return b ? decode(b, rate) : null; }
   const file = await loadAsset(s.asset, rate);
   if (!file || !moved(s)) return file && shape(file, s);
@@ -149,7 +174,15 @@ export function loadPeaks(id: string): Promise<Peaks | null> {
 
 export interface Leg { from: number; to: number; at: number; end: number }
 /** How the source, in seconds, is laid out over the result: straight stretches from one warp point to the next. */
-export function warpLegs(seconds: number, s: Pick<Shape, 'stretch' | 'warp'>): Leg[] {
+export function warpLegs(seconds: number, s: Timing): Leg[] {
+  const cells = cellsOf(seconds, s);
+  return isSliced(s) ? slicedLegs(cells, !!s.reverse) : cells;
+}
+export type Timing = Pick<Shape, 'stretch' | 'warp' | 'character'> & Partial<Pick<Shape, 'reverse'>>;
+/** Drums are cut at the markers. Without any there is nothing to cut at, and they are stretched in short pieces. */
+export const isSliced = (s: Pick<Shape, 'warp' | 'character'>) => s.character === 'drums' && s.warp.length > 0;
+/** From one marker to the next. */
+function cellsOf(seconds: number, s: Pick<Shape, 'stretch' | 'warp'>): Leg[] {
   // A marker may hold the very end. Decoding can make a file a little shorter than its header says.
   const points = s.warp.filter((w) => w.src > 0 && w.src < seconds + 0.05 && w.dst > 0).map((w) => (w.src > seconds ? { ...w, src: seconds } : w));
   const legs: Leg[] = [];
@@ -158,7 +191,7 @@ export function warpLegs(seconds: number, s: Pick<Shape, 'stretch' | 'warp'>): L
   if (seconds - from > 1e-6 || !legs.length) legs.push({ from, to: seconds, at, end: at + (seconds - from) * s.stretch });
   return legs;
 }
-export const shapedSeconds = (seconds: number, s: Pick<Shape, 'stretch' | 'warp'>) => { const l = warpLegs(seconds, s); return l[l.length - 1].end; };
+export const shapedSeconds = (seconds: number, s: Timing) => { const l = warpLegs(seconds, s); return l[l.length - 1].end; };
 
 async function shape(b: AudioBuffer, s: Shape): Promise<AudioBuffer> {
   const count = s.mono ? 1 : b.numberOfChannels;
@@ -166,7 +199,24 @@ async function shape(b: AudioBuffer, s: Shape): Promise<AudioBuffer> {
   for (let c = 0; c < count; c++) {
     const to = out.getChannelData(c);
     if (s.mono && b.numberOfChannels > 1) { const l = b.getChannelData(0), r = b.getChannelData(1); for (let i = 0; i < to.length; i++) to[i] = (l[i] + r[i]) / 2; } else to.set(b.getChannelData(c));
+    lower(to, dipsOf(s), b.sampleRate);
     if (s.reverse) to.reverse();
   }
-  return s.stretch === 1 && !s.pitch && !s.warp.length ? out : (await import('./stretch')).stretchBuffer(out, warpLegs(out.duration, s), s.pitch);
+  if (!worked(s)) return out;
+  const { stretchBuffer, VOICE_BLOCK, DRUM_BLOCK } = await import('./stretch'), how = { block: s.character === 'voice' ? VOICE_BLOCK : s.character === 'drums' ? DRUM_BLOCK : undefined, formants: s.pitch || s.formants ? s.formants : undefined };
+  if (!isSliced(s)) return stretchBuffer(out, warpLegs(out.duration, s), s.pitch, how);
+  // The pitch is moved first, at the speed it was played. Then only whole pieces are laid out.
+  const { duration } = out, whole = s.pitch || s.formants ? await stretchBuffer(out, [{ from: 0, to: duration, at: 0, end: duration }], s.pitch, how) : out;
+  const made = sliceSound(Array.from({ length: count }, (_, c) => whole.getChannelData(c)), b.sampleRate, cellsOf(duration, s), s.reverse);
+  const laid = new AudioBuffer({ numberOfChannels: count, length: made[0].length, sampleRate: b.sampleRate });
+  made.forEach((x, c) => laid.copyToChannel(x, c));
+  return laid;
+}
+
+/** Turns parts of a sound down, with short fades inside each part. */
+export function lower(x: Float32Array, dips: readonly { start: number; end: number; db: number }[], rate: number) {
+  for (const d of dips) {
+    const from = Math.max(0, Math.round(d.start * rate)), to = Math.min(x.length, Math.round(d.end * rate)), fade = Math.max(1, Math.min(0.03 * rate, (to - from) / 3)), g = 10 ** (d.db / 20);
+    for (let i = from; i < to; i++) x[i] *= 1 - (1 - g) * (0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, (i - from) / fade, (to - 1 - i) / fade)));
+  }
 }

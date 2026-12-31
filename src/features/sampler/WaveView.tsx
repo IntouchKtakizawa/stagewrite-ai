@@ -126,7 +126,7 @@ interface HandleProps {
   /** Length of the sound, for the time that is read out. */
   seconds: number;
   place: Placing;
-  kind?: 'cut' | 'start' | 'end' | 'loop';
+  kind?: 'cut' | 'start' | 'end' | 'loop' | 'fade' | 'hit';
   selected?: boolean;
   /** Reached with the Tab key. */
   tab?: boolean;

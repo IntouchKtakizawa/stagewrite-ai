@@ -29,7 +29,7 @@ export const canComp = (p: Pick<Project, 'clips'>, takes: string | null) => { co
 
 const offsetAt = (tempo: TempoMap, c: AudioClip, tick: number) => c.offset + tempo.between(c.start, tick);
 const alike = (a: AudioClip, b: AudioClip) => a.asset === b.asset && a.gain === b.gain && a.pitch === b.pitch && a.stretch === b.stretch && a.reverse === b.reverse && a.mono === b.mono && a.mute === b.mute
-  && JSON.stringify([a.warp, a.tune]) === JSON.stringify([b.warp, b.tune]);
+  && JSON.stringify([a.warp, a.tune, a.character, a.formants, a.dips]) === JSON.stringify([b.warp, b.tune, b.character, b.formants, b.dips]);
 /** Two parts that are one sound going on. */
 const goesOn = (tempo: TempoMap, a: Part, b: Part) => a.take === b.take && alike(a.from, b.from) && Math.abs(offsetAt(tempo, a.from, b.start) - offsetAt(tempo, b.from, b.start)) < 0.001;
 const touch = (a: Part | undefined, b: Part | undefined) => !!a && !!b && b.start - a.end <= 1;

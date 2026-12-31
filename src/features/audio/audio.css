@@ -35,3 +35,24 @@
 .pn-value { position: absolute; z-index: 4; padding: 1px 6px; border-radius: 3px; background: var(--text); color: var(--paper); font: var(--t-xs) var(--font-mono); pointer-events: none; white-space: nowrap; }
 @media (pointer: coarse) { .pn-note::before { content: ''; position: absolute; inset: -9px 0; } }
 .pn-now { position: absolute; top: 0; bottom: 0; left: 0; z-index: 2; width: 1px; background: var(--text); pointer-events: none; }
+
+/* A fade is taken by a grip at the top, so that the start and end below it can be reached. */
+.ae .wv-handle.fade { bottom: auto; width: 17px; height: 17px; margin-left: -8.5px; z-index: 3; }
+.ae .wv-handle.fade::before { inset: 2px; width: auto; border: 1px solid var(--paper); background: var(--accent); }
+.ae .wv-handle.fade::after { display: none; }
+.ae .wv-handle.fade span { top: 0; left: 18px; }
+.ae .wv-handle.fade.flip span { left: auto; right: 18px; }
+.ae .wv-handle.start span, .ae .wv-handle.end span { top: auto; bottom: 3px; }
+.ae .wv-handle.start span { left: 14px; }
+.ae .wv-handle.end span { right: 14px; }
+.ae .wv-handle.hit::before { background: var(--accent); }
+.ae .wv-handle.hit::after { top: 0; bottom: auto; background: var(--accent); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.ae .wv-handle.hit.selected::before, .ae .wv-handle.hit.selected::after { background: var(--text); }
+.ae-note { max-width: 40ch; min-height: 2.6em; font-size: var(--t-xs); color: var(--muted); }
+@media (pointer: coarse) { .ae .wv-handle.fade { width: 44px; height: 44px; margin-left: -22px; } .ae .wv-handle.fade::before { inset: 10px; } .ae .wv-handle.fade span { left: 36px; } }
+.ae-intro { padding: var(--s-3); display: flex; flex-direction: column; gap: var(--s-2); }
+.ae-breaths { display: flex; flex-wrap: wrap; gap: var(--s-1); max-width: 420px; max-height: 108px; overflow: auto; }
+/* The buttons above the waveform take two rows on a phone, and it must not slide under what follows. */
+.ae .wv { flex: 1 0 auto; min-height: 172px; }
+.ae .ae-intro { flex: none; }
+.ae-under { padding: 0 var(--s-3) var(--s-2); font-size: var(--t-xs); color: var(--muted); }
