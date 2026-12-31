@@ -18,8 +18,9 @@ export interface Command {
   keys?: string[];
   /** The keys it comes with, where people chose others. */
   given?: string[];
-  /** The search also says what was typed there. */
-  run: (typed?: string) => void;
+  run: () => void;
+  /** In place of `run` when it was chosen in the search, with what was typed there. */
+  search?: (typed: string) => void;
   /** Asked when it is chosen. When it says no, `run` only says why, so nothing more is shown for it. */
   can?: () => boolean;
   enabled?: boolean;
@@ -87,16 +88,16 @@ export function useCommands(commands: Command[], base: Base = false) {
   useOwnKeys();
   const latest = useRef(commands);
   useEffect(() => { latest.current = commands; });
-  const shape = JSON.stringify(commands.map(({ run: _run, can: _can, ...c }) => c));
-  const stable = useMemo(() => (JSON.parse(shape) as Omit<Command, 'run' | 'can'>[]).map((c) => ({
-    ...c, level: levelOfCommand(c.id), words: WORDS[c.id] ?? c.words,
-    run: (typed?: string) => {
+  const shape = JSON.stringify(commands.map(({ run: _run, search: _search, can: _can, ...c }) => c));
+  const stable = useMemo(() => (JSON.parse(shape) as Omit<Command, 'run' | 'search' | 'can'>[]).map((c) => {
+    const go = (typed?: string) => {
       const now = latest.current.find((x) => x.id === c.id);
       // Turning something off never needs more controls.
       if (!c.checked && now?.can?.() !== false) raiseLevel(levelOfCommand(c.id), c.label.replace('…', ''));
-      now?.run(typeof typed === 'string' ? typed : undefined);
-    },
-  })), [shape]);
+      if (now?.search && typed !== undefined) now.search(typed); else now?.run();
+    };
+    return { ...c, level: levelOfCommand(c.id), words: WORDS[c.id] ?? c.words, run: () => go(), search: (typed: string) => go(typed) };
+  }), [shape]);
   const place = useContext(EditorPlaceContext);
   // One key for the life of the component, so an update keeps its place among the others.
   const [key] = useState(() => Symbol('commands'));

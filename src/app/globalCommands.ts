@@ -18,13 +18,13 @@ interface Args { studio: Studio; goToStart: () => void; newSong: () => void; new
 const browse = (tab: 'sounds' | 'instruments' | 'effects') => () => setUi({ mode: 'studio', browser: tab });
 const EFFECT = 'Add an effect to the track', SOUNDS = 'Ready-made sounds for the track';
 /** The effects, already looking for what was typed. */
-const browseEffects = (label: string) => (typed = '') => { wantEffects(typed, label); setUi({ mode: 'studio', browser: 'effects' }); };
+const browseEffects = (label: string) => (typed: string) => { wantEffects(typed, label); setUi({ mode: 'studio', browser: 'effects' }); };
 const inSong = (open: () => void) => () => { setUi({ mode: 'studio' }); open(); };
-const FIND: { id: string; label: string; menu: Command['menu']; run: (typed?: string) => void }[] = [
+const FIND: { id: string; label: string; menu: Command['menu']; run: () => void; search?: (typed: string) => void }[] = [
   { id: 'sounds', label: 'Browse sounds and recordings', menu: 'View', run: browse('sounds') },
   { id: 'instruments', label: 'Browse instruments and kits', menu: 'View', run: browse('instruments') },
-  { id: 'effects', label: EFFECT, menu: 'View', run: browseEffects(EFFECT) },
-  { id: 'chains', label: SOUNDS, menu: 'View', run: browseEffects(SOUNDS) },
+  { id: 'effects', label: EFFECT, menu: 'View', run: () => browseEffects(EFFECT)(''), search: browseEffects(EFFECT) },
+  { id: 'chains', label: SOUNDS, menu: 'View', run: () => browseEffects(SOUNDS)(''), search: browseEffects(SOUNDS) },
   { id: 'tempo', label: 'Tempo of the song…', menu: 'Song', run: inSong(editTempo) },
   { id: 'finish', label: 'Finish of the song…', menu: 'Song', run: () => { setUi({ mode: 'studio', inspectorOpen: true, inspector: 'details', pane: 'inspector', insertId: null }); focusOn('select[aria-label="Finish of the song"]'); } },
   { id: 'plugins', label: 'Browse plugins', menu: 'View', run: browse('effects') },
@@ -105,7 +105,7 @@ export function useGlobalCommands({ studio, goToStart, newSong, newEmpty, theme,
 
     // What has its home inside an editor or a panel, so that the search can lead there.
     { id: 'find.save', label: 'Save a version (songs save by themselves)…', menu: 'File', hidden: true, run: () => openDialog('history') },
-    ...FIND.map((f): Command => ({ id: `find.${f.id}`, label: f.label, menu: f.menu, hidden: true, run: f.run })),
+    ...FIND.map((f): Command => ({ id: `find.${f.id}`, label: f.label, menu: f.menu, hidden: true, run: f.run, search: f.search })),
 
     { id: 'help.palette', label: 'Find a command…', menu: 'Help', keys: ['Mod+K'], run: () => openDialog('palette') },
     { id: 'help.shortcuts', label: 'Keyboard shortcuts', menu: 'Help', keys: ['?'], run: () => openDialog('shortcuts') },

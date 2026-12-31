@@ -99,6 +99,9 @@ export function Strip({ channel: c, pan, selected, actions: a, chosen, arm }: { 
   const [menu, setMenu] = useState<DOMRect | null>(null);
   const strip = stripOf(p, c.id), extras = strip.inserts.length + strip.sends.length;
   const fixed = master;
+  // Once it is there it stays, so that a drag through 0 does not take it out of the hand.
+  const [input, keepInput] = useState(false);
+  if (!input && (strip.trim || strip.invert)) keepInput(true);
   const coarse = useMediaQuery('(pointer: coarse)');
   const hold = useHold(() => { if (!master) chosen.choose(c.id, 'toggle'); });
   const select = (e: MouseEvent) => { if (hold.skip()) return; const how = master ? 'only' : howOf(e); chosen.choose(c.id, how === 'only' && !master && coarse && chosen.ids.length ? 'toggle' : how); };
@@ -117,7 +120,7 @@ export function Strip({ channel: c, pan, selected, actions: a, chosen, arm }: { 
         ? <InlineName value={c.name} max={LIMITS.trackName} label={c.sound === 'Bus' ? 'Bus name' : 'Track name'} onDone={(name) => { if (name) a.rename(c.id, name); setRenaming(false); }} />
         : <button type="button" className="strip-name" aria-pressed={selected || picked} title={`${c.name}${fixed ? '' : '. Double-click to rename. Shift, Cmd or Ctrl and a click choose several'}`} onClick={select} onDoubleClick={fixed ? undefined : () => setRenaming(true)}>{c.name}</button>}
       {sounds.length ? <MenuButton className="strip-sound" label={master ? `Finish of the song: ${c.sound}` : `${c.name} sound: ${c.sound}`} title={master ? `Finish: ${c.sound}` : c.sound} items={sounds}><TrackIcon id={c.icon} size={13} /><span>{c.sound}</span></MenuButton> : <div className="strip-sound strip-note">{c.sound}</div>}
-      {wide ? (master ? <Rack id={c.id} name={c.name} actions={a} /> : <div className="strip-rack">{(advanced || strip.trim || strip.invert) && <InputRow id={c.id} name={c.name} />}<Rack id={c.id} name={c.name} actions={a} /></div>)
+      {wide ? (master ? <Rack id={c.id} name={c.name} actions={a} /> : <div className="strip-rack">{(advanced || input) && <InputRow id={c.id} name={c.name} />}<Rack id={c.id} name={c.name} actions={a} /></div>)
         : <button type="button" className="strip-more" aria-label={`Show the effects and sends of ${c.name}`} title="Show the effects and sends" onClick={() => turnStrip(c.id)}>{extras ? `${extras} FX` : 'FX'}{(strip.trim || strip.invert) && ', In'}</button>}
       <div className="strip-pan" data-learn={pan === null ? undefined : `${c.id}|pan`}>
         {pan !== null && <StripPan id={c.id} name={c.name} pan={pan} actions={a} />}

@@ -11,7 +11,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   const hits = useMemo(() => findCommands(all, q, level), [all, q, level]);
   const cur = Math.min(at, hits.length - 1);
   // Close first: the command may open another dialog.
-  const pick = (i: number) => { const c = hits[i]; if (c && c.enabled !== false) { onClose(); setTimeout(() => c.run(q), 0); } };
+  const pick = (i: number) => { const c = hits[i]; if (c && c.enabled !== false) { onClose(); setTimeout(() => (c.search ? c.search(q) : c.run()), 0); } };
   return (
     <div className="palette">
       <input data-autofocus className="palette-input" placeholder="Type a command" aria-label="Command" role="combobox" aria-expanded aria-controls="palette-list" aria-activedescendant={hits[cur] ? `cmd-${hits[cur].id}` : undefined}

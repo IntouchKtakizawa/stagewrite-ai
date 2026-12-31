@@ -1,6 +1,6 @@
 import { setUi, useStudio } from '../../app/studio';
 import { macrosOf } from '../../state/macros';
-import { channelName } from '../../state/mixer';
+import { channelName, stripOf } from '../../state/mixer';
 import { useSelectedChannel } from '../band/useChannelActions';
 import { chooseFinish, finishOf, NONE, OWN } from '../mixer/finish';
 import { MASTER_PRESETS } from '../mixer/masterPresets';
@@ -14,7 +14,7 @@ export function SoundKnobs() {
   return (
     <div className="insp-knobs">
       {macros.length > 0 ? <ul className="macros" aria-label={`Sound of ${channelName(p, id)}`}>{macros.map((m) => <MacroKnob key={m.id} macro={m} channel={id} />)}</ul>
-        : <p className="insp-note">Give {channelName(p, id)} a ready-made sound, and a few knobs to shape it appear here.</p>}
+        : <p className="insp-note">{stripOf(p, id).inserts.length ? <>{channelName(p, id)} has effects of its own. A ready-made sound takes their place.</> : <>Give {channelName(p, id)} a ready-made sound, and a few knobs to shape it appear here.</>}</p>}
       <button type="button" className="btn" onClick={() => setUi({ browser: 'effects' })}>Ready-made sounds</button>
     </div>
   );

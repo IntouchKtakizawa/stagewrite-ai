@@ -3,6 +3,7 @@ import { effectOf, ALL_EFFECTS } from '../../audio/fx/registry';
 import type { ParamDef } from '../../audio/fx/types';
 import { measure } from './bs1770';
 import { findEffects } from './catalog';
+import { chainsFor } from './chains';
 import { dbToGain } from '../../audio/fx/dsp';
 import { KERNELS } from '../../audio/fx/kernels';
 import { dB, peak, run, tone as wave } from '../../audio/fx/testing';
@@ -53,6 +54,7 @@ it('every master preset works in this version, with values its effects know, and
 });
 
 describe('finding effects', () => {
+  it('gives no dry sound for words that ask for space', () => { for (const w of ['reverb', 'room']) { const found = chainsFor(w, 'voice').map((c) => c.id); expect(found.length).toBeGreaterThan(1); expect(found, w).not.toContain('voice-spoken'); } });
   it('by name, use and other words', () => {
     const first = (words: string) => findEffects(words, new Set())[0]?.effects[0]?.id;
     expect(first('delay')).toBe('delay');

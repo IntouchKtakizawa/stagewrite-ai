@@ -41,7 +41,7 @@ export const CHAINS: readonly Chain[] = [
     eq([CUT, 150], [BELL, 1200, 2, 0.8], [TOP, 6500]), fx('compressor', { threshold: -26, ratio: 4, attack: 8, release: 120, makeup: 11.5 }), fx('lofi', { mix: 60 }), fx('reverb', { size: 40, decay: 0.7, predelay: 0, damp: 3500, lowcut: 200, mix: 14 })] },
   { id: 'voice-wide-backing', name: 'Wide Backing Vocal', for: 'voice', about: 'Several takes at the sides, leaving the middle to the lead.', inserts: [
     eq([CUT, 170], [BELL, 350, -3, 0.9], [BELL, 2800, -1.5, 0.8], [HIGH, 10000, 3]), fx('compressor', { threshold: -30, ratio: 5, attack: 4, release: 100, makeup: 14 }), fx('doubler', { voices: 1, mix: 80, detune: 15, drift: 70, time: 24, width: 100 }), fx('reverb', { size: 100, decay: 2, predelay: 15, lowcut: 300, mix: 20 })] },
-  { id: 'voice-spoken', name: 'Spoken Voice', for: 'voice', about: 'For speech and podcasts: every word at the same level, with no room around it.', inserts: [
+  { id: 'voice-spoken', name: 'Spoken Voice', for: 'voice', about: 'For speech and podcasts: every word at the same level, close and dry.', inserts: [
     eq([CUT, 80], [LOW, 160, 1], [BELL, 380, -2.5, 1], [BELL, 3200, 2, 0.9]), fx('expander'), fx('compressor', { threshold: -26, ratio: 4, attack: 6, release: 140, makeup: 6 }), fx('deesser'), fx('limiter', { gain: 2, ceiling: -1.5 })] },
 
   // ----------------------------------------------------------------------------------------------- guitar

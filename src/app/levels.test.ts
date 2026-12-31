@@ -1,11 +1,11 @@
 import { fitOf, near, typed, wordsOf } from './words';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { addTrack, emptyProject, newProject, newTrack } from '../state/project';
-import { addBus, addInserts } from '../state/mixer';
+import { addBus, addInserts, masterReset } from '../state/mixer';
 import { newInsert } from '../audio/fx/registry';
 import type { Command } from './commands';
 import { findCommands } from './find';
-import { hiddenUse, listed } from './hidden';
+import { hiddenUse, listed, silenceIn } from './hidden';
 import { EDITORS, levelOfCommand, shows, WORDS } from './levels';
 
 const KEY = 'sw3:workspace';
@@ -81,6 +81,20 @@ describe('what a song uses out of sight', () => {
     expect(hiddenUse(p, 'advanced')).toBeNull();
     expect(listed(['a', 'b', 'c'])).toBe('a, b and c');
   });
+});
+
+describe('what keeps a song from being heard', () => {
+  const p = newProject(), room = { id: 'room', name: 'Room', colour: 1, volume: 1, pan: 0, mute: false, solo: false };
+  const fed = (bus: object, by: 'send' | 'output') => ({ ...p, buses: [{ ...room, ...bus }], strips: { chords: { inserts: [], sends: by === 'send' ? [{ bus: 'room', level: 0.5, pre: false }] : [], output: by === 'send' ? 'master' : 'room' } } });
+  it.each([['send', { mute: true }], ['output', { mute: true }], ['send', { volume: 0 }], ['output', { volume: 0 }]] as const)('a bus fed by a %s with %o', (by, bus) => {
+    const song = fed(bus, by), found = silenceIn(song, 'simple')!;
+    expect(found.text).toContain('Room');
+    expect(found.fix(song).buses).toEqual([room]);
+    expect(silenceIn(found.fix(song), 'simple')).toBeNull();
+    expect(silenceIn(song, 'studio')).toBeNull();
+  });
+  it('says nothing of a bus that nothing goes through', () => { expect(silenceIn({ ...p, buses: [{ ...room, mute: true }] }, 'simple')).toBeNull(); });
+  it('gives the master its own level back', () => { const low = { ...p, master: { ...p.master, volume: 0 } }; expect(silenceIn(low, 'simple')!.fix(low).master.volume).toBe(masterReset(low)); });
 });
 
 describe('finding commands', () => {

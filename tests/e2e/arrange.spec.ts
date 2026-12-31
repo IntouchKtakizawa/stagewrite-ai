@@ -266,7 +266,7 @@ test.describe('mixer', () => {
     await pan.focus();
     await page.keyboard.press('End');
     await expect(pan).toHaveAttribute('aria-valuetext', '50 right');
-    await expect(page.locator('.strip[data-channel="bass"]').getByRole('slider')).toHaveCount(1);
+    await expect(page.locator('.strip[data-channel="bass"]').getByRole('slider', { name: 'Bass pan' })).toBeVisible();
   });
 
   test('mutes and solos the same channel everywhere, and keeps the master level', async ({ page }) => {

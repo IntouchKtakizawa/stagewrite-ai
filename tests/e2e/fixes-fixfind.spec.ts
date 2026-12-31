@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { addTrack, emptyProject, newTrack, startBand, type Project } from '../../src/state/project';
 import { seedJournal, storedSong } from './song';
 import { axe, openStudio, type Ui } from './studio';
-import { loud, mixdown } from './work';
+import { bring, file, loud, mixdown, sine, wav } from './work';
 
 const base = (id: string): Project => {
   const p = addTrack(addTrack(startBand(emptyProject()), { ...newTrack('piano', 'Keys'), id: 'keys' }), { ...newTrack('piano', 'Empty'), id: 'empty' });
@@ -150,6 +150,11 @@ test('what a level hides is said when the level is lowered', async ({ page }) =>
   await expect(page.locator('.hidden-line')).toHaveCount(0);
   await to(page, 'Simple');
   await expect(page.locator('.hidden-line')).toContainText('This song also uses effects');
+  await pick(page, 'Keys');
+  await expect(page.locator('.pane-inspector')).toContainText('Keys has effects of its own. A ready-made sound takes their place.');
+  // Each button of the switch says what its own level is.
+  const titles = await page.locator('.topbar').getByRole('group', { name: 'How much is shown' }).getByRole('button').evaluateAll((l) => l.map((b) => b.title));
+  expect(new Set(titles).size).toBe(3); expect(titles.every(Boolean)).toBe(true);
 });
 
 test('the message about a level goes when the level does', async ({ page }) => {
@@ -158,6 +163,13 @@ test('the message about a level goes when the level does', async ({ page }) => {
   await expect(page.locator('.toast', { hasText: 'belongs to' })).toBeVisible();
   await to(page, 'Simple');
   await expect(page.locator('.toast', { hasText: 'belongs to' })).toHaveCount(0, { timeout: 1000 });
+});
+
+test('the menu of a recording marks what belongs to Studio', async ({ page }) => {
+  await open(page, base('clip'));
+  await bring(page, file('Take.wav', wav(1, (t) => 0.4 * sine(220, t))));
+  await page.locator('.arr-clip').click({ button: 'right' });
+  for (const name of [/^Open in sampler/, /^Chop sample/]) await expect(page.getByRole('menuitem', { name })).toContainText('Studio');
 });
 
 test('snap can be turned back on in Simple', async ({ page }) => {
@@ -180,6 +192,9 @@ test('bass and drums can be panned on their strips, and a send can bring its own
   }
   if (!(await strip('keys').locator('.rack').count())) await page.locator('.mix-bar').getByRole('button', { name: 'Wide' }).click();
   await expect(strip('keys').locator('.strip-input')).toHaveCount(0);
+  await strip('keys').getByRole('button', { name: 'Add an effect to Keys' }).click();
+  await expect(page.locator('.fx-picker').getByRole('region').first().locator('.fx-item strong')).toHaveText(['Three-band EQ', 'Compressor', 'Reverb', 'Stereo delay', 'Limiter']);
+  await page.keyboard.press('Escape');
   await strip('keys').getByRole('button', { name: 'Add a send to Keys' }).click();
   await page.getByRole('menuitem', { name: 'New reverb' }).click();
   await expect.poll(async () => { const s = await song(page), b = s.buses[0]; return [b?.name, s.strips[b?.id]?.inserts.map((i) => [i.type, i.params.mix]), s.strips.keys?.sends.length]; }).toEqual(['Reverb', [['reverb', 100]], 1]);

@@ -1,5 +1,5 @@
 // What a song uses that a level has no controls for. It is heard all the same, so the workspace says that it is there.
-import { isAutomated } from '../state/mixer';
+import { isAutomated, masterReset } from '../state/mixer';
 import { channelVolume, setChannelVolume, toggleChannel, type Project } from '../state/project';
 import { shows, type Level } from './levels';
 
@@ -28,14 +28,14 @@ const FAINT = 0.005;
 export function silenceIn(p: Project, level: Level): Silence | null {
   if (shows(level, 'studio')) return null;
   const down = (id: string) => channelVolume(p, id) < FAINT && !isAutomated(p, id, 'volume');
-  if (down('master')) return { text: 'The master is turned all the way down, so nothing is heard.', label: 'Turn it up', fix: (q) => setChannelVolume(q, 'master', 0.8) };
+  if (down('master')) return { text: 'The master is turned all the way down, so nothing is heard.', label: 'Turn it up', fix: (q) => setChannelVolume(q, 'master', masterReset(q)) };
   const solo = p.buses.find((b) => b.solo);
   if (solo) return { text: `Only what goes through the bus ${solo.name} is heard, because it is on solo.`, label: 'Turn solo off', fix: (q) => p.buses.reduce((r, b) => (r.buses.some((x) => x.id === b.id && x.solo) ? toggleChannel(r, b.id, 'solo') : r), q) };
-  const fed = (id: string) => Object.values(p.strips).some((s) => s.output === id);
+  const fed = (id: string) => Object.values(p.strips).some((s) => s.output === id || s.sends.some((x) => x.bus === id && x.level > 0));
   const muted = p.buses.find((b) => b.mute && fed(b.id));
   if (muted) return { text: `What goes through the bus ${muted.name} is not heard, because it is muted.`, label: 'Unmute it', fix: (q) => (q.buses.some((b) => b.id === muted.id && b.mute) ? toggleChannel(q, muted.id, 'mute') : q) };
   const low = p.buses.find((b) => fed(b.id) && down(b.id));
-  return low ? { text: `What goes through the bus ${low.name} is not heard, because it is turned all the way down.`, label: 'Turn it up', fix: (q) => setChannelVolume(q, low.id, 0.8) } : null;
+  return low ? { text: `What goes through the bus ${low.name} is not heard, because it is turned all the way down.`, label: 'Turn it up', fix: (q) => setChannelVolume(q, low.id, 1) } : null;
 }
 
 const KEY = 'sw5:told-hidden', KEEP = 200;
