@@ -54,3 +54,17 @@ describe('facts of songs with sound', () => {
     expect(factsOf(long).lanes.some((l) => l.spans.length)).toBe(true);
   });
 });
+
+describe('what version 5 added', () => {
+  const s0 = base.sections[0], strip = base.strips.v;
+  it.each<[string, Partial<Project>]>([
+    ['Project notes changed', { memo: 'Ask Anna' }],
+    ['"Drums" deleted', { band: ['chords', 'bass'] }],
+    ['Input level or polarity changed on "Voice"', { strips: { v: { ...strip, trim: -6 } } }],
+    ['Macro knobs changed on "Voice"', { strips: { v: { ...strip, macros: [{ id: 'm', name: 'Warm', value: 0.5, maps: [] }] } } }],
+    [`Colour changed of "${s0.name}"`, { sections: [{ ...s0, colour: 3 }, ...base.sections.slice(1)] }],
+    [`Drum beat changed in "${s0.name}"`, { sections: [{ ...s0, drums: { ...base.playback.drums, kick: base.playback.drums.kick.map((x) => !x) } }, ...base.sections.slice(1)] }],
+    ['Arpeggiator changed on "Voice"', { tracks: [{ ...base.tracks[0], arp: { order: 'up', rate: 240, octaves: 2, gate: 0.5 } }] }],
+    ['Tracks arranged, named or coloured differently', { looks: { v: { hidden: true } } }],
+  ])('is said: %s', (words, over) => { expect(said(over)).toBe(words); });
+});

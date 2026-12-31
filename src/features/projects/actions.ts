@@ -8,16 +8,19 @@ import { uid } from '../../music/theory';
 import { asCopy, getSong, patchSongs, purgeSongs, removeSongs, restoreSongs, saveFolders, takenIds, upsertSong } from '../../state/library';
 import { isTouched, newProject, type Project } from '../../state/project';
 import { assetsOf } from '../../state/daw';
+import { forVersion4 } from '../../state/format';
 import { packSong } from '../io/package';
 import { FILE_KINDS, saveFile, saveWork, type FileKind, type SaveOutcome } from '../io/saveFile';
 import { allSongs, backupJson, slug, songJson } from '../io/songFiles';
 import { toMusicXml } from '../io/musicxmlBridge';
 import { backupName, fullBackup, soundBackup } from './backup';
+import { noteBackup } from './autoBackup';
 import { storageProblem } from './storage';
 import { noteOpened } from './prefs';
 
 export const songCount = (n: number) => `${n.toLocaleString('en-GB')} song${n === 1 ? '' : 's'}`;
 const NOT_SAVED = 'That could not be saved. This browser\'s storage is full or blocked.';
+const WITH_SOUND = 'Backup with sound files';
 export type SongFile = 'package' | 'json' | 'midi' | 'musicxml';
 
 export function makeActions({ api, toast }: Pick<Studio, 'api' | 'toast'>) {
@@ -34,7 +37,7 @@ export function makeActions({ api, toast }: Pick<Studio, 'api' | 'toast'>) {
     if (outcome !== 'cancelled') toast(`${what} ${outcome === 'saved' ? 'saved' : outcome === 'shared' ? 'shared' : 'downloaded'}`);
   };
   const file = async (make: () => string | Uint8Array<ArrayBuffer> | Promise<string>, name: string, kind: FileKind, what: string) => {
-    try { written(await saveFile(await make(), name, kind), what); } catch (e) { toast(`The file could not be made. ${(e as Error)?.message ?? ''}`.trim()); }
+    try { const outcome = await saveFile(await make(), name, kind); written(outcome, what); return outcome !== 'cancelled'; } catch (e) { toast(`The file could not be made. ${(e as Error)?.message ?? ''}`.trim()); return false; }
   };
 
   /** Files other than packages hold no sound, and that has to be said while there is still time to do something about it. */
@@ -45,6 +48,7 @@ export function makeActions({ api, toast }: Pick<Studio, 'api' | 'toast'>) {
     try {
       const outcome = await saveWork(name, FILE_KINDS.package, async () => { toast('Collecting the sound files'); const r = await make(); lacks = r.missing.length; return r.blob; });
       written(outcome, what);
+      if (outcome !== 'cancelled' && what === WITH_SOUND) noteBackup();
       if (lacks && outcome !== 'cancelled') toast(`${what} made, without ${lacks} sound file${lacks === 1 ? '' : 's'} not on this device`);
     } catch (e) { toast(`The file could not be made. ${storageProblem(e)}`); }
   };
@@ -138,11 +142,14 @@ export function makeActions({ api, toast }: Pick<Studio, 'api' | 'toast'>) {
       if (as === 'midi') return file(() => buildMidi(renderArrangement(p), p) as Uint8Array<ArrayBuffer>, name, FILE_KINDS.midi, 'MIDI file');
       return file(() => toMusicXml(p), name, FILE_KINDS.musicxml, 'Score');
     },
+    exportForVersion4: (p: Project) => packed(`${slug(p.name)}-version-4${FILE_KINDS.package.extension}`, 'Copy for version 4', () => packSong(forVersion4(p))),
     exportSongs: (songs: Project[]) => file(() => backupJson(songs), `stagewrite-${songs.length}-songs.json`, FILE_KINDS.json, `Backup of ${songCount(songs.length)}${noSound(songs) && ', without sound files'}`),
-    backUpWithSound: () => packed(backupName().replace('.json', FILE_KINDS.package.extension), 'Backup with sound files', () => soundBackup(api.current())),
+    backUpWithSound: () => packed(backupName().replace('.json', FILE_KINDS.package.extension), WITH_SOUND, () => soundBackup(api.current())),
     async backUpAll() {
       const b = await fullBackup(api.current()), lacks = noSound(allSongs(api.current())) && ', without sound files';
-      await file(() => b.json, backupName(), FILE_KINDS.json, `Backup of ${songCount(b.songs)}${b.templates ? ` and ${b.templates} template${b.templates === 1 ? '' : 's'}` : ''}${lacks}`);
+      const ok = await file(() => b.json, backupName(), FILE_KINDS.json, `Backup of ${songCount(b.songs)}${b.templates ? ` and ${b.templates} template${b.templates === 1 ? '' : 's'}` : ''}${lacks}`);
+      // Without its sound, a song is only half kept.
+      if (ok && !lacks) noteBackup();
     },
     /** Keep an older version, or a template, as a song of its own. */
     async keepAsSong(p: Project, suffix: string): Promise<Project | null> {

@@ -1,4 +1,5 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { flushSync } from 'react-dom';
 
 interface Props {
   value: number;
@@ -41,7 +42,8 @@ export function NumberField({ value, min, max, step = 1, label, onChange, format
   const up = () => {
     const d = drag.current;
     drag.current = null;
-    if (d && !d.moved) { input.current?.focus(); input.current?.select(); }
+    // What it shows changes with the focus, which would undo the selection if that came later.
+    if (d && !d.moved) { flushSync(() => input.current?.focus()); input.current?.select(); }
   };
   const key = (e: KeyboardEvent<HTMLInputElement>) => {
     const dir = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0;

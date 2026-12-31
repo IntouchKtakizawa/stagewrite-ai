@@ -147,6 +147,29 @@ test('a take that was cut off is recovered from the disk', async ({ page }) => {
   expect(r.left).toBe(0);
 });
 
+test('a take that was cut off goes back to its place, on the beat', async ({ page }) => {
+  const song = await inPage(page, async (R) => {
+    await R.calibrate();
+    R.engine.seek(1920);
+    await R.rec.startRecording(); await R.wait(4300);
+    return R.song();
+  });
+  await open(page);
+  await page.evaluate((s) => { (window as unknown as { song0: unknown }).song0 = s; }, song);
+  const r = await inPage(page, async (R) => {
+    R.change(() => (window as unknown as { song0: unknown }).song0);
+    const said = await R.rec.putBackTakes(await R.rec.strandedTakes()), [c] = R.vox();
+    return { said, clips: R.vox().length, start: c?.start, heard: c ? await R.clicks(c) : [], left: (await R.rec.strandedTakes()).length };
+  });
+  console.log(JSON.stringify(r));
+  expect(r.said).toEqual({ saved: 1, placed: 1 });
+  expect([r.clips, r.start, r.left]).toEqual([1, 1920, 0]);
+  expect(r.heard.length).toBeGreaterThanOrEqual(4);
+  for (const d of drift(r.heard)) expect(Math.abs(d)).toBeLessThan(3);
+  // Each click has its own height, which says that it is the right one.
+  r.heard.forEach((h) => expect(Math.abs(h.h - (0.3 + 0.02 * Math.round(h.at * 2)))).toBeLessThan(0.0135));
+});
+
 test('a discarded recording leaves nothing behind', async ({ page }) => {
   const r = await inPage(page, async (R) => {
     await R.rec.arm('vox'); await R.rec.startRecording(); await R.wait(1500); await R.rec.cancelRecording();
