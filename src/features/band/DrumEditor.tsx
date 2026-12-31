@@ -200,7 +200,7 @@ function BandDrums() {
             </div>
           ))}
           {ROWS.map((v, r) => info.map((s) => (
-            <button key={`${v}${s.step}`} type="button" data-voice={v} data-step={s.step} aria-pressed={!!shown[v][s.step]} aria-label={`${VOICE_LABEL[v]}, step ${s.step + 1}`} tabIndex={tabStop.voice === v && tabStop.step === s.step ? 0 : -1} title={shown[v][s.step] ? (strong(s.step) ? 'Loud, on the beat' : 'Quieter, between the beats') : undefined}
+            <button key={`${v}${s.step}`} type="button" data-voice={v} data-step={s.step} aria-pressed={!!shown[v][s.step]} aria-label={`${VOICE_LABEL[v]}, step ${s.step + 1}`} tabIndex={tabStop.voice === v && tabStop.step === s.step ? 0 : -1} title={shown[v][s.step] ? (strong(s.step) ? 'Loud' : 'Quieter') : undefined}
               className={`step ${s.beat % 2 ? '' : 'alt'} ${shown[v][s.step] ? 'on' : ''} ${strong(s.step) ? 'strong' : ''}`} style={{ gridColumn: s.step - from + 2, gridRow: r + 2 }}
               onFocus={() => setFocus({ voice: v, step: s.step })}
               // Pointer presses are handled by the grid; this is for the keyboard and screen readers.

@@ -103,7 +103,7 @@ for (const theme of ['light', 'dark'] as const) test(`empty drum steps have an e
   expect(least).toBeGreaterThanOrEqual(3);
   // How loud a hit is does not hang on its shade alone.
   const hits = page.locator('.steps-grid .step.on');
-  for (const [kind, words] of [['.strong', 'Loud, on the beat'], [':not(.strong)', 'Quieter, between the beats']]) await expect(hits.and(page.locator(kind)).first()).toHaveAccessibleDescription(words);
+  for (const [kind, words] of [['.strong', 'Loud'], [':not(.strong)', 'Quieter']]) await expect(hits.and(page.locator(kind)).first()).toHaveAccessibleDescription(words);
 });
 
 for (const [width, height, touch] of [[1440, 900, false], [1240, 820, false], [1180, 820, true], [1180, 820, false], [1024, 768, false], [1024, 768, true], [768, 1024, true], [390, 844, true], [360, 740, true]] as const) {
@@ -147,4 +147,22 @@ test('on a phone the usual names fit, and a warning about loudness leaves by its
     return e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) - pen.measureText(e.selectedOptions[0].text).width;
   })).toBeGreaterThanOrEqual(0);
   await page.context().close();
+});
+
+test('regions are found by the word clip, and the steps of the drum studio have an edge too', async ({ page }) => {
+  await openStudio(page, { mode: 'studio', editor: 'drums', pane: 'editor', browser: 'instruments' });
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.getByRole('combobox', { name: /command/i }).or(page.getByPlaceholder(/command/i)).first().fill('clip');
+  await expect(page.getByRole('option', { name: /Split recording/ })).toBeVisible();
+  await expect(page.getByRole('option', { name: /Copy regions/ })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.locator('.inst').getByRole('button', { name: 'Dry studio kit', exact: true }).click();
+  await page.locator('.inst').getByRole('button', { name: 'New track' }).click();
+  // The same colour as the edge measured above.
+  const shadows = await page.locator('.ds-step:not(.on)').evaluateAll((l) => {
+    const probe = document.body.appendChild(document.createElement('i')); probe.style.color = 'var(--control-line)';
+    const line = getComputedStyle(probe).color; probe.remove();
+    return l.filter((e) => !getComputedStyle(e).boxShadow.startsWith(line)).length;
+  });
+  expect(shadows).toBe(0);
 });
