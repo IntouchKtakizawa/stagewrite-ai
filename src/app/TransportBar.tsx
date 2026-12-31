@@ -169,7 +169,7 @@ function PlaybackSheet({ open, onClose }: { open: boolean; onClose: () => void }
 }
 
 export function TransportBar({ onStart }: { onStart: () => void }) {
-  const { project: p, flats, togglePlay } = useStudio();
+  const studio = useStudio(), { project: p, flats, togglePlay } = studio;
   const status = useTransport((s) => s.status);
   const scope = useTransport((s) => s.scope);
   const phone = useLayout() === 'phone', listening = useMonitoringNames();
@@ -177,7 +177,7 @@ export function TransportBar({ onStart }: { onStart: () => void }) {
   const commands = useAllCommands();
   const tip = (id: string, name: string) => tipOf(commands.find((c) => c.id === id), name);
   const { setTonic, keyName, setTempo, flip } = useSongSettings(), metre = useMetre();
-  const simple = !useShows('studio'), advanced = useShows('advanced'), target = useRecordTarget();
+  const simple = !useShows('studio'), advanced = useShows('advanced'), target = useRecordTarget(studio);
   const pb = p.playback;
   const record = useRecording((s) => s.status), recording = record === 'recording';
   const running = status !== 'stopped';

@@ -147,7 +147,7 @@
 .stepper .btn { width: var(--ctl); padding: 0; }
 
 .tabbar { display: none; }
-@media (max-width: 1240px) { .meter { width: 104px; } }
+@media (max-width: 1240px) { .meter { width: 104px; } .brand-name, .doc-state:is(.new, .saved, .saving) { display: none; } .topbar { gap: 6px; } .modes button, .menubar button { padding-inline: 6px; } }
 @media (max-width: 1023px) {
   .meter { display: none; }
   .lcd-cell { padding-inline: 8px; }

@@ -18,3 +18,4 @@
 .start-level .seg { max-width: 360px; }
 .start-level .seg button { flex: 1; }
 .start-level p, .start-kept { margin: 8px 0 0; color: var(--muted); font-size: var(--t-sm); max-width: 64ch; }
+@media (pointer: coarse) { .start-level .seg button { min-height: 44px; } }

@@ -35,7 +35,7 @@ export function useGlobalCommands({ studio, goToStart, newSong, newEmpty, theme,
   const { api, project: p, openDialog, togglePlay } = studio;
   const { update } = api;
   const mode = useUi((s) => s.mode);
-  const editor = useEditor(), side = useSide(), level = useLevel(), record = useRecordTarget();
+  const editor = useEditor(), side = useSide(), level = useLevel(), record = useRecordTarget(studio);
   const pane = useUi((s) => s.pane);
   const layout = useLayout(), phone = layout === 'phone', desk = layout === 'desk';
   const inspectorOpen = useUi((s) => s.inspectorOpen);

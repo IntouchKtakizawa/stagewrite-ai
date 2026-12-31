@@ -17,6 +17,9 @@ export async function openStudio(page: Page, ui: Ui = {}, theme?: 'light' | 'dar
   await expect(page.locator('.pane-loading')).toHaveCount(0);
 }
 
+/** A browser that was here before the levels came: everything is shown, and no first screen comes up. Call it before the page opens. */
+export const returning = (page: Page) => page.addInitScript(() => { if (!localStorage.getItem('sw3:workspace')) localStorage.setItem('sw3:workspace', '{}'); });
+
 /** Pixels by which the page is wider than the screen. */
 export const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
