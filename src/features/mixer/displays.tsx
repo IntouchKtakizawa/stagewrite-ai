@@ -4,7 +4,7 @@ import type { FxNode } from '../../audio/fx/host';
 import { knowsNoise, NOISE_HZ, NOISE_KEYS } from '../../audio/fx/kernels/denoise';
 import { formatParam, type EffectBase, type Params } from '../../audio/fx/types';
 import type { Insert } from '../../state/daw';
-import { compressorOut, F_HIGH, F_LOW, hzToX, pitchOf, xToHz, type EqShape, type Handle } from './curves';
+import { F_HIGH, F_LOW, hzToX, pitchOf, xToHz, type EqShape, type Handle } from './curves';
 
 /**
  * Runs `draw` on every frame while the song plays and for a moment after it, and then sleeps. `node`
@@ -143,15 +143,16 @@ export function EqDisplay({ insert, channel, params: p, shape, selected, onSelec
 
 const SIDE = 120, FLOOR = -60;
 /** What goes in, across, against what comes out, upwards. The bar beside it shows how much is being taken off now. */
-export function CompressorDisplay({ effect, insert, channel, params: p }: { effect: EffectBase; insert: Insert; channel: string; params: Params }) {
+export function LevelDisplay({ effect, insert, channel, params: p, curve }: { effect: EffectBase; insert: Insert; channel: string; params: Params; curve: (p: Params, db: number) => number }) {
+  const threshold = p.threshold ?? p.ceiling - p.gain;
   const at = (db: number) => (1 - db / FLOOR) * SIDE;
-  const path = Array.from({ length: 61 }, (_, k) => { const db = FLOOR + k; return `${k ? 'L' : 'M'}${at(db).toFixed(1)} ${(SIDE - at(Math.max(FLOOR, compressorOut(p, db)))).toFixed(1)}`; }).join('');
+  const path = Array.from({ length: 61 }, (_, k) => { const db = FLOOR + k; return `${k ? 'L' : 'M'}${at(db).toFixed(1)} ${(SIDE - at(Math.max(FLOOR, curve(p, db)))).toFixed(1)}`; }).join('');
   return (
     <div className="fx-screen comp-screen">
-      <svg viewBox={`0 0 ${SIDE} ${SIDE}`} role="img" aria-label={`Curve of the compressor: above ${formatParam(effect.params[0], p.threshold)} the level rises ${p.ratio.toFixed(1)} times more slowly`}>
+      <svg viewBox={`0 0 ${SIDE} ${SIDE}`} role="img" aria-label={effect.id === 'compressor' ? `Curve of the compressor: above ${formatParam(effect.params[0], p.threshold)} the level rises ${p.ratio.toFixed(1)} times more slowly` : `Level that comes out for each level that goes in. The ${effect.name.toLowerCase()} works ${effect.id === 'limiter' ? 'above' : 'below'} ${threshold.toFixed(1)} dB`}>
         {[-48, -36, -24, -12].map((db) => <path key={db} className="grid" d={`M${at(db)} 0V${SIDE}M0 ${SIDE - at(db)}H${SIDE}`} />)}
         <path className="same" d={`M0 ${SIDE}L${SIDE} 0`} />
-        <path className="threshold" d={`M${at(p.threshold)} 0V${SIDE}`} />
+        <path className="threshold" d={`M${at(Math.max(FLOOR, Math.min(0, threshold)))} 0V${SIDE}`} />
         <path className="curve" d={path} />
       </svg>
       <FxMeter effect={effect} insert={insert} channel={channel} />

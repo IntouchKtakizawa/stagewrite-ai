@@ -97,6 +97,51 @@ test('the dynamic equaliser shows a band at a time and draws where the bands are
   await page.keyboard.press('Space');
 });
 
+test('a macro takes a control, moves it within its range as one step', async ({ page }) => {
+  await open(page);
+  await add(page, 'Reverb');
+  const more = panel(page).getByRole('button', { name: 'More about this effect' });
+  await more.click(); await page.getByRole('menuitem', { name: 'Add a control to a macro' }).click();
+  await panel(page).getByRole('combobox', { name: 'Control' }).selectOption({ label: 'Mix' });
+  await panel(page).getByRole('button', { name: 'Add', exact: true }).click();
+  const rack = page.getByRole('list', { name: 'Macros of take' }), knob = rack.getByRole('slider', { name: 'Mix' });
+  await expect(knob).toBeVisible();
+  await panel(page).getByRole('button', { name: /^At 100%: .*Type a value/ }).click();
+  await page.keyboard.type('60'); await page.keyboard.press('Enter');
+  await knob.focus(); await page.keyboard.press('End');
+  const mix = async () => (await inserts(page))[0]?.params.mix;
+  await expect.poll(mix).toBe(60);
+  await expect(panel(page).getByRole('slider', { name: 'Mix', exact: true })).toHaveAttribute('aria-valuetext', '60%');
+  const before = await knob.getAttribute('aria-valuetext'), box = (await knob.boundingBox())!;
+  await page.mouse.move(box.x + 10, box.y + 10); await page.mouse.down(); await page.mouse.move(box.x + 10, box.y + 40, { steps: 5 }); await page.mouse.move(box.x + 10, box.y + 70, { steps: 5 }); await page.mouse.up();
+  await expect.poll(mix).toBeLessThan(50);
+  await undo(page).click();
+  await expect.poll(mix).toBe(60); expect(await knob.getAttribute('aria-valuetext')).toBe(before);
+  await rack.getByRole('button', { name: 'More about the macro Mix' }).click(); await page.getByRole('menuitem', { name: 'Rename' }).click();
+  await page.getByLabel('Name of the macro').fill('Space'); await page.keyboard.press('Enter');
+  await expect(rack.getByRole('slider', { name: 'Space' })).toBeVisible();
+  if (shots) { await page.screenshot({ path: `${shots}/macros.png` }); }
+  expect(await axe(page, ['.arr-lanes'])).toEqual([]); expect(await weakControls(page)).toEqual([]);
+  await expect.poll(async () => { const s = await storedSong<{ strips: Record<string, { macros?: { name: string }[] }> }>(page, { strips: {} }); return Object.values(s.strips).flatMap((x) => x.macros ?? []).map((m) => m.name); }).toEqual(['Space']);
+  await page.reload();
+  await expect(rack.getByRole('slider', { name: 'Space' })).toBeVisible();
+});
+
+test('a chain brings its own macros, and a gate, an expander and a limiter draw their curves', async ({ page }) => {
+  await open(page);
+  for (const name of ['Gate', 'Expander', 'Limiter']) { await add(page, name); await expect(panel(page).getByRole('img', { name: /^Level that comes out/ })).toBeVisible(); }
+  if (shots) await panel(page).screenshot({ path: `${shots}/limiter.png` });
+  if (!(await page.locator('.effects-tab').isVisible())) { await page.keyboard.press('b'); await page.getByRole('tab', { name: 'Effects' }).click(); }
+  await page.locator('.effects-tab').getByRole('button', { name: /^Clean Studio Vocal/ }).click();
+  const rack = page.getByRole('list', { name: 'Macros of take' });
+  await expect(rack.getByRole('slider')).toHaveCount(2);
+  await expect(rack.getByRole('slider', { name: 'Space' })).toHaveAttribute('aria-valuetext', '50%');
+  await rack.getByRole('slider', { name: 'Space' }).focus(); await page.keyboard.press('End');
+  await expect.poll(async () => (await inserts(page)).find((i) => i.type === 'reverb')?.params.mix).toBeCloseTo(20, 3);
+  await undo(page).click(); await undo(page).click();
+  await expect(rack).toHaveCount(0);
+});
+
 for (const theme of ['light', 'dark'] as const) test(`the new panels can be read and reached, ${theme}`, async ({ page }) => {
   await open(page, theme);
   for (const name of ['Noise reduction', 'Graphic EQ', 'Dynamic EQ']) { await add(page, name); expect(await axe(page, ['.arr-lanes']), name).toEqual([]); expect(await weakControls(page), name).toEqual([]); }

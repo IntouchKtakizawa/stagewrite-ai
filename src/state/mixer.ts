@@ -241,10 +241,12 @@ export function freshInserts(inserts: readonly Insert[], lanes: readonly Automat
 export function pasteStrip(p: Project, id: string, copy: StripCopy): Project {
   if (!hasStrip(p, id)) return p;
   const fresh = freshInserts(copy.strip.inserts.slice(0, DAW_LIMITS.inserts), copy.lanes, id);
+  // The new effects are in the order of the old ones, which is how a macro finds the ones it moves.
+  const order = copy.strip.inserts.map((i) => i.id), macros = copy.strip.macros?.map((m) => ({ ...m, id: freshId(), maps: m.maps.flatMap((x) => { const i = fresh.inserts[order.indexOf(x.insert)]; return i ? [{ ...x, insert: i.id }] : []; }) })).filter((m) => m.maps.length);
   const old = new Set(stripOf(p, id).inserts.map((i) => i.id));
   const wanted = new Set(copy.strip.sends.map((s) => s.bus));
   const kept = p.automation.filter((l) => l.channel !== id || !(old.has(l.target.split(':')[1]) || (l.target.startsWith('send:') && !wanted.has(l.target.slice(5)))));
-  let next: Project = { ...p, strips: { ...p.strips, [id]: { inserts: fresh.inserts.map(({ side: _side, ...i }) => i), sends: [], output: MASTER } } };
+  let next: Project = { ...p, strips: { ...p.strips, [id]: { inserts: fresh.inserts.map(({ side: _side, ...i }) => i), sends: [], output: MASTER, ...(macros?.length ? { macros } : {}) } } };
   if (id !== MASTER) {
     next = setOutput(next, id, copy.strip.output);
     for (const s of copy.strip.sends) next = addSend(next, id, s.bus, s.level, s.pre);

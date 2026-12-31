@@ -4,7 +4,7 @@ import type { FxNode } from '../../audio/fx/host';
 import { PLUGIN, pluginOf } from '../../audio/plugins/catalogue';
 import { knowsNoise } from '../../audio/fx/kernels/denoise';
 import { effectOf } from '../../audio/fx/registry';
-import { fillParams, formatParam, type EffectBase, type ParamDef } from '../../audio/fx/types';
+import { fillParams, formatParam, fromUnit, toUnit, type EffectBase, type ParamDef } from '../../audio/fx/types';
 import { useStudio, useUi } from '../../app/studio';
 import { IconMore, IconTrash, IconX } from '../../components/Icons';
 import type { Insert } from '../../state/daw';
@@ -12,11 +12,12 @@ import { MenuButton, type MenuItem } from '../../components/Menu';
 import { Seg, Switch } from '../../components/ui';
 import { channelName, findInsert, hasStrip, insertsFull, isAutomated, keyRefusal, laneOf, loadInsertParams, mixerOrder, moveInsert, removeInsert, removeLane, setInsertKey, setInsertOn, setInsertParams, setInsertState, setLaneOn, type InsertPlace } from '../../state/mixer';
 import { tempoOf } from '../../music/tempo';
+import { macrosOf, mapParam, mapRefusal, setRange, unmap } from '../../state/macros';
 import { isBand } from '../../state/project';
 import { listBuses, listChannels } from '../band/channels';
-import { eqShape } from './curves';
+import { eqShape, levelCurve } from './curves';
 import { clock } from '../projects/facts';
-import { CompressorDisplay, EqDisplay, FxMeter, NoiseDisplay, PitchDisplay } from './displays';
+import { EqDisplay, FxMeter, LevelDisplay, NoiseDisplay, PitchDisplay } from './displays';
 import { closeInsert, effectName, openInsert, preview, retryEffects, useFailure } from './inserts';
 import { ParamKnob } from './ParamKnob';
 import { dropFxPreset, saveFxPreset, usePresets } from './presets';
@@ -65,6 +66,7 @@ function Controls({ place: { insert, channel }, effect, failure }: { place: Inse
   const own = usePresets().effects[insert.type] ?? [];
   const [draft, setDraft] = useState<Record<string, number> | null>(null);
   const [naming, setNaming] = useState(false);
+  const [mapping, setMapping] = useState(false);
   const [band, setBand] = useState(0);
   const [, redraw] = useState(0);
   const saved = fillParams(effect.params, insert.params), values = { ...saved, ...draft };
@@ -97,6 +99,7 @@ function Controls({ place: { insert, channel }, effect, failure }: { place: Inse
   ];
   const chosen = [...(effect.presets ?? []), ...own].find((x) => chosenIs(x.params))?.name;
   const more: MenuItem[] = [
+    { id: 'macro', label: 'Add a control to a macro', disabled: !effect.params.some((d) => !d.hidden && !d.options), why: 'this effect has no control that turns', run: () => setMapping(true) },
     ...(lines.length ? [
       { id: 'auto-off', label: 'Turn its automation off', run: () => api.update((q) => lines.reduce((n, d) => { const l = laneOf(n, channel, `fx:${insert.id}:${d.id}`); return l ? setLaneOn(n, l.id, false) : n; }, q)) },
       { id: 'auto-drop', label: 'Delete its automation', danger: true, run: () => api.update((q) => lines.reduce((n, d) => { const l = laneOf(n, channel, `fx:${insert.id}:${d.id}`); return l ? removeLane(n, l.id) : n; }, q)) },
@@ -105,7 +108,7 @@ function Controls({ place: { insert, channel }, effect, failure }: { place: Inse
     { id: 'remove', label: 'Remove effect', danger: true, rule: true, run: () => { api.update((q) => removeInsert(q, insert.id)); closeInsert(); } },
   ];
 
-  const shape = eqShape(effect.id), bands = shape?.bands;
+  const shape = eqShape(effect.id), levels = levelCurve(effect.id), bands = shape?.bands;
   const heldText = (d: ParamDef) => (heldBy(d.id) ? HELD : undefined);
   const control = (d: ParamDef) => (d.options
     ? <Choice key={d.id} def={d} value={saved[d.id]} held={heldText(d)} onChange={(v) => commit({ [d.id]: v })} />
@@ -130,7 +133,7 @@ function Controls({ place: { insert, channel }, effect, failure }: { place: Inse
       <div className="fx-view" data-off={!insert.on || undefined}>
         {shape && <EqDisplay insert={insert} channel={channel} params={values} shape={shape} selected={bands ? band : undefined} onSelect={bands ? setBand : undefined} held={heldBy} onPreview={show} onCommit={commit} />}
         {effect.id === 'denoise' && <Learn insert={insert} channel={channel} params={saved} />}
-        {effect.id === 'compressor' ? <CompressorDisplay effect={effect} insert={insert} channel={channel} params={values} /> : effect.id === 'tune' ? <PitchDisplay insert={insert} channel={channel} /> : effect.meter && <FxMeter effect={effect} insert={insert} channel={channel} />}
+        {levels ? <LevelDisplay effect={effect} insert={insert} channel={channel} params={values} curve={levels} /> : effect.id === 'tune' ? <PitchDisplay insert={insert} channel={channel} /> : effect.meter && <FxMeter effect={effect} insert={insert} channel={channel} />}
         {effect.sidechain && <Sidechain insert={insert} channel={channel} />}
         {bands && <Seg label="Band" value={band} options={Array.from({ length: bands }, (_, i) => ({ value: i, label: i + 1 }))} onChange={setBand} />}
         {effect.id.startsWith(PLUGIN) && <PluginWindow insert={insert} channel={channel} name={effect.name} />}
@@ -141,6 +144,7 @@ function Controls({ place: { insert, channel }, effect, failure }: { place: Inse
           </fieldset>
         ))}
       </div>
+      <Macros place={{ insert, channel }} effect={effect} adding={mapping} onAdded={() => setMapping(false)} />
       <p className="fx-about">{effect.about}{pluginOf(effect.id) && ` Plugin ${pluginOf(effect.id)!.plugin.version} by ${pluginOf(effect.id)!.plugin.vendor}, ${pluginOf(effect.id)!.plugin.licence} licence.`}{lines.length > 0 && ` Automated: ${lines.map((d) => d.name).join(', ')}.`}</p>
     </>
   );
@@ -178,6 +182,39 @@ function PluginWindow({ insert, channel, name }: { insert: Insert; channel: stri
       <div ref={box} role="group" aria-label={`Window of ${name}`} onPointerUp={() => void keep()} onKeyUp={() => void keep()} />
       {state === 'waiting' && <p className="muted">The plugin draws its own window here once the song has played.</p>}
     </div>
+  );
+}
+
+/** The macro knobs of the channel that move this effect, and how far. */
+function Macros({ place: { insert, channel }, effect, adding, onAdded }: { place: Pick<InsertPlace, 'insert' | 'channel'>; effect: EffectBase; adding: boolean; onAdded: () => void }) {
+  const { api, project: p, toast } = useStudio(), all = macrosOf(p, channel);
+  const turns = effect.params.filter((d) => !d.hidden && !d.options), free = turns.filter((d) => !all.some((m) => m.maps.some((x) => x.insert === insert.id && x.param === d.id)));
+  const [param, setParam] = useState(''), [macro, setMacro] = useState('');
+  const want = free.some((d) => d.id === param) ? param : free[0]?.id ?? '', onto = all.some((m) => m.id === macro) ? macro : null;
+  const add = () => { const why = mapRefusal(api.current(), channel, onto, insert.id, want); if (why) { toast(why); return; } preview(api.update((q) => mapParam(q, channel, onto, insert.id, want))); onAdded(); };
+  const label = (d: ParamDef) => (d.group && /\d$/.test(d.group) ? `${d.group}, ${d.name}` : d.name);
+  return (
+    <>
+      {all.flatMap((m) => m.maps.filter((x) => x.insert === insert.id).flatMap((x) => {
+        const d = effect.params.find((q) => q.id === x.param);
+        if (!d) return [];
+        const end = (at: 'from' | 'to', name: string) => { const change = (v: number) => (q: typeof p) => setRange(q, channel, m.id, insert.id, d.id, { [at]: toUnit(d, v) }); return <ParamKnob def={{ ...d, id: `${m.id}-${d.id}-${at}`, name }} value={fromUnit(d, x[at])} onPreview={(v) => preview(change(v)(api.current()))} onCommit={(v, key) => preview(api.update(change(v), { key }))} />; };
+        return [
+          <fieldset key={`${m.id}-${d.id}`} className="fx-group fx-macro">
+            <legend>{m.name} moves {label(d)}</legend>
+            {end('from', 'At 0%')}{end('to', 'At 100%')}
+            <button type="button" className="icon-btn" aria-label={`Take ${label(d)} off ${m.name}`} title="Take it off the macro" onClick={() => api.update((q) => unmap(q, channel, m.id, insert.id, d.id))}><IconX size={14} /></button>
+          </fieldset>,
+        ];
+      }))}
+      {adding && (
+        <form className="fx-map" aria-label="Add a control to a macro" onSubmit={(e) => { e.preventDefault(); if (want) add(); }}>
+          <label><span>Control</span><select className="select" autoFocus value={want} onChange={(e) => setParam(e.target.value)}>{free.map((d) => <option key={d.id} value={d.id}>{label(d)}</option>)}</select></label>
+          <label><span>Macro</span><select className="select" value={onto ?? ''} onChange={(e) => setMacro(e.target.value)}><option value="">A new one</option>{all.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
+          <span><button type="submit" className="btn" disabled={!want}>Add</button><button type="button" className="btn" onClick={onAdded}>Cancel</button></span>
+        </form>
+      )}
+    </>
   );
 }
 
@@ -231,7 +268,7 @@ function Sidechain({ insert, channel }: { insert: Insert; channel: string }) {
 /** A control with names instead of numbers. */
 function Choice({ def: d, value, held, onChange }: { def: ParamDef; value: number; held?: string; onChange: (v: number) => void }) {
   const options = d.options!.map((label, i) => ({ value: d.min + i, label }));
-  const few = options.length <= 3 && options.every((o) => o.label.length < 12);
+  const few = options.length <= 3 && options.every((o) => o.label.length < 12) && options.reduce((n, o) => n + o.label.length, 0) < 23;
   return (
     <div className="param-choice">
       <span className="param-name" aria-hidden>{d.name}</span>

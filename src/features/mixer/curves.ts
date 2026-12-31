@@ -45,6 +45,16 @@ export function compressorOut(p: Params, db: number): number {
   return db - (over <= -half ? 0 : over >= half ? over * slope : (slope * (over + half) ** 2) / (2 * p.knee));
 }
 
+/** The same for every effect that has such a curve, after its gain. Null for the others. */
+export function levelCurve(type: string): ((p: Params, db: number) => number) | null {
+  if (type === 'compressor') return compressorOut;
+  if (type === 'limiter') return (p, db) => Math.min(p.ceiling, db + p.gain);
+  // Drawn as it is while it is closed below the threshold. Once open it stays so for a little less.
+  if (type === 'gate') return (p, db) => (db >= p.threshold ? db : db - p.range);
+  if (type === 'expander') return (p, db) => { const under = p.threshold - db, half = p.knee / 2, slope = p.ratio - 1; return db - Math.min(p.range, under <= -half ? 0 : under >= half ? under * slope : (slope * (under + half) ** 2) / (2 * p.knee)); };
+  return null;
+}
+
 const NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
 /** A detected pitch as a note and how far it is off, or null when there is none. */
 export function pitchOf(midi: number): { name: string; cents: number } | null {

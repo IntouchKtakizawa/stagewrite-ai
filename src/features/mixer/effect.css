@@ -76,6 +76,12 @@
 .fx-learn small { color: var(--text-2); line-height: 1.4; }
 .noise-screen .none { font: 400 9px var(--font-ui); }
 
+.fx-macro, .fx-map { margin-inline: 12px; }
+.fx-macro .icon-btn { align-self: center; justify-self: center; }
+.fx-map { display: grid; gap: 8px; padding: 10px 0; }
+.fx-map label { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 10px; align-items: center; font-size: var(--t-sm); }
+.fx-map > span { display: flex; gap: 8px; }
+
 @media (pointer: coarse), (max-width: 767px) {
   .param .knob { width: 54px; height: 54px; }
   .param-type { font-size: 16px; width: 92px; }

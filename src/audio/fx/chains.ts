@@ -1,6 +1,10 @@
 // Ready-made rows of effects for a channel. Plain data: put them on a channel with `newInsert`.
 // Correction of the pitch stays chromatic here, because a chain cannot know the key of the song.
 
+import type { MacroRecipe } from '../../state/macros';
+import { effectOf } from './registry';
+import { fillParams, toUnit } from './types';
+
 export interface Chain { id: string; name: string; for: 'voice' | 'guitar' | 'bass'; about: string; inserts: readonly { type: string; params: Readonly<Record<string, number>> }[] }
 
 /** Kinds of band in the eight-band equaliser. */
@@ -68,3 +72,27 @@ export const CHAINS: readonly Chain[] = [
   { id: 'bass-funk', name: 'Auto-wah Bass', for: 'bass', about: 'A filter that opens with every hard note.', inserts: [
     fx('compressor', { threshold: -22, ratio: 3, attack: 15, release: 100, makeup: 5 }), fx('wah', { mode: 1, position: 0, sense: 75, low: 170, high: 1200, q: 3, mix: 65 }), eq([CUT, 35], [LOW, 90, 2.5])] },
 ];
+
+// ---------- a few knobs for each ----------
+
+/** Name of the knob, the controls it moves, and how far up from where the chain has them, as a share of their way. Below 0 is down. */
+const KNOBS: readonly { name: string; moves: readonly (readonly [type: string, param: string, by: number])[] }[] = [
+  { name: 'Space', moves: [['reverb', 'mix', 0.3], ['delay', 'mix', 0.3], ['pingpong', 'mix', 0.3], ['slapback', 'mix', 0.3]] },
+  { name: 'Drive', moves: [['amp', 'drive', 0.25], ['tape', 'mix', 0.4], ['tube', 'mix', 0.4], ['lofi', 'mix', 0.4]] },
+  { name: 'Width', moves: [['chorus', 'mix', 0.3], ['doubler', 'mix', 0.3]] },
+  { name: 'Wah', moves: [['wah', 'sense', 0.25]] },
+  { name: 'Low octave', moves: [['octaver', 'down', 0.25]] },
+  { name: 'Evenness', moves: [['compressor', 'threshold', -0.15]] },
+];
+/** Knobs for a chain. In the middle each leaves the chain as it is, and it moves as far one way as the other. */
+export function chainMacros(chain: { inserts: readonly { type: string; params?: Readonly<Record<string, number>> }[] }): MacroRecipe[] {
+  return KNOBS.flatMap(({ name, moves }) => {
+    const maps = chain.inserts.flatMap((i, at) => moves.filter((m) => m[0] === i.type).flatMap(([, param, by]) => {
+      const d = effectOf(i.type)?.params.find((x) => x.id === param);
+      if (!d) return [];
+      const now = toUnit(d, fillParams([d], i.params)[param]), far = Math.min(Math.abs(by), now, 1 - now) * Math.sign(by);
+      return Math.abs(far) < 0.01 ? [] : [{ at, param, from: now - far, to: now + far }];
+    }));
+    return maps.length ? [{ name, value: 0.5, maps }] : [];
+  });
+}
