@@ -7,7 +7,7 @@ import { barTicks, COMMON_TIME, pulseTicks, STEP_TICKS, type TimeSignature } fro
 import { TempoMap } from '../music/tempo';
 import type { AudioClip, Insert, Patch } from '../state/daw';
 import { loadShapes, readyBuffer } from './clips/buffers';
-import { loadPatches } from './instruments';
+import { loadPatches, prepareNotes } from './instruments';
 import type { DeskSpec } from './mix';
 import type { Level } from './desk';
 import { chordSpanAt, firstAt, segmentAt, voicingFor, type Arrangement, type RenderedNote } from './arrange';
@@ -201,7 +201,7 @@ class Engine {
     if (patch) {
       void loadPatches([patch], ctx);
       const voices = this.desk.patchNote(patch, { pitch, time: ctx.currentTime, dur: HOLD_SECONDS, vel }, channel);
-      return () => voices.forEach((v) => v.stop(ctx.currentTime, 0.06));
+      return () => voices.forEach((v) => (v.release ? v.release(ctx.currentTime) : v.stop(ctx.currentTime, 0.06)));
     }
     // Not waiting for a sample still loading: a late note is worse than a missing one.
     if (isSampled(instrument)) void loadSamples([nearestSamples(instrument, pitch)[0].path], ctx);
@@ -318,7 +318,7 @@ class Engine {
       this.player!.dropClips(new Set(), time);
       this.chaseClips(this.cursor, time);
     }
-    if (changed) void Promise.all([this.preloadNotes(this.arr.notes), loadPatches(Object.values(this.arr.patches ?? {}), this.ctx)]);
+    if (changed) void Promise.all([this.preloadNotes(this.arr.notes), loadPatches(Object.values(this.arr.patches ?? {}), this.ctx), prepareNotes(this.arr.patches ?? {}, this.arr.notes, this.cursor, 0, this.ctx.sampleRate)]);
     if (this.arr.clips !== before) this.refitClips();
     if (lanes) this.refitLines();
     this.refit(looping);
@@ -413,7 +413,7 @@ class Engine {
     this.setMix(opts.mix);
     this.restTick = from;
     const [notes, clips, patches] = await Promise.all([
-      this.preloadNotes(arr.notes), loadShapes(arr.clips ?? [], ctx.sampleRate), loadPatches(Object.values(arr.patches ?? {}), ctx),
+      this.preloadNotes(arr.notes), loadShapes(arr.clips ?? [], ctx.sampleRate), loadPatches(Object.values(arr.patches ?? {}), ctx), prepareNotes(arr.patches ?? {}, arr.notes, from, STEP_TICKS * 32, ctx.sampleRate),
       // An effect that cannot be loaded is reported by the desk; the song plays without it.
       this.player!.desk.prepare().catch(() => {}), this.resumeOrGiveUp(),
     ]);

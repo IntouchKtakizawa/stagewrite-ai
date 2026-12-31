@@ -119,8 +119,11 @@ export interface Pad {
   choke: number;
   /** Tone: cutoff of a low-pass, in Hz. */
   tone: number;
+  mute: boolean;
+  /** While any pad is soloed, only soloed pads sound. */
+  solo: boolean;
 }
-export const PAD_DEFAULTS = { start: 0, end: 1, gain: 1, pan: 0, pitch: 0, reverse: false, attack: 0, release: 0.02, oneShot: true, choke: 0, tone: 20000 };
+export const PAD_DEFAULTS = { start: 0, end: 1, gain: 1, pan: 0, pitch: 0, reverse: false, attack: 0, release: 0.02, oneShot: true, choke: 0, tone: 20000, mute: false, solo: false };
 
 export interface SynthPatch { type: 'synth'; preset: string; name: string; params: Record<string, number> }
 /** Bundled or downloaded recordings of an instrument, by the id of the set. */
@@ -227,7 +230,7 @@ export function parsePad(x: unknown): Pad | null {
     note: Math.round(note), sound, name: str(x.name, 40, 'Pad'), start: Math.min(start, end), end: Math.max(start, end),
     gain: within(x.gain, 0, 8, 1), pan: within(x.pan, -1, 1, 0), pitch: within(x.pitch, -48, 48, 0), reverse: bool(x.reverse, false),
     attack: within(x.attack, 0, 5, 0), release: within(x.release, 0, 10, PAD_DEFAULTS.release), oneShot: bool(x.oneShot, true),
-    choke: Math.round(within(x.choke, 0, 16, 0)), tone: within(x.tone, 20, 20000, 20000),
+    choke: Math.round(within(x.choke, 0, 16, 0)), tone: within(x.tone, 20, 20000, 20000), mute: bool(x.mute, false), solo: bool(x.solo, false),
   };
 }
 

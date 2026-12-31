@@ -1,18 +1,62 @@
 // Sounds of tracks that have a patch: synthesisers, samplers, pads and drum kits.
-import { assetsOf, type Patch } from '../../state/daw';
-import { loadAsset } from '../clips/buffers';
+import type { Patch, SynthPatch } from '../../state/daw';
 import type { Voice } from '../voices';
+import { startPad } from './pads';
+import { startSampler } from './sampler';
+import { loadSet, startSet } from './sets';
+import { filesOf, loadSound, nameOfRef, refsOf } from './sounds';
+import { prepareSynth, startSynth } from './synth';
+import type { PatchNote } from './types';
 
-export interface PatchNote { pitch: number; time: number; dur: number; /** 0..1 */ vel: number; /** Seconds into the note, when playback starts in the middle of it. */ offset?: number }
+export type { PatchNote } from './types';
+export { SAMPLER_PARAMS } from './sampler';
+export { prepareSynth, synthParams } from './synth';
 
-/** Get everything ready that these patches play. Returns what could not be loaded. */
+/**
+ * Get everything ready that these patches play. Returns what could not be loaded: ids of files of the
+ * user, and names of sounds that are not installed.
+ */
 export async function loadPatches(patches: readonly Patch[], ctx: BaseAudioContext): Promise<string[]> {
-  const files = [...assetsOf({ clips: [], strips: {}, tracks: patches.map((patch) => ({ patch })) })];
-  const got = await Promise.all(files.map((id) => loadAsset(id, ctx.sampleRate).catch(() => null)));
-  return files.filter((_, i) => !got[i]);
+  const refs = [...new Set(patches.flatMap(refsOf))], sets = patches.filter((p) => p.type === 'samples');
+  const [sounds, gone] = await Promise.all([Promise.all(refs.map((r) => loadSound(r, ctx))), Promise.all(sets.map((s) => loadSet(s.set, ctx)))]);
+  return [...refs.filter((_, i) => !sounds[i]).map(nameOfRef), ...sets.filter((_, i) => !gone[i]).map((s) => s.name)];
 }
 
-/** Null when the patch has nothing to play for this note, or its sound is not ready. */
-export function startPatch(_ctx: BaseAudioContext, _dest: AudioNode, _patch: Patch, _n: PatchNote): Voice[] {
-  return [];
+/**
+ * Write out the notes of strings and struck sounds before they are due: the low ones take a tenth of a
+ * second. Resolves when everything up to `soon` ticks after `from` is there, and carries on with the
+ * rest while nothing else is happening.
+ */
+export async function prepareNotes(patches: Readonly<Record<string, Patch>>, notes: readonly { tick: number; pitch: number; channel: string }[], from: number, soon: number, rate: number): Promise<void> {
+  const seen = new Set<string>(), todo: { tick: number; patch: SynthPatch; pitch: number }[] = [];
+  const ahead = (t: number) => (t >= from ? t - from : 1e9 + t);
+  for (const n of [...notes].sort((a, b) => ahead(a.tick) - ahead(b.tick))) {
+    const patch = patches[n.channel], key = `${n.channel}|${n.pitch}`;
+    if (patch?.type !== 'synth' || seen.has(key)) continue;
+    seen.add(key);
+    todo.push({ tick: ahead(n.tick), patch, pitch: n.pitch });
+  }
+  const first = todo.filter((n) => n.tick <= soon), rest = todo.slice(first.length);
+  const work = async (list: typeof todo) => {
+    let since = performance.now();
+    for (const n of list) {
+      prepareSynth(n.patch, [n.pitch], rate);
+      if (performance.now() - since > 12) { await new Promise((r) => setTimeout(r)); since = performance.now(); }
+    }
+  };
+  await work(first);
+  void work(rest);
 }
+
+/** Empty when the patch has nothing to play for this note, or its sound is not ready. */
+export function startPatch(ctx: BaseAudioContext, dest: AudioNode, patch: Patch, n: PatchNote): Voice[] {
+  switch (patch.type) {
+    case 'synth': return startSynth(ctx, dest, patch, n);
+    case 'sampler': return startSampler(ctx, dest, patch, n);
+    case 'pads': return startPad(ctx, dest, patch, n);
+    case 'samples': return startSet(ctx, dest, patch, n);
+  }
+}
+
+/** Files of the user these patches need. */
+export { filesOf };
