@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { comboOf, type Command } from '../../app/commands';
 import { keysFor } from '../../app/keys';
-import { getUi, setUi, showEditor, useStudio, useUi } from '../../app/studio';
+import { getUi, setUi, showEditor, useShows, useStudio, useUi } from '../../app/studio';
 import type { Project } from '../../state/project';
 import { shapedSeconds } from '../../audio/clips/buffers';
 import { engine } from '../../audio/engine';
@@ -44,6 +44,8 @@ const FINE_STEP = 0.01;
 /** Everything that can be done to the regions on the timeline, shared by the menu, the keys and the pointer. */
 export function useClipActions(takes?: Takes) {
   const { api, project: p, toast, flats } = useStudio();
+  /** Said beside what belongs to a higher level, as the command search does. */
+  const above = useShows('studio') ? undefined : 'Studio';
   const ids = useRegions(p), edits = useRegionEdits(), blocks = useBlockActions(), range = useUi((s) => s.loopRegion);
   const trackId = useUi((s) => s.trackId);
   const [busy, setBusy] = useState<string | null>(null);
@@ -228,8 +230,8 @@ export function useClipActions(takes?: Takes) {
     { id: 'reverse', label: 'Reverse', checked: !!one?.reverse, run: reverse },
     { id: 'normalise', label: 'Normalise to −1 dB', run: normalise },
     { id: 'loop', label: 'Loop', checked: !!one?.loopLength, disabled: !one, hint: one ? undefined : 'Choose one recording', run: loop },
-    { id: 'sampler', label: 'Open in sampler', disabled: !one, rule: true, run: () => openInSampler(one!.asset) },
-    { id: 'chop', label: 'Chop sample', disabled: !one, run: () => chopSample(one!.asset) },
+    { id: 'sampler', label: 'Open in sampler', disabled: !one, rule: true, hint: above, run: () => openInSampler(one!.asset) },
+    { id: 'chop', label: 'Chop sample', disabled: !one, hint: above, run: () => chopSample(one!.asset) },
     { id: 'detect', label: 'Detect tempo and key', disabled: !one, run: () => void detect() },
     { id: 'match', label: 'Match the tempo of the song', run: () => void match() },
     { id: 'export', label: 'Export region as WAV', disabled: !one, run: () => void exportClip() },

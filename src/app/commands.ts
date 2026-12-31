@@ -18,7 +18,10 @@ export interface Command {
   keys?: string[];
   /** The keys it comes with, where people chose others. */
   given?: string[];
-  run: () => void;
+  /** The search also says what was typed there. */
+  run: (typed?: string) => void;
+  /** Asked when it is chosen. When it says no, `run` only says why, so nothing more is shown for it. */
+  can?: () => boolean;
   enabled?: boolean;
   /** Why it cannot be used now. Shown where a disabled command is shown. */
   why?: string;
@@ -84,13 +87,14 @@ export function useCommands(commands: Command[], base: Base = false) {
   useOwnKeys();
   const latest = useRef(commands);
   useEffect(() => { latest.current = commands; });
-  const shape = JSON.stringify(commands.map(({ run: _run, ...c }) => c));
-  const stable = useMemo(() => (JSON.parse(shape) as Omit<Command, 'run'>[]).map((c) => ({
+  const shape = JSON.stringify(commands.map(({ run: _run, can: _can, ...c }) => c));
+  const stable = useMemo(() => (JSON.parse(shape) as Omit<Command, 'run' | 'can'>[]).map((c) => ({
     ...c, level: levelOfCommand(c.id), words: WORDS[c.id] ?? c.words,
-    run: () => {
+    run: (typed?: string) => {
+      const now = latest.current.find((x) => x.id === c.id);
       // Turning something off never needs more controls.
-      if (!c.checked) raiseLevel(levelOfCommand(c.id), c.label.replace('…', ''));
-      latest.current.find((x) => x.id === c.id)?.run();
+      if (!c.checked && now?.can?.() !== false) raiseLevel(levelOfCommand(c.id), c.label.replace('…', ''));
+      now?.run(typeof typed === 'string' ? typed : undefined);
     },
   })), [shape]);
   const place = useContext(EditorPlaceContext);

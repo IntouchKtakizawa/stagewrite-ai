@@ -12,7 +12,7 @@ const EDITORS = ['chords', 'piano', 'score', 'drums', 'mixer', 'lyrics', 'audio'
 /** Names that follow what is selected or playing, said once for every case. */
 const NAMES: Readonly<Record<string, string>> = {
   'play.toggle': 'Play or stop', 'play.record': 'Record, or stop recording', 'view.theme': 'Change between light and dark', 'view.side': 'Two editors side by side',
-  'song.mute': 'Mute the track', 'song.solo': 'Solo the track', 'song.trackdelete': 'Delete the track', 'song.freeze': 'Freeze the track', 'song.bounce': 'Bounce the track',
+  'song.mute': 'Mute the track', 'song.solo': 'Solo the track', 'song.trackdelete': 'Delete the track', 'song.trackrename': 'Rename the track', 'song.freeze': 'Freeze the track', 'song.bounce': 'Bounce the track',
   'edit.copy@chords': 'Copy chord, or all chords', 'chord.lock': 'Lock or unlock chord', 'notes.toScale': 'Move notes into the scale', 'view.fit': 'Zoom to fit, or to the selected notes',
   'notes.up': 'Up a semitone', 'notes.down': 'Down a semitone', 'notes.scaleUp': 'Up a scale step', 'notes.scaleDown': 'Down a scale step',
   'score.input': 'Write notes, or stop', 'score.done': 'Stop writing notes, or clear the selection', 'score.rest': 'Write a rest, or turn notes into rests',

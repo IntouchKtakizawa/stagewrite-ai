@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import type { Arrangement } from '../../audio/arrange';
 import { engine } from '../../audio/engine';
 import { useCommands, type Command } from '../../app/commands';
+import { editTempo } from '../../app/focusOn';
 import { setUi, showEditor, useShows, useStudio, useUi } from '../../app/studio';
 import { setPlayScope, usePlayhead, useTransport } from '../../app/transport';
 import { MenuButton, MenuPopup, type MenuItem } from '../../components/Menu';
@@ -11,6 +12,7 @@ import { tempoOf } from '../../music/tempo';
 import { uid } from '../../music/theory';
 import { placeMarker, placeTempo } from '../../state/marks';
 import { barTicks } from '../../music/timing';
+import { isFrozen } from '../../state/freeze';
 import { LIMITS, updatePlayback } from '../../state/project';
 import { hiddenIn, membersOf, shownOrder } from '../../state/stacks';
 import { inView, listBuses, listChannels, listRows, masterChannel, rowOf } from '../band/channels';
@@ -261,7 +263,7 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
   const addMark = () => api.update((prev) => placeMarker(prev, engine.tick));
   const addTempo = () => {
     const tick = Math.round(engine.tick);
-    if (!tick) { toast('At the start of the song, change the tempo in the bar at the top. Put the playhead where the tempo should change.'); return; }
+    if (!tick) { editTempo(); toast('This is the tempo from the start. Put the playhead where the tempo should change.'); return; }
     const there = p.tempo.find((t) => t.tick === tick);
     if (there) { setMark(there.id); return; }
     const id = uid() + uid();
@@ -270,7 +272,9 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
   };
 
   // ---------- commands ----------
-  const channel = channels.find((c) => c.id === selectedId), several = chosen.ids.length > 1, kind = chosen.ids.some((id) => p.buses.some((b) => b.id === id)) ? 'channel' : 'track', them = several ? `${chosen.ids.length} ${kind}s` : channel?.name ?? 'track';
+  const channel = channels.find((c) => c.id === selectedId), several = chosen.ids.length > 1, kind = chosen.ids.some((id) => p.buses.some((b) => b.id === id)) ? 'channel' : 'track', them = several ? `${chosen.ids.length} ${kind}s` : channel ? `${p.buses.some((b) => b.id === channel.id) ? 'bus' : channel.kind === 'stack' ? 'folder' : 'track'}: ${channel.name}` : 'track';
+  /** Freezing an empty track only says that it is empty. */
+  const plays = (id: string) => isFrozen(p, id) || arrangement.notes.some((n) => n.channel === id) || p.clips.some((c) => c.trackId === id);
   const section = p.sections[active];
   const lastSection = p.sections.length - 1, own = selectedId ? tracks.channelItems(selectedId) : [];
   useCommands([
@@ -284,14 +288,16 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
     { id: 'song.mute', label: `Mute ${them}`, menu: 'Song', group: 'track', keys: ['Alt+M'], enabled: !!channel, checked: !!channel?.mute, run: () => { if (channel) tracks.toggle(channel.id, 'mute'); } },
     { id: 'song.solo', label: `Solo ${them}`, menu: 'Song', group: 'track', keys: ['Alt+O'], enabled: !!channel, checked: !!channel?.solo, run: () => { if (channel) tracks.toggle(channel.id, 'solo'); } },
     { id: 'song.trackdelete', label: `Delete ${them}`, menu: 'Song', group: 'track', keys: ['Alt+Shift+Backspace'], enabled: !!channel, run: () => { if (channel) tracks.remove(...together(p, channel.id)); } },
+    { id: 'song.trackrename', label: several || !channel ? 'Rename track' : `Rename ${them}`, menu: 'Song', group: 'track', hidden: true, enabled: !!channel && !several, why: several ? 'several are chosen' : 'choose a track first', run: () => { if (channel) { setUi({ mode: 'studio', ...(phone ? { pane: 'arrange' as const } : {}) }); setRenamingTrack(channel.id); } } },
     { id: 'song.trackall', label: 'Select all tracks', menu: 'Song', group: 'track', enabled: seen.length > 0, run: () => chosen.all(seen) },
     { id: 'song.trackshow', label: 'Show hidden tracks', menu: 'Song', group: 'track', enabled: hidden.length > 0, why: 'no track is hidden', run: () => tracks.show(hidden) },
     { id: 'song.marker', label: 'Add marker at the playhead', menu: 'Song', group: 'marks', keys: ['Alt+J'], run: addMark },
-    { id: 'song.tempo', label: 'Change tempo at the playhead…', menu: 'Song', group: 'marks', keys: ['Alt+B'], run: addTempo },
-    ...(['bounce', 'freeze'] as const).map((id): Command => { const it = selectedId ? own.find((m) => m.id === id) : undefined; return { id: `song.${id}`, label: it ? `${it.label}: ${channel?.name ?? 'track'}` : id === 'freeze' ? 'Freeze a track' : 'Bounce a track', menu: 'Song', group: 'track', hidden: true, enabled: !!it && !it.disabled, why: it?.why ?? 'choose a track first', run: () => it?.run?.() }; }),
+    { id: 'song.tempo', label: 'Change tempo at the playhead…', menu: 'Song', group: 'marks', keys: ['Alt+B'], can: () => Math.round(engine.tick) > 0, run: addTempo },
+    ...(['bounce', 'freeze'] as const).map((id): Command => { const it = selectedId ? own.find((m) => m.id === id) : undefined; return { id: `song.${id}`, label: it ? `${id === 'freeze' ? (channel && isFrozen(p, channel.id) ? 'Unfreeze track' : 'Freeze track') : it.label}: ${channel?.name ?? 'track'}` : id === 'freeze' ? 'Freeze a track' : 'Bounce a track', menu: 'Song', group: 'track', hidden: true, enabled: !!it && !it.disabled, why: it?.why ?? 'choose a track first', can: () => !!selectedId && plays(selectedId), run: () => it?.run?.() }; }),
     { id: 'play.loopsection', label: 'Loop this section', menu: 'Playback', group: 'loop', keys: ['Alt+L'], run: () => loopSection(active) },
     { id: 'play.loopclear', label: 'Clear loop region', menu: 'Playback', group: 'loop', keys: ['Alt+Shift+L'], enabled: !!loop, run: () => setUi({ loopRegion: null }) },
     ...takes.commands,
+    { id: 'view.snap', label: 'Snap to the grid', menu: 'View', group: 'zoom', hidden: true, checked: snap !== 'off', run: () => setArrange({ snap: snap === 'off' ? 'smart' : 'off' }) },
     { id: 'view.zoomin', label: 'Zoom arrangement in', menu: 'View', group: 'zoom', keys: ['Alt+X'], repeat: true, run: () => zoomBy(1.35) },
     { id: 'view.zoomout', label: 'Zoom arrangement out', menu: 'View', group: 'zoom', keys: ['Alt+C'], repeat: true, run: () => zoomBy(1 / 1.35) },
     { id: 'view.zoomfit', label: 'Fit song', menu: 'View', group: 'zoom', keys: ['Alt+Z'], checked: mode === 'fit', run: () => setArrange({ zoom: 'fit' }) },
@@ -329,6 +335,7 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
                 <MenuButton label="Arrangement view" items={[
                   { id: 'in', label: 'Zoom in', run: () => zoomBy(1.6) }, { id: 'out', label: 'Zoom out', run: () => zoomBy(1 / 1.6) },
                   { id: 'fit', label: 'Fit song', checked: mode === 'fit', run: () => setArrange({ zoom: 'fit' }) },
+                  ...(!studio && snap !== 'smart' ? [{ id: 'snap', label: 'Snap to the grid', items: snapItems }] : []),
                   ...(studio ? [
                     { id: 'follow', label: 'Follow the playhead', checked: follow, run: () => setArrange({ follow: !follow }), rule: true },
                     { id: 'automation', label: 'Show automation', checked: automation, run: () => setArrange({ automation: !automation }) },
@@ -342,8 +349,9 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
             ) : (
               <>
                 <span className="arr-corner-start">{addButton}{hidden.length > 0 && <MenuButton className="arr-hidden" label={`${hidden.length} hidden ${hidden.length === 1 ? 'track' : 'tracks'}`} title="Tracks that play without being shown" items={tracks.hiddenItems()}>{hidden.length} hidden</MenuButton>}</span>
-                {studio && <><MenuButton className="arr-snap" label={`Snap: ${snapName.label}`} title="What dragging sticks to, and what it does" items={[...snapItems, ...toolItems]}>{snapName.short}</MenuButton>
-                <button type="button" className="icon-btn automation" aria-pressed={automation} aria-label="Show automation" title="Show automation" onClick={() => setArrange({ automation: !automation })}><IconAutomation size={15} /></button>
+                {/* A choice made with more controls still holds with few, so it can be seen and changed there. */}
+                {(studio || snap !== 'smart') && <MenuButton className="arr-snap" label={`Snap: ${snapName.label}`} title="What dragging sticks to, and what it does" items={studio ? [...snapItems, ...toolItems] : snapItems}>{snapName.short}</MenuButton>}
+                {studio && <><button type="button" className="icon-btn automation" aria-pressed={automation} aria-label="Show automation" title="Show automation" onClick={() => setArrange({ automation: !automation })}><IconAutomation size={15} /></button>
                 <button type="button" className="icon-btn" aria-pressed={follow} aria-label="Follow the playhead" title="Follow the playhead" onClick={() => setArrange({ follow: !follow })}><IconFollow size={15} /></button></>}
                 <span className="arr-zoom" role="group" aria-label="Zoom">
                   <button type="button" className="icon-btn" aria-label="Zoom out" title="Zoom out" onClick={() => zoomBy(1 / 1.35)}><IconMinus size={13} /></button>

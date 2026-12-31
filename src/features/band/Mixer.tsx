@@ -6,6 +6,7 @@ import { IconPlus, IconX } from '../../components/Icons';
 import { Seg } from '../../components/ui';
 import { channelPan } from '../../state/mixer';
 import { updatePlayback } from '../../state/project';
+import { finishName } from '../mixer/finish';
 import { useBounceJob } from '../mixer/bounceJob';
 import { Level, StackTab, Strip, type RecordArm } from '../mixer/Strip';
 import { modeItems, useModeOfAll } from '../mixer/useAutomation';
@@ -51,7 +52,7 @@ export function Mixer({ recordArm }: MixerProps) {
   const view = useView(), advanced = useShows('advanced'), page = advanced ? view.page : 'strips', job = useBounceJob(), phone = useLayout() === 'phone';
   const list = useRef<HTMLDivElement>(null);
   const pb = p.playback;
-  const master: Channel = { id: 'master', name: 'Master', sound: p.master.style === 'classic' ? 'Classic' : 'Clean', colour: 'var(--text)', band: false, kind: 'bus', icon: 'wave', volume: p.master.volume, mute: false, solo: false };
+  const master: Channel = { id: 'master', name: 'Master', sound: finishName(p), colour: 'var(--text)', band: false, kind: 'bus', icon: 'wave', volume: p.master.volume, mute: false, solo: false };
   const rows = listRows(p), buses = listBuses(p), hidden = hiddenIn(p);
   const chosen = useChosen(selectedId, [...rows.filter((c) => c.kind !== 'stack'), ...buses].map((c) => c.id)), picked = chosen.ids;
   const channels = [...rows.filter((c) => c.kind !== 'stack'), ...buses].map((c) => c.id).concat('master'), mode = useModeOfAll(picked.length ? picked : channels);
@@ -64,7 +65,7 @@ export function Mixer({ recordArm }: MixerProps) {
     if (!el || !strip) return;
     if (strip.offsetLeft < el.scrollLeft) el.scrollLeft = strip.offsetLeft;
     else if (strip.offsetLeft + strip.offsetWidth > el.scrollLeft + el.clientWidth) el.scrollLeft = strip.offsetLeft + strip.offsetWidth - el.clientWidth;
-  }, [selectedId, p.buses.length]);
+  }, [selectedId, p.buses.length, view.wide]);
 
   const show = (c: Channel) => <Strip key={c.id} channel={c} pan={channelPan(p, c.id)} selected={c.id === selectedId} actions={actions} chosen={chosen} arm={p.tracks.some((t) => t.id === c.id && t.kind === 'audio') ? recordArm?.(c.id) : undefined} />;
   const end = show(master);

@@ -57,6 +57,7 @@ describe('finding effects', () => {
     const first = (words: string) => findEffects(words, new Set())[0]?.effects[0]?.id;
     expect(first('delay')).toBe('delay');
     expect([first('limi'), first('echo'), first('vocal zzz')]).toEqual(['limiter', 'delay', undefined]);
+    expect(['bass boost', 'autotune', 'auto-tune', 'pan', 'robot', 'muffled', 'compresor', 'equalizer', 'reverb'].map(first)).toEqual(['eq3', 'tune', 'tune', 'gain', 'tune', 'eq3', 'compressor', 'eq3', 'reverb']);
   });
   it('shows all, favourites first', () => {
     const shelves = findEffects('', new Set(['gain']));

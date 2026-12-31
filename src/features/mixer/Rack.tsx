@@ -6,7 +6,7 @@ import { IconMore, IconPlus } from '../../components/Icons';
 import { MenuButton, MenuPopup, type MenuItem } from '../../components/Menu';
 import { macrosOf, mappedParam, removeMacro, renameMacro, turnMacro } from '../../state/macros';
 import { DAW_LIMITS, type Insert, type Macro, type Send } from '../../state/daw';
-import { addInserts, addSend, channelName, insertsFull, mixerOrder, moveInsert, removeInsert, removeSend, routeRefusal, setInsertOn, setOutput, setSend, stripOf } from '../../state/mixer';
+import { addBus, addInserts, addSend, channelName, insertsFull, mixerOrder, moveInsert, newBus, removeInsert, removeSend, routeRefusal, setInsertOn, setOutput, setSend, stripOf } from '../../state/mixer';
 import { Fader } from '../band/Fader';
 import { dbLabel } from '../band/taper';
 import type { useChannelActions } from '../band/useChannelActions';
@@ -48,6 +48,12 @@ export function Rack({ id, name, actions }: { id: string; name: string; actions:
   const busItems = (run: (bus: string) => void, current?: string): MenuItem[] => p.buses.filter((b) => b.id !== id).map((b) => { const why = routeRefusal(p, id, b.id); return { id: b.id, label: b.name, checked: current === undefined ? undefined : current === b.id, disabled: !!why, why: why ?? undefined, run: () => run(b.id) }; });
   const sends = strip.sends.filter((s) => p.buses.some((b) => b.id === s.bus));
   const sendTo = (bus: string) => api.update((q) => addSend(q, id, bus));
+  /** A bus for this send, with its effect in place, so that something is heard at once. The sound itself comes from the channel, so the bus has none of it. */
+  const sendNew = (name?: string, type?: string) => {
+    const bus = newBus(api.current(), name), inserts = type ? fromRecipes([{ type, params: { mix: 100 } }]) : [];
+    api.update((q) => addSend(addInserts(addBus(q, bus), bus.id, inserts), id, bus.id));
+  };
+  const noBus = { disabled: actions.busesFull || sends.length >= DAW_LIMITS.sends, why: actions.busesFull ? `a song holds up to ${DAW_LIMITS.buses} buses` : `a channel holds up to ${DAW_LIMITS.sends} sends` };
   const outputs: MenuItem[] = [
     { id: 'master', label: 'Master', checked: strip.output === 'master', run: () => api.update((q) => setOutput(q, id, 'master')) },
     ...busItems((bus) => { const why = routeRefusal(api.current(), id, bus); if (why) toast(why); else api.update((q) => setOutput(q, id, bus)); }, strip.output),
@@ -65,7 +71,9 @@ export function Rack({ id, name, actions }: { id: string; name: string; actions:
           {sends.length > 0 && <ul className="sends" aria-label={`Sends of ${name}`}>{sends.map((s) => <SendRow key={s.bus} send={s} channel={id} name={name} />)}</ul>}
           <MenuButton className="rack-add" label={`Add a send to ${name}`} title="Send a part of this channel to a bus" items={[
             ...busItems(sendTo).map((m) => (sends.some((s) => s.bus === m.id) ? { ...m, disabled: true, why: 'already sends there' } : sends.length >= DAW_LIMITS.sends ? { ...m, disabled: true, why: `a channel holds up to ${DAW_LIMITS.sends} sends` } : m)),
-            { id: 'new', label: 'New bus', rule: true, disabled: actions.busesFull, why: `a song holds up to ${DAW_LIMITS.buses} buses`, run: () => sendTo(actions.createBus()) },
+            { id: 'reverb', label: 'New reverb', rule: true, ...noBus, run: () => sendNew('Reverb', 'reverb') },
+            { id: 'echo', label: 'New echo', ...noBus, run: () => sendNew('Echo', 'delay') },
+            { id: 'new', label: 'Empty bus', ...noBus, run: () => sendNew() },
           ]}><IconPlus size={12} />Send</MenuButton>
           {(advanced || strip.output !== 'master') && <MenuButton className="rack-out" label={`Output of ${name}: ${channelName(p, strip.output)}`} title="Where this channel goes" items={outputs}><small>To</small><span>{channelName(p, strip.output)}</span></MenuButton>}
         </>

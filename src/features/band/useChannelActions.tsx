@@ -11,6 +11,7 @@ import {
 } from '../../state/project';
 import { DAW_LIMITS, type BandChannel } from '../../state/daw';
 import { writeOut } from '../../state/writeOut';
+import { finishItems } from '../mixer/finish';
 import { freeze, holds, isFrozen, unfreeze } from '../../state/freeze';
 import { addBus, addInserts, busOf, channelName, copyStrip, groupChannels, laneOf, moveBus, newBus, pasteStrip, placeBounce, removeInsert, setChannelPan, setOutput, stripOf, updateBus } from '../../state/mixer';
 import {
@@ -283,6 +284,7 @@ export function useChannelActions() {
   /** Choices for what plays a channel: an instrument, a bass line or a beat. */
   const soundItems = (id: string): MenuItem[] => {
     const pb = p.playback;
+    if (id === 'master') return finishItems({ api, toast }, p);
     if (id === 'chords') return (Object.keys(INSTRUMENTS) as ChordInstrument[]).map((i) => ({ id: i, label: INSTRUMENTS[i].label, checked: pb.instrument === i, run: () => update((prev) => updatePlayback(prev, { instrument: i })) }));
     if (id === 'bass') return BASS_STYLES.map((b) => ({ id: b.value, label: b.label, checked: pb.bass === b.value, run: () => update((prev) => updatePlayback(prev, { bass: b.value })) }));
     if (id === 'drums') return [
