@@ -29,7 +29,13 @@ Ticks become seconds only through `TempoMap` (`src/music/tempo.ts`, `tempoOf(pro
 
 An effect is a `KernelEffect` in `src/audio/fx/kernels/` (see `fx/types.ts`): parameters and a `create(sampleRate)` that returns a `process` function on stereo blocks of up to 128 samples. It runs in the audio thread through `fx/worklet.ts` and is listed in `kernels/index.ts`. Kernels allocate nothing while processing, smooth what would click (`Smooth`), declare their exact latency in samples, and declare their tail. Effects made of browser nodes are `NativeEffect`s in `fx/native.ts`. Hosted plugins register with `addFxHost(prefix, …)`.
 
-Effect and parameter ids are saved in songs: never rename one.
+Effect and parameter ids are saved in songs: never rename one. An effect rests after eight seconds with nothing in and nothing out.
+
+Plugins are effects whose id begins with `wam-`. See `PLUGINS.md`.
+
+## Automation, markers and tempo
+
+`Project.automation` holds lanes of points in ticks, each for a channel and one of its targets (`AutomationLane` in `daw.ts`). `src/features/arrange/automation.ts` says what can be a target and draws the line; the `Desk` turns it into ramps on `AudioParam`s, the same live and in an export. Tempo changes are `Project.tempo`, and `TempoMap` is the only place that turns ticks into seconds.
 
 ## Instruments
 

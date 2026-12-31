@@ -1,6 +1,8 @@
-# StageWrite Studio 3
+# StageWrite Studio 4
 
-A songwriting and arranging studio that runs in the browser. Write chords, melodies, drums and lyrics, arrange them on a timeline, edit them as notes or as notation, and export MIDI, MusicXML or audio.
+A music studio that runs in the browser. Write chords, melodies, drums and lyrics, record and import sound, cut it up, mix it, master it, and export audio, stems, MIDI or MusicXML.
+
+Version 4 is a beta. [What works, what does not and what was never tried](docs/studio-4/STATUS.md)
 
 **[Open the app](https://stagewrite.is-local.org/)**
 
@@ -9,11 +11,16 @@ It can be installed: on iPhone use *Share, Add to Home Screen*; in Chrome use *I
 ## What it does
 
 - **Arrange.** Sections and tracks on one timeline. Move, copy, repeat and transpose sections, loop a region, and set level, pan, mute and solo per track.
+- **Record.** Choose a microphone or interface, set the level, count in, punch in and out, and keep every take. Lateness is measured and corrected.
+- **Import.** WAV, MP3, FLAC, AIFF, M4A, AAC and OGG, several at once, onto tracks of their own.
+- **Audio editor.** Split, trim, fade, stretch, change the pitch, reverse, and fit to the beat, always without touching the original.
+- **Sampler.** Cut a recording into slices, play them on 16 pads or across the keys, record what you play, and keep it as an instrument.
+- **Mixer.** Effects, sends, buses, groups, automation on the timeline, and mastering with loudness and true peak. 40 effects, among them pitch correction and guitar amplifiers.
 - **Piano roll.** Draw, move, resize and copy notes, edit velocity, quantise, transpose, and record from the computer keyboard or a MIDI keyboard.
 - **Score.** Engraved notation that can be edited with the mouse, the keyboard or a thumb, with triplets, ties, accidentals and chord symbols, and a print view.
 - **Chords.** Type them (`F#m7b5`, `G/B`), pick them by function, swap them for suggested alternatives, and see them on guitar, ukulele or piano.
 - **Compose.** Ideas for chords, melodies, harmonies, bass, backing and variations. Each idea can be heard in the song before it is applied, locked chords stay, and applying is one undo step.
-- **Band.** Sampled instruments, a step sequencer for drums, chord rhythms, bass styles, swing and a mixer.
+- **Band.** Sampled and synthesised instruments with 291 presets, 15 drum kits, a step sequencer for drums, chord rhythms, bass styles, swing and a mixer.
 - **Lyrics.** Line numbers, syllable estimates, and a reading view with the chords.
 - **Projects.** Search, folders, favourites, templates, versions that can be restored, and a bin.
 - **Learn and Tuner.** What each chord does in the song, and a microphone tuner for guitar, bass and ukulele.
@@ -26,7 +33,7 @@ Songs are saved as you work, in this browser's own storage (IndexedDB). There ar
 
 Compose uses music theory rules that run on your device. No AI service is involved. Microphone sound is measured on the device and never leaves it.
 
-Songs made with version 2 are copied into the new library the first time version 3 opens. The originals are left as they were.
+Songs from versions 2 and 3 open in version 4. Songs of version 2 are copied, and the originals are left as they were. A song saved by version 4 does not open in version 3.
 
 ## Import and export
 
@@ -34,8 +41,9 @@ Songs made with version 2 are copied into the new library the first time version
 | --- | --- | --- |
 | MIDI (`.mid`) | Up to 24 tracks; the first tempo is kept | All tracks, chords, bass and drums |
 | MusicXML | `.musicxml`, `.xml`, `.mxl` | `.musicxml` |
-| Audio | | WAV, up to 20 minutes |
-| Backup (`.json`) | Yes | Yes, without old versions and deleted songs |
+| Audio | WAV, MP3, FLAC, AIFF, M4A, AAC, OGG | WAV at 16, 24 or 32 bit, up to 20 minutes, whole or as stems |
+| Package (`.stagewrite`) | Yes | A song with every sound in it |
+| Backup (`.json`) | Yes | Yes, without recordings, old versions and deleted songs |
 | Share link | Yes | Yes |
 
 ## Develop
