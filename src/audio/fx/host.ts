@@ -1,6 +1,7 @@
 // Puts effects into an audio graph, live or offline.
 import type { Insert } from '../../state/daw';
-import { readyAsset } from '../clips/buffers';
+import { onAssets } from '../../state/assets';
+import { loadAsset } from '../clips/buffers';
 import { KERNELS } from './kernels';
 import { NATIVE, type NativeEffect } from './native';
 import { fillParams, type KernelEffect } from './types';
@@ -28,6 +29,33 @@ const natives = new Map<string, NativeEffect>(NATIVE.map((k) => [k.id, k]));
 const loading = new WeakMap<BaseAudioContext, Promise<void>>();
 const loaded = new WeakSet<BaseAudioContext>();
 
+// Files that effects use, such as impulse responses. Held here for each context, because the shared
+// memory of decoded files may drop one between loading it and building the effect. A text instead of a
+// sound says why there is none: that is an answer too, and asking again at once would go on for ever.
+interface File { sound: AudioBuffer | string; round: number }
+const files = new WeakMap<BaseAudioContext, Map<string, File>>();
+/** Goes up when files are added, so one that was missing is looked for again. */
+let round = 0;
+onAssets(() => { round++; });
+
+const fileOf = (i: Insert): string | undefined => (natives.get(i.type)?.asset ? i.asset : undefined);
+function fileAt(ctx: BaseAudioContext, id: string): AudioBuffer | string | undefined {
+  const f = files.get(ctx)?.get(id);
+  return f && (typeof f.sound !== 'string' || f.round === round) ? f.sound : undefined;
+}
+/** Never rejects: one bad file must not take every other effect with it. The effect that needs it fails when it is built. */
+async function loadFiles(ctx: BaseAudioContext, inserts: readonly Insert[]): Promise<void> {
+  const wanted = new Set(inserts.map(fileOf).filter((id) => id !== undefined));
+  const held = files.get(ctx) ?? new Map<string, File>();
+  files.set(ctx, held);
+  for (const id of held.keys()) if (!wanted.has(id)) held.delete(id);
+  await Promise.all([...wanted].filter((id) => fileAt(ctx, id) === undefined).map(async (id) => {
+    const now = round;
+    const sound = await loadAsset(id, ctx.sampleRate).then((b) => b ?? 'its audio file is not on this device', () => 'its audio file could not be read');
+    held.set(id, { sound, round: now });
+  }));
+}
+
 /** Load what these effects need. Songs without effects never load any of it. */
 export async function prepareFx(ctx: BaseAudioContext, inserts: readonly Insert[]): Promise<void> {
   const jobs: Promise<void>[] = [];
@@ -40,17 +68,27 @@ export async function prepareFx(ctx: BaseAudioContext, inserts: readonly Insert[
     }
     jobs.push(p);
   }
+  if (inserts.some(fileOf)) jobs.push(loadFiles(ctx, inserts));
   for (const h of hosts) { const mine = inserts.filter((i) => i.type.startsWith(h.prefix)); if (mine.length && h.prepare) jobs.push(h.prepare(ctx, mine)); }
   await Promise.all(jobs);
 }
-export const fxReady = (ctx: BaseAudioContext, inserts: readonly Insert[]) => loaded.has(ctx) || !inserts.some((i) => kernels.has(i.type));
+export const fxReady = (ctx: BaseAudioContext, inserts: readonly Insert[]) => (loaded.has(ctx) || !inserts.some((i) => kernels.has(i.type))) && inserts.every((i) => { const id = fileOf(i); return id === undefined || fileAt(ctx, id) !== undefined; });
 
-/** Null for an effect this version does not have; the sound then goes straight past its place. */
+/**
+ * Null for an effect this version does not have, or while what it needs is loading; the sound then goes
+ * straight past its place. Throws when its file is missing, which stops an export.
+ */
 export function makeFx(ctx: BaseAudioContext, i: Insert, failed: (message: string) => void): FxNode | null {
   const k = kernels.get(i.type);
   if (k) return loaded.has(ctx) ? kernelNode(ctx, k, i, failed) : null;
   const n = natives.get(i.type);
-  if (n) return nativeNode(ctx, n, i);
+  if (n) {
+    const id = fileOf(i), file = id === undefined ? null : fileAt(ctx, id);
+    if (file === undefined) return null;
+    // Bypassed, it is not heard and nothing is wrong. It is built once it is switched on.
+    if (typeof file === 'string') { if (i.on) throw new Error(`${n.name}: ${file}`); return null; }
+    return nativeNode(ctx, n, i, file);
+  }
   return hosts.find((h) => i.type.startsWith(h.prefix))?.host(ctx, i, failed) ?? null;
 }
 
@@ -83,24 +121,30 @@ function kernelNode(ctx: BaseAudioContext, fx: KernelEffect, i: Insert, failed: 
   };
 }
 
-function nativeNode(ctx: BaseAudioContext, fx: NativeEffect, i: Insert): FxNode {
+function nativeNode(ctx: BaseAudioContext, fx: NativeEffect, i: Insert, file: AudioBuffer | null): FxNode {
   const input = ctx.createGain(), output = ctx.createGain(), dry = ctx.createGain(), wet = ctx.createGain();
   input.channelCount = 2; input.channelCountMode = 'explicit';
   const latency = Math.round(fx.latency?.(ctx.sampleRate) ?? 0) / ctx.sampleRate;
-  const parts = fx.build(ctx, fillParams(fx.params, i.params), i.asset ? readyAsset(i.asset, ctx.sampleRate) ?? null : null);
+  const parts = fx.build(ctx, fillParams(fx.params, i.params), file);
   dry.gain.value = i.on ? 0 : 1; wet.gain.value = i.on ? 1 : 0;
   if (latency) { const d = ctx.createDelay(1); d.delayTime.value = latency; input.connect(d).connect(dry); } else input.connect(dry);
   input.connect(parts.input); parts.output.connect(wet).connect(output); dry.connect(output);
   let on = i.on, last = i.params;
+  const heldBefore = new Set<string>();
   return {
     input, output, latency,
     apply(next, held) {
       if (next.on !== on) { on = next.on; dry.gain.setTargetAtTime(on ? 0 : 1, ctx.currentTime, 0.005); wet.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.005); }
-      if (next.params === last) return;
+      const p = fillParams(fx.params, next.params), moved = parts.automatable ?? {};
+      let released = false;
+      for (const id of Object.keys(moved)) {
+        // What a line moves is left alone, by handing over the value that is there now.
+        if (held.has(id)) { heldBefore.add(id); p[id] = moved[id].value; }
+        else if (heldBefore.delete(id)) { moved[id].cancelScheduledValues(0); released = true; }
+      }
+      if (next.params === last && !released) return;
       last = next.params;
-      const p = fillParams(fx.params, next.params);
-      for (const id of held) delete p[id];
-      parts.update(p, ctx.currentTime);
+      parts.update(p, ctx.currentTime, held);
     },
     param: (id) => parts.automatable?.[id] ?? null,
     watch: () => () => {},

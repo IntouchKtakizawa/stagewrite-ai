@@ -63,6 +63,42 @@ export class DelayLine {
   write(x: number) { this.at = (this.at + 1) & this.mask; this.buf[this.at] = flush(x); }
   /** `delay` 0 is the sample written last. */
   read(delay: number): number { const i = Math.floor(delay), f = delay - i, a = this.buf[(this.at - i) & this.mask], b = this.buf[(this.at - i - 1) & this.mask]; return a + (b - a) * f; }
+  /** Like `read`, along a curve through four samples. Moving delays sound dull without it. `delay` is at least 1. */
+  curve(delay: number): number {
+    const i = Math.floor(delay), f = delay - i, { buf, mask } = this, k = this.at - i;
+    const a = buf[(k + 1) & mask], b = buf[k & mask], c = buf[(k - 1) & mask], d = buf[(k - 2) & mask], s = (c - a) / 2, t = b - c, v = s + t, w = v + t + (d - b) / 2;
+    return (((w * f - v - w) * f + s) * f) + b;
+  }
   tap(delay: number): number { return this.buf[(this.at - delay) & this.mask]; }
   clear() { this.buf.fill(0); }
+}
+
+/** Goes round and round, 0..1. Both sides read the same one at different places, so they stay together. */
+export class Phase {
+  value = 0;
+  private sampleRate: number;
+  constructor(sampleRate: number, start = 0) { this.sampleRate = sampleRate; this.value = start; }
+  /** Moves on and gives where it was. */
+  next(hz: number, samples = 1): number { const v = this.value; this.value += (hz * samples) / this.sampleRate; this.value -= Math.floor(this.value); return v; }
+}
+export const sine = (phase: number) => Math.sin(2 * Math.PI * phase);
+
+/** Hiss that is the same every time, so an export can be repeated exactly. */
+export class Noise {
+  private seed: number;
+  constructor(seed: number) { this.seed = seed | 1; }
+  /** 0..1 */
+  next(): number { this.seed ^= this.seed << 13; this.seed ^= this.seed >>> 17; this.seed ^= this.seed << 5; return (this.seed >>> 0) / 4294967296; }
+}
+
+/** Splits both sides at a frequency, 24 dB an octave (Linkwitz-Riley). Low and high together are as loud as before at every frequency, only turned in phase, just as an allpass filter with a Q of 0.707 turns it. */
+export class Crossover {
+  lowL = 0; lowR = 0; highL = 0; highR = 0;
+  private lp: Biquad[]; private hp: Biquad[];
+  constructor(sampleRate: number) { this.lp = [new Biquad(sampleRate), new Biquad(sampleRate)]; this.hp = [new Biquad(sampleRate), new Biquad(sampleRate)]; }
+  set(hz: number) { for (const f of this.lp) f.set('lowpass', hz); for (const f of this.hp) f.set('highpass', hz); }
+  split(l: number, r: number) {
+    this.lowL = this.lp[1].left(this.lp[0].left(l)); this.lowR = this.lp[1].right(this.lp[0].right(r));
+    this.highL = this.hp[1].left(this.hp[0].left(l)); this.highR = this.hp[1].right(this.hp[0].right(r));
+  }
 }

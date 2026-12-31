@@ -4,8 +4,8 @@ import type { EffectBase, Params } from './types';
 export interface NativeParts {
   input: AudioNode;
   output: AudioNode;
-  /** Apply values from now on. Must not click. */
-  update(p: Params, time: number): void;
+  /** Apply values from now on, except to those in `held`, which automation is moving. Must not click. */
+  update(p: Params, time: number, held: ReadonlySet<string>): void;
   /** Parameters that map straight onto an AudioParam, value for value, and so can be automated. */
   automatable?: Record<string, AudioParam>;
   dispose?(): void;
