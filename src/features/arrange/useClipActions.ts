@@ -5,8 +5,10 @@ import type { Project } from '../../state/project';
 import { shapedSeconds } from '../../audio/clips/buffers';
 import { engine } from '../../audio/engine';
 import type { MenuItem } from '../../components/Menu';
-import { chooseTake, clipEnd, crossfade, duplicateClips, moveClips, placeAssets, removeClips, reverseClip, splitClips, stretchClips, updateClips } from '../../state/clips';
+import { clipEnd, crossfade, duplicateClips, moveClips, placeAssets, removeClips, reverseClip, stretchClips, updateClips } from '../../state/clips';
 import type { AssetInfo } from '../../state/assets';
+import { splitTakes } from '../../state/takes';
+import type { Takes } from '../takes/useTakes';
 import { importAudioFiles } from '../io/importAudioFiles';
 import { audioFile } from './useAudioFiles';
 import { clipPeak } from './wave';
@@ -27,7 +29,7 @@ const NORMAL = 10 ** (-1 / 20);
 const nativeOr = (rate = 48000) => (rate >= 8000 && rate <= 96000 ? rate : 48000);
 
 /** Everything that can be done to the recordings on the timeline, shared by the menu, the keys and the pointer. */
-export function useClipActions() {
+export function useClipActions(takes?: Takes) {
   const { api, project: p, toast, flats } = useStudio();
   const ids = useUi((s) => s.clipIds);
   const trackId = useUi((s) => s.trackId);
@@ -72,7 +74,7 @@ export function useClipActions() {
   const remove = () => { api.update((prev) => removeClips(prev, ids)); setUi({ clipIds: new Set() }); };
   const nudge = (by: number) => api.update((prev) => moveClips(prev, ids, by), { key: 'clip-nudge' });
   const split = () => {
-    const at = engine.tick, r = splitClips(api.current(), ids, at);
+    const at = engine.tick, r = splitTakes(api.current(), ids, at);
     if (!r.ids.length) { toast('Put the playhead inside the recording to split it there.'); return; }
     api.update(() => r.project);
     setUi({ clipIds: new Set(r.ids) });
@@ -132,12 +134,9 @@ export function useClipActions() {
     { id: 'match', label: 'Match the tempo of the song', run: () => void match() },
     { id: 'export', label: 'Export region as WAV', disabled: !one, run: () => void exportClip() },
     { id: 'crossfade', label: 'Crossfade', disabled: !overlap, hint: overlap ? undefined : 'Choose two that overlap', run: () => api.update((prev) => crossfade(prev, ids)) },
-    ...(one?.takes ? [{ id: 'takes', label: 'Takes', items: takeItems() }] : []),
+    ...(one?.takes && takes ? [{ id: 'takes', label: 'Takes', items: takes.items() }] : []),
     { id: 'delete', label: 'Delete', danger: true, rule: true, run: remove },
   ];
-  const takeItems = (): MenuItem[] => p.clips.filter((c) => c.takes && c.takes === one?.takes).map((c, i) => ({
-    id: c.id, label: `Take ${i + 1}: ${c.name}`, checked: !c.mute, run: () => { api.update((prev) => chooseTake(prev, c.id)); setUi({ clipIds: new Set([c.id]) }); },
-  }));
 
   const why = 'no recording is selected';
   const commands: Command[] = [
@@ -147,5 +146,5 @@ export function useClipActions() {
     { id: 'clip.reverse', label: 'Reverse recording', menu: 'Edit', group: 'clip', enabled: some, why, run: reverse },
     { id: 'clip.normalise', label: 'Normalise recording', menu: 'Edit', group: 'clip', enabled: some, why, run: normalise },
   ];
-  return { busy, trackId, place, placeSound, placeStored, pick, remove, nudge, items, takeItems, commands };
+  return { busy, trackId, place, placeSound, placeStored, pick, remove, nudge, items, commands };
 }

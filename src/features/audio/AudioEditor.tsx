@@ -9,7 +9,9 @@ import { Seg } from '../../components/ui';
 import { NumberField } from '../../components/NumberField';
 import { tempoOf } from '../../music/tempo';
 import { addMarker, clearMarkers, cutSilence, heardTime, moveMarker, quantiseClip, removeMarker, speedForTempo } from '../../state/clipTiming';
-import { chooseTake, reverseClip, stretchClips, trimEnd, trimStart, updateClips } from '../../state/clips';
+import { reverseClip, stretchClips, updateClips } from '../../state/clips';
+import { dragEnd, dragStart, heardAt, isWaiting, lanesOf, swapTake, takeNumber } from '../../state/takes';
+import { takeOf } from '../takes/useTakes';
 import type { AudioClip } from '../../state/daw';
 import type { Project } from '../../state/project';
 import { audioFile, useAudioFiles } from '../arrange/useAudioFiles';
@@ -37,7 +39,7 @@ export function AudioEditor() {
   const { project: p } = useStudio(), actions = useClipActions(), ids = useUi((s) => s.clipIds), trackId = useUi((s) => s.trackId);
   const mine = p.clips.filter((c) => ids.has(c.id)), clip = mine[0] ?? null;
   if (clip && mine.length === 1) return <ClipEditor key={clip.id} clip={clip} />;
-  const near = p.clips.filter((c) => c.trackId === trackId && !(c.takes && c.mute)).sort((a, b) => a.start - b.start)[0];
+  const near = p.clips.filter((c) => c.trackId === trackId && !isWaiting(c)).sort((a, b) => a.start - b.start)[0];
   return (
     <div className="sm-start">
       <h2>{mine.length ? `${mine.length} recordings are selected` : 'No recording is selected'}</h2>
@@ -86,7 +88,7 @@ function ClipEditor({ clip: c }: { clip: AudioClip }) {
     if (id === 'fadeIn') { patch({ fadeIn: Math.max(0, Math.min(c.length - c.fadeOut, heard - c.offset)) }, 'fade'); return; }
     if (id === 'fadeOut') { patch({ fadeOut: Math.max(0, Math.min(c.length - c.fadeIn, c.offset + c.length - heard)) }, 'fade'); return; }
     if (id === 'end' && c.loopLength) { patch({ loopLength: Math.max(0.02, heard - c.offset) }, 'trim'); return; }
-    edit((now) => { const tick = tempoOf(now).after(c.start, heard - c.offset); return id === 'start' ? trimStart(now, c.id, tick) : trimEnd(now, c.id, tick, total); }, 'trim');
+    edit((now) => { const tick = tempoOf(now).after(c.start, heard - c.offset); return id === 'start' ? dragStart(now, c.id, tick) : dragEnd(now, c.id, tick, total); }, 'trim');
   };
   const handle = (id: string, label: string, share: number, kind: 'start' | 'end' | 'cut', text: string) => ({ at: share, label, kind, text, onDraft: (v: number | null) => setDraft(v === null ? null : { id, at: v }), onMove: (v: number) => move(id, v) });
 
@@ -134,7 +136,7 @@ function ClipEditor({ clip: c }: { clip: AudioClip }) {
     toast(`Kept ${r.ids.length} ${r.ids.length === 1 ? 'part' : 'parts'} with sound`, { label: 'Undo', run: () => { api.undoIfLatest(r.project); } });
   };
 
-  const takes = c.takes ? p.clips.filter((x) => x.takes === c.takes) : [];
+  const takes = lanesOf(p, c.takes);
   const songBpm = tempoOf(p).bpmAt(c.start), semis = Math.round(c.pitch), ready = sound.state === 'ready' && !!sound.buffer && !!total, off = !ready || busy || sound.working;
   if (sound.state === 'missing' || file.state === 'missing') return <div className="sm-start"><h2>{c.name}</h2><p>The file of this recording is not on this device. Import it again to edit and hear it.</p></div>;
   if (sound.state === 'broken') return <div className="sm-start"><h2>{c.name}</h2><p>This browser cannot read the file of this recording.</p></div>;
@@ -146,7 +148,7 @@ function ClipEditor({ clip: c }: { clip: AudioClip }) {
         <Seg label="View" value={view} options={[{ value: 'sound', label: 'Sound' }, { value: 'notes', label: 'Notes' }]} onChange={(v) => { lastView = v; setView(v); }} />
         <span role="status" className="ae-status">{sound.working || busy ? 'Working…' : ''}</span>
         <span className="sm-gap" />
-        {takes.length > 1 && <label className="ae-takes">Take <select className="select" value={c.id} onChange={(e) => { const id = e.target.value; edit((now) => chooseTake(now, id)); setUi({ clipIds: new Set([id]) }); }}>{takes.map((x, i) => <option key={x.id} value={x.id}>{i + 1}: {x.name}</option>)}</select></label>}
+        {takes.length > 1 && <label className="ae-takes">Take <select className="select" value={takeOf(p, c)?.id} onChange={(e) => { const id = e.target.value; const next = swapTake(api.current(), c.id, id), now = heardAt(next, c.takes, c.start + 1); edit(() => next); if (now) setUi({ clipIds: new Set([now.id]) }); }}>{takes.map((x) => <option key={x.id} value={x.id}>Take {takeNumber(takes, x)}, {x.length.toFixed(1)} s</option>)}</select></label>}
         <button type="button" className="btn" onClick={() => openInSampler(c.asset)}>Open in sampler</button>
         <button type="button" className="btn" onClick={() => chopSample(c.asset)}>Chop</button>
       </header>

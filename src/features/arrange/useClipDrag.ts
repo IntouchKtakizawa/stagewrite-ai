@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { setUi, useStudio, useUi } from '../../app/studio';
 import { shapedSeconds } from '../../audio/clips/buffers';
 import { tempoOf } from '../../music/tempo';
-import { clipEnd, duplicateClips, moveClips, trimEnd, trimStart, updateClips } from '../../state/clips';
+import { clipEnd, duplicateClips, moveClips, updateClips } from '../../state/clips';
 import type { Project } from '../../state/project';
+import { dragEnd, dragStart } from '../../state/takes';
 import type { Channel } from '../band/channels';
 import type { Grip } from './ClipRow';
 import { snapTick, type Grid } from './layout';
@@ -70,11 +71,13 @@ export function useClipDrag(channels: readonly Channel[], rowH: number, ppt: num
       const rows = Math.round(dy / rowH), from = channels.findIndex((x) => x.id === c.trackId), target = channels[from + rows];
       const sameTrack = g.ids.every((id) => p.clips.find((x) => x.id === id)?.trackId === c.trackId);
       const to = rows && sameTrack && target?.kind === 'audio' ? target.id : undefined;
-      run = (x) => (g.copy ? moveClips(duplicateClips(x, g.ids, 0).project, g.ids, by, to) : moveClips(x, g.ids, by, to));
-    } else if (g.grip === 'start') { const at = snap(c.start + d); run = (x) => trimStart(x, g.id, at); }
+      // A copy of a take goes alone, so there it is the copy that moves and the takes that stay.
+      const alone = p.clips.some((x) => x.takes && g.ids.includes(x.id));
+      run = (x) => { const r = g.copy ? duplicateClips(x, g.ids, 0) : null; return moveClips(r?.project ?? x, r && alone ? r.ids : g.ids, by, to); };
+    } else if (g.grip === 'start') { const at = snap(c.start + d); run = (x) => dragStart(x, g.id, at); }
     else if (g.grip === 'end') {
       const at = snap(clipEnd(p, c) + d), info = audioFile(c.asset).info, max = info ? shapedSeconds(info.seconds, c) : c.offset + c.length;
-      run = (x) => trimEnd(x, g.id, at, max);
+      run = (x) => dragEnd(x, g.id, at, max);
     } else if (g.grip === 'fadeIn') { const s = Math.max(0, tempo.between(c.start, tempo.after(c.start, c.fadeIn) + d)); run = (x) => updateClips(x, [g.id], { fadeIn: Math.min(s, c.length - c.fadeOut) }); }
     else { const s = Math.max(0, tempo.between(tempo.after(c.start, c.length - c.fadeOut) + d, clipEnd(p, c))); run = (x) => updateClips(x, [g.id], { fadeOut: Math.min(s, c.length - c.fadeIn) }); }
     setChange({ run });

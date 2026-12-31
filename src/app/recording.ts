@@ -231,7 +231,7 @@ export async function startRecording(): Promise<void> {
   set({ status: 'recording', error: null });
   // Going round makes a take of each round, which is only wanted when a region was chosen for it.
   const taking: Taking = { trackId, from: punch?.start ?? from, to: punch?.end ?? Infinity, loop: !punch && !!region };
-  if (live) { r.live = taking; r.latency = roundTrip(); desk.join(taking); } else input.keep();
+  if (live) { api.update((x) => unfreeze(x, [trackId])); r.live = taking; r.latency = roundTrip(); desk.join(taking); } else input.keep();
   const started = live || await desk.begin(from, taking).catch(() => false);
   if (run !== r) return;
   if (started) r.begun = true;
