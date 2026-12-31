@@ -175,7 +175,7 @@ test('words and chords print together, alone on the page', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-printed', '2');
 });
 
-test('words and chords print alone also with the score open, and Print the score is not promised', async ({ page }) => {
+test('words and chords print alone also with the score open', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await noPrinter(page);
   await start(page, [song('a', 'Kitchen light', { notes: WORDS })], { level: 'studio', editor: 'score' }, CURRENT);
@@ -201,6 +201,29 @@ test('renaming a section keeps its words with its chords, in one step', async ({
   await expect.poll(async () => { const s = await stored(page, 'a'); return [s!.sections[0].name, s!.notes]; }).toEqual(['Verse', WORDS]);
 });
 
+test('a name typed for one section never lands on the section that is clicked next', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await start(page, [song('a', 'Kitchen light', { notes: WORDS })], { inspector: 'details', inspectorOpen: true }, CURRENT);
+  await page.getByLabel('Name of this section').fill('Opening');
+  await page.locator('.arr-section-name').filter({ hasText: 'Chorus' }).click();
+  await expect.poll(async () => { const s = await stored(page, 'a'); return [...s!.sections.map((x) => x.name), s!.notes]; }).toEqual(['Opening', 'Chorus', WORDS.replace('Verse', 'Opening')]);
+  await expect(page.getByLabel('Name of this section')).toHaveValue('Chorus');
+});
+
+test('undoing a copy leaves it alone once it has been worked on', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await start(page, [song('a', 'Alpha')], { mode: 'projects' }, CURRENT);
+  await row(page, 'Alpha').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Duplicate' }).click();
+  await row(page, 'Alpha (copy)').dblclick();
+  await command(page, 'Add section');
+  await expect(page.locator('.doc-state')).toHaveText('Saved');
+  await page.getByRole('button', { name: 'Projects', exact: true }).first().click();
+  await page.keyboard.press(undoKey);
+  await expect(page.getByText(/has been changed since, so nothing was undone/)).toBeVisible();
+  await expect(row(page, 'Alpha (copy)')).toHaveCount(1);
+});
+
 test('words without a heading say what is missing', async ({ page }) => {
   await start(page, [song('a', 'Kitchen light', { notes: 'Morning on the water' })], { editor: 'lyrics' }, CURRENT);
   await page.getByText('Read with chords').click();
@@ -224,7 +247,7 @@ test('a number reached with Tab is replaced by what is typed', async ({ page }) 
   await expect(repeats).toHaveValue('3 times');
 });
 
-test('old messages about a song that is gone for good say so', async ({ page }) => {
+for (const old of ['Undo', 'Restore']) test(`${old} in an old message about a song that is gone for good says so`, async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await start(page, [song('a', 'Alpha'), song('b', 'Beta')], { mode: 'projects' }, { 'stagewrite3:current': 'b' });
   await row(page, 'Alpha').click();
@@ -239,7 +262,7 @@ test('old messages about a song that is gone for good say so', async ({ page }) 
   await page.getByRole('button', { name: 'Delete permanently' }).last().click();
   await expect(page.getByText('1 song deleted permanently')).toBeVisible();
   await expect(page.locator('.topbar').getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
-  await restore.click();
+  await page.locator('.toasts').getByRole('button', { name: old }).click();
   await expect(page.getByText('This song was deleted permanently.')).toBeVisible();
   await expect(page.getByText(/storage is full/)).toHaveCount(0);
 });

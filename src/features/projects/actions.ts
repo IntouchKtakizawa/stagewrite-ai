@@ -36,18 +36,27 @@ export function makeActions({ api, toast }: Pick<Studio, 'api' | 'toast'>) {
     if (!ok) toast(NOT_SAVED);
     return ok;
   };
+  const sayGone = (ids: readonly string[]) => {
+    if (!ids.some((id) => songOf(id) || loadTrash().some((t) => t.project.id === id))) toast(ids.length === 1 ? 'This song was deleted permanently.' : 'These songs were deleted permanently.');
+  };
+  /** Take away songs that were made or brought back, unless they have been worked on since. */
+  const unmake = async (songs: readonly Project[]): Promise<boolean> => {
+    const now = songs.flatMap((p) => songOf(p.id) ?? []);
+    if (now.some((p) => p.updatedAt !== songs.find((x) => x.id === p.id)!.updatedAt)) { toast(`${named(now)} ${now.length === 1 ? 'has' : 'have'} been changed since, so nothing was undone.`); return false; }
+    return now.length > 0 && !!await bin(now);
+  };
   /** Remember how to take something back, and say so when that is done. Returns the Undo button for its message. */
   const step = (what: string, ids: readonly string[], back: () => Promise<boolean>) => {
     const s: SongStep = { what, ids, back: async () => { const ok = await back(); if (ok) toast(`Undone: ${what}`); return ok; } };
     noteStep(s);
-    return { label: 'Undo', run: () => { void takeBack(s); } };
+    return { label: 'Undo', run: () => { void takeBack(s).then((done) => { if (done === null && ids.length) sayGone(ids); }); } };
   };
   const songOf = (id: string) => (id === api.current().id ? api.current() : getSong(id));
   /** Why songs that were in the bin did not come out of it. */
   const notBack = (ids: readonly string[], back: Project[] | null) => {
     const waiting = loadTrash().some((t) => ids.includes(t.project.id));
     if (!back || waiting) toast('That could not be brought back just now. It is in Recently deleted.');
-    else if (!ids.some((id) => getSong(id))) toast(ids.length === 1 ? 'This song was deleted permanently.' : 'These songs were deleted permanently.');
+    else sayGone(ids);
   };
   /** Move songs to the bin. Null when that failed, or else how to get them out again. */
   const bin = async (songs: readonly Project[]): Promise<(() => Promise<boolean>) | null> => {
@@ -119,7 +128,7 @@ export function makeActions({ api, toast }: Pick<Studio, 'api' | 'toast'>) {
       const now = Date.now();
       const copy = { ...asCopy(p, 'copy'), createdAt: now, updatedAt: now + 1 };
       if (!await upsertSong(copy)) { toast(NOT_SAVED); return null; }
-      step(`duplicate "${p.name}"`, [copy.id], async () => !!await bin([songOf(copy.id) ?? copy]));
+      step(`duplicate "${p.name}"`, [copy.id], () => unmake([copy]));
       toast(`Copied to "${copy.name}"`, { label: 'Open', run: () => open(getSong(copy.id) ?? copy) });
       return copy.id;
     },
@@ -155,7 +164,7 @@ export function makeActions({ api, toast }: Pick<Studio, 'api' | 'toast'>) {
     async restore(songs: Project[]) {
       const back = await restoreSongs(songs.map((p) => p.id));
       if (!back?.length) { notBack(songs.map((p) => p.id), back); return; }
-      step(`restore ${named(back)}`, back.map((p) => p.id), async () => !!await bin(back));
+      step(`restore ${named(back)}`, back.map((p) => p.id), () => unmake(back));
       toast(`${named(back)} ${back.length === 1 ? 'is' : 'are'} back`);
     },
     async purge(songs: Project[]) {

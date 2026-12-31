@@ -51,6 +51,8 @@ export function chordChart(p: Project, flats: boolean, key?: Pick<Project, 'toni
     lines.push(`[${s.name}]${s.repeat > 1 ? ` x${s.repeat}` : ''}${sameTs(ts, last) ? '' : ` ${tsFullLabel(ts)}`}${sameKey(now, lastKey) ? '' : ` ${noteName(now.tonic, names.flats)} ${MODES[now.mode].label}`}`);
     last = ts; lastKey = now;
     const bars = chartBars(s.chords, sectionTicks(s, p.timeSig), ts, names.flats, names.spell);
+    // Empty bars at the end say nothing to somebody who plays from this.
+    if (s.chords.length) while (bars.at(-1) === 'N.C.') bars.pop();
     if (!s.chords.length) { lines.push(`  ${bars.length} ${bars.length === 1 ? 'bar' : 'bars'} without chords`, ...words, ''); continue; }
     const width = Math.max(8, ...bars.map((b) => b.length));
     for (let i = 0; i < bars.length; i += BARS_PER_LINE) lines.push(`| ${bars.slice(i, i + BARS_PER_LINE).map((b) => b.padEnd(width)).join(' | ')} |`);

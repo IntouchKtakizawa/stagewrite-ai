@@ -1,4 +1,4 @@
-import { useId, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { setUi, useShows, useStudio, useUi, type InspectorTab } from '../../app/studio';
 import { trackSound } from '../band/channels';
 import { IconChevron, IconCopy } from '../../components/Icons';
@@ -83,10 +83,12 @@ const Row = ({ label, children }: { label: string; children: ReactNode }) => <di
 /** Text that is written to the song as it is typed, one undo step for a burst of typing. */
 function TextField({ label, value, max, late, onChange }: { label: string; value: string; max: number; /** Only once it is finished, where half a name would mean something else. */ late?: boolean; onChange: (v: string) => void }) {
   const [draft, setDraft] = useState<string | null>(null);
+  /** What it was about when typing began: a click elsewhere may choose another section before the field is left. */
+  const begun = useRef({ value, onChange });
   return (
     <input className="input" aria-label={label} value={draft ?? value} maxLength={max} autoComplete="off" spellCheck={false}
-      onFocus={() => setDraft(value)} onChange={(e) => { setDraft(e.target.value); if (!late && e.target.value.trim()) onChange(e.target.value); }}
-      onBlur={() => { if (late && draft?.trim() && draft !== value) onChange(draft); setDraft(null); }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur(); }} />
+      onFocus={() => { begun.current = { value, onChange }; setDraft(value); }} onChange={(e) => { setDraft(e.target.value); if (!late && e.target.value.trim()) onChange(e.target.value); }}
+      onBlur={() => { if (late && draft?.trim() && draft !== begun.current.value) begun.current.onChange(draft); setDraft(null); }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur(); }} />
   );
 }
 

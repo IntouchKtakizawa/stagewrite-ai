@@ -9,9 +9,9 @@ const listeners = new Set<() => void>();
 const set = (next: readonly SongStep[]) => { steps = next; listeners.forEach((l) => l()); };
 
 export const noteStep = (step: SongStep) => set([...steps, step].slice(-MOST));
-/** Take a step back, once, whether from its message or with Undo. False when that has been done already. */
-export async function takeBack(step: SongStep): Promise<boolean> {
-  if (!steps.includes(step)) return false;
+/** Take a step back, once, whether from its message or with Undo. Null when it cannot be any more: that has been done already, or the songs are gone. */
+export async function takeBack(step: SongStep): Promise<boolean | null> {
+  if (!steps.includes(step)) return null;
   set(steps.filter((s) => s !== step));
   return step.back();
 }

@@ -400,7 +400,7 @@ const RETRY_MS = 15_000;
 /** While a song is being worked on, keep a restorable version this often. */
 const SNAPSHOT_MS = 10 * 60_000;
 /** Deletions closer together than this share the version from before the first of them. */
-const LOSS_MS = 60_000;
+const LOSS_MS = 5 * 60_000;
 /** Whether a track, a section or a part of the band is gone. */
 const hasLost = (was: Project, now: Project) => was.band.some((b) => !now.band.includes(b))
   || (['tracks', 'sections'] as const).some((k) => { const left = new Set(now[k].map((x) => x.id)); return was[k].some((x) => !left.has(x.id)); });
