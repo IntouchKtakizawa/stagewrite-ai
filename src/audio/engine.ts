@@ -9,7 +9,7 @@ import { clicksIn, countInOf, metreAt, type Click } from '../music/metre';
 import { barTicks, COMMON_TIME, pulseTicks, STEP_TICKS, type TimeSignature } from '../music/timing';
 import { TempoMap } from '../music/tempo';
 import type { AudioClip, Insert, Patch } from '../state/daw';
-import { loadShapes, readyBuffer } from './clips/buffers';
+import { loadShapes, readySound } from './clips/buffers';
 import { loadPatches, prepareNotes } from './instruments';
 import type { PatchNote } from './instruments/types';
 import type { DeskSpec } from './mix';
@@ -84,6 +84,7 @@ class Engine {
   private dim = false;
   private masterTap = new MasterTap();
   private reopened = new Set<() => void>();
+  private opened = new Set<(ctx: AudioContext) => void>();
   private timer: number | null = null;
   private raf = 0;
   private listeners = new Set<Listener>();
@@ -150,6 +151,7 @@ class Engine {
       this.masterTap.attach(ctx, this.player.out);
       ctx.addEventListener('statechange', this.onContextState);
       this.ctx = ctx;
+      this.opened.forEach((l) => l(ctx));
     }
     this.resume();
     return this.ctx;
@@ -186,6 +188,8 @@ class Engine {
   get aside(): AudioNode { this.ensure(); return this.fold!; }
   /** Told when the output was closed, and everything that sounded with it. */
   onReopen(l: () => void) { this.reopened.add(l); return () => { this.reopened.delete(l); }; }
+  /** Told when an output is opened, before anything sounds. */
+  onOpen(l: (ctx: AudioContext) => void) { this.opened.add(l); return () => { this.opened.delete(l); }; }
   /** Readings of the finished song, before anything that belongs to this device. Costs nothing while nobody listens. */
   listenMaster(l: MasterListener): () => void { return this.masterTap.listen(l); }
   spectrum(out: Float32Array) { return this.masterTap.spectrum(out); }
@@ -630,7 +634,7 @@ class Engine {
     }
   }
   private startClip(c: AudioClip, time: number, into: number, seconds: number) {
-    const buffer = readyBuffer(c, this.ctx!.sampleRate);
+    const buffer = readySound(c, this.ctx!.sampleRate);
     if (buffer) this.player!.clip(c, buffer, time, into, seconds);
   }
 

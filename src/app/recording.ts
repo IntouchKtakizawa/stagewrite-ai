@@ -158,6 +158,12 @@ function recall() {
   if (legacy && legacy.device === state.device) { if (delayOf(r) === null && !measuredOtherwise(r)) keepDelay(r, legacy.delay); legacy = null; save(); }
   set({ delay: delayOf(r), stale: measuredOtherwise(r) });
 }
+/** The output that is played through when it is not the one of the system, by name. Each has a delay of its own. */
+let through: string | null = null;
+export function playThrough(name: string | null) {
+  through = name && plainName(name);
+  void listDevices().then(recall);
+}
 export function setDelay(ms: number | null) {
   const r = routeOf();
   if (!r) return;
@@ -172,7 +178,7 @@ async function listDevices() {
     const all = await navigator.mediaDevices.enumerateDevices(), outputs = all.filter((d) => d.kind === 'audiooutput' && d.label);
     set({
       devices: all.filter((d) => d.kind === 'audioinput' && d.deviceId).map((d, i) => ({ id: d.deviceId, name: d.label || `Input ${i + 1}` })),
-      output: plainName((outputs.find((d) => d.deviceId === 'default') ?? outputs[0])?.label ?? ''),
+      output: through ?? plainName((outputs.find((d) => d.deviceId === 'default') ?? outputs[0])?.label ?? ''),
     });
   } catch { /* the list stays as it was */ }
 }

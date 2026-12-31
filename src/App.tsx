@@ -20,6 +20,7 @@ import { useGlobalCommands } from './app/globalCommands';
 import { installEscape, installShortcuts } from './app/commands';
 import { audition, useAudition } from './app/audition';
 import { getTransport, setTransportStatus, useTransport } from './app/transport';
+import { releaseSong } from './app/health/release';
 import { setUi, showEditor, StudioContext, useUi, type DialogId, type Spelling, type Studio, type ThemePref } from './app/studio';
 import { useMediaQuery } from './components/ui';
 import type { DiagramKind } from './features/chords/ChordEditor';
@@ -69,7 +70,7 @@ export default function App({ report }: { report: StartReport }) {
   // Selections belong to a song and section; clear them when either changes.
   const sectionId = section.id;
   useEffect(() => { setUi({ noteIds: new Set(), chordId: null }); }, [p.id, sectionId]);
-  useEffect(() => { setUi({ trackId: null, loopRegion: null, clipIds: new Set(), insertId: null }); void stopRecording().then(() => disarm()); engine.stop(); engine.seek(0); }, [p.id]);
+  useEffect(() => { setUi({ trackId: null, loopRegion: null, clipIds: new Set(), insertId: null }); void stopRecording().then(() => disarm()); engine.stop(); engine.seek(0); releaseSong(); }, [p.id]);
 
   // Shared songs open as a new song in the library; the song that was open stays saved.
   const openShared = useRef<(shared: Project) => void>(() => {});

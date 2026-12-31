@@ -18,12 +18,18 @@ export const VOICE_BLOCK = 60, DRUM_BLOCK = 40;
 /** Left to find the pitch by itself, the library now and then takes a wrong one and loses the notes. Any fixed one keeps them, and this one kept the formants nearest over low and high voices. */
 const FORMANT_BASE = 150;
 
-export async function stretchBuffer(b: AudioBuffer, legs: readonly Leg[], semitones: number, { block, formants }: Manner = {}): Promise<AudioBuffer> {
+/** Seconds it plays before the first leg. It needs sound, or silence, before it can place an attack: one that begins with the file was lost. */
+const RUN_UP = 0.2;
+
+export async function stretchBuffer(b: AudioBuffer, wanted: readonly Leg[], semitones: number, { block, formants }: Manner = {}): Promise<AudioBuffer> {
+  const first = wanted[0], rate = (first.to - first.from) / (first.end - first.at), pad = Math.round(RUN_UP * rate * b.sampleRate), extra = Math.round(RUN_UP * b.sampleRate);
+  const lead = pad / b.sampleRate, late = extra / b.sampleRate;
+  const legs = wanted.map((l, i) => ({ from: l.from + (i ? lead : 0), to: l.to + lead, at: l.at + (i ? late : 0), end: l.end + late }));
   const seconds = legs[legs.length - 1].end;
   const ctx = new OfflineAudioContext(b.numberOfChannels, Math.max(1, Math.round(seconds * b.sampleRate)), b.sampleRate);
   const node = await ready(SignalsmithStretch(ctx, { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [b.numberOfChannels] }));
   if (block) await node.configure({ blockMs: block, intervalMs: block / 4 });
-  await node.addBuffers(Array.from({ length: b.numberOfChannels }, (_, c) => b.getChannelData(c).slice()));
+  await node.addBuffers(Array.from({ length: b.numberOfChannels }, (_, c) => { const x = new Float32Array(pad + b.length); x.set(b.getChannelData(c), pad); return x; }));
   const play = (l: Leg, outputTime: number) => node.schedule({ active: true, outputTime, output: l.at, input: l.from, rate: (l.to - l.from) / (l.end - l.at), semitones, ...(formants === undefined ? {} : { formantCompensation: true, formantBaseHz: FORMANT_BASE, formantSemitones: formants }) });
   await play(legs[0], 0);
   // The library keeps one leg waiting at most: queueing another drops the ones before it. So the render
@@ -38,5 +44,7 @@ export async function stretchBuffer(b: AudioBuffer, legs: readonly Leg[], semito
     try { for (const l of next) await play(l, l.at - 0.0005); } finally { await ctx.resume(); }
   });
   node.connect(ctx.destination);
-  return ctx.startRendering();
+  const y = await ctx.startRendering(), out = new AudioBuffer({ numberOfChannels: y.numberOfChannels, length: Math.max(1, y.length - extra), sampleRate: y.sampleRate });
+  for (let c = 0; c < y.numberOfChannels; c++) out.copyToChannel(y.getChannelData(c).subarray(extra), c);
+  return out;
 }

@@ -17,3 +17,23 @@ test('a drum on the first beat of an export is as loud as on a later one', async
   expect(peaks[0].db).toBeGreaterThan(-20);
   for (const x of peaks) { expect(Math.abs(x.db - peaks[1].db)).toBeLessThan(0.3); expect(Math.abs(x.first - peaks[1].first)).toBeLessThan(0.0005); }
 });
+
+test('a stretched or tuned sound keeps a hit at its very beginning', async ({ page }) => {
+  await page.goto('/');
+  const out = await page.evaluate(async () => {
+    const path = '/src/audio/clips/stretch.ts', { stretchBuffer } = await import(/* @vite-ignore */ path);
+    const rate = 48000, b = new AudioBuffer({ numberOfChannels: 1, length: rate * 2, sampleRate: rate }), x = b.getChannelData(0);
+    // The same hit at the start and in the middle.
+    for (const at of [0, 1]) for (let i = 0; i < rate * 0.2; i++) x[at * rate + i] = 0.8 * Math.sin(2 * Math.PI * 180 * (i / rate)) * Math.exp(-i / (rate * 0.05));
+    const top = (y: Float32Array, from: number) => { let m = 0; for (let i = Math.round(from * rate); i < (from + 0.15) * rate; i++) m = Math.max(m, Math.abs(y[i])); return m; };
+    const res: Record<string, number[]> = {};
+    for (const [k, by, semi] of [['slow', 1.2, 0], ['fast', 0.8, 0], ['up', 1, 4]] as const) {
+      const y = await stretchBuffer(b, [{ from: 0, to: 2, at: 0, end: 2 * by }], semi) as AudioBuffer;
+      res[k] = [top(y.getChannelData(0), 0), top(y.getChannelData(0), by), y.duration];
+    }
+    return res;
+  });
+  console.log(JSON.stringify(out));
+  for (const [first, second] of Object.values(out)) expect(first / second).toBeGreaterThan(0.75);
+  expect(out.slow[2]).toBeCloseTo(2.4, 3);
+});

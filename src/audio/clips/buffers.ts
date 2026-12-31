@@ -4,8 +4,9 @@
 import { assetBytes, getAsset, putAsset, readAudio, writeAudio, type AssetInfo, type AssetSource, type Peaks } from '../../state/assets';
 import { isNeutral, type AudioClip, type TuneNote } from '../../state/daw';
 import { decodeAiff, isAiff } from './aiff';
-import { makePeaks } from './peaks';
 import { slicedLegs, sliceSound } from './slices';
+import { forgetLong, loadLong, longBytes, PIECE_SECONDS, readyLong, type LongSound } from './long';
+import { peaksOf } from './peaksRun';
 
 /** What about a clip changes the samples themselves. Level, fades and position are applied while playing. */
 export type Shape = Pick<AudioClip, 'asset' | 'reverse' | 'mono' | 'stretch' | 'pitch' | 'warp'> & Partial<Pick<AudioClip, 'tune' | 'character' | 'formants' | 'dips'>>;
@@ -31,26 +32,42 @@ const keyOf = (s: Shape, rate: number) => `${s.asset}|${rate}|${isPlain(s) ? '' 
 // ---------- a memory that forgets what was used longest ago ----------
 
 const memory = (typeof navigator !== 'undefined' && (navigator as { deviceMemory?: number }).deviceMemory) || 8;
-/** Bytes of decoded sound to hold on to. */
-export const BUFFER_BUDGET = (memory >= 8 ? 640 : memory >= 4 ? 320 : 160) * 2 ** 20;
+/** Bytes of decoded sound to hold on to. Tests make it small. */
+export const budget = { bytes: (memory >= 8 ? 640 : memory >= 4 ? 320 : 160) * 2 ** 20 };
 const ready = new Map<string, AudioBuffer>();
 const pending = new Map<string, Promise<AudioBuffer | null>>();
 /** Buffers the open song plays. These are never dropped, because playback cannot wait for them. */
 let pinned = new Set<string>();
+/** Recordings of the open song that are read from the disk instead, because there is no room for all of them. */
+let streamed = new Set<string>();
+/** Goes up when another song is opened, so that loading for the last one ends. */
+let era = 0;
+/** Goes up whenever the song says anew what it needs. Only the last one decides what is kept. */
+let pins = 0;
 const bytes = (b: AudioBuffer) => b.length * b.numberOfChannels * 4;
 
 function trim() {
   let total = 0;
   for (const b of ready.values()) total += bytes(b);
-  for (const [k, b] of ready) { if (total <= BUFFER_BUDGET) return; if (!pinned.has(k)) { ready.delete(k); total -= bytes(b); } }
+  for (const [k, b] of ready) { if (total <= budget.bytes) return; if (!pinned.has(k)) { ready.delete(k); total -= bytes(b); } }
 }
 const remember = (key: string, b: AudioBuffer) => { ready.delete(key); ready.set(key, b); trim(); };
-export const heldBytes = () => [...ready.values()].reduce((n, b) => n + bytes(b), 0);
+export const heldBytes = () => [...ready.values()].reduce((n, b) => n + bytes(b), longBytes());
+/** What the open song needs of it, and how many of its recordings are read from the disk. */
+export function memoryUse(): { held: number; song: number; streamed: number } {
+  let song = longBytes();
+  for (const k of pinned) { const b = ready.get(k); if (b) song += bytes(b); }
+  return { held: heldBytes(), song, streamed: streamed.size };
+}
 /** Forget everything about a file, after it was deleted. */
-export function forgetAsset(id: string) { for (const k of ready.keys()) if (k.startsWith(`${id}|`)) ready.delete(k); }
+export function forgetAsset(id: string) { for (const k of ready.keys()) if (k.startsWith(`${id}|`)) ready.delete(k); forgetLong(id); }
+/** Give back the memory of the song that was open. Whatever the next one needs is loaded when it plays. */
+export function forgetSong() { era++; pinned = new Set(); streamed = new Set(); ready.clear(); peakMemory.clear(); forgetLong(); }
 
 /** The buffer if it is there now. For use while scheduling, where nothing can be waited for. */
 export const readyBuffer = (s: Shape, rate: number): AudioBuffer | undefined => ready.get(keyOf(s, rate));
+/** The same for playback, where a long recording may be on the disk. */
+export const readySound = (s: Shape, rate: number): AudioBuffer | LongSound | undefined => { const key = keyOf(s, rate); return (streamed.has(key) ? readyLong(s.asset, rate) : undefined) ?? ready.get(key); };
 
 /** Get a buffer ready. Null when the file is not on this device; rejects when it cannot be decoded. */
 export function loadBuffer(s: Shape, rate: number): Promise<AudioBuffer | null> {
@@ -70,13 +87,42 @@ export const readyAsset = (id: string, rate: number) => readyBuffer(plain(id), r
 
 /** Load all of these, and keep them until the next call. Returns the ids of files that are missing or broken. */
 export async function loadShapes(shapes: readonly Shape[], rate: number, pin = true): Promise<string[]> {
-  const unique = new Map(shapes.map((s) => [keyOf(s, rate), s]));
-  if (pin) pinned = new Set(unique.keys());
-  const bad = new Set<string>();
+  const unique = new Map(shapes.map((s) => [keyOf(s, rate), s])), bad = new Set<string>(), mine = era;
+  if (pin) {
+    // Kept until it is known which of them have to go.
+    pinned = new Set([...pinned, ...unique.keys()]);
+    const turn = ++pins, long = await tooMuch(shapes, rate);
+    if (mine !== era) return [];
+    if (turn === pins) { streamed = new Set(long.keys()); pinned = new Set([...unique.keys()].filter((k) => !streamed.has(k))); }
+    // One at a time, because each is held whole while it is cut up.
+    for (const [key, { asset }] of long) {
+      const s = await loadLong(asset, rate, () => assetBytes(asset).then((b) => (b ? decode(b, rate) : null)).catch(() => null));
+      if (mine !== era) return [];
+      if (s) { unique.delete(key); if (streamed.has(key)) ready.delete(key); } else if (turn === pins) { streamed.delete(key); pinned.add(key); }
+    }
+    trim();
+  }
   // Two at a time: decoding needs a lot of memory for a moment.
   const queue = [...unique.values()];
-  await Promise.all([0, 1].map(async () => { for (let s = queue.shift(); s; s = queue.shift()) { const asset = s.asset; if (!await loadBuffer(s, rate).catch(() => null)) bad.add(asset); } }));
+  await Promise.all([0, 1].map(async () => { for (let s = queue.shift(); s && mine === era; s = queue.shift()) { const asset = s.asset; if (!await loadBuffer(s, rate).catch(() => null)) bad.add(asset); } }));
   return [...bad];
+}
+
+/** Recordings to leave on the disk so that the rest fits in memory, longest first. None when everything fits. */
+async function tooMuch(shapes: readonly (Shape & { loopLength?: number })[], rate: number): Promise<Map<string, Shape>> {
+  const sizes = new Map<string, { s: Shape; size: number; long: boolean }>();
+  for (const s of shapes) {
+    const key = keyOf(s, rate), have = sizes.get(key);
+    // What is looped, reversed or stretched has to be there as a whole.
+    if (have) { have.long &&= !s.loopLength; continue; }
+    const b = ready.get(key), a = b ? null : await getAsset(s.asset).catch(() => undefined), seconds = b?.duration ?? a?.seconds ?? 0;
+    sizes.set(key, { s, size: b ? bytes(b) : seconds * rate * Math.min(2, a?.channels ?? 2) * 4 * (isPlain(s) ? 1 : s.stretch), long: isPlain(s) && !s.loopLength && seconds > PIECE_SECONDS * 4 });
+  }
+  let total = 0;
+  for (const x of sizes.values()) total += x.size;
+  const out = new Map<string, Shape>();
+  for (const [key, x] of [...sizes].sort((a, b) => b[1].size - a[1].size)) { if (total <= budget.bytes) break; if (x.long) { out.set(key, x.s); total -= x.size; } }
+  return out;
 }
 
 /**
@@ -144,8 +190,7 @@ export async function importAudio(file: ArrayBuffer, name: string, type: string,
   const rate = nativeRate(file) ?? 48000;
   const buffer = await decode(file, rate >= 8000 && rate <= 96000 ? rate : 48000);
   if (!buffer.length || !buffer.duration) throw new Error('There is no sound in this file.');
-  const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c));
-  const info = await putAsset(file, { name, type, seconds: buffer.duration, sampleRate: rate, channels: buffer.numberOfChannels, source }, makePeaks(channels));
+  const info = await putAsset(file, { name, type, seconds: buffer.duration, sampleRate: rate, channels: buffer.numberOfChannels, source }, await peaksOf(buffer));
   return { info, buffer };
 }
 
@@ -159,7 +204,7 @@ export function loadPeaks(id: string): Promise<Peaks | null> {
       if (kept) return kept;
       const info = await getAsset(id), b = info && await loadAsset(id, 48000).catch(() => null);
       if (!b) return null;
-      const made = makePeaks(Array.from({ length: b.numberOfChannels }, (_, c) => b.getChannelData(c)));
+      const made = await peaksOf(b);
       await writeAudio([['peaks', id, made]]).catch(() => { /* drawn again next time */ });
       return made;
     })();

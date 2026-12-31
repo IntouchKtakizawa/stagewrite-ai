@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { loadBuffer, shapeName, type Shape } from '../../audio/clips/buffers';
 import type { Wave } from '../../audio/clips/drawWave';
-import { makePeaks } from '../../audio/clips/peaks';
+import { peaksOf } from '../../audio/clips/peaksRun';
 import { engine } from '../../audio/engine';
 
 export interface Shaped { state: 'loading' | 'ready' | 'missing' | 'broken'; buffer: AudioBuffer | null; wave: Wave | null; /** A newer version of this sound is being made. The one here is the last that was finished. */ working: boolean }
@@ -16,10 +16,10 @@ export function useShaped(c: Shape): Shaped {
     const done = (sound: Omit<Shaped, 'working'>) => { if (!gone) setGot({ key, asset, sound }); };
     // Turning a dial asks for many versions. Only the one it stops at is made.
     const wait = setTimeout(() => {
-      loadBuffer({ asset, reverse, mono, stretch, pitch, warp, tune, character, formants, dips }, engine.ensure().sampleRate).then((buffer) => {
+      loadBuffer({ asset, reverse, mono, stretch, pitch, warp, tune, character, formants, dips }, engine.ensure().sampleRate).then(async (buffer) => {
         if (!buffer) { done({ ...NONE, state: 'missing' }); return; }
         if (gone) return;
-        const peaks = makePeaks(Array.from({ length: buffer.numberOfChannels }, (_, i) => buffer.getChannelData(i)));
+        const peaks = await peaksOf(buffer);
         done({ state: 'ready', buffer, wave: { peaks, samples: buffer.length, buffer } });
       }, () => done({ ...NONE, state: 'broken' }));
     }, 120);

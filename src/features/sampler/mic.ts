@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { getRecording } from '../../app/recording';
 import { importAudio } from '../../audio/clips/buffers';
 import { engine } from '../../audio/engine';
-import { CLIP_LEVEL, Input, inputProblem } from '../../audio/record/input';
+import { Input, inputProblem } from '../../audio/record/input';
 import { encodeWav } from '../../audio/wav';
 import { listAssets, type AssetInfo } from '../../state/assets';
 import { refreshLibrary } from './library';
@@ -23,7 +23,9 @@ const listeners = new Set<() => void>();
 const set = (m: Mic) => { now = m; listeners.forEach((l) => l()); };
 const off = () => { job = null; set({ status: 'off', owner: null, since: 0 }); };
 export const useMic = () => useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, () => now);
-export const micLevel = () => job?.input?.level ?? 0;
+/** The one lane that a pad records from the input. */
+const LANE = 'pad';
+export const micLevel = () => job?.input?.level(LANE).level ?? 0;
 export const micSeconds = () => (now.status === 'recording' && engine.ctx ? Math.max(0, engine.ctx.currentTime - now.since) : 0);
 
 function close(j: Job) {
@@ -43,7 +45,7 @@ export async function startMic(owner: string, done: Job['done'], fail: Job['fail
   stopPreview();
   set({ status: 'opening', owner, since: 0 });
   try {
-    const ctx = engine.ensure(), input = await Input.open(ctx, { device: main.device, channels: main.channels, gain: main.gain }, stream);
+    const ctx = engine.ensure(), input = await Input.open(ctx, main.device, [{ id: LANE, channels: main.arms[0]?.channels ?? 'one', gain: main.arms[0]?.gain ?? 1 }], stream);
     mine.input = input;
     // Nobody waits for it any more.
     if (mine.over) { close(mine); return; }
@@ -65,7 +67,7 @@ export async function finishMic(why: string | null = null): Promise<void> {
   if (now.status === 'opening') { off(); return; }
   set({ ...now, status: 'saving' });
   try {
-    const loud = j.input!.top >= CLIP_LEVEL, pcm = await j.input!.take();
+    const loud = !!j.input!.level(LANE).clipped, pcm = (await j.input!.take()).get(LANE)!;
     close(j);
     const out = tidyTake(pcm.channels, pcm.sampleRate);
     if (!out) { off(); j.fail('Nothing was heard. Check which input is chosen and how loud it is in the recording settings.'); return; }
