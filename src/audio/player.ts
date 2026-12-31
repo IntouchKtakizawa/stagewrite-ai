@@ -8,6 +8,7 @@ import { Desk, type Level } from './desk';
 import type { ChannelMix } from './master';
 import type { DeskSpec } from './mix';
 import { startClip } from './clips/play';
+import type { LongSound } from './clips/long';
 import type { AudioClip, Patch } from '../state/daw';
 import { startPatch, type PatchNote } from './instruments';
 import { BEND_RANGE, type ControlLine, type Moves } from './controls';
@@ -161,7 +162,7 @@ export class Player {
    * Play a recording from `into` seconds after its beginning, for at most `seconds`. Recordings are
    * the song itself, so they do not count towards the voices and are never cut to make room.
    */
-  clip(clip: AudioClip, buffer: AudioBuffer, time: number, into: number, seconds: number) {
+  clip(clip: AudioClip, buffer: AudioBuffer | LongSound, time: number, into: number, seconds: number) {
     const voice = startClip(this.ctx, this.desk.stereo(clip.trackId), clip, buffer, time, into, seconds);
     if (!voice) return;
     const entry = { voice, clip };
