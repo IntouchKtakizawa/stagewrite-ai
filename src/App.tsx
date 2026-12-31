@@ -160,7 +160,7 @@ export default function App({ report }: { report: StartReport }) {
     if (auditioning) return;
     const clips = getRecording().status === 'recording' ? replacing.current?.(p) : undefined;
     const o = options();
-    engine.update(clips ? { ...o, open: true, loop: looping.current ? o.loop : null } : o, clips ? { ...arrangement, clips } : arrangement);
+    engine.update(clips ? { ...o, open: true, loop: looping.current ? o.loop : null } : { ...o, open: false }, clips ? { ...arrangement, clips } : arrangement);
   }, [options, arrangement, auditioning, p]);
 
   // Decide from refs, not render state, so rapid taps can never leave audio running behind a "Play" button.
@@ -184,7 +184,11 @@ export default function App({ report }: { report: StartReport }) {
     finally { if (mine === seq.current) starting.current = false; }
   }, [api, reportLoad, toast]);
   // Recording runs the same song, but past its end, once through, and without what it is about to replace.
-  useEffect(() => connectRecorder({
+  useEffect(() => {
+    type Taking = Parameters<Parameters<typeof connectRecorder>[0]['begin']>[1];
+    /** The recordings of the song that are heard meanwhile. */
+    const aside = (r: Taking) => { looping.current = r.loop; return (replacing.current = (x: Project) => thinArrangement({ ...renderArrangement(x), clips: withoutUnder(x, r.trackId, r.from, r.to).filter((c) => !c.mute).sort((a, b) => a.start - b.start) }, x.freezes).clips!.slice()); };
+    connectRecorder({
     api, toast,
     halt: () => { engine.stop(); setTransportStatus('stopped'); },
     begin: async (from, r) => {
@@ -192,16 +196,17 @@ export default function App({ report }: { report: StartReport }) {
       setTransportStatus('loading');
       try {
         const opts = optRef.current(), song = api.current();
-        looping.current = r.loop;
-        const kept = (x: Project) => thinArrangement({ ...renderArrangement(x), clips: withoutUnder(x, r.trackId, r.from, r.to).filter((c) => !c.mute).sort((a, b) => a.start - b.start) }, x.freezes).clips!.slice();
-        replacing.current = kept;
+        const kept = aside(r);
         const res = await engine.start({ ...liveArrangement(song), clips: kept(song) }, { ...opts, open: true, loop: r.loop ? opts.loop : null }, from);
         reportLoad(res);
         if (mine === seq.current) setTransportStatus(res.started && engine.playing ? 'playing' : 'stopped');
         return res.started && mine === seq.current;
       } catch { toast('Audio could not start on this device.'); setTransportStatus('stopped'); return false; }
     },
-  }), [api, toast, reportLoad]);
+    join: (r) => { const o = optRef.current(), song = api.current(); engine.update({ ...o, open: true, loop: r.loop ? o.loop : null }, { ...liveArrangement(song), clips: aside(r)(song) }); },
+    leave: () => { const song = api.current(); engine.update({ ...optRef.current(), open: false }, liveArrangement(song)); },
+    });
+  }, [api, toast, reportLoad]);
   // A crash or a closed tab may have cut off a recording. What reached the disk can still be had.
   useEffect(() => {
     void strandedTakes().then((takes) => {

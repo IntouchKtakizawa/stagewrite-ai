@@ -25,9 +25,13 @@ async function setup() {
   engine.analyser.connect(dest);
   rec.feedRecorder(dest.stream);
   let countIn = false, loop: unknown = null;
+  type Taking = { trackId: string; from: number; to: number; loop: boolean };
+  const heardWith = (r: Taking) => ({ ...renderArrangement(song), clips: withoutUnder(song, r.trackId, r.from, r.to).filter((c: { mute: boolean }) => !c.mute) });
   rec.connectRecorder({
+    join: (r: Taking) => engine.update({ open: true, loop: r.loop ? loop : null }, heardWith(r)),
+    leave: () => engine.update({ open: false }, renderArrangement(song)),
     api: { current: () => song, update: (fn: (p: unknown) => unknown) => { song = fn(song); } }, toast: (m: string) => toasts.push(m), halt: () => engine.stop(),
-    begin: async (from: number, r: { trackId: string; from: number; to: number; loop: boolean }) => (await engine.start({ ...renderArrangement(song), clips: withoutUnder(song, r.trackId, r.from, r.to).filter((c: { mute: boolean }) => !c.mute) }, { bpm: 120, tempo: tempoOf(song), desk: mix.deskOf(song), humanize: false, metronome: false, countIn, open: true, loop: r.loop ? loop : null, mix: mix.mixLevels(song) }, from)).started,
+    begin: async (from: number, r: Taking) => (await engine.start(heardWith(r), { bpm: 120, tempo: tempoOf(song), desk: mix.deskOf(song), humanize: false, metronome: false, countIn, open: true, loop: r.loop ? loop : null, mix: mix.mixLevels(song) }, from)).started,
   });
   /** Clicks heard in a clip: the song time of each in seconds, and its height. */
   const clicks = async (c: { asset: string; offset: number; length: number; start: number }) => {
@@ -38,7 +42,8 @@ async function setup() {
   };
   /** Arm the track and measure the way the panel does. The delay of the page's own stream differs each time it is opened. */
   const calibrate = async () => { await rec.arm('vox'); return rec.measureInput(dest); };
-  Object.assign(window, { R: { rec, engine, wait, clicks, calibrate, toasts, assets, studio, song: () => song, change: (fn: (p: unknown) => unknown) => { song = fn(song); }, set: (o: { countIn?: boolean; loop?: unknown }) => { countIn = o.countIn ?? false; loop = o.loop ?? null; }, vox: () => song.clips.filter((c: { trackId: string }) => c.trackId === 'vox') } });
+  const play = (from: number) => engine.start(renderArrangement(song), { bpm: 120, tempo: tempoOf(song), desk: mix.deskOf(song), humanize: false, metronome: false, countIn: false, loop: null, mix: mix.mixLevels(song) }, from);
+  Object.assign(window, { R: { play, rec, engine, wait, clicks, calibrate, toasts, assets, studio, song: () => song, change: (fn: (p: unknown) => unknown) => { song = fn(song); }, set: (o: { countIn?: boolean; loop?: unknown }) => { countIn = o.countIn ?? false; loop = o.loop ?? null; }, vox: () => song.clips.filter((c: { trackId: string }) => c.trackId === 'vox') } });
 }
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const inPage = <R,>(page: Page, fn: (R: any) => Promise<R>) => page.evaluate(`(${fn.toString()})(window.R)`) as Promise<R>;
@@ -70,6 +75,7 @@ test('recording round a loop keeps every take in place', async ({ page }) => {
   const r = await inPage(page, async (R) => {
     await R.calibrate();
     R.set({ loop: { start: 1920, end: 3840 } });
+    R.studio.setUi({ loopRegion: { start: 1920, end: 3840 } });
     R.engine.seek(1920);
     await R.rec.startRecording();
     await R.wait(5000);
@@ -99,7 +105,9 @@ test('punching in replaces only the region, and the old take can come back', asy
   console.log(JSON.stringify(r.clips.map((c) => ({ ...c, asset: c.asset === r.first ? 'old' : 'new', heard: drift(c.heard) }))));
   const heard = r.clips.filter((c) => !c.mute).sort((a, b) => a.start - b.start);
   expect(heard.map((c) => [c.start, c.asset === r.first])).toEqual([[0, true], [1920, false], [2880, true]]);
-  expect(r.clips.filter((c) => c.mute)).toHaveLength(1);
+  // Both takes stay whole behind what is heard, so either can have the joint moved.
+  expect(r.clips.filter((c) => c.mute).map((c) => [c.start, c.asset === r.first])).toEqual([[0, true], [1920, false]]);
+  expect(r.clips.find((c) => c.mute)!.length).toBeGreaterThan(4);
   for (const c of r.clips) for (const d of drift(c.heard)) expect(Math.abs(d)).toBeLessThan(3);
 });
 
@@ -213,4 +221,32 @@ test('losing the database in the middle of the work fails out loud, and is over 
     return { during, after: await write(), there: (await R.assets.audioKeys('sounds')).includes('x') };
   });
   expect(r).toEqual({ during: ['StorageError', 'StorageError'], after: 'kept', there: true });
+});
+
+test('recording begins and ends in the playing song without stopping it, and only that part is new', async ({ page }) => {
+  const r = await inPage(page, async (R) => {
+    await R.calibrate();
+    await R.rec.startRecording(); await R.wait(6600); await R.rec.stopRecording();
+    const first = R.vox()[0].asset, home = R.engine.tick;
+    // Play the song, then press Record twice while it plays.
+    R.set({}); await R.play(0); await R.wait(1700);
+    const trail = R.engine.journey.length, press = R.engine.tick;
+    await R.rec.startRecording(); await R.wait(2000);
+    const release = R.engine.tick;
+    await R.rec.finishRecording();
+    const still = R.engine.playing, rounds = R.engine.journey.length - trail;
+    await R.wait(300);
+    const on = R.engine.tick; R.engine.stop();
+    return { first, home, press, release, still, rounds, on, status: R.rec.getRecording().status, clips: await Promise.all(R.vox().map(async (c: { start: number; mute: boolean; length: number; asset: string }) => ({ start: c.start, mute: c.mute, length: c.length, asset: c.asset, heard: await R.clicks(c) }))), toasts: R.toasts };
+  });
+  console.log(JSON.stringify({ ...r, clips: r.clips.map((c) => ({ ...c, asset: c.asset === r.first ? 'old' : 'new', heard: drift(c.heard) })) }));
+  expect([r.home, r.still, r.rounds, r.status]).toEqual([0, true, 0, 'ready']);
+  expect(r.on).toBeGreaterThan(r.release);
+  const heard = r.clips.filter((c) => !c.mute).sort((a, b) => a.start - b.start);
+  expect(heard.map((c) => c.asset === r.first)).toEqual([true, false, true]);
+  // Within a twentieth of a second of the presses, and the old take goes on after it.
+  expect(Math.abs(heard[1].start - r.press)).toBeLessThan(50);
+  expect(Math.abs(heard[2].start - r.release)).toBeLessThan(60);
+  for (const c of r.clips) for (const d of drift(c.heard)) expect(Math.abs(d)).toBeLessThan(3);
+  expect(heard[1].heard.length).toBeGreaterThanOrEqual(3);
 });

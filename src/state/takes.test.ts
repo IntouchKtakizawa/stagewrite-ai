@@ -171,6 +171,10 @@ describe('recording over what is there', () => {
       expect(formatOf(p)).toBe(OLD_FORMAT);
     }
   });
+  it('leaves the next recording alone when it reaches into it', () => {
+    const p = song(clip({ id: 'a', length: 2 }), clip({ id: 'b', start: 3 * S, length: 5 }));
+    expect(heard(addRecording(p, fresh({ start: 0, length: 4 })))).toEqual([['n', 0, 4], ['b', 4, 8]]);
+  });
   it('makes one take of each recording, however often it is done', () => {
     let p = song();
     for (const [i, length] of [5, 3, 8.5, 6.84, 6.83].entries()) p = addRecording(p, [clip({ id: `r${i}`, length })]);

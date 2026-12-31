@@ -17,7 +17,7 @@ import { keyText, metreChoices, useMetre } from '../features/arrange/useMetre';
 import { tipOf, useAllCommands } from './commands';
 import { useAudition } from './audition';
 import { useLayout } from './layout';
-import { startRecording, stopRecording, useRecording } from './recording';
+import { finishRecording, startRecording, useRecording } from './recording';
 import { setPlayScope, usePlayhead, useTransport } from './transport';
 import { useStudio } from './studio';
 
@@ -200,7 +200,7 @@ export function TransportBar({ onStart }: { onStart: () => void }) {
         <button type="button" className={`t-btn play ${running ? 'on' : ''} ${status}`} aria-label={running ? 'Stop' : 'Play'} title={tip('play.toggle', running ? 'Stop' : 'Play')} onClick={togglePlay}>
           {running ? <IconStop size={18} /> : <IconPlay size={20} />}
         </button>
-        <button type="button" className={`t-btn rec ${recording ? 'on' : ''}`} aria-pressed={recording} disabled={record === 'opening' || record === 'saving'} aria-label="Record audio" title={tip('play.record', recording ? 'Stop recording' : 'Record')} onClick={() => { void (recording ? stopRecording() : startRecording()); }}><IconRecord size={18} /></button>
+        <button type="button" className={`t-btn rec ${recording ? 'on' : ''}`} aria-pressed={recording} disabled={record === 'opening' || record === 'saving'} aria-label="Record audio" title={tip('play.record', recording ? 'Stop recording' : 'Record')} onClick={() => { void (recording ? finishRecording() : startRecording()); }}><IconRecord size={18} /></button>
         {/* A phone has room for four buttons. Loop is in its playback options. */}
         {!phone && <button type="button" className={`t-btn ${pb.loop ? 'on' : ''}`} aria-pressed={pb.loop} aria-label="Loop" title={tip('play.loop', 'Loop')} onClick={() => flip('loop')}><IconLoop size={18} /></button>}
         {!phone && <button type="button" className={`t-btn ${pb.metronome ? 'on' : ''}`} aria-pressed={pb.metronome} aria-label="Metronome" title={tip('play.metronome', 'Metronome')} onClick={() => flip('metronome')}><IconMetronome size={18} /></button>}

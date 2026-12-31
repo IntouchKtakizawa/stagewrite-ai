@@ -61,7 +61,7 @@ export function clipsFrom(r: Recorded): AudioClip[] {
   const takes = uid() + uid(), longest = Math.max(...clips.map((c) => c.length));
   // The last round that was sung to the end is the one to hear.
   const chosen = clips.filter((c) => c.length > longest * 0.8).pop()!;
-  return clips.map((c, i) => ({ ...c, name: `${r.name} ${i + 1}`, takes, mute: c !== chosen }));
+  return clips.map((c, i) => ({ ...c, name: `${r.name} round ${i + 1}`, takes, mute: c !== chosen }));
 }
 
 const legTicks = (r: Recorded, c: AudioClip) => r.legs[0].tempo.after(c.start, c.length) - c.start;
@@ -92,7 +92,8 @@ export function addRecording(p: Project, clips: readonly AudioClip[], punched = 
   }
   const fresh = clips.map((c, i) => ({ ...c, take: comp.lanes.length + i + 1 })), chosen = fresh.find((c) => !c.mute) ?? fresh[fresh.length - 1];
   const part = { start: chosen.start, end: clipEnd(p, chosen), from: { ...chosen, mute: false }, id: null, take: chosen.take }, first = Math.min(...comp.parts.map((q) => q.start));
-  const again = !punched && Math.abs(tempo.between(first, chosen.start)) < SAME_START;
+  const passages = new Set(under.map((c) => c.takes ?? c.id));
+  const again = !punched && passages.size === 1 && Math.abs(tempo.between(first, chosen.start)) < SAME_START;
   const members = new Set(withTakes(p, under.map((c) => c.id)));
   return writeComp(p, { ...comp, lanes: [...comp.lanes, ...fresh], parts: again ? [part] : over(tempo, comp.parts, part) }, members);
 }

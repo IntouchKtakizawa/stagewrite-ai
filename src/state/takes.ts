@@ -92,8 +92,8 @@ const edit = (p: Project, takes: string | null, fn: (c: Comp, tempo: TempoMap) =
   return parts ? writeComp(p, { ...comp, parts }) : p;
 };
 
-/** Hear this take from one place to another. Where it has no sound, what was there stays. */
-export function choosePart(p: Project, takeId: string, from: number, to: number, join = true): Project {
+/** Hear this take from one place to another. Where it has no sound, what was there stays. It takes the place of the part `instead`, and is then not joined to what is around it. */
+export function choosePart(p: Project, takeId: string, from: number, to: number, instead: string | null = null): Project {
   const takes = p.clips.find((c) => c.id === takeId && !c.piece)?.takes ?? null;
   return edit(p, takes, ({ lanes, parts }, tempo) => {
     const lane = lanes.find((c) => c.id === takeId)!, stop = clipEnd(p, lane);
@@ -101,10 +101,10 @@ export function choosePart(p: Project, takeId: string, from: number, to: number,
     const near = (tick: number) => parts.flatMap((q) => [q.start, q.end]).find((x) => Math.abs(tempo.between(x, tick)) < SHORTEST_PART) ?? tick;
     const start = Math.max(lane.start, Math.round(near(Math.min(from, to)))), end = Math.min(stop, near(Math.max(from, to)));
     if (tempo.between(start, end) < SHORTEST_PART) return null;
-    let n: Part = { start, end, from: { ...lane, mute: false }, id: null, take: lane.take! };
+    let n: Part = { start, end, from: { ...lane, mute: false }, id: parts.some((q) => q.id === instead && instead && q.start >= start && q.end <= end) ? instead : null, take: lane.take! };
     if (parts.some((q) => q.start <= n.start && q.end >= n.end && !q.from.mute && goesOn(tempo, q, n))) return null;
     const list = over(tempo, parts, n).filter((q) => q !== n);
-    if (join) {
+    if (!instead) {
       const before = list.findIndex((q) => Math.abs(q.end - n.start) <= 1 && goesOn(tempo, q, n));
       if (before >= 0) n = { ...list.splice(before, 1)[0], end: n.end };
       const after = list.findIndex((q) => Math.abs(q.start - n.end) <= 1 && goesOn(tempo, n, q));
@@ -119,7 +119,7 @@ export function swapTake(p: Project, id: string, takeId: string): Project {
   const c = p.clips.find((x) => x.id === id);
   if (!c || !isPiece(c)) return chooseTake(p, takeId);
   const part = readComp(p, c.takes!).parts.find((q) => q.id === id);
-  return part ? choosePart(p, takeId, part.start, part.end, false) : p;
+  return part ? choosePart(p, takeId, part.start, part.end, id) : p;
 }
 /** The clip that is heard of a passage at a place, or else the nearest. */
 export function heardAt(p: Project, takes: string | null, tick: number): AudioClip | null {
@@ -164,8 +164,8 @@ function moveEdge(p: Project, id: string, side: 'start' | 'end', tick: number): 
     return parts.map((x) => (x === a ? { ...x, end: free } : x === b ? { ...x, start: to } : x));
   });
 }
-export const dragStart = (p: Project, id: string, tick: number): Project => (p.clips.some((c) => c.id === id && isPiece(c)) ? moveEdge(p, id, 'start', tick) : trimStart(p, id, tick));
-export const dragEnd = (p: Project, id: string, tick: number, seconds?: number): Project => (p.clips.some((c) => c.id === id && isPiece(c)) ? moveEdge(p, id, 'end', tick) : trimEnd(p, id, tick, seconds));
+export const dragStart = (p: Project, id: string, tick: number): Project => (p.clips.some((c) => c.id === id && isPiece(c) && canComp(p, c.takes)) ? moveEdge(p, id, 'start', tick) : trimStart(p, id, tick));
+export const dragEnd = (p: Project, id: string, tick: number, seconds?: number): Project => (p.clips.some((c) => c.id === id && isPiece(c) && canComp(p, c.takes)) ? moveEdge(p, id, 'end', tick) : trimEnd(p, id, tick, seconds));
 
 /** Leave out every take that is not heard. What is heard becomes ordinary recordings; the files stay in My Sounds. */
 export function keepHeard(p: Project, takes: string): Project {
@@ -185,9 +185,9 @@ export function dropTake(p: Project, takeId: string): Project {
   return { ...p, clips: p.clips.filter((c) => c.id !== takeId) };
 }
 /** A new recording of what is heard, made by features/takes/flatten.ts, as one more take. It is chosen, and all the others stay. */
-export function addFlat(p: Project, takes: string, made: Pick<AssetInfo, 'id' | 'seconds'>, name: string): Project {
+export function addFlat(p: Project, takes: string, made: Pick<AssetInfo, 'id' | 'seconds'>, name: string, gain = 1): Project {
   const lanes = lanesOf(p, takes), start = Math.min(...readComp(p, takes).parts.map((q) => q.start));
   if (!lanes.length || !Number.isFinite(start) || p.clips.length >= DAW_LIMITS.clips) return p;
-  const { colour, trackId } = lanes[0], c = newClip({ trackId, name, asset: made.id, start, length: made.seconds, takes, colour });
+  const { colour, trackId } = lanes[0], c = newClip({ trackId, name, asset: made.id, start, length: made.seconds, takes, colour, gain });
   return chooseTake({ ...p, clips: [...p.clips, c] }, c.id);
 }
