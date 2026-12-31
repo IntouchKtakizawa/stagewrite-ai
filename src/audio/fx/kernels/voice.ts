@@ -1,7 +1,7 @@
 // More singers out of one: a doubler, which works on any sound, and a harmoniser, which needs a single voice.
 import { Smooth } from '../dsp';
 import type { KernelEffect } from '../types';
-import { Corrector, History, hzToMidi, inScale, KEYS, listen, PitchTrack, PitchTracker, readBetween, Shifter, shifterLatency, VOICE_RANGES } from './pitch';
+import { Corrector, History, hzToMidi, inScale, KEYS, listen, PitchTrack, PitchTracker, readBetween, Shifter, shifterLatency, VOICE_RANGES, type Moment } from './pitch';
 
 /** Repeatable random numbers from -1 to 1, so that an export sounds the same every time. */
 function chance(seed: number) { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 1073741823.5 - 1; }; }
@@ -143,7 +143,7 @@ export const harmoniserFx: KernelEffect = {
   create(sr) {
     const tracker = new PitchTracker(sr, VOICE_RANGES[1].low, VOICE_RANGES[1].high, 256, VOICE_RANGES[2].low), fix = new Corrector(tracker.hop / sr), mid = new Float32Array(128);
     const singers = [0, 1].map((k) => ({ track: new PitchTrack(tracker.hop), shifter: new Shifter(sr), l: new Float32Array(128), r: new Float32Array(128), late: new History(sr * 0.05), level: new Smooth(sr, 0.02), pan: new Smooth(sr), wander: new Wander(1009 + k * 331, 1.3 + k * 0.4), time: new Smooth(sr, 0.1) }));
-    const lead = new Smooth(sr);
+    const lead = new Smooth(sr), late = shifterLatency(sr), moment: Moment = { voiced: false, period: 0, shift: 0, exact: 0 };
     const which = [0, 0];
     let range = -1, heard = 0, now = 0;
     return {
@@ -161,11 +161,14 @@ export const harmoniserFx: KernelEffect = {
           }
         }
         for (let k = 0; k < 2; k++) { const s = singers[k]; s.shifter.process(inL, inR, s.l, s.r, n, tracker.smooth, s.track, tracker.lag); }
+        // Consonants and breaths have no pitch, so every harmony would only make the same hiss louder.
+        singers[0].track.read(tracker.now - late + tracker.lag, moment);
+        const consonant = moment.voiced ? 1 : 0.3;
         for (let i = 0; i < n; i++, now++) {
           const g = lead.next(10 ** (p.lead / 20));
           let a = singers[0].shifter.dryL(i, n) * g, b = singers[0].shifter.dryR(i, n) * g;
           for (let k = 0; k < 2; k++) {
-            const s = singers[k], on = Math.round(which[k]) > 0, level = s.level.next(on ? 10 ** ((k ? p.secondLevel : p.firstLevel) / 20) : 0);
+            const s = singers[k], on = Math.round(which[k]) > 0, level = s.level.next(on ? consonant * 10 ** ((k ? p.secondLevel : p.firstLevel) / 20) : 0);
             s.late.data[now & s.late.mask] = (s.l[i] + s.r[i]) / 2;
             // Another singer never comes in at the very same moment.
             const x = s.pan.next((k ? 1 : -1) * (p.spread / 100)), y = readBetween(s.late, now - 8 - s.time.next((0.011 + k * 0.009) * sr * (p.human / 100))) * level;

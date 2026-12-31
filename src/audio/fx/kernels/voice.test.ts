@@ -62,6 +62,13 @@ describe('harmoniser', () => {
     }
     const x = sing(SR, { seconds: 1, pitch: (t) => (t % 0.3 < 0.1 ? null : 52) }), [y] = use(harmoniserFx, x, { first: 1, second: 3 });
     expect(clicks(y, SR)).toBeLessThan(-62);
+    // Hiss is not made three times as loud by three singers.
+    const r = noise(5), hiss = Float32Array.from({ length: SR }, () => r() * 0.1), more = ([{}, { first: 1, second: 3 }] as Record<string, number>[]).map((p) => { const o = use(harmoniserFx, hiss, p); return Math.max(rmsDb(o[0], 8000), rmsDb(o[1], 8000)) - rmsDb(hiss); });
+    console.log(`hiss louder by ${more.map((v) => v.toFixed(1)).join(' and ')} dB with one and two harmonies`);
+    expect(Math.max(...more)).toBeLessThan(1.5);
+    // Each range hears voices the others miss.
+    const low = sing(SR, { seconds: 0.8, pitch: () => 38.4 }), heard = (range: number) => { const k = harmoniserFx.create(SR); run(k, fillParams(harmoniserFx.params, { range }), low); return k.meter!(); };
+    expect(heard(2)).toBeCloseTo(38.4, 1); expect(Math.abs(heard(0) - 38.4)).toBeGreaterThan(5);
     // With both harmonies off only the lead is left, exactly as late as declared.
     const late = harmoniserFx.latency!(SR), [z] = use(harmoniserFx, x, { first: 0 });
     expect(rmsDb(z.slice(late).map((v, i) => v - x[i]))).toBeLessThan(-120);

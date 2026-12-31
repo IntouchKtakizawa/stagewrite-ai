@@ -105,7 +105,7 @@ class ToneStack {
   }
   run(x: number): number {
     const { a, b, z } = this, y = b[0] * x + z[0];
-    z[0] = b[1] * x - a[1] * y + z[1]; z[1] = b[2] * x - a[2] * y + z[2]; z[2] = flush(b[3] * x - a[3] * y);
+    z[0] = flush(b[1] * x - a[1] * y + z[1]); z[1] = flush(b[2] * x - a[2] * y + z[2]); z[2] = flush(b[3] * x - a[3] * y);
     return y;
   }
 }
@@ -177,7 +177,7 @@ class AmpSide {
       four[p] = z; used += Math.abs(z);
     }
     used /= OVER;
-    this.load += (used - this.load) * (used > this.load ? this.attack : this.release);
+    this.load = flush(this.load + (used - this.load) * (used > this.load ? this.attack : this.release));
     this.supply = 1 - Math.min(0.6, this.sag * this.load);
     return this.block.left(this.over.down(four));
   }
@@ -208,7 +208,7 @@ export const ampFx: KernelEffect = {
     const l = new AmpSide(sr), r = new AmpSide(sr), drive = new Smooth(sr), master = new Smooth(sr), level = new Smooth(sr);
     // Tone controls move in small steps, one for each block.
     const slow = () => new Smooth(sr / 128, 0.03), treble = slow(), middle = slow(), bass = slow(), presence = slow(), sag = slow();
-    let model = -1, open = 1, stereo = false;
+    let model = -1, open = 1, stereo = false, apart = 0, begun = false;
     return {
       process(inL, inR, outL, outR, n, p) {
         const want = choice(p.model, MODELS.length);
@@ -221,12 +221,16 @@ export const ampFx: KernelEffect = {
         l.set(model, t, mid, b, pr, s); r.set(model, t, mid, b, pr, s);
         const d = dbToGain(m.drive[0] + (m.drive[1] - m.drive[0]) * (p.drive / 10)), w = m.power * 10 ** (1.6 * (p.master / 10 - 1));
         const g = dbToGain(p.level + m.trim - (p.drive - 4) * (m.drive[1] - m.drive[0]) * 0.1 * m.even - (p.master - 4) * 3.2 * 0.6);
-        if (!stereo) for (let i = 0; i < n; i++) if (inL[i] !== inR[i]) { stereo = true; break; }
+        if (!stereo) for (let i = 0; i < n; i++) if (inL[i] !== inR[i]) { stereo = true; if (!begun) apart = 1; break; }
+        begun = true;
         for (let i = 0; i < n; i++) {
           open = want !== model ? Math.max(0, open - step) : Math.min(1, open + step);
           const a = drive.next(d), c = master.next(w), e = level.next(g) * open;
           outL[i] = l.run(inL[i], a, c) * e;
-          outR[i] = stereo ? r.run(inR[i], a, c) * e : outL[i];
+          if (!stereo) { outR[i] = outL[i]; continue; }
+          // The right side starts from rest when a sound in mono turns stereo, so it is brought in gently.
+          apart = Math.min(1, apart + 1 / (0.02 * sr));
+          outR[i] = r.run(inR[i], a, c) * e * apart + outL[i] * (1 - apart);
         }
       },
     };
@@ -312,7 +316,7 @@ export const octaverFx: KernelEffect = {
         const on = tracker.voiced ? 1 : 0;
         for (let i = 0; i < n; i++) {
           const x = only[1].left(only[0].left(mid[i]));
-          size += (Math.abs(x) - size) * 0.0015;
+          size = flush(size + (Math.abs(x) - size) * 0.0015);
           // One turn for every whole swing, at the moment it passes through nothing, so the turn makes no click.
           if (x < -0.3 * size) armed = true; else if (armed && x >= 0) { armed = false; flip = -flip; }
           const g = gate.next(on), a = soft[1].left(soft[0].left(x * flip)) * 2.4 * down.next(p.down / 100) * g, b = smooth.left(block.left(Math.abs(x))) * 2.6 * up.next(p.up / 100) * g, d = dry.next(p.dry / 100);
@@ -462,8 +466,8 @@ export const cabFx: NativeEffect = {
       if (own || shape(p) === made) return;
       const before = now, t = ctx.currentTime;
       made = shape(p); now = start(p);
-      now.g.gain.setValueAtTime(0, t); now.g.gain.linearRampToValueAtTime(1, t + 0.04);
-      before.g.gain.cancelScheduledValues(t); before.g.gain.setTargetAtTime(0, t, 0.012);
+      now.g.gain.setValueAtTime(0, t); now.g.gain.linearRampToValueAtTime(1, t + 0.03);
+      before.g.gain.cancelScheduledValues(t); before.g.gain.setValueAtTime(1, t); before.g.gain.linearRampToValueAtTime(0, t + 0.03);
       setTimeout(() => drop(before), 200);
     };
     return {
@@ -474,8 +478,8 @@ export const cabFx: NativeEffect = {
         if (next.lowcut !== undefined) low.frequency.setTargetAtTime(next.lowcut, time, 0.01);
         if (next.highcut !== undefined) high.frequency.setTargetAtTime(next.highcut, time, 0.01);
         if (next.level !== undefined) output.gain.setTargetAtTime(dbToGain(next.level), time, 0.01);
-        // A knob that is being turned asks for many responses; the newest is made every few hundredths of a second.
-        if (!own && shape(p) !== made) timer ??= setTimeout(change, 40);
+        // A knob that is being turned asks for many responses; the newest is made some twelve times a second, always after the last fade has ended.
+        if (!own && shape(p) !== made) timer ??= setTimeout(change, 80);
       },
       automatable: { lowcut: low.frequency, highcut: high.frequency },
       dispose() { clearTimeout(timer); drop(now); for (const n of [input, low, high]) n.disconnect(); },

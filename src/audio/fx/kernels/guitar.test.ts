@@ -86,6 +86,10 @@ describe('amplifier', () => {
     expect(idleControls(ampFx, SR, GUITAR.subarray(0, 30000), { sag: { master: 8 } }, { model: 1, drive: 3 })).toEqual([]);
     const soft = sine(150, 0.05, 1), k = ampFx.create(SR), [y] = run(k, (at) => fillParams(ampFx.params, { model: at < SR / 2 ? 0 : 3, drive: 1 }), soft);
     expect(clicks(y, SR, 4000)).toBeLessThan(-75);
+    // A sound in mono that turns stereo halfway: the right side neither drops out nor clicks.
+    const left = sine(150, 0.05, 1), right = left.map((v, i) => (i < SR / 2 ? v : v * 0.999)), [, turned] = run(ampFx.create(SR), fillParams(ampFx.params, {}), left, right);
+    expect(clicks(turned, SR, 4000)).toBeLessThan(-75);
+    expect(Math.abs(rmsDb(turned, SR / 2, SR / 2 + 960) - rmsDb(turned, SR / 4, SR / 4 + 960))).toBeLessThan(1);
     // Both sides are kept apart once they differ.
     const [a, b] = run(ampFx.create(SR), fillParams(ampFx.params, {}), sine(200, 0.1, 0.5), sine(300, 0.1, 0.5));
     expect(levelAt(a, SR, 300, 12000)).toBeLessThan(-70); expect(levelAt(b, SR, 300, 12000)).toBeGreaterThan(-30);

@@ -75,11 +75,20 @@ test('cabinets shape the sound at once, take a file of the user, and change with
     const own = (await ctx.startRendering()).getChannelData(0);
     // Turning a knob in the middle of a tone.
     const tone = Float32Array.from({ length: n }, (_, i) => 0.3 * Math.sin((2 * Math.PI * 220 * i) / n));
-    const turned = await T.node(tone, 'cab', { cabinet: 1 }, (c: OfflineAudioContext, fx: { apply(i: object, held: Set<string>): void }, insert: { params: object }) => { void c.suspend(0.5).then(async () => { fx.apply({ ...insert, params: { ...insert.params, cabinet: 4, level: -6 } }, new Set()); await new Promise((ok) => setTimeout(ok, 120)); void c.resume(); }); });
+    const turned = await T.node(tone, 'cab', { cabinet: 1 }, (c: OfflineAudioContext, fx: { apply(i: object, held: Set<string>): void }, insert: { params: object }) => { void c.suspend(0.5).then(async () => { fx.apply({ ...insert, params: { ...insert.params, cabinet: 4, level: -6 } }, new Set()); await new Promise((ok) => setTimeout(ok, 200)); void c.resume(); }); });
+    // Dragging a knob: a new place every 100 ms.
+    const dragged = await T.node(tone, 'cab', { cabinet: 1 }, (c: OfflineAudioContext, fx: { apply(i: object, held: Set<string>): void }, insert: { params: object }) => { for (let k = 1; k <= 8; k++) void c.suspend(0.1 * k).then(async () => { fx.apply({ ...insert, params: { ...insert.params, position: k * 10 } }, new Set()); await new Promise((ok) => setTimeout(ok, 100)); void c.resume(); }); });
+    let dip = 0; for (let i = 4800; i < 46000; i += 240) dip = Math.min(dip, rmsDb(dragged.l, i, i + 654) - rmsDb(dragged.l, 3000, 4308));
+    // Every control through the real node, from one end to the other.
+    const cabParams = T.native.find((e: { id: string }) => e.id === 'cab').params, pink = T.voices.pluck(n, [28, 40, 52], 0.5), idle: string[] = [];
+    for (const d of cabParams) { const [lo, hi] = [(await T.node(pink, 'cab', { [d.id]: d.min })).l, (await T.node(pink, 'cab', { [d.id]: d.max })).l], diff = rmsDb(lo.map((v: number, i: number) => v - hi[i])) - rmsDb(lo); if (!(diff > -30)) idle.push(`${d.id} ${diff.toFixed(0)}`); }
+    const cutLow = await T.node(click, 'cab', { lowcut: 500 }), cutHigh = await T.node(click, 'cab', { highcut: 1500 }), plain = await T.node(click, 'cab', {});
     const still = await T.node(tone, 'cab', { cabinet: 1 }), after = await T.node(tone, 'cab', { cabinet: 4, level: -6 });
-    return { starts: [first(a.l), first(b.l)], top: at(a.l, 10000), body: at(a.l, 150), bass: [at(a.l, 45), at(b.l, 45)], own: [own[1008], own[1108]].map((v) => v / own[1008]), ownAt: own.reduce((k, v, i) => (Math.abs(v) > Math.abs(own[k]) ? i : k), 0), clicks: [clicks(still.l, n, 2000), clicks(turned.l, n, 2000)], changed: levelAt(turned.l, n, 220, 36000, 48000) - levelAt(after.l, n, 220, 36000, 48000), quiet: rmsDb(turned.l, 24000, 26000) - rmsDb(still.l, 24000, 26000) };
+    return { idle, dip, dragClicks: clicks(dragged.l, n, 2000), cuts: [at(cutLow.l, 100) - at(plain.l, 100), at(cutHigh.l, 5000) - at(plain.l, 5000)], starts: [first(a.l), first(b.l)], top: at(a.l, 10000), body: at(a.l, 150), bass: [at(a.l, 45), at(b.l, 45)], own: [own[1008], own[1108]].map((v) => v / own[1008]), ownAt: own.reduce((k, v, i) => (Math.abs(v) > Math.abs(own[k]) ? i : k), 0), clicks: [clicks(still.l, n, 2000), clicks(turned.l, n, 2000)], changed: levelAt(turned.l, n, 220, 36000, 48000) - levelAt(after.l, n, 220, 36000, 48000), quiet: rmsDb(turned.l, 24000, 26000) - rmsDb(still.l, 24000, 26000) };
   });
   console.log(JSON.stringify(r));
+  expect(r.idle).toEqual([]); expect(r.cuts[0]).toBeLessThan(-15); expect(r.cuts[1]).toBeLessThan(-15);
+  expect(r.dragClicks).toBeLessThan(-75); expect(r.dip).toBeGreaterThan(-4);
   for (const s of r.starts) { expect(s).toBeGreaterThanOrEqual(1000); expect(s).toBeLessThan(1006); }
   expect(r.top).toBeLessThan(r.body - 18); expect(r.bass[1] - r.bass[0]).toBeGreaterThan(5);
   // The silence in front of the user's response is cut off, all but eight samples.

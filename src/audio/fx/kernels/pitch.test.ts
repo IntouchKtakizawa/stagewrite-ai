@@ -99,6 +99,21 @@ describe('moving the pitch', () => {
     expect(worst(centsOff(tune(x, { strength: 0, range: 2, throat: 4 }), SR, 45, span(0.4, 1.2)))).toBeLessThan(5);
   });
 
+  it('gives a clean tone: every period like the one before', () => {
+    // The target is a whole number of samples long, so what differs from period to period is roughness and nothing else. The worst tenth of a second counts.
+    const rough = (y: Float32Array, period: number) => { let top = -200; for (let a = 24000; a + 4800 + period < 72000; a += 4800) top = Math.max(top, rmsDb(Float32Array.from({ length: 4800 }, (_, i) => y[a + i] - y[a + i + period])) - rmsDb(y, a, a + 4800)); return top; };
+    const report: string[] = [];
+    for (const [vowel, period, range] of [['aMale', 500, 2], ['iMale', 400, 2], ['uMale', 320, 1], ['aFemale', 200, 1], ['iFemale', 160, 1], ['uFemale', 100, 0]] as [Vowel, number, number][]) {
+      const m = hzToMidi(SR / period), near = Math.round(m), one = (pitch: (t: number) => number, p: Record<string, number>) => rough(tune(sing(SR, { seconds: 1.6, vowel, pitch }), { range, ...p }), period);
+      const still = Math.max(...[-5, -2, 2, 5].map((d) => one(() => m - d, { strength: 0, transpose: d })), ...[-0.4, 0.4].map((d) => one(() => m - d, { strength: 0, detune: d * 100 })));
+      // Vibrato ironed flat: the vowel really does change a little as the voice passes through it.
+      const flat = one((t) => near + 0.4 * Math.sin(2 * Math.PI * 5.5 * t), { mode: 1, speed: 0, vibrato: 0, detune: (m - near) * 100 });
+      report.push(`${vowel} ${still.toFixed(0)}/${flat.toFixed(0)}`);
+      expect(still, vowel).toBeLessThan(-50); expect(flat, vowel).toBeLessThan(-25);
+    }
+    console.log('difference between periods in dB, steady/vibrato made flat, worst case:', report.join(', '));
+  });
+
   it('stays as loud', () => {
     for (const transpose of [-12, -7, -3, 3, 7]) { const x = sing(SR, { seconds: 1.2, vowel: 'aMale', pitch: (t) => 47 + 2 * Math.sin(3 * t) }); expect(Math.abs(rmsDb(tune(x, { strength: 0, transpose, range: 2 }), 5000, 50000) - rmsDb(x, 5000, 50000))).toBeLessThan(1.5); }
   });

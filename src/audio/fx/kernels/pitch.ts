@@ -5,7 +5,7 @@
 // or further apart (pitch-synchronous overlap-add). A period sounds the same wherever it is laid, so the
 // formants, which make a singer sound like that singer, stay where they are.
 // `tune` joins the two. The functions at the end do the same for whole recordings.
-import { Biquad, Smooth } from '../dsp';
+import { Biquad, flush, Smooth } from '../dsp';
 import type { KernelEffect } from '../types';
 
 export const hzToMidi = (hz: number) => 69 + 12 * Math.log2(hz / 440);
@@ -85,7 +85,7 @@ export class PitchTracker {
       const y = lp[1].left(lp[0].left(x[i]));
       data[this.now & mask] = y;
       if (this.now % every === 0) low.data[(this.now / every) & low.mask] = y;
-      this.energy += (x[i] * x[i] - this.energy) * 0.002; this.energyLow += (y * y - this.energyLow) * 0.002;
+      this.energy = flush(this.energy + (x[i] * x[i] - this.energy) * 0.002); this.energyLow = flush(this.energyLow + (y * y - this.energyLow) * 0.002);
       if (++this.now % this.hop === 0) due = true;
     }
     if (due) this.measure();
