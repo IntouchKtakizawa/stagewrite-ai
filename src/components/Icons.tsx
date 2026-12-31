@@ -27,6 +27,7 @@ export const IconCopy = (p: P) => <svg {...base(p)}><rect x="8" y="8" width="12"
 export const IconRecord = (p: P) => <svg {...base(p)}><circle cx="12" cy="12" r="6.5" fill="currentColor" /></svg>;
 export const IconAudio = (p: P) => <svg {...base(p)}><path d="M3 12h2M7 8v8M11 4v16M15 7v10M19 10v4M21 12h.01" /></svg>;
 export const IconSampler = (p: P) => <svg {...base(p)}><rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" /><rect x="4" y="13" width="7" height="7" rx="1.5" /><rect x="13" y="13" width="7" height="7" rx="1.5" fill="currentColor" /></svg>;
+export const IconPlayByHand = (p: P) => <svg {...base(p)}><path d="M9 12V5.5a1.5 1.5 0 0 1 3 0V11V9.5a1.5 1.5 0 0 1 3 0V12a1.5 1.5 0 0 1 3 0v3.5a5 5 0 0 1-5 5h-1.2a5 5 0 0 1-4-2L5 14.5a1.6 1.6 0 0 1 2.5-2L9 14" /></svg>;
 export const IconX = (p: P) => <svg {...base(p)}><path d="M6 6l12 12M18 6L6 18" /></svg>;
 export const IconDice = (p: P) => <svg {...base(p)}><rect x="4" y="4" width="16" height="16" rx="4" /><circle cx="9" cy="9" r="1.2" fill="currentColor" /><circle cx="15" cy="15" r="1.2" fill="currentColor" /><circle cx="15" cy="9" r="1.2" fill="currentColor" /><circle cx="9" cy="15" r="1.2" fill="currentColor" /></svg>;
 export const IconRepeat = (p: P) => <svg {...base(p)}><path d="M17 2l3 3-3 3" /><path d="M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3" /><path d="M20 13v2a4 4 0 0 1-4 4H4" /></svg>;

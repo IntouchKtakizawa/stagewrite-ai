@@ -6,7 +6,7 @@ import { getLayout, onLayout, useLayout } from './layout';
 import { editorOf, levelName, shows, type Level } from './levels';
 
 export type Mode = 'start' | 'projects' | 'studio' | 'learn' | 'tune';
-export type EditorId = 'chords' | 'piano' | 'score' | 'drums' | 'mixer' | 'lyrics' | 'audio' | 'sampler';
+export type EditorId = 'chords' | 'piano' | 'score' | 'drums' | 'mixer' | 'lyrics' | 'audio' | 'sampler' | 'play';
 /** On phones one pane is shown at a time. */
 export type Pane = 'arrange' | 'editor' | 'inspector';
 /** What the browser at the left shows. */
@@ -100,7 +100,7 @@ const DEFAULTS: UiState = {
   mode: 'studio', level: 'advanced', editor: 'chords', side: null, sideSplit: 0.5, pane: 'editor', inspector: 'details', inspectorOpen: true, inspectorWidth: 288, browserWidth: 264, split: 0.36, fresh: 'chords',
   grid: '1/16', snap: true, trackId: null, noteIds: NONE, chordId: null, loopRegion: null, browser: null, clipIds: NONE, blockIds: NONE, insertId: null,
 };
-const EDITOR_IDS = ['chords', 'piano', 'score', 'drums', 'mixer', 'lyrics', 'audio', 'sampler'];
+const EDITOR_IDS = ['chords', 'piano', 'score', 'drums', 'mixer', 'lyrics', 'audio', 'sampler', 'play'];
 const ALLOWED: Partial<Record<keyof UiState, readonly unknown[]>> = {
   mode: ['start', 'projects', 'studio', 'learn', 'tune'], level: ['simple', 'studio', 'advanced'], editor: EDITOR_IDS, side: [null, ...EDITOR_IDS],
   pane: ['arrange', 'editor', 'inspector'], inspector: ['details', 'compose'], browser: [null, 'sounds', 'instruments', 'effects'], fresh: ['empty', 'chords'],

@@ -1,7 +1,10 @@
-import { useState } from 'react';
+import { useEffect } from 'react';
 import { IconArrange, IconInspector, IconLibrary, IconMixer, IconPencil } from '../components/Icons';
 import { editorOf, groupOf, shows } from './levels';
 import { setUi, useEditor, useLevel, useUi, type EditorId } from './studio';
+
+/** The editor that each of the two buttons goes back to. */
+const last: Record<'write' | 'band', EditorId | null> = { write: null, band: null };
 
 /** Bottom navigation on phones, where one pane is visible at a time. */
 export function MobileNav() {
@@ -9,10 +12,8 @@ export function MobileNav() {
   const pane = useUi((s) => s.pane);
   const editor = useEditor(), level = useLevel();
   const studio = mode === 'studio', group = groupOf(editor);
-  // Each button goes back to the editor that was last open behind it.
-  const [last, setLast] = useState<Record<'write' | 'band', EditorId | null>>({ write: null, band: null });
+  useEffect(() => { last[groupOf(editor)] = editor; }, [editor]);
   const open = (to: 'write' | 'band') => {
-    setLast({ ...last, [group]: editor });
     const kept = last[to], home: EditorId = to === 'write' ? 'chords' : shows(level, 'studio') ? 'mixer' : 'drums';
     setUi({ mode: 'studio', pane: 'editor', ...(group !== to && { editor: kept && shows(level, editorOf(kept).level) ? kept : home }) });
   };

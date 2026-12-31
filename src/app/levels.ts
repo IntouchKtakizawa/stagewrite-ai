@@ -13,8 +13,8 @@ const rank = (level: Level) => LEVELS.findIndex((l) => l.id === level);
 /** Whether what belongs to `needed` is shown at `level`. */
 export const shows = (level: Level, needed: Level) => rank(level) >= rank(needed);
 
-/** Every editor, in the order of its tab. The place in this list is its key, 1 to 8, at every level. */
-export const EDITORS: readonly { id: EditorId; label: string; level: Level }[] = [
+/** Every editor, in the order of its tab. The place in this list is its key, 1 to 9, at every level. */
+export const EDITORS: readonly { id: EditorId; label: string; /** Its name in menus, where the tab's is not enough. */ command?: string; level: Level }[] = [
   { id: 'chords', label: 'Chords', level: 'simple' },
   { id: 'piano', label: 'Piano roll', level: 'simple' },
   { id: 'score', label: 'Score', level: 'studio' },
@@ -23,6 +23,7 @@ export const EDITORS: readonly { id: EditorId; label: string; level: Level }[] =
   { id: 'lyrics', label: 'Lyrics', level: 'simple' },
   { id: 'audio', label: 'Audio', level: 'simple' },
   { id: 'sampler', label: 'Sampler', level: 'studio' },
+  { id: 'play', label: 'Play', command: 'Play by hand', level: 'simple' },
 ];
 /** The button at the bottom of a phone that leads to an editor. */
 export const groupOf = (id: EditorId) => (id === 'drums' || id === 'mixer' || id === 'sampler' ? 'band' : 'write');

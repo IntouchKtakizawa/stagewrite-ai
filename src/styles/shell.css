@@ -1,4 +1,4 @@
-.app { height: calc(100dvh - var(--keyboard)); display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; }
+.app { height: calc(100dvh - var(--keyboard)); display: grid; grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); }
 .app:is([data-mode='start'], [data-mode='projects'], [data-mode='tune']) { grid-template-rows: auto minmax(0, 1fr) auto; }
 .stage { min-height: 0; min-width: 0; display: grid; }
 .app[data-mode='projects'] .stage { overflow: auto; }
@@ -148,6 +148,7 @@
 
 .tabbar { display: none; }
 @media (max-width: 1240px) { .meter { width: 104px; } .brand-name, .doc-state:is(.new, .saved, .saving) { display: none; } .topbar { gap: 6px; } .modes button, .menubar button { padding-inline: 6px; } }
+@media (pointer: coarse) { .t-btn { width: 44px; height: 44px; } .modes button, .menubar button { height: 44px; min-width: 44px; } }
 @media (max-width: 1023px) {
   .meter { display: none; }
   .lcd-cell { padding-inline: 8px; }

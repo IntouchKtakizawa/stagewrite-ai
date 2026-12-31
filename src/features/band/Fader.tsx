@@ -25,7 +25,7 @@ interface Props {
  */
 export function Fader({ value, reset, label, vertical, onPreview, onCommit, onShow, onLetGo, held }: Props) {
   const el = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ at: number; from: number; moved: boolean } | null>(null);
+  const drag = useRef<{ at: number; from: number; moved: boolean; across: number } | null>(null);
   const [draft, setDraft] = useState<number | null>(null);
   const shown = draft ?? value;
   const show = (v: number | null) => { setDraft(v); onShow?.(v); };
@@ -50,14 +50,21 @@ export function Fader({ value, reset, label, vertical, onPreview, onCommit, onSh
       const v = posToGain(from);
       show(v); onPreview(v);
     }
-    drag.current = { at: vertical ? e.clientY : e.clientX, from, moved: !cap };
+    drag.current = { at: vertical ? e.clientY : e.clientX, from, moved: !cap, across: vertical ? e.clientX : e.clientY };
   };
   const move = (e: PointerEvent) => {
     const d = drag.current;
     if (!d) return;
     const size = vertical ? el.current!.clientHeight : el.current!.clientWidth;
+    if (!d.moved && e.pointerType === 'touch') {
+      // Which way a finger goes is known after some pixels. Across the fader it passes by, and nothing changes.
+      const along = Math.abs((vertical ? e.clientY : e.clientX) - d.at), across = Math.abs((vertical ? e.clientX : e.clientY) - d.across);
+      if (Math.max(along, across) < 6) return;
+      if (across > along) { cancel(); return; }
+      d.at = vertical ? e.clientY : e.clientX;
+    }
     const delta = (vertical ? d.at - e.clientY : e.clientX - d.at) / size;
-    if (!d.moved && Math.abs(delta * size) < 2) return;
+    if (!d.moved && e.pointerType !== 'touch' && Math.abs(delta * size) < 2) return;
     d.moved = true;
     const v = posToGain(d.from + delta * (e.shiftKey ? 0.2 : 1));
     show(v); onPreview(v);

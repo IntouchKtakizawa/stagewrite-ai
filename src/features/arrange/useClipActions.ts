@@ -95,6 +95,8 @@ export function useClipActions(takes?: Takes) {
   };
   const nudge = (dir: 1 | -1, grid: Grid) => shift(dir * grid.unitAt(Math.min(...regionsOf(p).filter((r) => ids.has(r.id)).map((r) => r.start))));
   const nudgeFine = (dir: 1 | -1) => { const at = Math.min(...regionsOf(p).filter((r) => ids.has(r.id)).map((r) => r.start)), tempo = tempoOf(p); shift(dir * Math.max(1, Math.round(tempo.after(at, FINE_STEP) - at))); };
+  /** All that is chosen, so that the first of it begins at the playhead. */
+  const toPlayhead = () => api.update((prev) => settled(prev, moveRegions(prev, ids, Math.round(engine.tick) - firstOf(prev, ids))));
   /** Choose the next or the previous region of the selected track. */
   const walk = (dir: 1 | -1): boolean => {
     const row = regionsOf(p).filter((r) => r.trackId === getUi().trackId).sort((a, b) => a.start - b.start);
@@ -208,6 +210,7 @@ export function useClipActions(takes?: Takes) {
     { id: 'cut', label: 'Cut', rule: true, run: cut }, { id: 'copy', label: 'Copy', run: copy },
     { id: 'paste', label: 'Paste at the playhead', disabled: !held, hint: held ? undefined : 'Nothing was copied', run: () => paste() },
     { id: 'duplicate', label: 'Duplicate', run: duplicate },
+    { id: 'here', label: 'Move to the playhead', run: toPlayhead },
   ];
   const ends = (): MenuItem[] => [
     { id: 'delete', label: 'Delete', danger: true, rule: true, run: remove },
@@ -217,6 +220,7 @@ export function useClipActions(takes?: Takes) {
   const items = (): MenuItem[] => (!some ? [...blocks.own(beats), ...common(), ...ends()] : [
     { id: 'edit', label: 'Edit audio', run: () => showEditor('audio') },
     { id: 'split', label: 'Split at the playhead', run: split },
+    { id: 'trim', label: 'Trim', items: [{ id: 'trimstart', label: 'Trim the start to the playhead', run: () => trimTo(false) }, { id: 'trimend', label: 'Trim the end to the playhead', run: () => trimTo(true) }] },
     { id: 'join', label: 'Join to one recording', disabled: !joinable, hint: joinable ? undefined : 'Choose several side by side on one track', run: () => void join() },
     ...common(),
     { id: 'mute', label: 'Mute', checked: muted, rule: true, run: () => api.update((prev) => updateClips(prev, ids, { mute: !muted })) },
@@ -274,5 +278,6 @@ export function useClipActions(takes?: Takes) {
     if (!e.repeat || c.repeat) c.run();
     return true;
   };
-  return { busy, trackId, chosen: ids, place, placeSound, placeStored, pick, remove, nudge, walk, key, items, commands };
+  const name = one?.name ?? p.patterns.find((x) => x.id === beats[0]?.patternId)?.name ?? '';
+  return { busy, name, trackId, chosen: ids, place, placeSound, placeStored, pick, remove, nudge, walk, key, items, commands };
 }
