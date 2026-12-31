@@ -2,11 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { soundingRegions, toMono, type TempoEstimate } from '../../audio/analysis';
 import { analyse } from '../../audio/analysis/run';
 import { NumberField } from '../../components/NumberField';
-import { attackSlices, beatSlices, equalSlices, MAX_PADS, type Slice } from '../../state/slices';
-import { useRested } from './patch';
+import { attackSlices, beatSlices, equalSlices, MAX_PADS, slicesFromCuts, type Slice } from '../../state/slices';
+import { saidOf } from './library';
+import { LEAST } from './make';
+import { useFacts, useRested } from './patch';
 import type { SoundOnScreen } from './useWave';
 
-type Way = 'attacks' | 'parts' | 'beats' | 'silence';
+type Way = 'marks' | 'attacks' | 'parts' | 'beats' | 'silence';
 const WAYS: { id: Way; label: string }[] = [{ id: 'attacks', label: 'At attacks' }, { id: 'parts', label: 'Equal parts' }, { id: 'beats', label: 'On beats' }, { id: 'silence', label: 'Without silence' }];
 const PARTS = [4, 8, 16, 32], BEATS = [[0.25, '¼ beat'], [0.5, '½ beat'], [1, '1 beat'], [2, '2 beats'], [4, '4 beats']] as const;
 
@@ -28,6 +30,7 @@ export function ChopBar({ sound, tempo, heard, onTempo, onPlan, onChop }: Props)
   const [planning, setPlanning] = useState(false);
   const { buffer, info } = sound, seconds = info?.seconds ?? 0, firstBeat = first ?? heard?.firstBeat ?? 0;
 
+  const facts = useFacts(info?.id ?? null).sound, cues = useMemo(() => (facts ? saidOf(facts.meta).cues ?? [] : []), [facts]);
   const [bpm, setBpm] = useRested(tempo?.bpm ?? 120, onTempo);
 
   const [attacks, setAttacks] = useState<{ of: AudioBuffer; sensitivity: number; found: { at: number }[] } | null>(null);
@@ -45,11 +48,12 @@ export function ChopBar({ sound, tempo, heard, onTempo, onPlan, onChop }: Props)
   const slices = useMemo<Slice[] | null>(() => {
     if (way === 'parts') return equalSlices(parts);
     if (way === 'beats') return seconds ? beatSlices(seconds, bpm, firstBeat, beats) : null;
+    if (way === 'marks') return seconds ? slicesFromCuts(cues, { least: LEAST / seconds }) : null;
     if (!buffer) return null;
     if (way === 'attacks') return attacks?.of === buffer ? attackSlices(attacks.found, 0.02 / buffer.duration) : null;
     const x = toMono(Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c)));
     return soundingRegions(x, buffer.sampleRate, { floor }).map((r) => ({ start: r.start / x.length, end: r.end / x.length }));
-  }, [way, parts, beats, bpm, firstBeat, seconds, buffer, attacks, floor]);
+  }, [way, parts, beats, bpm, firstBeat, seconds, buffer, attacks, floor, cues]);
   useEffect(() => { onPlan(planning ? slices : null); }, [planning, slices, onPlan]);
   const plan = <T,>(set: (v: T) => void) => (v: T) => { set(v); setPlanning(true); };
 
@@ -58,7 +62,7 @@ export function ChopBar({ sound, tempo, heard, onTempo, onPlan, onChop }: Props)
   return (
     <div className="sm-chop" role="group" aria-label="Cut into pads">
       <label className="sm-field"><span>Cut</span>
-        <select className="select" value={way} onChange={(e) => plan(setWay)(e.target.value as Way)}>{WAYS.map((w) => <option key={w.id} value={w.id}>{w.label}</option>)}</select>
+        <select className="select" value={way} onChange={(e) => plan(setWay)(e.target.value as Way)}>{cues.length > 0 && <option value="marks">At its markers</option>}{WAYS.map((w) => <option key={w.id} value={w.id}>{w.label}</option>)}</select>
       </label>
       {way === 'attacks' && <label className="sm-field"><span>Sensitivity</span><input type="range" min={0} max={100} value={sensitivity} data-owns-arrows onChange={(e) => plan(setSensitivity)(Number(e.target.value))} aria-valuetext={`${sensitivity} percent`} /></label>}
       {way === 'parts' && <label className="sm-field"><span>Parts</span><select className="select" value={parts} onChange={(e) => plan(setParts)(Number(e.target.value))}>{PARTS.map((n) => <option key={n} value={n}>{n}</option>)}</select></label>}
