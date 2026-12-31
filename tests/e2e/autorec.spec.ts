@@ -82,6 +82,18 @@ test('Latch goes on after the hand, and pans are kept as well', async ({ page })
   expect(last.tick - points[points.length - 2].tick).toBeGreaterThan(480);
 });
 
+test('a loop that turns writes the round, and the song plays on', async ({ page }) => {
+  await choose(page, 'Latch'); await play(page); await page.waitForTimeout(400);
+  await drag(page, strip(page, 'Bass'), 30, 50); await page.mouse.up();
+  // Four bars at the tempo of a new song are nine seconds or so.
+  await expect.poll(async () => (await lanes(page)).length, { timeout: 16_000 }).toBe(1);
+  await expect(page.locator('.t-btn.play')).toHaveAttribute('aria-label', /Stop|Pause/);
+  const { points } = (await lanes(page))[0];
+  expect(points[points.length - 1].tick).toBe(4 * 4 * 480);
+  await play(page);
+  expect((await lanes(page))[0].points).toEqual(points);
+});
+
 test('knobs of an effect are kept', async ({ page }) => {
   await page.keyboard.press('b'); await page.getByRole('tab', { name: 'Effects' }).click();
   const tab = page.locator('.effects-tab');

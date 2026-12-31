@@ -13,6 +13,7 @@ const fake = vi.hoisted(() => ({
   update() {}, onEffectFailure() { return () => {}; }, effectFailure() {},
 }));
 vi.mock('../../audio/engine', () => ({ engine: fake }));
+const { setView } = await import('./view');
 const { letGoOf, lineNow, moveControl, setMode, modeOf } = await import('./useAutomation');
 
 let song: Project, steps: number;
@@ -88,6 +89,15 @@ describe('moves while the song plays', () => {
     expect(moveControl(api, 'bass', `send:${bus.id}`, 0.9)).toBe(true); expect(moveControl(api, bus.id, 'pan', 0.1)).toBe(true); expect(moveControl(api, 'click', 'volume', 0.1)).toBe(false);
     go(960); stop();
     expect(steps).toBe(1); expect(at(900, 'bass', `send:${bus.id}`)).toBeCloseTo(0.9, 6); expect(at(900, bus.id, 'pan')).toBeCloseTo(0.1, 6);
+  });
+  it('keeps every fader that goes along, in one step, with the balance they had', () => {
+    setView({ picked: new Set(['bass', 'chords']) });
+    const was = song.playback.mix;
+    setMode(api, 'all', 'latch'); play(); go(480);
+    moveControl(api, 'bass', 'volume', 0); go(160); moveControl(api, 'bass', 'volume', was.bass / 2); letGoOf('bass', 'volume'); go(960); stop();
+    setView({ picked: new Set() });
+    expect(steps).toBe(1); expect(song.automation.map((l) => l.channel).sort()).toEqual(['bass', 'chords']);
+    expect(at(1400)).toBeCloseTo(was.bass / 2, 6); expect(at(1400, 'chords')).toBeCloseTo(was.chords / 2, 6);
   });
   it('a key press counts as a short touch', () => {
     vi.useFakeTimers();

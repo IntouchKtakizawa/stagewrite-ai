@@ -89,7 +89,7 @@ export function AutomationLane({ channel: c, target, name, ppt, span, grid, heig
     if (d.moved || d.fresh) api.update((prev) => dragged(prev, d)); else if (d.only) setChosen(new Set([d.only]));
   };
 
-  const points = lane?.points ?? [], first = points.find((q) => chosen.has(q.id)), last = points.findLast((q) => chosen.has(q.id));
+  const points = lane?.points ?? [], first = points.find((q) => chosen.has(q.id)), last = points.findLast((q) => chosen.has(q.id)), count = points.filter((q) => chosen.has(q.id)).length;
   /** What copying and clearing apply to: from the first chosen point to the last, or else the loop. */
   const range: Range | null = first && last && last !== first ? { start: first.tick, end: last.tick, name: 'the chosen points' } : loop && { ...loop, name: 'the loop' };
   const scale = (by: number) => { if (lane) api.update((prev) => scalePoints(prev, lane.id, chosen, by, (v) => heightOf(target, v), (h) => valueAt(target, h)), { key: `scale-${lane.id}` }); };
@@ -131,7 +131,7 @@ export function AutomationLane({ channel: c, target, name, ppt, span, grid, heig
     { id: 'larger', label: 'Make their moves larger', hint: keyLabel('Alt+ArrowUp'), disabled: last === first, why: 'choose several points first', run: () => scale(1.25) },
     { id: 'smaller', label: 'Make their moves smaller', hint: keyLabel('Alt+ArrowDown'), disabled: last === first, why: 'choose several points first', run: () => scale(0.8) },
     ...stretchItems(api, c.id, target, range),
-    { id: 'delete', label: chosen.size > 1 ? `Delete ${chosen.size} points` : 'Delete point', danger: true, rule: true, disabled: !first, why: 'choose a point first', run: remove },
+    { id: 'delete', label: count > 1 ? `Delete ${count} points` : 'Delete point', danger: true, rule: true, disabled: !first, why: 'choose a point first', run: remove },
   ];
   const now = first?.value ?? stands, text = valueText(p, c.id, target, now);
   return (<>
