@@ -124,7 +124,7 @@ test('without an encoder in the browser it says so and shares a FLAC', async ({ 
 test('a mix above full level is a question that fits the kind of file, and cancelling spoils nothing', async ({ page }) => {
   // All of them play the same, so that their waves add up.
   const loud = Array.from({ length: 12 }, (_, i) => ({ id: `l${i}`, name: `L${i}`, instrument: 'organ', volume: 1 }));
-  await open(page, { schemaVersion: 4, tracks: loud, master: { style: 'clean', volume: 1 }, sections: [{ id: 's', name: 'A', chords: [], repeat: 1, bars: 1, notes: Object.fromEntries(loud.map((t, i) => [t.id, [{ ...note(48, 0), vel: 127 }, { ...note(60, 0), vel: 127 }]])) }] });
+  await open(page, { schemaVersion: 4, tracks: loud, master: { style: 'clean', volume: 1 }, sections: [{ id: 's', name: 'A', chords: [], repeat: 1, bars: 1, notes: Object.fromEntries(loud.map((t) => [t.id, [{ ...note(48, 0), vel: 127 }, { ...note(60, 0), vel: 127 }]])) }] });
   await choose(page, 'File type', 'FLAC');
   await page.getByRole('button', { name: 'Export', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('A 24-bit file cannot hold that', { timeout: 30_000 });
