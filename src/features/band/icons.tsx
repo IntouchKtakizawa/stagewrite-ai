@@ -1,6 +1,6 @@
 // Small line drawings that tell tracks apart. Each follows from what plays the track until one is chosen by hand.
 import type { ReactNode } from 'react';
-import { instrumentLabel } from '../../audio/presets';
+import { INSTRUMENT_INFO, instrumentLabel } from '../../audio/presets';
 import { isBand, type Project } from '../../state/project';
 
 const DRAWN = {
@@ -51,5 +51,6 @@ export function iconOf(p: Project, id: string): IconId {
   const t = p.tracks.find((x) => x.id === id);
   if (!t || t.kind === 'audio') return (t && iconFor(t.name)) ?? 'wave';
   if (t.kind === 'drum') return 'drums';
-  return iconFor(t.patch?.name ?? instrumentLabel(t.instrument)) ?? (t.patch?.type === 'pads' ? 'drums' : t.patch?.type === 'sampler' ? 'wave' : 'synth');
+  const words = t.patch?.name ?? `${instrumentLabel(t.instrument)} ${INSTRUMENT_INFO[t.instrument]?.category ?? ''}`;
+  return iconFor(words) ?? (t.patch?.type === 'pads' ? 'drums' : t.patch?.type === 'sampler' ? 'wave' : 'synth');
 }

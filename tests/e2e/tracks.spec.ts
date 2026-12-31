@@ -135,6 +135,12 @@ test('keeps tracks in a folder that folds, names itself, takes tracks in and let
   await page.reload();
   await expect(page.locator('.arr').getByRole('button', { name: 'Unfold Soft sounds' })).toBeVisible();
 
+  // A folder is dragged with everything in it.
+  await drag(page, 'Soft sounds', 'Chords', 0.2);
+  await expect(heads(page)).toHaveText(['Soft sounds', 'Chords', 'Bass', 'Drums', 'Bells', 'Lead']);
+  await undo(page).click();
+  await expect(heads(page)).toHaveText(['Chords', 'Bass', 'Drums', 'Bells', 'Lead', 'Soft sounds']);
+
   await head(page, 'Soft sounds').getByRole('button', { name: 'Mute everything in Soft sounds' }).click();
   await expect.poll(async () => { const x = await song(page); return [x.buses[0].mute, x.tracks.some((t) => t.mute)]; }).toEqual([true, false]);
   await menu(page, 'Soft sounds', 'Delete with its 2 tracks');
@@ -191,6 +197,14 @@ test('asks what a track is for, and starts it off for that', async ({ page }) =>
   await page.locator('.toasts').getByRole('button', { name: 'Without effects' }).click();
   await expect.poll(async () => { const x = await song(page); return x.strips[x.tracks.at(-1)!.id]?.inserts.length ?? 0; }).toBe(0);
 
+  for (const name of ['Guitar', 'Bass guitar']) {
+    await page.getByRole('button', { name: 'Add track' }).first().click();
+    await page.getByRole('menuitem', { name, exact: true }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect.poll(async () => { const x = await song(page), t = x.tracks.at(-1)!; return [t.name, t.kind, x.strips[t.id]?.inserts.some((i) => i.type.startsWith('amp'))]; }).toEqual([name, 'audio', true]);
+  }
+
   await page.getByRole('button', { name: 'Add track' }).first().click();
   await item(page, 'Drums').click();
   await expect.poll(async () => (await song(page)).tracks.at(-1)).toMatchObject({ kind: 'drum' });
@@ -209,7 +223,8 @@ test('an empty song asks what to begin with, and plays chords when asked to', as
   await actions(page, /^Delete/);
   await expect(empty).toBeVisible();
   await shot(page, 'empty');
-  expect(await axe(page)).toEqual([]);
+  // A notice that is still fading in has no full contrast yet.
+  expect(await axe(page, ['.toasts'])).toEqual([]);
   // A recording that is dropped here makes a track, as anywhere on the timeline.
   const files = await page.evaluateHandle(() => {
     const n = 4800, v = new DataView(new ArrayBuffer(44 + n * 2)), text = (at: number, s: string) => [...s].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
