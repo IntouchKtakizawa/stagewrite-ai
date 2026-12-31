@@ -16,9 +16,12 @@ const ALSO: Partial<Record<FxCategory, string>> = {
 /** The same for single effects: what somebody wants to happen. */
 const ASK: Partial<Record<string, string>> = {
   gain: 'louder quieter boost pan balance', eq3: 'bass boost treble bright brighter dull muddy muffled', eq8: 'bright muddy muffled boomy rumble', filter: 'muffled underwater telephone lowpass highpass',
-  limiter: 'louder loud maximiser clipping', compressor: 'even steady louder', multiband: 'louder', gate: 'noise silence', deesser: 'sibilance harsh hiss', denoise: 'hiss hum background', transient: 'punchy drums',
+  limiter: 'louder loud maximiser clipping', compressor: 'even steady louder sidechain side-chain ducking pumping', multiband: 'louder', gate: 'noise silence', deesser: 'sibilance harsh hiss', denoise: 'hiss hum background', transient: 'punchy drums',
   tune: 'auto-tune robot in tune', harmoniser: 'harmony choir', doubler: 'thick double', reverb: 'church bathroom', bitcrusher: '8-bit retro', lofi: 'vinyl old record', imager: 'wider',
 };
+
+/** Settings that make a channel step back under the kick. Of a whole kit only the low end is listened to, which is the kick. */
+export const duck = (kit: boolean): Record<string, number> => ({ threshold: -30, ratio: 4, attack: 2, release: 160, ...(kit ? { highcut: 90 } : {}) });
 
 export interface Shelf { title: string; effects: EffectBase[] }
 export const MOST_USED: Shelf = { title: 'Most used', effects: ['eq3', 'compressor', 'reverb', 'delay', 'limiter'].flatMap((id) => ALL_EFFECTS.filter((e) => e.id === id)) };

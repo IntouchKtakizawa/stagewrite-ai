@@ -19,6 +19,10 @@ export const effectName = (type: string) => effectOf(type)?.name ?? type;
 export interface Recipe { type: string; params?: Record<string, number> }
 export const fromRecipes = (list: readonly Recipe[]): Insert[] => list.map((r) => newInsert(r.type, r.params));
 
+/** An effect as it starts on a channel. A reverb or delay on a bus that others send to returns only its own sound. */
+export const freshEffect = (p: Project, channel: string, type: string): Insert[] =>
+  fromRecipes([{ type, params: effectOf(type)?.category === 'Reverb and delay' && p.buses.some((b) => b.id === channel) && Object.values(p.strips).some((s) => s.sends.some((x) => x.bus === channel)) ? { mix: 100 } : undefined }]);
+
 // ---------- the open effect ----------
 
 export const openInsert = (channel: string, insertId: string) => setUi({ trackId: channel, insertId, ...(getLayout() === 'phone' ? { pane: 'inspector' as const } : { inspectorOpen: true }) });

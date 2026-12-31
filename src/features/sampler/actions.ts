@@ -5,15 +5,15 @@ import type { MusicalKey } from './library';
 import { keyOfSound, listenTo, parseMeta, saidOf } from './library';
 import { getAsset, readAudio } from '../../state/assets';
 
-export interface SamplerRequest { kind: 'open' | 'chop'; assetId: string }
+export interface SamplerRequest { kind: 'open' | 'chop'; assetId: string; /** The recording on the timeline that is cut, when it is one. */ clipId?: string }
 let request: SamplerRequest | null = null;
 const listeners = new Set<() => void>();
 
 const ask = (r: SamplerRequest) => { request = r; showEditor('sampler'); listeners.forEach((l) => l()); };
 /** Make a track that plays this sound over the keyboard, and show it. */
 export const openInSampler = (assetId: string) => ask({ kind: 'open', assetId });
-/** Make a track with the sound cut into pads, and show it. */
-export const chopSample = (assetId: string) => ask({ kind: 'chop', assetId });
+/** Make a track with the sound cut into pads, and show it. A recording that is named gives way to its pads. */
+export const chopSample = (assetId: string, clipId?: string) => ask({ kind: 'chop', assetId, clipId });
 
 /** For the editor: the request that waits, once. */
 export function takeRequest(): SamplerRequest | null { const r = request; request = null; return r; }

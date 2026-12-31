@@ -1,7 +1,7 @@
 // The controls of an instrument, drawn from the definitions in audio/instruments. It knows nothing of
 // tracks: it is given a patch and hands back a changed one.
 import { useId, useState, type FormEvent } from 'react';
-import { getPreset } from '../../audio/instruments/presets';
+import { getPreset, presetPatch } from '../../audio/instruments/presets';
 import type { ParamDef } from '../../audio/fx/types';
 import type { Patch } from '../../state/daw';
 import { useStudio } from '../../app/studio';
@@ -30,7 +30,8 @@ export function PatchPanel({ patch, onChange, onSaved }: { patch: Patch; onChang
   const defs = paramsOf(patch), groups = [...new Set(defs.map((d) => d.group ?? 'Sound'))];
   const [shut, setShut] = useState<Readonly<Record<string, boolean>>>({});
   const id = useId();
-  const params: Readonly<Record<string, number>> = patch.type === 'pads' ? {} : patch.params, changed = Object.keys(params).length > 0;
+  const params: Readonly<Record<string, number>> = patch.type === 'pads' ? {} : patch.params, first: typeof params = patch.type === 'synth' && 'gain' in patch.params ? presetPatch(getPreset(patch.preset)).params : {};
+  const changed = Object.keys({ ...params, ...first }).some((k) => params[k] !== first[k]);
   return (
     <div className="patch" role="group" aria-label={`Controls of ${patch.name}`}>
       {groups.map((g) => {
@@ -45,7 +46,7 @@ export function PatchPanel({ patch, onChange, onSaved }: { patch: Patch; onChang
       {patch.type === 'pads' && <p className="inst-note">Each pad has its own level, tuning and tone in the drum studio.</p>}
       <div className="patch-foot">
         <SavePreset patch={patch} onSaved={onSaved} />
-        {changed && <button type="button" className="btn ghost" onClick={() => { if (patch.type !== 'pads') onChange({ ...patch, params: {} }, 'reset'); }}>Reset</button>}
+        {changed && <button type="button" className="btn ghost" onClick={() => { if (patch.type !== 'pads') onChange({ ...patch, params: { ...first } }, 'reset'); }}>Reset</button>}
       </div>
     </div>
   );

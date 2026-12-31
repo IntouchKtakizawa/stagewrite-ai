@@ -1,7 +1,7 @@
 // The built-in sounds of the synthesiser, and the kits.
 import type { Patch, SynthPatch } from '../../../state/daw';
 import { KITS, kitPatch } from '../kits';
-import { BASSES } from './basses';
+import { BASSES, BOOM } from './basses';
 import { GUITARS } from './guitars';
 import { KEYBOARDS } from './keyboards';
 import { TRIMS } from './levels';
@@ -19,7 +19,8 @@ const PLAIN = byId.get('keys-poly')!;
 export const getPreset = (id: string): Preset => byId.get(id) ?? PLAIN;
 export const isPreset = (id: string) => byId.has(id);
 
-export const presetPatch = (p: Preset): SynthPatch => ({ type: 'synth', preset: p.id, name: p.name, params: {} });
+/** A preset as it is put on a track. Its level is written into the song, so that a song from before stays as loud as it was. */
+export const presetPatch = (p: Preset): SynthPatch => ({ type: 'synth', preset: p.id, name: p.name, params: p.id.startsWith('bass-boom') ? { gain: BOOM } : {} });
 
 /** Something that can be chosen for a track. */
 export interface Sound { id: string; name: string; category: PresetCategory; tags: readonly string[]; about?: string; patch: Patch; /** Note to try it with. */ home: number; drums: boolean }

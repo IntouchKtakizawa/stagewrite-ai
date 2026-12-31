@@ -237,7 +237,7 @@ export function useClipActions(on?: Timeline) {
       { id: 'reverse', label: 'Reverse', checked: !!one?.reverse, run: reverse },
       { id: 'normalise', label: 'Normalise to −1 dB', run: normalise },
       { id: 'sampler', label: 'Open in sampler', disabled: !one, rule: true, hint: above, run: () => openInSampler(one!.asset) },
-      { id: 'chop', label: 'Chop sample', disabled: !one, hint: above, run: () => chopSample(one!.asset) },
+      { id: 'chop', label: 'Chop sample', disabled: !one, hint: above, run: () => chopSample(one!.asset, one!.id) },
       { id: 'detect', label: 'Detect tempo and key', disabled: !one, run: () => void detect() },
       { id: 'match', label: 'Match the tempo of the song', run: () => void match() },
       { id: 'export', label: 'Export region as WAV', disabled: !one, run: () => void exportClip() },

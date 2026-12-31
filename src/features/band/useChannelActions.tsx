@@ -24,6 +24,7 @@ import { fromRecipes, openInsert, preview } from '../mixer/inserts';
 import { showLine } from '../mixer/useAutomation';
 import { setView } from '../mixer/view';
 import { ICONS, TrackIcon, type IconId } from './icons';
+import { openPattern } from './openPattern';
 import { choosable, clearChosen, together } from './selection';
 
 const COLOURS = ['Pine', 'Blue', 'Ochre', 'Violet', 'Rose', 'Moss', 'Lagoon', 'Clay'];
@@ -100,8 +101,9 @@ export function useChannelActions() {
     if (!done) return;
     update(() => done.project);
     setUi({ trackId: done.id });
-    showEditor('piano');
-    toast(`${bandName(p, part)} is now a track with notes of its own. It no longer follows the ${part === 'drums' ? 'beat' : 'chords'}.`);
+    if (done.pattern) openPattern(done.id, done.pattern);
+    showEditor(done.pattern ? 'drums' : 'piano');
+    toast(`${bandName(p, part)} is now a track with ${done.pattern ? 'patterns' : 'notes'} of its own. It no longer follows the ${part === 'drums' ? 'beat' : 'chords'}.`);
   };
 
   /** Delete channels of the band, tracks and buses alike, as one step that can be undone. */
@@ -375,7 +377,7 @@ export function useChannelActions() {
         { id: 'rename', label: 'Rename', rule: true, run: startRename },
         ...stepItems([id]),
         folderItem([id]),
-        { id: 'write', label: 'Turn into a track', hint: full ? fullHint : 'Notes you can edit', disabled: full, run: () => intoTrack(id) },
+        { id: 'write', label: 'Turn into a track', hint: full ? fullHint : id === 'drums' ? 'Patterns you can edit' : 'Notes you can edit', disabled: full, run: () => intoTrack(id) },
         { id: 'hide', label: 'Hide', run: () => hide([id]) },
         ...sounds, ...comp, ...withIcon(id),
         { id: 'delete', label: 'Delete track', danger: true, rule: true, run: () => remove(id) },
@@ -395,5 +397,5 @@ export function useChannelActions() {
     ];
   };
 
-  return { createBus, busesFull, group, starts, fold, link, folder, place, manyItems, hiddenItems, setAll, hide, show, channelItems, recolour, copy, paste, bounce, add, addAudio, full, duplicate, remove, rename, move, toggle, previewVolume, setVolume, previewPan, setPan, soundItems, addItems, menuItems };
+  return { intoTrack, createBus, busesFull, group, starts, fold, link, folder, place, manyItems, hiddenItems, setAll, hide, show, channelItems, recolour, copy, paste, bounce, add, addAudio, full, duplicate, remove, rename, move, toggle, previewVolume, setVolume, previewPan, setPan, soundItems, addItems, menuItems };
 }

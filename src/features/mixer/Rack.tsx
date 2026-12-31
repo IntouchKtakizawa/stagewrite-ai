@@ -12,7 +12,7 @@ import { dbLabel } from '../band/taper';
 import type { useChannelActions } from '../band/useChannelActions';
 import { SaveAs } from './EffectPanel';
 import { EffectPicker } from './EffectPicker';
-import { DRAG_INSERT, DRAG_RECIPES, effectName, fromRecipes, openInsert, preview, readRecipes, useFailure } from './inserts';
+import { DRAG_INSERT, DRAG_RECIPES, effectName, freshEffect, fromRecipes, openInsert, preview, readRecipes, useFailure } from './inserts';
 import { ParamKnob } from './ParamKnob';
 import { showLine, useAutomation } from './useAutomation';
 
@@ -27,7 +27,7 @@ export function Rack({ id, name, actions }: { id: string; name: string; actions:
   const [gap, setGap] = useState<number | null>(null);
   const [said, setSaid] = useState('');
 
-  const add = (type: string) => { const inserts = fromRecipes([{ type }]); api.update((q) => addInserts(q, id, inserts)); openInsert(id, inserts[0].id); };
+  const add = (type: string) => { const inserts = freshEffect(api.current(), id, type); api.update((q) => addInserts(q, id, inserts)); openInsert(id, inserts[0].id); };
   const place = (e: DragEvent) => { const slots = [...list.current!.querySelectorAll<HTMLElement>('.slot')], i = slots.findIndex((s) => { const r = s.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; }); return i < 0 ? slots.length : i; };
   const drop = (e: DragEvent) => {
     if (!accepts(e)) return;

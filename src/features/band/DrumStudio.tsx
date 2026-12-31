@@ -3,7 +3,7 @@ import { engine } from '../../audio/engine';
 import { warmPatch } from '../../audio/instruments';
 import { KITS, kitPatch } from '../../audio/instruments/kits';
 import { keepStep } from '../../app/commands';
-import { useStudio } from '../../app/studio';
+import { showEditor, useStudio } from '../../app/studio';
 import { getTransport, setPlayScope, useTransport } from '../../app/transport';
 import { MenuButton, MenuPopup, type MenuItem } from '../../components/Menu';
 import { NumberField } from '../../components/NumberField';
@@ -171,7 +171,7 @@ function Studio({ track, patch }: { track: Track; patch: PadsPatch }) {
           <span className="band-field"><NumberField label="Number of steps" value={pattern.steps} min={1} max={DAW_LIMITS.steps} format={(v) => `${v} steps`} parse={(t) => { const n = parseInt(t, 10); return Number.isNaN(n) ? null : n; }} onChange={(v, g) => edit((x) => resizePattern(x, v), g)} /></span>
         </span>
         <label className="band-field">Step<select className="select" aria-label="Length of a step" title="How long one step is. The pattern stays as long as it is, so grey ones do not fit it" value={stepTicks(pattern)} onChange={(e) => edit((x) => setGrid(x, Number(e.target.value)))}>{GRID_NAMES.filter((g) => g.ticks === stepTicks(pattern) || !['1/4', '1/4 triplets', '1/32 triplets'].includes(g.name)).map((g) => <option key={g.ticks} value={g.ticks} disabled={!gridFits(pattern, g.ticks)}>{g.name}</option>)}</select></label>
-        {isTriplet(pattern) ? <span className="band-field ds-still" title="Triplets have no second step that could come late">Swing<span>none</span></span> : <span className="band-field">Swing<NumberField label="Pattern swing" value={Math.round(pattern.swing * 100)} min={0} max={100} format={(v) => `${v}%`} parse={parsePercent} onChange={(v, g) => edit((x) => ({ ...x, swing: v / 100 }), g)} /></span>}
+        {isTriplet(pattern) ? <span className="band-field ds-still" title="Triplets have no second step that could come late">Swing<span>none</span></span> : <span className="band-field" title="0% is straight, 50% is about triplets">Swing<NumberField label="Pattern swing" value={Math.round(pattern.swing * 100)} min={0} max={100} format={(v) => `${v}%`} parse={parsePercent} onChange={(v, g) => edit((x) => ({ ...x, swing: v / 100 }), g)} /></span>}
         <span className="band-field">Humanise<NumberField label="Pattern humanise" value={Math.round(pattern.humanize * 100)} min={0} max={100} format={(v) => `${v}%`} parse={parsePercent} onChange={(v, g) => edit((x) => ({ ...x, humanize: v / 100 }), g)} /></span>
         <span className="ds-pair ds-play">
           <button type="button" className="btn" title="Play this pattern round and round" onClick={loopPattern}><IconPlay size={13} />Loop it</button>
@@ -210,7 +210,9 @@ function Studio({ track, patch }: { track: Track; patch: PadsPatch }) {
               );
             })}
           </ol>
-        ) : <p>Nothing on the timeline yet, so the song does not play this beat.</p>}
+        ) : p.sections.some((s) => s.notes[track.id]?.length)
+          ? <p>The song plays the notes of this track. <button type="button" className="btn" onClick={() => showEditor('piano')}>Edit them in the piano roll</button></p>
+          : <p>Nothing on the timeline yet, so the song does not play this beat.</p>}
       </div>
     </div>
   );
