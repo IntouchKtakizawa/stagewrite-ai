@@ -42,10 +42,10 @@
 .help-steps p { margin: 0; }
 .help-steps p[role='status'] { grid-column: 2 / -1; }
 [data-shown] { outline: 3px solid var(--accent) !important; outline-offset: -3px; }
-/* Messages come up in the same corner, so they make room. */
-body:has(.help:not([data-away])) .toasts { left: calc(16px + var(--safe-l)); right: auto; }
+/* Messages come up in the same corner, so they make room. Not written with :has() on the body: then every change of the page would be a reason to style all of it again. */
+.help:not([data-away]) ~ .toasts { left: calc(16px + var(--safe-l)); right: auto; }
 @media (max-width: 767px) {
   .help { left: 12px; right: 12px; width: auto; max-height: 42dvh; }
   .help[data-away] { left: 12px; right: 12px; bottom: auto; top: calc(8px + var(--safe-t)); }
-  body:has(.help:not([data-away])) .toasts { left: 12px; right: 12px; bottom: auto; top: calc(8px + var(--safe-t)); }
+  .help:not([data-away]) ~ .toasts { left: 12px; right: 12px; bottom: auto; top: calc(8px + var(--safe-t)); }
 }

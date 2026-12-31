@@ -273,9 +273,9 @@ export default function App({ report }: { report: StartReport }) {
         </main>
         <MobileNav />
         <Dialogs open={dialog} onClose={() => setDialog(null)} prefs={{ theme, setTheme, spelling, setSpelling, diagram, setDiagram }} arrangement={arrangement} />
+        <HelpHost />
         <Toasts toasts={toasts} dismiss={dismiss} />
         <LivePlaying />
-        <HelpHost />
       </div>
     </StudioContext.Provider>
   );

@@ -1,7 +1,4 @@
 /* Peak behind, average in front, both sides. The rest of the channel meter is in mixer.css. */
-.vu i { opacity: 0.5; }
-.vu u { position: absolute; left: 1px; top: 1px; bottom: 1px; width: calc(50% - 1.5px); background: var(--meter-low); clip-path: inset(calc(100% - var(--al, 0) * 100%) 0 0); }
-.vu u:nth-of-type(2) { left: auto; right: 1px; clip-path: inset(calc(100% - var(--ar, 0) * 100%) 0 0); }
 
 /* The highest level, beside the level of the fader */
 .strip-read .strip-db { flex: 1 1 0; }

@@ -3,6 +3,7 @@ import type { Arrangement } from '../../audio/arrange';
 import { engine } from '../../audio/engine';
 import { useCommands, type Command } from '../../app/commands';
 import { setUi, showEditor, useShows, useStudio, useUi } from '../../app/studio';
+import { glider } from './glide';
 import { setPlayScope, usePlayhead, useTransport } from '../../app/transport';
 import { MenuButton, MenuPopup, type MenuItem } from '../../components/Menu';
 import { IconAutomation, IconFollow, IconMinus, IconMore, IconPlus } from '../../components/Icons';
@@ -182,17 +183,20 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
 
   // ---------- playhead ----------
   const head = useRef<HTMLDivElement>(null);
-  const scrub = useRef<number | null>(null);
+  const scrub = useRef<number | null>(null), glide = useRef(glider());
   const draw = (tick: number) => {
     const el = scroller.current, line = head.current;
     if (!el || !line) return;
     const x = Math.min(total, scrub.current ?? tick) * ppt;
-    line.style.transform = `translateX(${x}px)`;
+    // Near a loop end the song goes back, and then the line is moved by hand for a moment.
+    const ahead = engine.playing && scrub.current === null && engine.ctx ? engine.tickHeardAt(engine.ctx.currentTime - engine.outputLatency + 0.2) - tick : 0;
+    glide.current(line, x, x < total * ppt ? Math.max(0, ahead) * ppt / 200 : 0);
     if (!engine.playing || !follow || scrub.current !== null) return;
-    const inView = x >= el.scrollLeft && x <= el.scrollLeft + viewW;
+    // Kept by readScroll. Asking the element for it would lay out the page in every frame.
+    const { left } = scrollMemory, inView = x >= left && x <= left + viewW;
     // Scrolling away by hand holds the view until the playhead comes back into it.
     if (suspended.current) { if (inView) suspended.current = false; return; }
-    if (!inView || x > el.scrollLeft + viewW - 24) el.scrollLeft = Math.max(0, x - viewW * 0.06);
+    if (!inView || x > left + viewW - 24) { el.scrollLeft = Math.max(0, x - viewW * 0.06); scrollMemory.left = el.scrollLeft; }
   };
   usePlayhead(draw);
   useEffect(() => { suspended.current = false; }, [playing, follow]);

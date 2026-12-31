@@ -56,11 +56,8 @@ button.strip-sound:hover, .strip-sound[aria-expanded='true'] { background: var(-
 .fader.vertical .fader-track::before { content: none; }
 .fader.vertical .fader-cap { left: 0; right: 0; width: auto; top: auto; height: 20px; bottom: calc(var(--pos) * 100% - 10px); border-radius: var(--r-1); background: var(--paper); border: 1px solid var(--control-line); box-shadow: 0 2px 4px rgba(0, 0, 0, 0.28); }
 .fader.vertical .fader-cap::before { content: ''; position: absolute; left: 1px; right: 1px; top: 50%; height: 2px; margin-top: -1px; background: var(--c, var(--text)); }
-.vu { position: relative; margin: -4px 0; display: grid; grid-template-columns: 1fr 1fr; gap: 1px; padding: 1px; border-radius: 2px; background: var(--stage-well); overflow: hidden; }
-.vu i { background: linear-gradient(to top, var(--meter-low) 58%, var(--meter-mid) 72%, var(--meter-mid) 88%, var(--meter-hot) 97%); clip-path: inset(calc(100% - var(--l, 0) * 100%) 0 0); }
-.vu i:nth-of-type(2) { clip-path: inset(calc(100% - var(--r, 0) * 100%) 0 0); }
-.vu b { position: absolute; left: 1px; width: calc(50% - 1.5px); height: 1.5px; background: var(--stage-text); bottom: calc(var(--hl, 0) * 100% - 1.5px); }
-.vu b:nth-of-type(2) { left: auto; right: 1px; bottom: calc(var(--hr, 0) * 100% - 1.5px); }
+.vu { position: relative; margin: -4px 0; border-radius: 2px; background: var(--stage-well); overflow: hidden; }
+.vu canvas { position: absolute; inset: 1px; width: calc(100% - 2px); height: calc(100% - 2px); }
 .strip-read { grid-area: read; display: flex; align-items: center; gap: 4px; min-width: 0; }
 .strip-db { flex: 1; min-width: 0; height: 20px; display: grid; place-items: center; font: 400 var(--t-xs)/1 var(--font-mono); border-radius: var(--r-1); background: var(--paper); box-shadow: inset 0 0 0 1px var(--line); }
 .strip.selected .strip-db { background: var(--surface); }

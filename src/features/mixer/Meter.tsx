@@ -3,7 +3,7 @@ import { gainToDb } from '../band/taper';
 import '../meters/meters.css';
 
 /** Left and right: the average in front of the peak, and the peak held. Drawn by the loop in band/meters.ts. */
-export const StereoMeter = ({ id }: { id: string }) => <div className="vu" ref={useStereoMeter(id)} aria-hidden><i /><i /><u /><u /><b /><b /></div>;
+export const StereoMeter = ({ id }: { id: string }) => <div className="vu" aria-hidden><canvas ref={useStereoMeter(id)} /></div>;
 
 /** The highest level of a channel. Lit once it went over full level, until it is clicked. */
 export function ClipLight({ id, name }: { id: string; name: string }) {

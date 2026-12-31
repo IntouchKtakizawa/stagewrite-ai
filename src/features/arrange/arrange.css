@@ -94,7 +94,8 @@
 .arr-head-more { grid-area: 1 / 4 / 3 / 5; width: 22px; height: 28px; display: grid; place-items: center; border-radius: var(--r-1); color: var(--faint); }
 .arr-head-more:hover, .arr-head-more[aria-expanded='true'] { background: var(--surface-2); color: var(--text); }
 .arr-head .inline-name { grid-area: 1 / 2; }
-.arr-head-meter { position: absolute; right: 0; top: 0; bottom: 0; width: 3px; background: var(--ok); transform: scaleY(var(--level, 0)); transform-origin: bottom; }
+.arr-head-meter { position: absolute; right: 0; top: 0; width: 3px; height: 100%; }
+.arr-head-input { position: absolute; right: 0; top: 0; bottom: 0; width: 3px; background: var(--ok); transform: scaleY(0); transform-origin: bottom; }
 .arr-track-drop { position: absolute; left: 0; right: 0; height: 2px; margin-top: -1px; background: var(--accent); }
 
 .arr[data-compact] .arr-head { grid-template: 1fr / 5px minmax(0, 1fr) 90px; }

@@ -88,7 +88,13 @@ test('the transport meter agrees with the master strip on sound from one side', 
   await expect.poll(master).toBeGreaterThan(-30);
   await page.waitForTimeout(800);
   // The bar goes from -48 to 0 dB.
-  const bar = await page.locator('.transport .meter b').evaluate((e) => (parseFloat((e as HTMLElement).style.left) / 100) * 48 - 48);
+  const bar = await page.locator('.transport .meter canvas').evaluate((c: HTMLCanvasElement) => {
+    // The mark of the highest level is the last thing on the bar.
+    const row = c.getContext('2d')!.getImageData(0, 0, c.width, 1).data;
+    let end = 0;
+    for (let x = 0; x < c.width; x++) if (row[x * 4 + 3] > 127) end = x + 1;
+    return (end / c.width) * 48 - 48;
+  });
   expect(Math.abs(bar - (await master()))).toBeLessThan(0.8);
   await page.context().close();
 });
