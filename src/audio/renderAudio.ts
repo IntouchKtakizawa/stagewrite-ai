@@ -4,7 +4,7 @@ import { getAsset } from '../state/assets';
 import type { AudioClip } from '../state/daw';
 import type { Project } from '../state/schema';
 import type { Arrangement } from './arrange';
-import { isPlain, loadAsset, loadBuffer } from './clips/buffers';
+import { isPlain, loadAsset, loadBuffer, moved } from './clips/buffers';
 import { chainTail, effectOf } from './fx/registry';
 import { loadPatches } from './instruments';
 import { deskOf, type DeskSpec } from './mix';
@@ -65,7 +65,7 @@ export async function memoryNeeded(clips: readonly AudioClip[], seconds: number,
   const seen = new Set<string>();
   let total = seconds * rate * 2 * 4 * 2;
   for (const c of clips) {
-    const key = `${c.asset} ${isPlain(c) ? '' : JSON.stringify([c.reverse, c.mono, c.stretch, c.pitch, c.warp])}`;
+    const key = `${c.asset} ${isPlain(c) ? '' : JSON.stringify([c.reverse, c.mono, c.stretch, c.pitch, c.warp, moved(c)])}`;
     if (seen.has(key)) continue;
     seen.add(key);
     const a = await getAsset(c.asset);
@@ -104,6 +104,8 @@ export async function renderPcm(arr: Arrangement, o: RenderOptions): Promise<Flo
   const sounds = new Map<AudioClip, AudioBuffer>(), gone = new Set<string>();
   for (const c of clips) {
     const b = gone.has(c.asset) ? null : await loadBuffer(c, o.sampleRate).catch(() => null);
+    // The file is there and only its notes could not be moved. Leaving them as they were sung would be a different song.
+    if (!b && moved(c) && !o.signal?.aborted && await loadAsset(c.asset, o.sampleRate).catch(() => null)) throw new Error(`The notes that were moved in "${c.name}" could not be made. Try again, or reset its notes in the audio editor.`);
     if (b) sounds.set(c, b); else gone.add(c.asset);
     if (o.signal?.aborted) throw aborted();
   }

@@ -2,15 +2,23 @@
 // result is made once and shared by playback, export, the editors and the waveforms, so what is
 // exported is the very sound that was heard.
 import { assetBytes, getAsset, putAsset, readAudio, writeAudio, type AssetInfo, type AssetSource, type Peaks } from '../../state/assets';
-import type { AudioClip } from '../../state/daw';
+import { isNeutral, type AudioClip } from '../../state/daw';
 import { decodeAiff, isAiff } from './aiff';
 import { makePeaks } from './peaks';
 
 /** What about a clip changes the samples themselves. Level, fades and position are applied while playing. */
-export type Shape = Pick<AudioClip, 'asset' | 'reverse' | 'mono' | 'stretch' | 'pitch' | 'warp'>;
+export type Shape = Pick<AudioClip, 'asset' | 'reverse' | 'mono' | 'stretch' | 'pitch' | 'warp'> & Partial<Pick<AudioClip, 'tune'>>;
 
-export const isPlain = (s: Shape) => !s.reverse && !s.mono && s.stretch === 1 && !s.pitch && !s.warp.length;
-const keyOf = (s: Shape, rate: number) => `${s.asset}|${rate}|${isPlain(s) ? '' : `${+s.reverse}${+s.mono}|${s.stretch}|${s.pitch}|${s.warp.map((w) => `${w.src}:${w.dst}`).join()}`}`;
+const movedNames = new WeakMap<object, string>();
+/** The notes that sound different from how they were sung, as a name for the result. Asked for while scheduling, so it is kept. */
+export function moved(s: Pick<Shape, 'tune'>): string {
+  if (!s.tune?.length) return '';
+  let name = movedNames.get(s.tune);
+  if (name === undefined) movedNames.set(s.tune, name = s.tune.filter((n) => !isNeutral(n)).map((n) => `${n.start}:${n.end}:${n.shift}:${n.drift}:${n.vibrato}`).join());
+  return name;
+}
+export const isPlain = (s: Shape) => !s.reverse && !s.mono && s.stretch === 1 && !s.pitch && !s.warp.length && !moved(s);
+const keyOf = (s: Shape, rate: number) => `${s.asset}|${rate}|${isPlain(s) ? '' : `${+s.reverse}${+s.mono}|${s.stretch}|${s.pitch}|${s.warp.map((w) => `${w.src}:${w.dst}`).join()}|${moved(s)}`}`;
 
 // ---------- a memory that forgets what was used longest ago ----------
 
@@ -65,8 +73,13 @@ export async function loadShapes(shapes: readonly Shape[], rate: number, pin = t
 
 async function make(s: Shape, rate: number): Promise<AudioBuffer | null> {
   if (isPlain(s)) { const b = await assetBytes(s.asset); return b ? decode(b, rate) : null; }
-  const source = await loadAsset(s.asset, rate);
-  return source && shape(source, s);
+  const file = await loadAsset(s.asset, rate);
+  if (!file || !moved(s)) return file && shape(file, s);
+  // Moving notes takes the longest, so its result is kept apart from what is done to it next.
+  const only = { ...plain(s.asset), tune: s.tune };
+  if (keyOf(only, rate) === keyOf(s, rate)) return (await import('./tuneRun')).tuneBuffer(s.asset, file, s.tune!);
+  const tuned = await loadBuffer(only, rate);
+  return tuned && shape(tuned, s);
 }
 
 // ---------- decoding ----------
