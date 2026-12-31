@@ -61,6 +61,6 @@ export const TOPICS: readonly Topic[] = [
     { text: 'Songs are saved in this browser as you work. Clearing its data removes them, so keep a copy elsewhere.' },
     { text: 'Export with {file.export} and choose Package. It holds the song and every sound in it.', go: 'file.export' },
     { text: 'On the other device, open that file with Import, {file.import}.', go: 'file.import' },
-    { text: 'Projects has a backup of all songs, and the older versions of each.', go: 'file.projects', at: '.stage' },
+    { text: 'Projects can back up all songs at once, with or without their sound, and keeps older versions of each.', go: 'file.projects', at: '.stage' },
   ] },
 ];

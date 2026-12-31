@@ -183,6 +183,8 @@
 .arr-corner > .icon-btn.automation { grid-area: 2 / 1; justify-self: start; margin-left: 6px; }
 .arr-corner > .icon-btn.automation + .icon-btn ~ .arr-zoom { grid-column: 1 / 3; justify-self: end; }
 .arr-head.auto { grid-template-columns: 5px minmax(0, 1fr) 56px; }
+/* The edge of a field is too faint on the darker head of the selected track. */
+.arr-head select.select:not(:focus-visible, :hover) { border-color: color-mix(in srgb, var(--control-line) 75%, var(--text)); }
 .arr-auto-target { grid-area: 2 / 2; min-width: 0; width: 100%; height: 24px; min-height: 0; padding-block: 0; font-size: var(--t-xs); }
 .arr-auto-mode { grid-area: 2 / 3; min-width: 0; height: 24px; padding: 0 4px; font-size: var(--t-xs); border-radius: var(--r-1); box-shadow: inset 0 0 0 1px var(--line-strong); }
 .arr[data-compact]:not([data-phone]) .arr-head.auto { grid-template: 1fr 1fr / 5px minmax(0, 1fr) 90px; }

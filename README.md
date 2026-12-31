@@ -1,8 +1,10 @@
-# StageWrite Studio 4
+# StageWrite Studio 5
 
 A music studio that runs in the browser. Write chords, melodies, drums and lyrics, record and import sound, cut it up, mix it, master it, and export audio, stems, MIDI or MusicXML.
 
-Version 4 is a beta. [What works, what does not and what was never tried](docs/studio-4/STATUS.md)
+How to use it: [user guide](docs/studio-5/USER-GUIDE.md) and [keyboard shortcuts](docs/studio-5/SHORTCUTS.md).
+
+Version 5 is in development, and builds on version 4, which was a beta. [What worked in version 4, what did not and what was never tried](docs/studio-4/STATUS.md)
 
 **[Open the app](https://stagewrite.is-local.org/)**
 
@@ -25,7 +27,14 @@ It can be installed: on iPhone use *Share, Add to Home Screen*; in Chrome use *I
 - **Projects.** Search, folders, favourites, templates, versions that can be restored, and a bin.
 - **Learn and Tuner.** What each chord does in the song, and a microphone tuner for guitar, bass and ukulele.
 
-Press `?` in the app for the keyboard shortcuts, or `Ctrl`/`Cmd`+`K` to find any command.
+- **Three levels.** Simple, Studio and Advanced show few, more or all controls. The level never changes the music.
+- **Help.** Step by step guides for ten pieces of work stay beside the song, and each step shows its place in the app.
+
+Press `?` for the keyboard shortcuts, where every key can be changed, or `Ctrl`/`Cmd`+`K` to find any command.
+
+## Without a mouse, and other ways to see it
+
+Every page, every editor and the main dialogs are checked with axe in the light and the dark theme, on a desktop and a phone screen. Tests also record, edit and export a song with the keyboard alone, and check 200% zoom, reduced motion and high contrast colours. It has not been tried with a screen reader by a person who uses one.
 
 ## Your songs and your privacy
 
@@ -33,7 +42,7 @@ Songs are saved as you work, in this browser's own storage (IndexedDB). There ar
 
 Compose uses music theory rules that run on your device. No AI service is involved. Microphone sound is measured on the device and never leaves it.
 
-Songs from versions 2 and 3 open in version 4. Songs of version 2 are copied, and the originals are left as they were. A song saved by version 4 does not open in version 3.
+Songs from versions 2 and 3 open in version 5. Songs of version 2 are copied, and the originals are left as they were. A song saved by version 4 does not open in version 3.
 
 ## Import and export
 
@@ -54,6 +63,7 @@ npm run dev        # http://localhost:5173
 npm run lint       # oxlint
 npm test           # unit tests (Vitest)
 npm run build      # strict type check and production build in dist/
+npm run shortcuts  # write the list of keys and the steps of the user guide again, after a change to commands or help
 npm run test:e2e   # headless browser tests (Playwright, needs Chrome); run the build first
 ```
 
@@ -73,6 +83,7 @@ Pushing to `main` runs lint, unit tests and the build, and then deploys to GitHu
 | `src/audio/` | Playback, mixing, sound export, and MIDI files |
 | `src/features/` | One folder per editor or dialog |
 | `src/app/` | Window layout, menus, transport, commands and shortcuts |
+| `src/features/help/` | The list of keys, the step by step help, and the text of both for the docs |
 | `src/views/` | Learn and Tuner |
 | `src/styles/` | Design tokens and shared controls |
 | `public/sw.js` | Offline use |

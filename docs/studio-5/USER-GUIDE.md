@@ -4,7 +4,7 @@ StageWrite Studio is a music studio that runs in the browser. Nothing has to be 
 
 ## The first minutes
 
-The first screen asks how you want to begin: with chords, with a recording, with an empty project, or from a template. It also asks how much you want to see.
+The first screen asks how you want to begin: with a recording, a beat, chords that are played for you, an empty project, or a file you have. Templates are below. It also asks how much you want to see.
 
 | Level | What it shows |
 | --- | --- |
@@ -112,7 +112,7 @@ The keys are those of Windows and Linux. On a Mac, `Ctrl` is `Cmd` and `Alt` is 
 1. Songs are saved in this browser as you work. Clearing its data removes them, so keep a copy elsewhere.
 2. Export with `Ctrl+E` and choose Package. It holds the song and every sound in it.
 3. On the other device, open that file with Import, `Ctrl+I`.
-4. Projects has a backup of all songs, and the older versions of each.
+4. Projects can back up all songs at once, with or without their sound, and keeps older versions of each.
 
 <!-- End of the steps. -->
 
@@ -132,4 +132,4 @@ The keys are those of Windows and Linux. On a Mac, `Ctrl` is `Cmd` and `Alt` is 
 
 ## Where your music is kept
 
-Songs are saved as you work, in the storage of this browser. Clearing the data of the site removes them. Keep copies: a package holds one song with all its sounds, and Projects can back up every song.
+Songs are saved as you work, in the storage of this browser. Clearing the data of the site removes them. Keep copies: a package holds one song with all its sounds. Projects can back up every song at once. Choose **Back up all with sound** there if any of them has recordings, because the plain backup leaves those out.

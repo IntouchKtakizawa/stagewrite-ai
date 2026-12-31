@@ -48,3 +48,5 @@
   .step-pages { align-self: stretch; }
 }
 .band-note { margin: 0; padding: 8px 12px 0; font-size: var(--t-sm); line-height: 1.4; color: var(--muted); }
+/* High contrast takes the colours away, so an empty step needs a line and a hit needs to be filled. */
+@media (forced-colors: active) { .step { border: 1px solid GrayText; } .step.on, .step.on.strong { background: CanvasText; } }
