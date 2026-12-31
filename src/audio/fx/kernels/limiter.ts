@@ -1,7 +1,7 @@
 // Look-ahead limiter. It sees every peak before it arrives and is already turned down when it does, so
 // nothing passes the ceiling and nothing is clipped. Peaks between samples are estimated by reading
 // the signal at four times the rate.
-import { DelayLine, dbToGain, gainToDb, glide } from '../dsp';
+import { DelayLine, dbToGain, gainToDb, glide, Smooth } from '../dsp';
 import type { KernelEffect } from '../types';
 
 const LOOK_SECONDS = 0.005;
@@ -30,12 +30,13 @@ export const limiterFx: KernelEffect = {
     // Lowest gain wanted within the look-ahead (a queue that keeps only candidates), then averaged over
     // the same time: the average reaches the lowest value exactly when the peak comes out.
     const size = look + 2, at = new Int32Array(size), want = new Float64Array(size), ring = new Float64Array(look).fill(1);
+    const raise = new Smooth(sr);
     let head = 0, tail = 0, clock = 0, sum = look, k = 0, env = 1, now = 1;
     return {
       process(inL, inR, outL, outR, n, p) {
         const gain = dbToGain(p.gain), ceiling = dbToGain(p.ceiling), rel = glide(p.release / 1000, sr);
         for (let i = 0; i < n; i++) {
-          const x = inL[i] * gain, y = inR[i] * gain;
+          const g = raise.next(gain), x = inL[i] * g, y = inR[i] * g;
           l.write(x); r.write(y);
           histL[h] = x; histR[h] = y; h = (h + 1) % (HALF * 2);
           const mid = (h + HALF - 1) % (HALF * 2);

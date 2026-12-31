@@ -1,5 +1,5 @@
 // Gain and balance, the three-band equaliser and the compressor.
-import { Biquad, dbToGain, gainToDb, glide, Smooth } from '../dsp';
+import { Biquad, CHUNK, dbToGain, flush, gainToDb, glide, Knob, Smooth } from '../dsp';
 import type { KernelEffect } from '../types';
 
 export const gainFx: KernelEffect = {
@@ -38,11 +38,13 @@ export const eq3Fx: KernelEffect = {
     { id: 'highHz', name: 'High frequency', min: 2000, max: 16000, def: 8000, unit: 'Hz', scale: 'log' },
   ],
   create(sr) {
-    const low = new Biquad(sr), mid = new Biquad(sr), high = new Biquad(sr);
+    const low = new Biquad(sr), mid = new Biquad(sr), high = new Biquad(sr), gains = [0, 1, 2].map(() => new Knob(sr)), hz = [0, 1, 2].map(() => new Knob(sr, true));
     return {
       process(inL, inR, outL, outR, n, p) {
-        low.set('lowshelf', p.lowHz, Math.SQRT1_2, p.low); mid.set('peak', p.midHz, 0.8, p.mid); high.set('highshelf', p.highHz, Math.SQRT1_2, p.high);
-        for (let i = 0; i < n; i++) { outL[i] = high.left(mid.left(low.left(inL[i]))); outR[i] = high.right(mid.right(low.right(inR[i]))); }
+        for (let i = 0; i < n; i++) {
+          if (i % CHUNK === 0) { low.set('lowshelf', hz[0].next(p.lowHz), Math.SQRT1_2, gains[0].next(p.low)); mid.set('peak', hz[1].next(p.midHz), 0.8, gains[1].next(p.mid)); high.set('highshelf', hz[2].next(p.highHz), Math.SQRT1_2, gains[2].next(p.high)); }
+          outL[i] = high.left(mid.left(low.left(inL[i]))); outR[i] = high.right(mid.right(low.right(inR[i])));
+        }
       },
     };
   },
@@ -68,15 +70,16 @@ export const compressorFx: KernelEffect = {
   meter: { name: 'Gain reduction', unit: 'dB', min: 0, max: 24 },
   create(sr) {
     // Reduction in dB, smoothed after the curve, so attack and release are the times printed on them.
+    const wet = new Smooth(sr), make = new Smooth(sr);
     let gr = 0;
     return {
       process(inL, inR, outL, outR, n, p) {
-        const at = glide(p.attack / 1000, sr), rel = glide(p.release / 1000, sr), slope = 1 - 1 / p.ratio, half = p.knee / 2, wet = p.mix / 100, make = dbToGain(p.makeup);
+        const at = glide(p.attack / 1000, sr), rel = glide(p.release / 1000, sr), slope = 1 - 1 / p.ratio, half = p.knee / 2, makeup = dbToGain(p.makeup);
         for (let i = 0; i < n; i++) {
           const over = gainToDb(Math.max(Math.abs(inL[i]), Math.abs(inR[i]))) - p.threshold;
           const want = over <= -half ? 0 : over >= half ? over * slope : (slope * (over + half) ** 2) / (2 * p.knee);
-          gr += (want - gr) * (want > gr ? at : rel);
-          const g = dbToGain(-gr) * make * wet + 1 - wet;
+          gr = flush(gr + (want - gr) * (want > gr ? at : rel));
+          const m = wet.next(p.mix / 100), g = dbToGain(-gr) * make.next(makeup) * m + 1 - m;
           outL[i] = inL[i] * g; outR[i] = inR[i] * g;
         }
       },
