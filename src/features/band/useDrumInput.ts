@@ -57,8 +57,8 @@ function strikeOn(ref: { readonly current: Input }, note: number, vel: number): 
         // What the pattern has there already, it plays itself.
         if (lane?.steps.some((x) => x.at === s.step) && written !== s.step) continue;
         strike(Math.max(s.time, now), s.dur);
-        // Written before the step is over, what is left of it would be played a second time.
-        if (recording && s.first) { written = s.step; later(s.time + Math.max(0.03, s.dur * repeat.per - AHEAD), () => write(note, s.step, vel, repeat.per)); }
+        // Written once the step is over: earlier, what is left of it could be played a second time.
+        if (recording && s.first) { written = s.step; later(s.time + s.dur * repeat.per, () => write(note, s.step, vel, repeat.per)); }
       }
       next = to;
     } else {

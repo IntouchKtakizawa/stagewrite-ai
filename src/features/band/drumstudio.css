@@ -23,6 +23,8 @@
 .ds-lane-name { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 6px; height: calc(100% - 2px); padding: 0 8px; border-radius: var(--r-1); text-align: left; font-weight: 500; }
 .ds-lane-name span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ds-lane-name kbd { flex: none; min-width: 17px; padding: 1px 4px; border: 1px solid var(--line-strong); border-radius: var(--r-1); font: 400 11px/1.2 var(--font-mono); text-align: center; color: var(--muted); }
+/* Held down to play, so a long press is no selection and a finger that slips does not scroll. */
+.ds-lane-name.plays { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .ds-lane-name:hover { background: var(--surface-2); }
 .ds-lane-name[data-lit] { background: var(--surface-3); }
 .ds-lane.chosen .ds-lane-name { background: var(--surface-3); font-weight: 650; }

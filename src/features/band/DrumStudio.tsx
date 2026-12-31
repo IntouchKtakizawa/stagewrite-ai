@@ -240,10 +240,10 @@ function Grid({ pattern, pads, padNote, keys, beats, bpm, press, edit, here, cho
   const [focus, setFocus] = useState<Cell>({ note: pads[0]?.note ?? 36, at: 0 });
   const stop: Cell = { note: pads.some((x) => x.note === focus.note) ? focus.note : pads[0]?.note ?? -1, at: Math.min(focus.at, n - 1) };
   const [menu, setMenu] = useState<{ cell: Cell; anchor: DOMRect } | null>(null);
-  /** The pad that a finger holds down. */
-  const held = useRef<(() => void) | null>(null);
-  const letGo = () => { held.current?.(); held.current = null; };
-  useEffect(() => letGo, []);
+  /** What each finger holds down. */
+  const held = useRef(new Map<number, () => void>());
+  const letGo = (e: { pointerId: number }) => { held.current.get(e.pointerId)?.(); held.current.delete(e.pointerId); };
+  useEffect(() => { const all = held.current; return () => { all.forEach((stop) => stop()); all.clear(); }; }, []);
 
   const cellOf = (el: Element | null | undefined): Cell | null => { const s = el?.closest<HTMLElement>('.ds-step'); return s && grid.current?.contains(s) ? { note: Number(s.dataset.note), at: Number(s.dataset.at) } : null; };
   const down = (e: PointerEvent) => {
@@ -350,7 +350,8 @@ function Grid({ pattern, pads, padNote, keys, beats, bpm, press, edit, here, cho
         {pads.map((x, i) => (
           <div key={x.note} className={`ds-lane ${x.note === padNote ? 'chosen' : ''} ${x.mute || (soloed && !x.solo) ? 'off' : ''}`}>
             <div className="ds-lane-head">
-              <button type="button" className="ds-lane-name" data-pad={x.note} aria-pressed={x.note === padNote} aria-label={`${x.name}, play and choose`} title={`Hear ${x.name} and show its controls`} onPointerDown={(e) => { if (e.button || !press) return; e.currentTarget.setPointerCapture(e.pointerId); letGo(); choose(x.note); held.current = press(x.note, STEP_VEL, e.timeStamp || performance.now()); }} onPointerUp={letGo} onPointerCancel={letGo} onLostPointerCapture={letGo}
+              <button type="button" className={`ds-lane-name ${press ? 'plays' : ''}`} data-pad={x.note} aria-pressed={x.note === padNote} aria-label={`${x.name}, play and choose`} title={`Hear ${x.name} and show its controls`} onPointerDown={(e) => { if (e.button || !press) return; e.currentTarget.setPointerCapture(e.pointerId); letGo(e); choose(x.note); held.current.set(e.pointerId, press(x.note, STEP_VEL, e.timeStamp || performance.now())); }}
+                onContextMenu={(e) => { if (press) { e.preventDefault(); e.stopPropagation(); } }} onPointerUp={letGo} onPointerCancel={letGo} onLostPointerCapture={letGo}
                 onClick={(e) => { if (press && e.detail) return; choose(x.note); if (press) press(x.note, STEP_VEL, performance.now())(); else hear(x); }}><span>{x.name}</span>{keys && PAD_KEYS[i] && <kbd>{PAD_KEYS[i].slice(3)}</kbd>}</button>
               <button type="button" className="ms" aria-pressed={x.mute} aria-label={`Mute ${x.name}`} title="Mute" onClick={() => changePad(x.note, { mute: !x.mute })}>M</button>
               <button type="button" className="ms solo" aria-pressed={x.solo} aria-label={`Solo ${x.name}`} title="Solo" onClick={() => changePad(x.note, { solo: !x.solo })}>S</button>

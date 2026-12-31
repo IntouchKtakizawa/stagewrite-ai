@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { devices, expect, test, type Page } from '@playwright/test';
 import type { Project } from '../../src/state/schema';
 import { axe, openStudio, weakControls } from './studio';
 import { storedSong as stored } from './song';
@@ -268,4 +268,70 @@ test('patterns are as long as a bar of the open section', async ({ page }) => {
   await expect.poll(async () => { const x = (await song(page)).patterns[0]; return x && [x.steps, x.lanes[0].steps.map((s) => s.at)]; }).toEqual([14, [0, 4, 8]]);
   await drums(page).getByRole('button', { name: '2 bars', exact: true }).click();
   await expect.poll(async () => (await song(page)).patterns[0].steps).toBe(28);
+});
+
+test('what repeats is heard once, evenly, while it is written', async ({ page }) => {
+  // Every start of a sound is noted with the buffer that it plays.
+  await page.addInitScript(() => {
+    const w = window as unknown as { heard: { when: number; buffer: AudioBuffer | null }[] }, start = AudioBufferSourceNode.prototype.start;
+    w.heard = [];
+    AudioBufferSourceNode.prototype.start = function (this: AudioBufferSourceNode, when = 0, ...rest: number[]) { w.heard.push({ when, buffer: this.buffer }); return start.call(this, when, ...rest); };
+  });
+  await openKit(page);
+  const pad = drums(page).getByRole('button', { name: 'Snare, play and choose', exact: true });
+  // Struck on its own first, to know the buffers of the snare from those of the band.
+  await page.evaluate(() => { (window as unknown as { heard: unknown[] }).heard.length = 0; });
+  await pad.click();
+  await page.waitForTimeout(600);
+  const own = await page.evaluate(() => { const w = window as unknown as { heard: { buffer: AudioBuffer | null }[]; own: Set<unknown> }; w.own = new Set(w.heard.map((x) => x.buffer)); return w.own.size; });
+  expect(own).toBeGreaterThan(0);
+  await drums(page).getByLabel('Note repeat').selectOption('Twice a step');
+  await drums(page).getByRole('button', { name: 'Record' }).click();
+  await expect(drums(page).locator('.ds-now')).toBeVisible({ timeout: 15_000 });
+  await page.evaluate(() => { (window as unknown as { heard: unknown[] }).heard.length = 0; });
+  const r = (await pad.boundingBox())!;
+  await page.mouse.move(r.x + 20, r.y + 10); await page.mouse.down(); await page.waitForTimeout(1200); await page.mouse.up();
+  await page.waitForTimeout(250);
+  const { times, most } = await page.evaluate(() => {
+    const w = window as unknown as { heard: { when: number; buffer: AudioBuffer | null }[]; own: Set<unknown> }, count = new Map<number, number>();
+    for (const x of w.heard) if (w.own.has(x.buffer)) { const t = Math.round(x.when * 1000) / 1000; count.set(t, (count.get(t) ?? 0) + 1); }
+    return { times: [...count.keys()].sort((a, b) => a - b), most: Math.max(...count.values()) };
+  });
+  // At 104 BPM, half a sixteenth is 72.1 ms. The song's own swing is off.
+  const gaps = times.slice(1).map((t, i) => t - times[i]);
+  expect(times.length).toBeGreaterThan(12);
+  expect(most).toBeLessThanOrEqual(own);
+  for (const g of gaps.slice(1)) expect(Math.abs(g - 60 / 104 / 8)).toBeLessThan(0.003);
+  await page.keyboard.press('Space');
+});
+
+test('two fingers hold two pads on a phone, and nothing scrolls or opens', async ({ browser, baseURL }) => {
+  const { defaultBrowserType: _type, ...pixel } = devices['Pixel 7'], context = await browser.newContext({ ...pixel, baseURL }), page = await context.newPage();
+  await openStudio(page, { editor: 'sampler', pane: 'editor' });
+  await page.getByLabel('Choose a file: audio file').setInputFiles({ name: 'Break.wav', mimeType: 'audio/wav', buffer: hitsWav(2, [0, 0.5, 1, 1.5]) });
+  await page.getByRole('button', { name: 'Cut into pads' }).click();
+  await page.getByRole('tab', { name: 'Drums' }).or(page.getByRole('button', { name: 'Drums', exact: true })).first().click();
+  await drums(page).getByRole('button', { name: 'New pattern' }).click();
+  await drums(page).getByLabel('Note repeat').selectOption('Every step');
+  await drums(page).getByRole('button', { name: 'Record' }).click();
+  await expect(drums(page).locator('.ds-now')).toBeVisible({ timeout: 15_000 });
+  const names = drums(page).locator('.ds-lane-name');
+  await names.nth(1).scrollIntoViewIfNeeded();
+  const [a, b] = [(await names.nth(0).boundingBox())!, (await names.nth(1).boundingBox())!], at = (q: typeof a, id: number, dy = 0) => ({ x: q.x + 30, y: q.y + 12 + dy, id });
+  const cdp = await context.newCDPSession(page), touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: ReturnType<typeof at>[]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  await touch('touchStart', [at(a, 1)]);
+  await touch('touchStart', [at(a, 1), at(b, 2)]);
+  await page.waitForTimeout(500);
+  await touch('touchMove', [at(a, 1, 8), at(b, 2, 8)]);
+  await page.waitForTimeout(900);
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await touch('touchEnd', []);
+  await page.waitForTimeout(500);
+  const lanes = async () => (await song(page)).patterns.at(-1)!.lanes.map((l) => l.steps.length);
+  await expect.poll(async () => (await lanes()).length).toBe(2);
+  const n = await lanes();
+  expect(Math.min(...n)).toBeGreaterThan(5);
+  await page.waitForTimeout(700);
+  expect(await lanes()).toEqual(n);
+  await context.close();
 });
