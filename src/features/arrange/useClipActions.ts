@@ -229,7 +229,7 @@ export function useClipActions(takes?: Takes) {
     { id: 'normalise', label: 'Normalise to −1 dB', run: normalise },
     { id: 'loop', label: 'Loop', checked: !!one?.loopLength, disabled: !one, hint: one ? undefined : 'Choose one recording', run: loop },
     { id: 'sampler', label: 'Open in sampler', disabled: !one, rule: true, run: () => openInSampler(one!.asset) },
-    { id: 'chop', label: 'Chop sample', disabled: !one, run: () => chopSample(one!.asset) },
+    { id: 'chop', label: 'Chop sample', disabled: !one, run: () => chopSample(one!.asset, one!.id) },
     { id: 'detect', label: 'Detect tempo and key', disabled: !one, run: () => void detect() },
     { id: 'match', label: 'Match the tempo of the song', run: () => void match() },
     { id: 'export', label: 'Export region as WAV', disabled: !one, run: () => void exportClip() },

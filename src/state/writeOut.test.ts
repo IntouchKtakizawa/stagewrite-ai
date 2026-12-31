@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { renderArrangement } from '../audio/arrange';
+import { hitKeyOf } from '../audio/midi';
 import { newProject } from './project';
 import { parseProject } from './schema';
 import { writeOut } from './writeOut';
@@ -16,11 +17,24 @@ describe('writing a part of the band out as a track', () => {
     expect(done.project.band).not.toContain(part);
     expect(renderArrangement(done.project).notes.some((n) => n.channel === part)).toBe(false);
   });
+  const beats = (q: ReturnType<typeof song>, channel: string) => renderArrangement(q).notes.filter((n) => n.channel === channel).map((n) => `${n.tick}:${n.drum ? hitKeyOf(n.drum) : n.pitch}:${Math.round(n.vel * 127)}`).sort();
+  it('drums become patterns that play the same beat, also where a section goes round or has its own', () => {
+    const base = song(), [one] = base.sections, own = { ...base.playback.drums, kick: base.playback.drums.kick.map((_, i) => i % 3 === 0) };
+    const p = { ...base, sections: [{ ...one, repeat: 2 }, { ...one, id: 'other', drums: own }, { ...one, id: 'three', timeSig: { num: 3, den: 4 as const } }] };
+    const done = writeOut(p, 'drums')!, first = beats(p, 'drums');
+    expect(first.length).toBeGreaterThan(50);
+    expect(beats(done.project, done.id)).toEqual(first);
+    expect(beats(parseProject(JSON.parse(JSON.stringify(done.project)))!, done.id)).toEqual(first);
+    // The one to edit is the plain bar, which is played most.
+    const main = done.project.patterns.find((x) => x.id === done.pattern)!;
+    expect(main).toMatchObject({ name: 'Beat', steps: 16, swing: 0.4 });
+    expect(done.project.sections).toBe(p.sections);
+  });
   it('drums become hits of a kit', () => {
     const p = song(), done = writeOut(p, 'drums')!, t = done.project.tracks.at(-1)!;
     expect(t).toMatchObject({ kind: 'drum', patch: { type: 'pads' } });
     const pads = new Set(t.patch!.type === 'pads' ? t.patch!.pads.map((x) => x.note) : []);
-    const hits = done.project.sections.flatMap((s) => s.notes[t.id] ?? []);
+    const hits = renderArrangement(done.project).notes.filter((n) => n.channel === t.id);
     expect(hits.length).toBeGreaterThan(4);
     expect(hits.filter((n) => !pads.has(n.pitch))).toEqual([]);
   });

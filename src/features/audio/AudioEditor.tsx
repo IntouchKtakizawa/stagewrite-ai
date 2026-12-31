@@ -217,7 +217,7 @@ function ClipEditor({ clip: c }: { clip: AudioClip }) {
         <span className="sm-gap" />
         {takes.length > 1 && <label className="ae-takes">Take <select className="select" value={takeOf(p, c)?.id} onChange={(e) => { const id = e.target.value; const next = swapTake(api.current(), c.id, id), now = heardAt(next, c.takes, c.start + 1); edit(() => next); if (now) setUi({ clipIds: new Set([now.id]) }); }}>{takes.map((x) => <option key={x.id} value={x.id}>Take {takeNumber(takes, x)}, {x.length.toFixed(1)} s</option>)}</select></label>}
         {studio && <><button type="button" className="btn" onClick={() => openInSampler(c.asset)}>Open in sampler</button>
-        <button type="button" className="btn" onClick={() => chopSample(c.asset)}>Chop</button></>}
+        <button type="button" className="btn" onClick={() => chopSample(c.asset, c.id)}>Chop</button></>}
       </header>
       <div className="sm-body"><div className="sm-main">
         {view === 'notes' && seconds ? <NotesView clip={c} seconds={seconds} sound={sound.state === 'ready' && !sound.working ? sound.buffer : null} /> : <>

@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type Ke
 import { engine } from '../../audio/engine';
 import { warmPatch } from '../../audio/instruments';
 import { KITS, kitPatch } from '../../audio/instruments/kits';
-import { useStudio } from '../../app/studio';
+import { showEditor, useStudio } from '../../app/studio';
 import { getTransport, setPlayScope, useTransport } from '../../app/transport';
 import { MenuButton, MenuPopup, type MenuItem } from '../../components/Menu';
 import { NumberField } from '../../components/NumberField';
@@ -209,7 +209,9 @@ function Studio({ track, patch }: { track: Track; patch: PadsPatch }) {
               );
             })}
           </ol>
-        ) : <p>Nothing on the timeline yet, so the song does not play this beat.</p>}
+        ) : p.sections.some((s) => s.notes[track.id]?.length)
+          ? <p>The song plays the notes of this track. <button type="button" className="btn" onClick={() => showEditor('piano')}>Edit them in the piano roll</button></p>
+          : <p>Nothing on the timeline yet, so the song does not play this beat.</p>}
       </div>
     </div>
   );

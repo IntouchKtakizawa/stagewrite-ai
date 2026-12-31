@@ -23,7 +23,7 @@ export function SamplerEditor() {
       const r = takeRequest();
       if (!r) return;
       setBusy(true);
-      (r.kind === 'open' ? makeSamplerTrack : makePadsTrack)(studio, r.assetId).catch(() => studio.toast('This sound could not be opened.')).finally(() => setBusy(false));
+      (r.kind === 'open' ? makeSamplerTrack(studio, r.assetId) : makePadsTrack(studio, r.assetId, r.clipId)).catch(() => studio.toast('This sound could not be opened.')).finally(() => setBusy(false));
     };
     const t = setTimeout(run, 0), off = onRequest(run);
     return () => { clearTimeout(t); off(); };
