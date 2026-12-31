@@ -160,6 +160,8 @@ test('takes are chosen with a finger, and the rows still scroll up and down', as
   await page.getByRole('button', { name: 'Show 2 takes' }).tap();
   await expect(page.locator('.take-clip')).toHaveCount(2);
   expect(await page.locator('.take-clip').first().evaluate((el) => getComputedStyle(el).touchAction)).toBe('pan-y');
+  // Warnings about the loud test tone lie over the rows on a phone.
+  for (const close = page.getByRole('button', { name: 'Dismiss' }); await close.count();) await close.first().tap();
   const r = (await page.locator('.take-clip').first().boundingBox())!, y = r.y + r.height / 2, cdp = await context.newCDPSession(page);
   const at = (f: number) => [{ x: r.x + Math.min(r.width, 280) * f, y }];
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0.3) });

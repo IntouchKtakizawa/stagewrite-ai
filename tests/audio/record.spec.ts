@@ -249,4 +249,6 @@ test('recording begins and ends in the playing song without stopping it, and onl
   expect(Math.abs(heard[2].start - r.release)).toBeLessThan(60);
   for (const c of r.clips) for (const d of drift(c.heard)) expect(Math.abs(d)).toBeLessThan(3);
   expect(heard[1].heard.length).toBeGreaterThanOrEqual(3);
+  // The old take was silent meanwhile, or each click in the input would be as loud as two.
+  for (const c of heard[1].heard) expect(Math.abs(c.h - (0.3 + 0.02 * Math.round(c.at * 2)))).toBeLessThan(0.02);
 });
