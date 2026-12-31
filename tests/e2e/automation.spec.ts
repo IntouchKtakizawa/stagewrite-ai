@@ -4,7 +4,7 @@ import { storedSong } from './song';
 import { axe, openStudio, overflow } from './studio';
 
 interface Lane { channel: string; target: string; on: boolean; points: { tick: number; value: number; curve: string }[] }
-const lanes = async (page: Page) => (await storedSong<{ automation: Lane[] }>(page)).automation ?? [];
+const lanes = async (page: Page) => (await storedSong<{ automation: Lane[] }>(page, { automation: [] })).automation;
 const line = (page: Page, of: string, control = 'Volume') => page.getByRole('slider', { name: new RegExp(`^${control} automation of ${of}\\.`) });
 
 test.beforeEach(async ({ page }) => {
@@ -73,7 +73,7 @@ test('regions come back, tracks can be taller, and it is readable', async ({ pag
 });
 
 test('markers and changes of tempo stand on the timeline', async ({ page }, info) => {
-  const kept = () => storedSong<{ markers: { name: string; tick: number }[]; tempo: { tick: number; bpm: number }[] }>(page);
+  const kept = () => storedSong<{ markers: { name: string; tick: number }[]; tempo: { tick: number; bpm: number }[] }>(page, { markers: [], tempo: [] });
   await page.keyboard.press('Alt+a');
   await page.keyboard.press('Alt+j');
   const flag = page.getByRole('button', { name: 'Marker Marker 1, bar 1' });

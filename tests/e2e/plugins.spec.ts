@@ -4,7 +4,7 @@ import { storedSong } from './song';
 import { axe, openStudio } from './studio';
 
 interface Insert { type: string; params: Record<string, number>; state?: unknown }
-const insert = async (page: Page) => (await storedSong<{ strips: Record<string, { inserts: Insert[] }> }>(page)).strips?.chords?.inserts[0];
+const insert = async (page: Page) => (await storedSong<{ strips: Record<string, { inserts: Insert[] }> }>(page, { strips: {} })).strips.chords?.inserts[0];
 
 test('a plugin is found in the list, draws its own window, and what is set there is kept and undone', async ({ page }, info) => {
   const trouble: string[] = [];
