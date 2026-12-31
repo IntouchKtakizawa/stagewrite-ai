@@ -33,5 +33,6 @@ export function useRecordItems(): MenuItem[] {
         ...Array.from({ length: 16 }, (_, i) => ({ id: `ch-${i}`, label: `Channel ${i + 1}`, checked: midi.channel === i, run: () => chooseMidi({ channel: i }) })),
       ],
     },
+    { id: 'rec.learn', label: 'MIDI learn', rule: true, disabled: !midiSupported(), why: midiSupported() ? undefined : NO_MIDI, run: () => runCommand('perform.learn') },
   ];
 }

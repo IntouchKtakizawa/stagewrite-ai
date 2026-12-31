@@ -111,7 +111,7 @@ function SendRow({ send: s, channel, name }: { send: Send; channel: string; name
   const [draft, setDraft] = useState<number | null>(null);
   const swap = () => api.update((q) => setSend(q, channel, s.bus, { pre: !s.pre }));
   return (
-    <li className="send" style={{ '--c': `var(--track-${p.buses.find((b) => b.id === s.bus)?.colour ?? 0})` } as React.CSSProperties}>
+    <li className="send" data-learn={`${channel}|send:${s.bus}`} style={{ '--c': `var(--track-${p.buses.find((b) => b.id === s.bus)?.colour ?? 0})` } as React.CSSProperties}>
       <MenuButton className="send-name" label={`Send of ${name} to ${bus}`} title={`${bus}: ${held ? 'automated' : `${dbLabel(draft ?? s.level)} dB`}`} items={[
         { id: 'pre', label: 'Before the fader', checked: s.pre, run: swap },
         { id: 'remove', label: 'Remove send', danger: true, rule: true, run: () => api.update((q) => removeSend(q, channel, s.bus)) },

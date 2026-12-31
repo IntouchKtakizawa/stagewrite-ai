@@ -21,3 +21,9 @@
 .pf-fill { opacity: 0.25; }
 .pf-line { fill: none; stroke-width: 1.5; }
 .pf-none { grid-column: 1 / -1; margin: 0; padding: 10px 12px; color: var(--muted); }
+
+.pf-learn { position: fixed; z-index: 205; left: 50%; bottom: calc(16px + var(--tabbar-h) + var(--safe-b, 0px)); translate: -50% 0; display: flex; align-items: center; gap: 8px; width: max-content; max-width: min(640px, calc(100vw - 24px)); padding: 10px 10px 10px 14px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-2, 6px); color: var(--text); }
+.pf-learn p { flex: 1; margin: 0; font-size: var(--t-sm); }
+[data-learning] [data-learn] { outline: 1px dashed var(--accent); outline-offset: -1px; cursor: pointer; }
+[data-learning] [data-learn] * { cursor: pointer; }
+[data-learning] [data-learn-chosen] { outline: 2px solid var(--accent); }

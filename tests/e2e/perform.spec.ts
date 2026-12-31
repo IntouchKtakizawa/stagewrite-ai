@@ -244,3 +244,74 @@ for (const theme of ['light', 'dark'] as const) test(`the lane is accessible in 
   // The tabs of the editors are not part of this.
   expect(await axe(page, ['.editor-tabs'])).toEqual([]);
 });
+
+test('a knob learns a fader, does not make it jump, and is remembered', async ({ page }) => {
+  await keyboards(page);
+  await open(page);
+  type Mixed = Song & { tracks: { id: string; volume: number; pan: number }[] };
+  const lead = async () => (await storedSong<Mixed>(page)).tracks[0];
+  const knob = async (controller: number, ...values: number[]) => { for (const v of values) { await send(page, [0xb0, controller, v]); await page.waitForTimeout(40); } };
+  await page.getByRole('button', { name: 'Recording options' }).click();
+  await page.getByRole('menuitem', { name: 'MIDI learn' }).click();
+  const bar = page.getByRole('region', { name: 'MIDI learn' });
+  await page.getByRole('tab', { name: 'Mixer' }).click();
+  const fader = page.locator('.strip').getByRole('slider', { name: 'Lead volume' }), before = await fader.getAttribute('aria-valuenow');
+  await fader.click();
+  await expect(bar).toContainText('Lead: Volume. Now move a knob');
+  // Choosing it does not move it.
+  await expect(fader).toHaveAttribute('aria-valuenow', before!);
+  await knob(21, 5);
+  await expect(bar).toContainText('Lead: Volume follows controller 21 of Test keys');
+  await page.screenshot({ path: test.info().outputPath('learn.png') });
+  expect(await axe(page, ['.editor-tabs', '.browser-tabs'])).toEqual([]);
+  // With keys only: focus the control and press Enter.
+  await page.locator('.strip').getByRole('slider', { name: 'Lead pan' }).press('Enter');
+  await expect(bar).toContainText('Lead: Pan. Now move a knob');
+  await knob(22, 64);
+  await bar.getByRole('button', { name: 'Done' }).click();
+  await expect(bar).toHaveCount(0);
+
+  await knob(21, 10, 30);
+  await expect(fader).toHaveAttribute('aria-valuenow', before!);
+  await knob(21, 127, 100, 64);
+  await expect(fader).toHaveAttribute('aria-valuenow', '50');
+  await knob(22, 90, 127);
+  await expect.poll(async () => (await lead()).pan).toBe(1);
+
+  await page.reload();
+  // Connecting asks again after a reload, and what was learned is still there.
+  await page.getByRole('tab', { name: 'Piano roll' }).click();
+  await page.getByRole('button', { name: 'MIDI keyboard' }).click();
+  await page.getByRole('tab', { name: 'Mixer' }).click();
+  await knob(21, 64, 0);
+  await expect.poll(async () => (await lead()).volume).toBe(0);
+});
+
+test('a knob learns an effect, forgets it, and one turn is one undo step', async ({ page }) => {
+  await keyboards(page);
+  await open(page, { strips: { lead: { inserts: [{ id: 'fxa', type: 'compressor', on: true, params: { threshold: -24 } }], sends: [], output: 'master' } } });
+  await page.getByRole('button', { name: 'Recording options' }).click();
+  await page.getByRole('menuitem', { name: 'MIDI learn' }).click();
+  await page.getByRole('tab', { name: 'Mixer' }).click();
+  const bar = page.getByRole('region', { name: 'MIDI learn' });
+  // Everything but the controls works as always while learning.
+  await page.locator('.strip .slot-name').first().click();
+  const knob = page.locator('.fx-panel').getByRole('slider', { name: 'Threshold' }), before = Number(await knob.getAttribute('aria-valuenow'));
+  await knob.click();
+  await expect(bar).toContainText('Lead: Compressor, Threshold');
+  const turn = async (...values: number[]) => { for (const v of values) { await send(page, [0xb0, 30, v]); await page.waitForTimeout(40); } };
+  await turn(0, 127, 90, 20, 0);
+  await expect(knob).toHaveAttribute('aria-valuenow', (await knob.getAttribute('aria-valuemin'))!);
+  await bar.getByRole('button', { name: 'Done' }).click();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(async () => Number(await knob.getAttribute('aria-valuenow'))).toBe(before);
+  await page.getByRole('menuitem', { name: 'Notes', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'MIDI learn' }).click();
+  await knob.click();
+  await bar.getByRole('button', { name: 'Forget' }).click();
+  await expect(bar).toContainText('Now move a knob');
+  await page.keyboard.press('Escape');
+  await expect(bar).toHaveCount(0);
+  await turn(0, 127, 60);
+  expect(Number(await knob.getAttribute('aria-valuenow'))).toBe(before);
+});
