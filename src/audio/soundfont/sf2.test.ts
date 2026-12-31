@@ -67,6 +67,29 @@ describe('a SoundFont', () => {
   });
 });
 
+describe('a file larger than memory', () => {
+  it('is opened from its tables alone, and a preset reads only its own sound', async () => {
+    const small = makeSf2(font()), at = String.fromCharCode(...small).indexOf('smpl') + 4, size = new DataView(small.buffer).getUint32(at, true), more = 2 ** 31;
+    // The same file with two gigabytes of silence at the end of its sound.
+    const head = small.slice(0, at + 4 + size), tail = small.slice(at + 4 + size), v = new DataView(head.buffer), sdta = String.fromCharCode(...small).indexOf('sdta') - 4;
+    v.setUint32(4, small.length - 8 + more, true); v.setUint32(sdta, v.getUint32(sdta, true) + more, true); v.setUint32(at, size + more, true);
+    let bytes = 0;
+    const file = {
+      size: small.length + more,
+      slice: (a: number, b: number) => ({ arrayBuffer: () => {
+        bytes += b - a;
+        const out = new Uint8Array(Math.max(0, Math.min(b, small.length + more) - a));
+        for (let i = 0; i < out.length; i++) { const p = a + i; out[i] = p < head.length ? head[p] : p >= head.length + more ? tail[p - head.length - more] : 0; }
+        return Promise.resolve(out.buffer);
+      } }),
+    } as unknown as Blob;
+    const f = await openFont(file), { zones: z } = readPreset(f, 0);
+    await readCut(f, z[0]);
+    expect(f.presets).toHaveLength(1);
+    expect(bytes).toBeLessThan(5000);
+  });
+});
+
 describe('a file that is damaged or means harm', () => {
   const fails = (b: Uint8Array<ArrayBuffer>) => expect(open(b).then((f) => f.presets.map((p) => readPreset(f, p.index)))).rejects.toThrow(/SoundFont/);
   it('is refused when it is something else', async () => {

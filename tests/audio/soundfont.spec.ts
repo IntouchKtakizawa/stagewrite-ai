@@ -96,3 +96,16 @@ test('recordings without a note in their name are placed by listening', async ({
   });
   expect(r).toEqual({ roots: [48, 60, 72], heard: 3, other: [60, 72], moved: 1, name: 'Horn' });
 });
+
+test('an import that is given up leaves nothing behind, and one that is too large is refused before it is read', async ({ page }) => {
+  const r = await inPage(page, async (T) => {
+    const { listAssets } = await import(/* @vite-ignore */ '/src/state/assets.ts' as string), tones = [300, 400, 500, 600].map((hz) => ({ name: `T${hz}`, rate: 44100, data: T.sine(hz, 44100, 4410), pitch: 60 }));
+    const f = await T.sf2.openFont(new Blob([T.makeSf2({ samples: tones, instruments: [tones.map((_, i) => ({ gens: [[43, [i * 30, i * 30 + 29]]], use: i }))], presets: [{ name: 'Four', parts: [{ use: 0 }] }] })])), v = T.sf2.readPreset(f, 0);
+    const song = { id: 's', tracks: [] }, studio = { toast: () => {}, api: { current: () => song } }, before = (await listAssets()).length, stop = new AbortController(), steps: number[] = [];
+    const end = await T.importFont(studio, f, v, 'Four', (n: number) => { steps.push(n); if (n >= 0.5) stop.abort(); }, stop.signal).catch((e: Error) => e.name);
+    const large = await T.importFont(studio, f, { ...v, zones: v.zones.map((z: { cut: object }) => ({ ...z, cut: { ...z.cut, end: 9e7 } })) }, 'Large').catch((e: Error) => e.message);
+    return { end, steps, left: (await listAssets()).length - before, tracks: song.tracks.length, large };
+  });
+  expect(r).toMatchObject({ end: 'AbortError', steps: [0.25, 0.5], left: 0, tracks: 0 });
+  expect(r.large).toMatch(/would need \d+ MB of memory/);
+});

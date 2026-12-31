@@ -151,7 +151,7 @@ export function readPreset(f: SoundFont, index: number): FontVoice {
   let steps = 0;
   const spend = (n = 1) => { steps += n; if (steps > MOST_STEPS) throw new FontError('This sound of the SoundFont is too complicated to be a real one, so it was not read.'); };
   const preset = bagsOf(f, 'phdr', index, spend), instruments = new Map<number, Bags>(), heads = new Map<number, Head | null>();
-  const total = f.sound.size >> 1, out: FontVoice = { zones: [], ignored: [], broken: 0, tooMany: false }, left = new Set<string>(), linked = new Map<FontZone, number>();
+  const total = Math.floor(f.sound.size / 2), out: FontVoice = { zones: [], ignored: [], broken: 0, tooMany: false }, left = new Set<string>(), linked = new Map<FontZone, number>();
   for (const pz of preset.list) {
     if (pz.target >= f.tables.inst.byteLength / 22 - 1) { out.broken++; continue; }
     let inst = instruments.get(pz.target);
