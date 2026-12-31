@@ -8,7 +8,7 @@ import { DAW_LIMITS, type AudioClip, type AutomationLane, type Pattern, type Pat
 import { channelOrder } from './project';
 import { cutTime } from './ripple';
 import { LIMITS, playsPads, type Project, type Track } from './schema';
-import { choosePart, heardAt, isWaiting } from './takes';
+import { canComp, choosePart, heardAt, isWaiting } from './takes';
 
 type Ids = ReadonlySet<string>;
 const freshId = () => uid() + uid();
@@ -161,7 +161,7 @@ export function copyRegions(p: Project, ids: Ids, whole = false): Board | null {
  * another track and they can hold the same, or else to the tracks they came from. Where those are gone, new ones are made.
  */
 export function pasteRegions(p: Project, board: Board, tick: number, trackId: string | null = null): { project: Project; ids: string[] } {
-  const order = channelOrder(p), own = new Map(p.tracks.map((t) => [t.id, t])), by = Math.max(0, Math.round(tick)) - board.from, base = trackId === null || board.tracks.some((t) => t.track.id === trackId) ? -1 : order.indexOf(trackId);
+  const order = channelOrder(p), own = new Map(p.tracks.map((t) => [t.id, t])), by = Math.max(Math.round(tick) - board.from, -Math.min(...[...board.clips, ...board.blocks].map((x) => x.start))), base = trackId === null || board.tracks.some((t) => t.track.id === trackId) ? -1 : order.indexOf(trackId);
   const holds = (id: string, was: string) => (!board.clips.some((c) => c.trackId === was) || canHold(own.get(id), 'clip')) && (!board.blocks.some((b) => b.trackId === was) || canHold(own.get(id), 'block'));
   const rows = board.tracks.map(({ track, row }) => { const id = base < 0 ? undefined : order[base + row - board.tracks[0].row]; return id !== undefined && holds(id, track.id) ? id : null; });
   const tracks = [...p.tracks], to = new Map(board.tracks.map(({ track }, i): [string, string] => {
@@ -180,9 +180,10 @@ export function pasteRegions(p: Project, board: Board, tick: number, trackId: st
 
 // ---------- joining ----------
 
-/** Whether some recordings lie on one track, with no other part of their passage between them. */
+/** Whether some recordings lie on one track, with no other part of their passage between them. A passage with a loop in it cannot take in another take for a part. */
 export function canJoin(p: Project, parts: readonly AudioClip[]): boolean {
   if (parts.length < 2 || parts.some((c) => c.trackId !== parts[0].trackId)) return false;
+  if (parts[0].takes && parts.every((c) => c.takes === parts[0].takes) && !canComp(p, parts[0].takes)) return false;
   const from = Math.min(...parts.map((c) => c.start)), to = Math.max(...parts.map((c) => c.start)), mine = new Set(parts.map((c) => c.id)), passages = new Set(parts.map((c) => c.takes));
   return !seenClips(p).some((c) => c.takes && passages.has(c.takes) && !mine.has(c.id) && c.start > from && c.start < to);
 }

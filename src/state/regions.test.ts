@@ -171,6 +171,8 @@ describe('passages with takes', () => {
     const board = copyRegions(comp, everyPart, true)!, back = pasteRegions(left, board, board.from), again = pasteRegions(back.project, board, 12 * BAR);
     expect(heard(back.project)).toEqual(heard(comp)); expect(back.ids).toHaveLength(3); sane(back.project);
     expect(new Set(again.project.clips.map((c) => c.takes)).size).toBe(3); expect(lanesOf(again.project, again.project.clips.at(-1)!.takes)).toHaveLength(3); sane(again.project);
+    // At the start of the song there has to be room for the take that begins before what is heard.
+    const first = pasteRegions(left, board, 0).project; expect(heard(first)[0]).toEqual(['main', 1, 2]); expect(Math.min(...first.clips.map((c) => c.start))).toBe(0); sane(first);
     // One part that is cut leaves the others and their takes.
     expect(copyRegions(comp, ids(part(1)), true)!.clips).toMatchObject([{ takes: null }]); expect(lanesOf(clearRegions(comp, ids(part(1))), 'g')).toHaveLength(3);
   });
@@ -200,6 +202,7 @@ describe('passages with takes', () => {
     const two = joinRegions(comp, own.slice(0, 2), made(own[0].start, 6.008)); expect(heard(two.project)).toEqual([['made', 2, 5], ['main', 5, 6], ['next', 7, 8]]); sane(two.project);
     const mixed = joinRegions(comp, [...own, comp.clips.find((c) => c.id === 'next')!], made(own[0].start, 12)); expect(mixed.project.clips.map((c) => c.id)).toEqual(['made']);
     expect(canJoin(comp, own)).toBe(true); expect(canJoin(comp, [own[0], own[2]])).toBe(false);
+    const looped = { ...comp, clips: comp.clips.map((c) => (c === own[2] ? { ...c, loopLength: 1 } : c)) }; expect(canJoin(looped, own.slice(0, 2))).toBe(false);
   });
 });
 
