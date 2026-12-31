@@ -11,6 +11,7 @@ import { Dial, Toggle } from './Dial';
 import { Keyboard } from './Keyboard';
 import { importSounds, touchSound } from './library';
 import { LEAST } from './make';
+import { MicButton } from './MicButton';
 import { panName, paramDef, SAMPLER_PARAMS, withParams } from './params';
 import { hasTrack, sayImport, setPatch } from './patch';
 import { Head, MissingSound } from './shared';
@@ -70,6 +71,8 @@ export function KeysEditor({ track, patch }: { track: Track; patch: SamplerPatch
               ))}
             </WaveView>
           )}
+          <MicButton owner={`keys ${track.id}`} label="Record a new sound" title="Record the microphone and play it over the keyboard" onTake={({ sound: s }) => { if (hasTrack(studio, track.id)) change(s.id); else toast(`“${s.name}” is stored in My Sounds. Its track is not in the open song.`, undefined, true); }}
+            replaces={assetId ? { title: 'Record a new sound', text: 'The recording takes the place of the sound of this instrument. The old sound is not deleted.' } : null} />
           <Keyboard key={track.id} notes={notes} root={Math.round(p.root)} flats={flats} />
           <div className="sm-groups">
             {GROUPS.map((g) => (

@@ -8,7 +8,7 @@ import { plainName } from '../../state/clips';
 import type { PadsPatch, Patch } from '../../state/daw';
 import { addTrack, LIMITS, newTrack, type Project } from '../../state/project';
 import { placeAll } from '../../state/patterns';
-import { attackSlices, chopPatterns, equalSlices, nearTempo, padsFromSlices } from '../../state/slices';
+import { attackSlices, chopPatterns, equalSlices, MAX_PADS, nearTempo, newPad, PAD_BASE, padsFromSlices } from '../../state/slices';
 import { layoutSong } from '../../audio/arrange';
 import { barAt } from '../../music/metre';
 import { analyseAsset } from './actions';
@@ -65,6 +65,14 @@ export async function timingOf(assetId: string): Promise<Timing> {
 export function replayOf(p: Project, patch: PadsPatch, t: Timing) {
   const { start, ts } = barAt(layoutSong(p).metres, engine.tick);
   return { start, patterns: chopPatterns(patch.name, patch.pads, t.seconds, t.bpm === null ? p.bpm : t.estimated ? nearTempo(t.bpm, p.bpm) : t.bpm, ts) };
+}
+
+/** A track with one whole sound on each pad, in the order given. */
+export function makeKitTrack(studio: Studio, sounds: readonly { id: string; name: string }[]): boolean {
+  const pads = sounds.slice(0, MAX_PADS).map((s, i) => newPad(PAD_BASE + i, `asset:${s.id}`, plainName(s.name)));
+  const done = addPatchTrack(studio, 'Pads', { type: 'pads', name: 'Pads', pads });
+  if (done && sounds.length > pads.length) studio.toast(`There is room for ${MAX_PADS} pads. ${sounds.length - pads.length} more sounds are in My Sounds.`);
+  return done;
 }
 
 export async function makePadsTrack(studio: Studio, assetId: string): Promise<boolean> {
