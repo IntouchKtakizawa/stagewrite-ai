@@ -189,6 +189,8 @@
 .arr-auto { position: absolute; inset: 0; cursor: crosshair; touch-action: pan-x pan-y; outline-offset: -2px; }
 .arr-auto svg { position: absolute; inset: 0; overflow: visible; }
 .arr-auto .line { fill: none; stroke: color-mix(in srgb, var(--c) 78%, var(--text)); stroke-width: 1.75; }
+.arr-auto .written { fill: none; stroke: var(--bad); stroke-width: 2; }
+.arr-auto-sweep { position: absolute; top: 0; bottom: 0; background: var(--accent); opacity: 0.18; pointer-events: none; }
 .arr-auto .line.rest { stroke-dasharray: 4 4; opacity: 0.75; }
 .arr-auto.off .line { stroke-dasharray: 2 4; opacity: 0.6; }
 .arr-auto .point { cursor: grab; }

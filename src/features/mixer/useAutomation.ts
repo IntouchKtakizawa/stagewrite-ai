@@ -83,8 +83,12 @@ export function lineNow(p: Project, channel: string, target: string): number | n
   const s = strokes.get(keyOf(channel, target));
   return s ? s.value : isAutomated(p, channel, target) ? Math.round(laneValue(laneOf(p, channel, target)!, engine.tick) * 2000) / 2000 : null;
 }
-/** What has been collected of a control so far, to be drawn over its line. */
-export function writingOf(channel: string, target: string): readonly Sample[] | null { return strokes.get(keyOf(channel, target))?.samples ?? kept.findLast((k) => k.channel === channel && k.target === target)?.samples ?? null; }
+/** What has been collected of a control so far, to be drawn over its line. The list grows, so its length says whether it is new. */
+const writtenOf = (channel: string, target: string): readonly Sample[] | null => strokes.get(keyOf(channel, target))?.samples ?? kept.findLast((k) => k.channel === channel && k.target === target)?.samples ?? null;
+export function useWritten(channel: string, target: string): readonly Sample[] | null {
+  useSyncExternalStore(subscribe, () => writtenOf(channel, target)?.length ?? 0);
+  return writtenOf(channel, target);
+}
 
 function begin(p: Project, channel: string, target: string, mode: Mode, by: string): Stroke {
   const key = keyOf(channel, target), was = strokes.get(key), value = standsAt(p, channel, target, engine.tick);
