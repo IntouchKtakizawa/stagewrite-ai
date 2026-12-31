@@ -105,6 +105,18 @@ const turned = (warp: AudioClip['warp'], long: number): AudioClip['warp'] => {
 export const reverseClip = (p: Project, id: string, seconds: number): Project => mapClips(p, [id], (c) => ({
   ...c, reverse: !c.reverse, warp: turned(c.warp, seconds / c.stretch), offset: Math.max(0, seconds - c.offset - (c.loopLength || c.length)), fadeIn: c.fadeOut, fadeOut: c.fadeIn }));
 
+/**
+ * Move the sound inside clips whose edges stay: later when `by`, in seconds, is above 0. They move together and stop where
+ * one of them has no more sound. `seconds` tells how long the sound of a clip is after stretching.
+ */
+export function slipClips(p: Project, ids: Ids, by: number, seconds: (c: AudioClip) => number): Project {
+  const mine = p.clips.filter((c) => has(ids, c.id));
+  if (!mine.length) return p;
+  const later = Math.min(...mine.map((c) => c.offset)), earlier = Math.min(...mine.map((c) => Math.max(0, seconds(c) - (c.loopLength || c.length) - c.offset)));
+  const d = Math.min(later, Math.max(-earlier, by));
+  return Math.abs(d) < 1e-6 ? p : mapClips(p, ids, (c) => ({ ...c, offset: Math.max(0, c.offset - d) }));
+}
+
 /** Fade clips on the same track over each other where they overlap. */
 export function crossfade(p: Project, ids: Ids): Project {
   const tempo = tempoOf(p), mine = p.clips.filter((c) => has(ids, c.id)).sort((a, b) => a.start - b.start), next = new Map(mine.map((c) => [c.id, c]));
