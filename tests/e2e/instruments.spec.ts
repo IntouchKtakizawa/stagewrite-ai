@@ -74,6 +74,8 @@ test.describe('the instrument browser', () => {
     await expect(page.getByText('My Sunday organ is saved with your presets')).toBeVisible();
 
     await page.reload();
+    // The letter is a shortcut only once the workspace is there.
+    await expect(page.locator('.steps-grid')).toBeVisible();
     await page.keyboard.press('b');
     await page.getByRole('tab', { name: 'Instruments' }).click();
     await inst(page).getByLabel('Show', { exact: true }).selectOption({ label: 'Favourites (1)' });
