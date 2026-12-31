@@ -239,7 +239,7 @@ export function diatonicChords(tonic: number, mode: ModeId, sevenths = false): C
 }
 
 /** Harmonic function of a chord within a key. */
-export function chordFunction(c: Chord, tonic: number, mode: ModeId): ChordFunction {
+export function chordFunction(c: Pick<Chord, 'root' | 'quality'> & Partial<Chord>, tonic: number, mode: ModeId): ChordFunction {
   const interval = (c.root - tonic + 12) % 12;
   const scale = scalePitchClasses(tonic, mode);
   const tones = chordPitchClasses(c);
@@ -270,6 +270,21 @@ export const FUNCTION_INFO: Record<ChordFunction, { label: string; blurb: string
   secondary: { label: 'Applied', blurb: 'A temporary dominant that points to another chord.' },
   chromatic: { label: 'Colour', blurb: 'Outside the key, for a deliberate change of colour.' },
 };
+
+/** The chord that a temporary dominant points to, as the triad of the key. Null for every other chord. */
+export function secondaryTarget(c: Pick<Chord, 'root' | 'quality' | 'bass'>, tonic: number, mode: ModeId): Chord | null {
+  return chordFunction(c, tonic, mode) === 'secondary' ? diatonicChords(tonic, mode).find((d) => d.root === (c.root + 5) % 12) ?? null : null;
+}
+/** The numeral as it is read in analysis: a temporary dominant by its target, such as V7/vi, and any other chord as it is. */
+export function chordNumeral(c: Pick<Chord, 'root' | 'quality' | 'bass'>, tonic: number, mode: ModeId): string {
+  const target = secondaryTarget(c, tonic, mode);
+  return target ? `${romanNumeral({ root: (tonic + 7) % 12, quality: c.quality }, tonic, 'major')}/${romanNumeral(target, tonic, mode)}` : romanNumeral(c, tonic, mode);
+}
+/** What a chord does in the key, in a word and a sentence. Only the chord on the first note of the key is home itself. */
+export function chordRole(c: Pick<Chord, 'root' | 'quality' | 'bass'>, tonic: number, mode: ModeId): { label: string; blurb: string } {
+  const fn = chordFunction(c, tonic, mode);
+  return fn === 'tonic' && c.root !== tonic ? { label: 'Near home', blurb: 'Shares notes with the home chord, and rests more softly.' } : FUNCTION_INFO[fn];
+}
 
 /** 0–1 tension estimate used for the tension curve. */
 export function chordTension(c: Chord, tonic: number, mode: ModeId): number {

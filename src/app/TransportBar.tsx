@@ -9,6 +9,7 @@ import { MenuButton, type MenuItem } from '../components/Menu';
 import { NumberField } from '../components/NumberField';
 import { IconInspector, IconLoop, IconMetronome, IconMinus, IconPlay, IconPlus, IconRecord, IconStop, IconToStart, IconX } from '../components/Icons';
 import { sectionSig, transposeSong, type Project } from '../state/project';
+import { placeTempo } from '../state/marks';
 import { namesIn, setSectionKey } from '../state/keys';
 import { nearestShift } from '../features/inspector/song';
 import { SectionKeyFields, SectionMetre, SongMetre, type MetreRow } from '../features/arrange/Metre';
@@ -25,15 +26,33 @@ import { ArmedInput } from '../features/record/InputMeter';
 import { AudioHealth } from './health/AudioHealth';
 import { MonitorReminder, useMonitoringNames } from '../features/meters/Monitoring';
 
+const plainBpm = (v: number) => String(+v.toFixed(2));
 const clock = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
 
-/** The section under the playhead, playing or not, and its metre. After the last section, that one still counts. */
+/** The section and the chord under the playhead, playing or not, and the metre. After the last section, that one still counts. */
 function useHere(p: Project) {
-  const { segments } = useMemo(() => layoutSong(p), [p]);
-  const [at, setAt] = useState(0);
-  usePlayhead((tick) => setAt(Math.max(0, segments.findLastIndex((s) => s.start <= tick))));
+  const { segments, chords } = useMemo(() => layoutSong(p), [p]);
+  const [at, setAt] = useState(0), [step, setStep] = useState(-1);
+  usePlayhead((tick) => {
+    setAt(Math.max(0, segments.findLastIndex((s) => s.start <= tick)));
+    setStep(chords.findIndex((c) => c.start <= tick && tick < c.start + c.length));
+  });
   const index = segments[at]?.sectionIndex ?? 0, section = p.sections[index];
-  return { index, section, ts: sectionSig(p, section) };
+  return { index, section, ts: sectionSig(p, section), chord: chords[step]?.chord };
+}
+
+/** The tempo at the playhead, and how to change it there: the change of tempo before it, or that of the song. */
+function useTempoHere() {
+  const { project: p, api } = useStudio();
+  const [bpm, setBpm] = useState(p.bpm), [mark, setMark] = useState<string | null>(null);
+  usePlayhead((tick) => {
+    const now = p.tempo.findLast((t) => t.tick <= tick), at = tempoOf(p).bpmAt(tick), own = now?.bpm ?? p.bpm;
+    setMark(now?.id ?? null);
+    // On the way to another tempo whole numbers are enough.
+    setBpm(Math.abs(at - own) < 0.005 ? own : Math.round(at));
+  });
+  const set = (v: number, key: string) => api.update((prev) => { const t = prev.tempo.find((x) => x.id === mark); return t ? placeTempo(prev, t.tick, v, t.id) : { ...prev, bpm: clampBpm(v) }; }, { key: `${key}-${mark}` });
+  return { bpm, set, step: mark ? 0.01 : 1 };
 }
 
 /** Position display, written straight to the DOM on every frame. */
@@ -56,20 +75,20 @@ function Counter() {
   );
 }
 
-function NowChord() {
+function NowChord({ here }: { here: ReturnType<typeof useHere> }) {
   const { project, flats, spell } = useStudio();
   // While an idea is being auditioned, name the chords that are heard, not the ones they would replace.
   const heard = useAudition((a) => a?.project);
-  const p = heard ?? project, at = useTransport((s) => (s.pos && s.pos.chordIndex >= 0 ? s.pos.sectionIndex : p.activeSection)), names = namesIn(p, p.sections[at], { flats, spell });
+  const p = heard ?? project, at = useTransport((s) => (s.pos && s.pos.chordIndex >= 0 ? s.pos.sectionIndex : null)), names = namesIn(p, p.sections[at ?? here.index], { flats, spell });
   const chord = useTransport((s) => (s.pos && s.pos.chordIndex >= 0 ? p.sections[s.pos.sectionIndex]?.chords[s.pos.chordIndex] : undefined));
   const section = useTransport((s) => (s.pos && s.pos.sectionIndex >= 0 ? p.sections[s.pos.sectionIndex]?.name : undefined));
   const loading = useTransport((s) => s.status === 'loading');
-  const active = p.sections[p.activeSection];
-  const shown = chord ?? active?.chords[0];
+  // At rest too, all of the display is about the place of the playhead.
+  const shown = chord ?? here.chord;
   return (
     <div className="lcd-cell lcd-chord">
       <span className="lcd-big">{shown ? <ChordName symbol={chordSymbol(shown, names.flats, names.spell)} /> : '–'}</span>
-      <span className="lcd-small">{loading ? 'Loading sounds' : heard ? 'Audition' : section ?? active?.name}</span>
+      <span className="lcd-small">{loading ? 'Loading sounds' : heard ? 'Audition' : section ?? here.section?.name}</span>
     </div>
   );
 }
@@ -120,13 +139,14 @@ function Meter() {
 }
 
 function useSongSettings() {
-  const { project: p, api, flats } = useStudio();
-  const { update } = api;
+  const { project: p, api, flats, spell } = useStudio();
+  const { update } = api, tempo = useTempoHere();
   const setTonic = (pc: number) => update((prev) => { const up = (pc - prev.tonic + 12) % 12; return transposeSong(prev, up > 6 ? up - 12 : up); });
-  const keyName = (pc: number) => `${prettySymbol(noteName(pc, flats))} ${MODES[p.mode].label}`;
+  // Each key by its own usual name, as everywhere else.
+  const keyName = (pc: number) => keyText({ tonic: pc, mode: p.mode }, spell ? undefined : flats);
   return {
     setTonic, keyName,
-    setTempo: (v: number, key: string) => update((prev) => ({ ...prev, bpm: clampBpm(v) }), { key }),
+    tempo,
     flip: (k: 'loop' | 'metronome' | 'countIn' | 'humanize') => update((prev) => ({ ...prev, playback: { ...prev.playback, [k]: !prev.playback[k] } })),
   };
 }
@@ -137,7 +157,7 @@ const SheetRow: MetreRow = ({ label, children }) => <div className="prop"><span 
 function PlaybackSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { project: p, section } = useStudio();
   const scope = useTransport((s) => s.scope);
-  const { setTonic, keyName, setTempo, flip } = useSongSettings();
+  const { setTonic, keyName, tempo, flip } = useSongSettings();
   const pb = p.playback, listening = useMonitoringNames();
   return (
     <Sheet open={open} onClose={onClose} label="Playback" className="sheet playback-sheet">
@@ -148,9 +168,9 @@ function PlaybackSheet({ open, onClose }: { open: boolean; onClose: () => void }
         <div className="prop"><span className="label">Play</span><Seg value={scope} onChange={setPlayScope} label="Play" options={[{ value: 'song', label: 'Whole song' }, { value: 'section', label: 'This section' }]} /></div>
         <div className="prop"><span className="label">Tempo</span>
           <div className="stepper">
-            <button type="button" className="btn" aria-label="Slower" disabled={p.bpm <= BPM_MIN} onClick={() => setTempo(p.bpm - 1, 'tempo-step')}><IconMinus size={16} /></button>
-            <NumberField label="Tempo" value={p.bpm} min={BPM_MIN} max={BPM_MAX} onChange={setTempo} />
-            <button type="button" className="btn" aria-label="Faster" disabled={p.bpm >= BPM_MAX} onClick={() => setTempo(p.bpm + 1, 'tempo-step')}><IconPlus size={16} /></button>
+            <button type="button" className="btn" aria-label="Slower" disabled={tempo.bpm <= BPM_MIN} onClick={() => tempo.set(tempo.bpm - 1, 'tempo-step')}><IconMinus size={16} /></button>
+            <NumberField label="Tempo" value={tempo.bpm} min={BPM_MIN} max={BPM_MAX} step={tempo.step} coarse={1} format={plainBpm} onChange={tempo.set} />
+            <button type="button" className="btn" aria-label="Faster" disabled={tempo.bpm >= BPM_MAX} onClick={() => tempo.set(tempo.bpm + 1, 'tempo-step')}><IconPlus size={16} /></button>
             <span className="muted">BPM</span>
           </div>
         </div>
@@ -179,7 +199,7 @@ export function TransportBar({ onStart }: { onStart: () => void }) {
   const [sheet, setSheet] = useState(false);
   const commands = useAllCommands();
   const tip = (id: string, name: string) => tipOf(commands.find((c) => c.id === id), name);
-  const { setTonic, keyName, setTempo, flip } = useSongSettings(), metre = useMetre();
+  const { setTonic, keyName, tempo, flip } = useSongSettings(), metre = useMetre();
   const simple = !useShows('studio'), advanced = useShows('advanced'), target = useRecordTarget(studio);
   const pb = p.playback;
   const record = useRecording((s) => s.status), recording = record === 'recording';
@@ -222,11 +242,11 @@ export function TransportBar({ onStart }: { onStart: () => void }) {
 
       <div className="lcd">
         <Counter />
-        <NowChord />
+        <NowChord here={here} />
         <div className="lcd-cell lcd-tempo">
-          <NumberField className="lcd-big" label="Tempo" value={p.bpm} min={BPM_MIN} max={BPM_MAX} onChange={setTempo} />
-          {/* The number is only where the tempo begins when the song changes it further on. */}
-          {p.tempo.length ? <button type="button" className="lcd-small lcd-varies" aria-label="The tempo varies. Show where" title="The tempo changes further on" onClick={() => raiseLevel('advanced', 'Changing the tempo')} disabled={advanced}>varies</button> : <span className="lcd-small">BPM</span>}
+          <NumberField className="lcd-big" label="Tempo" value={tempo.bpm} min={BPM_MIN} max={BPM_MAX} step={tempo.step} coarse={1} format={plainBpm} onChange={tempo.set} />
+          {/* The number is the tempo at the playhead, and changing it changes it there. */}
+          {p.tempo.length ? <button type="button" className="lcd-small lcd-varies" aria-label="The tempo varies. Show where" title="The tempo changes along the song. This is the one at the playhead" onClick={() => raiseLevel('advanced', 'Changing the tempo')} disabled={advanced}>varies</button> : <span className="lcd-small">BPM</span>}
         </div>
         {!phone && !simple && <div className="lcd-cell lcd-meter">
           <MenuButton className="lcd-btn lcd-big" label={`Time signature, ${tsFullLabel(here.ts)}${own ? ` in ${here.section.name}` : ''}`} items={meters}>{tsLabel(here.ts)}</MenuButton>

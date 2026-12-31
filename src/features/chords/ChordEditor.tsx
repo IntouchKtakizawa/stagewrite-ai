@@ -6,7 +6,7 @@ import { IconArrowLeft, IconChevron, IconDice, IconPlay } from '../../components
 import { NumberField } from '../../components/NumberField';
 import { prettySymbol, Seg } from '../../components/ui';
 import {
-  chordFunction, chordPitchClasses, chordSymbol, chordToneNames, FUNCTION_INFO, noteName, parseChordSymbol, QUALITIES, QUALITY_ORDER, romanNumeral, suggestReplacements,
+  chordFunction, chordNumeral, chordPitchClasses, chordRole, chordSymbol, chordToneNames, FUNCTION_INFO, noteName, parseChordSymbol, QUALITIES, QUALITY_ORDER, secondaryTarget, suggestReplacements,
   type Chord, type Quality,
 } from '../../music/theory';
 import { barQuarters, beatTicks, PPQ } from '../../music/timing';
@@ -27,7 +27,7 @@ export function ChordEditor({ chord: c, index, onChange }: { chord: Chord; index
   const [error, setError] = useState('');
   const id = useId();
   const ts = sectionSig(p, section), unit = beatTicks(ts) / PPQ, bar = barQuarters(ts);
-  const fn = chordFunction(c, key.tonic, key.mode), name = chordSymbol(c, flats, spell);
+  const fn = chordFunction(c, key.tonic, key.mode), name = chordSymbol(c, flats, spell), role = chordRole(c, key.tonic, key.mode), target = secondaryTarget(c, key.tonic, key.mode);
   const tones = chordPitchClasses(c), toneNames = chordToneNames(c, flats, spell);
   const set = (patch: Partial<Chord>) => { onChange(patch); auditionChord({ ...c, ...patch }); };
   const commit = () => {
@@ -42,8 +42,8 @@ export function ChordEditor({ chord: c, index, onChange }: { chord: Chord; index
 
   return (
     <section className="che" aria-labelledby={`${id}-t`}>
-      <h2 id={`${id}-t`}><Sym symbol={name} /><span>{romanNumeral(c, key.tonic, key.mode)}</span></h2>
-      <p className="che-fn" data-fn={fn}><b>{FUNCTION_INFO[fn].label}.</b> {FUNCTION_INFO[fn].blurb}</p>
+      <h2 id={`${id}-t`}><Sym symbol={name} /><span>{chordNumeral(c, key.tonic, key.mode)}</span></h2>
+      <p className="che-fn" data-fn={fn}><b>{role.label}.</b> {target ? `A temporary dominant that points to ${prettySymbol(chordSymbol(target, flats, spell))}.` : role.blurb}</p>
       <label className="che-row"><span>Name</span><input className="input" value={typed ?? name} spellCheck={false} autoCapitalize="off" autoComplete="off" aria-invalid={!!error} aria-describedby={error ? `${id}-e` : undefined}
         onFocus={(e) => { setTyped(typed ?? name); e.currentTarget.select(); }} onChange={(e) => { setTyped(e.target.value); setError(''); }} onBlur={commit}
         onKeyDown={(e) => { if (e.key === 'Enter') commit(); else if (e.key === 'Escape') { setTyped(null); setError(''); } }} /></label>
@@ -87,7 +87,7 @@ export function ChordPicker({ chord, onPick }: { chord: Chord | null; onPick: (c
           <h3>{g.label}<span>{g.about}</span></h3>
           <div className="chp-keys">
             {g.chords.map((c) => {
-              const name = chordSymbol(c, flats, spell), roman = romanNumeral(c, key.tonic, key.mode);
+              const name = chordSymbol(c, flats, spell), roman = chordNumeral(c, key.tonic, key.mode);
               return (
                 <button key={name} type="button" data-fn={c.fn} aria-label={`${doing === 'add' ? 'Add' : 'Replace with'} ${name}, ${roman}, ${FUNCTION_INFO[c.fn].label}`} title={`${name}, ${FUNCTION_INFO[c.fn].label}`} onClick={() => onPick(c, doing)}>
                   <b><Sym symbol={name} /></b><small>{roman}</small>

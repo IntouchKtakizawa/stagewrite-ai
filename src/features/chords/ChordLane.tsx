@@ -4,7 +4,7 @@ import { useNames } from '../../app/names';
 import { useAudition } from '../../app/audition';
 import { useTransport } from '../../app/transport';
 import { IconLock } from '../../components/Icons';
-import { chordFunction, chordSymbol, FUNCTION_INFO, romanNumeral, type Chord } from '../../music/theory';
+import { chordFunction, chordNumeral, chordRole, chordSymbol, type Chord } from '../../music/theory';
 import { barTicks, beatTicks, PPQ } from '../../music/timing';
 import { sectionSig, sectionTicks } from '../../state/project';
 import { fitChordName } from '../arrange/layout';
@@ -118,12 +118,12 @@ export function ChordLane({ selected, onEdit, onRemove }: { selected: string | n
             return (
               <button key={c.id} type="button" data-chord={c.id} data-fn={fn} className={`chl-chord ${on ? 'selected' : ''} ${!auditioning && now === i ? 'now' : ''} ${g?.id === c.id && g.live ? 'held' : ''}`}
                 style={{ left: starts[i] * ppt, width: w }} aria-pressed={on} tabIndex={on || (at < 0 && i === 0) ? 0 : -1}
-                aria-label={`${names[i]}, ${romanNumeral(c, home.tonic, home.mode)}, ${FUNCTION_INFO[fn].label}, ${beatsLabel(c.beats, ts)}, bar ${Math.floor(starts[i] / bar) + 1}${c.locked ? ', locked' : ''}`}
+                aria-label={`${names[i]}, ${chordNumeral(c, home.tonic, home.mode)}, ${chordRole(c, home.tonic, home.mode).label}, ${beatsLabel(c.beats, ts)}, bar ${Math.floor(starts[i] / bar) + 1}${c.locked ? ', locked' : ''}`}
                 title={`${names[i]}, ${beatsLabel(c.beats, ts)}`}
                 onClick={() => choose(section.chords[i], true)} onKeyDown={(e) => key(e, c, i)}
                 onPointerDown={(e) => down(e, c, i)} onPointerMove={move} onPointerUp={() => up(true)} onPointerCancel={() => up(false)}>
                 <span className={`chl-name ${fits?.small ? 'small' : ''}`}>{fits ? <Sym symbol={fits.text} /> : '·'}</span>
-                {w > 44 && <span className="chl-roman">{romanNumeral(c, home.tonic, home.mode)}</span>}
+                {w > 44 && <span className="chl-roman">{chordNumeral(c, home.tonic, home.mode)}</span>}
                 {c.locked && <IconLock size={11} />}
                 <i className="chl-edge" data-edge aria-hidden />
               </button>

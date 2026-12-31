@@ -1,6 +1,6 @@
 // What Learn says about a song. Plain rules from music theory, worked out from the chords as they are now.
 import {
-  chordFunction, chordSymbol, detectCadence, detectKey, MODES, noteName, QUALITIES, scalePitchClasses,
+  chordFunction, chordRole, chordSymbol, detectCadence, detectKey, MODES, noteName, QUALITIES, scalePitchClasses,
   type Chord, type ChordFunction, type Quality,
 } from '../music/theory';
 import { sectionKey, updateSection, type Project, type Section } from '../state/project';
@@ -9,6 +9,9 @@ import { namesIn, type Names } from '../state/keys';
 export const FUNCTIONS: Record<ChordFunction, string> = {
   tonic: 'Home', subdominant: 'Away', dominant: 'Tension', borrowed: 'Borrowed', secondary: 'Applied', chromatic: 'Outside',
 };
+
+/** What a chord is called. A chord that only sounds like home is not called home. */
+export const roleName = (c: Chord, key: Pick<Project, 'tonic' | 'mode'>): string => { const fn = chordFunction(c, key.tonic, key.mode); return fn === 'tonic' ? chordRole(c, key.tonic, key.mode).label : FUNCTIONS[fn]; };
 
 const ENDINGS: Record<string, string> = {
   'Authentic cadence': 'V to I, the strongest way to arrive home.',

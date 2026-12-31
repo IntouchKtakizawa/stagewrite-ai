@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   chordFunction, chordSymbol, detectCadence, detectKey, generateProgression, parseChordList, parseChordSymbol, parseRoman,
-  romanNumeral, suggestReplacements, transposeChord, type Chord, type Quality,
+  chordNumeral, chordRole, romanNumeral, secondaryTarget, suggestReplacements, transposeChord, type Chord, type Quality,
 } from './theory';
 import { findShapes, pianoVoicing, shapeNotes } from './voicings';
 
@@ -44,6 +44,17 @@ describe('parseChordSymbol', () => {
       const sym = chordSymbol(ch(2, q));
       expect(parseChordSymbol(sym), sym).toMatchObject({ root: 2, quality: q });
     }
+  });
+});
+
+describe('what a chord does in the key', () => {
+  it('names a temporary dominant by the chord it points to', () => {
+    expect(['Dm7', 'G7', 'Cmaj7', 'E7', 'Am', 'D7', 'A7', 'C7'].map((n) => chordNumeral({ ...ch(0), ...parseChordSymbol(n)! }, 0, 'major'))).toEqual(['ii7', 'V7', 'Imaj7', 'V7/vi', 'vi', 'V7/V', 'V7/ii', 'V7/IV']);
+    expect(secondaryTarget(ch(4, '7'), 0, 'major')).toMatchObject({ root: 9, quality: 'm' });
+    expect(secondaryTarget(ch(7, '7'), 0, 'major')).toBeNull();
+  });
+  it('calls only the first chord of the key home', () => {
+    expect([ch(0), ch(9, 'm'), ch(4, 'm')].map((c) => chordRole(c, 0, 'major').label)).toEqual(['Home', 'Near home', 'Near home']);
   });
 });
 
