@@ -215,6 +215,9 @@ function Name({ song, onRenamed, where, open }: Pick<ItemProps, 'song' | 'onRena
   return <><span className="pj-name" title={song.name}>{song.name}</span>{open && <span className="pj-open">Open</span>}{note && <span className="pj-note">{note}</span>}</>;
 }
 
+/** Songs with recordings are larger, and need a package to travel. */
+const Sound = ({ files }: { files: number }) => (files ? <span className="pj-sound" title={`Uses ${files} sound file${files === 1 ? '' : 's'}`}>Audio</span> : null);
+
 const Row = memo(function Row({ song, row, selected, active, open, compact, picking, where, deleted, onRenamed }: ItemProps) {
   const f = factsOf(song);
   const cls = `pj-row ${selected ? 'selected' : ''} ${active ? 'active' : ''} ${open ? 'current' : ''}`;
@@ -224,7 +227,7 @@ const Row = memo(function Row({ song, row, selected, active, open, compact, pick
     return (
       <div id={domId(song.id)} data-song={song.id} role="row" aria-rowindex={row} aria-selected={selected} className={cls}>
         {picking && <span role="gridcell" className="pj-c-check"><Check on={selected} /></span>}
-        <span role="gridcell" className="pj-c-name"><span className="pj-line"><Name song={song} onRenamed={onRenamed} where={where} open={open} />{song.favourite && <IconStar size={12} filled className="pj-fav" aria-label="Favourite" />}</span>
+        <span role="gridcell" className="pj-c-name"><span className="pj-line"><Name song={song} onRenamed={onRenamed} where={where} open={open} /><Sound files={f.files} />{song.favourite && <IconStar size={12} filled className="pj-fav" aria-label="Favourite" />}</span>
           <span className="pj-line pj-sub">{f.key}, <span className="mono">{song.bpm}</span>, <span className="mono">{f.metre}</span>, <span className="mono">{clock(f.seconds)}</span><span className="pj-date">{date}</span></span></span>
         <span role="gridcell" className="pj-c-more"><More name={song.name} /></span>
       </div>
@@ -234,7 +237,7 @@ const Row = memo(function Row({ song, row, selected, active, open, compact, pick
     <div id={domId(song.id)} data-song={song.id} role="row" aria-rowindex={row} aria-selected={selected} draggable={deleted === undefined && !onRenamed} className={cls}>
       <span role="gridcell" className="pj-c-check"><Check on={selected} /></span>
       <span role="gridcell" className="pj-c-star">{deleted === undefined && <Star on={song.favourite} />}</span>
-      <span role="gridcell" className="pj-c-name"><Name song={song} onRenamed={onRenamed} where={where} open={open} /></span>
+      <span role="gridcell" className="pj-c-name"><Name song={song} onRenamed={onRenamed} where={where} open={open} /><Sound files={f.files} /></span>
       <span role="gridcell" className="pj-c-key">{f.key}</span>
       <span role="gridcell" className="pj-c-num pj-c-tempo">{song.bpm}</span>
       <span role="gridcell" className="pj-c-num pj-c-metre">{f.metre}</span>
@@ -251,7 +254,7 @@ const Card = memo(function Card({ song, selected, active, open, picking, where, 
   const f = factsOf(song);
   return (
     <div id={domId(song.id)} data-song={song.id} role="gridcell" aria-selected={selected} draggable={deleted === undefined && !onRenamed} className={`pj-card ${selected ? 'selected' : ''} ${active ? 'active' : ''} ${open ? 'current' : ''}`}>
-      <span className="pj-line">{picking && <Check on={selected} />}<Name song={song} onRenamed={onRenamed} where={null} open={open} /></span>
+      <span className="pj-line">{picking && <Check on={selected} />}<Name song={song} onRenamed={onRenamed} where={null} open={open} /><Sound files={f.files} /></span>
       <Overview song={song} />
       <span className="pj-line pj-sub"><span>{f.key}</span><span className="mono">{song.bpm}</span><span className="mono">{f.metre}</span><span className="mono">{clock(f.seconds)}</span></span>
       <span className="pj-line pj-sub"><span className="pj-date">{where ? `In ${where}` : when(deleted ?? song.updatedAt)}</span>{deleted === undefined && <Star on={song.favourite} />}<More name={song.name} /></span>
