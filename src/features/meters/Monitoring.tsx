@@ -12,6 +12,9 @@ export function MonitorButtons() {
   );
 }
 
+/** What is on, in words, or nothing. */
+export function useMonitoringNames(): string { const { dim, mono } = useMonitoring(); return [dim && 'Dim', mono && 'Mono'].filter(Boolean).join(' and '); }
+
 /** Says beside the transport what changes the sound of this device, wherever in the app one is. A click ends it. */
 export function MonitorReminder() {
   const { dim, mono } = useMonitoring();

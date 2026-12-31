@@ -20,7 +20,7 @@ import { startRecording, stopRecording, useRecording } from './recording';
 import { setPlayScope, usePlayhead, useTransport } from './transport';
 import { useStudio } from './studio';
 import { readLevel, watchLevel } from '../features/band/meters';
-import { MonitorReminder } from '../features/meters/Monitoring';
+import { MonitorReminder, useMonitoringNames } from '../features/meters/Monitoring';
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
 
@@ -135,11 +135,12 @@ function PlaybackSheet({ open, onClose }: { open: boolean; onClose: () => void }
   const { project: p, section } = useStudio();
   const scope = useTransport((s) => s.scope);
   const { setTonic, keyName, setTempo, flip } = useSongSettings();
-  const pb = p.playback;
+  const pb = p.playback, listening = useMonitoringNames();
   return (
     <Sheet open={open} onClose={onClose} label="Playback" className="sheet playback-sheet">
       <div className="sheet-head"><h2>Playback</h2><button type="button" className="icon-btn" aria-label="Close" onClick={onClose}><IconX size={18} /></button></div>
       <div className="playback-rows">
+        {listening && <div className="prop"><span className="label">This device</span><MonitorReminder /></div>}
         <div className="prop"><span className="label">Play</span><Seg value={scope} onChange={setPlayScope} label="Play" options={[{ value: 'song', label: 'Whole song' }, { value: 'section', label: 'This section' }]} /></div>
         <div className="prop"><span className="label">Tempo</span>
           <div className="stepper">
@@ -170,7 +171,7 @@ export function TransportBar({ onStart }: { onStart: () => void }) {
   const { project: p, flats, togglePlay } = useStudio();
   const status = useTransport((s) => s.status);
   const scope = useTransport((s) => s.scope);
-  const phone = useLayout() === 'phone';
+  const phone = useLayout() === 'phone', listening = useMonitoringNames();
   const [sheet, setSheet] = useState(false);
   const commands = useAllCommands();
   const tip = (id: string, name: string) => tipOf(commands.find((c) => c.id === id), name);
@@ -227,7 +228,7 @@ export function TransportBar({ onStart }: { onStart: () => void }) {
 
       {phone ? (
         <div className="transport-end">
-          <button type="button" className="t-btn" aria-label="Playback options" title="Playback options" aria-haspopup="dialog" onClick={() => setSheet(true)}><IconInspector size={18} /></button>
+          <button type="button" className={`t-btn ${listening ? 'on' : ''}`} aria-label={`Playback options${listening && `, ${listening} is on`}`} title="Playback options" aria-haspopup="dialog" onClick={() => setSheet(true)}><IconInspector size={18} /></button>
           <PlaybackSheet open={sheet} onClose={() => setSheet(false)} />
         </div>
       ) : (

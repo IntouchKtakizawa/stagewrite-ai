@@ -8,6 +8,7 @@ import { Seg, Switch } from '../../components/ui';
 import { isAutomated, replaceInserts, setInsertParams, setMasterStyle, stripOf } from '../../state/mixer';
 import type { Project } from '../../state/project';
 import { useMaster } from '../band/master';
+import { hearReference, useReference } from '../meters/reference';
 import { useChannelActions } from '../band/useChannelActions';
 import { analyse, cancelAnalysis, sameSound, useAnalysis, withoutMaster } from './analysis';
 import { fromRecipes, openInsert, preview } from './inserts';
@@ -105,11 +106,11 @@ export function Mastering() {
 /** Hear the song without its master effects. Only what this device plays changes, never the song. */
 function Compare({ song, live, before, after }: { song: Project; live: boolean; before: Loudness | null; after: Loudness | null }) {
   const { api } = useStudio();
-  const level = useMaster(), region = useUi((s) => s.loopRegion), scope = useTransport((s) => s.scope), auditioning = useAudition((a) => a !== null);
+  const level = useMaster(), region = useUi((s) => s.loopRegion), scope = useTransport((s) => s.scope), auditioning = useAudition((a) => a !== null), aside = useReference().on;
   const [match, setMatch] = useState(true);
   // Any edit, another loop or an audition puts the real song back, and then this no longer holds.
   const [bare, setBare] = useState<{ song: Project; region: typeof region; scope: typeof scope } | null>(null);
-  const without = live && bare?.song === song && bare.region === region && bare.scope === scope && !auditioning;
+  const without = live && bare?.song === song && bare.region === region && bare.scope === scope && !auditioning && !aside;
   useEffect(() => audition.subscribe(() => { if (audition.get()) setBare(null); }), []);
   const canMatch = !!before && !!after, on = match && canMatch;
   const trim = !on ? 1 : without ? matchTrim(before.integrated, after.integrated) : matchTrim(after.integrated, before.integrated);
@@ -129,7 +130,7 @@ function Compare({ song, live, before, after }: { song: Project; live: boolean; 
   return (
     <section aria-labelledby="ms-compare">
       <h2 id="ms-compare">Before and after</h2>
-      {live ? <Seg label="Hear the song" value={without ? 'before' : 'after'} options={[{ value: 'before', label: 'Without chain' }, { value: 'after', label: 'With chain' }]} onChange={(v) => setBare(v === 'before' ? { song, region, scope } : null)} />
+      {live ? <Seg label="Hear the song" value={without ? 'before' : 'after'} options={[{ value: 'before', label: 'Without chain' }, { value: 'after', label: 'With chain' }]} onChange={(v) => { hearReference(false); setBare(v === 'before' ? { song, region, scope } : null); }} />
         : <p>There is nothing to compare until an effect on the master is switched on.</p>}
       {canMatch && <Switch label="Match the levels" checked={match} onChange={setMatch} />}
       {live && <p>{canMatch

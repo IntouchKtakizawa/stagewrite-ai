@@ -13,7 +13,7 @@ import { DAW_LIMITS } from '../../state/daw';
 import { freeze, holds, isFrozen, unfreeze } from '../../state/freeze';
 import { addBus, addInserts, busOf, channelName, copyStrip, groupChannels, moveBus, newBus, pasteStrip, placeBounce, removeInsert, setChannelPan, setOutput, updateBus } from '../../state/mixer';
 import {
-  canStep, dissolve, duplicateMany, giveBus, hiddenIn, isOn, linkedWith, linkStack, makeStack, membersOf, moveTogether, newStack, ownBusOf, placeChannels, removeMany, restoreMany, setHidden, setMany, setVolumes, shownOrder, stackBus, stackOf, stacksFull, stepChannels, takeBus, updateStack,
+  canStep, dissolve, duplicateMany, giveBus, hiddenIn, isOn, linkStack, makeStack, membersOf, newStack, ownBusOf, placeChannels, removeMany, restoreMany, setHidden, setFader, setMany, shownOrder, stackBus, stackOf, stacksFull, stepChannels, takeBus, updateStack,
 } from '../../state/stacks';
 import { CHAINS } from '../mixer/chains';
 import { copyChannel, useCopied } from '../mixer/clipboard';
@@ -130,9 +130,8 @@ export function useChannelActions() {
   };
   const show = (ids: readonly string[]) => update((prev) => setHidden(prev, ids, false));
   /** Hear a level while its fader is still moving, without rebuilding the song. */
-  const levelled = (p: Project, id: string, v: number) => { const chosen = together(p, id), all = linkedWith(p, chosen); return all.length > chosen.length || p.stacks.some((s) => s.linked && s.id === stackOf(p, id)?.id) ? moveTogether(p, all, id, v) : setVolumes(p, chosen, id, v); };
-  const previewVolume = (id: string, v: number) => preview(levelled(api.current(), id, v));
-  const setVolume = (id: string, v: number, key?: string) => update((prev) => levelled(prev, id, v), { key });
+  const previewVolume = (id: string, v: number) => preview(setFader(api.current(), together(api.current(), id), id, v));
+  const setVolume = (id: string, v: number, key?: string) => update((prev) => setFader(prev, together(prev, id), id, v), { key });
   const link = (id: string, on: boolean) => update((prev) => linkStack(prev, id, on));
   const previewPan = (id: string, pan: number) => preview(setChannelPan(api.current(), id, pan));
   const setPan = (id: string, pan: number, key?: string) => update((prev) => setChannelPan(prev, id, pan), { key });

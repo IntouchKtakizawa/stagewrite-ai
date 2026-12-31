@@ -94,6 +94,14 @@ export function noteLevel(id: string, peak: number, now: number, tick: number) {
   if (!was || again || peak > was.peak) setClipped({ ...clipped, [id]: { peak: Math.max(peak, was?.peak ?? 0), times: (was?.times ?? 0) + (again ? 1 : 0), at: again && (was?.at.length ?? 0) < CLIPS_KEPT ? [...(was?.at ?? []), tick] : was?.at ?? [] } });
 }
 
+/** Channels whose highest level is wanted though no meter of theirs is on the page. */
+const noting = new Map<string, number>();
+export function noteChannels(ids: readonly string[]): () => void {
+  const offs = ids.map((id) => { noting.set(id, (noting.get(id) ?? 0) + 1); return watchLevel(id); });
+  wake();
+  return () => { offs.forEach((off) => off()); for (const id of ids) { const n = noting.get(id)! - 1; if (n) noting.set(id, n); else noting.delete(id); } };
+}
+
 // ---------- drawing ----------
 
 function frameStereo(now: number): boolean {
@@ -116,6 +124,7 @@ function frameStereo(now: number): boolean {
     });
     if (!noted.has(m.id)) { noted.add(m.id); noteLevel(m.id, peak, now, engine.tick); }
   }
+  for (const id of noting.keys()) if (!noted.has(id)) { noted.add(id); noteLevel(id, readLevel(id, now).peak, now, engine.tick); }
   if (noted.size) numbers.forEach((_, el) => writeTop(el));
   return alive;
 }
@@ -127,9 +136,9 @@ function frame(now: number) {
     if (m.held < 0.001) m.held = 0; else alive = true;
     el.style.setProperty('--level', meterPos(m.held).toFixed(3));
   }
-  raf = alive && meters.size + stereo.size ? requestAnimationFrame(frame) : 0;
+  raf = alive && meters.size + stereo.size + noting.size ? requestAnimationFrame(frame) : 0;
 }
-const wake = () => { if (!raf && meters.size + stereo.size) raf = requestAnimationFrame(frame); };
+const wake = () => { if (!raf && meters.size + stereo.size + noting.size) raf = requestAnimationFrame(frame); };
 engine.subscribe(wake);
 
 /** Ref for an element whose `--level` should follow a channel ('master' is the whole mix). */

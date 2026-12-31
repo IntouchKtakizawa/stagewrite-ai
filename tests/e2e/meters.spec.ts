@@ -19,6 +19,11 @@ test('reads the loudness, peak and sides of a known tone, and clears', async ({ 
   await expect(panel(page).getByText('Play the song to measure it.')).toBeVisible();
   await page.locator('.mix-bar').getByText('Channels').click();
   await play(page);
+  await expect.poll(reading(page, 'Now')).toBeGreaterThan(-60);
+  // On a busy computer the engine may take a recording up again in its first second, and the two halves
+  // overlap for a moment. That is a true peak too, but not the one of the tone.
+  await page.waitForTimeout(1000);
+  await panel(page).getByRole('button', { name: 'Restart' }).click();
   await expect.poll(reading(page, '3 seconds'), { timeout: 12_000 }).toBeGreaterThan(-60);
   // The fader of the new track and of the master, which stand in the way.
   const level = async (name: string) => parseFloat((await strip(page, name).locator('.strip-db').textContent())!);
@@ -47,7 +52,7 @@ test('remembers which channel went over full level and where', async ({ browser 
   const trim = strip(page, 'Hot').getByRole('spinbutton', { name: 'Input level of Hot in decibels' }).or(strip(page, 'Hot').getByLabel('Input level of Hot in decibels')).first();
   await trim.click(); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.type('12'); await page.keyboard.press('Enter');
   await page.locator('.mix-bar').getByRole('button', { name: 'Meters' }).click();
-  await expect(panel(page).getByText('No channel in the mixer has gone over.')).toBeVisible();
+  await expect(panel(page).getByText('No channel has gone over since the meters were opened.')).toBeVisible();
   await play(page);
   const row = panel(page).getByRole('listitem').filter({ hasText: 'Hot' });
   await expect(row).toBeVisible({ timeout: 12_000 });
@@ -56,8 +61,35 @@ test('remembers which channel went over full level and where', async ({ browser 
   await row.getByRole('button', { name: 'Bar 2' }).click();
   await expect(page.locator('.lcd')).toContainText(/2\.\d\.\d/);
   await panel(page).getByRole('button', { name: 'Clear' }).click();
-  await expect(panel(page).getByText('No channel in the mixer has gone over.')).toBeVisible();
+  await expect(panel(page).getByText('No channel has gone over since the meters were opened.')).toBeVisible();
   await expect(strip(page, 'Hot').locator('.clip-light')).toHaveAttribute('data-lit', 'false');
+  await page.context().close();
+});
+
+test('sees a channel go over while its strip is not on the page', async ({ browser }) => {
+  const { page } = await studio(browser);
+  await bring(page, file('Hot.wav', wav(4, (t) => 0.95 * sine(200, t))));
+  const trim = strip(page, 'Hot').getByLabel('Input level of Hot in decibels').first();
+  await trim.click(); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.type('12'); await page.keyboard.press('Enter');
+  await page.locator('.mix-bar').getByText('Mastering').click();
+  await page.locator('.mix-bar').getByRole('button', { name: 'Meters' }).click();
+  await play(page);
+  await expect(panel(page).getByRole('listitem').filter({ hasText: 'Hot' })).toBeVisible({ timeout: 12_000 });
+  await page.context().close();
+});
+
+test('the transport meter agrees with the master strip on sound from one side', async ({ browser }) => {
+  const { page } = await studio(browser);
+  await bring(page, file('Tone.wav', wav(20, (t) => 0.25 * sine(1000, t))));
+  await strip(page, 'Tone').getByRole('button', { name: 'Solo Tone' }).click();
+  await strip(page, 'Tone').getByRole('slider', { name: 'Tone pan' }).press('End');
+  await play(page);
+  const master = async () => parseFloat(((await strip(page, 'Master').locator('.clip-light > span:nth-child(2)').textContent()) ?? '').replace('−', '-'));
+  await expect.poll(master).toBeGreaterThan(-30);
+  await page.waitForTimeout(800);
+  // The bar goes from -48 to 0 dB.
+  const bar = await page.locator('.transport .meter b').evaluate((e) => (parseFloat((e as HTMLElement).style.left) / 100) * 48 - 48);
+  expect(Math.abs(bar - (await master()))).toBeLessThan(0.8);
   await page.context().close();
 });
 
@@ -90,6 +122,10 @@ test('compares with a reference track, and stops it when the meters close', asyn
   await panel(page).getByRole('button', { name: 'Measure the whole song' }).click();
   await expect(panel(page).getByText(/(The reference|The song) is turned down by \d+\.\d dB|Both are equally loud/)).toBeVisible({ timeout: 20_000 });
   await expect(panel(page).getByText('what has played so far')).toHaveCount(0);
+  // Stop is for everything that sounds.
+  await play(page); await page.waitForTimeout(600); await play(page);
+  await expect(which.getByRole('button', { name: 'Song' })).toHaveAttribute('aria-pressed', 'true');
+  await which.getByRole('button', { name: 'Reference' }).click();
   await meters.click(); await meters.click();
   await expect(which.getByRole('button', { name: 'Song' })).toHaveAttribute('aria-pressed', 'true');
   await panel(page).getByRole('button', { name: 'Remove' }).click();

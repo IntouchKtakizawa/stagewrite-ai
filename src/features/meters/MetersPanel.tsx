@@ -6,7 +6,7 @@ import { useStudio } from '../../app/studio';
 import { Seg, Switch } from '../../components/ui';
 import { positionAt } from '../../music/metre';
 import { channelName } from '../../state/mixer';
-import { clearClip, useClips } from '../band/meters';
+import { clearClip, noteChannels, useClips } from '../band/meters';
 import { gainToDb } from '../band/taper';
 import { analyse, cancelAnalysis, sameSound, useAnalysis } from '../mixer/analysis';
 import { onPairs, restartLoudness, useLive, useMeasuring } from './live';
@@ -25,12 +25,12 @@ const readTarget = () => { try { const v = Number(localStorage.getItem(KEY)); re
 /** Everything there is to read about the finished song while it plays. */
 export function MetersPanel() {
   useMeasuring();
-  const { failed } = useLive();
+  const { failed } = useLive(), { id } = useStudio().project;
   return (
     <aside className="meters" aria-label="Meters">
       {failed ? <p className="mt-bad" role="alert">This browser cannot measure sound while it plays. The Mastering page measures the whole song.</p> : <><Loudness /><Sides /><Spectrum /></>}
       <Overs />
-      <ReferenceTrack />
+      <ReferenceTrack key={id} />
     </aside>
   );
 }
@@ -42,7 +42,7 @@ function Loudness() {
   return (
     <section aria-labelledby="mt-loud">
       <div className="mt-head"><h2 id="mt-loud">Loudness <small>LUFS</small></h2><button type="button" className="btn ghost" onClick={restartLoudness}>Restart</button></div>
-      <dl className="mt-bars">{rows.map(([name, about, v]) => <div key={name} title={about}><dt>{name}</dt><dd><span className="mt-bar" style={{ '--v': place(v), '--t': place(target) } as React.CSSProperties} aria-hidden><i /><b /></span><output data-reading={name}>{number(v)}</output></dd></div>)}</dl>
+      <dl className="mt-bars">{rows.map(([name, about, v]) => <div key={name} title={about}><dt>{name}</dt><dd><span className="mt-bar" style={{ '--v': place(v), '--t': place(target) } as React.CSSProperties} aria-hidden><i /><b /></span><span data-reading={name}>{number(v)}</span></dd></div>)}</dl>
       <label className="mt-line"><span>Target</span><select className="select" value={target} onChange={(e) => choose(Number(e.target.value))}>{TARGETS.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</select></label>
       <p>{Number.isFinite(m.integrated) ? Math.abs(over) < 0.5 ? 'On target so far.' : `${Math.abs(over).toFixed(1)} LU ${over > 0 ? 'over' : 'under'} the target so far.` : 'Play the song to measure it.'}{p.playback.metronome && ' The click is measured too. An export has no click.'}</p>
       <dl className="mt-pairs">
@@ -127,11 +127,14 @@ function Spectrum() {
 /** Which channels went over full level, and where in the song. */
 function Overs() {
   const clips = useClips(), { project: p } = useStudio(), { metres } = useMemo(() => layoutSong(p), [p]);
+  // Strips that are not on the page, such as those of hidden tracks, are listened to as well.
+  const all = [...p.band, ...p.tracks.map((t) => t.id), ...p.buses.map((b) => b.id), 'master'].join('|');
+  useEffect(() => noteChannels(all.split('|')), [all]);
   const list = Object.entries(clips).sort((a, b) => b[1].peak - a[1].peak);
   return (
     <section aria-labelledby="mt-over">
       <div className="mt-head"><h2 id="mt-over">Over full level</h2>{list.length > 0 && <button type="button" className="btn ghost" onClick={() => clearClip()}>Clear</button>}</div>
-      {!list.length && <p>No channel in the mixer has gone over.</p>}
+      {!list.length && <p>No channel has gone over since the meters were opened.</p>}
       {list.length > 0 && <ul className="mt-overs">{list.map(([id, c]) => (
         <li key={id}>
           <strong>{channelName(p, id)}</strong> <span>+{gainToDb(c.peak).toFixed(1)} dB{c.times > 1 && `, ${c.times} times`}</span>

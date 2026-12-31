@@ -29,7 +29,7 @@
 .mt-bars { display: grid; gap: 5px; }
 .mt-bars > div { display: grid; grid-template-columns: 62px minmax(0, 1fr); align-items: center; font-size: var(--t-sm); }
 .mt-bars dd { display: grid; grid-template-columns: minmax(0, 1fr) 42px; align-items: center; }
-.meters output, .mt-pairs dd { font: 400 var(--t-md)/1.2 var(--font-mono); text-align: right; }
+.mt-bars [data-reading], .mt-pairs dd { font: 400 var(--t-md)/1.2 var(--font-mono); text-align: right; }
 .mt-bar { position: relative; height: 8px; border-radius: 2px; background: var(--stage-well); overflow: hidden; }
 .mt-bar i { position: absolute; inset: 0; width: var(--v); background: var(--meter-low); }
 .mt-bar b { position: absolute; top: 0; bottom: 0; left: var(--t); width: 1.5px; background: var(--stage-text); }

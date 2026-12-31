@@ -4,7 +4,8 @@ import { useSyncExternalStore } from 'react';
 import { effectOf } from '../../audio/fx/registry';
 import { fromUnit } from '../../audio/fx/types';
 import { channelName, isAutomated, setChannelPan, setInsertParams, setSend, stripOf, targetExists, targetValue } from '../../state/mixer';
-import { setChannelVolume, type Project, type ProjectApi } from '../../state/project';
+import type { Project, ProjectApi } from '../../state/project';
+import { setFader } from '../../state/stacks';
 import { CONTROL } from '../../state/schema';
 import { heightOf, targetsOf, valueAt } from '../arrange/automation';
 import { tidy } from '../mixer/values';
@@ -48,7 +49,7 @@ export function addressName(p: Project, a: Address): string {
 /** Put a control where a knob stands, 0..1 of its way. */
 export function moveTo(p: Project, { channel, target }: Address, height: number): Project {
   const value = valueAt(target, height), [kind, id, param] = target.split(':');
-  if (target === 'volume') return setChannelVolume(p, channel, value);
+  if (target === 'volume') return setFader(p, [channel], channel, value);
   if (target === 'pan') return setChannelPan(p, channel, Math.abs(value - 0.5) < 0.006 ? 0 : value * 2 - 1);
   if (kind === 'send') return setSend(p, channel, id, { level: value });
   const d = effectOf(stripOf(p, channel).inserts.find((i) => i.id === id)?.type ?? '')?.params.find((x) => x.id === param);

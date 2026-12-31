@@ -131,6 +131,12 @@ export function moveTogether(p: Project, ids: readonly string[], id: string, vol
   return ids.reduce((q, k, i) => (levels[i] > 0 ? setChannelVolume(q, k, levels[i] * ratio) : q), p);
 }
 
+/** What every fader, field and knob does to a level: `ids` are the channels chosen with it, and tied ones come along. */
+export function setFader(p: Project, ids: readonly string[], id: string, volume: number): Project {
+  const all = linkedWith(p, ids);
+  return all.length > ids.length || stackOf(p, id)?.linked ? moveTogether(p, all, id, volume) : setVolumes(p, ids, id, volume);
+}
+
 /** Let the tracks of a folder go through a bus of their own. */
 export function giveBus(p: Project, id: string, bus: Bus): Project {
   const s = p.stacks.find((x) => x.id === id);

@@ -63,7 +63,7 @@ export function setMatch(match: boolean) { set({ match }); level(); }
 export function songMeasures(song: number | null) { if (song === state.song) return; set({ song }); if (state.file) level(); }
 export function dropReference() { token++; hearReference(false); from = 0; set({ phase: 'none', file: null, message: '' }); level(); }
 /** Nobody can see it any more, so it must not go on sounding, nor keep the song turned down. */
-export function leaveReference() { hearReference(false); engine.setSongLevel(1); }
+export function leaveReference() { hearReference(false); set({ song: null }); engine.setSongLevel(1); }
 export const enterReference = () => level();
 
 const measure = (b: AudioBuffer) => new Promise<Measured>((ok, no) => {
@@ -91,5 +91,8 @@ export async function loadReference(f: File) {
   } catch { refuse('This file could not be read as sound.'); }
 }
 
+// Stop is for everything that sounds.
+let playing = false;
+engine.subscribe(() => { if (playing && !engine.playing) hearReference(false); playing = engine.playing; });
 // The output was closed under it.
 engine.onReopen(() => { if (!state.on) return; source = null; gain = null; set({ on: false }); });
