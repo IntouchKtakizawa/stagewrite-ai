@@ -133,15 +133,17 @@ export function comboOf(e: KeyboardEvent): string {
 
 const isTyping = (el: Element | null) => !!el?.closest('input:not([type=range]):not([type=checkbox]):not([type=radio]), textarea, select, [contenteditable="true"]');
 /**
- * The button that has focus because it was clicked. Space should then start the song, as it does in every
- * studio, and not press the button again. A button reached with the keyboard keeps Space for itself.
+ * The buttons that have or get focus because they were clicked, also when a dialog hands the focus back to one. Space
+ * should then start the song, as it does in every studio, and not press the button again. A button reached with the
+ * keyboard keeps Space for itself.
  */
-let clicked: Element | null = null;
+const clicked = new WeakSet<Element>();
+let walking = false;
 /** Elements that use these keys themselves. */
 const ownsKey = (el: Element | null, combo: string) => {
   const key = combo.split('+').pop()!;
   if (!el) return false;
-  if (key === 'Space' && el === clicked) return false;
+  if (key === 'Space' && clicked.has(el)) return false;
   if (key === 'Space' || key === 'Enter') return !!el.closest('button, a[href], summary, [role="button"], [role="switch"], [role="menuitem"], [role="tab"], [role="option"]');
   if (key.startsWith('Arrow') || key === 'Home' || key === 'End') return !!el.closest('input, [role="slider"], [role="menu"], [role="tablist"], [role="listbox"], [role="spinbutton"]') || (!/^(Mod|Alt)/.test(combo) && !!el.closest('[data-owns-arrows]'));
   return false;
@@ -193,12 +195,15 @@ export function installShortcuts(): () => void {
     if (e.repeat && !c.repeat) return;
     c.run();
   };
-  const onPointer = (e: PointerEvent) => { clicked = (e.target as Element).closest('button'); };
-  const onFocus = (e: FocusEvent) => { if (e.target !== clicked) clicked = null; };
+  const onPointer = (e: PointerEvent) => { const b = (e.target as Element).closest('button'); walking = false; if (b) clicked.add(b); };
+  const onWalk = (e: KeyboardEvent) => { walking = /^(Tab|Arrow|Home|End|F6)/.test(e.key); };
+  const onFocus = (e: FocusEvent) => { if (walking && e.target) clicked.delete(e.target as Element); };
+  window.addEventListener('keydown', onWalk, true);
   window.addEventListener('keydown', onKey);
   window.addEventListener('pointerdown', onPointer, true);
   window.addEventListener('focusin', onFocus, true);
   return () => {
+    window.removeEventListener('keydown', onWalk, true);
     window.removeEventListener('keydown', onKey);
     window.removeEventListener('pointerdown', onPointer, true);
     window.removeEventListener('focusin', onFocus, true);
