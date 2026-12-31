@@ -5,7 +5,7 @@ import { parseChordSymbol, uid, type Chord, type GenreId, type ModeId, type Mood
 import { makeNote, sortNotes, type NoteEvent } from '../music/notes';
 import { barQuarters, barTicks, COMMON_TIME, PPQ, STEP_TICKS, stepsPerBar, type TimeSignature } from '../music/timing';
 import { listUserTemplates, putUserTemplates, type UserTemplate } from './library';
-import { playbackForGenre, SCHEMA_VERSION, type PlaybackSettings, type Project, type Section, type Track } from './schema';
+import { emptyDaw, playbackForGenre, TRACK_BASE, SCHEMA_VERSION, type PlaybackSettings, type Project, type Section, type Track } from './schema';
 
 export { listUserTemplates, putUserTemplates, removeUserTemplate, type UserTemplate } from './library';
 
@@ -75,7 +75,7 @@ const kit = (rows: Partial<Record<DrumVoice, string>>, ts: TimeSignature): DrumP
   Object.fromEntries(DRUM_VOICES.map((v) => [v, Array.from({ length: stepsPerBar(ts) }, (_, i) => rows[v]?.replace(/\s/g, '')[i] === 'x')])) as DrumPattern;
 
 const track = (name: string, instrument: InstrumentId, more: Partial<Track> = {}): Track => ({
-  id: uid(), name, instrument, volume: 0.8, pan: 0, mute: false, solo: false, clef: 'treble', ...more,
+  ...TRACK_BASE, id: uid(), name, instrument, volume: 0.8, pan: 0, mute: false, solo: false, clef: 'treble', ...more,
 });
 
 interface Part { name: string; chords?: Chord[]; bars?: number; repeat?: number; notes?: [Track, NoteEvent[]][] }
@@ -92,7 +92,7 @@ function song({ name, tonic, mode = 'major', genre, mood = mode === 'minor' ? 's
   const now = Date.now();
   const base = playbackForGenre(genre, undefined, timeSig);
   return {
-    schemaVersion: SCHEMA_VERSION, id: uid() + uid(), name, tonic, mode, genre, mood, complexity: 'standard', length: 4, bpm, timeSig, tracks,
+    ...emptyDaw(), schemaVersion: SCHEMA_VERSION, id: uid() + uid(), name, tonic, mode, genre, mood, complexity: 'standard', length: 4, bpm, timeSig, tracks,
     sections: sections.map((s) => section(timeSig, s)), activeSection: 0, notes: '',
     playback: { ...base, ...(drums ? { drumPreset: 'custom', drums: kit(drums, timeSig) } : {}), ...playback },
     folder: '', favourite: false, createdAt: now, updatedAt: now,

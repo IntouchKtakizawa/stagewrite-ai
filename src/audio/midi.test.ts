@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { makeNote } from '../music/notes';
 import { barTicks, PPQ, type TimeSignature } from '../music/timing';
 import { addTrack, duplicateSection, emptySection, newProject, newTrack, setPart, setTimeSignature, type Project } from '../state/project';
-import { parseProject } from '../state/schema';
+import { LIMITS, parseProject } from '../state/schema';
 import { layoutSong, renderArrangement } from './arrange';
 import { buildMidi, keySignature } from './midi';
 import { detectKeyFromNotes, importMidi } from './midiImport';
@@ -176,10 +176,10 @@ describe('importMidi', () => {
     expect(q.sections.map((s) => [s.name, s.bars])).toEqual([['One', 1], ['Two', 2]]);
     expect(warnings.join()).toMatch(/1 marker could not start/);
   });
-  it('keeps the busiest 24 tracks of a larger file and names the rest', () => {
-    const tracks = Array.from({ length: 27 }, (_, i) => [0, ...meta(0x03, ...ascii(`Part ${i}`)), ...quarter(120, i < 3 ? [60] : [60, 62])]);
+  it('keeps as many tracks as fit, the busiest first, and names the rest', () => {
+    const tracks = Array.from({ length: LIMITS.tracks + 3 }, (_, i) => [0, ...meta(0x03, ...ascii(`Part ${i}`)), ...quarter(120, i < 3 ? [60] : [60, 62])]);
     const { project: q, warnings } = importMidi(smf(1, 120, ...tracks));
-    expect(q.tracks).toHaveLength(24);
+    expect(q.tracks).toHaveLength(LIMITS.tracks);
     expect(warnings.join()).toMatch(/Left out: Part 0, Part 1, Part 2 \(3 notes\)/);
   });
   it('finds the key', () => {

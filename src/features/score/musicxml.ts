@@ -7,7 +7,7 @@ import type { NoteEvent } from '../../music/notes';
 import { spellRoot, tonicOf } from '../../music/spelling';
 import { BPM_MAX, BPM_MIN, MODES, prefersFlats, uid, type Chord, type ModeId, type Quality } from '../../music/theory';
 import { barTicks, COMMON_TIME, PPQ, sameTs, type TimeSignature } from '../../music/timing';
-import { LIMITS, MAX_CHORD_BEATS, parseProject, type Project, type Section, type Track } from '../../state/schema';
+import { LIMITS, MAX_CHORD_BEATS, noteTracks, parseProject, TRACK_BASE, type Project, type Section, type Track } from '../../state/schema';
 import { partBars, scoreBars, scoreKey, writtenOctave, type ScoreBar, type ScoreChord } from './model';
 
 // ---------- what both directions agree on ----------
@@ -102,11 +102,11 @@ function voiceXml(voice: VoiceLine, number: number, vel: Map<string, number>, be
 
 /** The song as a MusicXML 4.0 partwise score. Melody tracks become parts, and chords become chord symbols. */
 export function exportMusicXml(project: Project): string {
-  const p = project, ts = p.timeSig;
+  const p = { ...project, tracks: noteTracks(project) }, ts = p.timeSig;
   const key = scoreKey(p, prefersFlats(p.tonic, p.mode));
   const bars = scoreBars(p.sections, ts, key.fifths);
   // A song without tracks still has harmony to write, on a staff of rests.
-  const chordsOnly: Track = { id: 'chords', name: 'Chords', instrument: p.playback.instrument, volume: 0.8, pan: 0, mute: false, solo: false, clef: 'treble' };
+  const chordsOnly: Track = { ...TRACK_BASE, id: 'chords', name: 'Chords', instrument: p.playback.instrument, volume: 0.8, pan: 0, mute: false, solo: false, clef: 'treble' };
   const tracks = p.tracks.length ? p.tracks : [chordsOnly];
   const partId = (i: number) => (p.tracks.length ? `P${i + 1}` : 'chords');
 
@@ -244,7 +244,7 @@ export function importMusicXmlDetailed(xml: string): ImportResult {
     const instrument = instrumentFor(numOf(kid(midi, 'midi-program')), `${textOf(path(el, 'score-instrument', 'instrument-name'))} ${name}`);
     for (const staff of staves) {
       sources.push({ part, staff, track: {
-        id: uid(), name: staves.length > 1 ? `${name.slice(0, LIMITS.trackName - 4)} (${staff})` : name.slice(0, LIMITS.trackName), instrument,
+        ...TRACK_BASE, id: uid(), name: staves.length > 1 ? `${name.slice(0, LIMITS.trackName - 4)} (${staff})` : name.slice(0, LIMITS.trackName), instrument,
         volume: volume === undefined ? 0.8 : Math.min(1, Math.max(0, volume / 100)), pan: pan === undefined ? 0 : Math.max(-1, Math.min(1, pan / 90)),
         mute: false, solo: false, clef: raw.clefs.get(staff) ?? (isBassInstrument(instrument) ? 'bass' : 'treble'),
       } });

@@ -1,7 +1,7 @@
 // Standard MIDI File (format 1) writer. Reading is in midiParse.ts.
 import type { ModeId } from '../music/theory';
 import { PPQ, pulseTicks } from '../music/timing';
-import type { Project, Section } from '../state/schema';
+import { noteTracks, type Project, type Section } from '../state/schema';
 import type { Arrangement, RenderedNote } from './arrange';
 import { mixLevels } from './mix';
 import { INSTRUMENT_INFO, instrumentLabel, type DrumVoice, type InstrumentId } from './presets';
@@ -111,7 +111,7 @@ export function buildMidi(arr: Arrangement, song: MidiSong, { band = true }: Mid
       { id: 'bass', name: 'Bass', instrument: 'bass' as const },
       { id: 'drums', name: 'Drums', instrument: null },
     ] : []),
-    ...song.tracks,
+    ...noteTracks(song),
   ].filter((p) => byChannel.has(p.id));
 
   const conductor: Ev[] = [

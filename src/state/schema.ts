@@ -11,8 +11,12 @@ import {
 } from '../audio/presets';
 import { barTicks, COMMON_TIME, PPQ, stepsPerBar, type TimeSignature } from '../music/timing';
 import { clampPitch, clampVel, MIN_NOTE_TICKS, sortNotes, type NoteEvent } from '../music/notes';
+import { bool, isObj, num, oneOf, str, unit } from './parse';
+import { cleanDaw, emptyDaw, parseDaw, parsePatch, type DawState, type Patch } from './daw';
 
-export const SCHEMA_VERSION = 3;
+export * from './daw';
+
+export const SCHEMA_VERSION = 4;
 
 /** Notes are kept per section and per track, so sections can be repeated, moved and reused. */
 export interface Section {
@@ -27,10 +31,19 @@ export interface Section {
   notes: Record<string, NoteEvent[]>;
 }
 
+/** audio: holds recordings and imported sound. instrument and drum: hold notes. */
+export type TrackKind = 'instrument' | 'audio' | 'drum';
+
 export interface Track {
   id: string;
   name: string;
+  kind: TrackKind;
+  /** What plays the notes, unless `patch` does. Always set: it also chooses the clef and the MIDI programme. */
   instrument: InstrumentId;
+  /** A synthesiser, sampler or drum pads that play this track in place of `instrument`. */
+  patch: Patch | null;
+  /** One of the eight track colours, or null for the next one in order. */
+  colour: number | null;
   /** 0..1 */
   volume: number;
   /** -1 (left) .. 1 (right) */
@@ -39,6 +52,12 @@ export interface Track {
   solo: boolean;
   clef: 'treble' | 'bass';
 }
+
+/** What a track has besides its name and level when nothing else is said. */
+export const TRACK_BASE = { kind: 'instrument', patch: null, colour: null } satisfies Partial<Track>;
+
+/** Tracks that hold notes: what notation, MIDI and the piano roll work with. */
+export const noteTracks = (p: Pick<Project, 'tracks'>): Track[] => (p.tracks.some((t) => t.kind === 'audio') ? p.tracks.filter((t) => t.kind !== 'audio') : p.tracks);
 
 /** Channels played by the band: they follow the chords instead of holding notes. */
 export type BandChannel = 'chords' | 'bass' | 'drums';
@@ -61,7 +80,7 @@ export interface PlaybackSettings {
   solo: Record<BandChannel, boolean>;
 }
 
-export interface Project {
+export interface Project extends DawState {
   schemaVersion: number;
   id: string;
   name: string;
@@ -85,7 +104,7 @@ export interface Project {
   updatedAt: number;
 }
 
-export const LIMITS = { name: 80, sectionName: 24, notes: 20000, sections: 64, chordsPerSection: 256, repeat: 16, bars: 256, tracks: 24, notesPerPart: 20000, trackName: 40, folder: 40 };
+export const LIMITS = { name: 80, sectionName: 24, notes: 20000, sections: 64, chordsPerSection: 256, repeat: 16, bars: 256, tracks: 64, notesPerPart: 20000, trackName: 40, folder: 40 };
 /** Chord lengths offered in the UI, in quarter notes. Stored lengths may be any multiple of a sixteenth note, so a bar of 7/16 fits. */
 export const CHORD_BEATS = [1, 2, 3, 4, 6, 8] as const;
 export const MAX_CHORD_BEATS = 32;
@@ -94,17 +113,7 @@ const MAX_SECTION_TICKS = LIMITS.chordsPerSection * MAX_CHORD_BEATS * PPQ;
 /** Eighteen hours at 120 BPM. Playing and drawing a song takes work for every bar, so a file must not ask for more. */
 export const MAX_SONG_TICKS = 131_072 * PPQ;
 
-type Obj = Record<string, unknown>;
-const isObj = (x: unknown): x is Obj => !!x && typeof x === 'object' && !Array.isArray(x);
-const num = (x: unknown): number | undefined => (typeof x === 'number' && Number.isFinite(x) ? x : typeof x === 'string' && x.trim() !== '' && Number.isFinite(Number(x)) ? Number(x) : undefined);
 const pc = (x: unknown): number | undefined => { const n = num(x); return n === undefined ? undefined : ((Math.round(n) % 12) + 12) % 12; };
-const str = (x: unknown, max: number, fallback: string) => (typeof x === 'string' && x.trim() ? x.slice(0, max) : fallback);
-const oneOf = <T extends string>(x: unknown, allowed: readonly T[] | Record<T, unknown>, fallback: T): T => {
-  const list = (Array.isArray(allowed) ? allowed : Object.keys(allowed)) as readonly string[];
-  return typeof x === 'string' && list.includes(x) ? (x as T) : fallback;
-};
-const bool = (x: unknown, fallback: boolean) => (typeof x === 'boolean' ? x : fallback);
-const unit = (x: unknown, fallback: number) => { const n = num(x); return n === undefined ? fallback : Math.min(1, Math.max(0, n)); };
 
 export function parseChord(x: unknown): Chord | null {
   if (!isObj(x)) return null;
@@ -135,7 +144,10 @@ function parseTrack(x: unknown, i: number): Track | null {
     // Notes are kept by track id in a plain object, where these names already mean something.
     id: id in Object.prototype ? uid() : id,
     name: str(x.name, LIMITS.trackName, `Track ${i + 1}`),
+    kind: oneOf<TrackKind>(x.kind, ['instrument', 'audio', 'drum'], 'instrument'),
     instrument,
+    patch: parsePatch(x.patch),
+    colour: num(x.colour) === undefined ? null : ((Math.round(num(x.colour)!) % 8) + 8) % 8,
     volume: unit(x.volume, 0.8),
     pan: Math.min(1, Math.max(-1, num(x.pan) ?? 0)),
     mute: bool(x.mute, false),
@@ -277,7 +289,9 @@ export function parseProject(x: unknown): Project | null {
   const now = Date.now();
   const createdAt = num(x.createdAt) ?? now;
   const len = num(x.length);
+  const daw = (num(x.schemaVersion) ?? 0) >= 4 ? cleanDaw(parseDaw(x), tracks) : emptyDaw();
   return {
+    ...daw,
     schemaVersion: SCHEMA_VERSION,
     id: str(x.id, 40, uid()),
     name: str(x.name, LIMITS.name, 'Untitled song'),
@@ -308,13 +322,15 @@ export function parseProject(x: unknown): Project | null {
  * the other side. Links from every earlier version still open.
  */
 export function encodeShare(p: Project): string {
+  // Recordings cannot travel in a link.
+  const noted = noteTracks(p);
   const compact = {
-    v: SCHEMA_VERSION, n: p.name, t: p.tonic, m: p.mode, g: p.genre, b: p.bpm, o: p.notes.slice(0, 2000) || undefined,
+    v: 3, n: p.name, t: p.tonic, m: p.mode, g: p.genre, b: p.bpm, o: p.notes.slice(0, 2000) || undefined,
     q: [p.timeSig.num, p.timeSig.den],
-    k: p.tracks.length ? p.tracks.map((t) => [t.name, t.instrument, t.volume, t.pan, t.clef]) : undefined,
+    k: noted.length ? noted.map((t) => [t.name, t.instrument, t.volume, t.pan, t.clef]) : undefined,
     s: p.sections.map((s) => [
       s.name, s.repeat, s.chords.map((c) => [c.root, c.quality, c.beats, c.bass ?? -1]), s.bars,
-      p.tracks.map((t) => (s.notes[t.id] ?? []).flatMap((n) => [n.pitch, n.start, n.dur, n.vel])),
+      noted.map((t) => (s.notes[t.id] ?? []).flatMap((n) => [n.pitch, n.start, n.dur, n.vel])),
     ]),
   };
   const bytes = new TextEncoder().encode(JSON.stringify(compact));
