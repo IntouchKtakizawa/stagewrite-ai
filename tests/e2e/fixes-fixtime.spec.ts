@@ -1,6 +1,8 @@
 // What the reviewers of the finished app found on the timeline, in recording and in takes, checked in the built app.
 import { expect, test, type Page } from '@playwright/test';
-import { storedSong } from './song';
+import { newClip } from '../../src/state/daw';
+import { emptyProject, newTrack, startBand, type Project } from '../../src/state/project';
+import { seedJournal, storedSong } from './song';
 import { openStudio } from './studio';
 
 test.use({ launchOptions: { args: ['--disable-audio-output', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] }, permissions: ['microphone'] });
@@ -72,4 +74,118 @@ test('the recordings of later sections move when an earlier one is repeated or m
   const field = page.getByRole('spinbutton', { name: 'Shortest length in bars' });
   await field.click(); await field.fill(String(pass / bar + 4)); await field.press('Enter');
   await expect.poll(starts).toEqual([was[0], was[1] + 4 * bar]);
+});
+
+// ---------- keys and menus ----------
+const BAR = 1920;
+/** A song with chords and a bass from its sections, notes, and two tracks to record on. */
+const band = () => { const p = startBand(emptyProject()); return { ...p, id: 'fix', name: 'Fix', tracks: [{ ...newTrack('piano', 'Voice'), id: 'v', kind: 'audio' as const }, { ...newTrack('piano', 'Guitar'), id: 'g', kind: 'audio' as const }], clips: [0, 2].map((bar) => newClip({ id: `c${bar}`, trackId: 'v', name: `c${bar}`, asset: 'gone', start: bar * BAR, length: 1 })) }; };
+async function openBand(page: Page, level = 'studio') {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(([j, l]) => {
+    if (sessionStorage.getItem('begun')) return;
+    sessionStorage.setItem('begun', '1');
+    localStorage.setItem('sw3:workspace', JSON.stringify({ mode: 'studio', level: l, split: 0.6, editor: 'piano' }));
+    localStorage.setItem('stagewrite3:journal', j); localStorage.setItem('stagewrite3:current', 'fix');
+  }, [seedJournal(band()), level]);
+  await page.goto('/');
+  await expect(page.locator('.arr-clip').first()).toBeVisible();
+}
+const whole = (page: Page) => storedSong<Project>(page);
+const cellOf = (page: Page, name: string) => page.getByRole('row', { name, exact: true }).locator('[data-section]').first();
+const focused = (page: Page) => page.evaluate(() => { const e = document.activeElement!; return e.getAttribute('aria-label') ?? e.textContent ?? ''; });
+
+test('what a section plays has a menu, and an edit that cannot work there says why and changes no notes', async ({ page }) => {
+  await openBand(page);
+  const before = await whole(page), bass = cellOf(page, 'Bass');
+  await bass.click();
+  await page.locator('.arr-lanes').focus();
+  for (const key of ['ControlOrMeta+d', 'Delete', 'ControlOrMeta+x']) {
+    await page.keyboard.press(key);
+    await expect(page.getByRole('status').filter({ hasText: 'Bass follows the section. Duplicate the section to copy it.' }).first()).toBeVisible();
+  }
+  const after = await whole(page);
+  expect(after.sections).toEqual(before.sections);
+  expect(after.clips).toHaveLength(2);
+
+  await bass.click({ button: 'right' });
+  const menu = page.getByRole('menu', { name: 'Region' });
+  await expect(menu.getByRole('menuitem', { name: 'Open the editor' })).toBeVisible();
+  await menu.getByRole('menuitem', { name: 'Duplicate section' }).click();
+  await expect.poll(async () => (await whole(page)).sections.length).toBe(before.sections.length + 1);
+  const names = (await whole(page)).sections.map((s) => s.name);
+  expect(new Set(names).size).toBe(names.length);
+
+  await page.locator('.arr-ruler').click({ button: 'right', position: { x: 60, y: 24 } });
+  await page.getByRole('menuitem', { name: 'Add marker here' }).click();
+  await expect.poll(async () => (await whole(page)).markers.length).toBe(1);
+});
+
+test('dragging what a section plays says why it stays', async ({ page }) => {
+  await openBand(page);
+  const r = (await cellOf(page, 'Bass').boundingBox())!;
+  await page.mouse.move(r.x + 20, r.y + r.height / 2); await page.mouse.down();
+  await page.mouse.move(r.x + 60, r.y + r.height / 2, { steps: 4 }); await page.mouse.up();
+  await expect(page.getByRole('status').filter({ hasText: 'Bass follows the section.' }).first()).toBeVisible();
+});
+
+test('the heads of all tracks are one stop of Tab, arrows reach every control, and F6 goes from part to part', async ({ page }) => {
+  await openBand(page);
+  const heads = page.locator('.arr-heads');
+  await expect(heads.locator('.arr-head')).toHaveCount(5);
+  expect(await heads.locator('button, select, [role=slider], [tabindex]').evaluateAll((a) => a.filter((e) => (e as HTMLElement).tabIndex >= 0).length)).toBe(1);
+  // Right through one head, down to the next and back again.
+  const voice = heads.locator('.arr-head').filter({ hasText: 'Voice' }), controls = voice.locator('button:visible, select:visible, [role=slider]:visible'), n = await controls.count();
+  expect(n).toBeGreaterThan(4);
+  await controls.first().focus();
+  const seen = new Set([await focused(page)]);
+  for (let i = 1; i < n; i++) { await page.keyboard.press('ArrowRight'); seen.add(await focused(page)); }
+  expect(seen.size).toBe(n);
+  await expect(controls.last()).toBeFocused();
+  await controls.first().focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(heads.locator('.arr-head').filter({ hasText: 'Guitar' }).locator('button').first()).toBeFocused();
+  await page.keyboard.press('Tab');
+  expect(await page.evaluate(() => !!document.activeElement!.closest('.arr-heads'))).toBe(false);
+
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await page.keyboard.press('F6');
+  await expect(page.locator('.arr-lanes')).toBeFocused();
+  await page.keyboard.press('F6');
+  expect(await page.evaluate(() => !!document.activeElement!.closest('.pane-editor'))).toBe(true);
+  await page.keyboard.press('Shift+F6');
+  await expect(page.locator('.arr-lanes')).toBeFocused();
+  // Enter goes on into the editor.
+  await cellOf(page, 'Bass').click(); await page.locator('.arr-lanes').focus();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => page.evaluate(() => !!document.activeElement!.closest('.pane-editor'))).toBe(true);
+});
+
+test('arrows walk the recordings of the track that is shown as chosen, and Escape lets go', async ({ page }) => {
+  await openBand(page, 'simple');
+  await page.locator('.arr-clip').first().click();
+  await page.locator('.arr-lanes').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('.arr-clip.selected')).toHaveAttribute('data-clip', 'c2');
+  const target = await page.locator('.arr-lanes').getAttribute('aria-activedescendant');
+  await expect(page.locator(`[id="${target}"]`)).toHaveCount(1);
+  await page.locator('.arr-clip').nth(1).click({ button: 'right' });
+  const menu = page.getByRole('menu', { name: 'Region' });
+  expect(await menu.getByRole('menuitem').or(menu.getByRole('menuitemcheckbox')).count()).toBeLessThan(18);
+  await menu.getByRole('menuitemcheckbox', { name: 'Fade in' }).or(menu.getByRole('menuitem', { name: 'Fade in' })).click();
+  await expect.poll(async () => (await whole(page)).clips.map((c) => +c.fadeIn.toFixed(2))).toContain(0.5);
+  await page.locator('.arr-lanes').focus();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.arr-clip.selected')).toHaveCount(0);
+  for (const b of await page.locator('.arr-head .ms').all()) { const r = await b.boundingBox(); if (r) expect(Math.min(r.width, r.height)).toBeGreaterThanOrEqual(24); }
+});
+
+test('a first recording and the track it made are one step', async ({ page }) => {
+  await openStudio(page, { mode: 'studio', editor: 'mixer', pane: 'editor' });
+  const names = async () => (await song(page)).tracks.map((t) => t.name);
+  await record(page, 2000);
+  expect(await names()).toContain('Recording');
+  await page.locator('.arr-lanes').focus();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(async () => { const s = await song(page); return [s.clips.length, s.tracks.some((t) => t.name === 'Recording')]; }).toEqual([0, false]);
 });

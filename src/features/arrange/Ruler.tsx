@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent } from 'react';
+import { useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import type { Metres } from '../../music/metre';
 import { tsLabel } from '../../music/timing';
 import { dragRegion, rulerMarks, snapTick, type Grid, type Span } from './layout';
@@ -19,17 +19,18 @@ interface Props {
   onToggleLoop: () => void;
   /** `done` is false while the pointer is still down. */
   onSeek: (tick: number, done: boolean) => void;
+  onMenu: (at: DOMRect, tick: number) => void;
 }
 
 type Drag = { kind: 'seek' } | { kind: 'new' | 'start' | 'end'; from: number; x: number; moved: boolean } | { kind: 'body'; from: number; x: number; moved: boolean; region: Span };
 
 /** Bar numbers. The lower part moves the playhead; the upper strip holds the loop. */
-export function Ruler({ metres, grid, total, ppt, zoom, span, edges, loop, loopOn, onLoop, onToggleLoop, onSeek }: Props) {
+export function Ruler({ metres, grid, total, ppt, zoom, span, edges, loop, loopOn, onLoop, onToggleLoop, onSeek, onMenu }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const [draft, setDraft] = useState<Span | null>(null);
-  const raw = (e: PointerEvent) => (e.clientX - el.current!.getBoundingClientRect().left) / ppt;
-  const at = (e: PointerEvent) => snapTick(raw(e), grid, edges, total);
+  const raw = (e: MouseEvent) => (e.clientX - el.current!.getBoundingClientRect().left) / ppt;
+  const at = (e: MouseEvent) => snapTick(raw(e), grid, edges, total);
   const shown = draft ?? loop;
 
   const down = (e: PointerEvent) => {
@@ -66,7 +67,7 @@ export function Ruler({ metres, grid, total, ppt, zoom, span, edges, loop, loopO
   };
 
   return (
-    <div ref={el} className="arr-ruler" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={(e) => { if (drag.current?.kind === 'seek') onSeek(at(e), true); drag.current = null; setDraft(null); }}>
+    <div ref={el} className="arr-ruler" onContextMenu={(e) => { e.preventDefault(); onMenu(new DOMRect(e.clientX, e.clientY, 0, 0), at(e)); }} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={(e) => { if (drag.current?.kind === 'seek') onSeek(at(e), true); drag.current = null; setDraft(null); }}>
       <div className="arr-loopstrip" title="Drag to set a loop" />
       {rulerMarks(span, metres, zoom).map((m) => <span key={m.tick} className={`arr-bar ${m.label ? 'numbered' : ''}`} style={{ left: Math.round(m.tick * ppt) }}>{m.label && m.bar}{m.metre && <i className="arr-metre" title={`${tsLabel(m.metre)} from bar ${m.bar}`}>{tsLabel(m.metre)}</i>}</span>)}
       {shown && (

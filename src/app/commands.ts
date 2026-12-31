@@ -182,11 +182,11 @@ export function installShortcuts(): () => void {
     const el = e.target as Element | null;
     if (document.querySelector('dialog[open], [role="menu"]')) return;
     const combo = comboOf(e);
-    // In a field, keys belong to the text. Only the search opens from there too, as long as its key types nothing.
+    // In a field, keys belong to the text. Only the search, and going to another part of the window, work from there too, as long as the key types nothing.
     const typing = isTyping(el);
-    if (typing ? !/^(Mod|Ctrl|Meta)\+/.test(combo) : ownsKey(el, combo)) return;
+    if (typing ? !/^(Mod|Ctrl|Meta)\+|^(Shift\+)?F6$/.test(combo) : ownsKey(el, combo)) return;
     // An open editor goes first. After that the last one wins, so the timeline goes before the app itself.
-    const hear = getCommands().filter((x) => x.enabled !== false && x.keys?.includes(combo) && (!typing || x.id === 'help.palette') && !(x.timeline && el?.closest('.editor-body')));
+    const hear = getCommands().filter((x) => x.enabled !== false && x.keys?.includes(combo) && (!typing || x.id === 'help.palette' || x.id.startsWith('view.pane')) && !(x.timeline && el?.closest('.editor-body')));
     const c = hear.findLast((x) => x.editor) ?? hear.at(-1);
     if (!c) return;
     e.preventDefault();

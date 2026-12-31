@@ -44,10 +44,12 @@ export function refusal(e: unknown): 'site' | 'system' | null {
 }
 
 /** Why an input could not be opened, in words for the person at the desk. */
-export function inputProblem(e: unknown): string {
+/** `chosen` is set when one input was asked for, and not whichever there is. */
+export function inputProblem(e: unknown, chosen = true): string {
   const name = (e as { name?: string } | null)?.name;
   if (refusal(e) === 'system') return 'This computer does not let the browser use the microphone.';
   if (refusal(e)) return 'The browser is not allowed to use the microphone.';
+  if (name === 'NotFoundError' && !chosen) return 'No microphone was found. Connect one and try again.';
   if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'This input is not connected. Choose another one.';
   if (name === 'NotReadableError' || name === 'AbortError') return 'Another program is using this input, or it stopped answering.';
   if (name === 'NotSupportedError') return 'This input runs at a sample rate that the browser cannot use together with the output. Set both to 48 kHz in the system settings.';

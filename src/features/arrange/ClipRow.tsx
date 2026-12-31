@@ -22,7 +22,7 @@ const Clip = memo(function Clip({ clip: c, file, left, width, from, to, ppt, tem
       aria-label={`${c.name}, ${c.length.toFixed(1)} seconds${c.mute ? ', muted' : ''}${file.state === 'missing' ? ', file missing' : ''}${takes > 1 ? `, ${takes} takes` : ''}`}>
       {path && <svg viewBox={`0 0 ${width} 100`} preserveAspectRatio="none" aria-hidden><path d={path} />{slope && <path className="slope" d={slope} />}</svg>}
       {width > 26 && <span className="arr-clip-name">{file.state === 'missing' ? `Missing: ${c.name}` : c.name}{c.loopLength ? ' (loop)' : ''}</span>}
-      {takes > 1 && wide && <button type="button" tabIndex={-1} className="arr-clip-takes" data-grip="takes" aria-label={`Show ${takes} takes`} title="Show takes">{takes}</button>}
+      {takes > 1 && wide && <button type="button" tabIndex={-1} className="arr-clip-takes" data-grip="takes" aria-label={`Show ${takes} takes`} title="Show takes. There, drag across the parts to use">{width > 110 ? `${takes} takes` : takes}</button>}
       {note && <span className="arr-clip-note" role="status">{note}</span>}
       {wide && <><i data-grip="start" title="Trim the start. Hold Cmd or Ctrl for no snap" /><i data-grip="end" title="Trim the end. Hold Cmd or Ctrl for no snap" />
         <b data-grip="fadeIn" className={c.fadeIn ? 'set' : ''} style={{ left: Math.min(width - 14, px(c.fadeIn)) }} title={`Fade in, ${seconds(c.fadeIn)}`} /><b data-grip="fadeOut" className={c.fadeOut ? 'set' : ''} style={{ left: Math.max(0, width - px(c.fadeOut) - 14) }} title={`Fade out, ${seconds(c.fadeOut)}`} /></>}

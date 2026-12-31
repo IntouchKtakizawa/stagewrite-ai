@@ -70,14 +70,15 @@
 
 /* Track headers */
 .arr-heads { position: sticky; left: 0; z-index: 6; background: var(--surface); box-shadow: 1px 0 var(--line-strong); user-select: none; -webkit-user-select: none; }
-.arr-head { position: relative; height: var(--row); display: grid; grid-template: 1fr 1fr / 5px minmax(0, 1fr) 56px 24px; column-gap: 6px; align-items: center; padding: 3px 4px 3px 0; border-bottom: 1px solid var(--line); }
+.arr-head { position: relative; height: var(--row); display: grid; grid-template: minmax(24px, 1fr) minmax(0, 1fr) / 5px minmax(0, 1fr) minmax(56px, auto) 24px; column-gap: 6px; align-items: center; padding: 2px 4px 2px 0; border-bottom: 1px solid var(--line); }
 .arr-head.selected { background: var(--surface-3); }
 .arr-head.dragging { opacity: 0.5; }
-.arr-head-colour { grid-area: 1 / 1 / 3 / 2; align-self: stretch; margin: -3px 0; background: var(--c); }
-.arr-head-name { grid-area: 1 / 2; min-width: 0; text-align: left; font-weight: 600; }
+.arr-head-colour { grid-area: 1 / 1 / 3 / 2; align-self: stretch; margin: -2px 0; background: var(--c); }
+.arr-head-name { grid-area: 1 / 2; min-width: 0; min-height: 24px; text-align: left; font-weight: 600; }
 .arr-head-name span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .arr-head.muted .arr-head-name { color: var(--muted); }
 .arr-ms { grid-area: 1 / 3; display: flex; gap: 2px; }
+.arr-head .ms { min-width: 24px; height: 24px; }
 .ms { flex: 1; height: 18px; border-radius: var(--r-1); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); font: 500 11px/1 var(--font-ui); color: var(--muted); transition: background var(--fast), color var(--fast); }
 .ms:hover { color: var(--text); }
 .arr-head.selected .ms[aria-pressed='false'] { background: var(--surface); }
@@ -158,11 +159,12 @@
 .arr-clip.off, .arr-lane.muted .arr-clip { opacity: 0.42; }
 .arr-clip.missing { background: repeating-linear-gradient(135deg, transparent 0 6px, var(--line) 6px 7px); }
 .arr-clip-name { position: absolute; left: 0; top: 0; max-width: 100%; padding: 1px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; line-height: 14px; color: var(--text); background: color-mix(in srgb, var(--paper) 72%, transparent); border-bottom-right-radius: 3px; pointer-events: none; }
+.arr-clip.selected:has(> b) > .arr-clip-name { padding-left: 18px; }
 .arr-clip > i { position: absolute; top: 0; bottom: 0; width: 7px; cursor: ew-resize; }
 .arr-clip > i[data-grip='start'] { left: 0; } .arr-clip > i[data-grip='end'] { right: 0; }
 .arr-clip > b { position: absolute; top: 0; width: 14px; height: 14px; opacity: 0; cursor: ew-resize; background: var(--accent); border-radius: 0 0 7px 7px; }
 .arr-clip:hover > b, .arr-clip.selected > b { opacity: 0.9; }
-.arr-clip-takes { position: absolute; right: 9px; bottom: 2px; min-width: 24px; height: 18px; border-radius: 9px; font-size: 11px; background: var(--paper); color: var(--text); border: 1px solid var(--line-strong); }
+.arr-clip-takes { position: absolute; right: 9px; bottom: 2px; min-width: 24px; height: 18px; padding: 0 6px; border-radius: 9px; white-space: nowrap; font-size: 11px; background: var(--paper); color: var(--text); border: 1px solid var(--line-strong); }
 .arr-scroll[data-dropping] { outline: 2px solid var(--accent); outline-offset: -2px; }
 .arr { position: relative; }
 .arr-busy { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 8; margin: 0; padding: 6px 12px; max-width: 80%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: var(--r-1); background: var(--surface); border: 1px solid var(--line-strong); font-size: var(--t-sm); pointer-events: none; }
@@ -187,7 +189,7 @@
   .arr-clip.selected > i { top: 24px; width: min(28px, 30%); }
   .arr-clip.selected > i::after, .arr-block.selected > i::after { content: ''; position: absolute; top: 20%; bottom: 20%; width: 3px; border-radius: 2px; background: var(--text); }
   .arr-clip.selected > i[data-grip='start']::after { left: 4px; } .arr-clip.selected > i[data-grip='end']::after, .arr-block.selected > i::after { right: 4px; }
-  .arr-clip-takes { min-width: 30px; height: 26px; bottom: 5px; } .arr-clip-takes::after { content: ''; position: absolute; inset: -13px -8px -6px; }
+  .arr-clip-takes { z-index: 1; min-width: 30px; height: 26px; bottom: 5px; } .arr-clip-takes::after { content: ''; position: absolute; inset: -13px -8px -6px; }
   /* The corner is drawn small and felt large. */
   .arr-clip.selected > b { width: min(32px, 30%); height: 24px; background: none; border-radius: 0; }
   .arr-clip.selected > b[data-grip='fadeOut'] { margin-left: calc(14px - min(32px, 30%)); }

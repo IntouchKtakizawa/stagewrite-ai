@@ -62,6 +62,9 @@ Some keys work inside a control and are not listed: the arrow keys on knobs, fad
 | Duplicate regions | `⌥⇧D` | `Alt+Shift+D` |
 | Duplicate regions on the timeline | `⌘D` | `Ctrl+D` |
 | Select all regions | `⌘A` | `Ctrl+A` |
+| Select no regions | `Esc` | `Esc` |
+| Move regions one step later | `⇧→` | `Shift+→` |
+| Move regions one step earlier | `⇧←` | `Shift+←` |
 | Select regions from the playhead on | `⌥⇧A` | `Alt+Shift+A` |
 | Select regions in the loop region | `⌥⇧S` | `Alt+Shift+S` |
 | Select the next region of the track | `⌥⇧W` | `Alt+Shift+W` |
@@ -95,6 +98,8 @@ Some keys work inside a control and are not listed: the arrow keys on knobs, fad
 | Previous marker | `⌥Q` | `Alt+Q` |
 | Loop this section | `⌥L` | `Alt+L` |
 | Clear loop region | `⌥⇧L` | `Alt+Shift+L` |
+| Go to the next part of the window | `F6` | `F6` |
+| Go to the previous part of the window | `⇧F6` | `Shift+F6` |
 | Zoom arrangement in | `⌥X` | `Alt+X` |
 | Zoom arrangement out | `⌥C` | `Alt+C` |
 | Fit song | `⌥Z` | `Alt+Z` |

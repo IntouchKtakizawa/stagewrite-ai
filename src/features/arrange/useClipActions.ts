@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { comboOf, type Command } from '../../app/commands';
 import { keysFor } from '../../app/keys';
-import { getUi, setUi, showEditor, useStudio, useUi } from '../../app/studio';
+import { getUi, setUi, showEditor, useShows, useStudio, useUi } from '../../app/studio';
 import type { Project } from '../../state/project';
 import { shapedSeconds } from '../../audio/clips/buffers';
 import { engine } from '../../audio/engine';
@@ -38,14 +38,20 @@ const NORMAL = 10 ** (-1 / 20);
 
 const nativeOr = (rate = 48000) => (rate >= 8000 && rate <= 96000 ? rate : 48000);
 
+/** Seconds of a fade that was asked for by name. */
+const FADE = 0.5;
 /** Seconds that a fine step moves a region or its sound by. */
 const FINE_STEP = 0.01;
 
+/** What only the timeline itself knows: its grid, the track that is shown as the chosen one, and why an edit of regions can do nothing there. */
+interface Timeline { takes: Takes; grid: Grid; selectedId: string | null; nothing: () => string }
+
 /** Everything that can be done to the regions on the timeline, shared by the menu, the keys and the pointer. */
-export function useClipActions(takes?: Takes) {
+export function useClipActions(on?: Timeline) {
+  const takes = on?.takes;
   const { api, project: p, toast, flats } = useStudio();
   const ids = useRegions(p), edits = useRegionEdits(), blocks = useBlockActions(), range = useUi((s) => s.loopRegion);
-  const trackId = useUi((s) => s.trackId);
+  const trackId = useUi((s) => s.trackId), studio = useShows('studio');
   const [busy, setBusy] = useState<string | null>(null);
   const mine = p.clips.filter((c) => ids.has(c.id)), one = mine.length === 1 ? mine[0] : null;
   const some = mine.length > 0, any = ids.size > 0, sounding = mine.filter((c) => !c.mute);
@@ -94,13 +100,13 @@ export function useClipActions(takes?: Takes) {
     steps.current = { base: from, out, ids: key, by: total };
     api.update(() => out, { key: `clip-nudge-${key.slice(0, 80)}` });
   };
-  const nudge = (dir: 1 | -1, grid: Grid) => shift(dir * grid.unitAt(Math.min(...regionsOf(p).filter((r) => ids.has(r.id)).map((r) => r.start))));
+  const nudge = (dir: 1 | -1) => shift(dir * on!.grid.unitAt(Math.min(...regionsOf(p).filter((r) => ids.has(r.id)).map((r) => r.start))));
   const nudgeFine = (dir: 1 | -1) => { const at = Math.min(...regionsOf(p).filter((r) => ids.has(r.id)).map((r) => r.start)), tempo = tempoOf(p); shift(dir * Math.max(1, Math.round(tempo.after(at, FINE_STEP) - at))); };
   /** All that is chosen, so that the first of it begins at the playhead. */
   const toPlayhead = () => api.update((prev) => settled(prev, moveRegions(prev, ids, Math.round(engine.tick) - firstOf(prev, ids))));
   /** Choose the next or the previous region of the selected track. */
   const walk = (dir: 1 | -1): boolean => {
-    const row = regionsOf(p).filter((r) => r.trackId === getUi().trackId).sort((a, b) => a.start - b.start);
+    const row = regionsOf(p).filter((r) => r.trackId === on?.selectedId).sort((a, b) => a.start - b.start);
     if (!row.length) return false;
     const now = row.findIndex((r) => ids.has(r.id));
     chooseRegions(p, [row[now < 0 ? (dir > 0 ? 0 : row.length - 1) : Math.min(row.length - 1, Math.max(0, now + dir))].id]);
@@ -181,6 +187,8 @@ export function useClipActions(takes?: Takes) {
   const muted = some && mine.every((c) => c.mute);
   const overlap = mine.some((a) => mine.some((b) => a !== b && a.trackId === b.trackId && a.start <= b.start && clipEnd(p, a) > b.start));
   const loop = () => api.update((prev) => updateClips(prev, [one!.id], { loopLength: one!.loopLength ? 0 : one!.length }));
+  /** A fade to begin with, which its corner on the timeline then makes longer or shorter. */
+  const fade = (side: 'fadeIn' | 'fadeOut') => { const off = mine.every((c) => c[side] > 0.01); api.update((prev) => mine.reduce((x, c) => updateClips(x, [c.id], { [side]: off ? 0 : c[side] > 0.01 ? c[side] : Math.min(FADE, c.length / 2) }), prev)); };
 
   /** Finds the tempo and key of the recording, and says what it found. */
   const detect = async () => {
@@ -218,25 +226,35 @@ export function useClipActions(takes?: Takes) {
     { id: 'gap', label: 'Close the gap', items: [{ id: 'one', label: 'Take out and close up this track', run: closeOne }, { id: 'all', label: 'Take out this time on every track', run: closeAll }] },
   ];
   const beats = p.blocks.filter((b) => ids.has(b.id));
-  const items = (): MenuItem[] => (!some ? [...blocks.own(beats), ...common(), ...ends()] : [
-    { id: 'edit', label: 'Edit audio', run: () => showEditor('audio') },
-    { id: 'split', label: 'Split at the playhead', run: split },
-    { id: 'trim', label: 'Trim', items: [{ id: 'trimstart', label: 'Trim the start to the playhead', run: () => trimTo(false) }, { id: 'trimend', label: 'Trim the end to the playhead', run: () => trimTo(true) }] },
-    { id: 'join', label: 'Join to one recording', disabled: !joinable, hint: joinable ? undefined : 'Choose several side by side on one track', run: () => void join() },
-    ...common(),
-    { id: 'mute', label: 'Mute', checked: muted, rule: true, run: () => api.update((prev) => updateClips(prev, ids, { mute: !muted })) },
-    { id: 'reverse', label: 'Reverse', checked: !!one?.reverse, run: reverse },
-    { id: 'normalise', label: 'Normalise to −1 dB', run: normalise },
-    { id: 'loop', label: 'Loop', checked: !!one?.loopLength, disabled: !one, hint: one ? undefined : 'Choose one recording', run: loop },
-    { id: 'sampler', label: 'Open in sampler', disabled: !one, rule: true, run: () => openInSampler(one!.asset) },
-    { id: 'chop', label: 'Chop sample', disabled: !one, run: () => chopSample(one!.asset) },
-    { id: 'detect', label: 'Detect tempo and key', disabled: !one, run: () => void detect() },
-    { id: 'match', label: 'Match the tempo of the song', run: () => void match() },
-    { id: 'export', label: 'Export region as WAV', disabled: !one, run: () => void exportClip() },
-    { id: 'crossfade', label: 'Crossfade', disabled: !overlap, hint: overlap ? undefined : 'Choose two that overlap', run: () => api.update((prev) => crossfade(prev, ids)) },
-    ...(one?.takes && takes ? [{ id: 'takes', label: 'Takes', items: takes.items() }] : []),
-    ...ends(),
-  ]);
+  const faded = (side: 'fadeIn' | 'fadeOut') => some && mine.every((c) => c[side] > 0.01);
+  const items = (): MenuItem[] => {
+    if (!some) return [...blocks.own(beats), ...common(), ...ends()];
+    const rare: MenuItem[] = [
+      { id: 'join', label: 'Join to one recording', disabled: !joinable, why: 'Choose several side by side on one track', run: () => void join() },
+      { id: 'reverse', label: 'Reverse', checked: !!one?.reverse, run: reverse },
+      { id: 'normalise', label: 'Normalise to −1 dB', run: normalise },
+      { id: 'sampler', label: 'Open in sampler', disabled: !one, rule: true, run: () => openInSampler(one!.asset) },
+      { id: 'chop', label: 'Chop sample', disabled: !one, run: () => chopSample(one!.asset) },
+      { id: 'detect', label: 'Detect tempo and key', disabled: !one, run: () => void detect() },
+      { id: 'match', label: 'Match the tempo of the song', run: () => void match() },
+      { id: 'export', label: 'Export region as WAV', disabled: !one, run: () => void exportClip() },
+      { id: 'crossfade', label: 'Crossfade', disabled: !overlap, why: 'Choose two that overlap', run: () => api.update((prev) => crossfade(prev, ids)) },
+    ];
+    const [remove, gap] = ends();
+    return [
+      { id: 'edit', label: 'Edit audio', run: () => showEditor('audio') },
+      { id: 'split', label: 'Split at the playhead', run: split },
+      { id: 'trim', label: 'Trim', items: [{ id: 'trimstart', label: 'Trim the start to the playhead', run: () => trimTo(false) }, { id: 'trimend', label: 'Trim the end to the playhead', run: () => trimTo(true) }] },
+      { id: 'fadein', label: 'Fade in', checked: faded('fadeIn'), run: () => fade('fadeIn') },
+      { id: 'fadeout', label: 'Fade out', checked: faded('fadeOut'), run: () => fade('fadeOut') },
+      ...common(),
+      { id: 'mute', label: 'Mute', checked: muted, rule: true, run: () => api.update((prev) => updateClips(prev, ids, { mute: !muted })) },
+      { id: 'loop', label: 'Loop', checked: !!one?.loopLength, disabled: !one, why: 'Choose one recording', run: loop },
+      ...(one?.takes && takes ? [{ id: 'takes', label: 'Takes', items: takes.items() }] : []),
+      ...(studio ? rare : [{ id: 'rare', label: 'More', items: [...rare, { ...gap, rule: true }] }]),
+      remove, ...(studio ? [gap] : []),
+    ];
+  };
 
   const why = 'no recording is selected', none = 'no region is selected', noRange = 'no loop region is set', noMarks = 'the song has no markers';
   const commands: Command[] = [
@@ -248,7 +266,11 @@ export function useClipActions(takes?: Takes) {
     { id: 'clip.duplicate', label: 'Duplicate regions', menu: 'Edit', group: 'region', keys: ['Alt+Shift+D'], enabled: any, why: none, run: duplicate },
     { id: 'region.duplicate', label: 'Duplicate regions on the timeline', timeline: true, menu: 'Edit', group: 'region', keys: ['Mod+D'], hidden: true, enabled: any, why: none, run: duplicate },
     { id: 'region.delete', label: 'Delete regions', menu: 'Edit', group: 'region', enabled: any, why: none, run: remove },
-    { id: 'region.all', label: 'Select all regions', timeline: true, menu: 'Edit', group: 'region', keys: ['Mod+A'], enabled: p.clips.length + p.blocks.length > 0, why: 'the timeline has no regions', run: () => choose(() => true, '') },
+    { id: 'region.all', label: 'Select all regions', timeline: true, menu: 'Edit', group: 'region', keys: ['Mod+A'], enabled: p.clips.length + p.blocks.length > 0, why: 'there are no recordings or drum blocks to select', run: () => choose(() => true, '') },
+    { id: 'region.none', label: 'Select no regions', timeline: true, menu: 'Edit', group: 'region', keys: ['Escape'], enabled: any, why: none, run: () => setUi({ clipIds: new Set() }) },
+    { id: 'region.here', label: 'Move regions to the playhead', menu: 'Edit', group: 'region', enabled: any, why: none, run: toPlayhead },
+    ...(on ? [{ id: 'region.steplater', label: 'Move regions one step later', timeline: true, menu: 'Edit', group: 'region', keys: ['Shift+ArrowRight'], repeat: true, hidden: true, enabled: any, why: none, run: () => nudge(1) },
+    { id: 'region.stepearlier', label: 'Move regions one step earlier', timeline: true, menu: 'Edit', group: 'region', keys: ['Shift+ArrowLeft'], repeat: true, hidden: true, enabled: any, why: none, run: () => nudge(-1) }] satisfies Command[] : []),
     { id: 'region.after', label: 'Select regions from the playhead on', timeline: true, menu: 'Edit', group: 'region', keys: ['Alt+Shift+A'], hidden: true, run: () => choose((r) => r.start >= Math.round(engine.tick), 'No region begins after the playhead.') },
     { id: 'region.range', label: 'Select regions in the loop region', timeline: true, menu: 'Edit', group: 'region', keys: ['Alt+Shift+S'], hidden: true, enabled: !!range, why: noRange, run: () => choose((r) => !!range && r.start < range.end && r.end > range.start, 'There is no region there.') },
     { id: 'region.next', label: 'Select the next region of the track', timeline: true, menu: 'Edit', group: 'region', keys: ['Alt+Shift+W'], repeat: true, hidden: true, run: () => { walk(1); } },
@@ -275,10 +297,16 @@ export function useClipActions(takes?: Takes) {
     const combo = comboOf(e);
     if (any && (combo === 'Delete' || combo === 'Backspace')) { remove(); return true; }
     const c = commands.find((x) => x.enabled !== false && keysFor(x.id, x.keys)?.includes(combo));
-    if (!c) return false;
+    if (!c) {
+      // An edit that has nothing to work on is not handed to the editor below, which would change its notes instead. A chord that was chosen here is not a region.
+      if (on?.selectedId === 'chords' && getUi().chordId) return false;
+      const meant = combo === 'Delete' || combo === 'Backspace' || commands.some((x) => (x.id === 'clip.split' || (x.timeline && x.id !== 'region.none' && x.id !== 'region.steplater' && x.id !== 'region.stepearlier')) && keysFor(x.id, x.keys)?.includes(combo));
+      if (meant && !e.repeat) toast(combo === keysFor('region.paste', ['Mod+V'])?.[0] ? 'No region was copied.' : on!.nothing());
+      return meant;
+    }
     if (!e.repeat || c.repeat) c.run();
     return true;
   };
   const name = one?.name ?? p.patterns.find((x) => x.id === beats[0]?.patternId)?.name ?? '';
-  return { busy, name, trackId, chosen: ids, place, placeSound, placeStored, pick, remove, nudge, walk, key, items, commands };
+  return { busy, name, trackId, chosen: ids, place, placeSound, placeStored, pick, remove, walk, key, items, commands };
 }
