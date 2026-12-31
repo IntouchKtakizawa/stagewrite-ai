@@ -19,7 +19,7 @@ import { LIMITS, type Project } from '../../state/project';
 import { keyAt, remembered, songTime } from './inTime';
 import { changeSound } from './library';
 import { placeClip, sameSong, type Placer } from './place';
-import { getPreview, playBuffer, playInTime, stopPreview } from './preview';
+import { claim, getPreview, playBuffer, playInTime, stopPreview } from './preview';
 
 export const dragId = (l: StarterSound) => LOOP_DRAG + l.id;
 
@@ -48,16 +48,15 @@ const placeOf = (p: Project, tick: number): Place => ({ bpm: tempoOf(p).bpmAt(ti
 const ownPlace = (l: StarterSound): Place => ({ bpm: isShot(l) ? 120 : l.bpm, key: isNoteLoop(l) && l.mode === 'minor' ? { tonic: 9, mode: 'minor' } : { tonic: 0, mode: 'major' }, ts: COMMON_TIME });
 const audioOf = (l: StarterSound, { bpm, key, ts }: Place) => remembered([dragId(l), isShot(l) && 'drum' in l.sound ? 0 : bpm, isNoteLoop(l) ? `${key.tonic} ${key.mode}` : '', ts.num, ts.den].join('|'), () => renderStarter(l, bpm, key, ts));
 
-let turn = 0;
 /** False when it cannot be played. */
 export async function hearStarter(l: StarterSound, current: () => Project): Promise<boolean> {
-  const mine = ++turn, id = dragId(l), p = current();
-  stopPreview();
+  const id = dragId(l), p = current();
   engine.ensure();
   markStarter(l.id);
   if (!isShot(l) && getPreview().inTime) { const at = placeOf(p, engine.tick); return playInTime(id, { beats: (l.bars * barTicks(at.ts)) / PPQ, make: (bpm) => audioOf(l, { ...at, bpm }) }, songTime(current)); }
-  const b = await audioOf(l, isShot(l) ? placeOf(p, engine.tick) : ownPlace(l)).catch(() => null);
-  if (b && mine === turn) playBuffer(id, b, 0, b.duration);
+  const wanted = claim(id), b = await audioOf(l, isShot(l) ? placeOf(p, engine.tick) : ownPlace(l)).catch(() => null);
+  if (!wanted()) return true;
+  if (b) playBuffer(id, b, 0, b.duration); else stopPreview();
   return !!b;
 }
 

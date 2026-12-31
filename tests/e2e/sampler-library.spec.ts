@@ -201,3 +201,12 @@ test('a loop is dragged to a bar of the timeline as notes, past the sections as 
   await search(page).fill('');
   await expect(page.getByRole('button', { name: 'Play Trap clap.wav' })).toBeVisible();
 });
+
+test('a loop of the starter library is opened in the sampler and chopped from its menu', async ({ page }) => {
+  await openStudio(page, { mode: 'studio', editor: 'sampler', pane: 'editor' });
+  await page.keyboard.press('b');
+  await act(page, 'Dusty boom bap', 'Chop into pads');
+  await expect.poll(async () => (await kept(page)).tracks.at(-1)?.patch?.pads?.length ?? 0).toBeGreaterThan(3);
+  await act(page, 'Deep kick', 'Open in sampler');
+  await expect.poll(async () => (await patches(page)).at(-1)?.sound).toMatch(/^asset:/);
+});

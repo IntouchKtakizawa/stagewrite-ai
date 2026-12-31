@@ -52,13 +52,18 @@ export function playBuffer(id: string, buffer: AudioBuffer, from: number, second
   begin(buffer, from, seconds);
 }
 
-/** False when the sound cannot be played. */
-export async function playPreview(id: string): Promise<boolean> {
-  const mine = ++turn, ctx = engine.ensure();
+/** Say that a sound is on its way, before anything slow happens. What it gives tells whether it is still wanted. */
+export function claim(id: string): () => boolean {
+  const mine = ++turn;
   leave(); silence();
   set({ id, state: 'loading' });
+  return () => mine === turn;
+}
+/** False when the sound cannot be played. */
+export async function playPreview(id: string): Promise<boolean> {
+  const wanted = claim(id), ctx = engine.ensure();
   const buffer = await loadAsset(id, ctx.sampleRate).catch(() => null);
-  if (mine !== turn) return true;
+  if (!wanted()) return true;
   if (!buffer) { set({ id: null, state: 'off' }); return false; }
   begin(buffer);
   return true;
@@ -143,11 +148,9 @@ async function again(g: Going) {
 
 /** Play a sound in the tempo of the song: from its next bar on when it plays, at once when it stands still. False when it cannot be played. */
 export async function playInTime(id: string, sound: InTime, song: SongTime): Promise<boolean> {
-  const mine = ++turn, ctx = engine.ensure();
-  leave(); silence();
-  set({ id, state: 'loading' });
+  const wanted = claim(id), ctx = engine.ensure();
   const bpm = tempoNow(song), buffer = await sound.make(bpm, ctx.sampleRate).catch(() => null);
-  if (mine !== turn) return true;
+  if (!wanted()) return true;
   if (!buffer) { set({ id: null, state: 'off' }); return false; }
   going = { id, sound, song, bpm, buffer: sound.beats === null ? buffer : trimmed(buffer, (sound.beats * 60) / bpm), start: null };
   unwatch = engine.subscribe(follow);

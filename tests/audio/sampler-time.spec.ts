@@ -24,13 +24,13 @@ async function setup() {
   const onsets = (x: Float32Array) => { const out: number[] = []; for (let i = 0; i < x.length; i++) if (Math.abs(x[i]) > 0.08) { out.push(i / rate); i += Math.round(0.2 * rate); } return out; };
   /** Record while something is done, and tell when each side sounded, in seconds. */
   const record = async (work: () => Promise<void>) => { input.keep(); await work(); const { channels } = await input.take(); return { bars: onsets(channels[0]), beats: onsets(channels[1]) }; };
-  Object.assign(window, { R: { play, record, wait, engine, song, beats, preview, inTime, loadAsset, whole, lib, store, rate, hear: () => inTime.hearSound(beats.id, () => song) } });
+  Object.assign(window, { R: { play, project, schema, daw, renderArrangement, tempoOf, mix, bursts, record, wait, engine, song, beats, preview, inTime, loadAsset, whole, lib, store, rate, hear: () => inTime.hearSound(beats.id, () => song) } });
 }
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const inPage = <R,>(page: Page, fn: (R: any) => Promise<R>) => page.evaluate(`(${fn.toString()})(window.R)`) as Promise<R>;
 interface Heard { bars: number[]; beats: number[] }
 /** How far each beat is from the half second it belongs to, counted from the bars, in ms. */
-const off = (h: Heard) => h.beats.map((t) => { const b = h.bars.reduce((a, x) => (Math.abs(x - t) < Math.abs(a - t) ? x : a)); const d = (t - b) / 0.5; return (d - Math.round(d)) * 500; });
+const off = (h: Heard, beat = 0.5) => h.beats.map((t) => { const b = h.bars.reduce((a, x) => (Math.abs(x - t) < Math.abs(a - t) ? x : a)); const d = (t - b) / beat; return (d - Math.round(d)) * beat * 1000; });
 
 test('a loop at 100 comes in on the next bar of a song at 120, and stays with it round after round', async ({ page }) => {
   const h = await inPage<Heard>(page, async (R) => { await R.play(0); await R.wait(700); return R.record(async () => { await R.hear(); await R.wait(9500); R.preview.stopPreview(); R.engine.stop(); }); });
@@ -87,4 +87,47 @@ test('a copy in the tempo of the song is exactly as long as its beats, keeps the
   // Every beat is there at its place, the first one too.
   expect(Math.min(...r.peaks)).toBeGreaterThan(0.5);
   for (const ms of r.first) expect(Math.abs(ms)).toBeLessThan(3);
+});
+
+test('it follows a change of tempo, and joins a song that starts while it sounds', async ({ page }) => {
+  const r = await inPage<{ first: Heard; slower: Heard; joined: Heard }>(page, async (R) => {
+    // A click on every bar line, wherever the tempo puts it.
+    const click = await R.store(R.bursts(0.05, 1, 0), 'click'), at = (bpm: number) => R.schema.parseProject({ ...R.song, bpm, clips: Array.from({ length: 8 }, (_, k) => R.daw.newClip({ trackId: 'bars', name: 'click', asset: click.id, start: k * 1920, length: 0.05 })) });
+    let song = at(120);
+    const opts = () => ({ bpm: song.bpm, tempo: R.tempoOf(song), desk: R.mix.deskOf(song), humanize: false, metronome: false, countIn: false, loop: null, mix: R.mix.mixLevels(song) });
+    const start = () => R.engine.start(R.renderArrangement(song), opts(), 0);
+    await start(); await R.inTime.hearSound(R.beats.id, () => song);
+    const first = await R.record(() => R.wait(3500));
+    song = at(96); R.engine.update(opts(), R.renderArrangement(song));
+    await R.wait(3500);
+    const slower = await R.record(() => R.wait(6000));
+    R.preview.stopPreview(); R.engine.stop(); await R.wait(300);
+    await R.inTime.hearSound(R.beats.id, () => song); await R.wait(700); await start(); await R.wait(400);
+    const joined = await R.record(() => R.wait(6000));
+    R.preview.stopPreview(); R.engine.stop();
+    return { first, slower, joined };
+  });
+  const worst = (h: Heard, beat: number) => Math.max(...off(h, beat).map(Math.abs));
+  console.log(JSON.stringify({ first: worst(r.first, 0.5), slower: worst(r.slower, 0.625), joined: worst(r.joined, 0.625), counts: [r.first.beats.length, r.slower.beats.length, r.joined.beats.length] }));
+  expect(r.slower.beats.length).toBeGreaterThanOrEqual(9);
+  expect(worst(r.slower, 0.625)).toBeLessThan(12);
+  expect(r.joined.beats.length).toBeGreaterThanOrEqual(6);
+  expect(worst(r.joined, 0.625)).toBeLessThan(12);
+});
+
+test('a sound that was stopped, or left for another, while it was still being listened to stays silent', async ({ page }) => {
+  const r = await inPage<{ stopped: string; quiet: number; id: string; other: string; state: string; starter: string }>(page, async (R) => {
+    const fresh = (s: number, name: string) => R.store(R.bursts(s, 0.45, 1), name), a = await fresh(3.6, 'new one'), b = await fresh(7.2, 'new two');
+    const slow = R.inTime.hearSound(a.id, () => R.song);
+    R.preview.stopPreview();
+    const heard = await R.record(async () => { await slow; await R.wait(700); });
+    const stopped = R.preview.getPreview().state, one = R.inTime.hearSound(b.id, () => R.song);
+    await R.preview.playPreview(R.beats.id); await one; await R.wait(200);
+    const { id, state } = R.preview.getPreview();
+    R.preview.stopPreview();
+    const { STARTER } = await import('/src/audio/loops/starter.ts' as string), { hearStarter } = await import('/src/features/sampler/starterSounds.ts' as string);
+    const late = hearStarter(STARTER.at(-1), () => R.song); R.preview.stopPreview(); await late; await R.wait(100);
+    return { stopped, quiet: heard.beats.length, id, other: R.beats.id, state, starter: R.preview.getPreview().state };
+  });
+  expect(r).toEqual({ stopped: 'off', quiet: 0, id: r.other, other: r.other, state: 'playing', starter: 'off' });
 });

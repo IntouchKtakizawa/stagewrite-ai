@@ -10,13 +10,13 @@ import { Dialog, Switch } from '../../components/ui';
 import { onAssets, renameAsset, storageRoom, type Room } from '../../state/assets';
 import { describeUses, findUsage } from '../../state/usage';
 import { chopSample, openInSampler } from '../sampler/actions';
-import { addFolder, CATEGORIES, changeSound, deleteSound, importSounds, keyOfSound, renameFolder, saidOf, SOUND_DRAG, tempoOfSound, touchSound, useLibrary, type Category, type Sound } from '../sampler/library';
+import { addFolder, CATEGORIES, changeSound, deleteSound, importSounds, keyOfSound, refreshLibrary, renameFolder, saidOf, SOUND_DRAG, tempoOfSound, touchSound, useLibrary, type Category, type Sound } from '../sampler/library';
 import { keyName, sayImport, useFacts, useRested } from '../sampler/patch';
 import { hearSound, keyAt } from '../sampler/inTime';
-import { placeFromBrowser } from '../sampler/place';
+import { placeFromBrowser, sameSong } from '../sampler/place';
 import { setInTime, setPreviewLevel, stopPreview, usePreview } from '../sampler/preview';
 import { FileButton } from '../sampler/shared';
-import { dragId, hearStarter, placeStarter, toggleStarter, useStarterMarks } from '../sampler/starterSounds';
+import { dragId, hearStarter, placeStarter, starterAsset, toggleStarter, useStarterMarks } from '../sampler/starterSounds';
 import { useSoundDrop } from '../sampler/useSoundDrop';
 import { pitchName } from '../pianoroll/names';
 import { ConfirmDialog, NameDialog, type NameRequest, type Question } from '../projects/NameDialog';
@@ -180,8 +180,11 @@ const LINE: Record<StarterSound['kind'], string> = { Drums: 'Drums', Percussion:
 /** A loop goes into the song as notes, which can be changed there, or as audio. */
 function StarterRow({ loop: l, tab, playing, fav, onPlay }: { loop: StarterSound; tab: boolean; playing: boolean; fav: boolean; onPlay: () => void }) {
   const studio = useStudio(), t = tab ? 0 : -1, add = (asAudio = false) => { void placeStarter(studio, l, engine.tick, null, asAudio); };
-  const items: MenuItem[] = isShot(l) ? [{ id: 'add', label: 'Add to timeline', hint: 'At the playhead', run: () => add() }]
-    : [{ id: 'add', label: isDrumLoop(l) ? 'Add as a pattern' : 'Add as notes', hint: 'At the bar of the playhead', run: () => add() }, { id: 'audio', label: 'Add as audio', hint: 'At the playhead', run: () => add(true) }];
+  /** The sampler plays files, so it becomes one first. */
+  const open = (then: (id: string) => void) => { const { api, toast } = studio, song = api.current(); void starterAsset(l, song, engine.tick).then(async ({ id }) => { await refreshLibrary(); if (sameSong(studio, song.id)) then(id); }).catch(() => toast(`“${l.name}” could not be made. There may be no room left on this device.`, undefined, true)); };
+  const sampler: MenuItem = { id: 'sampler', label: 'Open in sampler', run: () => open(openInSampler) };
+  const items: MenuItem[] = isShot(l) ? [{ id: 'add', label: 'Add to timeline', hint: 'At the playhead', run: () => add() }, sampler]
+    : [{ id: 'add', label: isDrumLoop(l) ? 'Add as a pattern' : 'Add as notes', hint: 'At the bar of the playhead', run: () => add() }, { id: 'audio', label: 'Add as audio', hint: 'At the playhead', run: () => add(true) }, sampler, { id: 'chop', label: 'Chop into pads', run: () => open(chopSample) }];
   return (
     <li data-row={dragId(l)} data-loop={l.id}>
       <div className={`snd-row ${playing ? 'playing' : ''}`} draggable onDragStart={(e) => { e.dataTransfer.setData(SOUND_DRAG, dragId(l)); e.dataTransfer.effectAllowed = 'copy'; }}>

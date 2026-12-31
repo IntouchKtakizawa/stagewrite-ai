@@ -10,7 +10,7 @@ import { getAsset, readAudio, type AssetInfo } from '../../state/assets';
 import { plainName } from '../../state/clips';
 import { sectionKey, type Project } from '../../state/project';
 import { changeSound, keyOfSound, listenTo, parseMeta, tempoOfSound, type SoundMeta } from './library';
-import { getPreview, playInTime, playPreview, type SongTime } from './preview';
+import { claim, getPreview, playInTime, playPreview, type SongTime } from './preview';
 
 /** Longer than this, a sound is a song and not a part for one. */
 const LONGEST = 90;
@@ -55,7 +55,9 @@ export function remembered(key: string, make: () => Promise<AudioBuffer | null>)
 export async function hearSound(id: string, current: () => Project): Promise<boolean> {
   if (!getPreview().inTime) return playPreview(id);
   const p = current(), tick = engine.tick, song = { bpm: tempoOf(p).bpmAt(tick), key: keyAt(p, tick) };
-  const got = await known(id).catch(() => null), fit = got && fitSound(got.info, got.meta, song);
+  // Listening to it for the first time takes a while, and it can be stopped until then.
+  const wanted = claim(id), got = await known(id).catch(() => null), fit = got && fitSound(got.info, got.meta, song);
+  if (!wanted()) return true;
   if (!fit) return playPreview(id);
   return playInTime(id, {
     beats: fit.beats,
