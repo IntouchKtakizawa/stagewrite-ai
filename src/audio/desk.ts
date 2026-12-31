@@ -77,6 +77,8 @@ export class Desk {
   apply(spec: DeskSpec) {
     const old = this.spec;
     this.spec = spec;
+    // An effect that failed over its file gets another chance when it is given another one.
+    if (this.failed.size) { const files = new Map(Object.values(old.strips).flatMap((s) => s.inserts).map((i) => [i.id, i.asset])); for (const i of this.inserts) if (files.has(i.id) && files.get(i.id) !== i.asset) this.failed.delete(i.id); }
     if (!fxReady(this.ctx, this.inserts)) void this.prepare().then(() => { if (this.spec === spec) this.apply(spec); }, () => { for (const i of this.inserts) this.fail(i.id, 'The effects could not be loaded'); });
     this.held = new Map();
     for (const l of spec.lanes) if (l.on && l.points.length) {
