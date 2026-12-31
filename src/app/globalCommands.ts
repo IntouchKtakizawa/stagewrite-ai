@@ -2,6 +2,7 @@ import { engine } from '../audio/engine';
 import { barTicks } from '../music/timing';
 import { addSection, addTrack, duplicateSection, LIMITS, newTrack, transposeSong } from '../state/project';
 import { useCommands, type Command } from './commands';
+import { cancelRecording, startRecording, stopRecording, useRecording } from './recording';
 import { setPlayScope, useTransport } from './transport';
 import { useLayout } from './layout';
 import { setUi, showEditor, toggleInspector, useUi, type EditorId, type Studio, type ThemePref } from './studio';
@@ -22,6 +23,7 @@ export function useGlobalCommands({ studio, goToStart, newSong, theme, dark, set
   const browser = useUi((s) => s.browser);
   const scope = useTransport((s) => s.scope);
   const playing = useTransport((s) => s.status !== 'stopped');
+  const recording = useRecording((s) => s.status === 'recording');
   const pb = p.playback;
   const flip = (k: 'loop' | 'metronome' | 'countIn' | 'humanize') => update((prev) => ({ ...prev, playback: { ...prev.playback, [k]: !prev.playback[k] } }));
   const bar = barTicks(p.timeSig);
@@ -48,6 +50,9 @@ export function useGlobalCommands({ studio, goToStart, newSong, theme, dark, set
     { id: 'song.compose', label: 'Compose…', menu: 'Song', group: 'compose', keys: ['G'], run: () => setUi({ mode: 'studio', inspectorOpen: true, inspector: 'compose', pane: 'inspector' }) },
 
     { id: 'play.toggle', label: playing ? 'Stop' : 'Play', menu: 'Playback', group: 'play', keys: ['Space'], enabled: mode !== 'tune', why: 'the tuner is open', run: togglePlay },
+    { id: 'play.record', label: recording ? 'Stop recording' : 'Record', menu: 'Playback', group: 'play', keys: ['R'], enabled: mode !== 'tune', why: 'the tuner is open', run: () => { void (recording ? stopRecording() : startRecording()); } },
+    { id: 'play.discard', label: 'Discard this recording', menu: 'Playback', group: 'play', enabled: recording, why: 'nothing is being recorded', run: () => { void cancelRecording(); } },
+    { id: 'play.input', label: 'Recording input…', menu: 'Playback', group: 'play', run: () => openDialog('recording') },
     { id: 'play.start', label: 'Go to start', menu: 'Playback', group: 'play', keys: ['Enter', 'Home'], run: goToStart },
     { id: 'play.back', label: 'Back one bar', menu: 'Playback', group: 'play', keys: [','], repeat: true, run: () => engine.seek(Math.max(0, (Math.ceil(engine.tick / bar) - 1) * bar)) },
     { id: 'play.forward', label: 'Forward one bar', menu: 'Playback', group: 'play', keys: ['.'], repeat: true, run: () => engine.seek((Math.floor(engine.tick / bar) + 1) * bar) },

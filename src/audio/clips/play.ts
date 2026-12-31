@@ -4,14 +4,17 @@ import type { Voice } from '../voices';
 
 /** Fades are quarter sines, so two clips that fade across each other keep their loudness. */
 const curve = (x: number) => Math.sin((Math.min(1, Math.max(0, x)) * Math.PI) / 2);
-/** A clip never starts or ends harder than this, or every cut would click. */
+/** A cut through a sound fades in and out this fast, or it would click. */
 const EDGE = 0.002;
 const CORNERS = 24;
 
+/** Where a file starts, it starts as it was made: fading there would blunt the attack of a drum. */
+const fadeUp = (c: Pick<AudioClip, 'fadeIn' | 'offset'>) => (c.offset > 0 ? Math.max(EDGE, c.fadeIn) : c.fadeIn);
+
 /** Level of a clip `t` seconds after its beginning. */
-export function clipLevel(c: Pick<AudioClip, 'gain' | 'fadeIn' | 'fadeOut' | 'length'>, t: number): number {
+export function clipLevel(c: Pick<AudioClip, 'gain' | 'fadeIn' | 'fadeOut' | 'length' | 'offset'>, t: number): number {
   if (t < 0 || t > c.length) return 0;
-  const up = Math.max(EDGE, c.fadeIn), down = Math.max(EDGE, c.fadeOut);
+  const up = fadeUp(c), down = Math.max(EDGE, c.fadeOut);
   return c.gain * (t < up ? curve(t / up) : 1) * (c.length - t < down ? curve((c.length - t) / down) : 1);
 }
 
@@ -29,8 +32,8 @@ export function startClip(ctx: BaseAudioContext, dest: AudioNode, c: AudioClip, 
   g.setValueAtTime(into > 0 ? 0 : clipLevel(c, 0), time);
   if (into > 0) g.linearRampToValueAtTime(clipLevel(c, into + EDGE), time + EDGE);
   const at = (t: number) => { if (t > into + (into > 0 ? EDGE : 0) && t < end) g.linearRampToValueAtTime(clipLevel(c, t), time + t - into); };
-  const up = Math.max(EDGE, c.fadeIn), down = Math.max(EDGE, c.fadeOut), corners = new Set<number>();
-  for (let k = 1; k <= CORNERS; k++) { corners.add((up * k) / CORNERS); corners.add(c.length - (down * (CORNERS - k)) / CORNERS); }
+  const up = fadeUp(c), down = Math.max(EDGE, c.fadeOut), corners = new Set<number>();
+  for (let k = 1; k <= CORNERS; k++) { if (up) corners.add((up * k) / CORNERS); corners.add(c.length - (down * (CORNERS - k)) / CORNERS); }
   corners.add(c.length - down);
   // The end of what is played here may come before the end of the clip.
   corners.add(end - EDGE);

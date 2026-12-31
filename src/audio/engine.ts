@@ -52,7 +52,7 @@ const MIN_CHASE = 0.06;
 const RESUME_TIMEOUT_MS = 1500;
 
 /** From `time` on, the song runs from `tick` as `tempo` says. A new one starts at every loop, seek and tempo change. */
-interface Anchor { time: number; tick: number; tempo: TempoMap }
+export interface Anchor { time: number; tick: number; tempo: TempoMap }
 /** End of a song that is being recorded onto. */
 const FAR = 1e9;
 
@@ -74,6 +74,8 @@ class Engine {
   /** Increments on every start/stop so an in-flight start can tell it was cancelled. */
   private session = 0;
   private anchors: Anchor[] = [];
+  /** Every anchor since the start, for placing what was recorded meanwhile. */
+  private trail: Anchor[] = [];
   private cursor = 0;
   private countInEnd = 0;
   private countInSpt = 1;
@@ -239,6 +241,9 @@ class Engine {
   /** Seconds between a sound being scheduled and being heard. */
   get outputLatency(): number { return this.ctx ? this.ctx.currentTime - this.heardTime() : 0; }
 
+  /** How the song has run against the audio clock since playback started: every loop, jump and tempo change. */
+  get journey(): readonly Anchor[] { return this.trail; }
+
   /** Move the playhead. While playing, the music jumps there at once. */
   seek(tick: number) {
     this.restTick = Math.max(0, tick);
@@ -266,10 +271,17 @@ class Engine {
   }
 
   private anchorAt(tick: number, time: number) {
-    this.anchors = [{ time, tick, tempo: this.tempo }];
+    this.anchors = [];
+    this.anchor(tick, time);
     this.cursor = tick;
     this.countInEnd = 0;
     this.endAt = Infinity;
+  }
+
+  private anchor(tick: number, time: number) {
+    const a = { time, tick, tempo: this.tempo };
+    this.anchors.push(a);
+    this.trail.push(a);
   }
 
   private timeOf(tick: number) {
@@ -314,7 +326,7 @@ class Engine {
       // The new tempo starts where nothing has been scheduled yet. Recordings keep their own speed, so
       // from there on they sound at other places of the song and have to be started again.
       const time = this.timeOf(this.cursor);
-      this.anchors.push({ time, tick: this.cursor, tempo: this.tempo });
+      this.anchor(this.cursor, time);
       this.player!.dropClips(new Set(), time);
       this.chaseClips(this.cursor, time);
     }
@@ -367,7 +379,7 @@ class Engine {
 
   /** Continue from the start of the loop at `time`. */
   private wrap(start: number, time: number) {
-    this.anchors.push({ time, tick: start, tempo: this.tempo });
+    this.anchor(start, time);
     this.cursor = start;
     this.player!.desk.prime(start, time);
     this.chase(start, Math.max(time, this.ctx!.currentTime));
@@ -435,6 +447,7 @@ class Engine {
       for (let k = 0; k < bar; k += pulse) this.click(t0 + k * spt, k === 0);
       t0 += bar * spt;
     }
+    this.trail = [];
     this.anchorAt(tick, t0);
     this.countInEnd = countIn ? t0 : 0;
     this.countInSpt = this.tempo.spt(tick);
@@ -542,7 +555,7 @@ class Engine {
       if (!loop) { this.cursor = end; return; }
       tick = loop.start + ((tick - end) % (loop.end - loop.start));
     }
-    this.anchors.push({ time: now, tick, tempo: this.tempo });
+    this.anchor(tick, now);
     this.cursor = tick;
     this.player!.dropClips(new Set());
     this.player!.desk.prime(tick, now);

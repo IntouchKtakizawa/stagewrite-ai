@@ -1,12 +1,17 @@
-import { memo, useMemo, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
+import { memo, useMemo, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import type { Arrangement, ChordSpan } from '../../audio/arrange';
-import { setUi, showEditor, useStudio } from '../../app/studio';
+import { setUi, showEditor, useStudio, useUi } from '../../app/studio';
 import { useTransport } from '../../app/transport';
 import { ChordName, useMediaQuery } from '../../components/ui';
 import { chordFunction, chordSymbol } from '../../music/theory';
 import { isBand, updatePlayback } from '../../state/project';
+import { tempoOf } from '../../music/tempo';
 import type { Channel } from '../band/channels';
-import { beatMarks, fitChordName, rulerMarks, visible, type Span } from './layout';
+import { ClipRow } from './ClipRow';
+import { LiveClip } from './LiveClip';
+import type { useClipActions } from './useClipActions';
+import { useClipDrag } from './useClipDrag';
+import { beatMarks, fitChordName, rulerMarks, snapUnit, visible, type Span } from './layout';
 import { bandNotes, drumPath, partPath, pitchPath, trackRange, within } from './preview';
 
 interface RegionProps { id: string; row: number; seg: number; section: number; left: number; width: number; length: number; path: string; ghost: boolean; selected: boolean; label: string; hint?: string }
@@ -53,14 +58,17 @@ function ChordRow({ arrangement, span, ppt, active, selected }: { arrangement: A
   );
 }
 
-interface Props { arrangement: Arrangement; channels: Channel[]; rows: readonly number[]; rowH: number; ppt: number; zoom: number; span: Span; width: number; active: number; selectedId: string | null; onSelect: (section: number) => void }
+interface Props { arrangement: Arrangement; channels: Channel[]; rows: readonly number[]; rowH: number; ppt: number; zoom: number; span: Span; width: number; active: number; selectedId: string | null; edges: readonly number[]; clipActions: ReturnType<typeof useClipActions>; onClipMenu: (anchor: DOMRect, takes: boolean) => void; onSelect: (section: number) => void }
 
-export function Lanes({ arrangement, channels, rows, rowH, ppt, zoom, span, width, active, selectedId, onSelect }: Props) {
+export function Lanes({ arrangement, channels, rows, rowH, ppt, zoom, span, width, active, selectedId, edges, clipActions, onClipMenu, onSelect }: Props) {
   const finger = useMediaQuery('(pointer: coarse)');
   const { api, project: p } = useStudio();
   const band = useMemo(() => bandNotes(arrangement), [arrangement]);
   const segs = visible(arrangement.segments, span, (s) => s.start + s.length);
   const pb = p.playback;
+  const unit = snapUnit(p.timeSig, zoom), tempo = useMemo(() => tempoOf(p), [p.bpm, p.tempo]); // eslint-disable-line react-hooks/exhaustive-deps
+  const drag = useClipDrag(channels, rowH, ppt, unit, edges);
+  const clipIds = useUi((s) => s.clipIds);
   const selectedRow = channels.findIndex((c) => c.id === selectedId);
   const height = channels.length * rowH;
 
@@ -69,9 +77,12 @@ export function Lanes({ arrangement, channels, rows, rowH, ppt, zoom, span, widt
     return { bars: rulerMarks(span, p.timeSig, zoom).map((m) => line(m.tick)).join(''), beats: beatMarks(span, p.timeSig, zoom).map(line).join('') };
   }, [span, p.timeSig, zoom, ppt, height]);
 
-  const open = (id: string) => showEditor(id === 'drums' ? 'drums' : isBand(id) ? 'chords' : 'piano');
+  const open = (id: string) => showEditor(channels.find((c) => c.id === id)?.kind === 'audio' ? 'audio' : id === 'drums' ? 'drums' : isBand(id) ? 'chords' : 'piano');
   const onClick = (e: MouseEvent) => {
     const t = e.target as HTMLElement;
+    // The press already chose the clip.
+    if (t.closest('[data-clip]')) { if (t.closest('[data-grip="takes"]')) onClipMenu(t.getBoundingClientRect(), true); return; }
+    if (clipIds.size) setUi({ clipIds: new Set() });
     const cell = t.closest<HTMLElement>('[data-row]');
     if (!cell) return;
     setUi({ trackId: channels[Number(cell.dataset.row)].id });
@@ -82,16 +93,40 @@ export function Lanes({ arrangement, channels, rows, rowH, ppt, zoom, span, widt
     if (chordId) requestAnimationFrame(() => setUi({ chordId }));
   };
   const onDouble = (e: MouseEvent) => {
+    if ((e.target as HTMLElement).closest('[data-clip]')) { showEditor('audio'); return; }
     const cell = (e.target as HTMLElement).closest<HTMLElement>('[data-section]');
     if (cell) open(channels[Number(cell.dataset.row)].id);
   };
+  const onMenu = (e: MouseEvent) => {
+    const el = (e.target as HTMLElement).closest<HTMLElement>('[data-clip]');
+    // The menu key opens it for the selected clip, which is not where the event happens.
+    const id = el?.dataset.clip ?? (clipIds.size ? [...clipIds][0] : null), at = el ?? (id ? document.getElementById(`clip-${id}`) : null);
+    if (!id || !at || (!el && e.clientX)) return;
+    e.preventDefault();
+    if (!clipIds.has(id)) setUi({ clipIds: new Set([id]), trackId: p.clips.find((c) => c.id === id)?.trackId ?? null });
+    const r = at.getBoundingClientRect();
+    onClipMenu(e.clientX ? new DOMRect(e.clientX, e.clientY, 0, 0) : new DOMRect(r.left + 8, r.bottom - 8, 0, 0), false);
+  };
+  /** On a track with recordings, left and right walk through them, and with Shift they move them. */
+  const onClipKey = (e: KeyboardEvent): boolean => {
+    if ((e.key === 'Delete' || e.key === 'Backspace') && clipIds.size) { clipActions.remove(); return true; }
+    if (channels[selectedRow]?.kind !== 'audio' || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return false;
+    const dir = e.key === 'ArrowRight' ? 1 : -1;
+    if (e.shiftKey && clipIds.size) { clipActions.nudge(dir * unit); return true; }
+    const mine = p.clips.filter((c) => c.trackId === selectedId && !(c.takes && c.mute)).sort((a, b) => a.start - b.start);
+    if (!mine.length) return false;
+    const now = mine.findIndex((c) => clipIds.has(c.id)), next = mine[now < 0 ? (dir > 0 ? 0 : mine.length - 1) : Math.min(mine.length - 1, Math.max(0, now + dir))];
+    setUi({ clipIds: new Set([next.id]) });
+    return true;
+  };
   const onKey = (e: KeyboardEvent) => {
     if (e.altKey || e.metaKey || e.ctrlKey) return;
+    if (onClipKey(e)) { e.preventDefault(); return; }
     const row = e.key === 'ArrowDown' ? selectedRow + 1 : e.key === 'ArrowUp' ? selectedRow - 1 : null;
     const sec = e.key === 'ArrowRight' ? active + 1 : e.key === 'ArrowLeft' ? active - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? p.sections.length - 1 : null;
     if (row === null && sec === null && e.key !== 'Enter') return;
     e.preventDefault();
-    if (row !== null && channels[row]) setUi({ trackId: channels[row].id });
+    if (row !== null && channels[row]) setUi({ trackId: channels[row].id, clipIds: new Set() });
     if (sec !== null && p.sections[sec]) onSelect(sec);
     if (e.key === 'Enter' && selectedId) open(selectedId);
   };
@@ -102,7 +137,8 @@ export function Lanes({ arrangement, channels, rows, rowH, ppt, zoom, span, widt
 
   return (
     <div className="arr-lanes" role="grid" aria-label="Regions. Arrow keys choose a track and a section, Enter opens the editor" aria-rowcount={channels.length} tabIndex={0} data-owns-arrows
-      aria-activedescendant={selectedRow >= 0 ? `arr-${selectedRow}-${active}-0` : undefined} style={{ height, width }} onClick={onClick} onDoubleClick={onDouble} onKeyDown={onKey}>
+      aria-activedescendant={clipIds.size ? `clip-${[...clipIds][0]}` : selectedRow >= 0 ? `arr-${selectedRow}-${active}-0` : undefined} style={{ height, width }} onClick={onClick} onDoubleClick={onDouble} onContextMenu={onMenu} onKeyDown={onKey}
+      onPointerDown={(e: PointerEvent) => { drag.onPointerDown(e); }} onPointerMove={drag.onPointerMove} onPointerUp={drag.onPointerUp} onPointerCancel={drag.cancel}>
       <svg className="arr-grid" width={width} height={height} aria-hidden><path className="beats" d={grid.beats} /><path className="bars" d={grid.bars} /></svg>
       {rows.map((row) => {
         const c = channels[row];
@@ -110,7 +146,8 @@ export function Lanes({ arrangement, channels, rows, rowH, ppt, zoom, span, widt
         const range = c.band ? band.bassRange : trackRange(p.sections, c.id);
         return (
           <div key={c.id} role="row" aria-rowindex={row + 1} aria-label={c.name} data-row={row} className={`arr-lane ${c.id === selectedId ? 'selected' : ''} ${c.mute ? 'muted' : ''}`} style={{ top: row * rowH, height: rowH, '--c': c.colour } as CSSProperties}>
-            {c.id === 'chords' ? <ChordRow arrangement={arrangement} span={span} ppt={ppt} active={active} selected={c.id === selectedId} />
+            {c.kind === 'audio' ? <><ClipRow clips={drag.clips.filter((x) => x.trackId === c.id)} tempo={tempo} ppt={ppt} span={span} selected={clipIds} /><LiveClip trackId={c.id} ppt={ppt} /></>
+              : c.id === 'chords' ? <ChordRow arrangement={arrangement} span={span} ppt={ppt} active={active} selected={c.id === selectedId} />
               : drumsOff ? off(c.id, 'Drums are off', { drumsOn: true })
               : bassOff ? off(c.id, 'Bass is off', { bass: 'root' })
               : segs.map((s) => {

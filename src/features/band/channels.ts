@@ -1,6 +1,7 @@
 // One description of every channel, so the arrangement and the mixer always agree.
 import { BASS_STYLES, DRUM_PRESETS, instrumentLabel } from '../../audio/presets';
 import { BAND_CHANNELS, type Project } from '../../state/project';
+import type { Track } from '../../state/schema';
 
 export interface Channel {
   id: string;
@@ -9,6 +10,8 @@ export interface Channel {
   sound: string;
   colour: string;
   band: boolean;
+  /** What a track holds: notes, recordings or drum patterns. The band counts as notes. */
+  kind: Track['kind'];
   volume: number;
   mute: boolean;
   solo: boolean;
@@ -26,6 +29,6 @@ export function bandSound(p: Project, id: 'chords' | 'bass' | 'drums'): string {
 
 /** Band first, then the written tracks, in song order. */
 export const listChannels = (p: Project): Channel[] => [
-  ...BAND_CHANNELS.map((id) => ({ id, name: BAND_NAMES[id], sound: bandSound(p, id), colour: 'var(--faint)', band: true, volume: p.playback.mix[id], mute: p.playback.mute[id], solo: p.playback.solo[id] })),
-  ...p.tracks.map((t, i) => ({ id: t.id, name: t.name, sound: instrumentLabel(t.instrument), colour: trackColour(i), band: false, volume: t.volume, mute: t.mute, solo: t.solo })),
+  ...BAND_CHANNELS.map((id) => ({ id, name: BAND_NAMES[id], sound: bandSound(p, id), colour: 'var(--faint)', band: true, kind: 'instrument' as const, volume: p.playback.mix[id], mute: p.playback.mute[id], solo: p.playback.solo[id] })),
+  ...p.tracks.map((t, i) => ({ id: t.id, name: t.name, sound: t.kind === 'audio' ? 'Audio' : instrumentLabel(t.instrument), colour: trackColour(t.colour ?? i), band: false, kind: t.kind, volume: t.volume, mute: t.mute, solo: t.solo })),
 ];

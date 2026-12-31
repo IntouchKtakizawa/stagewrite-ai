@@ -11,7 +11,7 @@ export type Pane = 'arrange' | 'editor' | 'inspector';
 /** What the browser at the left shows. */
 export type BrowserTab = 'sounds' | 'instruments' | 'effects';
 export type InspectorTab = 'details' | 'compose';
-export type DialogId = 'settings' | 'export' | 'import' | 'shortcuts' | 'palette' | 'history' | 'new' | null;
+export type DialogId = 'settings' | 'export' | 'import' | 'shortcuts' | 'palette' | 'history' | 'new' | 'recording' | null;
 export type ThemePref = 'system' | 'dark' | 'light';
 export type Spelling = 'auto' | 'sharps' | 'flats';
 

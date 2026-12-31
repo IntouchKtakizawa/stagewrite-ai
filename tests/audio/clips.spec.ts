@@ -62,3 +62,19 @@ test('reads AIFF and stores the same file once', async ({ page }) => {
   expect(r.peak).toBeCloseTo(0.5, 2);
   expect(r.top).toBeGreaterThan(60);
 });
+
+test('the attack of a drum at the start of a file is not softened', async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    const load = (p: string) => import(/* @vite-ignore */ p);
+    const [{ startClip }, { newClip }] = await Promise.all([load('/src/audio/clips/play.ts'), load('/src/state/daw.ts')]);
+    const first = async (offset: number) => {
+      const ctx = new OfflineAudioContext(1, 4800, 48000), b = ctx.createBuffer(1, 4800, 48000);
+      b.getChannelData(0).fill(0.5);
+      startClip(ctx, ctx.destination, newClip({ trackId: 't', name: 'x', asset: 'x', start: 0, length: 0.05, offset }), b, 0.01, 0, 1);
+      return (await ctx.startRendering()).getChannelData(0)[481];
+    };
+    return { whole: await first(0), cut: await first(0.01) };
+  });
+  expect(r.whole).toBeCloseTo(0.5, 3);
+  expect(r.cut).toBeLessThan(0.05);
+});

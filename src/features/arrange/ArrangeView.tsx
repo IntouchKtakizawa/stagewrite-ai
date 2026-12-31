@@ -4,7 +4,7 @@ import { engine } from '../../audio/engine';
 import { useCommands } from '../../app/commands';
 import { setUi, showEditor, useStudio, useUi } from '../../app/studio';
 import { setPlayScope, usePlayhead, useTransport } from '../../app/transport';
-import { MenuButton } from '../../components/Menu';
+import { MenuButton, MenuPopup } from '../../components/Menu';
 import { IconFollow, IconMinus, IconMore, IconPlus } from '../../components/Icons';
 import { useMediaQuery } from '../../components/ui';
 import { barTicks } from '../../music/timing';
@@ -17,6 +17,8 @@ import { Ruler } from './Ruler';
 import { SectionDialog } from './SectionDialog';
 import { SectionLane } from './SectionLane';
 import { TrackHeader } from './TrackHeader';
+import { useClipActions } from './useClipActions';
+import { useFileDrop } from './useFileDrop';
 import { useSectionActions } from './useSectionActions';
 import { scrollMemory, setArrange, useArrange } from './view';
 import '../band/band.css';
@@ -210,6 +212,11 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
     setTrackDrop(null);
   };
 
+  // ---------- recordings ----------
+  const clips = useClipActions();
+  const [clipMenu, setClipMenu] = useState<{ anchor: DOMRect; takes: boolean } | null>(null);
+  const drop = useFileDrop({ scroller, headW, rowH, ppt, zoom, ts, channels, onPlace: clips.place });
+
   // ---------- commands ----------
   const channel = channels.find((c) => c.id === selectedId);
   const section = p.sections[active];
@@ -226,6 +233,7 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
     { id: 'song.solo', label: `Solo ${channel?.name ?? 'track'}`, menu: 'Song', group: 'track', keys: ['Alt+O'], enabled: !!channel, checked: !!channel?.solo, run: () => { if (channel) tracks.toggle(channel.id, 'solo'); } },
     { id: 'play.loopsection', label: 'Loop this section', menu: 'Playback', group: 'loop', keys: ['Alt+L'], run: () => loopSection(active) },
     { id: 'play.loopclear', label: 'Clear loop region', menu: 'Playback', group: 'loop', keys: ['Alt+Shift+L'], enabled: !!loop, run: () => setUi({ loopRegion: null }) },
+    ...clips.commands,
     { id: 'view.zoomin', label: 'Zoom arrangement in', menu: 'View', group: 'zoom', keys: ['Alt+X'], repeat: true, run: () => zoomBy(1.35) },
     { id: 'view.zoomout', label: 'Zoom arrangement out', menu: 'View', group: 'zoom', keys: ['Alt+C'], repeat: true, run: () => zoomBy(1 / 1.35) },
     { id: 'view.zoomfit', label: 'Fit song', menu: 'View', group: 'zoom', keys: ['Alt+Z'], checked: mode === 'fit', run: () => setArrange({ zoom: 'fit' }) },
@@ -235,7 +243,7 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
   const addButton = <MenuButton className="arr-add" label="Add track" title={tracks.full ? `A song can have ${LIMITS.tracks} tracks` : 'Add track'} items={tracks.addItems()}><IconPlus size={14} />{!phone && <span>Track</span>}</MenuButton>;
   return (
     <div className="arr" data-phone={phone || undefined} data-compact={compact || undefined} style={{ '--arr-head': `${headW}px`, '--row': `${rowH}px` } as CSSProperties}>
-      <div className="arr-scroll" ref={scroller} onScroll={readScroll} data-testid="arrange-scroll">
+      <div className="arr-scroll" ref={scroller} onScroll={readScroll} data-testid="arrange-scroll" data-dropping={drop.over || undefined} {...drop.handlers}>
         <div className="arr-canvas" style={{ width: headW + width }}>
           <div className="arr-corner">
             {phone ? (
@@ -273,11 +281,14 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
             ))}
             {trackDrop && trackDrop.from !== trackDrop.to && <i className="arr-track-drop" style={{ top: (first + trackDrop.to + (trackDrop.to > trackDrop.from ? 1 : 0)) * rowH }} />}
           </div>
-          <Lanes arrangement={arrangement} channels={channels} rows={rows} rowH={rowH} ppt={ppt} zoom={zoom} span={span} width={width} active={active} selectedId={selectedId} onSelect={sections.select} />
+          <Lanes arrangement={arrangement} channels={channels} rows={rows} rowH={rowH} ppt={ppt} zoom={zoom} span={span} width={width} active={active} selectedId={selectedId} edges={edges} clipActions={clips} onClipMenu={(anchor, takes) => setClipMenu({ anchor, takes })} onSelect={sections.select} />
           <div className="arr-playhead" ref={head} aria-hidden data-testid="playhead" />
           {loop && pb.loop && [loop.start, loop.end].map((t, i) => <i key={i} className="arr-loop-line" style={{ left: headW + t * ppt, height }} />)}
         </div>
       </div>
+      {clipMenu && <MenuPopup items={clipMenu.takes ? clips.takeItems() : clips.items()} anchor={clipMenu.anchor} label={clipMenu.takes ? 'Takes' : 'Recording'} onClose={() => setClipMenu(null)} />}
+      {clips.busy && <p className="arr-busy" role="status">{clips.busy}</p>}
+      {drop.over && <p className="arr-busy" aria-hidden>Drop to add {drop.track ? `to ${drop.track}` : 'a new audio track'}</p>}
       <SectionDialog index={lengthOf} onClose={closeLength} />
     </div>
   );

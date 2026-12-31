@@ -5,11 +5,12 @@ import { barBeat, pulsesPerBar, ticksToSeconds, TIME_SIGNATURES, tsLabel } from 
 import { ChordName, prettySymbol, Seg, Sheet, Switch } from '../components/ui';
 import { MenuButton, type MenuItem } from '../components/Menu';
 import { NumberField } from '../components/NumberField';
-import { IconInspector, IconLoop, IconMetronome, IconMinus, IconPlay, IconPlus, IconStop, IconToStart, IconX } from '../components/Icons';
+import { IconInspector, IconLoop, IconMetronome, IconMinus, IconPlay, IconPlus, IconRecord, IconStop, IconToStart, IconX } from '../components/Icons';
 import { setTimeSignature, transposeSong } from '../state/project';
 import { tipOf, useAllCommands } from './commands';
 import { useAudition } from './audition';
 import { useLayout } from './layout';
+import { startRecording, stopRecording, useRecording } from './recording';
 import { setPlayScope, usePlayhead, useTransport } from './transport';
 import { useStudio } from './studio';
 
@@ -155,6 +156,7 @@ export function TransportBar({ onStart }: { onStart: () => void }) {
   const tip = (id: string, name: string) => tipOf(commands.find((c) => c.id === id), name);
   const { setTonic, keyName, setTempo, setMeter, flip } = useSongSettings();
   const pb = p.playback;
+  const record = useRecording((s) => s.status), recording = record === 'recording';
   const running = status !== 'stopped';
   const meters = TIME_SIGNATURES.map((ts): MenuItem => ({ id: tsLabel(ts), label: tsLabel(ts), checked: tsLabel(ts) === tsLabel(p.timeSig), run: () => setMeter(tsLabel(ts)) }));
   const keys = Array.from({ length: 12 }, (_, pc): MenuItem => ({ id: String(pc), label: keyName(pc), checked: pc === p.tonic, run: () => setTonic(pc) }));
@@ -166,6 +168,7 @@ export function TransportBar({ onStart }: { onStart: () => void }) {
         <button type="button" className={`t-btn play ${running ? 'on' : ''} ${status}`} aria-label={running ? 'Stop' : 'Play'} title={tip('play.toggle', running ? 'Stop' : 'Play')} onClick={togglePlay}>
           {running ? <IconStop size={18} /> : <IconPlay size={20} />}
         </button>
+        <button type="button" className={`t-btn rec ${recording ? 'on' : ''}`} aria-pressed={recording} disabled={record === 'opening' || record === 'saving'} aria-label="Record" title={tip('play.record', recording ? 'Stop recording' : 'Record')} onClick={() => { void (recording ? stopRecording() : startRecording()); }}><IconRecord size={18} /></button>
         <button type="button" className={`t-btn ${pb.loop ? 'on' : ''}`} aria-pressed={pb.loop} aria-label="Loop" title={tip('play.loop', 'Loop')} onClick={() => flip('loop')}><IconLoop size={18} /></button>
         {!phone && <button type="button" className={`t-btn ${pb.metronome ? 'on' : ''}`} aria-pressed={pb.metronome} aria-label="Metronome" title={tip('play.metronome', 'Metronome')} onClick={() => flip('metronome')}><IconMetronome size={18} /></button>}
       </div>

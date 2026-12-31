@@ -24,6 +24,7 @@ export const IconShare = (p: P) => <svg {...base(p)}><path d="M12 3v12M7 8l5-5 5
 export const IconDownload = (p: P) => <svg {...base(p)}><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>;
 export const IconTrash = (p: P) => <svg {...base(p)}><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>;
 export const IconCopy = (p: P) => <svg {...base(p)}><rect x="8" y="8" width="12" height="12" rx="2.5" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></svg>;
+export const IconRecord = (p: P) => <svg {...base(p)}><circle cx="12" cy="12" r="6.5" fill="currentColor" /></svg>;
 export const IconAudio = (p: P) => <svg {...base(p)}><path d="M3 12h2M7 8v8M11 4v16M15 7v10M19 10v4M21 12h.01" /></svg>;
 export const IconSampler = (p: P) => <svg {...base(p)}><rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" /><rect x="4" y="13" width="7" height="7" rx="1.5" /><rect x="13" y="13" width="7" height="7" rx="1.5" fill="currentColor" /></svg>;
 export const IconX = (p: P) => <svg {...base(p)}><path d="M6 6l12 12M18 6L6 18" /></svg>;

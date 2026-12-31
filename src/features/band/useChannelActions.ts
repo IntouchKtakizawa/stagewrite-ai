@@ -3,6 +3,8 @@ import { mixLevels } from '../../audio/mix';
 import { BASS_STYLES, COMP_STYLES, DRUM_PRESETS, fitDrums, instrumentLabel, INSTRUMENTS, TRACK_INSTRUMENT_IDS, type ChordInstrument, type InstrumentId } from '../../audio/presets';
 import type { MenuItem } from '../../components/Menu';
 import { setUi, showEditor, useStudio, useUi } from '../../app/studio';
+import { runCommand } from '../../app/commands';
+import { newAudioTrack } from '../../state/clips';
 import { uid } from '../../music/theory';
 import { stepsPerBar } from '../../music/timing';
 import {
@@ -29,6 +31,14 @@ export function useChannelActions() {
     let name = base;
     for (let n = 2; taken.has(name); n++) name = `${base} ${n}`;
     const t = newTrack(instrument, name);
+    update((prev) => addTrack(prev, t));
+    setUi({ trackId: t.id });
+  };
+  const addAudio = () => {
+    const taken = new Set(p.tracks.map((t) => t.name));
+    let name = 'Audio';
+    for (let n = 2; taken.has(name); n++) name = `Audio ${n}`;
+    const t = newAudioTrack(name);
     update((prev) => addTrack(prev, t));
     setUi({ trackId: t.id });
   };
@@ -73,9 +83,15 @@ export function useChannelActions() {
       })),
     ];
     const t = p.tracks.find((x) => x.id === id);
+    if (t?.kind === 'audio') return [];
     return TRACK_INSTRUMENT_IDS.map((i) => ({ id: i, label: instrumentLabel(i), checked: t?.instrument === i, run: () => update((prev) => updateTrack(prev, id, { instrument: i })) }));
   };
-  const addItems = (): MenuItem[] => TRACK_INSTRUMENT_IDS.map((i) => ({ id: i, label: instrumentLabel(i), disabled: full, hint: fullHint, run: () => add(i) }));
+  const addItems = (): MenuItem[] => [
+    { id: 'audio', label: 'Audio track', disabled: full, hint: fullHint, run: addAudio },
+    { id: 'audio-import', label: 'Audio from files…', disabled: full, hint: fullHint, run: () => runCommand('clip.import') },
+    ...instrumentItems().map((m, i) => (i ? m : { ...m, rule: true })),
+  ];
+  const instrumentItems = (): MenuItem[] => TRACK_INSTRUMENT_IDS.map((i) => ({ id: i, label: instrumentLabel(i), disabled: full, hint: fullHint, run: () => add(i) }));
 
   /** The channel's own menu. `compact` also lists what small screens have no room to show. */
   const menuItems = (id: string, startRename: () => void, compact = false): MenuItem[] => {
@@ -88,12 +104,12 @@ export function useChannelActions() {
         ...sounds, ...comp,
       ];
     }
-    const at = p.tracks.findIndex((t) => t.id === id);
+    const at = p.tracks.findIndex((t) => t.id === id), audio = p.tracks[at]?.kind === 'audio';
     return [
-      { id: 'piano', label: 'Open in the piano roll', run: () => { setUi({ trackId: id }); showEditor('piano'); } },
+      audio ? { id: 'audio', label: 'Open in the audio editor', run: () => { setUi({ trackId: id }); showEditor('audio'); } } : { id: 'piano', label: 'Open in the piano roll', run: () => { setUi({ trackId: id }); showEditor('piano'); } },
       { id: 'mixer', label: 'Show in the mixer', run: () => { setUi({ trackId: id }); showEditor('mixer'); } },
       { id: 'rename', label: 'Rename', rule: true, run: startRename },
-      { id: 'duplicate', label: 'Duplicate with notes', disabled: full, hint: fullHint, run: () => duplicate(id) },
+      { id: 'duplicate', label: audio ? 'Duplicate with recordings' : 'Duplicate with notes', disabled: full, hint: fullHint, run: () => duplicate(id) },
       { id: 'up', label: 'Move up', disabled: at <= 0, hint: at <= 0 ? 'Already first' : undefined, run: () => move(id, -1) },
       { id: 'down', label: 'Move down', disabled: at === p.tracks.length - 1, hint: at === p.tracks.length - 1 ? 'Already last' : undefined, run: () => move(id, 1) },
       ...sounds,
@@ -101,5 +117,5 @@ export function useChannelActions() {
     ];
   };
 
-  return { add, full, duplicate, remove, rename, move, toggle, previewVolume, setVolume, previewPan, setPan, soundItems, addItems, menuItems };
+  return { add, addAudio, full, duplicate, remove, rename, move, toggle, previewVolume, setVolume, previewPan, setPan, soundItems, addItems, menuItems };
 }

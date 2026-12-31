@@ -2,7 +2,7 @@ import type { Arrangement } from '../audio/arrange';
 import { Dialog, Sheet } from '../components/ui';
 import type { DiagramKind } from '../features/chords/ChordEditor';
 import { CommandPalette } from './CommandPalette';
-import { ExportDialog, HistoryDialog, ImportDialog, SettingsPanel, TemplateDialog } from './parts';
+import { ExportDialog, HistoryDialog, ImportDialog, RecordingPanel, SettingsPanel, TemplateDialog } from './parts';
 import { ShortcutList } from './ShortcutList';
 import type { DialogId, Spelling, ThemePref } from './studio';
 
@@ -20,6 +20,7 @@ export function Dialogs({ open, onClose, prefs, arrangement }: { open: DialogId;
       <Dialog open={open === 'import'} onClose={onClose} title="Import"><ImportDialog onClose={onClose} /></Dialog>
       <Dialog open={open === 'new'} onClose={onClose} title="New song" size="wide"><TemplateDialog onClose={onClose} /></Dialog>
       <Dialog open={open === 'history'} onClose={onClose} title="Version history"><HistoryDialog onClose={onClose} /></Dialog>
+      <Dialog open={open === 'recording'} onClose={onClose} title="Recording"><RecordingPanel /></Dialog>
       <Dialog open={open === 'shortcuts'} onClose={onClose} title="Keyboard shortcuts" size="wide"><ShortcutList /></Dialog>
       <Dialog open={open === 'palette'} onClose={onClose} title="Find a command" bare><CommandPalette onClose={onClose} /></Dialog>
     </>

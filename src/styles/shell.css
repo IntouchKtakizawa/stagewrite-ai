@@ -37,6 +37,8 @@
 .t-btn:hover { background: var(--stage-3); color: var(--stage-text); }
 .t-btn:active { background: var(--stage-well); }
 .t-btn.on { color: var(--stage-accent); background: var(--stage-3); }
+.t-btn.rec { color: var(--rec); }
+.t-btn.rec.on { background: var(--rec); color: #fff; }
 .t-btn.play { width: 52px; color: var(--stage-text); }
 .t-btn.play.on { background: var(--accent); color: var(--accent-ink); }
 .t-btn.play.loading { animation: pulse 1s ease-in-out infinite; }

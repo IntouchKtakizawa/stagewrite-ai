@@ -3,6 +3,9 @@ import { decodeShare, isTouched, newProject, useProject, type Project } from './
 import { getSong, upsertSong, writeJournal, type StartReport } from './state/library';
 import { engine, type LoadResult, type TransportOptions } from './audio/engine';
 import { renderArrangement } from './audio/arrange';
+import { connectRecorder, disarm, getRecording, stopRecording } from './app/recording';
+import type { AudioClip } from './state/daw';
+import { withoutUnder } from './state/recording';
 import { deskOf, mixLevels } from './audio/mix';
 import { tempoOf } from './music/tempo';
 import { prefersFlats, type Chord } from './music/theory';
@@ -62,7 +65,7 @@ export default function App({ report }: { report: StartReport }) {
   // Selections belong to a song and section; clear them when either changes.
   const sectionId = section.id;
   useEffect(() => { setUi({ noteIds: new Set(), chordId: null }); }, [p.id, sectionId]);
-  useEffect(() => { setUi({ trackId: null, loopRegion: null }); engine.stop(); engine.seek(0); }, [p.id]);
+  useEffect(() => { setUi({ trackId: null, loopRegion: null, clipIds: new Set(), insertId: null }); void stopRecording().then(disarm); engine.stop(); engine.seek(0); }, [p.id]);
 
   // Shared songs open as a new song in the library; the song that was open stays saved.
   const openShared = useRef<(shared: Project) => void>(() => {});
@@ -125,12 +128,20 @@ export default function App({ report }: { report: StartReport }) {
   // An audition plays a changed copy of the song. Any edit ends it, and the real song goes back afterwards.
   const auditioning = useAudition((a) => a !== null);
   useEffect(() => { optRef.current = options; audition.stop(); }, [options, arrangement]);
-  useEffect(() => { if (!auditioning) engine.update(options(), arrangement); }, [options, arrangement, auditioning]);
+  /** While recording: which recordings of the song stay silent, because they are being replaced. */
+  const replacing = useRef<((song: Project) => AudioClip[]) | null>(null);
+  useEffect(() => {
+    if (auditioning) return;
+    const clips = getRecording().status === 'recording' ? replacing.current?.(p) : undefined;
+    engine.update(options(), clips ? { ...arrangement, clips } : arrangement);
+  }, [options, arrangement, auditioning, p]);
 
   // Decide from refs, not render state, so rapid taps can never leave audio running behind a "Play" button.
   const starting = useRef(false);
   const seq = useRef(0);
   const togglePlay = useCallback(async () => {
+    if (getRecording().status === 'recording') { await stopRecording(); return; }
+    if (getRecording().status === 'saving') return;
     const mine = ++seq.current;
     if (engine.playing || starting.current) { engine.stop(); starting.current = false; setTransportStatus('stopped'); return; }
     starting.current = true;
@@ -145,12 +156,29 @@ export default function App({ report }: { report: StartReport }) {
     } catch { toast('Audio could not start on this device.'); setTransportStatus('stopped'); }
     finally { if (mine === seq.current) starting.current = false; }
   }, [api, reportLoad, toast]);
+  // Recording runs the same song, but past its end, once through, and without what it is about to replace.
+  useEffect(() => connectRecorder({
+    api, toast,
+    halt: () => { engine.stop(); setTransportStatus('stopped'); },
+    begin: async (from, r) => {
+      const mine = ++seq.current;
+      setTransportStatus('loading');
+      try {
+        const opts = optRef.current(), song = api.current();
+        replacing.current = (x) => withoutUnder(x, r.trackId, r.from, r.to).filter((c) => !c.mute).sort((a, b) => a.start - b.start);
+        const res = await engine.start({ ...renderArrangement(song), clips: replacing.current(song) }, { ...opts, open: true, loop: r.loop ? opts.loop : null }, from);
+        reportLoad(res);
+        if (mine === seq.current) setTransportStatus(res.started && engine.playing ? 'playing' : 'stopped');
+        return res.started && mine === seq.current;
+      } catch { toast('Audio could not start on this device.'); setTransportStatus('stopped'); return false; }
+    },
+  }), [api, toast, reportLoad]);
   const goToStart = useCallback(() => {
     const seg = arrRef.current.segments.find((s) => s.sectionIndex === api.current().activeSection);
     engine.seek(getTransport().scope === 'section' && seg ? seg.start : 0);
   }, [api]);
   useEffect(() => () => { audition.stop(); engine.stop(); }, []);
-  useEffect(() => { if (mode === 'tune' && engine.playing) engine.stop(); }, [mode]);
+  useEffect(() => { if (mode !== 'tune') return; if (getRecording().status === 'recording') void stopRecording(); else if (engine.playing) engine.stop(); }, [mode]);
   useEffect(installShortcuts, []);
 
   const watching = useRef(false);

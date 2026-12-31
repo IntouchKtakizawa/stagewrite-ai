@@ -1,5 +1,6 @@
 import { useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
-import { setUi } from '../../app/studio';
+import { setUi, useStudio } from '../../app/studio';
+import { arm, disarm, useRecording } from '../../app/recording';
 import { MenuButton, MenuPopup } from '../../components/Menu';
 import { IconMore } from '../../components/Icons';
 import { LIMITS } from '../../state/project';
@@ -27,7 +28,9 @@ function HeaderMeter({ id }: { id: string }) {
 export const BAND_LEVELS: Record<string, number> = { chords: 0.8, bass: 0.75, drums: 0.7, click: 0.5 };
 
 export function TrackHeader({ channel: c, selected, compact, renaming, dragging, onRename, actions: a, onDragStart }: Props) {
+  const { openDialog } = useStudio();
   const [menu, setMenu] = useState<DOMRect | null>(null);
+  const armed = useRecording((s) => s.armed === c.id), busy = useRecording((s) => s.status === 'recording' || s.status === 'saving');
   const select = () => setUi({ trackId: c.id });
   const startRename = () => { if (!c.band) onRename(c.id); };
   const openMenu = (e: MouseEvent) => {
@@ -54,10 +57,11 @@ export function TrackHeader({ channel: c, selected, compact, renaming, dragging,
       <span className="arr-ms">
         <button type="button" className="ms mute" aria-pressed={c.mute} aria-label={`Mute ${c.name}`} title="Mute" onClick={() => a.toggle(c.id, 'mute')}>M</button>
         <button type="button" className="ms solo" aria-pressed={c.solo} aria-label={`Solo ${c.name}`} title="Solo" onClick={() => a.toggle(c.id, 'solo')}>S</button>
+        {c.kind === 'audio' && <button type="button" className="ms arm" aria-pressed={armed} disabled={busy} aria-label={`Arm ${c.name} for recording`} title="Arm for recording" onClick={() => { if (armed) disarm(); else void arm(c.id); }}>R</button>}
       </span>
       {!compact && (
         <>
-          <MenuButton className="arr-head-sound" label={`${c.name} sound: ${c.sound}`} title={c.sound} items={a.soundItems(c.id)}><span>{c.sound}</span></MenuButton>
+          {c.kind === 'audio' ? <button type="button" className="arr-head-sound" title="Recording input" onClick={() => openDialog('recording')}><span>{c.sound}</span></button> : <MenuButton className="arr-head-sound" label={`${c.name} sound: ${c.sound}`} title={c.sound} items={a.soundItems(c.id)}><span>{c.sound}</span></MenuButton>}
           <Fader value={c.volume} reset={BAND_LEVELS[c.id] ?? 0.8} label={`${c.name} volume`} onPreview={(v) => a.previewVolume(c.id, v)} onCommit={(v, key) => a.setVolume(c.id, v, key)} />
           <MenuButton className="arr-head-more" label={`${c.name} menu`} title="More" items={items()}><IconMore size={16} /></MenuButton>
         </>
