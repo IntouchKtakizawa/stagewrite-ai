@@ -13,10 +13,11 @@ import { Seg, Switch } from '../../components/ui';
 import { channelName, findInsert, hasStrip, insertsFull, isAutomated, keyRefusal, laneOf, loadInsertParams, mixerOrder, moveInsert, removeInsert, removeLane, setInsertKey, setInsertOn, setInsertParams, setInsertState, setLaneOn, type InsertPlace } from '../../state/mixer';
 import { tempoOf } from '../../music/tempo';
 import { macrosOf, mapParam, mapRefusal, setRange, unmap } from '../../state/macros';
-import { isBand } from '../../state/project';
+import { hasBand, isBand, type Project } from '../../state/project';
 import { listBuses, listChannels } from '../band/channels';
 import { eqShape, levelCurve } from './curves';
 import { clock } from '../projects/facts';
+import { duck } from './catalog';
 import { EqDisplay, FxMeter, LevelDisplay, NoiseDisplay, PitchDisplay } from './displays';
 import { closeInsert, effectName, openInsert, preview, retryEffects, useFailure } from './inserts';
 import { ParamKnob } from './ParamKnob';
@@ -90,7 +91,7 @@ function Controls({ place: { insert, channel }, effect, failure }: { place: Inse
   // After an undo the values may be those of the other side, and then that is the side being heard.
   const slot = slots.get(insert.id) ?? { active: 'A' as const };
   const rest = slot.active === 'A' ? 'B' : 'A', other = slot[rest];
-  const advanced = useShows('advanced');
+  const advanced = useShows('advanced'), studio = useShows('studio'), kick = effect.id === 'compressor' ? kickFor(p, channel) : null;
   const active = other && slot[slot.active] && same(saved, other) && !same(saved, slot[slot.active]!) ? rest : slot.active;
   const compare = (to: 'A' | 'B') => {
     if (to === active) return;
@@ -108,6 +109,7 @@ function Controls({ place: { insert, channel }, effect, failure }: { place: Inse
     { id: 'default', label: 'Default settings', run: () => load('the default settings', {}) },
     ...(effect.presets ?? []).map((x, i): MenuItem => ({ id: `b${i}`, label: x.name, rule: i === 0, checked: chosenIs(x.params), run: () => load(x.name, x.params) })),
     ...own.map((x, i): MenuItem => ({ id: `u${i}`, label: x.name, hint: 'yours', rule: i === 0, checked: chosenIs(x.params), run: () => load(x.name, x.params) })),
+    ...(effect.id === 'compressor' ? [{ id: 'duck', label: 'Duck under the kick', hint: kick ? channelName(p, kick.id) : undefined, rule: true, disabled: !kick || !!keyRefusal(p, insert.id, kick.id), why: kick ? keyRefusal(p, insert.id, kick.id) ?? undefined : 'add drums first', run: () => { api.update((q) => setInsertKey(loadInsertParams(q, insert.id, duck(kick!.kit)), insert.id, kick!.id)); toast(`${channelName(p, channel)} now steps back for the kick of ${channelName(p, kick!.id)}`); } }] : []),
     { id: 'save', label: 'Save these settings', rule: true, run: () => setNaming(true) },
     ...(own.length ? [{ id: 'drop', label: 'Delete a preset', items: own.map((x, i): MenuItem => ({ id: `d${i}`, label: x.name, danger: true, run: () => { dropFxPreset(insert.type, x.name); toast(`Deleted the preset ${x.name}`, { label: 'Undo', run: () => saveFxPreset(insert.type, x.name, x.params) }); } })) }] : []),
   ];
@@ -125,7 +127,7 @@ function Controls({ place: { insert, channel }, effect, failure }: { place: Inse
 
   const shape = eqShape(effect.id), levels = levelCurve(effect.id), bands = shape?.bands;
   const control = (d: ParamDef) => <Turn key={d.id} def={d} channel={channel} insert={insert.id} value={saved[d.id]} onPreview={(v) => show({ [d.id]: v })} onCommit={(v, key) => commit({ [d.id]: v }, key)} />;
-  const shown = bands ? effect.params.filter((d) => !/\d$/.test(d.id) || d.id.endsWith(String(band + 1))) : effect.params.filter((d) => !d.hidden);
+  const shown = bands ? effect.params.filter((d) => !/\d$/.test(d.id) || d.id.endsWith(String(band + 1))) : effect.params.filter((d) => !d.hidden && !(d.id === 'highcut' && effect.id === 'compressor' && !insert.side && saved.highcut === d.def));
   const groups = [...new Set(shown.map((d) => (bands && /\d$/.test(d.id) ? `Band ${band + 1}` : d.group ?? '')))].map((name) => ({ name, defs: shown.filter((d) => (bands && /\d$/.test(d.id) ? `Band ${band + 1}` : d.group ?? '') === name) }));
   return (
     <>
@@ -146,7 +148,7 @@ function Controls({ place: { insert, channel }, effect, failure }: { place: Inse
         {shape && <EqDisplay insert={insert} channel={channel} params={values} shape={shape} selected={bands ? band : undefined} onSelect={bands ? setBand : undefined} held={heldBy} onPreview={onShow} onCommit={onCommit} />}
         {effect.id === 'denoise' && <Learn insert={insert} channel={channel} params={saved} />}
         {levels ? <LevelDisplay effect={effect} insert={insert} channel={channel} params={values} curve={levels} /> : effect.id === 'tune' ? <PitchDisplay insert={insert} channel={channel} /> : effect.meter && <FxMeter effect={effect} insert={insert} channel={channel} />}
-        {effect.sidechain && (advanced || insert.side) && <Sidechain insert={insert} channel={channel} />}
+        {effect.sidechain && (studio || insert.side) && <Sidechain insert={insert} channel={channel} />}
         {bands && <Seg label="Band" value={band} options={Array.from({ length: bands }, (_, i) => ({ value: i, label: i + 1 }))} onChange={setBand} />}
         {effect.id.startsWith(PLUGIN) && <PluginWindow insert={insert} channel={channel} name={effect.name} />}
         {groups.map((g) => (
@@ -259,6 +261,14 @@ function Learn({ insert, channel, params }: { insert: Insert; channel: string; p
   );
 }
 
+/** The channel with the kick: a track that is called so, or else the first kit. */
+function kickFor(p: Project, channel: string): { id: string; kit: boolean } | null {
+  const others = p.tracks.filter((t) => t.id !== channel), own = others.find((t) => /\bkick/i.test(t.name));
+  if (own) return { id: own.id, kit: false };
+  const kit = hasBand(p, 'drums') && channel !== 'drums' ? 'drums' : others.find((t) => t.kind === 'drum')?.id;
+  return kit ? { id: kit, kit: true } : null;
+}
+
 /** Which channel moves the effect: its own, or another, as when a kick makes the bass step back. */
 function Sidechain({ insert, channel }: { insert: Insert; channel: string }) {
   const { api, project: p } = useStudio(), { side } = insert;
@@ -266,7 +276,7 @@ function Sidechain({ insert, channel }: { insert: Insert; channel: string }) {
   const gone = side !== undefined && !hasStrip(p, side);
   return (
     <label className="fx-side">
-      <span>Moved by</span>
+      <span>Sidechain: moved by</span>
       <select className="select" value={side ?? ''} onChange={(e) => api.update((q) => setInsertKey(q, insert.id, e.target.value || null))}>
         <option value="">Its own sound</option>
         {gone && <option value={side}>A channel that is gone</option>}

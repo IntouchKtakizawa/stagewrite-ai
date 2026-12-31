@@ -19,6 +19,8 @@ export const NEW_SOUNDS: ReadonlySet<string> = new Set([
   'perc-taiko', 'perc-hand-drum', 'perc-temple', 'perc-pipe',
 ]);
 
+/** A compressor that listens only to the low end of what moves it. */
+const lowKey = (s: { inserts: Song['strips'][string]['inserts'] }) => s.inserts.some((i) => i.type === 'compressor' && (i.params.highcut ?? 20000) < 20000);
 const newSound = (t: Track) => t.patch?.type === 'synth' && NEW_SOUNDS.has(t.patch.preset);
 const newInTrack = (t: Track) => !!t.arp || t.bend !== undefined || t.patch?.type === 'zones' || newSound(t);
 const newInSection = (s: Section) => !!(s.key || s.drums || s.controls || s.colour !== undefined || s.timeSig?.groups);
@@ -39,6 +41,7 @@ export function newerParts(p: Song): string[] {
   add(Object.values(p.strips).some((s) => !!s.trim || !!s.invert), 'input level and polarity of channels');
   add(Object.values(p.strips).some((s) => !!s.macros?.length), 'macro knobs');
   add(Object.values(p.strips).some((s) => s.inserts.some((i) => NEW_EFFECTS.has(i.type))), 'effects that are new in version 5');
+  add(Object.values(p.strips).some(lowKey), 'compressors that follow only the kick of a kit, which then follow all of it');
   add(p.automation.some((l) => l.points.some((q) => q.curve === 'slow' || q.curve === 'fast')), 'bent automation curves');
   add(p.patterns.some((x) => !!x.grid || x.lanes.some((l) => l.steps.some((s) => !!s.roll))), 'rolls and triplets in drum patterns');
   add(p.patterns.some(movedSteps), 'timing, pitch and pan of single drum steps');
@@ -63,7 +66,7 @@ export function newerParts(p: Song): string[] {
 /** The number a song is saved with. Runs after every edit, so it stops at the first thing it finds. */
 export function formatOf(p: Song): number {
   const newer = p.band.length < 3 || !!p.timeSig.groups || p.order.length > 0 || p.stacks.length > 0 || !!p.memo || p.tracks.some(newInTrack) || p.sections.some(newInSection)
-    || p.blocks.some((b) => !!b.lead) || Object.keys(p.looks).length > 0 || p.tempo.some((t) => t.glide) || Object.values(p.strips).some((s) => !!s.trim || !!s.invert || !!s.macros?.length || s.inserts.some((i) => NEW_EFFECTS.has(i.type)))
+    || p.blocks.some((b) => !!b.lead) || Object.keys(p.looks).length > 0 || p.tempo.some((t) => t.glide) || Object.values(p.strips).some((s) => !!s.trim || !!s.invert || !!s.macros?.length || lowKey(s) || s.inserts.some((i) => NEW_EFFECTS.has(i.type)))
     || p.automation.some((l) => l.points.some((q) => q.curve === 'slow' || q.curve === 'fast')) || p.patterns.some((x) => !!x.grid || x.lanes.some((l) => l.steps.some((s) => !!s.roll)) || movedSteps(x)) || p.clips.some((c) => comped(c) || shapedNew(c));
   return newer ? FORMAT : OLD_FORMAT;
 }
@@ -82,7 +85,7 @@ export function forVersion4(p: Project): Project {
     ...p, schemaVersion: OLD_FORMAT, timeSig: plainTs(p.timeSig), band: ['chords', 'bass', 'drums'], order: [], looks: {}, stacks: [], memo: '',
     playback: { ...p.playback, mute: muted },
     tempo: p.tempo.map(({ glide: _g, ...t }) => t),
-    strips: Object.fromEntries(Object.entries(p.strips).map(([k, { trim: _t, invert: _i, macros: _m, ...s }]) => [k, s.inserts.some((i) => NEW_EFFECTS.has(i.type)) ? { ...s, inserts: s.inserts.filter((i) => !NEW_EFFECTS.has(i.type)) } : s])),
+    strips: Object.fromEntries(Object.entries(p.strips).map(([k, { trim: _t, invert: _i, macros: _m, ...s }]) => [k, s.inserts.some((i) => NEW_EFFECTS.has(i.type)) || lowKey(s) ? { ...s, inserts: s.inserts.filter((i) => !NEW_EFFECTS.has(i.type)).map((i) => (i.type === 'compressor' ? { ...i, params: { ...i.params, highcut: 20000 } } : i)) } : s])),
     automation: p.automation.filter((l) => !gone.some((g) => l.target.startsWith(g))).map((l) => ({ ...l, points: l.points.map((q) => (q.curve === 'slow' || q.curve === 'fast' ? { ...q, curve: 'linear' as const } : q)) })),
     patterns: p.patterns.filter((x) => !x.grid).map((x) => ({ ...x, lanes: x.lanes.map((l) => ({ note: l.note, steps: l.steps.map(({ at, vel, prob }) => ({ at, vel, prob })) })) })),
     blocks: p.blocks.filter((b) => !p.patterns.find((x) => x.id === b.patternId)?.grid).map(({ lead: _l, ...b }) => b),

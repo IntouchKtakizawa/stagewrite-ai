@@ -1,4 +1,5 @@
 // A song is saved in the oldest format that holds it, and never loses anything without saying so.
+import { newInsert } from '../audio/fx/registry';
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,6 +14,7 @@ const plain = (): Project => ({ ...newProject(), id: 'song', createdAt: 1, updat
 const section = (over: object) => (p: Project): Project => ({ ...p, sections: [{ ...p.sections[0], ...over }] });
 /** Every single thing version 5 added, on an otherwise plain song. */
 const NEWER: Record<string, (p: Project) => Project> = {
+  kickOnly: (p) => ({ ...p, strips: { ...p.strips, keys: { inserts: [newInsert('compressor', { highcut: 90 })], sends: [], output: 'master' } } }),
   band: (p) => ({ ...p, band: ['bass'] }), order: (p) => ({ ...p, order: ['keys', 'chords', 'bass', 'drums'] }),
   looks: (p) => ({ ...p, looks: { keys: { hidden: true } } }), stacks: (p) => ({ ...p, stacks: [{ id: 'f', name: 'F', colour: 1, closed: false }] }), linked: (p) => ({ ...p, stacks: [{ id: 'f', name: 'F', colour: 1, closed: false, linked: true }] }),
   stackBus: (p) => ({ ...p, buses: [{ id: 'g', name: 'G', colour: 0, volume: 1, pan: 0, mute: false, solo: false }], stacks: [{ id: 'f', name: 'F', colour: 1, closed: true, bus: 'g' }] }), memo: (p) => ({ ...p, memo: 'x' }),

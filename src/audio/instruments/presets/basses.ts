@@ -2,6 +2,9 @@ import { B, F, family, M, ops, W, type PresetData } from './types';
 
 const CAT = 'Bass';
 
+/** dB above the other presets that an 808 starts with. They are all as loud as each other to the ear, and a deep sine needs far more level for that beside a kit. */
+export const BOOM = 12;
+
 export const BASSES: PresetData[] = [
   ...family(CAT, 'string', 'bass electric modelled', { release: 0.07, velocity: 70, fvel: 30, pickup: 14 }, 36, [
     ['bass-finger', 'Modelled finger bass', 'warm pop', { ring: 5, tone: 50, pick: 34, pluck: 20, pickup: 18, cutoff: 2400 }],
