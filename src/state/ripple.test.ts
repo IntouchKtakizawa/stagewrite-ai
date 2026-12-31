@@ -5,7 +5,7 @@ import { renderArrangement } from '../audio/arrange';
 import { barTicks, COMMON_TIME, PPQ } from '../music/timing';
 import { tempoOf } from '../music/tempo';
 import { newClip } from './daw';
-import { duplicateSection, emptyProject, emptySection, moveSection, newTrack, removeSection, restoreSection, setSectionTimeSignature, setTimeSignature, type Project } from './project';
+import { duplicateSection, emptyProject, emptySection, moveSection, newTrack, removeSection, restoreSection, setSectionBars, setSectionRepeat, setSectionTimeSignature, setTimeSignature, updateSection, type Project } from './project';
 import { cutTime, insertTime } from './ripple';
 
 const BAR = barTicks(COMMON_TIME), L = 2 * BAR;
@@ -136,5 +136,39 @@ describe('a section that changes its metre', () => {
   it('keeps a beat from the list whole on the way through a short metre', () => {
     const back = setTimeSignature(setTimeSignature(full, { num: 3, den: 4 }), COMMON_TIME);
     expect(back.playback.drums).toEqual(full.playback.drums);
+  });
+});
+
+describe('a section that is repeated or made longer', () => {
+  const starts = (p: Project) => Object.fromEntries(p.clips.map((c) => [c.id, c.start / BAR]));
+  const p = song({
+    clips: [clip('a', 0, 4), clip('long', BAR, 8), clip('b', L, 4), clip('c', 2 * L, 4)],
+    patterns: [{ id: 'x', name: 'x', steps: 16, swing: 0, humanize: 0, lanes: [] }], blocks: [{ id: 'd', trackId: 'k', patternId: 'x', start: L, length: L }],
+    markers: [{ id: 'm', tick: L, name: 'Solo' }], tempo: [{ id: 't', tick: 2 * L, bpm: 90 }],
+    automation: [{ id: 'l', channel: 'v', target: 'volume', on: true, points: [{ id: 'p', tick: 0, value: 0.2, curve: 'linear' }, { id: 'q', tick: L, value: 0.9, curve: 'linear' }] }],
+  });
+  it.each([
+    ['repeats', (q: Project) => setSectionRepeat(q, 0, 3), (q: Project) => setSectionRepeat(q, 0, 1)],
+    ['bars', (q: Project) => setSectionBars(q, 0, 6), (q: Project) => setSectionBars(q, 0, 2)],
+    ['a note further on', (q: Project) => updateSection(q, 0, (s) => ({ ...s, notes: { k: [{ id: 'n', pitch: 60, start: 5 * BAR, dur: 120, vel: 100 }] } })), (q: Project) => updateSection(q, 0, (s) => ({ ...s, notes: {} }))],
+  ])('takes what comes later along, whole, and back: %s', (_how, more, less) => {
+    const q = more(p);
+    expect(starts(q)).toEqual({ a: 0, long: 1, b: 6, c: 8 });
+    expect(q.clips.map((c) => c.length)).toEqual(p.clips.map((c) => c.length));
+    expect([q.blocks[0].start, q.markers[0].tick, q.tempo[0].tick, q.automation[0].points[1].tick]).toEqual([6 * BAR, 6 * BAR, 8 * BAR, 6 * BAR]);
+    const back = less(q);
+    expect([back.clips, back.blocks, back.markers, back.tempo, back.automation]).toEqual([p.clips, p.blocks, p.markers, p.tempo, p.automation]);
+  });
+  it('keeps the parts of takes in line with their takes', () => {
+    const t = { takes: 'g', take: 1 }, q = setSectionRepeat(song({ clips: [clip('lane', BAR, 8, { ...t, mute: true }), clip('one', BAR, 2, { ...t, piece: true }), clip('two', L + BAR, 2, { ...t, piece: true })] }), 0, 2);
+    expect(starts(q)).toEqual({ lane: 1, one: 1, two: 3 });
+  });
+  it('loses no recording of a repeat that is gone', () => {
+    expect(starts(setSectionRepeat(setSectionRepeat(p, 0, 2), 0, 1))).toEqual(starts(p));
+    expect(setSectionRepeat({ ...setSectionRepeat(p, 0, 2), clips: [clip('again', L + BAR, 2)] }, 0, 1).clips.map((c) => c.start)).toEqual([L]);
+  });
+  it('leaves recordings alone when it is the last one, also those after its end', () => {
+    const one = song({ sections: [{ ...emptySection('A', 2), id: 'A' }], clips: [clip('in', BAR, 2), clip('after', 5 * BAR, 4)] });
+    for (const q of [setSectionBars(one, 0, 8), setSectionRepeat(one, 0, 4), setSectionBars(one, 0, 1), setSectionRepeat(setSectionRepeat(one, 0, 4), 0, 1)]) expect(starts(q)).toEqual({ in: 1, after: 5 });
   });
 });

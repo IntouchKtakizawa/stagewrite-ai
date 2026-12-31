@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { getUi, setUi, useStudio } from '../../app/studio';
 import { engine } from '../../audio/engine';
 import type { Project } from '../../state/project';
-import { copyRegions, crossOverlaps, duplicateRegions, pasteRegions, removeRegions, clearRegions, type Board } from '../../state/regions';
+import { copyRegions, crossOverlaps, duplicateRegions, pasteRegions, clearRegions, wholePassages, type Board } from '../../state/regions';
 import { chooseRegions } from './dragSelect';
 import { getArrange } from './view';
 
@@ -29,9 +29,14 @@ export function useRegionEdits() {
     return true;
   };
   const without = (after: (p: Project) => Project) => { const before = api.current(); api.update(() => settled(before, after(before))); setUi({ clipIds: new Set() }); };
-  const remove = (ids: Ids) => without((p) => removeRegions(p, ids));
+  const remove = (ids: Ids) => {
+    const p = api.current(), passages = wholePassages(p, ids), first = p.clips.find((c) => ids.has(c.id) && c.takes && passages.has(c.takes));
+    without((x) => clearRegions(x, ids));
+    // Takes that were out of sight went too, so that is said.
+    const done = api.current();
+    if (first) toast(passages.size > 1 ? 'Deleted the recordings with all of their takes' : `Deleted ${first.name} with all of its takes`, { label: 'Undo', run: () => { if (!api.undoIfLatest(done)) toast('The song has changed since then. Use Undo to step back.'); } });
+  };
   const copy = (ids: Ids) => { const b = copyRegions(api.current(), ids); if (b) setBoard(b); return !!b; };
-  /** What is cut comes back with its takes, so none of them is heard in its place meanwhile. */
   const cut = (ids: Ids) => { const b = copyRegions(api.current(), ids, true); if (b) { setBoard(b); without((p) => clearRegions(p, ids)); } };
   const paste = (inPlace = false) => {
     if (!held) return;

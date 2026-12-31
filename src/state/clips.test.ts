@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { TempoMap } from '../music/tempo';
-import { chooseTake, crossfade, placeAssets, removeClips, reverseClip, splitClips, stretchClips, trimEnd, trimStart, updateClips } from './clips';
+import { chooseTake, crossfade, placeAssets, reverseClip, splitClips, stretchClips, trimEnd, trimStart, updateClips } from './clips';
 import { newClip, type AudioClip } from './daw';
 import { newProject } from './project';
 import { addRecording, clipsFrom, withoutUnder, type Leg } from './recording';
-import { duplicateRegions, moveRegions } from './regions';
+import { clearRegions, duplicateRegions, moveRegions } from './regions';
 import type { Project } from './schema';
 
 // At 120 bpm a second is 960 ticks.
@@ -53,7 +53,7 @@ describe('editing clips', () => {
     const r = duplicateRegions(song(clip()), new Set(['a']));
     expect(r.project.clips[1].start).toBe(960 * 5);
     expect(updateClips(song(clip({ fadeOut: 3 })), ['a'], { length: 2 }).clips[0].fadeOut).toBe(2);
-    expect(removeClips(r.project, r.ids).clips).toHaveLength(1);
+    expect(clearRegions(r.project, new Set(r.ids)).clips).toHaveLength(1);
   });
   it('gives every imported file a track, or lines them up on one', () => {
     const files = ['kick.wav', 'snare.wav'].map((name, i) => ({ id: `f${i}`, name, type: '', size: 1, seconds: 2, sampleRate: 48000, channels: 2, source: 'import' as const, created: 0 }));

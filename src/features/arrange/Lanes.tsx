@@ -145,6 +145,8 @@ export function Lanes({ lines, arrangement, channels, rows, rowH, ppt, zoom, spa
     return channels[selectedRow]?.kind === 'audio' && clipActions.walk(dir);
   };
   const onKey = (e: KeyboardEvent) => {
+    // A take that has the focus is not the recording on the timeline.
+    if ((e.target as Element).closest('[data-take]')) return;
     if (onClipKey(e)) { e.preventDefault(); return; }
     if (e.altKey || e.metaKey || e.ctrlKey) return;
     const by = e.key === 'ArrowDown' ? 1 : -1;

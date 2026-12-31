@@ -59,7 +59,8 @@ export function emptyProject(): Project {
 /** A song is worth keeping once the user has changed anything in it. */
 export const isTouched = (p: Project) => p.updatedAt !== p.createdAt;
 
-export const updateSection = (p: Project, idx: number, fn: (s: Section) => Section): Project => ({
+/** Change one section. When that makes it longer or shorter, what lies on the timeline after it moves along. */
+export const updateSection = (p: Project, idx: number, fn: (s: Section) => Section): Project => resized(p, {
   ...p,
   sections: p.sections.map((s, i) => (i === idx ? fn(s) : s)),
 });
@@ -190,7 +191,7 @@ export function setSectionTimeSignature(p: Project, index: number, ts: TimeSigna
   const s = p.sections[index];
   if (!s || (ts ? !!s.timeSig && identical(s.timeSig, ts) : !s.timeSig)) return p;
   const { timeSig: _was, ...rest } = s, from = sectionSig(p, s), to = ts ?? p.timeSig;
-  return resized(p, updateSection(p, index, () => ({ ...rest, ...(ts ? { timeSig: ts } : {}), chords: sameTs(from, to) ? s.chords : refitChords(s.chords, from, to) })));
+  return updateSection(p, index, () => ({ ...rest, ...(ts ? { timeSig: ts } : {}), chords: sameTs(from, to) ? s.chords : refitChords(s.chords, from, to) }));
 }
 const identical = (a: TimeSignature, b: TimeSignature) => sameTs(a, b) && !a.groups === !b.groups;
 

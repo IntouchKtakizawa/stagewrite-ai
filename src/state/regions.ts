@@ -3,7 +3,7 @@
 import { uid } from '../music/theory';
 import { tempoOf } from '../music/tempo';
 import { patternTicks } from '../audio/patterns';
-import { addClips, chooseTake, clipEnd, fitFades, removeClips, withTakes } from './clips';
+import { addClips, chooseTake, clipEnd, fitFades, withTakes } from './clips';
 import { DAW_LIMITS, type AudioClip, type AutomationLane, type Pattern, type PatternBlock } from './daw';
 import { channelOrder } from './project';
 import { cutTime } from './ripple';
@@ -32,7 +32,7 @@ export function regionsOf(p: Project): Region[] {
 /** Whether a kind of region can lie on a track. */
 export const canHold = (t: Pick<Track, 'kind' | 'patch'> | undefined, kind: Region['kind']): boolean => !!t && (kind === 'clip' ? t.kind === 'audio' : playsPads(t));
 /** The passages of which everything that can be seen is chosen. */
-function wholePassages(p: Project, ids: Ids): Set<string> {
+export function wholePassages(p: Project, ids: Ids): Set<string> {
   const seen = seenClips(p);
   return new Set(seen.flatMap((c) => (c.takes && ids.has(c.id) && seen.every((x) => x.takes !== c.takes || ids.has(x.id)) ? [c.takes] : [])));
 }
@@ -92,12 +92,7 @@ export function duplicateRegions(p: Project, ids: Ids, by?: number, to: Readonly
   return tooMany(next) ? { project: p, ids: [] } : { project: next, ids: [...clips, ...blocks].map((x) => x.id) };
 }
 
-/** Take regions out. Where what is heard of a passage goes, its latest other take is heard. */
-export function removeRegions(p: Project, ids: Ids): Project {
-  const left = removeClips(p, ids), blocks = p.blocks.filter((b) => !ids.has(b.id));
-  return blocks.length === p.blocks.length ? left : { ...left, blocks };
-}
-/** Take regions out together with their place: a passage that is chosen from end to end goes with all of its takes. */
+/** Take regions out. A passage that is chosen from end to end goes with all of its takes, so that none of them is heard in its place. */
 export function clearRegions(p: Project, ids: Ids): Project {
   const whole = wholePassages(p, ids), clips = p.clips.filter((c) => !ids.has(c.id) && !(c.takes && whole.has(c.takes))), blocks = p.blocks.filter((b) => !ids.has(b.id));
   return clips.length === p.clips.length && blocks.length === p.blocks.length ? p : { ...p, clips, blocks };
