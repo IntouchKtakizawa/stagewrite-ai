@@ -8,6 +8,7 @@ import { channelPan } from '../../state/mixer';
 import { updatePlayback } from '../../state/project';
 import { useBounceJob } from '../mixer/bounceJob';
 import { Level, StackTab, Strip, type RecordArm } from '../mixer/Strip';
+import { modeItems, useModeOfAll } from '../mixer/useAutomation';
 import { setAllWide, setView, useView } from '../mixer/view';
 import { MenuButton } from '../../components/Menu';
 import { hiddenIn } from '../../state/stacks';
@@ -53,6 +54,7 @@ export function Mixer({ recordArm }: MixerProps) {
   const master: Channel = { id: 'master', name: 'Master', sound: p.master.style === 'classic' ? 'Classic' : 'Clean', colour: 'var(--text)', band: false, kind: 'bus', icon: 'wave', volume: p.master.volume, mute: false, solo: false };
   const rows = listRows(p), buses = listBuses(p), hidden = hiddenIn(p);
   const chosen = useChosen(selectedId, [...rows.filter((c) => c.kind !== 'stack'), ...buses].map((c) => c.id)), picked = chosen.ids;
+  const channels = [...rows.filter((c) => c.kind !== 'stack'), ...buses].map((c) => c.id).concat('master'), mode = useModeOfAll(picked.length ? picked : channels);
 
   useEffect(() => { metersOf(p.id); }, [p.id]);
   // Choosing a track elsewhere brings its strip into view.
@@ -77,6 +79,7 @@ export function Mixer({ recordArm }: MixerProps) {
             <button type="button" className="btn" disabled={!picked.length || actions.busesFull} title={picked.length ? 'Send the chosen channels through a new bus' : 'Choose channels first: hold Shift, Cmd or Ctrl and click their names'} onClick={() => actions.group(picked)}>Group{picked.length > 0 && ` ${picked.length}`}</button>
             {picked.length > 0 && <MenuButton className="btn" label="What to do with the chosen channels" title="Mute, colour, folder, duplicate, delete" items={actions.manyItems(picked)}>Actions</MenuButton>}
             {picked.length > 0 && <button type="button" className="btn ghost" onClick={chosen.clear}>Done</button>}
+            <MenuButton className={`btn ${mode === 'read' ? '' : 'on'}`} label={`Automation of ${picked.length ? 'the chosen channels' : 'all channels'}: ${mode ?? 'different'}`} title="Keep the moves of faders and knobs while the song plays" items={modeItems(api, picked.length ? picked : 'all', mode)}>Automation{mode !== 'read' && `: ${mode ?? 'mixed'}`}</MenuButton>
             {hidden.length > 0 && <MenuButton className="btn ghost" label={`${hidden.length} hidden ${hidden.length === 1 ? 'track' : 'tracks'}`} title="Tracks that play without being shown" items={actions.hiddenItems()}>{hidden.length} hidden</MenuButton>}
           </>
         )}

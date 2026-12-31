@@ -4,7 +4,7 @@ import { NumberField } from '../../components/NumberField';
 import { TRIM_RANGE } from '../../state/daw';
 import { IconChevron } from '../../components/Icons';
 import { MenuButton, MenuPopup, type MenuItem } from '../../components/Menu';
-import { isAutomated, laneOf, masterReset, removeLane, setInput, setLaneOn, stripOf } from '../../state/mixer';
+import { laneOf, masterReset, removeLane, setInput, setLaneOn, stripOf } from '../../state/mixer';
 import { LIMITS } from '../../state/project';
 import type { Channel } from '../band/channels';
 import { Fader } from '../band/Fader';
@@ -18,11 +18,11 @@ import type { useChannelActions } from '../band/useChannelActions';
 import { LinkButton } from '../meters/LinkButton';
 import { ClipLight, StereoMeter } from './Meter';
 import { Rack } from './Rack';
+import { modeItems, showLine, useAutomation, useMode, useWriting } from './useAutomation';
 import { isWide, turnStrip, useView } from './view';
 
 /** Levels of a new song, which a double-click goes back to. */
 const RESET: Record<string, number> = { chords: 0.8, bass: 0.75, drums: 0.7, click: 0.5 };
-const HELD = 'A line of automation moves this. Turn the line off to set it by hand.';
 
 /** Arming a track for recording. The strip shows the button only when it is given one. */
 export interface RecordArm { armed: boolean; toggle: () => void; disabled?: string }
@@ -31,25 +31,38 @@ export interface RecordArm { armed: boolean; toggle: () => void; disabled?: stri
 export function Level({ id, name, value, reset, onPreview, onCommit }: { id: string; name: string; value: number; reset: number; onPreview: (v: number) => void; onCommit: (v: number, key?: string) => void }) {
   const { api, project: p } = useStudio();
   const [draft, setDraft] = useState<number | null>(null);
-  const held = isAutomated(p, id, 'volume');
+  const line = useAutomation(id, 'volume'), mode = useMode(id), writing = useWriting(id), now = line.value ?? value;
   return (
     <>
       <div className="strip-level" data-learn={`${id}|volume`}>
         <div className="strip-scale" aria-hidden>{FADER_MARKS.map((db) => <span key={db} style={{ bottom: `${gainToPos(dbToGain(db)) * 100}%` }}>{-db}</span>)}</div>
-        <Fader vertical value={value} reset={reset} label={`${name} volume`} held={held ? HELD : undefined} onPreview={onPreview} onCommit={onCommit} onShow={setDraft} />
+        <Fader vertical value={now} reset={reset} label={`${name} volume`} held={line.held} onPreview={(v) => { if (!line.move(v)) onPreview(v); }} onCommit={(v, key) => { if (!line.tap(v)) onCommit(v, key); }} onLetGo={line.letGo} onShow={setDraft} />
         <StereoMeter id={id} />
       </div>
       <div className="strip-read">
-        {held
-          ? <MenuButton className="strip-db held" label={`Automation of ${name} volume`} title={HELD} items={[
-            { id: 'off', label: 'Turn the line off', run: () => api.update((q) => { const l = laneOf(q, id, 'volume'); return l ? setLaneOn(q, l.id, false) : q; }) },
-            { id: 'delete', label: 'Delete the line', danger: true, run: () => api.update((q) => { const l = laneOf(q, id, 'volume'); return l ? removeLane(q, l.id) : q; }) },
-          ]}>Auto</MenuButton>
-          : <output className="strip-db" aria-label={`${name} level in decibels`}>{dbLabel(draft ?? value)}</output>}
+        {line.automated || mode !== 'read'
+          ? <MenuButton className={`strip-db held ${writing ? 'writing' : ''}`} label={`Automation of ${name}`} title={line.automated ? 'A line of automation moves this fader' : 'Moves of this channel are kept while the song plays'} items={[
+            ...modeItems(api, [id], mode),
+            { id: 'show', label: 'Show the line', rule: true, run: () => showLine(p.id, id, 'volume') },
+            ...(line.automated ? [
+              { id: 'off', label: 'Turn the line off', run: () => api.update((q) => { const l = laneOf(q, id, 'volume'); return l ? setLaneOn(q, l.id, false) : q; }) },
+              { id: 'delete', label: 'Delete the line', danger: true, run: () => api.update((q) => { const l = laneOf(q, id, 'volume'); return l ? removeLane(q, l.id) : q; }) },
+            ] : []),
+          ]}>{mode !== 'read' && <b title={mode}>{mode[0].toUpperCase()}</b>}{dbLabel(draft ?? now)}</MenuButton>
+          : <output className="strip-db" aria-label={`${name} level in decibels`}>{dbLabel(draft ?? now)}</output>}
         <ClipLight id={id} name={name} />
       </div>
     </>
   );
+}
+
+/** Pan of a channel, which a line may move as well. */
+function StripPan({ id, name, pan, actions: a }: { id: string; name: string; pan: number; actions: ReturnType<typeof useChannelActions> }) {
+  const line = useAutomation(id, 'pan'), [draft, setDraft] = useState<number | null>(null), now = line.value === null ? pan : line.value * 2 - 1;
+  return (<>
+    <PanKnob value={now} label={`${name} pan`} held={line.held} onPreview={(v) => { if (!line.move((v + 1) / 2)) a.previewPan(id, v); }} onCommit={(v, key) => { if (!line.tap((v + 1) / 2)) a.setPan(id, v, key); }} onLetGo={line.letGo} onShow={setDraft} />
+    <small aria-hidden className={line.automated ? 'auto' : undefined}>{panLabel(draft ?? now)}</small>
+  </>);
 }
 
 const decibels = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)}`;
@@ -84,8 +97,7 @@ export function Strip({ channel: c, pan, selected, actions: a, chosen, arm }: { 
   const view = useView(), wide = isWide(view, c.id), picked = chosen.has(c.id), master = c.id === 'master';
   const [renaming, setRenaming] = useState(false);
   const [menu, setMenu] = useState<DOMRect | null>(null);
-  const [panDraft, setPanDraft] = useState<number | null>(null);
-  const strip = stripOf(p, c.id), extras = strip.inserts.length + strip.sends.length, panHeld = isAutomated(p, c.id, 'pan');
+  const strip = stripOf(p, c.id), extras = strip.inserts.length + strip.sends.length;
   const fixed = master;
   const coarse = useMediaQuery('(pointer: coarse)');
   const hold = useHold(() => { if (!master) chosen.choose(c.id, 'toggle'); });
@@ -108,8 +120,7 @@ export function Strip({ channel: c, pan, selected, actions: a, chosen, arm }: { 
       {wide ? (master ? <Rack id={c.id} name={c.name} actions={a} /> : <div className="strip-rack"><InputRow id={c.id} name={c.name} /><Rack id={c.id} name={c.name} actions={a} /></div>)
         : <button type="button" className="strip-more" aria-label={`Show the effects and sends of ${c.name}`} title="Show the effects and sends" onClick={() => turnStrip(c.id)}>{extras ? `${extras} FX` : 'FX'}{(strip.trim || strip.invert) && ', In'}</button>}
       <div className="strip-pan" data-learn={pan === null ? undefined : `${c.id}|pan`}>
-        {pan !== null && <PanKnob value={pan} label={`${c.name} pan`} held={panHeld ? HELD : undefined} onPreview={(v) => a.previewPan(c.id, v)} onCommit={(v, key) => a.setPan(c.id, v, key)} onShow={setPanDraft} />}
-        {pan !== null && <small aria-hidden>{panHeld ? 'Auto' : panLabel(panDraft ?? pan)}</small>}
+        {pan !== null && <StripPan id={c.id} name={c.name} pan={pan} actions={a} />}
       </div>
       {master ? <div className="strip-ms" /> : (
         <div className="strip-ms">

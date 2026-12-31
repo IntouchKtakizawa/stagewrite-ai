@@ -20,11 +20,13 @@ import { clock } from '../projects/facts';
 import { EqDisplay, FxMeter, LevelDisplay, NoiseDisplay, PitchDisplay } from './displays';
 import { closeInsert, effectName, openInsert, preview, retryEffects, useFailure } from './inserts';
 import { ParamKnob } from './ParamKnob';
+import { letGoOf, moveControl, showLine, useAutomation } from './useAutomation';
 import { dropFxPreset, saveFxPreset, usePresets } from './presets';
+import { tidy } from './values';
+import { targetsOf } from '../arrange/automation';
 import './mixer.css';
 import './effect.css';
 
-const HELD = 'A line of automation moves this. Turn the line off to set it by hand.';
 /** The settings to load, with what the effect has learned from the sound, unless they bring something learned of their own. */
 const withLearned = (e: EffectBase, params: Record<string, number>, now: Record<string, number>) => {
   const learned = e.params.filter((d) => d.hidden);
@@ -71,6 +73,11 @@ function Controls({ place: { insert, channel }, effect, failure }: { place: Inse
   const [, redraw] = useState(0);
   const saved = fillParams(effect.params, insert.params), values = { ...saved, ...draft };
 
+  /** What automation has no part in. A control that is recorded, or gives way to the hand, is taken care of there. */
+  const remaining = (patch: Record<string, number>, tap: boolean) => Object.fromEntries(Object.entries(patch).filter(([id, v]) => { const d = effect.params.find((x) => x.id === id); return !d || !moveControl(api, channel, `fx:${insert.id}:${id}`, toUnit(d, v), tap, toast); }));
+  const some = (patch: Record<string, number>) => Object.keys(patch).length > 0;
+  const onShow = (patch: Record<string, number>) => { const left = remaining(patch, false); if (some(left)) show(left); };
+  const onCommit = (patch: Record<string, number>, key?: string) => { const left = remaining(patch, true); if (some(left)) commit(left, key); else setDraft(null); Object.keys(patch).forEach((id) => letGoOf(channel, `fx:${insert.id}:${id}`)); };
   const show = (patch: Record<string, number>) => { setDraft(patch); preview(setInsertParams(api.current(), insert.id, patch)); };
   const commit = (patch: Record<string, number>, key?: string) => { setDraft(null); const next = api.update((q) => setInsertParams(q, insert.id, patch), { key: key && `${key}-${insert.id}` }); preview(next); };
   const heldBy = (param: string) => isAutomated(p, channel, `fx:${insert.id}:${param}`);
@@ -102,6 +109,7 @@ function Controls({ place: { insert, channel }, effect, failure }: { place: Inse
   const chosen = [...(effect.presets ?? []), ...own].find((x) => chosenIs(x.params))?.name;
   const more: MenuItem[] = [
     { id: 'macro', label: 'Add a control to a macro', disabled: !effect.params.some((d) => !d.hidden && !d.options), why: 'this effect has no control that turns', run: () => setMapping(true) },
+    { id: 'auto-show', label: 'Show automation of', items: effect.params.filter((d) => targetsOf(p, channel).some((t) => t.id === `fx:${insert.id}:${d.id}`)).map((d) => ({ id: d.id, label: d.group && /\d$/.test(d.group) ? `${d.group}, ${d.name}` : d.name, run: () => showLine(p.id, channel, `fx:${insert.id}:${d.id}`) })) },
     ...(lines.length ? [
       { id: 'auto-off', label: 'Turn its automation off', run: () => api.update((q) => lines.reduce((n, d) => { const l = laneOf(n, channel, `fx:${insert.id}:${d.id}`); return l ? setLaneOn(n, l.id, false) : n; }, q)) },
       { id: 'auto-drop', label: 'Delete its automation', danger: true, run: () => api.update((q) => lines.reduce((n, d) => { const l = laneOf(n, channel, `fx:${insert.id}:${d.id}`); return l ? removeLane(n, l.id) : n; }, q)) },
@@ -111,10 +119,7 @@ function Controls({ place: { insert, channel }, effect, failure }: { place: Inse
   ];
 
   const shape = eqShape(effect.id), levels = levelCurve(effect.id), bands = shape?.bands;
-  const heldText = (d: ParamDef) => (heldBy(d.id) ? HELD : undefined);
-  const control = (d: ParamDef) => (d.options
-    ? <Choice key={d.id} def={d} value={saved[d.id]} held={heldText(d)} onChange={(v) => commit({ [d.id]: v })} />
-    : <ParamKnob key={d.id} def={d} value={saved[d.id]} held={heldText(d)} learn={`${channel}|fx:${insert.id}:${d.id}`} onPreview={(v) => show({ [d.id]: v })} onCommit={(v, key) => commit({ [d.id]: v }, key)} />);
+  const control = (d: ParamDef) => <Turn key={d.id} def={d} channel={channel} insert={insert.id} value={saved[d.id]} onPreview={(v) => show({ [d.id]: v })} onCommit={(v, key) => commit({ [d.id]: v }, key)} />;
   const shown = bands ? effect.params.filter((d) => !/\d$/.test(d.id) || d.id.endsWith(String(band + 1))) : effect.params.filter((d) => !d.hidden);
   const groups = [...new Set(shown.map((d) => (bands && /\d$/.test(d.id) ? `Band ${band + 1}` : d.group ?? '')))].map((name) => ({ name, defs: shown.filter((d) => (bands && /\d$/.test(d.id) ? `Band ${band + 1}` : d.group ?? '') === name) }));
   return (
@@ -133,7 +138,7 @@ function Controls({ place: { insert, channel }, effect, failure }: { place: Inse
       </div>
       {naming && <SaveAs label="Name of the preset" onDone={(name) => { setNaming(false); if (name && !saveFxPreset(insert.type, name, saved)) toast('The browser would not keep the preset. It is there until the page closes.'); }} />}
       <div className="fx-view" data-off={!insert.on || undefined}>
-        {shape && <EqDisplay insert={insert} channel={channel} params={values} shape={shape} selected={bands ? band : undefined} onSelect={bands ? setBand : undefined} held={heldBy} onPreview={show} onCommit={commit} />}
+        {shape && <EqDisplay insert={insert} channel={channel} params={values} shape={shape} selected={bands ? band : undefined} onSelect={bands ? setBand : undefined} held={heldBy} onPreview={onShow} onCommit={onCommit} />}
         {effect.id === 'denoise' && <Learn insert={insert} channel={channel} params={saved} />}
         {levels ? <LevelDisplay effect={effect} insert={insert} channel={channel} params={values} curve={levels} /> : effect.id === 'tune' ? <PitchDisplay insert={insert} channel={channel} /> : effect.meter && <FxMeter effect={effect} insert={insert} channel={channel} />}
         {effect.sidechain && <Sidechain insert={insert} channel={channel} />}
@@ -265,6 +270,14 @@ function Sidechain({ insert, channel }: { insert: Insert; channel: string }) {
       <small>{side && !gone ? `Follows ${channelName(p, side)} before its fader, also while it is muted.` : 'Choose another channel to make this one step back when that one plays.'}</small>
     </label>
   );
+}
+
+/** One control of the effect, in the hand or on its line. */
+function Turn({ def: d, channel, insert, value, onPreview, onCommit }: { def: ParamDef; channel: string; insert: string; value: number; onPreview: (v: number) => void; onCommit: (v: number, key?: string) => void }) {
+  const target = `fx:${insert}:${d.id}`, line = useAutomation(channel, target), now = line.value === null ? value : d.options ? Math.round(fromUnit(d, line.value)) : tidy(d, fromUnit(d, line.value));
+  const set = (v: number, key?: string) => { if (!line.tap(toUnit(d, v))) onCommit(v, key); };
+  return d.options ? <Choice def={d} value={now} held={line.held} onChange={set} />
+    : <ParamKnob def={d} value={now} held={line.held} learn={`${channel}|${target}`} onPreview={(v) => { if (!line.move(toUnit(d, v))) onPreview(v); }} onCommit={set} onLetGo={line.letGo} />;
 }
 
 /** A control with names instead of numbers. */

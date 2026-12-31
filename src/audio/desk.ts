@@ -51,6 +51,9 @@ export const NO_LEVEL: Level = { peak: 0, left: 0, right: 0, powerL: 0, powerR: 
 /** What a meter looks at when it is not told how far back to look, and the most it can look back, in samples. */
 const GLANCE = 1024, REACH = 0.08;
 
+/** Seconds in which a control follows the hand: about the time between two pictures, so that it moves without steps. */
+const HAND = 0.02;
+
 const NO_LANES: readonly AutomationLane[] = [];
 export const PLAIN: DeskSpec = { strips: {}, buses: [], master: { style: 'classic', volume: 0.9 }, lanes: NO_LANES, stereo: [] };
 const MASTER = 'master';
@@ -68,6 +71,8 @@ export class Desk {
   private lateness = new Map<string, number>();
   /** Parameters that lines are moving, by channel. */
   private held = new Map<string, Set<string>>();
+  /** Controls that a hand is moving. They follow it, and neither their line nor their place in the song. */
+  private hands = new Map<string, Pick<AutomationLane, 'channel' | 'target'>>();
   private failed = new Map<string, string>();
   /** Called with the id of an effect that had to be taken out of the path, and why. */
   onFailure: ((insert: string, message: string) => void) | null = null;
@@ -95,7 +100,7 @@ export class Desk {
     if (this.failed.size) { const files = new Map(Object.values(old.strips).flatMap((s) => s.inserts).map((i) => [i.id, i.asset])); for (const i of this.inserts) if (files.has(i.id) && files.get(i.id) !== i.asset) this.failed.delete(i.id); }
     if (!fxReady(this.ctx, this.inserts)) void this.prepare().then(() => { if (this.spec === spec) this.apply(spec); }, () => { for (const i of this.inserts) this.fail(i.id, 'The effects could not be loaded'); });
     this.held = new Map();
-    for (const l of spec.lanes) if (l.on && l.points.length) {
+    for (const l of [...this.lanes, ...this.hands.values()]) {
       const set = this.held.get(l.channel) ?? new Set<string>();
       set.add(l.target);
       this.held.set(l.channel, set);
@@ -227,13 +232,29 @@ export class Desk {
       if (c.tap) at.connect(c.tap);
       c.wiring = '';
     }
-    if (!held.has('volume') && c.volumeHeld) { c.line.gain.cancelScheduledValues(0); c.line.gain.value = 1; }
+    if (c.volumeHeld !== undefined && c.volumeHeld !== held.has('volume')) this.handOver(c, held.has('volume'));
     c.volumeHeld = held.has('volume');
     if (c.panHeld && !held.has('pan')) { c.pan.pan.cancelScheduledValues(0); c.pan.pan.value = this.mix[c.id]?.pan ?? 0; }
     c.panHeld = held.has('pan');
     if (c.id !== MASTER) this.wire(c, s, c.after, held);
     this.listen(c, s);
   }
+
+  /**
+   * From the fader to the line, or back. One takes over the level that the other had, so that nothing is
+   * heard of it; both at once would be a gap, and neither a burst at full level.
+   */
+  private handOver(c: Channel, toLine: boolean) {
+    const line = c.line.gain, fader = c.id === MASTER ? this.tail?.input.gain : c.gain.gain;
+    if (!fader) return;
+    const level = line.value * fader.value, silent = c.id !== MASTER && this.mix[c.id]?.silent, now = this.ctx.currentTime;
+    line.cancelScheduledValues(0); fader.cancelScheduledValues(0);
+    line.value = toLine && !silent ? level : 1;
+    fader.value = silent ? 0 : toLine ? 1 : level;
+    if (!toLine) fader.setTargetAtTime(c.id === MASTER ? this.masterLevel : this.faderOf(c.id, this.mix[c.id]), now, 0.015);
+  }
+  /** Where the fader of a channel stands. While a hand moves the line instead, it only switches the channel on and off. */
+  private faderOf(id: string, m: ChannelMix | undefined): number { return !m || m.silent ? 0 : this.hands.has(`${id} volume`) ? 1 : m.gain; }
 
   /** Let other channels move the effects of this one. */
   private listen(c: Channel, s: ChannelStrip) {
@@ -309,7 +330,7 @@ export class Desk {
     for (const [id, m] of Object.entries(mix)) {
       const c = this.channels.get(id), was = old[id];
       if (!c || (was && was.gain === m.gain && was.pan === m.pan && was.silent === m.silent && was.dry === m.dry && `${was.only}` === `${m.only}`)) continue;
-      c.gain.gain.setTargetAtTime(m.gain, t, 0.015);
+      c.gain.gain.setTargetAtTime(this.faderOf(id, m), t, 0.015);
       if (!c.panHeld) c.pan.pan.setTargetAtTime(m.pan, t, 0.015);
       if (was?.silent !== m.silent || was?.dry !== m.dry || `${was?.only}` !== `${m.only}`) this.fit(c);
     }
@@ -379,7 +400,7 @@ export class Desk {
   // ---------- automation ----------
 
   /** The parameter a line moves, and how its 0..1 is turned into the parameter's own values. */
-  private target(l: AutomationLane): { param: Driven; value: (v: number) => number; bent: boolean } | null {
+  private target(l: Pick<AutomationLane, 'channel' | 'target'>): { param: Driven; value: (v: number) => number; bent: boolean } | null {
     if (l.target === 'volume') return { param: this.channel(l.channel).line.gain, value: (v) => v, bent: false };
     const c = this.channel(l.channel);
     if (l.target === 'pan') return l.channel === MASTER ? null : { param: c.pan.pan, value: (v) => v * 2 - 1, bent: false };
@@ -389,16 +410,31 @@ export class Desk {
     const def = effectOf(this.strip(l.channel).inserts.find((i) => i.id === insert)?.type ?? '')?.params.find((d) => d.id === id), param = this.node(l.channel, insert)?.param(id);
     return param ? { param, value: def ? (v) => fromUnit(def, v) : (v) => param.minValue + v * (param.maxValue - param.minValue), bent: def?.scale === 'log' } : null;
   }
+  private inHand(l: Pick<AutomationLane, 'channel' | 'target'>) { return this.hands.has(`${l.channel} ${l.target}`); }
+  /** A hand moves a control to a value, 0..1 as lines are kept. The control stays there until `letGo`. */
+  hold(channel: string, target: string, value: number) {
+    const key = `${channel} ${target}`;
+    if (!this.hands.has(key)) { this.hands.set(key, { channel, target }); this.apply(this.spec); }
+    const t = this.target({ channel, target });
+    if (!t) return;
+    const now = this.ctx.currentTime, from = t.param.value;
+    t.param.cancelScheduledValues(now);
+    t.param.setValueAtTime(from, now);
+    t.param.linearRampToValueAtTime(t.value(value), now + HAND);
+  }
+  /** The control goes back to its place in the song. One that has a line waits there for `prime`. */
+  letGo(channel: string, target: string) { if (this.hands.delete(`${channel} ${target}`)) this.apply(this.spec); }
+
   private get lanes() { return this.spec.lanes.filter((l) => l.on && l.points.length); }
 
   /** Put every automated parameter where its line is at `tick`, from `time` on. */
   prime(tick: number, time: number) {
-    for (const l of this.lanes) { const t = this.target(l); if (!t) continue; t.param.cancelScheduledValues(time); t.param.setValueAtTime(t.value(laneValue(l, tick)), time); }
+    for (const l of this.lanes) { if (this.inHand(l)) continue; const t = this.target(l); if (!t) continue; t.param.cancelScheduledValues(time); t.param.setValueAtTime(t.value(laneValue(l, tick)), time); }
   }
   /** Follow the lines from one place to the next. Stretches must be given in order and without gaps. */
   automate(from: number, to: number, timeOf: (tick: number) => number) {
     for (const l of this.lanes) {
-      const t = this.target(l);
+      const t = this.inHand(l) ? null : this.target(l);
       if (t) for (const r of laneRamps(l, from, to, t.bent)) { const v = t.value(r.value), at = Math.max(0, timeOf(r.tick)); if (r.jump) t.param.setValueAtTime(v, at); else t.param.linearRampToValueAtTime(v, at); }
     }
   }

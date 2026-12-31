@@ -214,6 +214,14 @@ class Engine {
   /** Nobody looks at the meter of this channel any more. */
   unmeter(id: string) { this.player?.desk.unmeter(id); }
 
+  /** A hand moves a control, whatever its line or the song says. `value` is 0..1 as lines are kept. */
+  grip(channel: string, target: string, value: number) { this.player?.desk.hold(channel, target, value); }
+  letGo(channel: string, target: string) {
+    this.player?.desk.letGo(channel, target);
+    if (!this.ctx) return;
+    if (this.playing) this.refitLines(); else this.rest();
+  }
+
   preload(instrument: InstrumentId, drums = false): Promise<LoadResult> {
     return loadSamples([...instrumentPaths(instrument), ...instrumentPaths('bass'), ...(drums ? drumPaths() : [])], this.ensure());
   }

@@ -11,6 +11,7 @@ import { TrackIcon } from '../band/icons';
 import { hasChannelMeters, useMeter } from '../band/meters';
 import { howOf, useHold, type Chosen } from '../band/selection';
 import type { useChannelActions } from '../band/useChannelActions';
+import { useAutomation } from '../mixer/useAutomation';
 
 interface Props {
   channel: Channel;
@@ -28,6 +29,12 @@ interface Props {
 
 function HeaderMeter({ id }: { id: string }) {
   return <i className="arr-head-meter" ref={useMeter(id)} aria-hidden />;
+}
+
+/** The same fader as in the mixer: a line that moves it is seen here, and a hand can take it over. */
+function HeaderFader({ channel: c, actions: a }: { channel: Channel; actions: ReturnType<typeof useChannelActions> }) {
+  const line = useAutomation(c.id, 'volume');
+  return <Fader value={line.value ?? c.volume} reset={BAND_LEVELS[c.id] ?? 0.8} label={`${c.name} volume`} held={line.held} onPreview={(v) => { if (!line.move(v)) a.previewVolume(c.id, v); }} onCommit={(v, key) => { if (!line.tap(v)) a.setVolume(c.id, v, key); }} onLetGo={line.letGo} />;
 }
 
 export const BAND_LEVELS: Record<string, number> = { chords: 0.8, bass: 0.75, drums: 0.7, click: 0.5 };
@@ -70,7 +77,7 @@ export function TrackHeader({ channel: c, selected, compact, renaming, dragging,
       {!compact && (
         <>
           {c.kind === 'audio' ? <button type="button" className="arr-head-sound" title="Recording input" onClick={() => openDialog('recording')}><TrackIcon id={c.icon} /><span>{c.sound}</span></button> : <MenuButton className="arr-head-sound" label={`${c.name} sound: ${c.sound}`} title={c.sound} items={a.soundItems(c.id)}><TrackIcon id={c.icon} /><span>{c.sound}</span></MenuButton>}
-          <Fader value={c.volume} reset={BAND_LEVELS[c.id] ?? 0.8} label={`${c.name} volume`} onPreview={(v) => a.previewVolume(c.id, v)} onCommit={(v, key) => a.setVolume(c.id, v, key)} />
+          <HeaderFader channel={c} actions={a} />
           <MenuButton className="arr-head-more" label={`${c.name} menu`} title="More" items={items()}><IconMore size={16} /></MenuButton>
         </>
       )}

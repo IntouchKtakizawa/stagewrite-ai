@@ -69,7 +69,7 @@ function blocksIn(p: Project, from: number, to: number): PatternBlock[] {
 }
 
 /** The line over a piece, with a point at each end where the old line only passed by. */
-function lineIn(l: AutomationLane, from: number, to: number): AutoPoint[] {
+export function lineIn(l: Pick<AutomationLane, 'points'>, from: number, to: number): AutoPoint[] {
   const { points } = l, inside = points.filter((x) => x.tick >= from && x.tick < to), at = (tick: number, curve: AutoPoint['curve'] = 'linear'): AutoPoint => ({ id: freshId(), tick, value: laneValue(l, tick), curve });
   const before = points.filter((x) => x.tick < from).at(-1), out = [...inside];
   if (inside[0]?.tick !== from) {

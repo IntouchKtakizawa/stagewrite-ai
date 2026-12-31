@@ -6,7 +6,7 @@ import { IconMore, IconPlus } from '../../components/Icons';
 import { MenuButton, MenuPopup, type MenuItem } from '../../components/Menu';
 import { macrosOf, mappedParam, removeMacro, renameMacro, turnMacro } from '../../state/macros';
 import { DAW_LIMITS, type Insert, type Macro, type Send } from '../../state/daw';
-import { addInserts, addSend, channelName, insertsFull, isAutomated, mixerOrder, moveInsert, removeInsert, removeSend, routeRefusal, setInsertOn, setOutput, setSend, stripOf } from '../../state/mixer';
+import { addInserts, addSend, channelName, insertsFull, mixerOrder, moveInsert, removeInsert, removeSend, routeRefusal, setInsertOn, setOutput, setSend, stripOf } from '../../state/mixer';
 import { Fader } from '../band/Fader';
 import { dbLabel } from '../band/taper';
 import type { useChannelActions } from '../band/useChannelActions';
@@ -14,9 +14,9 @@ import { SaveAs } from './EffectPanel';
 import { EffectPicker } from './EffectPicker';
 import { DRAG_INSERT, DRAG_RECIPES, effectName, fromRecipes, openInsert, preview, readRecipes, useFailure } from './inserts';
 import { ParamKnob } from './ParamKnob';
+import { showLine, useAutomation } from './useAutomation';
 
 type Actions = ReturnType<typeof useChannelActions>;
-const HELD = 'A line of automation moves this. Turn the line off to set it by hand.';
 const accepts = (e: DragEvent) => e.dataTransfer.types.includes(DRAG_INSERT) || e.dataTransfer.types.includes(DRAG_RECIPES);
 
 /** Effects, sends and output of a channel, from top to bottom as the sound goes through them. */
@@ -131,17 +131,18 @@ function MacroKnob({ macro: m, channel }: { macro: Macro; channel: string }) {
 
 function SendRow({ send: s, channel, name }: { send: Send; channel: string; name: string }) {
   const { api, project: p } = useStudio();
-  const bus = channelName(p, s.bus), held = isAutomated(p, channel, `send:${s.bus}`) ? HELD : undefined;
+  const bus = channelName(p, s.bus), line = useAutomation(channel, `send:${s.bus}`), now = line.value ?? s.level;
   const [draft, setDraft] = useState<number | null>(null);
   const swap = () => api.update((q) => setSend(q, channel, s.bus, { pre: !s.pre }));
   return (
     <li className="send" data-learn={`${channel}|send:${s.bus}`} style={{ '--c': `var(--track-${p.buses.find((b) => b.id === s.bus)?.colour ?? 0})` } as React.CSSProperties}>
-      <MenuButton className="send-name" label={`Send of ${name} to ${bus}`} title={`${bus}: ${held ? 'automated' : `${dbLabel(draft ?? s.level)} dB`}`} items={[
+      <MenuButton className="send-name" label={`Send of ${name} to ${bus}`} title={`${bus}: ${dbLabel(draft ?? now)} dB${line.automated ? ', automated' : ''}`} items={[
         { id: 'pre', label: 'Before the fader', checked: s.pre, run: swap },
+        { id: 'line', label: 'Show its automation', run: () => showLine(p.id, channel, `send:${s.bus}`) },
         { id: 'remove', label: 'Remove send', danger: true, rule: true, run: () => api.update((q) => removeSend(q, channel, s.bus)) },
       ]}>{bus}</MenuButton>
       <button type="button" className="send-pre" aria-pressed={s.pre} aria-label={`Send to ${bus} before the fader`} title={s.pre ? 'Taken before the fader, so the level of the channel does not change it' : 'Taken after the fader, so it follows the level of the channel'} onClick={swap}>{s.pre ? 'pre' : 'post'}</button>
-      <Fader value={s.level} reset={0.5} label={`${name} send to ${bus}`} held={held} onShow={setDraft} onPreview={(v) => preview(setSend(api.current(), channel, s.bus, { level: v }))} onCommit={(v, key) => api.update((q) => setSend(q, channel, s.bus, { level: v }), { key })} />
+      <Fader value={now} reset={0.5} label={`${name} send to ${bus}`} held={line.held} onShow={setDraft} onLetGo={line.letGo} onPreview={(v) => { if (!line.move(v)) preview(setSend(api.current(), channel, s.bus, { level: v })); }} onCommit={(v, key) => { if (!line.tap(v)) api.update((q) => setSend(q, channel, s.bus, { level: v }), { key }); }} />
     </li>
   );
 }

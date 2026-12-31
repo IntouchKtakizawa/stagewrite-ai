@@ -13,6 +13,8 @@ interface Props {
   onCommit: (v: number, key?: string) => void;
   /** Called with the level being shown, also in the middle of a drag. */
   onShow?: (v: number | null) => void;
+  /** The hand is off it, whether it was moved or not. */
+  onLetGo?: () => void;
   /** Why it cannot be moved now, such as a line that moves it instead. */
   held?: string;
 }
@@ -21,7 +23,7 @@ interface Props {
  * A level control with a console taper. The drag is kept here and written to the song on release,
  * so it is always one undo step however long it takes.
  */
-export function Fader({ value, reset, label, vertical, onPreview, onCommit, onShow, held }: Props) {
+export function Fader({ value, reset, label, vertical, onPreview, onCommit, onShow, onLetGo, held }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const drag = useRef<{ at: number; from: number; moved: boolean } | null>(null);
   const [draft, setDraft] = useState<number | null>(null);
@@ -65,8 +67,9 @@ export function Fader({ value, reset, label, vertical, onPreview, onCommit, onSh
     drag.current = null;
     if (d?.moved && draft !== null && draft !== value) onCommit(draft, gesture.current.id);
     show(null);
+    if (d) onLetGo?.();
   };
-  const cancel = () => { if (drag.current) { drag.current = null; onPreview(value); show(null); } };
+  const cancel = () => { if (drag.current) { drag.current = null; onPreview(value); show(null); onLetGo?.(); } };
   const key = (e: KeyboardEvent) => {
     if (held) return;
     const by = { ArrowUp: 0.5, ArrowRight: 0.5, ArrowDown: -0.5, ArrowLeft: -0.5, PageUp: 3, PageDown: -3 }[e.key];
