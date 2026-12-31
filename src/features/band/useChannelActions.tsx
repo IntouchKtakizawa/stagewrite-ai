@@ -2,21 +2,31 @@ import { BASS_STYLES, COMP_STYLES, DRUM_PRESETS, fitDrums, instrumentLabel, INST
 import type { MenuItem } from '../../components/Menu';
 import { setUi, showEditor, useStudio, useUi } from '../../app/studio';
 import { runCommand } from '../../app/commands';
+import { arm, disarm, getRecording } from '../../app/recording';
 import { newAudioTrack } from '../../state/clips';
 import { uid } from '../../music/theory';
 import { stepsPerBar } from '../../music/timing';
 import {
-  addBand, addTrack, BAND_CHANNELS, bandName, channelOrder, duplicateTrack, hasBand, isBand, LIMITS, moveChannels, newTrack, removeChannels, restoreChannels, setChannelVolume, setLook, toggleChannel, updatePlayback, updateTrack,
+  addBand, addTrack, BAND_CHANNELS, bandName, hasBand, isBand, LIMITS, newTrack, setLook, startBand, updatePlayback, updateTrack, type Project,
 } from '../../state/project';
 import { DAW_LIMITS } from '../../state/daw';
 import { freeze, holds, isFrozen, unfreeze } from '../../state/freeze';
-import { addBus, busOf, channelName, copyStrip, groupChannels, moveBus, newBus, pasteStrip, placeBounce, removeBus, restoreBus, setChannelPan, setOutput, updateBus } from '../../state/mixer';
+import { addBus, addInserts, busOf, channelName, copyStrip, groupChannels, moveBus, newBus, pasteStrip, placeBounce, removeInsert, setChannelPan, setOutput, updateBus } from '../../state/mixer';
+import {
+  canStep, dissolve, duplicateMany, giveBus, hiddenIn, isOn, makeStack, membersOf, newStack, ownBusOf, placeChannels, removeMany, restoreMany, setHidden, setMany, setVolumes, shownOrder, stackBus, stackOf, stacksFull, stepChannels, takeBus, updateStack,
+} from '../../state/stacks';
+import { CHAINS } from '../mixer/chains';
 import { copyChannel, useCopied } from '../mixer/clipboard';
 import { runBounce, useBounceJob } from '../mixer/bounceJob';
-import { preview } from '../mixer/inserts';
-import { getView, pick, setView } from '../mixer/view';
+import { fromRecipes, preview } from '../mixer/inserts';
+import { setView } from '../mixer/view';
+import { ICONS, TrackIcon, type IconId } from './icons';
+import { choosable, clearChosen, together } from './selection';
 
 const COLOURS = ['Pine', 'Blue', 'Ochre', 'Violet', 'Rose', 'Moss', 'Lagoon', 'Clay'];
+
+/** One way to begin: what the user wants to do, and what comes of it. */
+export interface Start { id: string; label: string; about: string; icon: IconId; disabled?: boolean; items?: MenuItem[]; run?: () => void }
 
 /** The selected channel: a band channel, a bus or the master when one was picked, otherwise a written track. */
 export function useSelectedChannel(): string | null {
@@ -27,56 +37,101 @@ export function useSelectedChannel(): string | null {
 
 /** Everything that can be done to a channel, shared by the track headers, the mixer and the menus. */
 export function useChannelActions() {
-  const { api, project: p, toast } = useStudio();
+  const { api, project: p, toast, openDialog } = useStudio();
   const { update } = api;
   const copied = useCopied(), bouncing = useBounceJob();
   const busesFull = p.buses.length >= DAW_LIMITS.buses;
   const full = p.tracks.length >= LIMITS.tracks;
   const fullHint = full ? `Limit of ${LIMITS.tracks}` : undefined;
 
-  const add = (instrument: InstrumentId) => {
-    const base = instrumentLabel(instrument);
-    const taken = new Set(p.tracks.map((t) => t.name));
+  const freeName = (base: string) => {
+    const taken = new Set(api.current().tracks.map((t) => t.name));
     let name = base;
     for (let n = 2; taken.has(name); n++) name = `${base} ${n}`;
-    const t = newTrack(instrument, name);
+    return name;
+  };
+  const add = (instrument: InstrumentId) => {
+    const t = newTrack(instrument, freeName(instrumentLabel(instrument)));
     update((prev) => addTrack(prev, t));
     setUi({ trackId: t.id });
   };
   const addAudio = () => {
-    const taken = new Set(p.tracks.map((t) => t.name));
-    let name = 'Audio';
-    for (let n = 2; taken.has(name); n++) name = `Audio ${n}`;
-    const t = newAudioTrack(name);
+    const t = newAudioTrack(freeName('Audio'));
     update((prev) => addTrack(prev, t));
     setUi({ trackId: t.id });
   };
-  const duplicate = (id: string) => {
-    const copy = uid();
-    if (!update((prev) => duplicateTrack(prev, id, copy)).tracks.some((t) => t.id === copy)) { toast('The song has no room for a copy of this track.'); return; }
-    setUi({ trackId: copy });
+  /** A track to record on, with effects that suit what is recorded, and the input open to be chosen. */
+  const addInput = (name: string, chainId: string) => {
+    const t = newAudioTrack(freeName(name)), chain = CHAINS.find((c) => c.id === chainId), inserts = fromRecipes(chain?.inserts ?? []);
+    update((prev) => addInserts(addTrack(prev, t), t.id, inserts));
+    setUi({ trackId: t.id });
+    if (chain) toast(`${t.name} begins with the effects "${chain.name}". What is recorded stays as it came in.`, { label: 'Without effects', run: () => update((prev) => inserts.reduce((q, i) => removeInsert(q, i.id), prev)) });
+    void arm(t.id);
+    openDialog('recording');
   };
-  /** Delete channels of the band and tracks alike, as one step that can be undone. */
+  /** A drum track with a kit that needs no download. Another one is a choice away on the track. */
+  const addKit = async () => {
+    const [{ FACTORY }, { loadEntry }] = await Promise.all([import('../instruments/library'), import('../instruments/load')]);
+    const now = api.current(), kit = FACTORY.find((e) => e.drums), done = kit && loadEntry(now, { ...kit, name: freeName('Drum kit') }, null);
+    if (!done) return;
+    update(() => done.project);
+    setUi({ trackId: done.track.id });
+    showEditor('drums');
+  };
+  /** Copy the chosen tracks. Chords, bass and drums of the band are there once. */
+  const duplicate = (...ids: string[]) => {
+    const copies = new Map(ids.filter((id) => api.current().tracks.some((t) => t.id === id)).map((id) => [id, uid()])), wanted = copies.size;
+    const now = update((prev) => duplicateMany(prev, copies)), made = [...copies.values()].filter((id) => now.tracks.some((t) => t.id === id));
+    if (made.length < wanted) toast(wanted === 1 ? 'The song has no room for a copy of this track.' : `The song had room for ${made.length} of ${wanted} copies.`);
+    if (!made.length) return;
+    if (wanted > 1) setView({ picked: new Set(made) });
+    setUi({ trackId: made[0] });
+  };
+  /** Delete channels of the band, tracks and buses alike, as one step that can be undone. */
   const remove = (...ids: string[]) => {
-    const before = api.current(), order = channelOrder(before), gone = order.filter((id) => ids.includes(id));
+    const before = api.current(), order = choosable(before), gone = order.filter((id) => ids.includes(id));
     if (!gone.length) return;
-    const what = gone.length === 1 ? channelName(before, gone[0]) : `${gone.length} tracks`, last = order.indexOf(gone[gone.length - 1]);
-    const next = order.slice(last + 1).find((id) => !gone.includes(id)) ?? order.filter((id) => !gone.includes(id)).at(-1);
-    update((prev) => removeChannels(prev, gone));
+    const what = gone.length === 1 ? channelName(before, gone[0]) : `${gone.length} ${gone.some((id) => busOf(before, id)) ? 'channels' : 'tracks'}`, last = order.indexOf(gone[gone.length - 1]);
+    const tracks = shownOrder(before), next = [...order.slice(last + 1), ...order.slice(0, last).reverse()].find((id) => !gone.includes(id) && tracks.includes(id));
+    update((prev) => removeMany(prev, gone));
+    clearChosen();
     setUi({ trackId: next ?? null });
     toast(`Deleted ${what}`, { label: 'Undo', run: () => {
       if (api.current().id !== before.id) { toast(`${what} belonged to "${before.name}", which is not open now.`); return; }
-      update((prev) => restoreChannels(prev, before, gone));
+      update((prev) => restoreMany(prev, before, gone));
       setUi({ trackId: gone[0] });
     } });
   };
-  const rename = (id: string, name: string) => update((prev) => (isBand(id) ? setLook(prev, id, { name: name.trim().slice(0, LIMITS.trackName) }) : busOf(prev, id) ? updateBus(prev, id, { name }) : updateTrack(prev, id, { name: name.slice(0, LIMITS.trackName) })));
-  const recolour = (id: string, colour: number) => update((prev) => (isBand(id) ? setLook(prev, id, { colour }) : busOf(prev, id) ? updateBus(prev, id, { colour }) : updateTrack(prev, id, { colour })));
-  const move = (id: string, by: number) => update((prev) => { if (busOf(prev, id)) return moveBus(prev, id, by); const at = channelOrder(prev).indexOf(id); return at < 0 || at + by < 0 ? prev : moveChannels(prev, new Set([id]), by > 0 ? at + by + 1 : at + by); });
-  const toggle = (id: string, what: 'mute' | 'solo') => update((prev) => toggleChannel(prev, id, what));
+  const rename = (id: string, name: string) => update((prev) => {
+    const folder = prev.stacks.find((s) => s.id === id || s.bus === id);
+    return folder ? updateStack(prev, folder.id, { name }) : isBand(id) ? setLook(prev, id, { name: name.trim().slice(0, LIMITS.trackName) }) : busOf(prev, id) ? updateBus(prev, id, { name }) : updateTrack(prev, id, { name: name.slice(0, LIMITS.trackName) });
+  });
+  const paint = (prev: Project, id: string, colour: number): Project => {
+    const folder = prev.stacks.find((s) => s.bus === id);
+    return folder ? updateStack(prev, folder.id, { colour }) : isBand(id) ? setLook(prev, id, { colour }) : busOf(prev, id) ? updateBus(prev, id, { colour }) : updateTrack(prev, id, { colour });
+  };
+  const recolour = (ids: readonly string[], colour: number) => update((prev) => ids.reduce((q, id) => paint(q, id, colour), prev));
+  const move = (ids: readonly string[], by: 1 | -1, whole = false) => update((prev) => (ids.length === 1 && busOf(prev, ids[0]) ? moveBus(prev, ids[0], by) : stepChannels(prev, ids, by, whole)));
+  /** Flip one channel, and bring all that are chosen with it to the same. */
+  const toggle = (id: string, what: 'mute' | 'solo') => update((prev) => setMany(prev, together(prev, id), what, !isOn(prev, id, what)));
+  const setAll = (ids: readonly string[], what: 'mute' | 'solo', on: boolean) => update((prev) => setMany(prev, ids, what, on));
+  /** Hide channels from the timeline and the mixer. They go on playing. */
+  const hide = (ids: readonly string[]) => {
+    const before = api.current(), order = shownOrder(before), gone = order.filter((id) => ids.includes(id));
+    if (!gone.length) return;
+    const armed = getRecording().armed;
+    if (armed && gone.includes(armed)) disarm();
+    const now = update((prev) => setHidden(prev, gone, true)), what = gone.length === 1 ? channelName(now, gone[0]) : `${gone.length} tracks`;
+    const next = [...order.slice(order.indexOf(gone[0])), ...order.slice(0, order.indexOf(gone[0])).reverse()].find((id) => !now.looks[id]?.hidden);
+    clearChosen();
+    if (next) setUi({ trackId: next });
+    const alone = gone.filter((id) => isOn(now, id, 'solo'));
+    toast(alone.length ? `${alone.map((id) => channelName(now, id)).join(', ')} ${alone.length > 1 ? 'stay' : 'stays'} in view until solo is off.` : `Hid ${what}. ${gone.length === 1 ? 'It still plays' : 'They still play'}.`, { label: 'Show', run: () => show(gone) });
+  };
+  const show = (ids: readonly string[]) => update((prev) => setHidden(prev, ids, false));
   /** Hear a level while its fader is still moving, without rebuilding the song. */
-  const previewVolume = (id: string, v: number) => preview(setChannelVolume(api.current(), id, v));
-  const setVolume = (id: string, v: number, key?: string) => update((prev) => setChannelVolume(prev, id, v), { key });
+  const previewVolume = (id: string, v: number) => preview(setVolumes(api.current(), together(api.current(), id), id, v));
+  const setVolume = (id: string, v: number, key?: string) => update((prev) => setVolumes(prev, together(prev, id), id, v), { key });
   const previewPan = (id: string, pan: number) => preview(setChannelPan(api.current(), id, pan));
   const setPan = (id: string, pan: number, key?: string) => update((prev) => setChannelPan(prev, id, pan), { key });
 
@@ -89,23 +144,79 @@ export function useChannelActions() {
     setUi({ trackId: bus.id });
     return bus.id;
   };
-  const deleteBus = (id: string) => {
-    const before = api.current(), gone = busOf(before, id);
-    if (!gone) return;
-    update((prev) => removeBus(prev, id));
-    setUi({ trackId: null });
-    toast(`Removed ${gone.name}. What went through it goes to the master.`, { label: 'Undo', run: () => {
-      if (api.current().id !== before.id) { toast(`${gone.name} was in "${before.name}", which is not open now.`); return; }
-      update((prev) => restoreBus(prev, before, id));
-      setUi({ trackId: id });
-    } });
-  };
-  /** Route the picked channels through one new bus. */
-  const group = () => {
-    const ids = [...getView().picked].filter((id) => id !== 'master'), bus = newBus(api.current(), 'Group');
+  /** Route channels through one new bus. */
+  const group = (ids: readonly string[]) => {
+    const bus = newBus(api.current(), 'Group');
     update((prev) => groupChannels(prev, ids, bus));
-    setView({ picked: new Set() });
+    clearChosen();
     if (busOf(api.current(), bus.id)) setUi({ trackId: bus.id });
+  };
+
+  // ---------- folders ----------
+
+  const fold = (id: string, closed: boolean) => update((prev) => updateStack(prev, id, { closed }), { record: false });
+  /** Put tracks in a new folder. Returns its id, so that its name can be typed at once. */
+  const folder = (ids: readonly string[], withBus: boolean) => {
+    const s = newStack(api.current()), bus = { ...newBus(api.current(), s.name), colour: s.colour };
+    update((prev) => makeStack(prev, ids, withBus ? { ...s, name: bus.name } : s, withBus ? bus : undefined));
+    clearChosen();
+    return s.id;
+  };
+  const place = (ids: readonly string[], stack: string | null | undefined, before: string | null) => update((prev) => placeChannels(prev, ids, stack, before));
+  const folderItem = (ids: readonly string[]): MenuItem => {
+    const inside = ids.map((id) => stackOf(p, id)?.id), full = stacksFull(p), why = `a song holds up to ${DAW_LIMITS.stacks} folders`;
+    return {
+      id: 'folder', label: 'Folder', items: [
+        { id: 'new', label: 'New folder', disabled: full, why, run: () => { folder(ids, false); } },
+        { id: 'new-bus', label: 'New folder with one level and effects', disabled: full || busesFull, why: full ? why : `a song holds up to ${DAW_LIMITS.buses} buses`, run: () => { folder(ids, true); } },
+        ...p.stacks.map((s, i): MenuItem => ({ id: s.id, label: s.name, rule: i === 0, checked: inside.every((x) => x === s.id), run: () => place(ids, s.id, null) })),
+        ...(inside.some(Boolean) ? [{ id: 'out', label: 'Take out of the folder', rule: true, run: () => update((prev) => { const last = membersOf(prev, stackOf(prev, ids[0])?.id ?? '').at(-1), order = shownOrder(prev); return placeChannels(prev, ids, null, (last && order[order.indexOf(last) + 1]) ?? null); }) }] : []),
+      ],
+    };
+  };
+  const colourItem = (now: number | null, run: (colour: number) => void): MenuItem => ({ id: 'colour', label: 'Colour', rule: true, items: COLOURS.map((label, i): MenuItem => ({ id: `c${i}`, label, checked: now === i, icon: <i className="swatch" style={{ background: `var(--track-${i})` }} />, run: () => run(i) })) });
+  const stepItems = (ids: readonly string[], whole = false): MenuItem[] => ([[-1, 'up', 'Move up', 'Already first'], [1, 'down', 'Move down', 'Already last']] as const).map(([by, id, label, hint]) => {
+    const stuck = !canStep(p, ids, by, whole), mixed = !whole && ids.some((x) => stackOf(p, x)?.id !== stackOf(p, ids[0])?.id);
+    return { id, label, disabled: stuck, hint: stuck && !mixed ? hint : undefined, why: mixed ? 'some are in a folder and some are not' : undefined, run: () => move(ids, by, whole) };
+  });
+  const stackItems = (id: string, startRename: () => void): MenuItem[] => {
+    const s = p.stacks.find((x) => x.id === id);
+    if (!s) return [];
+    const ids = membersOf(p, id), bus = stackBus(p, s);
+    return [
+      { id: 'fold', label: s.closed ? 'Unfold' : 'Fold', run: () => fold(id, !s.closed) },
+      { id: 'choose', label: ids.length === 1 ? 'Select its track' : `Select its ${ids.length} tracks`, run: () => { setView({ picked: new Set(ids) }); setUi({ trackId: ids[0] }); } },
+      { id: 'solo', label: 'Solo', checked: (bus ? [bus.id] : ids).every((x) => isOn(p, x, 'solo')), run: () => update((prev) => { const own = bus ? [bus.id] : ids; return setMany(prev, own, 'solo', !own.every((x) => isOn(prev, x, 'solo'))); }) },
+      { id: 'rename', label: 'Rename', run: startRename },
+      ...stepItems(ids, true),
+      colourItem(s.colour, (colour) => update((prev) => updateStack(prev, id, { colour }))),
+      bus ? { id: 'mixer', label: 'Show its bus in the mixer', run: () => { setUi({ trackId: bus.id }); showEditor('mixer'); } }
+        : { id: 'bus', label: 'Give it one level and effects', disabled: busesFull, why: `a song holds up to ${DAW_LIMITS.buses} buses`, run: () => update((prev) => giveBus(prev, id, newBus(prev))) },
+      ...(bus ? [{ id: 'nobus', label: 'Remove its level and effects', run: () => update((prev) => takeBus(prev, id)) }] : []),
+      { id: 'hide', label: 'Hide', run: () => hide(ids) },
+      { id: 'apart', label: 'Take the folder apart', rule: true, run: () => update((prev) => dissolve(prev, id)) },
+      { id: 'delete', label: ids.length === 1 ? 'Delete with its track' : `Delete with its ${ids.length} tracks`, danger: true, run: () => remove(...ids, ...ownBusOf(p, id)) },
+    ];
+  };
+  /** What can be done to several channels together. Everything is one step to undo. */
+  const manyItems = (ids: readonly string[]): MenuItem[] => {
+    const tracks = ids.filter((id) => !busOf(p, id)), copies = ids.filter((id) => p.tracks.some((t) => t.id === id)), muted = ids.every((id) => isOn(p, id, 'mute')), alone = ids.every((id) => isOn(p, id, 'solo'));
+    return [
+      { id: 'mute', label: muted ? 'Unmute' : 'Mute', run: () => update((prev) => setMany(prev, ids, 'mute', !muted)) },
+      { id: 'solo', label: alone ? 'Solo off' : 'Solo', run: () => update((prev) => setMany(prev, ids, 'solo', !alone)) },
+      colourItem(null, (colour) => recolour(ids, colour)),
+      ...(tracks.length === ids.length ? [folderItem(ids)] : []),
+      { id: 'group', label: 'Send through a new bus', disabled: busesFull, why: `a song holds up to ${DAW_LIMITS.buses} buses`, run: () => group(ids) },
+      ...(tracks.length === ids.length ? stepItems(ids).map((m, i) => (i ? m : { ...m, rule: true })) : []),
+      ...(copies.length ? [{ id: 'duplicate', label: copies.length === 1 ? 'Duplicate 1 track' : `Duplicate ${copies.length} tracks`, disabled: full, hint: fullHint, run: () => duplicate(...copies) }] : []),
+      ...(tracks.length ? [{ id: 'hide', label: 'Hide', run: () => hide(tracks) }] : []),
+      { id: 'delete', label: `Delete ${ids.length} ${tracks.length === ids.length ? 'tracks' : 'channels'}`, danger: true, rule: true, run: () => remove(...ids) },
+    ];
+  };
+  /** Hidden channels by name, to show again. */
+  const hiddenItems = (): MenuItem[] => {
+    const ids = hiddenIn(p);
+    return [{ id: 'all', label: 'Show all', run: () => show(ids) }, ...ids.map((id, i): MenuItem => ({ id, label: channelName(p, id), rule: i === 0, hint: isOn(p, id, 'mute') ? 'Muted' : undefined, run: () => { show([id]); setUi({ trackId: id }); } }))];
   };
 
   // ---------- whole channels ----------
@@ -141,12 +252,12 @@ export function useChannelActions() {
     } catch (e) { toast(`${name} could not be frozen. ${e instanceof Error ? e.message : ''}`.trim(), undefined, true); }
   };
   const channelItems = (id: string): MenuItem[] => {
-    const picked = getView().picked.has(id), colour = busOf(p, id)?.colour ?? p.tracks.find((t) => t.id === id)?.colour ?? p.looks[id]?.colour ?? null;
+    const colour = busOf(p, id)?.colour ?? p.tracks.find((t) => t.id === id)?.colour ?? p.looks[id]?.colour ?? null;
     return [
-      ...(id === 'master' ? [] : [{ id: 'colour', label: 'Colour', rule: true, items: COLOURS.map((label, i): MenuItem => ({ id: `c${i}`, label, checked: colour === i, icon: <i className="swatch" style={{ background: `var(--track-${i})` }} />, run: () => recolour(id, i) })) }]),
+      ...(id === 'master' ? [] : [colourItem(colour, (c) => recolour([id], c))]),
       { id: 'copy-strip', label: 'Copy channel settings', rule: id === 'master', run: () => copy(id) },
       { id: 'paste-strip', label: copied ? `Paste settings of ${copied.from}` : 'Paste channel settings', disabled: !copied, why: 'nothing is copied yet', run: () => paste(id) },
-      ...(id === 'master' ? [] : [{ id: 'pick', label: picked ? 'Take out of the group selection' : 'Pick for a group', run: () => { pick(id); showEditor('mixer'); } }]),
+      ...(id === 'master' ? [] : [{ id: 'pick', label: 'Select several', run: () => { setView({ picked: new Set([id]) }); setUi({ trackId: id }); } }]),
       ...(id === 'master' || busOf(p, id) ? [] : [{ id: 'bounce', label: 'Bounce to a new audio track', disabled: full || !!bouncing, why: bouncing ? 'another bounce is running' : fullHint, run: () => void bounce(id) }]),
       ...(id === 'master' || busOf(p, id) ? [] : [isFrozen(p, id)
         ? { id: 'freeze', label: 'Unfreeze', run: () => update((prev) => unfreeze(prev, [id])) }
@@ -174,38 +285,65 @@ export function useChannelActions() {
     // A plain instrument takes the place of a loaded sound, which would otherwise go on playing.
     return [browse, ...TRACK_INSTRUMENT_IDS.map((i, k) => ({ id: i, label: instrumentLabel(i), rule: k === 0, checked: !t.patch && t.instrument === i, run: () => update((prev) => updateTrack(prev, id, { instrument: i, patch: null })) }))];
   };
+  const missing = BAND_CHANNELS.filter((c) => !hasBand(p, c));
+  /** Chords, bass and drums that play by themselves, with a progression to begin from when the song has none. */
+  const addPlayers = () => { update(startBand); setUi({ trackId: 'chords' }); showEditor('chords'); };
+  /** What a track can be added for. The menu and an empty song offer the same. */
+  const starts = (): Start[] => [
+    { id: 'voice', label: 'Voice or microphone', about: 'Record what you sing, say or play', icon: 'voice', disabled: full, run: () => addInput('Voice', 'voice-clean') },
+    { id: 'guitar', label: 'Guitar', about: 'Plug in, with a clean amplifier', icon: 'guitar', disabled: full, run: () => addInput('Guitar', 'guitar-indie-clean') },
+    { id: 'bass', label: 'Bass guitar', about: 'Plug in, with a clean bass amplifier', icon: 'bass', disabled: full, run: () => addInput('Bass guitar', 'bass-clean') },
+    { id: 'instrument', label: 'Instrument', about: 'Play or write notes', icon: 'keys', disabled: full, items: [
+      { id: 'browse', label: 'Browse all instruments…', run: () => setUi({ browser: 'instruments' }) },
+      ...instrumentItems().map((m, i) => (i ? m : { ...m, rule: true })),
+    ] },
+    { id: 'drums', label: 'Drums', about: 'Build beats from steps and pads', icon: 'drums', disabled: full, run: () => void addKit() },
+    { id: 'audio-import', label: 'Audio from files…', about: 'Bring in recordings or loops', icon: 'wave', disabled: full, run: () => runCommand('clip.import') },
+    ...(missing.length === BAND_CHANNELS.length ? [{ id: 'band', label: 'Chords, bass and drums, played for you', about: 'Begin with a chord progression', icon: 'chords' as const, run: addPlayers }] : []),
+  ];
   const addItems = (): MenuItem[] => [
-    { id: 'audio', label: 'Audio track', disabled: full, hint: fullHint, run: addAudio },
-    { id: 'audio-import', label: 'Audio from files…', disabled: full, hint: fullHint, run: () => runCommand('clip.import') },
-    ...BAND_CHANNELS.filter((c) => !hasBand(p, c)).map((c, i): MenuItem => ({ id: `band-${c}`, label: `${bandName(p, c)}, played for you`, rule: i === 0, run: () => { update((prev) => addBand(prev, c)); setUi({ trackId: c }); } })),
-    ...instrumentItems().map((m, i) => (i ? m : { ...m, rule: true })),
+    ...starts().map(({ id, label, icon, disabled, items, run }): MenuItem => ({ id, label, icon: <TrackIcon id={icon} size={16} />, disabled, hint: disabled ? fullHint : undefined, items, run, rule: id === 'instrument' || id === 'audio-import' || id === 'band' })),
+    ...missing.map((c, i): MenuItem => ({ id: `band-${c}`, label: `${bandName(p, c)}, played for you`, icon: <TrackIcon id={c} size={16} />, rule: i === 0 && missing.length < BAND_CHANNELS.length, run: () => { update((prev) => addBand(prev, c)); setUi({ trackId: c }); } })),
+    { id: 'audio', label: 'Empty audio track', rule: true, disabled: full, hint: fullHint, run: addAudio },
   ];
   const instrumentItems = (): MenuItem[] => TRACK_INSTRUMENT_IDS.map((i) => ({ id: i, label: instrumentLabel(i), disabled: full, hint: fullHint, run: () => add(i) }));
+  const iconItem = (id: string): MenuItem => {
+    const own = p.looks[id]?.icon;
+    return { id: 'icon', label: 'Icon', items: [
+      { id: 'auto', label: 'By its sound', checked: !own, run: () => update((prev) => setLook(prev, id, { icon: undefined })) },
+      ...ICONS.map((x, i): MenuItem => ({ id: x.id, label: x.name, rule: i === 0, checked: own === x.id, icon: <TrackIcon id={x.id} size={16} />, run: () => update((prev) => setLook(prev, id, { icon: x.id })) })),
+    ] };
+  };
+
+  const withIcon = (id: string) => channelItems(id).flatMap((m) => (m.id === 'colour' ? [m, iconItem(id)] : [m]));
 
   /** The channel's own menu. `compact` also lists what small screens have no room to show. */
   const menuItems = (id: string, startRename: () => void, compact = false): MenuItem[] => {
     const sounds: MenuItem[] = compact ? soundItems(id).map((m, i) => ({ ...m, rule: i === 0 || m.rule })) : [];
     if (id === 'master') return channelItems(id);
+    if (p.stacks.some((x) => x.id === id)) return stackItems(id, startRename);
+    const chosen = together(p, id);
+    if (chosen.length > 1) return manyItems(chosen);
     if (busOf(p, id)) {
       const at = p.buses.findIndex((b) => b.id === id), users = Object.values(p.strips).filter((s) => s.output === id || s.sends.some((x) => x.bus === id)).length;
       return [
         { id: 'rename', label: 'Rename', run: startRename },
-        { id: 'up', label: 'Move left', disabled: at <= 0, hint: at <= 0 ? 'Already first' : undefined, run: () => move(id, -1) },
-        { id: 'down', label: 'Move right', disabled: at === p.buses.length - 1, hint: at === p.buses.length - 1 ? 'Already last' : undefined, run: () => move(id, 1) },
+        { id: 'up', label: 'Move left', disabled: at <= 0, hint: at <= 0 ? 'Already first' : undefined, run: () => move([id], -1) },
+        { id: 'down', label: 'Move right', disabled: at === p.buses.length - 1, hint: at === p.buses.length - 1 ? 'Already last' : undefined, run: () => move([id], 1) },
         ...channelItems(id),
-        { id: 'delete', label: 'Remove bus', hint: users ? `Used by ${users}` : undefined, danger: true, rule: true, run: () => deleteBus(id) },
+        { id: 'delete', label: 'Remove bus', hint: users ? `Used by ${users}` : undefined, danger: true, rule: true, run: () => remove(id) },
       ];
     }
-    const at = channelOrder(p).indexOf(id), count = channelOrder(p).length;
     if (isBand(id)) {
       const comp: MenuItem[] = id === 'chords' ? COMP_STYLES.map((c, i) => ({ id: `comp-${c.value}`, label: `${c.label} rhythm`, rule: i === 0, checked: p.playback.comp === c.value, run: () => update((prev) => updatePlayback(prev, { comp: c.value })) })) : [];
       return [
         { id: 'edit', label: id === 'drums' ? 'Edit the beat' : 'Edit the chords', run: () => showEditor(id === 'drums' ? 'drums' : 'chords') },
         { id: 'mixer', label: 'Show in the mixer', run: () => { setUi({ trackId: id }); showEditor('mixer'); } },
         { id: 'rename', label: 'Rename', rule: true, run: startRename },
-        { id: 'up', label: 'Move up', disabled: at <= 0, hint: at <= 0 ? 'Already first' : undefined, run: () => move(id, -1) },
-        { id: 'down', label: 'Move down', disabled: at === count - 1, hint: at === count - 1 ? 'Already last' : undefined, run: () => move(id, 1) },
-        ...sounds, ...comp, ...channelItems(id),
+        ...stepItems([id]),
+        folderItem([id]),
+        { id: 'hide', label: 'Hide', run: () => hide([id]) },
+        ...sounds, ...comp, ...withIcon(id),
         { id: 'delete', label: 'Delete track', danger: true, rule: true, run: () => remove(id) },
       ];
     }
@@ -215,12 +353,13 @@ export function useChannelActions() {
       { id: 'mixer', label: 'Show in the mixer', run: () => { setUi({ trackId: id }); showEditor('mixer'); } },
       { id: 'rename', label: 'Rename', rule: true, run: startRename },
       { id: 'duplicate', label: audio ? 'Duplicate with recordings' : 'Duplicate with notes', disabled: full, hint: fullHint, run: () => duplicate(id) },
-      { id: 'up', label: 'Move up', disabled: at <= 0, hint: at <= 0 ? 'Already first' : undefined, run: () => move(id, -1) },
-      { id: 'down', label: 'Move down', disabled: at === count - 1, hint: at === count - 1 ? 'Already last' : undefined, run: () => move(id, 1) },
-      ...sounds, ...channelItems(id),
+      ...stepItems([id]),
+      folderItem([id]),
+      { id: 'hide', label: 'Hide', run: () => hide([id]) },
+      ...sounds, ...withIcon(id),
       { id: 'delete', label: 'Delete track', danger: true, rule: true, run: () => remove(id) },
     ];
   };
 
-  return { createBus, deleteBus, busesFull, group, channelItems, recolour, copy, paste, bounce, add, addAudio, full, duplicate, remove, rename, move, toggle, previewVolume, setVolume, previewPan, setPan, soundItems, addItems, menuItems };
+  return { createBus, busesFull, group, starts, fold, folder, place, manyItems, hiddenItems, setAll, hide, show, channelItems, recolour, copy, paste, bounce, add, addAudio, full, duplicate, remove, rename, move, toggle, previewVolume, setVolume, previewPan, setPan, soundItems, addItems, menuItems };
 }

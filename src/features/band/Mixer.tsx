@@ -7,11 +7,14 @@ import { Seg } from '../../components/ui';
 import { channelPan } from '../../state/mixer';
 import { updatePlayback } from '../../state/project';
 import { useBounceJob } from '../mixer/bounceJob';
-import { Level, Strip, type RecordArm } from '../mixer/Strip';
+import { Level, StackTab, Strip, type RecordArm } from '../mixer/Strip';
 import { setAllWide, setView, useView } from '../mixer/view';
-import { listBuses, listChannels, type Channel } from './channels';
+import { MenuButton } from '../../components/Menu';
+import { hiddenIn } from '../../state/stacks';
+import { listBuses, listRows, type Channel } from './channels';
 import { Fader } from './Fader';
 import { MASTER_DEFAULT, setMaster, useMaster } from './master';
+import { useChosen } from './selection';
 import { dbLabel } from './taper';
 import { useChannelActions, useSelectedChannel } from './useChannelActions';
 import './band.css';
@@ -43,8 +46,9 @@ export function Mixer({ recordArm }: MixerProps) {
   const view = useView(), job = useBounceJob(), phone = useLayout() === 'phone';
   const list = useRef<HTMLDivElement>(null);
   const pb = p.playback;
-  const master: Channel = { id: 'master', name: 'Master', sound: p.master.style === 'classic' ? 'Classic' : 'Clean', colour: 'var(--text)', band: false, kind: 'bus' as const, volume: p.master.volume, mute: false, solo: false };
-  const picked = [...view.picked].filter((id) => id !== 'master');
+  const master: Channel = { id: 'master', name: 'Master', sound: p.master.style === 'classic' ? 'Classic' : 'Clean', colour: 'var(--text)', band: false, kind: 'bus', icon: 'wave', volume: p.master.volume, mute: false, solo: false };
+  const rows = listRows(p), buses = listBuses(p), hidden = hiddenIn(p);
+  const chosen = useChosen(selectedId, [...rows.filter((c) => c.kind !== 'stack'), ...buses].map((c) => c.id)), picked = chosen.ids;
 
   // Choosing a track elsewhere brings its strip into view.
   useEffect(() => {
@@ -55,7 +59,7 @@ export function Mixer({ recordArm }: MixerProps) {
     else if (strip.offsetLeft + strip.offsetWidth > el.scrollLeft + el.clientWidth) el.scrollLeft = strip.offsetLeft + strip.offsetWidth - el.clientWidth;
   }, [selectedId, p.buses.length]);
 
-  const show = (c: Channel) => <Strip key={c.id} channel={c} pan={channelPan(p, c.id)} selected={c.id === selectedId} actions={actions} arm={p.tracks.some((t) => t.id === c.id && t.kind === 'audio') ? recordArm?.(c.id) : undefined} />;
+  const show = (c: Channel) => <Strip key={c.id} channel={c} pan={channelPan(p, c.id)} selected={c.id === selectedId} actions={actions} chosen={chosen} arm={p.tracks.some((t) => t.id === c.id && t.kind === 'audio') ? recordArm?.(c.id) : undefined} />;
   const end = show(master);
   return (
     <div className="mixer">
@@ -65,7 +69,10 @@ export function Mixer({ recordArm }: MixerProps) {
           <>
             <Seg label="Width of the strips" value={view.turned.size ? '' : view.wide ? 'wide' : 'narrow'} options={[{ value: 'wide', label: 'Wide' }, { value: 'narrow', label: 'Narrow' }]} onChange={(w) => setAllWide(w === 'wide')} />
             <button type="button" className="btn" disabled={actions.busesFull} title="Add a bus, which several channels can go through together" onClick={() => actions.createBus()}><IconPlus size={13} />Bus</button>
-            <button type="button" className="btn" disabled={!picked.length || actions.busesFull} title={picked.length ? 'Send the picked channels through a new bus' : 'Shift-click the names of channels to pick them first'} onClick={actions.group}>Group{picked.length > 0 && ` ${picked.length}`}</button>
+            <button type="button" className="btn" disabled={!picked.length || actions.busesFull} title={picked.length ? 'Send the chosen channels through a new bus' : 'Choose channels first: hold Shift, Cmd or Ctrl and click their names'} onClick={() => actions.group(picked)}>Group{picked.length > 0 && ` ${picked.length}`}</button>
+            {picked.length > 0 && <MenuButton className="btn" label="What to do with the chosen channels" title="Mute, colour, folder, duplicate, delete" items={actions.manyItems(picked)}>Actions</MenuButton>}
+            {picked.length > 0 && <button type="button" className="btn ghost" onClick={chosen.clear}>Done</button>}
+            {hidden.length > 0 && <MenuButton className="btn ghost" label={`${hidden.length} hidden ${hidden.length === 1 ? 'track' : 'tracks'}`} title="Tracks that play without being shown" items={actions.hiddenItems()}>{hidden.length} hidden</MenuButton>}
           </>
         )}
         {job && <div className="bounce-job" role="status"><span>Rendering {job.name}</span><progress max={1} value={job.share} aria-label="Rendering" /><button type="button" className="icon-btn" aria-label="Cancel the bounce" title="Cancel" onClick={job.cancel}><IconX size={14} /></button></div>}
@@ -74,7 +81,7 @@ export function Mixer({ recordArm }: MixerProps) {
       {view.page === 'mastering' ? <Suspense fallback={null}><Mastering /></Suspense> : (
         <div className="mix-desk">
           <div className="mix-strips" ref={list}>
-            {listChannels(p).map(show)}
+            {rows.map((c) => (c.kind === 'stack' ? <StackTab key={c.id} channel={c} actions={actions} chosen={chosen} /> : show(c)))}
             <div className="strip click" role="group" aria-label="Click">
               <div className="strip-name">Click</div>
               <div className="strip-sound strip-note">Metronome</div>
@@ -83,7 +90,7 @@ export function Mixer({ recordArm }: MixerProps) {
               <div className="strip-ms"><button type="button" className="ms solo" aria-pressed={pb.metronome} aria-label="Metronome" title="Play the click with the song" onClick={() => api.update((prev) => updatePlayback(prev, { metronome: !prev.playback.metronome }))}>{pb.metronome ? 'On' : 'Off'}</button></div>
               <Level id="click" name="Click" value={pb.mix.click} reset={0.5} onPreview={(v) => actions.previewVolume('click', v)} onCommit={(v, key) => actions.setVolume('click', v, key)} />
             </div>
-            {listBuses(p).map(show)}
+            {buses.map(show)}
             {phone && end}
           </div>
           {!phone && end}

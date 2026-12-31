@@ -11,8 +11,10 @@ import { tempoOf } from '../../music/tempo';
 import { uid } from '../../music/theory';
 import { placeMarker, placeTempo } from '../../state/marks';
 import { barTicks } from '../../music/timing';
-import { LIMITS, moveChannels, updatePlayback } from '../../state/project';
-import { listBuses, listChannels, masterChannel } from '../band/channels';
+import { LIMITS, updatePlayback } from '../../state/project';
+import { hiddenIn, membersOf, shownOrder } from '../../state/stacks';
+import { inView, listBuses, listChannels, listRows, masterChannel, rowOf } from '../band/channels';
+import { together, useChosen } from '../band/selection';
 import { useChannelActions, useSelectedChannel } from '../band/useChannelActions';
 import { firstTarget, targetsOf } from './automation';
 import { AutomationHead } from './AutomationHead';
@@ -22,6 +24,9 @@ import { MarkDialog, MarksLane } from './MarksLane';
 import { Ruler } from './Ruler';
 import { SectionDialog } from './SectionDialog';
 import { SectionLane } from './SectionLane';
+import { StackHeader } from './StackHeader';
+import { StartPanel } from './StartPanel';
+import { dropAt, type TrackDrop } from './trackDrop';
 import { TrackHeader } from './TrackHeader';
 import { useClipActions } from './useClipActions';
 import { useFileDrop } from './useFileDrop';
@@ -48,7 +53,10 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
   const { zoom: mode, follow, tall, automation, targets } = useArrange();
   const rowH = (phone ? 72 : coarse ? 60 : 46) + (tall ? 40 : automation && !coarse ? 18 : 0);
   // Buses and the master have nothing on the timeline but their automation.
-  const channels = useMemo(() => (automation ? [...listChannels(p), ...listBuses(p), masterChannel(p)] : listChannels(p)), [p, automation]);
+  const channels = useMemo(() => (automation ? [...listChannels(p).filter((c) => inView(p, c)), ...listBuses(p), masterChannel(p)] : listRows(p)), [p, automation]);
+  const seen = useMemo(() => channels.filter((c) => c.kind !== 'stack' && c.kind !== 'bus').map((c) => c.id), [channels]);
+  const chosen = useChosen(selectedId, seen), hidden = hiddenIn(p), nothing = !shownOrder(p).length;
+  const selectedRow = rowOf(p, channels, selectedId);
   const lines = useMemo(() => (automation ? new Map(channels.map((c) => {
     const all = targetsOf(p, c.id), chosen = targets[`${p.id}/${c.id}`];
     return [c.id, { all, target: all.find((t) => t.id === chosen) ?? all.find((t) => t.id === firstTarget(p, c.id)) ?? all[0] }] as const;
@@ -66,7 +74,8 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
   const ppt = zoom / barTicks(ts);
   const grid = useMemo(() => gridAt(metres, zoom), [metres, zoom]);
   const width = Math.max(viewW, Math.ceil(total * ppt) + (mode === 'fit' ? 48 : TAIL));
-  const height = channels.length * rowH;
+  // On a phone, the row after the last track says what is hidden.
+  const height = channels.length * rowH + (phone && hidden.length ? 44 : 0);
 
   const readScroll = useCallback(() => {
     const el = scroller.current;
@@ -202,7 +211,7 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
 
   const heads = useRef<HTMLDivElement>(null);
   const trackDrag = useRef<{ id: string; y: number; pointer: number; moved: boolean } | null>(null);
-  const [trackDrop, setTrackDrop] = useState<{ id: string; from: number; /** The gap it goes to, counting from the top. */ to: number } | null>(null);
+  const [trackDrop, setTrackDrop] = useState<{ /** What moves: tracks, or everything in a folder. */ ids: readonly string[]; stack: string | null; to: TrackDrop } | null>(null);
   const onTrackDown = (e: PointerEvent, id: string) => {
     if (e.button || e.pointerType === 'touch') return;
     trackDrag.current = { id, y: e.clientY, pointer: e.pointerId, moved: false };
@@ -212,11 +221,11 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
     if (d && !e.buttons) { trackDrag.current = null; return; }
     if (!d || (!d.moved && Math.abs(e.clientY - d.y) < 6)) return;
     if (!d.moved) { d.moved = true; heads.current!.setPointerCapture(d.pointer); }
-    const slot = Math.round((e.clientY - heads.current!.getBoundingClientRect().top) / rowH);
-    setTrackDrop({ id: d.id, from: channels.findIndex((c) => c.id === d.id), to: Math.min(channels.length, Math.max(0, slot)) });
+    const stack = p.stacks.some((s) => s.id === d.id) ? d.id : null;
+    setTrackDrop({ ids: stack ? membersOf(p, stack) : together(p, d.id).filter((id) => seen.includes(id)), stack, to: dropAt(channels, (e.clientY - heads.current!.getBoundingClientRect().top) / rowH, !!stack) });
   };
   const onTrackUp = () => {
-    if (trackDrop) { api.update((prev) => moveChannels(prev, new Set([trackDrop.id]), trackDrop.to)); setUi({ trackId: trackDrop.id }); }
+    if (trackDrop) { tracks.place(trackDrop.ids, trackDrop.stack ? undefined : trackDrop.to.stack, trackDrop.to.before); if (!trackDrop.stack && !chosen.ids.length) setUi({ trackId: trackDrop.ids[0] }); }
     trackDrag.current = null;
     setTrackDrop(null);
   };
@@ -240,7 +249,7 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
   };
 
   // ---------- commands ----------
-  const channel = channels.find((c) => c.id === selectedId);
+  const channel = channels.find((c) => c.id === selectedId), several = chosen.ids.length > 1, kind = chosen.ids.some((id) => p.buses.some((b) => b.id === id)) ? 'channel' : 'track', them = several ? `${chosen.ids.length} ${kind}s` : channel?.name ?? 'track';
   const section = p.sections[active];
   const lastSection = p.sections.length - 1;
   useCommands([
@@ -251,9 +260,11 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
     { id: 'song.left', label: 'Move section earlier', menu: 'Song', group: 'section', keys: ['Alt+ArrowLeft'], enabled: active > 0, run: () => sections.move(active, active - 1) },
     { id: 'song.right', label: 'Move section later', menu: 'Song', group: 'section', keys: ['Alt+ArrowRight'], enabled: active < lastSection, run: () => sections.move(active, active + 1) },
     { id: 'song.delete', label: 'Delete section', menu: 'Song', group: 'section', keys: ['Alt+Backspace'], run: () => sections.remove(active) },
-    { id: 'song.mute', label: `Mute ${channel?.name ?? 'track'}`, menu: 'Song', group: 'track', keys: ['Alt+M'], enabled: !!channel, checked: !!channel?.mute, run: () => { if (channel) tracks.toggle(channel.id, 'mute'); } },
-    { id: 'song.solo', label: `Solo ${channel?.name ?? 'track'}`, menu: 'Song', group: 'track', keys: ['Alt+O'], enabled: !!channel, checked: !!channel?.solo, run: () => { if (channel) tracks.toggle(channel.id, 'solo'); } },
-    { id: 'song.trackdelete', label: `Delete ${channel?.name ?? 'track'}`, menu: 'Song', group: 'track', keys: ['Alt+Shift+Backspace'], enabled: !!channel, run: () => { if (channel) tracks.remove(channel.id); } },
+    { id: 'song.mute', label: `Mute ${them}`, menu: 'Song', group: 'track', keys: ['Alt+M'], enabled: !!channel, checked: !!channel?.mute, run: () => { if (channel) tracks.toggle(channel.id, 'mute'); } },
+    { id: 'song.solo', label: `Solo ${them}`, menu: 'Song', group: 'track', keys: ['Alt+O'], enabled: !!channel, checked: !!channel?.solo, run: () => { if (channel) tracks.toggle(channel.id, 'solo'); } },
+    { id: 'song.trackdelete', label: `Delete ${them}`, menu: 'Song', group: 'track', keys: ['Alt+Shift+Backspace'], enabled: !!channel, run: () => { if (channel) tracks.remove(...together(p, channel.id)); } },
+    { id: 'song.trackall', label: 'Select all tracks', menu: 'Song', group: 'track', enabled: seen.length > 0, run: () => chosen.all(seen) },
+    { id: 'song.trackshow', label: 'Show hidden tracks', menu: 'Song', group: 'track', enabled: hidden.length > 0, why: 'no track is hidden', run: () => tracks.show(hidden) },
     { id: 'song.marker', label: 'Add marker at the playhead', menu: 'Song', group: 'marks', keys: ['Alt+J'], run: addMark },
     { id: 'song.tempo', label: 'Change tempo at the playhead…', menu: 'Song', group: 'marks', keys: ['Alt+B'], run: addTempo },
     { id: 'play.loopsection', label: 'Loop this section', menu: 'Playback', group: 'loop', keys: ['Alt+L'], run: () => loopSection(active) },
@@ -288,7 +299,7 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
               </>
             ) : (
               <>
-                {addButton}
+                <span className="arr-corner-start">{addButton}{hidden.length > 0 && <MenuButton className="arr-hidden" label={`${hidden.length} hidden ${hidden.length === 1 ? 'track' : 'tracks'}`} title="Tracks that play without being shown" items={tracks.hiddenItems()}>{hidden.length} hidden</MenuButton>}</span>
                 <button type="button" className="icon-btn automation" aria-pressed={automation} aria-label="Show automation" title="Show automation" onClick={() => setArrange({ automation: !automation })}><IconAutomation size={15} /></button>
                 <button type="button" className="icon-btn" aria-pressed={follow} aria-label="Follow the playhead" title="Follow the playhead" onClick={() => setArrange({ follow: !follow })}><IconFollow size={15} /></button>
                 <span className="arr-zoom" role="group" aria-label="Zoom">
@@ -307,16 +318,28 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
               renaming={renamingSection} onRename={setRenamingSection} onLength={setLengthOf} onLoop={loopSection} onOpen={(i) => { sections.select(i); showEditor('chords'); }} />
           </div>
           <div className="arr-heads" ref={heads} style={{ height }} onPointerMove={onTrackMove} onPointerUp={onTrackUp} onPointerCancel={() => { trackDrag.current = null; setTrackDrop(null); }}>
-            {channels.map((c) => (lines ? <AutomationHead key={c.id} channel={c} selected={c.id === selectedId} target={lines.get(c.id)!.target.id} targets={lines.get(c.id)!.all} /> : (
-              <TrackHeader key={c.id} channel={c} selected={c.id === selectedId} compact={compact} renaming={renamingTrack === c.id} dragging={trackDrop?.id === c.id} onRename={setRenamingTrack} actions={tracks} onDragStart={onTrackDown} />
+            {channels.map((c) => (c.kind === 'stack' ? (
+              <StackHeader key={c.id} channel={c} selected={channels[selectedRow]?.id === c.id || (chosen.ids.length > 0 && c.members!.every(chosen.has))} compact={compact} renaming={renamingTrack === c.id} dragging={trackDrop?.stack === c.id} target={!!trackDrop?.to.onto && trackDrop.to.stack === c.id} onRename={setRenamingTrack} actions={tracks} chosen={chosen} onDragStart={onTrackDown} />
+            ) : lines ? <AutomationHead key={c.id} channel={c} selected={c.id === selectedId} target={lines.get(c.id)!.target.id} targets={lines.get(c.id)!.all} /> : (
+              <TrackHeader key={c.id} channel={c} selected={c.id === selectedId} compact={compact} renaming={renamingTrack === c.id} dragging={!!trackDrop?.ids.includes(c.id)} folder={c.stack && channels.find((x) => x.id === c.stack)?.colour} onRename={setRenamingTrack} actions={tracks} chosen={chosen} onDragStart={onTrackDown} />
             )))}
-            {trackDrop && trackDrop.to !== trackDrop.from && trackDrop.to !== trackDrop.from + 1 && <i className="arr-track-drop" style={{ top: trackDrop.to * rowH }} />}
+            {trackDrop && !trackDrop.to.onto && <i className={`arr-track-drop ${trackDrop.to.stack ? 'inside' : ''}`} style={{ top: trackDrop.to.line * rowH }} />}
+            {phone && hidden.length > 0 && <MenuButton className="arr-hidden foot" label={`${hidden.length} hidden ${hidden.length === 1 ? 'track' : 'tracks'}`} items={tracks.hiddenItems()}>{hidden.length} hidden</MenuButton>}
           </div>
-          <Lanes lines={lines} arrangement={arrangement} channels={channels} rows={rows} rowH={rowH} ppt={ppt} zoom={zoom} span={span} width={width} snapping={grid} active={active} selectedId={selectedId} edges={edges} clipActions={clips} onClipMenu={(anchor, takes) => setClipMenu({ anchor, takes })} onSelect={sections.select} />
+          <Lanes lines={lines} arrangement={arrangement} channels={channels} rows={rows} rowH={rowH} ppt={ppt} zoom={zoom} span={span} width={width} snapping={grid} active={active} selectedId={selectedId} selectedRow={selectedRow} chosen={chosen} edges={edges} clipActions={clips} onClipMenu={(anchor, takes) => setClipMenu({ anchor, takes })} onSelect={sections.select} />
           <div className="arr-playhead" ref={head} aria-hidden data-testid="playhead" />
           {loop && pb.loop && [loop.start, loop.end].map((t, i) => <i key={i} className="arr-loop-line" style={{ left: headW + t * ppt, height }} />)}
         </div>
       </div>
+      {nothing && !automation && <StartPanel starts={tracks.starts()} drop={drop.handlers} />}
+      {!nothing && !channels.length && <div className="arr-start"><h2>All tracks are hidden</h2><button type="button" className="btn" onClick={() => tracks.show(hidden)}>Show them</button></div>}
+      {chosen.ids.length > 0 && (
+        <div className="arr-chosen" role="group" aria-label="Chosen tracks">
+          <span role="status">{chosen.ids.length} {chosen.ids.length === 1 ? kind : `${kind}s`}</span>
+          <MenuButton className="btn" label="What to do with the chosen tracks" title="Mute, colour, folder, duplicate, delete" items={tracks.manyItems(chosen.ids)}>Actions</MenuButton>
+          <button type="button" className="btn ghost" onClick={chosen.clear}>Done</button>
+        </div>
+      )}
       <MarkDialog id={mark} onClose={() => setMark(null)} />
       {clipMenu && <MenuPopup items={clipMenu.takes ? clips.takeItems() : clips.items()} anchor={clipMenu.anchor} label={clipMenu.takes ? 'Takes' : 'Recording'} onClose={() => setClipMenu(null)} />}
       {clips.busy && <p className="arr-busy" role="status">{clips.busy}</p>}
