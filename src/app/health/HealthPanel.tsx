@@ -4,24 +4,42 @@ import { engine } from '../../audio/engine';
 import { liveArrangement } from '../../audio/frozen';
 import { useQuality } from '../../audio/quality';
 import { IconX } from '../../components/Icons';
+import { missingAssets, onAssets } from '../../state/assets';
+import { assetsOf } from '../../state/daw';
+import { unfreeze } from '../../state/freeze';
+import type { Project } from '../../state/project';
 import { useBounceJob } from '../../features/mixer/bounceJob';
 import { useRecording } from '../recording';
 import { useStudio } from '../studio';
 import { useTransport } from '../transport';
 import { changeQuality, freezeSeveral } from './fix';
 import { planFor, workOf } from './plan';
-import { measureSpeed } from './speed';
+import { measureSpeed, speedText } from './speed';
 import { clearDropouts, closeHealth, countsDropouts, useHealth } from './store';
 
 const list = (names: readonly string[]) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]);
 const mb = (bytes: number) => `${Math.round(bytes / 2 ** 20)} MB`;
 const ROWS = 6;
 
+/** The files of the song that are not on this device. */
+function useGone(p: Project): ReadonlySet<string> {
+  const [gone, setGone] = useState<ReadonlySet<string>>(() => new Set()), needs = useMemo(() => [...assetsOf(p)].sort().join(' '), [p]);
+  useEffect(() => {
+    let live = true;
+    const look = () => { void missingAssets(needs ? needs.split(' ') : []).then((ids) => { if (live) setGone(new Set(ids)); }, () => { /* the storage says so itself */ }); };
+    look();
+    const stop = onAssets(look);
+    return () => { live = false; stop(); };
+  }, [needs]);
+  return gone;
+}
+
 export default function HealthPanel() {
   const { api, project: p, toast, togglePlay } = useStudio();
   const drops = useHealth((s) => s.drops), quality = useQuality(), job = useBounceJob();
   const playing = useTransport((s) => s.status === 'playing'), recording = useRecording((r) => r.status === 'recording' || r.status === 'saving');
-  const work = useMemo(() => workOf(p, liveArrangement(p)), [p]), plan = planFor(work, quality);
+  const gone = useGone(p), all = useMemo(() => workOf(p, liveArrangement(p), gone), [p, gone]), plan = planFor(all, quality);
+  const work = all.filter((w) => !w.frozen), frozen = all.filter((w) => w.frozen);
   // Delay and memory change by themselves.
   const [, again] = useState(0);
   useEffect(() => { const t = setInterval(() => again((n) => n + 1), 1000); return () => clearInterval(t); }, []);
@@ -75,7 +93,7 @@ export default function HealthPanel() {
         <div><dt>Recordings in memory</dt><dd>{mb(memory.held)}</dd></div>
         {memory.streamed > 0 && <div><dt>Read from the disk</dt><dd>{memory.streamed} long {memory.streamed === 1 ? 'recording' : 'recordings'}</dd></div>}
         <div><dt>Speed of this device</dt><dd>
-          {typeof speed === 'number' && <span role="status">{speed >= 10 ? Math.round(speed) : speed.toFixed(1)} times as fast as the song plays{speed < 2 ? ', which is tight' : ''}</span>}
+          {typeof speed === 'number' && <span role="status">{speedText(speed)}</span>}
           {speed === 'failed' && <span role="status">This part of the song could not be tried</span>}
           <button type="button" className="btn" disabled={busy || playing} title={playing ? 'Stop playback first' : 'Works out a few seconds of the song from the playhead'} onClick={() => void measure()}>{speed === 'busy' ? 'Measuring…' : 'Measure'}</button>
         </dd></div>
@@ -87,12 +105,16 @@ export default function HealthPanel() {
             <li key={w.id}>
               <span className="health-name">{w.name}</span>
               <span className="health-bar" aria-hidden><i style={{ width: `${w.share * 100}%` }} /></span>
-              <span className="health-share">{w.frozen ? 'Frozen' : `${Math.round(w.share * 100)}%`}</span>
-              {w.freezable ? <button type="button" className="btn" disabled={busy} aria-label={`Freeze ${w.name}`} onClick={() => void freezeThem([w.id])}>Freeze</button> : <span />}
+              <span className="health-share">{Math.round(w.share * 100)}%</span>
+              {w.freezable ? <button type="button" className="btn" disabled={busy} aria-label={`Freeze ${w.name}`} onClick={() => void freezeThem([w.id])}>Freeze</button> : <small>{w.lacks && 'File missing'}</small>}
             </li>
           ))}
         </ul>
       </section>}
+      {frozen.length > 0 && <div className="health-do">
+        <span>{frozen.length === 1 ? '1 track is frozen' : `${frozen.length} tracks are frozen`}: {list(frozen.map((w) => w.name))}</span>
+        <button type="button" className="btn" disabled={busy} onClick={() => api.update((prev) => unfreeze(prev, frozen.map((w) => w.id)))}>Unfreeze</button>
+      </div>}
     </>
   );
 }

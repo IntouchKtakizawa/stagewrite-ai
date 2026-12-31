@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { clearClip, getClips as clips, noteLevel, topLabel } from '../band/meters';
+import { clearClip, getClips as clips, meterWait, noteLevel, topLabel } from '../band/meters';
 import { trims } from './reference';
 import { newProject, type Project } from '../../state/project';
 import { measureLoudness } from '../../audio/fx/loudness';
@@ -22,6 +22,7 @@ describe('over full level', () => {
   it('keeps the places of the first fifty', () => { for (let i = 0; i < 80; i++) noteLevel('a', 2, i * 1000, i); expect(clips().a.times).toBe(80); expect(clips().a.at.length).toBe(50); });
 });
 it('writes a level in four characters or fewer', () => { expect([0, 0.5, 1, 1.5, 0.1, 0.01, 4].map(topLabel)).toEqual(['–', '−6.0', '0.0', '+3.5', '−20', '−40', '+12']); });
+it('draws the meters less often when frames are late, but never less than ten times a second', () => { expect([16.7, 20, 30, 40, 200].map(meterWait)).toEqual([0, 0, 50, 100, 100]); });
 
 describe('matching a reference', () => {
   const file = (integrated: number) => ({ integrated }) as never, db = (v: number) => 20 * Math.log10(v);

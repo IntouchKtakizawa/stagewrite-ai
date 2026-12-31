@@ -22,7 +22,7 @@ import { finishRecording, startRecording, useRecording } from './recording';
 import { setPlayScope, usePlayhead, useTransport } from './transport';
 import { raiseLevel, useShows, useStudio } from './studio';
 import { useRecordTarget } from './record';
-import { readLevel, watchLevel } from '../features/band/meters';
+import { drawAcross, onMeters, readLevel, watchLevel } from '../features/band/meters';
 import { ArmedInput } from '../features/record/InputMeter';
 import { AudioHealth } from './health/AudioHealth';
 import { MonitorReminder, useMonitoringNames } from '../features/meters/Monitoring';
@@ -56,7 +56,10 @@ function useTempoHere() {
   return { bpm, set, step: mark ? 0.01 : 1 };
 }
 
-/** Position display, written straight to the DOM on every frame. */
+/** Changes the text in place. Putting in a new one makes the browser style much of the page again, and so may the same one. */
+const write = (el: HTMLElement | null, text: string) => { const now = el?.firstChild; if (now && now.nodeValue !== text) now.nodeValue = text; };
+
+/** Position display, written straight to the DOM. */
 function Counter() {
   const { project: p } = useStudio();
   const tempo = useMemo(() => tempoOf({ bpm: p.bpm, tempo: p.tempo }), [p.bpm, p.tempo]);
@@ -65,8 +68,8 @@ function Counter() {
   const time = useRef<HTMLSpanElement>(null);
   usePlayhead((tick) => {
     const b = positionAt(metres, tick);
-    if (bars.current) bars.current.textContent = `${String(b.bar).padStart(3, ' ')}.${b.beat}.${b.sixteenth}`;
-    if (time.current) time.current.textContent = clock(tempo.seconds(tick));
+    write(bars.current, `${String(b.bar).padStart(3, ' ')}.${b.beat}.${b.sixteenth}`);
+    write(time.current, clock(tempo.seconds(tick)));
   });
   return (
     <div className="lcd-cell lcd-position" title="Bar, beat, sixteenth">
@@ -121,35 +124,26 @@ function RecordingWords() {
   return null;
 }
 
-/** Level of the whole mix. The peak stays for a moment, so short hits can be read. */
+/** Level of the whole mix. The peak stays for a moment, so short hits can be read. After a stop the bar falls instead of vanishing. */
 function Meter() {
-  const lit = useRef<HTMLElement>(null);
-  const mark = useRef<HTMLElement>(null);
+  const bar = useRef<HTMLCanvasElement>(null);
   const playing = useTransport((s) => s.status === 'playing');
+  const held = useRef({ level: 0, peak: 0, since: 0 });
   useEffect(() => {
-    let raf = 0, level = 0, peak = 0, since = 0;
-    const off = playing ? watchLevel('master') : () => {};
-    const show = () => {
-      if (lit.current) lit.current.style.clipPath = `inset(0 ${(1 - level) * 100}% 0 0)`;
-      if (mark.current) { mark.current.style.left = `${peak * 100}%`; mark.current.style.opacity = peak > 0.01 ? '1' : '0'; }
-    };
-    const draw = (now: number) => {
+    const m = held.current, off = playing ? watchLevel('master') : () => {};
+    const stop = onMeters((now, gone, show) => {
       // The louder side, as on the master strip.
-      const top = playing ? readLevel('master', now).peak : 0;
-      const at = place(20 * Math.log10(top || 1e-6));
-      level = Math.max(at, level - 0.02);
-      if (at >= peak) { peak = at; since = now; } else if (now - since > 1200) peak = Math.max(at, peak - 0.015);
-      show();
-      if (playing || level > 0 || peak > 0) raf = requestAnimationFrame(draw);
-    };
-    if (playing) raf = requestAnimationFrame(draw);
-    // After a stop the bar falls from where it was instead of vanishing.
-    else { const inset = /inset\(0(?:px)? ([\d.]+)%/.exec(lit.current?.style.clipPath ?? ''); level = peak = inset ? 1 - Number(inset[1]) / 100 : 0; if (level > 0) raf = requestAnimationFrame(draw); }
-    return () => { cancelAnimationFrame(raf); off(); };
+      const at = place(20 * Math.log10((playing ? readLevel('master', now).peak : 0) || 1e-6)), steps = gone * 0.06;
+      m.level = Math.max(at, m.level - 0.02 * steps);
+      if (at >= m.peak) { m.peak = at; m.since = now; } else if (now - m.since > 1200) m.peak = Math.max(at, m.peak - 0.015 * steps);
+      if (show && bar.current) drawAcross(bar.current, m.level, m.peak, 0.75, 0.9375);
+      return playing || m.level > 0 || m.peak > 0;
+    });
+    return () => { stop(); off(); };
   }, [playing]);
   return (
     <div className="meter" title="Output level in dB" aria-hidden>
-      <div className="meter-bar"><i ref={lit} /><b ref={mark} /></div>
+      <div className="meter-bar"><canvas ref={bar} /></div>
       <div className="meter-scale">{SCALE.map((db) => <span key={db} style={{ left: `${place(db) * 100}%` }}>{db}</span>)}</div>
     </div>
   );

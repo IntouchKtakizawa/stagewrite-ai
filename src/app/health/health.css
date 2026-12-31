@@ -17,6 +17,7 @@
 .health-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .health-bar { height: 6px; border-radius: 2px; background: var(--surface-2); }
 .health-bar i { display: block; height: 100%; border-radius: 2px; background: var(--muted); }
+.health-do > span { font-size: var(--t-sm); overflow-wrap: anywhere; }
 .health-share { text-align: right; font-family: var(--font-mono); }
 .out-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
 .out-ask .select { max-width: 100%; }

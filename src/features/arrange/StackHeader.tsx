@@ -18,7 +18,7 @@ interface Props {
   chosen: Chosen;
   onDragStart: (e: PointerEvent, id: string) => void;
 }
-const BusMeter = ({ id }: { id: string }) => <i className="arr-head-meter" ref={useMeter(id)} aria-hidden />;
+const BusMeter = ({ id }: { id: string }) => <canvas className="arr-head-meter" ref={useMeter(id)} aria-hidden />;
 
 /** The row of a folder: folds it, and mutes, solos and levels what is in it. */
 export function StackHeader({ channel: c, selected, compact, renaming, dragging, target, onRename, actions: a, chosen, onDragStart }: Props) {

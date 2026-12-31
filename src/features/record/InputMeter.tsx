@@ -43,11 +43,11 @@ export function InputEdge({ trackId }: { trackId: string }) {
   const edge = useRef<HTMLElement>(null);
   useEffect(() => {
     let raf = 0;
-    const draw = () => { edge.current?.style.setProperty('--level', String(Math.min(1, Math.max(0, 1 - db(inputLevel(trackId).level) / FLOOR)))); raf = requestAnimationFrame(draw); };
+    const draw = () => { if (edge.current) edge.current.style.transform = `scaleY(${Math.min(1, Math.max(0, 1 - db(inputLevel(trackId).level) / FLOOR)).toFixed(2)})`; raf = requestAnimationFrame(draw); };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
   }, [trackId]);
-  return <i className="arr-head-meter" ref={edge} aria-hidden />;
+  return <i className="arr-head-input" ref={edge} aria-hidden />;
 }
 
 /** Beside the transport while a track is armed: which device is listening, and how loud it is. */

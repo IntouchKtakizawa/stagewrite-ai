@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Prefs } from '../../app/Dialogs';
-import { setUi, useUi } from '../../app/studio';
+import { setUi, useStudio, useUi } from '../../app/studio';
 import { useRecording } from '../../app/recording';
 import { changeQuality } from '../../app/health/fix';
 import { OutputDevice } from '../../app/health/OutputDevice';
@@ -26,7 +26,7 @@ const GRID_VALUES: { value: GridValue; label: string }[] = [
 
 export function SettingsPanel({ prefs, onClose }: { prefs: Prefs; onClose: () => void }) {
   const { theme, setTheme, spelling, setSpelling } = prefs;
-  const motion = useMotion();
+  const motion = useMotion(), { openDialog } = useStudio();
   const master = useMaster();
   const grid = useUi((s) => s.grid);
   const snap = useUi((s) => s.snap);
@@ -49,6 +49,7 @@ export function SettingsPanel({ prefs, onClose }: { prefs: Prefs; onClose: () =>
           <span className="set-volume"><input type="range" min={0} max={100} value={Math.round(master * 100)} aria-label="Monitor level, this device only" onChange={(e) => setMaster(Number(e.target.value) / 100)} onDoubleClick={() => setMaster(MASTER_DEFAULT)} /><span className="mono">{Math.round(master * 100)}%</span></span>
         </Row>
         <Row label="Output"><OutputDevice /></Row>
+        <Row label="Input"><button type="button" className="btn" onClick={() => openDialog('recording')}>Recording input…</button></Row>
         <Row label="Detail while playing"><Seg value={quality.detail} onChange={(detail) => changeQuality({ detail })} label="Detail while playing" options={[{ value: 'full', label: 'Full' }, { value: 'light', label: 'Light' }]} /></Row>
         <Row label="Sound buffer"><Seg value={quality.buffer} onChange={(buffer) => changeQuality({ buffer })} label="Sound buffer" options={[{ value: 'interactive', label: 'Short' }, { value: 'balanced', label: 'Medium' }, { value: 'playback', label: 'Long' }]} /></Row>
         <OutputDelay />

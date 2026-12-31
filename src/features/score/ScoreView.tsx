@@ -30,6 +30,8 @@ const NO_WRITTEN: DisplayNote[] = [];
 /** A place on a staff, found from a point on the page. */
 interface Place { system: SystemLayout; drawn: DrawnSystem; staff: ScoreStaff; staffIndex: number; bar: number; x: number; y: number }
 
+const AROUND = 900;
+
 export function ScoreView({ arrangement }: { arrangement: Arrangement }) {
   const { api, project: p, section, flats, spell, toast } = useStudio(), track = useNoteTrack();
   const prefs = usePrefs();
@@ -82,7 +84,10 @@ export function ScoreView({ arrangement }: { arrangement: Arrangement }) {
   const total = systems.length ? tops.at(-1)! + systems.at(-1)!.height : 0;
   const drawnRef = useRef(new Map<number, DrawnSystem>());
   const register = useCallback((i: number, d: DrawnSystem | null) => { if (d) drawnRef.current.set(i, d); else drawnRef.current.delete(i); }, []);
-  const near = systems.filter((s, i) => tops[i] * scale < view.top + view.height + 900 && (tops[i] + s.height) * scale > view.top - 700);
+  /** Pixels past the view that are drawn too. What can be seen comes first and the rest in steps, so that opening a long score does not hold up the page. */
+  const [around, setAround] = useState(0);
+  useEffect(() => { if (ready !== 'ready' || around >= AROUND) return; const t = setTimeout(() => setAround(around + AROUND / 3), 30); return () => clearTimeout(t); }, [ready, around]);
+  const near = systems.filter((s, i) => tops[i] * scale < view.top + view.height + around && (tops[i] + s.height) * scale > view.top - around * 0.8);
 
   // ---- marks laid over the engraving: selection, caret, playhead. Written straight to the page. ----
   const caretEl = useRef<HTMLDivElement>(null);

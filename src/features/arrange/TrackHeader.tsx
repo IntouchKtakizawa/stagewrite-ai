@@ -31,7 +31,7 @@ interface Props {
 }
 
 function HeaderMeter({ id }: { id: string }) {
-  return <i className="arr-head-meter" ref={useMeter(id)} aria-hidden />;
+  return <canvas className="arr-head-meter" ref={useMeter(id)} aria-hidden />;
 }
 
 /** The same fader as in the mixer: a line that moves it is seen here, and a hand can take it over. */

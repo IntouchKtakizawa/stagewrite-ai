@@ -2,6 +2,9 @@ import { liveArrangement, liveMix, thin } from '../../audio/frozen';
 import { renderPcm } from '../../audio/renderAudio';
 import type { Project } from '../../state/project';
 
+/** What the number means for playing. */
+export const speedText = (x: number) => x < 1 ? 'Slower than the song plays, so playback will probably skip. Freezing tracks helps' : `${x >= 10 ? Math.round(x) : (Math.floor(x * 10) / 10).toFixed(1)} times as fast as the song plays${x < 2 ? ', which is tight' : ''}`;
+
 /** Seconds of the song that are tried. */
 const PART = 6;
 /**
