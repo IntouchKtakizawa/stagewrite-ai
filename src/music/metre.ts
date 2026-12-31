@@ -1,6 +1,6 @@
 // Where the metre changes along a song. Bars are counted through the whole song, so everything that names a bar,
 // draws a bar line or snaps to one asks here. A song in one metre has a single entry at its start.
-import { barTicks, beatTicks, pulseTicks, sameTs, STEP_TICKS, tsLabel, type TimeSignature } from './timing';
+import { barTicks, beatTicks, groupStarts, pulseTicks, sameTs, STEP_TICKS, tsLabel, type TimeSignature } from './timing';
 
 export interface Metre {
   /** Song tick from which it holds. */
@@ -88,4 +88,19 @@ export function writtenSignatures(metres: Metres): { tick: number; ts: TimeSigna
     }
     return out;
   });
+}
+
+/** How strongly the metronome sounds: the first beat of a bar, a felt beat, or a beat within a felt one, as in 7/8. */
+export type Click = 'bar' | 'beat' | 'small';
+/** Every click from one place in a bar to another, in ticks from the start of a bar. Bars follow each other. */
+export function clicksIn(ts: TimeSignature, from: number, to: number): { at: number; level: Click }[] {
+  const pulse = pulseTicks(ts), bar = barTicks(ts), felt = new Set(groupStarts(ts)), out: { at: number; level: Click }[] = [];
+  for (let at = Math.max(0, Math.ceil(from / pulse)) * pulse; at < to; at += pulse) out.push({ at, level: at % bar === 0 ? 'bar' : felt.has(at % bar) ? 'beat' : 'small' });
+  return out;
+}
+
+/** What is counted before playing from a place: a whole bar, and when that is inside a bar, also its beats up to there. */
+export function countInOf(metres: Metres, tick: number): { ts: TimeSignature; ticks: number; clicks: { at: number; level: Click }[] } {
+  const { ts, start } = barAt(metres, tick), ticks = barTicks(ts) + Math.max(0, tick - start);
+  return { ts, ticks, clicks: clicksIn(ts, 0, ticks) };
 }

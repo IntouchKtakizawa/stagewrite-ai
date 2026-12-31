@@ -5,7 +5,7 @@ import { getQuality, maxVoices } from './quality';
 import { onAssets } from '../state/assets';
 import { bassNote } from '../music/voicings';
 import type { Chord } from '../music/theory';
-import { metreAt } from '../music/metre';
+import { clicksIn, countInOf, metreAt, type Click } from '../music/metre';
 import { barTicks, COMMON_TIME, pulseTicks, STEP_TICKS, type TimeSignature } from '../music/timing';
 import { TempoMap } from '../music/tempo';
 import type { AudioClip, Insert, Patch } from '../state/daw';
@@ -193,7 +193,7 @@ class Engine {
 
   playDrum(voice: DrumVoice | 'crash', time: number, vel = 0.9) { this.desk.drum(voice, time, vel); }
 
-  click(time: number, accent: boolean) { this.desk.click(time, accent); }
+  click(time: number, level: Click) { this.desk.click(time, level); }
 
   /** Audition a single chord immediately. */
   async audition(chord: Chord, instrument: ChordInstrument): Promise<LoadResult> {
@@ -484,9 +484,9 @@ class Engine {
     let t0 = ctx.currentTime + START_DELAY;
     const { countIn } = this.opts;
     if (countIn) {
-      const { ts } = metreAt(this.arr.metres, tick), pulse = pulseTicks(ts), bar = barTicks(ts), spt = this.tempo.spt(tick);
-      for (let k = 0; k < bar; k += pulse) this.click(t0 + k * spt, k === 0);
-      t0 += bar * spt;
+      const count = countInOf(this.arr.metres, tick), spt = this.tempo.spt(tick);
+      for (const c of count.clicks) this.click(t0 + c.at * spt, c.level);
+      t0 += count.ticks * spt;
     }
     this.trail = [];
     this.anchorAt(tick, t0);
@@ -618,14 +618,13 @@ class Engine {
     if (!metronome) return;
     let seg = segmentAt(this.arr, from);
     while (seg && seg.start < to) {
-      const { ts } = metreAt(metres, seg.start), pulse = pulseTicks(ts), bar = barTicks(ts);
-      for (let k = Math.max(0, Math.ceil((from - seg.start) / pulse)) * pulse; k < seg.length && seg.start + k < to; k += pulse) this.click(Math.max(now, this.timeOf(seg.start + k)), k % bar === 0);
+      const { start, length } = seg;
+      for (const c of clicksIn(metreAt(metres, start).ts, from - start, Math.min(length, to - start))) this.click(Math.max(now, this.timeOf(start + c.at)), c.level);
       seg = this.arr.segments[this.arr.segments.indexOf(seg) + 1];
     }
     // After the last section there may still be recordings, and bars to record into.
     const { segments } = this.arr, tail = segments.length ? segments[segments.length - 1].start + segments[segments.length - 1].length : 0;
-    const { ts } = metreAt(metres, tail), pulse = pulseTicks(ts), bar = barTicks(ts);
-    for (let t = tail + Math.max(0, Math.ceil((from - tail) / pulse)) * pulse; t < to; t += pulse) this.click(Math.max(now, this.timeOf(t)), (t - tail) % bar === 0);
+    for (const c of clicksIn(metreAt(metres, tail).ts, from - tail, to - tail)) this.click(Math.max(now, this.timeOf(tail + c.at)), c.level);
   }
 
   private publish(force = false) {
@@ -633,9 +632,9 @@ class Engine {
     if (this.playing && this.ctx) {
       const left = this.countInEnd - this.heardTime();
       if (left > 0) {
-        const { ts } = metreAt(this.arr.metres, this.restTick);
-        const at = barTicks(ts) - left / this.countInSpt;
-        next = { sectionIndex: -1, chordIndex: -1, pass: 0, bar: 0, beat: Math.max(0, Math.floor(at / pulseTicks(ts))), step: 0, countIn: true };
+        const { ts, ticks } = countInOf(this.arr.metres, this.restTick);
+        const at = Math.max(0, ticks - left / this.countInSpt) % barTicks(ts);
+        next = { sectionIndex: -1, chordIndex: -1, pass: 0, bar: 0, beat: Math.floor(at / pulseTicks(ts)), step: 0, countIn: true };
       } else {
         const tick = this.tick;
         const seg = segmentAt(this.arr, tick);
