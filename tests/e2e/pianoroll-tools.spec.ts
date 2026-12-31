@@ -188,6 +188,18 @@ test('finds the chords of a part and writes them only when asked', async ({ page
   await expect.poll(async () => (await storedSong<Song>(page)).sections[0].chords).toEqual([]);
 });
 
+test('chords found in a song without a Chords track bring the track that plays them, in the same step', async ({ page }) => {
+  await open(page, CHORDS, { schemaVersion: 5, band: [] });
+  const track = page.locator('.arr-head[aria-label="Chords"]');
+  await expect(track).toHaveCount(0);
+  await choose(page, 'Note tools', 'Find chords');
+  await page.getByRole('dialog', { name: 'Find chords' }).getByRole('button', { name: 'Add to Verse' }).click();
+  await expect(track).toHaveCount(1);
+  await undo(page);
+  await expect(track).toHaveCount(0);
+  expect((await storedSong<Song>(page)).sections[0].chords).toEqual([]);
+});
+
 test('the arpeggiator of a track is set, shown, and written into the notes', async ({ page }) => {
   await open(page, CHORDS);
   const arp = async () => (await storedSong<Song>(page)).tracks[0].arp;

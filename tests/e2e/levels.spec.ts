@@ -186,7 +186,7 @@ test('the big button records onto the track that is waiting for it', async ({ br
     const page = await (await own.newContext({ viewport: { width: 1440, height: 900 }, permissions: ['microphone'], baseURL: test.info().project.use.baseURL })).newPage();
     await page.goto('./');
     await page.getByRole('button', { name: 'Record something' }).click();
-    const button = page.getByRole('button', { name: 'Record audio on Recording' });
+    const button = page.getByRole('button', { name: 'Record audio on Audio' });
     await expect(button).toBeVisible();
     await expect(button).toContainText('Record');
     await button.click();
@@ -195,7 +195,7 @@ test('the big button records onto the track that is waiting for it', async ({ br
     await page.waitForTimeout(4000);
     await button.click();
     await expect(page.locator('.arr-live')).toHaveCount(0);
-    await expect.poll(async () => { const s = await storedSong<Project>(page); return [s.tracks.map((t) => t.name), s.clips.map((c) => c.trackId === s.tracks[0].id)]; }).toEqual([['Recording'], [true]]);
+    await expect.poll(async () => { const s = await storedSong<Project>(page); return [s.tracks.map((t) => t.name), s.clips.map((c) => c.trackId === s.tracks[0].id)]; }).toEqual([['Audio'], [true]]);
   } finally { await own.close(); }
 });
 

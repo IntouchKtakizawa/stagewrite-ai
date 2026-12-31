@@ -143,7 +143,7 @@ test.describe('safety', () => {
     await expect.poll(() => sectionCount(page, 's2')).toBe(2);
     await expect(other.getByText('Changed in another tab')).toHaveCount(0);
     await mode(other, 'Projects');
-    await expect(row(other, 'Night bus')).toContainText('2 · 0');
+    await expect(row(other, 'Night bus')).toContainText('2 · 3');
 
     // Now both change it, and the second tab has not heard of the first one's change.
     await goQuiet(page);
@@ -284,7 +284,7 @@ test.describe('project browser', () => {
     await expect(row(page, 'Night bus')).toHaveCount(0);
     await undo(page, '"Night bus" deleted');
     // The very last edit comes back too, and it is the open song again.
-    await expect(row(page, 'Night bus')).toContainText('2 · 0');
+    await expect(row(page, 'Night bus')).toContainText('2 · 3');
     await expect(row(page, 'Night bus')).toContainText('Open');
 
     await row(page, 'Paper boats').click();

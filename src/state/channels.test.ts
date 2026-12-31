@@ -7,8 +7,9 @@ import { stemsOf } from '../audio/stems';
 import { newInsert } from '../audio/fx/registry';
 import { listChannels } from '../features/band/channels';
 import { hasStrip, mixerOrder } from './mixer';
+import { writeOut } from './writeOut';
 import {
-  addBand, addSection, addTrack, BAND_CHANNELS, channelOrder, duplicateTrack, emptyProject, moveChannels, moveTrack, newProject, newTrack, parseProject, playbackForGenre, removeChannels, removeSection,
+  addBand, addSection, channelCount, decodeShare, encodeShare, needBand, playedForYou, silentChords, updateSection, withChords, addTrack, BAND_CHANNELS, channelOrder, duplicateTrack, emptyProject, moveChannels, moveTrack, newProject, newTrack, parseProject, playbackForGenre, removeChannels, removeSection,
   restoreChannels, setLook, setTimeSignature, transposeSong, updatePlayback, type Project,
 } from './project';
 
@@ -72,6 +73,41 @@ describe('deleting channels', () => {
     const q = addBand(updatePlayback(p, { drumsOn: false }), 'drums');
     expect(channelOrder(q)).toEqual(['drums']);
     expect(playing(q)).toEqual(['drums']);
+  });
+  it('music that needs a channel of the band brings it, but never one that the user took out', () => {
+    const chord = [{ id: 'c', root: 0, quality: '' as const, beats: 4 }], write = (p: Project) => withChords(p, updateSection(p, 0, (s) => ({ ...s, chords: [...s.chords, ...chord] })));
+    const p = write(emptyProject());
+    expect(playing(p)).toEqual(['chords']);
+    expect(silentChords(p)).toBe(false);
+    const bare = (q: Project) => updateSection(q, 0, (s) => ({ ...s, chords: [] }));
+    const again = (q: Project) => parseProject(JSON.parse(JSON.stringify(q)))!;
+    const gone = write(again(bare(removeChannels(p, ['chords']))));
+    expect(gone.band).toEqual([]);
+    expect(silentChords(gone)).toBe(true);
+    // Asked for, undone, or written out: each is remembered as what it is.
+    expect(playing(addBand(gone, 'chords'))).toEqual(['chords']);
+    expect(addBand(gone, 'chords').gone).toBeUndefined();
+    expect(restoreChannels(removeChannels(p, ['chords']), p, ['chords']).gone).toBeUndefined();
+    expect(write(bare(writeOut(p, 'chords')!.project)).band).toEqual([]);
+    expect(needBand(emptyProject(), 'drums').band).toEqual(['drums']);
+    expect(needBand(removeChannels(p, ['chords']), 'drums').band).toEqual(['drums']);
+    expect(needBand(removeChannels(song(), ['drums']), 'drums').band).toEqual(['chords', 'bass']);
+    expect(decodeShare(encodeShare(gone))!.gone).toEqual(['chords']);
+  });
+  it('chords that were silent before are not given a track by the next one', () => {
+    const p: Project = { ...song(), band: ['drums'] };
+    expect(withChords(p, updateSection(p, 0, (s) => ({ ...s, chords: [...s.chords, ...s.chords] }))).band).toEqual(['drums']);
+  });
+  it('a new section has chords only where the whole band plays along', () => {
+    expect(addSection(newProject()).sections[1].chords.length).toBeGreaterThan(0);
+    const own = updateSection(emptyProject(), 0, (s) => ({ ...s, chords: [{ id: 'c', root: 0, quality: '' as const, beats: 4 }] }));
+    expect(addSection(withChords(emptyProject(), own)).sections.map((s) => [s.chords.length, s.bars])).toEqual([[1, 8], [0, 8]]);
+  });
+  it('says what plays without notes of its own', () => {
+    expect(playedForYou(song())).toBe('Chords, Bass and Drums are played for you.');
+    expect(playedForYou(addBand(emptyProject(), 'drums'))).toBe('Drums is played for you.');
+    expect(playedForYou(emptyProject())).toBe('');
+    expect(channelCount(song())).toBe(6);
   });
   it('an empty song stays empty when sections are added and taken away', () => {
     const p = addSection(emptyProject());

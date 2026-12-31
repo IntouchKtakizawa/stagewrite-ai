@@ -9,7 +9,7 @@ import { Seg, Switch } from '../../components/ui';
 import { barsUntil, tickOfBar } from '../../music/metre';
 import { getAsset, missingAssets } from '../../state/assets';
 import { assetsOf } from '../../state/daw';
-import { encodeShare, type Project } from '../../state/project';
+import { addBand, encodeShare, silentChords, type Project } from '../../state/project';
 import { clampLoop } from '../arrange/layout';
 import { backupName, fullBackup } from '../projects/backup';
 import { ARCHIVE_MAX, tooLargeMessage } from './archive';
@@ -58,7 +58,7 @@ const saveArtist = (name: string) => { try { localStorage.setItem(ARTIST, name);
 type Loud = { peak: number; what: string } & ({ kind: 'mix'; mix: Mix } | { kind: 'stems'; blob: Blob });
 
 export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangement; onClose: () => void }) {
-  const { project: p, flats, spell, toast } = useStudio();
+  const { api, project: p, flats, spell, toast } = useStudio();
   const [format, setFormat] = useState<Format>('wav'), studio = useShows('studio');
   const [rate, setRate] = useState<44100 | 48000>(48000);
   const [bits, setBits] = useState<BitDepth>(24);
@@ -252,7 +252,8 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
   const silentMidi = !band && !p.sections.some((s) => Object.values(s.notes).some((n) => n.length)) && !p.blocks.length;
   const audio = format === 'wav' || format === 'stems';
   const bytes = format === 'stems' ? stemBytes(stemCount + (extras ? 1 : 0), seconds, settings) : soundBytes(seconds, settings);
-  const blocked = audio && !sound ? 'This song has no notes, chords or recordings yet.'
+  const unplayed = audio && !sound && silentChords(p);
+  const blocked = unplayed ? 'No track plays the chords of this song.' : audio && !sound ? 'This song has no notes, chords or recordings yet.'
     : audio && music <= 0 ? 'Choose at least one bar.'
       : format === 'stems' && !stems.length ? 'Nothing would be heard: every part is muted.'
         : (stemsOnly && !stemCount) || (each && !wanted.size) ? 'Tick at least one file.'
@@ -370,7 +371,7 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
             {songsWithSound > 0 && !withSound && <p className="io-note">{songsWithSound === 1 ? 'One song uses' : `${songsWithSound} songs use`} sound files, and this backup does not contain them.</p>}
           </>
         )}
-        {blocked && <p className="io-note">{blocked}</p>}
+        {blocked && <p className="io-note">{blocked}{unplayed && <> <button type="button" className="io-inline" onClick={() => api.update((q) => addBand(q, 'chords'))}>Play them</button></>}</p>}
         {loud && (
           <div className="io-note" role="alert" ref={warning}>
             <p>{loud.what} {loud.kind === 'stems' && !loud.what.startsWith('The') ? 'go' : 'goes'} {dbText(loud.peak)} above full scale{loud.kind === 'mix' ? `, at ${loud.mix.over.toLocaleString('en-GB')} samples` : ''}. {small ? `${TYPE_NAMES[kind]} files` : `A ${depth}-bit file`} cannot hold that: the peaks would be cut off, which can be heard as distortion.</p>

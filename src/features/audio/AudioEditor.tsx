@@ -4,6 +4,7 @@ import { soundingRegions, toMono } from '../../audio/analysis';
 import { analyse } from '../../audio/analysis/run';
 import { isSliced, loadAsset, shapedSeconds } from '../../audio/clips/buffers';
 import { engine } from '../../audio/engine';
+import { isArmed, useRecording } from '../../app/recording';
 import type { ParamDef, Unit } from '../../audio/fx/types';
 import { Seg } from '../../components/ui';
 import { NumberField } from '../../components/NumberField';
@@ -27,6 +28,7 @@ import './audio.css';
 import { NotesView } from './NotesView';
 import { GRIDS } from './grids';
 import { heardTempo } from './heardTempo';
+import { RecordHere } from './RecordHere';
 import { Together } from './Together';
 import { useShaped } from './useShaped';
 import { useSpectrum } from './useSpectrum';
@@ -48,11 +50,13 @@ let lastView: 'sound' | 'notes' | 'spectrum' = 'sound';
 
 /** Everything about the recording that is selected on the timeline. The file itself is never changed. */
 export function AudioEditor() {
-  const { project: p } = useStudio(), actions = useClipActions(), ids = useUi((s) => s.clipIds), trackId = useUi((s) => s.trackId);
+  const { project: p, track } = useStudio(), actions = useClipActions(), ids = useUi((s) => s.clipIds), trackId = useUi((s) => s.trackId);
+  const recording = useRecording((s) => s.status === 'recording' && !!track && isArmed(s, track.id));
   const mine = p.clips.filter((c) => ids.has(c.id)), clip = mine[0] ?? null;
   if (clip && mine.length === 1) return <ClipEditor key={clip.id} clip={clip} />;
   if (clip) return <Together clips={mine} />;
   const near = p.clips.filter((c) => c.trackId === trackId && !isWaiting(c)).sort((a, b) => a.start - b.start)[0];
+  if (track?.kind === 'audio' && (recording || ((!trackId || trackId === track.id) && !p.clips.some((c) => c.trackId === track.id)))) return <RecordHere track={track} />;
   return (
     <div className="sm-start">
       <h2>No recording is selected</h2>

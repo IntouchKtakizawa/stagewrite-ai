@@ -15,7 +15,8 @@
 .ch-ideas { margin-left: auto; }
 .ch-error { padding: 6px var(--s-3); font-size: var(--t-sm); color: var(--bad); border-bottom: 1px solid var(--line); }
 .ch-silent { display: flex; align-items: center; gap: var(--s-3); margin: 0; padding: 5px var(--s-3); font-size: var(--t-sm); color: var(--muted); border-bottom: 1px solid var(--line); }
-.ch-empty { padding: var(--s-5) var(--s-3); color: var(--muted); background: var(--paper); border-bottom: 1px solid var(--line); }
+/* As high as the lane that takes its place. */
+.ch-empty { display: flex; align-items: center; min-height: 91px; padding: var(--s-2) var(--s-3); color: var(--muted); background: var(--paper); border-bottom: 1px solid var(--line); }
 
 .chl { flex: none; overflow-x: auto; overflow-y: hidden; background: var(--paper); border-bottom: 1px solid var(--line-strong); }
 .chl-inner { position: relative; }

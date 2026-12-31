@@ -14,7 +14,7 @@ import { chordSymbol, MODES, noteName } from '../../music/theory';
 import { barTicks, tsLabel, type TimeSignature } from '../../music/timing';
 import { ceilBar, floorBar } from '../../music/compose/meter';
 import { noteTracks } from '../../state/schema';
-import { LIMITS, newTrack, partNotes, sectionSig, sectionTicks, type Project } from '../../state/project';
+import { addBand, LIMITS, newTrack, partNotes, sectionSig, sectionTicks, silentChords, type Project } from '../../state/project';
 import { InstrumentOptions } from '../inspector/InstrumentOptions';
 import { IdeaPreview } from './IdeaPreview';
 import {
@@ -83,7 +83,7 @@ async function hear(p: Project, c: Candidate, how: 'replace' | 'add', muteBand: 
   let temp = made.project;
   // An idea on a muted track, or beside a soloed one, would be silent.
   const soloing = temp.tracks.some((t) => t.solo) || Object.values(temp.playback.solo).some(Boolean);
-  if (c.request.kind === 'chords') temp = { ...temp, playback: { ...temp.playback, mute: { ...temp.playback.mute, chords: false }, solo: { ...temp.playback.solo, chords: soloing } } };
+  if (c.request.kind === 'chords') { temp = addBand(temp, 'chords'); temp = { ...temp, playback: { ...temp.playback, mute: { ...temp.playback.mute, chords: false }, solo: { ...temp.playback.solo, chords: soloing } } }; }
   else temp = { ...temp, tracks: temp.tracks.map((t) => (t.id === c.request.trackId ? { ...t, mute: false, solo: soloing } : t)) };
   temp = thawChanged(p, temp);
   const arrangement = liveArrangement(temp);
@@ -181,6 +181,7 @@ export function ComposePanel() {
     if (isChordIdea(written)) setUi({ chordId: made.chordId });
     else { setUi({ trackId: c.request.trackId }); selectNotes(made.noteIds); if (c.request.newTrack) set({ newInstrument: null, harmonyTo: harmony ? c.request.trackId : s.harmonyTo }); }
     const name = p.sections[sectionIndex(p, c.request.sectionId)]?.name;
+    if (isChordIdea(written) && silentChords(done)) { toast(`Idea ${c.seed} is in ${name}, but no track plays chords.`, { label: 'Play them', run: () => { api.update((q) => addBand(q, 'chords')); } }); return; }
     toast(`Idea ${c.seed} is in ${name}.`, { label: 'Undo', run: () => { if (!api.undoIfLatest(done)) toast('The song has changed since then. Use Undo to step back.'); } });
   };
 
@@ -200,7 +201,7 @@ export function ComposePanel() {
         ]} />}
         {variation && <div className="cmp-row"><span>Notes</span><span className="cmp-fact">{picked && track ? `${chosen.length} selected on ${track.name}, ${barsLabel(picked, ts)}` : 'None selected'}</span></div>}
         {kind === 'chords' && where === 'section' && <Row label="Bars"><NumberField className="cmp-num" label="Bars to write" value={bars} min={1} max={64} onChange={(v) => set({ bars: v })} /></Row>}
-        {kind === 'chords' && <Pick label="Fit to" value={fit ?? ''} onChange={(v) => setOptions(p.id, { fit: v || null })} options={[{ value: '', label: melodies.length ? 'No melody' : 'No melody here' }, ...melodies.map((t) => ({ value: t.id, label: `Notes of ${t.name}` }))]} />}
+        {kind === 'chords' && melodies.length > 0 && <Pick label="Fit to" value={fit ?? ''} onChange={(v) => setOptions(p.id, { fit: v || null })} options={[{ value: '', label: 'No melody' }, ...melodies.map((t) => ({ value: t.id, label: `Notes of ${t.name}` }))]} />}
         {harmony && track && <Pick label="Melody" value={track.id} onChange={(v) => setUi({ trackId: v, noteIds: new Set() })} options={noteTracks(p).map((t) => ({ value: t.id, label: t.name }))} />}
         {harmony && <Pick label="Write on" value={making ? 'new' : other ? other.id : 'same'} onChange={(v) => set({ harmonyTo: v, newInstrument: null })} options={[{ value: 'same', label: 'The same track' }, ...p.tracks.filter((t) => t.id !== track?.id).map((t) => ({ value: t.id, label: t.name })), { value: 'new', label: 'A new track' }]} />}
         {kind !== 'chords' && !variation && !harmony && where !== 'selection' && (

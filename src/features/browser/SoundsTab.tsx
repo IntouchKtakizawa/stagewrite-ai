@@ -189,7 +189,7 @@ function StarterRow({ loop: l, tab, playing, fav, onPlay }: { loop: StarterSound
     <li data-row={dragId(l)} data-loop={l.id}>
       <div className={`snd-row ${playing ? 'playing' : ''}`} draggable onDragStart={(e) => { e.dataTransfer.setData(SOUND_DRAG, dragId(l)); e.dataTransfer.effectAllowed = 'copy'; }}>
         <button type="button" className="icon-btn" data-part="play" tabIndex={t} aria-label={`${playing ? 'Stop' : 'Play'} ${l.name}`} onClick={onPlay}>{playing ? <IconStop size={14} /> : <IconPlay size={14} />}</button>
-        <button type="button" className="snd-name" data-part="name" tabIndex={t} title={`${l.name}. Drag it to the timeline, the sampler or a pad`} onClick={onPlay}>
+        <button type="button" className="snd-name" data-part="name" tabIndex={t} title={`Hear ${l.name}. Double-click to add it to the song, or drag it to the timeline, the sampler or a pad`} onClick={onPlay} onDoubleClick={() => add()}>
           <span>{l.name}</span>
           <small className="mono">{[LINE[l.kind], l.style, !isShot(l) && (l.bars === 1 ? '1 bar' : `${l.bars} bars`)].filter(Boolean).join('  ')}</small>
         </button>

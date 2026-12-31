@@ -4,7 +4,7 @@ import { KITS, kitPatch } from '../audio/instruments/kits';
 import type { NoteEvent } from '../music/notes';
 import { uid } from '../music/theory';
 import type { BandChannel, ChannelStrip } from './daw';
-import { bandName, channelOrder, hasBand, LIMITS, newTrack } from './project';
+import { bandName, channelOrder, hasBand, LIMITS, newTrack, withoutBand } from './project';
 import type { Project, Track } from './schema';
 
 /**
@@ -34,7 +34,7 @@ export function writeOut(p: Project, part: BandChannel): { project: Project; id:
   return {
     id,
     project: {
-      ...p, strips, freezes, tracks: [...p.tracks, track], band: p.band.filter((c) => c !== part), order: channelOrder(p).map(now),
+      ...p, strips, freezes, tracks: [...p.tracks, track], ...withoutBand(p, part), order: channelOrder(p).map(now),
       looks: Object.fromEntries(Object.entries(p.looks).map(([k, v]) => [now(k), v])),
       automation: p.automation.map((l) => (l.channel === part ? { ...l, channel: id } : l)),
       playback: { ...pb, mute: { ...pb.mute, [part]: false }, solo: { ...pb.solo, [part]: false } },

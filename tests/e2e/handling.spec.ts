@@ -40,8 +40,7 @@ test('a recording is still selected after it was dragged, and can be split while
   await expect(page.locator('.arr-clip')).toHaveCount(1);
   await page.getByRole('textbox', { name: /chord/i }).first().fill('Am F');
   await page.keyboard.press('Enter');
-  // The song began as a recording, so no track plays chords until it is asked for.
-  await page.getByRole('button', { name: 'Play them' }).click();
+  // The song began as a recording, and its first chords brought the track that plays them.
   await expect(page.getByRole('button', { name: 'Play them' })).toHaveCount(0);
   const r = (await page.locator('.arr-ruler').boundingBox())!, now = await middle(page, '.arr-clip');
   await page.mouse.click(now.x, r.y + r.height - 4);

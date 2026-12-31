@@ -1,6 +1,6 @@
 import { memo, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type Ref } from 'react';
 import { IconMore, IconStar } from '../../components/Icons';
-import { LIMITS, type Project } from '../../state/project';
+import { channelCount, LIMITS, type Project } from '../../state/project';
 import { InlineName } from '../band/InlineName';
 import { clock, factsOf, startsDown, when, type FoundIn, type Sort, type SortKey } from './facts';
 import { Overview } from './Overview';
@@ -221,7 +221,7 @@ const Sound = ({ files }: { files: number }) => (files ? <span className="pj-sou
 const Row = memo(function Row({ song, row, selected, active, open, compact, picking, where, deleted, onRenamed }: ItemProps) {
   const f = factsOf(song);
   const cls = `pj-row ${selected ? 'selected' : ''} ${active ? 'active' : ''} ${open ? 'current' : ''}`;
-  const parts = `${song.sections.length} · ${song.tracks.length}`;
+  const tracks = channelCount(song), parts = `${song.sections.length} · ${tracks}`;
   const date = when(deleted ?? song.updatedAt);
   if (compact) {
     return (
@@ -242,7 +242,7 @@ const Row = memo(function Row({ song, row, selected, active, open, compact, pick
       <span role="gridcell" className="pj-c-num pj-c-tempo">{song.bpm}</span>
       <span role="gridcell" className="pj-c-num pj-c-metre">{f.metre}</span>
       <span role="gridcell" className="pj-c-num pj-c-length">{clock(f.seconds)}</span>
-      <span role="gridcell" className="pj-c-parts mono" title={`${song.sections.length} sections, ${song.tracks.length} tracks`}>{parts}</span>
+      <span role="gridcell" className="pj-c-parts mono" title={`${song.sections.length} sections, ${tracks} tracks`}>{parts}</span>
       <span role="gridcell" className="pj-c-edited">{date}</span>
       <span role="gridcell" className="pj-c-form" title={song.sections.map((s) => (s.repeat > 1 ? `${s.name} ×${s.repeat}` : s.name)).join(', ')}><Overview song={song} /></span>
       <span role="gridcell" className="pj-c-more"><More name={song.name} /></span>

@@ -8,7 +8,7 @@ export function StartPanel({ starts, drop }: { starts: readonly Start[]; drop: P
   const face = (s: Start) => <><TrackIcon id={s.icon} size={22} /><span><b>{s.label.replace('…', '')}</b><small>{s.about}</small></span></>;
   return (
     <section className="arr-start" aria-labelledby="arr-start" {...drop}>
-      <h2 id="arr-start">What do you want to begin with?</h2>
+      <h2 id="arr-start">Add your first track</h2>
       <div>
         {starts.map((s) => (s.items
           ? <MenuButton key={s.id} className="arr-start-item" label={`${s.label}. ${s.about}`} title={s.about} items={s.items}>{face(s)}</MenuButton>
