@@ -8,6 +8,7 @@ import { readPackage, type PackageContents } from '../io/package';
 import { FILE_KINDS, saveFile } from '../io/saveFile';
 import { songCount, useActions } from '../projects/actions';
 import { planPackage, planRestore, planSize, restorePackage, runRestore, type RestorePlan } from '../projects/backup';
+import { FolderBackup } from '../projects/FolderBackup';
 import { LOW_SPACE, spaceUsed, storageProblem, type SpaceUsed } from '../projects/storage';
 import { checkAudio, deleteUnused, findUnused } from '../projects/unusedAssets';
 import { Row } from './Row';
@@ -84,6 +85,7 @@ export function Storage() {
       </div>
       <p className="set-note">A backup holds every song, folder and template. Earlier versions of songs and deleted songs are not in it.</p>
       {!!used?.files && <p className="set-note">"Back up all songs" does not contain sound files: recordings and imported audio would be missing after restoring it. "Back up with sound files" has them all.</p>}
+      {works && <FolderBackup />}
       {busy && <div className="set-actions"><p className="set-note" role="status">{busy}</p><button type="button" className="btn" onClick={() => job.current?.abort()}>Cancel</button></div>}
       {error && <p className="set-note bad" role="alert">{error}</p>}
       {message && <p className="set-note" role="status">{message}</p>}

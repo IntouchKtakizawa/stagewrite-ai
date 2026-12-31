@@ -4,6 +4,7 @@ import { Dialog } from '../../components/ui';
 import { onNotice, storageProblem, subscribeLibrary, waitingSong, type Recovered, type StartReport, type StorageProblem } from '../../state/library';
 import type { ConflictChoice, Project } from '../../state/project';
 import { describeChanges } from './diff';
+import { BackupStrip } from './FolderBackup';
 import { MissingFiles } from './MissingFiles';
 import './guard.css';
 
@@ -76,6 +77,7 @@ export function SongGuard({ report }: { report: StartReport }) {
         </Strip>
       )}
       <MissingFiles />
+      <BackupStrip />
       <Dialog open={!!conflict && putOff !== conflict} onClose={() => setPutOff(conflict)} title={conflict?.theirs ? 'Changed in another tab' : 'Deleted in another tab'}>
         {conflict && <ConflictChoices mine={p} theirs={conflict.theirs} onChoose={api.resolveConflict} />}
       </Dialog>

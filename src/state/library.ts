@@ -884,3 +884,12 @@ export async function unreadableDump(): Promise<{ songs: unknown[]; version2: un
   for (const id of unreadable) found.push(await db.get('songs', id).catch(() => ({ id, error: 'The browser could not read this record.' })));
   return { songs: found, version2: damagedV2() };
 }
+
+// ---------- things to remember on this device ----------
+
+const SETTING = 'setting:';
+/** For what localStorage cannot hold, such as permission to use a folder. */
+export const readSetting = (key: string): Promise<unknown> => db.get('meta', SETTING + key).catch(() => undefined);
+export async function writeSetting(key: string, value: unknown): Promise<boolean> {
+  try { if (value === undefined) await db.remove('meta', SETTING + key); else await db.change([{ store: 'meta', key: SETTING + key, decide: () => value }]); return db.persistent; } catch { return false; }
+}
