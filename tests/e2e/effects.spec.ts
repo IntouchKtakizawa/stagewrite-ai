@@ -41,6 +41,8 @@ test('the noise of a track is learned with one button, and presets, undo and a r
   await add(page, 'Noise reduction');
   await expect(panel(page).getByText('No noise learned yet')).toBeVisible();
   await expect(panel(page).getByRole('slider')).toHaveCount(3);
+  // Learned on the second of two settings, it is there on the first one too.
+  await panel(page).getByRole('button', { name: 'B', exact: true }).click();
   await panel(page).getByRole('button', { name: 'Learn the noise' }).click();
   await expect(page.getByText(/Learned the noise at 0:0[23]\. Its level is -4\d dB/)).toBeVisible({ timeout: 20_000 });
   await expect(panel(page).getByRole('img', { name: 'The noise that was learned, from low to high' })).toBeVisible();
@@ -48,6 +50,8 @@ test('the noise of a track is learned with one button, and presets, undo and a r
   // It is -160 until the learned one has been written.
   await expect.poll(learned).toBeGreaterThan(-120);
   const level = await learned();
+  await panel(page).getByRole('button', { name: 'A', exact: true }).click();
+  await expect(panel(page).getByRole('img', { name: 'The noise that was learned, from low to high' })).toBeVisible();
 
   await panel(page).getByRole('button', { name: /^Presets/ }).click();
   await page.getByRole('menuitem', { name: 'Strong' }).or(page.getByRole('menuitemcheckbox', { name: 'Strong' })).click();

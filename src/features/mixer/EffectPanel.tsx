@@ -84,6 +84,8 @@ function Controls({ place: { insert, channel }, effect, failure }: { place: Inse
     if (to === active) return;
     const next = { ...slot, [active]: saved, active: to };
     next[to] ??= saved;
+    // A noise that was learned after the other side was left belongs to both.
+    next[to] = withLearned(effect, next[to]!, saved);
     slots.set(insert.id, next);
     if (same(next[to]!, saved)) redraw((n) => n + 1); else api.update((q) => loadInsertParams(q, insert.id, next[to]!));
   };

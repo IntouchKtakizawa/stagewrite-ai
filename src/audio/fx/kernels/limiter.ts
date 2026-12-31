@@ -21,6 +21,11 @@ export const limiterFx: KernelEffect = {
     { id: 'ceiling', name: 'Ceiling', min: -12, max: 0, def: -1, unit: 'dB' },
     { id: 'release', name: 'Release', min: 5, max: 1000, def: 80, unit: 'ms', scale: 'log' },
   ],
+  presets: [
+    { name: 'Louder', params: { gain: 6, ceiling: -1, release: 80 } },
+    { name: 'Only a safety net', params: { gain: 0, ceiling: -1, release: 150 } },
+    { name: 'Loud and dense', params: { gain: 10, ceiling: -1, release: 40 } },
+  ],
   meter: { name: 'Gain reduction', unit: 'dB', min: 0, max: 18 },
   latency: (sr) => Math.round(LOOK_SECONDS * sr) + HALF,
   create(sr) {

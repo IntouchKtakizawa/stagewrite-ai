@@ -57,9 +57,9 @@ export function mapParam(p: Project, channel: string, id: string | null, insert:
   if (!t || !hasStrip(p, channel) || mapRefusal(p, channel, id, insert, param)) return p;
   const now = toUnit(t.def, fillParams([t.def], t.insert.params)[param]);
   if (id === null) return withMacros(p, channel, [...(stripOf(p, channel).macros ?? []), { id: uid() + uid(), name: t.def.name, value: now, maps: [{ insert, param, from: 0, to: 1 }] }]);
-  // From where it is now to the end that is further away.
-  const next = edit(p, channel, id, (m) => ({ ...m, maps: [...m.maps, { insert, param, from: now, to: now > 0.5 ? 0 : 1 }] }));
-  return turnMacro(next, channel, id, stripOf(next, channel).macros?.find((m) => m.id === id)?.value ?? 0);
+  // The widest range that has the control where it is while the macro is where it is, so adding it is not heard. A
+  // control at the end of its way has no such range, and gets all of it once the macro is turned.
+  return edit(p, channel, id, (m) => { const wide = Math.min(m.value < 1 ? (1 - now) / (1 - m.value) : 1, m.value > 0 ? now / m.value : 1, 1), fits = wide > 0.02; return { ...m, maps: [...m.maps, { insert, param, from: fits ? now - m.value * wide : 0, to: fits ? now + (1 - m.value) * wide : 1 }] }; });
 }
 
 // ---------- with chains and presets ----------

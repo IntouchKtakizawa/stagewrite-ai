@@ -37,6 +37,11 @@ export const eq3Fx: KernelEffect = {
     { id: 'midHz', name: 'Mid frequency', min: 200, max: 6000, def: 1000, unit: 'Hz', scale: 'log' },
     { id: 'highHz', name: 'High frequency', min: 2000, max: 16000, def: 8000, unit: 'Hz', scale: 'log' },
   ],
+  presets: [
+    { name: 'Warm', params: { low: 3, mid: -1.5, high: -3 } },
+    { name: 'Clear', params: { low: -3, mid: 1, high: 4, midHz: 2500 } },
+    { name: 'Less box', params: { mid: -5, midHz: 450 } },
+  ],
   create(sr) {
     const low = new Biquad(sr), mid = new Biquad(sr), high = new Biquad(sr), gains = [0, 1, 2].map(() => new Knob(sr)), hz = [0, 1, 2].map(() => new Knob(sr, true));
     return {

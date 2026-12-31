@@ -3,7 +3,8 @@ import { CHAINS, chainMacros } from '../audio/fx/chains';
 import { effectOf, newInsert } from '../audio/fx/registry';
 import { fromUnit } from '../audio/fx/types';
 import { macroRecipes, macrosOf, mapParam, mapRefusal, removeMacro, renameMacro, replaceChain, setRange, turnMacro, unmap } from './macros';
-import { copyStrip, pasteStrip, removeInsert, stripOf } from './mixer';
+import { FORMAT, formatOf, OLD_FORMAT } from './format';
+import { addBus, addInserts, copyStrip, pasteStrip, removeBus, removeInsert, restoreBus, setInput, stripOf } from './mixer';
 import { duplicateTrack, newProject, newTrack, type Project } from './project';
 import { parseProject } from './schema';
 
@@ -37,7 +38,18 @@ describe('macro knobs', () => {
     const twice = duplicateTrack(p, 'a'), copy = twice.tracks.find((t) => !['a', 'b'].includes(t.id))!.id;
     expect(stripOf(turnMacro(twice, copy, first(twice, copy).id, 0.7), copy).inserts[0].params.mix).toBeCloseTo(70, 6);
     const gone = removeInsert(p, 'r');
-    expect(macrosOf(gone, 'a')).toEqual([]); expect(stripOf(parseProject(JSON.parse(JSON.stringify(gone)))!, 'a').macros).toBeUndefined();
+    expect(formatOf(p)).toBe(FORMAT); expect(stripOf(gone, 'a').macros).toBeUndefined(); expect(formatOf(gone)).toBe(OLD_FORMAT);
+  });
+  it('are not heard when a control is added to one that is turned halfway', () => {
+    const at = mapParam(song(), 'a', null, 'r', 'mix'), half = turnMacro(at, 'a', first(at).id, 0.5), both = mapParam(half, 'a', first(at).id, 'd', 'mix');
+    expect(value(both, 'd', 'mix')).toBe(10);
+    const again = turnMacro(both, 'a', first(at).id, 0.5); expect(value(again, 'd', 'mix')).toBeCloseTo(10, 6);
+    expect(value(turnMacro(both, 'a', first(at).id, 1), 'd', 'mix')).toBeCloseTo(20, 6);
+  });
+  it('come back with a bus that is brought back, with its input level', () => {
+    const base = addBus(song(), { id: 'bus', name: 'Bus', colour: 0, volume: 1, pan: 0, mute: false, solo: false }), p = setInput(mapParam(addInserts(base, 'bus', [{ ...reverb, id: 'x' }]), 'bus', null, 'x', 'mix'), 'bus', { trim: -6 });
+    const back = restoreBus(removeBus(p, 'bus'), p, 'bus');
+    expect(stripOf(back, 'bus')).toEqual(stripOf(p, 'bus')); expect(macrosOf(back, 'bus')).toHaveLength(1);
   });
   it('come with every chain, and leave it as it is in the middle', () => {
     for (const c of CHAINS) {
