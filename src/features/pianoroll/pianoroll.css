@@ -17,7 +17,11 @@
 .pr-tools { flex: none; margin-inline: 4px; }
 .pr-tools button { display: grid; place-items: center; min-width: calc(var(--ctl) - 2px); padding: 0; }
 .pr-rule { flex: none; width: 1px; height: 18px; margin: 0 5px; background: var(--line-strong); }
-.pr-space { flex: 1; }
+.pr-space { flex: 1; min-width: 0; display: flex; justify-content: center; overflow: hidden; container-type: inline-size; }
+@container (max-width: 56px) { .pr-chord { display: none; } }
+.pr-chord { padding-inline: 8px; font: 600 var(--t-md)/1.4 var(--font-display, Georgia, serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pr-anchor { flex: none; display: flex; }
+.pr-bar .on { background: var(--accent-soft); color: var(--text); }
 .pr-grid-select { flex: none; width: 92px !important; }
 .pr-length { flex: none; width: 124px; margin-left: 4px; }
 .pr-split { flex: none; display: flex; align-items: center; margin-left: 2px; }
@@ -34,6 +38,12 @@
 .pr-options { width: 248px; padding: 10px 12px 12px; display: grid; gap: 6px; }
 .pr-options:focus { outline: none; }
 .pr-options .prop { grid-template-columns: 1fr 112px; }
+.pr-options-title { font: 600 var(--t-sm)/1.3 var(--font-ui); }
+.pr-options-note { margin: 2px 0; font-size: var(--t-xs); line-height: 1.4; color: var(--muted); }
+.pr-options-end { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.pr-found { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px; max-height: 132px; overflow: auto; }
+.pr-found li { padding: 3px 8px; border: 1px solid var(--line-strong); border-radius: var(--r-1); font: 600 var(--t-sm)/1.4 var(--font-ui); }
+.pr-found small { margin-left: 5px; font: 400 var(--t-xs)/1 var(--font-mono); color: var(--muted); }
 .pr-options .label { font: 400 var(--t-sm)/1.3 var(--font-ui); letter-spacing: 0; text-transform: none; align-self: center; }
 
 /* The rows are set by the controller, which drops the lane and the chord strip in short panes. */
