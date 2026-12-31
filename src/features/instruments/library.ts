@@ -1,0 +1,94 @@
+// What the instrument browser lists besides the presets that come with StageWrite: the user's own
+// presets, favourites and what was used last. Presets are kept with the user's sounds in the audio
+// database. A song never refers to one: loading copies all of it, so a song opens on any device.
+import { useSyncExternalStore } from 'react';
+import { INSTRUMENT_INFO, TRACK_INSTRUMENT_IDS, type InstrumentId } from '../../audio/presets';
+import { PRESET_CATEGORIES, SOUNDS } from '../../audio/instruments/presets';
+import { uid } from '../../music/theory';
+import { dropAudio, listAudio, writeAudio } from '../../state/assets';
+import { parsePatch, type Patch } from '../../state/daw';
+
+/** One line of the browser. `patch` is null for the bundled recordings, which are chosen by `instrument`. */
+export interface Entry { id: string; name: string; category: string; tags: readonly string[]; about?: string; patch: Patch | null; instrument: InstrumentId; home: number; drums: boolean; own?: boolean }
+
+export const RECORDED = 'Bundled with the band';
+export const CATEGORIES: readonly string[] = [...PRESET_CATEGORIES, RECORDED];
+
+const HOME: Partial<Record<InstrumentId, number>> = { bass: 36, synthbass: 36 };
+export const FACTORY: readonly Entry[] = [
+  ...SOUNDS.map((s): Entry => ({ ...s, instrument: 'piano' })),
+  ...TRACK_INSTRUMENT_IDS.map((id): Entry => ({ id: `band-${id}`, name: INSTRUMENT_INFO[id].label, category: RECORDED, tags: [INSTRUMENT_INFO[id].category.toLowerCase()], patch: null, instrument: id, home: HOME[id] ?? 60, drums: false })),
+];
+
+// ---------- the user's presets ----------
+
+export interface OwnPreset { id: string; name: string; created: number; patch: Patch; home: number }
+const PREFIX = 'preset:';
+
+export function parseOwn(x: unknown): OwnPreset | null {
+  const o = (x ?? {}) as Record<string, unknown>, patch = parsePatch(o.patch);
+  if (!patch || typeof o.id !== 'string' || typeof o.name !== 'string' || !o.name.trim()) return null;
+  return { id: o.id, name: o.name.slice(0, 60), created: Number(o.created) || 0, patch, home: Number.isFinite(o.home) ? Math.min(127, Math.max(0, Number(o.home))) : 60 };
+}
+export const ownEntry = (o: OwnPreset): Entry => ({ id: `own-${o.id}`, name: o.name, category: 'Your presets', tags: ['yours', { synth: 'synth', sampler: 'sampler', pads: 'drum kit', samples: 'recordings' }[o.patch.type]], patch: o.patch, instrument: 'piano', home: o.home, drums: o.patch.type === 'pads', own: true });
+
+export interface OwnState { status: 'loading' | 'ready' | 'failed'; list: readonly OwnPreset[] }
+let own: OwnState = { status: 'loading', list: [] };
+let asked = false;
+const listeners = new Set<() => void>();
+const tell = () => listeners.forEach((l) => l());
+const listen = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
+
+export async function loadOwn(): Promise<void> {
+  asked = true;
+  if (own.status === 'failed') { own = { status: 'loading', list: [] }; tell(); }
+  try {
+    const rows = (await listAudio<unknown>('sounds', PREFIX)).map(parseOwn).filter((x): x is OwnPreset => !!x);
+    own = { status: 'ready', list: rows.sort((a, b) => a.name.localeCompare(b.name)) };
+  } catch { own = { status: 'failed', list: [] }; }
+  tell();
+}
+export function useOwn(): OwnState {
+  return useSyncExternalStore((l) => { if (!asked) void loadOwn(); return listen(l); }, () => own);
+}
+/** Throws when the browser cannot store it, for example because it is full. */
+export async function saveOwn(name: string, patch: Patch, home = 60): Promise<OwnPreset> {
+  const id = uid() + uid(), o: OwnPreset = { id, name: name.trim().slice(0, 60), created: Date.now(), patch: { ...patch, name: name.trim().slice(0, 60) }, home };
+  await writeAudio([['sounds', PREFIX + id, o]]);
+  await loadOwn();
+  return o;
+}
+export async function restoreOwn(o: OwnPreset) { await writeAudio([['sounds', PREFIX + o.id, o]]); await loadOwn(); }
+export async function deleteOwn(id: string) { await dropAudio([['sounds', PREFIX + id]]); await loadOwn(); }
+
+// ---------- favourites and recently used ----------
+
+const KEY = 'sw4:instruments', RECENT = 24;
+interface Marks { fav: readonly string[]; recent: readonly string[] }
+const ids = (x: unknown) => (Array.isArray(x) ? x.filter((i): i is string => typeof i === 'string').slice(0, 500) : []);
+function read(): Marks {
+  try { const o = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, unknown>; return { fav: ids(o.fav), recent: ids(o.recent) }; } catch { return { fav: [], recent: [] }; }
+}
+let marks: Marks | null = null;
+const getMarks = () => (marks ??= read());
+function setMarks(m: Marks) {
+  marks = m;
+  try { localStorage.setItem(KEY, JSON.stringify(m)); } catch { /* not essential */ }
+  tell();
+}
+export const useMarks = (): Marks => useSyncExternalStore(listen, getMarks);
+export const toggleFavourite = (id: string) => { const m = getMarks(); setMarks({ ...m, fav: m.fav.includes(id) ? m.fav.filter((x) => x !== id) : [...m.fav, id] }); };
+export const markUsed = (id: string) => { const m = getMarks(); setMarks({ ...m, recent: [id, ...m.recent.filter((x) => x !== id)].slice(0, RECENT) }); };
+
+// ---------- finding ----------
+
+const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const texts = new WeakMap<Entry, { name: string; all: string }>();
+const textOf = (e: Entry) => { let t = texts.get(e); if (!t) texts.set(e, (t = { name: plain(e.name), all: plain([e.name, e.category, ...e.tags].join(' ')) })); return t; };
+/** Entries in which every word is found, those with a word at the start of the name first. */
+export function search(list: readonly Entry[], query: string): readonly Entry[] {
+  const words = plain(query).split(/\s+/).filter(Boolean);
+  if (!words.length) return list;
+  const rank = (e: Entry) => { const n = textOf(e).name; return n.startsWith(words[0]) ? 0 : words.some((w) => n.split(' ').some((x) => x.startsWith(w))) ? 1 : 2; };
+  return list.filter((e) => words.every((w) => textOf(e).all.includes(w))).map((e) => [rank(e), e] as const).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+}

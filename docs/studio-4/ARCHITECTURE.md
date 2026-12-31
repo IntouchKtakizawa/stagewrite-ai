@@ -35,6 +35,14 @@ Effect and parameter ids are saved in songs: never rename one.
 
 `startPatch(ctx, dest, patch, note)` in `src/audio/instruments/index.ts` returns the voices that answer a note, live and offline. `loadPatches` gets their sounds ready before playback.
 
+- **Synthesiser** (`synth/`): four engines (`analog`, `fm`, `string`, `modal`) behind one filter, two envelopes and one LFO. Strings and struck sounds are written out once per key and kept, up to 128 MB; `prepareNotes` does that before they are due. Controls are `ParamDef`s from `synthParams(patch)`.
+- **Presets** (`presets/`): data only. A song keeps the id of the preset and what was changed, so ids are never renamed and a changed preset changes songs that use it. After changing one, run `LEVELS=1 AUDIO_PORT=… npx playwright test -c playwright.audio.config.ts presets.spec`: it measures every preset and rewrites `presets/levels.ts`, which evens out their loudness. The same test without `LEVELS` fails on silence, clipping, clicks, wrong pitch and presets that sound alike.
+- **Drum kits** (`kits.ts`): recipes for `drums.ts`, on General MIDI notes.
+- **Sets of recordings** (`sets.ts`): `registerSet` lists one, `installSet` fetches it into the `sounds` store with checksums. None is registered yet.
+- **The user's presets** are whole patches in the `sounds` store under `preset:`. Songs copy them and never refer to them.
+
+Drum patterns are edited with the functions in `src/state/patterns.ts`. A pattern swings by itself; `writeToNotes` takes the swing of the song out of its notes, because the notes of a section get it added.
+
 ## Tests
 
 - `npx vitest run`: arithmetic, state, kernels on plain arrays.
