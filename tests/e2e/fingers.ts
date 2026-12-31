@@ -19,7 +19,7 @@ export async function hand(page: Page) {
   return { press, move, lift, drag, tap: async (at: Spot, id = 0) => { await press(at, id); await lift(id); } };
 }
 
-export const SIZES = { phone: { width: 390, height: 844 }, small: { width: 360, height: 740 }, tablet: { width: 820, height: 1180 }, landscape: { width: 1180, height: 820 } };
+export const SIZES = { phone: { width: 390, height: 844 }, small: { width: 360, height: 740 }, tablet: { width: 820, height: 1180 }, landscape: { width: 1180, height: 820 }, sideways: { width: 844, height: 390 } };
 export async function touchPage(browser: Browser, size: keyof typeof SIZES) {
   const context = await browser.newContext({ viewport: SIZES[size], hasTouch: true, isMobile: true, serviceWorkers: 'block' }), page = await context.newPage(), errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));

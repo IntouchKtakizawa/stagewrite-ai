@@ -31,7 +31,7 @@ const lit = (page: Page) => page.locator('.pl-cell.lit').evaluateAll((l) => [...
 const notes = async (page: Page, track = 'k') => (await storedSong<Project>(page)).sections.flatMap((s) => s.notes[track] ?? []);
 const undo = (page: Page) => page.getByRole('button', { name: 'Undo' }).first().tap();
 
-for (const size of ['phone', 'small', 'tablet', 'landscape'] as const) test(`keys, chords and piano fit, are large enough and can be told apart (${size})`, async ({ browser }) => {
+for (const size of ['phone', 'small', 'tablet', 'landscape', 'sideways'] as const) test(`keys, chords and piano fit, are large enough and can be told apart (${size})`, async ({ browser }) => {
   const { page, context, errors } = await touchPage(browser, size);
   await open(page);
   const scale = await board(page).getByRole('button').evaluateAll((l) => l.map((e) => e.getAttribute('aria-label')!));
@@ -199,5 +199,19 @@ test('after a call the song goes on with the next touch, where it was', async ({
   await expect.poll(async () => (await state())[0]).toBe('running');
   await expect.poll(async () => (await state())[1]).toBeGreaterThan(at + 0.2);
   expect(errors).toEqual([]);
+  await context.close();
+});
+
+test('the buttons at the foot of a phone go back to the editor that was open', async ({ browser }) => {
+  const { page, context } = await touchPage(browser, 'phone');
+  await open(page);
+  const nav = page.getByRole('navigation', { name: 'Main' }), tab = (name: string) => page.getByRole('tab', { name });
+  await nav.getByRole('button', { name: 'Band' }).tap();
+  await expect(tab('Mixer')).toHaveAttribute('aria-selected', 'true');
+  await tab('Drums').tap();
+  await nav.getByRole('button', { name: 'Write' }).tap();
+  await expect(tab('Play')).toHaveAttribute('aria-selected', 'true');
+  await nav.getByRole('button', { name: 'Band' }).tap();
+  await expect(tab('Drums')).toHaveAttribute('aria-selected', 'true');
   await context.close();
 });
