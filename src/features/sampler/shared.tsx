@@ -76,7 +76,7 @@ export function Head({ track, patch, assetId, armed, onArm, items = [], children
   return (
     <div className="sm-head">
       {renaming ? <InlineName value={patch.name} max={60} label="Name of the instrument" onDone={(name) => { setRenaming(false); if (name) setPatch(studio, track.id, (p) => ({ ...p, name })); }} />
-        : <button type="button" className="sm-name" title="Rename" onClick={() => setRenaming(true)}>{patch.name || 'Unnamed'}</button>}
+        : <h2><button type="button" className="sm-name" title="Rename" onClick={() => setRenaming(true)}>{patch.name || 'Unnamed'}</button></h2>}
       <Facts id={assetId} />
       <span className="sm-gap" />
       {children}

@@ -155,7 +155,7 @@ export function WaveHandle({ at, label, seconds, place, kind = 'cut', selected, 
     onMove(Math.max(0, Math.min(1, at + (by * (e.shiftKey ? 0.01 : 0.001)) / Math.max(0.001, seconds))), true);
   };
   return (
-    <div className={`wv-handle ${kind} ${selected ? 'selected' : ''}`} style={{ left: `${left}%` }} role="slider" tabIndex={tab ? 0 : -1} aria-label={label} aria-valuemin={0} aria-valuemax={Math.round(seconds * 1000)} aria-valuenow={Math.round(at * seconds * 1000)}
+    <div className={`wv-handle ${kind} ${selected ? 'selected' : ''} ${left > 80 ? 'flip' : ''}`} style={{ left: `${left}%` }} role="slider" tabIndex={tab ? 0 : -1} aria-label={label} aria-valuemin={0} aria-valuemax={Math.round(seconds * 1000)} aria-valuenow={Math.round(at * seconds * 1000)}
       aria-valuetext={`${(at * seconds).toFixed(3)} seconds`} title={`${label}: ${(at * seconds).toFixed(3)} s. Drag, or use the arrow keys${onRemove ? '. Delete takes it away' : ''}`} data-owns-arrows onFocus={onFocus} onKeyDown={key}
       onPointerDown={(e) => { if (e.button) return; e.preventDefault(); e.stopPropagation(); e.currentTarget.focus({ preventScroll: true }); e.currentTarget.setPointerCapture(e.pointerId); drag.current = { x: e.clientX, off: at - place.shareAt(e.clientX), to: null }; setDragging(true); }}
       onPointerMove={(e) => { const d = drag.current; if (!d || (d.to === null && Math.abs(e.clientX - d.x) < 3)) return; d.to = Math.max(0, Math.min(1, place.shareAt(e.clientX) + d.off)); onDraft(d.to); }}
