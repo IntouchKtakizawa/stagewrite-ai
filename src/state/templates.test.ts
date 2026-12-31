@@ -3,6 +3,7 @@ import { layoutSong, renderArrangement } from '../audio/arrange';
 import { INSTRUMENT_INFO } from '../audio/presets';
 import { chordPitchClasses } from '../music/theory';
 import { barQuarters, barTicks, PPQ, stepsPerBar } from '../music/timing';
+import { newClip } from './daw';
 import { parseProject, sectionTicks, type Project } from './schema';
 import { songFrom, TEMPLATES } from './templates';
 
@@ -54,7 +55,7 @@ describe('forms', () => {
     expect(find('songwriter').timeSig).toEqual({ num: 6, den: 8 });
   });
   it('make a sound, except for the blank one', () => {
-    for (const [name, p, t] of built) expect(renderArrangement(p).notes.length > 0, name).toBe(t.id !== 'blank');
+    for (const [name, p, t] of built) expect(renderArrangement(p).notes.length > 0, name).toBe(t.id !== 'blank' && t.kind !== 'audio');
   });
 });
 
@@ -99,5 +100,44 @@ describe('four-part hymn', () => {
       const [x, y] = [(p1 - p2) % 12, (q1 - q2) % 12];
       expect(x === y && (x === 0 || x === 7), `voices ${a} and ${b} into chord ${i + 1}`).toBe(false);
     }
+  });
+});
+
+describe('recording templates', () => {
+  const audio = built.filter(([, , t]) => t.kind === 'audio');
+  it('are all there', () => {
+    expect(audio.map(([name]) => name)).toEqual(['Record over a beat', 'Vocal recording', 'Sample-based production', 'Hip-hop production', 'Podcast recording', 'Guitar recording', 'Remix project', 'Empty audio project']);
+  });
+  it.each(audio)('%s begins silent, with audio tracks and a clean master', (_name, p) => {
+    expect([p.sections.length, p.sections[0].chords.length, p.playback.drumsOn, p.master.style]).toEqual([1, 0, false, 'clean']);
+    expect(p.tracks.some((t) => t.kind === 'audio')).toBe(true);
+    const buses = new Set(['master', ...p.buses.map((b) => b.id)]);
+    for (const s of Object.values(p.strips)) {
+      for (const i of s.inserts) expect(['gain', 'eq3', 'compressor', 'limiter', 'reverb']).toContain(i.type);
+      expect([s.output, ...s.sends.map((x) => x.bus)].every((b) => buses.has(b))).toBe(true);
+    }
+  });
+  it('for a voice over a beat has a chain and a send to a reverb', () => {
+    const p = find('overbeat'), voice = p.tracks.find((t) => t.name === 'Vocal')!, strip = p.strips[voice.id];
+    expect(p.tracks[0].name).toBe('Beat');
+    expect(strip.inserts.length).toBeGreaterThan(1);
+    expect(p.strips[strip.sends[0].bus].inserts.map((i) => i.type)).toContain('reverb');
+  });
+  it('keep recordings, effects and automation joined up when a song is made from a song', () => {
+    const p = find('overbeat'), [beat, voice] = p.tracks, fx = p.strips[voice.id].inserts[0];
+    const full = parseProject({
+      ...p, clips: [newClip({ trackId: beat.id, name: 'Beat', asset: 'a'.repeat(32), start: 0, length: 3, takes: 'group' }), newClip({ trackId: beat.id, name: 'Beat 2', asset: 'a'.repeat(32), start: 0, length: 3, takes: 'group', mute: true })],
+      automation: [{ id: 'l', channel: voice.id, target: `fx:${fx.id}:mix`, on: true, points: [{ id: 'q', tick: 0, value: 1, curve: 'linear' }] }],
+      patterns: [{ id: 'pat', name: 'Riff', steps: 16, swing: 0, humanize: 0, lanes: [] }], blocks: [{ id: 'b', patternId: 'pat', trackId: beat.id, start: 0, length: 1920 }],
+    })!;
+    const q = songFrom(full, 'New'), strip = q.strips[q.tracks[1].id];
+    expect(q.clips.map((c) => [c.trackId, c.asset])).toEqual(Array(2).fill([q.tracks[0].id, 'a'.repeat(32)]));
+    expect(q.clips[0].takes).toBe(q.clips[1].takes);
+    expect(q.clips[0].takes).not.toBe('group');
+    expect(strip.sends[0].bus).toBe(q.buses[0].id);
+    expect(q.automation[0]).toMatchObject({ channel: q.tracks[1].id, target: `fx:${strip.inserts[0].id}:mix` });
+    expect(q.blocks[0]).toMatchObject({ patternId: q.patterns[0].id, trackId: q.tracks[0].id });
+    const old = JSON.stringify(full).match(/"id":"[^"]+"/g)!, now = JSON.stringify(q);
+    for (const id of old) expect(now).not.toContain(id);
   });
 });

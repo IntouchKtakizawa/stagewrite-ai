@@ -1,17 +1,16 @@
 import { useState } from 'react';
 import type { Command } from '../../app/commands';
 import { getUi, setUi, showEditor, useStudio, useUi } from '../../app/studio';
-import { importAudio, shapedSeconds } from '../../audio/clips/buffers';
+import { shapedSeconds } from '../../audio/clips/buffers';
 import { engine } from '../../audio/engine';
 import type { MenuItem } from '../../components/Menu';
 import { chooseTake, clipEnd, crossfade, duplicateClips, moveClips, placeAssets, removeClips, reverseClip, splitClips, updateClips } from '../../state/clips';
 import type { AssetInfo } from '../../state/assets';
+import { importAudioFiles } from '../io/importAudioFiles';
 import { audioFile } from './useAudioFiles';
 import { clipPeak } from './wave';
 
 export const AUDIO_TYPES = 'audio/*,.wav,.mp3,.flac,.aif,.aiff,.m4a,.aac,.ogg,.oga,.opus';
-/** Larger files would need several gigabytes once decoded, which a browser tab does not have. */
-const MAX_BYTES = 512 * 2 ** 20;
 /** Loudest point after normalising: -1 dB, which leaves room for conversion to MP3 and the like. */
 const NORMAL = 10 ** (-1 / 20);
 
@@ -35,16 +34,10 @@ export function useClipActions() {
   };
 
   const place = async (files: readonly File[], tick: number, to: string | null) => {
-    const song = p.id, assets: AssetInfo[] = [], failed: string[] = [];
-    for (const [i, f] of files.entries()) {
-      setBusy(files.length > 1 ? `Importing ${i + 1} of ${files.length}: ${f.name}` : `Importing ${f.name}`);
-      try {
-        if (f.size > MAX_BYTES) throw new Error('it is larger than 512 MB');
-        assets.push((await importAudio(await f.arrayBuffer(), f.name, f.type)).info);
-      } catch (e) { failed.push(`${f.name}: ${e instanceof Error ? e.message : 'it could not be read'}`); }
-    }
+    const song = p.id;
+    const { assets, failed } = await importAudioFiles(files, ({ done, total, name }) => setBusy(total > 1 ? `Importing ${done + 1} of ${total}: ${name}` : `Importing ${name}`));
     setBusy(null);
-    if (failed.length) toast(failed.length === 1 ? `Not imported. ${failed[0]}` : `${failed.length} files were not imported. ${failed.join(' ')}`, undefined, true);
+    if (failed.length) toast(failed.length === 1 ? `Not imported. ${failed[0].name}: ${failed[0].reason}` : `${failed.length} files were not imported. ${failed.map((f) => `${f.name}: ${f.reason}`).join(' ')}`, undefined, true);
     if (!assets.length) return;
     if (api.current().id !== song) { toast('The files are stored in My Sounds. Another song is open now, so they were not placed.'); return; }
     placeStored(assets, tick, to);

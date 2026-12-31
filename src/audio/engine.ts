@@ -1,6 +1,7 @@
 // Web Audio engine: live playback of a rendered Arrangement with a lookahead scheduler.
 // The audio clock is the only clock: the playhead is derived from it. How notes sound is in
 // voices.ts, and how they are mixed is in player.ts, both shared with audio export.
+import { onAssets } from '../state/assets';
 import { bassNote } from '../music/voicings';
 import type { Chord } from '../music/theory';
 import { barTicks, COMMON_TIME, pulseTicks, STEP_TICKS, type TimeSignature } from '../music/timing';
@@ -103,6 +104,8 @@ class Engine {
       if (nav.audioSession) try { nav.audioSession.type = 'playback'; } catch { /* unsupported */ }
       const ctx = new AudioContext({ latencyHint: 'interactive' });
       this.player = new Player(ctx, { maxVoices: maxVoices(), desk: this.opts?.desk, mix: this.mix });
+      // A file that was missing may be there now.
+      onAssets(() => this.player?.desk.retry());
       this.player.desk.onFailure = (insert, message) => { this.failures.forEach((l) => l(insert, message)); };
       this.monitor = ctx.createGain();
       this.monitor.gain.value = this.monitorLevel;

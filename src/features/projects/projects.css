@@ -176,3 +176,4 @@
   .pj-versions li { padding-right: 12px; }
   .pj-version-do { grid-column: 1 / -1; justify-content: flex-end; }
 }
+.pj-sound { flex: none; margin-left: 6px; padding: 0 5px; border: 1px solid var(--line-strong); border-radius: var(--r-1); color: var(--muted); font: 500 var(--t-xs)/1.5 var(--font-ui); }

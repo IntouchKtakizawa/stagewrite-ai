@@ -2,6 +2,9 @@
 import { chordSymbol, MODES, noteName, prefersFlats } from '../../music/theory';
 import { barTicks, tsLabel } from '../../music/timing';
 import { layoutSong } from '../../audio/arrange';
+import { effectOf } from '../../audio/fx/registry';
+import type { AudioClip, Insert } from '../../state/daw';
+import { sameSong } from '../../state/library';
 import type { Project, Section } from '../../state/schema';
 
 const many = (n: number, one: string, more = `${one}s`) => `${n.toLocaleString('en-GB')} ${n === 1 ? one : more}`;
@@ -30,23 +33,94 @@ function noteChanges(a: Project, b: Project): Tally {
 }
 
 /** Compared by id first, and by place in the song when a copy has given the parts new ids. */
-function compareParts<T extends { id: string; name: string }>(a: T[], b: T[], word: string, out: string[]) {
+function compareParts<T extends { id: string; name: string }>(a: T[], b: T[], word: 'section' | 'track' | 'bus' | 'pattern', out: string[]) {
+  const [One, More] = { section: ['Section', 'Sections'], track: ['Track', 'Tracks'], bus: ['Bus', 'Buses'], pattern: ['Pattern', 'Patterns'] }[word];
   const ids = new Set(a.map((x) => x.id));
-  if (!b.some((x) => ids.has(x.id))) {
+  if (a.length && b.length && !b.some((x) => ids.has(x.id))) {
     if (a.length !== b.length) out.push(`${many(b.length, word)} instead of ${a.length}`);
     return;
   }
   const inB = new Set(b.map((x) => x.id));
   const added = b.filter((x) => !ids.has(x.id)), gone = a.filter((x) => !inB.has(x.id));
-  if (added.length) out.push(`${word === 'section' ? 'Section' : 'Track'}${added.length > 1 ? 's' : ''} ${list(added.map((x) => x.name))} added`);
-  if (gone.length) out.push(`${word === 'section' ? 'Section' : 'Track'}${gone.length > 1 ? 's' : ''} ${list(gone.map((x) => x.name))} removed`);
+  if (added.length) out.push(`${added.length > 1 ? More : One} ${list(added.map((x) => x.name))} added`);
+  if (gone.length) out.push(`${gone.length > 1 ? More : One} ${list(gone.map((x) => x.name))} removed`);
   const old = new Map(a.map((x) => [x.id, x.name]));
-  for (const x of b) { const was = old.get(x.id); if (was !== undefined && was !== x.name) out.push(`${word === 'section' ? 'Section' : 'Track'} "${was}" renamed "${x.name}"`); }
+  for (const x of b) { const was = old.get(x.id); if (was !== undefined && was !== x.name) out.push(`${One} "${was}" renamed "${x.name}"`); }
   const keptA = a.filter((x) => inB.has(x.id)).map((x) => x.id).join(), keptB = b.filter((x) => ids.has(x.id)).map((x) => x.id).join();
-  if (keptA !== keptB) out.push(`${word === 'section' ? 'Sections' : 'Tracks'} in a different order`);
+  if (keptA !== keptB) out.push(`${More} in a different order`);
 }
 
 const chordText = (s: Section) => s.chords.map((c) => `${chordSymbol(c)}:${c.beats}`).join(' ');
+
+/** Compares lists of things without names by id. */
+function tally<T extends { id: string }>(a: readonly T[], b: readonly T[]): Tally & { changed: number; kept: [T, T][] } {
+  const old = new Map(a.map((x) => [x.id, x])), now = new Set(b.map((x) => x.id));
+  const kept = b.flatMap((x): [T, T][] => { const was = old.get(x.id); return was ? [[was, x]] : []; });
+  return { added: b.length - kept.length, removed: a.filter((x) => !now.has(x.id)).length, changed: kept.filter(([x, y]) => JSON.stringify(x) !== JSON.stringify(y)).length, kept };
+}
+/** The same things under other ids, as in a copy: only the number of them can be compared. */
+const strangers = (a: readonly { id: string }[], b: readonly { id: string }[]) => a.length > 0 && b.length > 0 && !b.some((x) => a.some((y) => y.id === x.id));
+const did = (t: Tally & { changed: number }, one: string, out: string[], change = 'changed') => {
+  if (t.added) out.push(`${many(t.added, one)} added`);
+  if (t.removed) out.push(`${many(t.removed, one)} removed`);
+  if (t.changed) out.push(`${many(t.changed, one)} ${change}`);
+};
+
+function clipChanges(a: Project, b: Project, out: string[]) {
+  if (strangers(a.clips, b.clips)) { if (a.clips.length !== b.clips.length) out.push(`${many(b.clips.length, 'recording')} on the timeline instead of ${a.clips.length}`); return; }
+  const { kept, ...t } = tally(a.clips, b.clips);
+  did({ ...t, changed: 0 }, 'recording', out);
+  const moved = kept.filter(([x, y]) => x.start !== y.start || x.trackId !== y.trackId).length;
+  const rest = (c: AudioClip) => JSON.stringify({ ...c, start: 0, trackId: '' });
+  const edited = kept.filter(([x, y]) => rest(x) !== rest(y)).length;
+  if (moved) out.push(`${many(moved, 'recording')} moved`);
+  if (edited) out.push(`${many(edited, 'recording')} edited`);
+}
+
+function studioChanges(a: Project, b: Project, out: string[]) {
+  clipChanges(a, b, out);
+  // Buses, and what is on the channels. A copy has other ids, so names stand in for them there.
+  const channels = (p: Project) => new Map([['chords', 'Chords'], ['bass', 'Bass'], ['drums', 'Drums'], ['master', 'Master'], ...p.tracks.map((t) => [t.id, t.name]), ...p.buses.map((t) => [t.id, t.name])] as [string, string][]);
+  const names = new Map([...channels(a), ...channels(b)]);
+  if (!strangers(a.buses, b.buses)) {
+    compareParts(a.buses, b.buses, 'bus', out);
+    const level = (p: Project) => JSON.stringify(p.buses.filter((x) => a.buses.some((y) => y.id === x.id) && b.buses.some((y) => y.id === x.id)).map((x) => [x.id, x.volume, x.pan, x.mute, x.solo]).sort());
+    if (level(a) !== level(b)) out.push('Bus levels changed');
+  } else if (a.buses.length !== b.buses.length) out.push(`${many(b.buses.length, 'bus', 'buses')} instead of ${a.buses.length}`);
+  const copied = strangers(a.tracks, b.tracks);
+  if (!copied) {
+    const effectName = (i: Insert) => effectOf(i.type)?.name ?? i.type;
+    const settings = new Set<string>(), routing = new Set<string>();
+    for (const id of new Set([...Object.keys(a.strips), ...Object.keys(b.strips)])) {
+      const was = a.strips[id], is = b.strips[id], channel = names.get(id) ?? 'a channel';
+      // A track that came or went took its effects along, which has been said already.
+      if (![a, b].every((p) => channels(p).has(id))) continue;
+      const x = was?.inserts ?? [], y = is?.inserts ?? [];
+      for (const i of y) if (!x.some((q) => q.id === i.id)) out.push(`${effectName(i)} added to "${channel}"`);
+      for (const i of x) if (!y.some((q) => q.id === i.id)) out.push(`${effectName(i)} removed from "${channel}"`);
+      if (x.some((i) => { const now = y.find((q) => q.id === i.id); return now && JSON.stringify(now) !== JSON.stringify(i); }) || x.filter((i) => y.some((q) => q.id === i.id)).map((i) => i.id).join() !== y.filter((i) => x.some((q) => q.id === i.id)).map((i) => i.id).join()) settings.add(channel);
+      if (JSON.stringify([was?.sends ?? [], was?.output ?? 'master']) !== JSON.stringify([is?.sends ?? [], is?.output ?? 'master'])) routing.add(channel);
+    }
+    if (settings.size) out.push(`Effect settings changed on ${list([...settings])}`);
+    if (routing.size) out.push(`Sends or output changed on ${list([...routing])}`);
+  }
+  if (!strangers(a.automation, b.automation)) {
+    const { added, removed, changed } = tally(a.automation, b.automation);
+    did({ added, removed, changed }, 'automation line', out);
+  } else if (a.automation.length !== b.automation.length) out.push(`${many(b.automation.length, 'automation line')} instead of ${a.automation.length}`);
+  if (!strangers(a.patterns, b.patterns)) {
+    compareParts(a.patterns, b.patterns, 'pattern', out);
+    const edited = tally(a.patterns, b.patterns).kept.filter(([x, y]) => JSON.stringify({ ...x, name: '' }) !== JSON.stringify({ ...y, name: '' }));
+    if (edited.length) out.push(`Steps changed in ${list(edited.map(([, y]) => y.name))}`);
+  } else if (a.patterns.length !== b.patterns.length) out.push(`${many(b.patterns.length, 'pattern')} instead of ${a.patterns.length}`);
+  if (!strangers(a.blocks, b.blocks) && tally(a.blocks, b.blocks).added + tally(a.blocks, b.blocks).removed + tally(a.blocks, b.blocks).changed) out.push('Patterns placed differently on the timeline');
+  const tempo = (p: Project) => JSON.stringify(p.tempo.map((t) => [t.tick, t.bpm]));
+  if (tempo(a) !== tempo(b)) out.push(!b.tempo.length ? 'Tempo changes removed' : !a.tempo.length ? `${many(b.tempo.length, 'tempo change')} added` : 'Tempo changes edited');
+  const marks = (p: Project) => JSON.stringify(p.markers.map((m) => [m.tick, m.name]));
+  if (marks(a) !== marks(b)) out.push(a.markers.length === b.markers.length ? 'Markers moved or renamed' : `${many(Math.abs(b.markers.length - a.markers.length), 'marker')} ${b.markers.length > a.markers.length ? 'added' : 'removed'}`);
+  if (a.master.style !== b.master.style) out.push(b.master.style === 'clean' ? 'Clean master instead of the classic one' : 'Classic master instead of the clean one');
+  if (a.master.volume !== b.master.volume) out.push('Master level changed');
+}
 
 /** What changed going from `a` to `b`. Never empty: identical songs say so. */
 export function describeChanges(a: Project, b: Project): string[] {
@@ -68,10 +142,13 @@ export function describeChanges(a: Project, b: Project): string[] {
   if (added && removed) out.push(`${many(Math.max(added, removed), 'note')} changed${added !== removed ? `, ${many(Math.abs(added - removed), 'note')} ${added > removed ? 'more' : 'fewer'}` : ''}`);
   else if (added) out.push(`${many(added, 'note')} added`);
   else if (removed) out.push(`${many(removed, 'note')} removed`);
+  studioChanges(a, b, out);
   if (a.notes !== b.notes) out.push('Lyrics changed');
   if (JSON.stringify(a.playback) !== JSON.stringify(b.playback)) out.push('Band or drum settings changed');
-  const sound = (p: Project) => JSON.stringify(p.tracks.map((t) => [t.instrument, t.volume, t.pan, t.mute, t.solo]));
+  const sound = (p: Project) => JSON.stringify(p.tracks.map((t) => [t.instrument, t.volume, t.pan, t.mute, t.solo, t.patch]));
   if (a.tracks.length === b.tracks.length && sound(a) !== sound(b)) out.push('Track instruments or levels changed');
   if (a.folder !== b.folder || a.favourite !== b.favourite) out.push('Folder or favourite changed');
+  // Whatever has no words of its own still has to show, or a version that differs could not be restored.
+  if (!out.length && a.id === b.id && !sameSong(a, b)) out.push('Small details changed');
   return out.length ? out : ['The same music'];
 }

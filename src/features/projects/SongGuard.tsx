@@ -4,6 +4,7 @@ import { Dialog } from '../../components/ui';
 import { onNotice, storageProblem, subscribeLibrary, waitingSong, type Recovered, type StartReport, type StorageProblem } from '../../state/library';
 import type { ConflictChoice, Project } from '../../state/project';
 import { describeChanges } from './diff';
+import { MissingFiles } from './MissingFiles';
 import './guard.css';
 
 const PROBLEMS: Record<StorageProblem, string> = {
@@ -51,6 +52,7 @@ export function SongGuard({ report }: { report: StartReport }) {
       {failing && (
         <Strip alert>
           <p>{PROBLEMS[problem ?? 'failed']}</p>
+          {problem === 'full' && <button type="button" className="btn" onClick={() => openDialog('settings')}>Free some space</button>}
           <button type="button" className="btn" onClick={() => openDialog('export')}>Export</button>
           {(problem === 'blocked' || problem === 'outdated' || problem === 'unreadable' || problem === 'closed') && <button type="button" className="btn" onClick={() => location.reload()}>Reload</button>}
         </Strip>
@@ -73,6 +75,7 @@ export function SongGuard({ report }: { report: StartReport }) {
           <button type="button" className="btn" onClick={() => setRecovered([])}>OK</button>
         </Strip>
       )}
+      <MissingFiles />
       <Dialog open={!!conflict && putOff !== conflict} onClose={() => setPutOff(conflict)} title={conflict?.theirs ? 'Changed in another tab' : 'Deleted in another tab'}>
         {conflict && <ConflictChoices mine={p} theirs={conflict.theirs} onChoose={api.resolveConflict} />}
       </Dialog>

@@ -5,7 +5,7 @@ import { addSnapshot, getSong, listSnapshots, removeSnapshot, subscribeLibrary, 
 import type { Project } from '../../state/project';
 import { useActions } from './actions';
 import { describeChanges } from './diff';
-import { clock, factsOf, when } from './facts';
+import { clock, factsOf, isSilent, when } from './facts';
 import { Overview } from './Overview';
 import { usePreview } from './preview';
 import './projects.css';
@@ -110,7 +110,7 @@ export function HistoryPanel({ songId, onClose }: { songId: string; onClose: () 
                 {versions.map((v) => {
                   const f = factsOf(v.project);
                   const playing = preview.id === v.id;
-                  const silent = !v.project.sections.some((s) => s.chords.length || Object.keys(s.notes).length);
+                  const silent = isSilent(v.project);
                   const changes = describeChanges(song, v.project);
                   const same = changes.length === 1 && changes[0] === 'The same music';
                   return (

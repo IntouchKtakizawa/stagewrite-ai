@@ -174,3 +174,22 @@ test('how much of the processor each effect needs', async ({ page }) => {
   // Far above what any needs on a quiet machine: this only catches something gone badly wrong.
   for (const x of r.rows) expect.soft(x.share, x.id).toBeLessThan(40);
 });
+
+test('an effect comes back by itself when its missing file arrives', async ({ page }) => {
+  const r = await inPage(page, async (E) => {
+    const { engine } = await import(/* @vite-ignore */ '/src/audio/engine.ts' as string);
+    engine.ensure();
+    const desk = engine.player.desk, gone = { ...E.fx('convolution'), asset: 'cccccccccccccccccccccccccccccccc' };
+    const until = async (ok: () => boolean) => { for (let k = 0; k < 150 && !ok(); k++) await new Promise((done) => { setTimeout(done, 20); }); return ok(); };
+    let failed = 0;
+    desk.onFailure = () => { failed++; };
+    desk.voices('a');
+    desk.apply({ strips: { a: { inserts: [gone], sends: [], output: 'master' } }, buses: [], master: { style: 'clean', volume: 1 }, lanes: [], stereo: [] });
+    const refused = await until(() => failed > 0), before = !!desk.node('a', gone.id);
+    const ir = await E.store('ir', [E.material(0.4)[0]]);
+    await E.assets.writeAudio([['data', gone.asset, await E.assets.assetBytes(ir)], ['info', gone.asset, { ...(await E.assets.getAsset(ir)), id: gone.asset }]]);
+    E.assets.assetsChanged();
+    return { refused, before, after: await until(() => !!desk.node('a', gone.id)) };
+  });
+  expect(r).toEqual({ refused: true, before: false, after: true });
+});

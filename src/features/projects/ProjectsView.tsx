@@ -136,7 +136,7 @@ export function ProjectsView() {
     }
     if (menu.kind === 'export') {
       const file = (id: SongFile, label: string): MenuItem => ({ id, label, run: () => { if (one) void act.exportSong(one, id); } });
-      return [file('json', 'StageWrite song file'), file('midi', 'MIDI file'), file('musicxml', 'MusicXML score')];
+      return [file('package', 'Package with sound files'), file('json', 'StageWrite song file'), file('midi', 'MIDI file'), file('musicxml', 'MusicXML score')];
     }
     if (inTrash) {
       return [
@@ -182,6 +182,7 @@ export function ProjectsView() {
   const moreItems: MenuItem[] = [
     { id: 'import', label: 'Import…', run: () => openDialog('import') },
     { id: 'backup', label: 'Back up all', disabled: !songs.length, run: () => { void act.backUpAll(); } },
+    { id: 'backup-sound', label: 'Back up all with sound', disabled: !songs.length, run: () => { void act.backUpWithSound(); } },
     { id: 'pick', label: 'Select songs', disabled: !shown.length, run: () => setPicking(true) },
     ...(place.kind === 'recent' || inTrash || (!phone && prefs.layout === 'list') ? [] : sortItems),
   ];

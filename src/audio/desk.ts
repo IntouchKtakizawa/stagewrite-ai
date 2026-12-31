@@ -225,7 +225,7 @@ export class Desk {
     queueMicrotask(() => this.apply(this.spec));
   }
   /** Give effects that failed another chance. */
-  retry() { this.failed.clear(); this.apply(this.spec); }
+  retry() { if (!this.failed.size) return; this.failed.clear(); this.apply(this.spec); }
 
   setMix(mix: Record<string, ChannelMix>) {
     const old = this.mix;
