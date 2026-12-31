@@ -25,6 +25,12 @@ Ticks become seconds only through `TempoMap` (`src/music/tempo.ts`, `tempoOf(pro
 
 `Desk` delays every connection until it lines up with the latest one that ends in the same place. `master.style` is `classic` (the version 3 glue and limiter) or `clean` (nothing but the master's effects). `mixLevels` applies mute and solo. Automation values are 0..1 and are scaled by the parameter's definition.
 
+**Sidechain.** `Insert.side` names the channel that moves an effect. It is tapped after that channel's effects and before its fader, and goes into the second input of the effect. The moved channel waits when the other one is late. `wouldFeedBack` follows these links too. `withKeys` in `mix.ts` keeps a silent channel at work while it moves something that is heard: use it wherever a part of the song is rendered alone.
+
+**Freezing.** `Project.freezes` holds recordings of channels, made after the effects and before the fader. Only playback uses them, through `liveArrangement`, `liveDesk` and `liveMix` in `src/audio/frozen.ts`. Exports, stems and bounces use `renderArrangement`, `deskOf` and `mixLevels`, which know nothing of freezes. Every edit passes `thawChanged` (`src/state/freeze.ts`). Whatever new thing shapes the sound of a channel must be added to `played` or `basis` there.
+
+**Quality.** `src/audio/quality.ts` is read when an effect is built or the engine opens. Offline rendering ignores it. A light kernel must be exactly as late as the full one.
+
 ## Effects
 
 An effect is a `KernelEffect` in `src/audio/fx/kernels/` (see `fx/types.ts`): parameters and a `create(sampleRate)` that returns a `process` function on stereo blocks of up to 128 samples. It runs in the audio thread through `fx/worklet.ts` and is listed in `kernels/index.ts`. Kernels allocate nothing while processing, smooth what would click (`Smooth`), declare their exact latency in samples, and declare their tail. Effects made of browser nodes are `NativeEffect`s in `fx/native.ts`. Hosted plugins register with `addFxHost(prefix, …)`.

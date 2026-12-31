@@ -12,6 +12,9 @@
 - A sampler with slices, 16 pads and keys, and a library of your own sounds.
 - 40 effects with presets and chains, among them pitch correction, guitar amplifiers and cabinets, and a convolution reverb that takes your own impulse responses.
 - Buses, sends, groups, automation, markers and tempo changes.
+- Sidechain: a compressor, gate or expander that is moved by another channel.
+- Freezing: a channel plays a recording of itself until it is changed. Exports use the original.
+- Settings for slow computers: lighter playback and a longer sound buffer. Exports are not touched.
 - Mastering with loudness and true peak, and a before and after at the same level.
 - 291 instrument presets, 15 drum kits and a drum studio.
 - Stems, and packages that carry a song with all its sounds.

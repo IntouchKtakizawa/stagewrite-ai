@@ -57,13 +57,15 @@ function processorFor(fx: KernelEffect) {
       for (const d of fx.params) { const v = parameters[d.id][0]; if (v !== values[d.id]) { values[d.id] = v; moved = true; } }
       let heard = moved;
       for (let i = 0; i < n && !heard; i++) heard = inL[i] !== 0 || inR[i] !== 0;
+      // A channel that is listened to and says nothing gives no input at all, which is silence and not "nobody".
+      const key = parameters.keyed[0] >= 0.5 ? inputs[1] ?? [] : null, keyL = key ? key[0] ?? this.silence : undefined, keyR = key ? key[1] ?? keyL : undefined;
+      // What it listens to keeps the detector awake, so it is right when its own channel comes in.
+      if (keyL && keyR) for (let i = 0; i < n && !heard; i++) heard = keyL[i] !== 0 || keyR[i] !== 0;
       if (heard) this.quiet = 0;
       const resting = this.quiet >= REST_BLOCKS;
       // Kept running while bypassed: its tail and its detectors are right when it comes back.
       if (resting) { this.wetL.fill(0); this.wetR.fill(0); } else if (!this.broken) {
-        // A channel that is listened to and says nothing gives no input at all, which is silence and not "nobody".
-        const key = parameters.keyed[0] >= 0.5 ? inputs[1] ?? [] : null, keyL = key ? key[0] ?? this.silence : undefined;
-        try { this.kernel.process(inL, inR, this.wetL, this.wetR, n, values, keyL, key ? key[1] ?? keyL : undefined); } catch (e) { this.fail(String(e)); }
+        try { this.kernel.process(inL, inR, this.wetL, this.wetR, n, values, keyL, keyR); } catch (e) { this.fail(String(e)); }
         // One bad number would stay in every filter after this one for good.
         if (!Number.isFinite(this.wetL[n - 1] + this.wetR[n - 1])) this.restart();
       }

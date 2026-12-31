@@ -15,7 +15,7 @@ It can be installed: on iPhone use *Share, Add to Home Screen*; in Chrome use *I
 - **Import.** WAV, MP3, FLAC, AIFF, M4A, AAC and OGG, several at once, onto tracks of their own.
 - **Audio editor.** Split, trim, fade, stretch, change the pitch, reverse, and fit to the beat, always without touching the original.
 - **Sampler.** Cut a recording into slices, play them on 16 pads or across the keys, record what you play, and keep it as an instrument.
-- **Mixer.** Effects, sends, buses, groups, automation on the timeline, and mastering with loudness and true peak. 40 effects, among them pitch correction and guitar amplifiers.
+- **Mixer.** Effects, sends, buses, groups, sidechain, freezing, automation on the timeline, and mastering with loudness and true peak. 40 effects, among them pitch correction and guitar amplifiers.
 - **Piano roll.** Draw, move, resize and copy notes, edit velocity, quantise, transpose, and record from the computer keyboard or a MIDI keyboard.
 - **Score.** Engraved notation that can be edited with the mouse, the keyboard or a thumb, with triplets, ties, accidentals and chord symbols, and a print view.
 - **Chords.** Type them (`F#m7b5`, `G/B`), pick them by function, swap them for suggested alternatives, and see them on guitar, ukulele or piano.

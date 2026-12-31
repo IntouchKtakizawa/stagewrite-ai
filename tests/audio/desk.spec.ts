@@ -124,21 +124,21 @@ test('playback sounds like the export', async ({ page }) => {
     const wait = (ms: number) => new Promise((ok) => { setTimeout(ok, ms); });
     const level = () => { const x = new Float32Array(1024); engine.analyser.getFloatTimeDomainData(x); return T.db(Math.sqrt(x.reduce((s, v) => s + v * v, 0) / x.length) / 0.35355); };
     const started = await engine.start(renderArrangement(p), opts(p), 0);
-    await wait(700); const live = level(), tick = engine.tick;
+    // The audio device takes its time to answer on a busy machine. From then on the song must keep time.
+    for (let n = 0; n < 500 && engine.tick <= 0; n++) await wait(10);
+    const from = engine.tick, at = engine.ctx.currentTime; await wait(600); const live = level(), tick = engine.tick - from, due = (engine.ctx.currentTime - at) * 960;
     // Joining in the middle, moving the clip away while it sounds, and putting it back.
     engine.seek(1920); await wait(400); const sought = level();
     const moved = { ...p, clips: [{ ...p.clips[0], start: 7000 }] }; engine.update(opts(moved), renderArrangement(moved)); await wait(300); const gone = level();
     engine.update(opts(p), renderArrangement(p)); await wait(300); const back = level();
     const quiet = { ...p, strips: { t1: { ...p.strips.t1, inserts: [{ ...p.strips.t1.inserts[0], params: { gain: -18 } }, p.strips.t1.inserts[1]] } } }; engine.update(opts(quiet), renderArrangement(quiet)); await wait(300); const turned = level();
     engine.stop(); await wait(200);
-    return { started, live, tick, sought, gone, back, turned, stopped: level() };
+    return { started, live, tick, due, sought, gone, back, turned, stopped: level() };
   });
   console.log(JSON.stringify(r));
   expect(r.started).toMatchObject({ started: true, missing: [] });
   for (const x of [r.live, r.sought, r.back]) expect(Math.abs(x + 6)).toBeLessThan(0.4);
   expect(Math.abs(r.turned + 18)).toBeLessThan(0.4);
   expect(r.gone).toBeLessThan(-80); expect(r.stopped).toBeLessThan(-80);
-  // 0.7 seconds after the start, less what the audio device takes to answer.
-  expect(r.tick).toBeGreaterThan(100);
-  expect(r.tick).toBeLessThan(700);
+  expect(r.due).toBeGreaterThan(300); expect(Math.abs(r.tick - r.due)).toBeLessThan(60);
 });
