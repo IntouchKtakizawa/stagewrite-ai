@@ -16,6 +16,7 @@ import { pitchName } from '../pianoroll/names';
 import { ComposePanel } from '../compose/ComposePanel';
 import { EffectPanel } from '../mixer/EffectPanel';
 import { useOpenInsert } from '../mixer/inserts';
+import { ProjectNotes } from '../projects/ProjectNotes';
 import { InstrumentOptions } from './InstrumentOptions';
 import { formatLength, formatPlace, nearestShift, parseLength, parsePitch, parsePlace, setGenre, setMode, setMood, transposeSection, transposeTrack } from './song';
 import { useScrub } from './useScrub';
@@ -54,6 +55,7 @@ function Details() {
       <SectionGroup key={section.id} />
       {track ? <TrackGroup key={track.id} track={track} /> : <Group title="Track"><p className="insp-note">This song has no tracks yet. Add one in the arrangement to write notes.</p></Group>}
       <SongGroup />
+      <Group title="Project notes"><ProjectNotes /></Group>
     </>
   );
 }

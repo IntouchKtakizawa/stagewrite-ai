@@ -8,6 +8,7 @@ import { uid } from '../../music/theory';
 import { asCopy, getSong, patchSongs, purgeSongs, removeSongs, restoreSongs, saveFolders, takenIds, upsertSong } from '../../state/library';
 import { isTouched, newProject, type Project } from '../../state/project';
 import { assetsOf } from '../../state/daw';
+import { forVersion4 } from '../../state/format';
 import { packSong } from '../io/package';
 import { FILE_KINDS, saveFile, saveWork, type FileKind, type SaveOutcome } from '../io/saveFile';
 import { allSongs, backupJson, slug, songJson } from '../io/songFiles';
@@ -138,6 +139,7 @@ export function makeActions({ api, toast }: Pick<Studio, 'api' | 'toast'>) {
       if (as === 'midi') return file(() => buildMidi(renderArrangement(p), p) as Uint8Array<ArrayBuffer>, name, FILE_KINDS.midi, 'MIDI file');
       return file(() => toMusicXml(p), name, FILE_KINDS.musicxml, 'Score');
     },
+    exportForVersion4: (p: Project) => packed(`${slug(p.name)}-version-4${FILE_KINDS.package.extension}`, 'Copy for version 4', () => packSong(forVersion4(p))),
     exportSongs: (songs: Project[]) => file(() => backupJson(songs), `stagewrite-${songs.length}-songs.json`, FILE_KINDS.json, `Backup of ${songCount(songs.length)}${noSound(songs) && ', without sound files'}`),
     backUpWithSound: () => packed(backupName().replace('.json', FILE_KINDS.package.extension), 'Backup with sound files', () => soundBackup(api.current())),
     async backUpAll() {

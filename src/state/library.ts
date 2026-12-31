@@ -768,7 +768,8 @@ export const setCurrentId = (id: string) => { sessionSet(CURRENT, id); safeSet(C
 /** 'named' versions were asked for by the user and are only ever removed by the user. */
 export type SnapshotKind = 'auto' | 'named';
 export interface Snapshot { id: string; songId: string; at: number; label: string; kind: SnapshotKind; project: Project }
-const AUTO_PER_SONG = 20;
+export const AUTO_RECENT = 20;
+const DAY = 86_400_000;
 const snapshotKey = (songId: string, kind: SnapshotKind, at: number) => `${songId}:${kind}:${String(at).padStart(15, '0')}:${uid()}`;
 
 /** Versions kept before keys said which song they belong to. */
@@ -793,6 +794,22 @@ export async function listSnapshots(songId: string): Promise<Snapshot[]> {
   }).sort((a, b) => b.at - a.at);
 }
 
+/**
+ * The automatic versions that are let go, of a list of keys from old to new. The last few always stay. Of
+ * the others, the last of each day stays for a month, and the last of each week for a year.
+ */
+function tooMany(keys: string[], now: number): string[] {
+  const later = new Set<string>(), out: string[] = [];
+  for (const [i, key] of [...keys].reverse().entries()) {
+    const at = Number(key.split(':').at(-2)), age = now - at, d = new Date(at);
+    const day = Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY);
+    const span = age < 31 * DAY ? `day ${day}` : age < 366 * DAY ? `week ${Math.floor((day + 3) / 7)}` : null;
+    if (i >= AUTO_RECENT && (!span || later.has(span))) out.push(key);
+    if (span) later.add(span);
+  }
+  return out;
+}
+
 /** Keep a version of a song. An automatic one is skipped when nothing has changed since the last. */
 export async function addSnapshot(project: Project, label: string, kind: SnapshotKind = 'auto'): Promise<boolean> {
   const { id: songId } = project;
@@ -803,7 +820,7 @@ export async function addSnapshot(project: Project, label: string, kind: Snapsho
       if (last && sameSong(last, project)) return db.persistent;
     }
     const at = Date.now();
-    const full = kind === 'auto' ? autos.slice(0, Math.max(0, autos.length + 1 - AUTO_PER_SONG)) : [];
+    const full = kind === 'auto' ? tooMany([...autos, snapshotKey(songId, 'auto', at)], at) : [];
     await db.change([
       { store: 'snapshots', key: snapshotKey(songId, kind, at), decide: () => ({ songId, at, label, kind, project: stamped(project) }) },
       ...full.map((key): Change => ({ store: 'snapshots', key, decide: () => null })),

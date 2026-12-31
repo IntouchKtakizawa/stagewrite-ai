@@ -27,7 +27,7 @@ const plainTs = ({ groups: _g, ...ts }: TimeSignature): TimeSignature => ts;
 /** What in a song version 4 would lose, in words for the user. */
 export function newerParts(p: Song): string[] {
   const out: string[] = [], add = (is: boolean, what: string) => { if (is) out.push(what); };
-  add(p.band.length < 3, 'that chords, bass or drums were deleted');
+  add(p.band.length < 3, 'deleted chords, bass or drums, which come back muted');
   add(p.order.length > 0, 'the order of the channels');
   add(Object.keys(p.looks).length > 0 || p.stacks.length > 0, 'folders, icons and hidden tracks');
   add(!!p.memo, 'project notes');
@@ -39,8 +39,8 @@ export function newerParts(p: Song): string[] {
   add(p.patterns.some((x) => !!x.grid || x.lanes.some((l) => l.steps.some((s) => !!s.roll))), 'rolls and triplets in drum patterns');
   add(p.blocks.some((b) => !!b.lead), 'drum blocks that begin in the middle of their pattern');
   add(p.tracks.some((t) => !!t.arp), 'arpeggiators');
-  add(p.tracks.some((t) => t.patch?.type === 'zones'), 'instruments made of several recordings');
-  add(p.tracks.some(newSound), 'instruments that are new in version 5');
+  add(p.tracks.some((t) => t.patch?.type === 'zones'), 'instruments made of several recordings, which play a plain sound instead');
+  add(p.tracks.some(newSound), 'instruments that are new in version 5, which play a plain sound instead');
   add(!!p.timeSig.groups || p.sections.some((s) => !!s.timeSig?.groups), 'how the beats of a bar are grouped');
   add(p.sections.some((s) => !!s.key), 'key changes');
   add(p.sections.some((s) => !!s.drums), 'beats of single sections');

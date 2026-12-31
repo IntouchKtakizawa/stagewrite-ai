@@ -58,6 +58,13 @@ export async function findMissing(p: Project): Promise<Missing> {
   return { files, effects };
 }
 
+/** How many files each version of a song lacks, for those that lack any. */
+export async function lackingSounds(versions: readonly { id: string; project: Project }[]): Promise<Map<string, number>> {
+  const needs = versions.map((v) => ({ id: v.id, files: [...assetsOf(withoutFreezes(v.project))] }));
+  const gone = new Set(await missingAssets(new Set(needs.flatMap((n) => n.files))));
+  return new Map(needs.map((n): [string, number] => [n.id, n.files.filter((f) => gone.has(f)).length]).filter(([, n]) => n > 0));
+}
+
 /** The same song with `from` replaced by `to` wherever it is used. The song itself when it is not used at all. */
 export function relinkAsset(p: Project, from: string, to: string): Project { return relinkAssets(p, new Map([[from, to]])); }
 

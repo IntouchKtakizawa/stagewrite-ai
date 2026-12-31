@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { setUi, useStudio } from '../../app/studio';
 import { IconPlay, IconStop, IconTrash } from '../../components/Icons';
-import { addSnapshot, getSong, listSnapshots, removeSnapshot, subscribeLibrary, type Snapshot } from '../../state/library';
+import { addSnapshot, AUTO_RECENT, getSong, listSnapshots, OLDER_LABEL, removeSnapshot, subscribeLibrary, type Snapshot } from '../../state/library';
+import { FORMAT, formatOf } from '../../state/format';
 import type { Project } from '../../state/project';
 import { useActions } from './actions';
 import { describeChanges } from './diff';
+import { ForVersion4 } from './ForVersion4';
 import { clock, factsOf, isSilent, when } from './facts';
+import { lackingSounds } from './missing';
 import { Overview } from './Overview';
 import { usePreview } from './preview';
 import './projects.css';
@@ -34,6 +37,14 @@ export function HistoryPanel({ songId, onClose }: { songId: string; onClose: () 
 
   const load = useCallback(() => listSnapshots(songId).then((v) => { setVersions(v); setFailed(false); }, () => setFailed(true)), [songId]);
   useEffect(() => { void load(); }, [load]);
+  /** Sound files that versions lack, by version. */
+  const [gone, setGone] = useState<ReadonlyMap<string, number>>(new Map());
+  useEffect(() => {
+    if (!versions?.length) return;
+    let here = true;
+    void lackingSounds(versions).then((m) => { if (here) setGone(m); }, () => { /* nothing to warn of that is known */ });
+    return () => { here = false; };
+  }, [versions]);
   if (!song) return <div className="dialog-body"><p>This song is no longer here.</p></div>;
 
   const now = () => (api.current().id === songId ? api.current() : getSong(songId) ?? song);
@@ -119,6 +130,8 @@ export function HistoryPanel({ songId, onClose }: { songId: string; onClose: () 
                       <div className="pj-version">
                         <p className="pj-line"><b>{v.kind === 'named' ? v.label : when(v.at)}</b><span className="pj-note">{v.kind === 'named' ? when(v.at) : v.label}</span><span className="mono pj-note">{clock(f.seconds)}</span></p>
                         <p className="pj-diff">{same ? 'The same as the song now' : `Compared with now: ${changes.slice(0, 4).map((c, i) => (i && !/^"/.test(c) ? c[0].toLowerCase() + c.slice(1) : c)).join(', ')}${changes.length > 4 ? `, and ${changes.length - 4} more` : ''}`}</p>
+                        {v.label === OLDER_LABEL && <p className="pj-diff">Kept by itself, just before the song first needed version 5. It stays until you delete it.</p>}
+                        {gone.get(v.id) ? <p className="pj-diff">{gone.get(v.id)} sound file{gone.get(v.id) === 1 ? '' : 's'} of this version {gone.get(v.id) === 1 ? 'is' : 'are'} not on this device any more</p> : null}
                         <Overview song={v.project} />
                       </div>
                       <div className="pj-version-do">
@@ -137,7 +150,8 @@ export function HistoryPanel({ songId, onClose }: { songId: string; onClose: () 
                 })}
               </ol>
             )}
-      <p className="pj-history-note">The last 20 automatic versions are kept, and every version you name. Restoring keeps the song as it is now as a version too.</p>
+      {formatOf(song) === FORMAT && <div className="pj-history-note"><ForVersion4 song={song} /></div>}
+      <p className="pj-history-note">Automatic versions are kept like this: the last {AUTO_RECENT}, one for each day of the past month, and one for each week of the past year. Every version you name stays until you delete it. Restoring keeps the song as it is now as a version too.</p>
     </div>
   );
 }

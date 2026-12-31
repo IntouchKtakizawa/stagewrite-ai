@@ -23,7 +23,7 @@ export interface Facts {
   /** Sound files the song uses. */
   files: number;
   /** Lower-case text to search, by where it comes from. */
-  text: { name: string; folder: string; chords: string; lyrics: string };
+  text: { name: string; folder: string; chords: string; lyrics: string; notes: string };
 }
 
 /** The same kind of section has the same colour in every song, so forms can be compared at a glance. */
@@ -68,7 +68,7 @@ export function factsOf(p: Project): Facts {
   for (const s of p.sections) for (const c of s.chords) { symbols.add(chordSymbol(c, false)); symbols.add(chordSymbol(c, true)); }
   const facts: Facts = {
     key: keyLabelOf(p), metre: metresLabel(metres), bars: barsUntil(metres, total), seconds: tempoOf(p).seconds(total), total, blocks, lanes, files: assetsOf(p).size,
-    text: { name: p.name.toLowerCase(), folder: p.folder.toLowerCase(), chords: [...symbols].join(' ').toLowerCase(), lyrics: p.notes.toLowerCase() },
+    text: { name: p.name.toLowerCase(), folder: p.folder.toLowerCase(), chords: [...symbols].join(' ').toLowerCase(), lyrics: p.notes.toLowerCase(), notes: p.memo.toLowerCase() },
   };
   known.set(p, facts);
   return facts;
@@ -100,7 +100,7 @@ export interface Sort { by: SortKey; down: boolean }
 export const startsDown: Record<SortKey, boolean> = { name: false, key: false, metre: false, tempo: true, length: true, parts: true, edited: true };
 
 const RECENT = 20;
-export type FoundIn = 'folder' | 'chords' | 'lyrics' | null;
+export type FoundIn = 'folder' | 'chords' | 'lyrics' | 'notes' | null;
 
 /** Every word has to be found somewhere in the song. Says where, when it is not in the name. */
 export function findIn(p: Project, query: string): { found: boolean; where: FoundIn } {
@@ -109,7 +109,7 @@ export function findIn(p: Project, query: string): { found: boolean; where: Foun
   let where: FoundIn = null;
   for (const w of words) {
     if (text.name.includes(w)) continue;
-    const place = (['folder', 'chords', 'lyrics'] as const).find((k) => (k === 'chords' ? ` ${text.chords}`.includes(` ${w}`) : text[k].includes(w)));
+    const place = (['folder', 'chords', 'lyrics', 'notes'] as const).find((k) => (k === 'chords' ? ` ${text.chords}`.includes(` ${w}`) : text[k].includes(w)));
     if (!place) return { found: false, where: null };
     where ??= place;
   }

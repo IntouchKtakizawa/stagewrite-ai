@@ -5,6 +5,7 @@ import { MenuButton, MenuPopup, type MenuItem } from '../../components/Menu';
 import { Dialog, Seg, useMediaQuery } from '../../components/ui';
 import { IconFolder, IconHistory, IconMore, IconPlus, IconSearch, IconStar, IconTrash, IconLibrary, IconX } from '../../components/Icons';
 import { getSong, loadFolders, loadLibrary, loadTrash, saveFolders, subscribeLibrary, unreadableCount, unreadableDump } from '../../state/library';
+import { FORMAT, formatOf } from '../../state/format';
 import { emptyProject, isTouched, LIMITS, newProject, type Project } from '../../state/project';
 import { InlineName } from '../band/InlineName';
 import { FILE_KINDS, saveFile } from '../io/saveFile';
@@ -13,6 +14,7 @@ import { findIn, folderNames, songsIn, sortSongs, type FoundIn, type Place, type
 import { HistoryPanel } from './HistoryDialog';
 import { ConfirmDialog, NameDialog, type NameRequest, type Question } from './NameDialog';
 import { readOpened, readPrefs, writePrefs, type BrowserPrefs } from './prefs';
+import { ForVersion4 } from './ForVersion4';
 import { DRAG_TYPE, SongList, type ListHandle } from './SongList';
 import './projects.css';
 
@@ -47,6 +49,7 @@ export function ProjectsView() {
   const [asking, setAsking] = useState<NameRequest | null>(null);
   const [question, setQuestion] = useState<Question | null>(null);
   const [historyOf, setHistoryOf] = useState<string | null>(null);
+  const [forOlder, setForOlder] = useState<string | null>(null);
   const list = useRef<ListHandle>(null);
   const [opened] = useState(readOpened);
 
@@ -136,7 +139,8 @@ export function ProjectsView() {
     }
     if (menu.kind === 'export') {
       const file = (id: SongFile, label: string): MenuItem => ({ id, label, run: () => { if (one) void act.exportSong(one, id); } });
-      return [file('package', 'Package with sound files'), file('json', 'StageWrite song file'), file('midi', 'MIDI file'), file('musicxml', 'MusicXML score')];
+      return [file('package', 'Package with sound files'), file('json', 'StageWrite song file'), file('midi', 'MIDI file'), file('musicxml', 'MusicXML score'),
+        ...(one && formatOf(one) === FORMAT ? [{ id: 'version-4', label: 'Copy for version 4…', rule: true, run: () => setForOlder(one.id) }] : [])];
     }
     if (inTrash) {
       return [
@@ -176,6 +180,7 @@ export function ProjectsView() {
   const inFolder = useMemo(() => { const n = new Map<string, number>(); for (const p of songs) n.set(p.folder, (n.get(p.folder) ?? 0) + 1); return n; }, [songs]);
   const placeName = place.kind === 'folder' ? place.name : PLACES.find((x) => x.kind === place.kind)!.label;
   const searching = !!search.trim();
+  const older = forOlder && songs.find((p) => p.id === forOlder);
 
   const viewSeg = <Seg label="View" value={prefs.layout} onChange={(layout) => setPrefs({ layout })} options={[{ value: 'list', label: 'List' }, { value: 'grid', label: 'Grid' }]} />;
   const sortItems: MenuItem[] = SORT_NAMES.map(([by, label], i) => ({ id: `sort-${by}`, label: `Sort by ${label.toLowerCase()}`, checked: prefs.sort.by === by, rule: i === 0, run: () => setPrefs({ sort: { by, down: prefs.sort.by === by ? !prefs.sort.down : by !== 'name' && by !== 'key' && by !== 'metre' } satisfies Sort }) }));
@@ -252,7 +257,7 @@ export function ProjectsView() {
             {searching ? (
               <>
                 <h2>No match for "{search.trim()}"{place.kind === 'all' ? '' : ` in ${placeName}`}</h2>
-                <p>Search looks at names, folders, lyrics and chord names such as Dm7.</p>
+                <p>Search looks at names, folders, lyrics, project notes and chord names such as Dm7.</p>
                 <div><button type="button" className="btn" onClick={() => setQuery('')}>Clear search</button>{place.kind !== 'all' && <button type="button" className="btn" onClick={() => goTo({ kind: 'all' })}>Search all songs</button>}</div>
               </>
             ) : place.kind === 'folder' ? <><h2>"{place.name}" is empty</h2><p>{rail ? 'Drag songs onto the folder, or use Move to folder in a song\'s menu.' : 'Use Move to folder in a song\'s menu.'}</p><div><button type="button" className="btn" onClick={() => goTo({ kind: 'all' })}>Show all songs</button></div></>
@@ -294,6 +299,9 @@ export function ProjectsView() {
       <ConfirmDialog question={question} onClose={() => setQuestion(null)} />
       <Dialog open={!!historyOf} onClose={() => setHistoryOf(null)} title="Version history" size="wide">
         {historyOf && <HistoryPanel songId={historyOf} onClose={() => setHistoryOf(null)} />}
+      </Dialog>
+      <Dialog open={!!older} onClose={() => setForOlder(null)} title={older ? `"${older.name}" for version 4` : ''}>
+        {older && <div className="dialog-body"><ForVersion4 song={older} /></div>}
       </Dialog>
     </div>
   );
