@@ -1,7 +1,7 @@
 // Renders a song to audio faster than real time, with the same voices and mixing desk as playback.
 import { TempoMap, tempoOf } from '../music/tempo';
 import { getAsset } from '../state/assets';
-import { assetsOf, type AudioClip } from '../state/daw';
+import type { AudioClip } from '../state/daw';
 import type { Project } from '../state/schema';
 import type { Arrangement } from './arrange';
 import { isPlain, loadAsset, loadBuffer } from './clips/buffers';
@@ -108,8 +108,11 @@ export async function renderPcm(arr: Arrangement, o: RenderOptions): Promise<Flo
     if (o.signal?.aborted) throw aborted();
   }
   const heard = spec ? Object.entries(spec.strips).filter(([id]) => !silent(id)) : [];
-  const held = await Promise.all([...assetsOf({ clips: [], tracks: [], strips: Object.fromEntries(heard) })].map(async (id) => [id, await loadAsset(id, o.sampleRate).catch(() => null)] as const));
-  const missing = [...new Set([...gone, ...await loadPatches(Object.values(patches), ctx), ...held.filter(([, b]) => !b).map(([id]) => id)])];
+  // Effects that are bypassed need nothing.
+  const inserts = heard.flatMap(([, x]) => x.inserts.filter((i) => i.on && i.asset));
+  const lost = (await Promise.all(inserts.map(async (i) => ((await loadAsset(i.asset!, o.sampleRate).catch(() => null)) ? null : effectOf(i.type)?.name ?? i.type)))).filter((n) => n !== null);
+  if (lost.length) throw new Error(`An effect cannot be exported. ${lost[0]}: its audio file is not on this device. Choose the file again, or bypass or remove the effect.`);
+  const missing = [...new Set([...gone, ...await loadPatches(Object.values(patches), ctx)])];
   if (missing.length) throw new Error(`${missing.length} audio file${missing.length > 1 ? 's' : ''} of this song ${missing.length > 1 ? 'are' : 'is'} not on this device, so the export would have silence in ${missing.length > 1 ? 'their' : 'its'} place. Import ${missing.length > 1 ? 'them' : 'it'} again, or mute the clips.`);
   if (o.signal?.aborted) throw aborted();
 

@@ -52,7 +52,9 @@ test('every effect works in the audio thread: audible, different, and gone when 
   for (const r of rows) console.log(`${r.id.padEnd(12)} ${r.name.padEnd(26)} ${r.level.toFixed(1).padStart(6)} dB  differs by ${r.differs.toFixed(3)}`);
   for (const r of rows) {
     expect.soft(r.finite, r.id).toBe(true); expect.soft(r.errors, r.id).toEqual([]);
-    expect.soft(r.level, r.id).toBeGreaterThan(-30); expect.soft(r.level, r.id).toBeLessThan(20);
+    // With every control up the tuner is set to silent.
+    if (r.id === 'tuner') expect.soft(r.level, r.id).toBeLessThan(-100); else expect.soft(r.level, r.id).toBeGreaterThan(-30);
+    expect.soft(r.level, r.id).toBeLessThan(20);
     if (r.id === 'loudness') expect.soft(r.differs, r.id).toBe(0); else expect.soft(r.differs, r.id).toBeGreaterThan(0.01);
     expect.soft(r.bypass, `${r.id} bypassed`).toBeLessThan(1e-6);
     expect.soft(r.twice, `${r.id} rendered twice`).toBeLessThan(1e-6);
