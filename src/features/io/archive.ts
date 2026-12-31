@@ -101,7 +101,12 @@ export interface ArchiveEntry { name: string; size: number; packed: number; meth
 export interface ArchiveLimits { entries: number; /** Bytes of everything once unpacked. */ total: number }
 
 const DAMAGED = 'This file is damaged or was cut short, so it cannot be opened.';
-const HOSTILE = 'This file is not put together like a StageWrite package, so it was not opened.';
+const HOSTILE = 'This file is not put together in a way that can be trusted, so it was not opened.';
+const LOCKED = 'This file is locked with a password. Unpack it first, then choose the files in it.';
+
+function oldName(letters: Uint8Array<ArrayBuffer>): string {
+  try { return new TextDecoder('shift_jis', { fatal: true }).decode(letters); } catch { return new TextDecoder('windows-1252').decode(letters); }
+}
 
 /** List what is in an archive, and refuse one that is damaged, oversized or tries to trick whoever unpacks it. */
 export async function openArchive(file: Blob, limits: ArchiveLimits): Promise<Map<string, ArchiveEntry>> {
@@ -112,7 +117,7 @@ export async function openArchive(file: Blob, limits: ArchiveLimits): Promise<Ma
   while (e >= 0 && end.getUint32(e, true) !== 0x06054b50) e--;
   if (e < 0) throw new Error(DAMAGED);
   const count = end.getUint16(e + 10, true), size = end.getUint32(e + 12, true), start = end.getUint32(e + 16, true);
-  if (count > limits.entries) throw new Error(`This file holds ${count} files, more than a package can have.`);
+  if (count > limits.entries) throw new Error(`This file holds ${count} files, more than can be opened at once.`);
   if (start + size > from + e) throw new Error(DAMAGED);
   const d = new DataView(await file.slice(start, start + size).arrayBuffer());
   const out = new Map<string, ArchiveEntry>(), spans: [number, number][] = [];
@@ -123,12 +128,15 @@ export async function openArchive(file: Blob, limits: ArchiveLimits): Promise<Ma
     const flags = d.getUint16(at + 8, true), nameLength = d.getUint16(at + 28, true), next = at + 46 + nameLength + d.getUint16(at + 30, true) + d.getUint16(at + 32, true);
     if (next > d.byteLength) throw new Error(DAMAGED);
     let name: string;
-    try { name = text.decode(new Uint8Array(d.buffer, at + 46, nameLength)); } catch { throw new Error(HOSTILE); }
+    const letters = new Uint8Array(d.buffer, at + 46, nameLength);
+    // Older programs write names in the alphabet of their computer, and do not say which.
+    try { name = text.decode(letters); } catch { if (flags & 0x0800) throw new Error(HOSTILE); name = oldName(letters); }
     const entry: ArchiveEntry = { name, method: d.getUint16(at + 10, true), crc: d.getUint32(at + 16, true), packed: d.getUint32(at + 20, true), size: d.getUint32(at + 24, true), at: d.getUint32(at + 42, true) };
     at = next;
     if (name.endsWith('/') && !entry.size && safePath(name.slice(0, -1))) continue;
-    // Encrypted, packed in a way browsers cannot read, twice the same name, or a name that leads out of the folder.
-    if (flags & 1 || (entry.method !== 0 && entry.method !== 8) || (entry.method === 0 && entry.size !== entry.packed) || !safePath(name) || out.has(name)) throw new Error(HOSTILE);
+    if (flags & 1) throw new Error(LOCKED);
+    // Packed in a way browsers cannot read, twice the same name, or a name that leads out of the folder.
+    if ((entry.method !== 0 && entry.method !== 8) || (entry.method === 0 && entry.size !== entry.packed) || !safePath(name) || out.has(name)) throw new Error(HOSTILE);
     if (entry.at + 30 + entry.packed > start) throw new Error(DAMAGED);
     total += entry.size;
     if (total > limits.total) throw new Error(`Unpacked, this file would take more than ${gb(limits.total)}, so it was not opened.`);
