@@ -1,5 +1,7 @@
 // What simulated customers stumbled over in the review of version 5.
 import { expect, test } from '@playwright/test';
+import { addTrack, emptyProject, newTrack, type Project } from '../../src/state/project';
+import { seedJournal, storedSong } from './song';
 import { openStudio } from './studio';
 
 test('after a dialog, Space plays the song and leaves the button alone that was clicked before', async ({ page }) => {
@@ -36,4 +38,20 @@ test('the tuner listens to the input that was chosen for recording, and names it
     await page.getByRole('button', { name: 'Choose another input' }).click();
     await expect(page.getByRole('dialog', { name: 'Recording' })).toBeVisible();
   } finally { await own.close(); }
+});
+
+test('without a MIDI keyboard, the big button records from the keys on the screen', async ({ page }) => {
+  await page.addInitScript(() => { delete (Navigator.prototype as { requestMIDIAccess?: unknown }).requestMIDIAccess; });
+  await page.addInitScript((p) => { if (sessionStorage.getItem('song')) return; sessionStorage.setItem('song', '1'); localStorage.setItem('stagewrite3:journal', p); localStorage.setItem('stagewrite3:current', 'touch'); },
+    seedJournal({ ...addTrack(emptyProject(), { ...newTrack('piano', 'Keys'), id: 'keys' }), id: 'touch' }));
+  await openStudio(page, { mode: 'studio', level: 'simple', editor: 'chords' });
+  await page.locator('.arr-head[aria-label="Keys"] .arr-head-name').click();
+  const button = page.getByRole('button', { name: 'Record notes on Keys' });
+  await button.click();
+  await expect(page.getByRole('tab', { name: 'Play' })).toHaveAttribute('aria-selected', 'true');
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.lcd-position')).toContainText('1.2.');
+  await page.getByRole('button', { name: 'C4', exact: true }).first().click();
+  await button.click();
+  await expect.poll(async () => (await storedSong<Project>(page)).sections.flatMap((s) => s.notes.keys ?? []).map((n) => n.pitch)).toEqual([60]);
 });
