@@ -16,7 +16,7 @@ import { fromUnit } from './fx/types';
 import type { DeskSpec } from './mix';
 import { buildMaster, MASTER_LATENCY, type ChannelMix } from './master';
 
-interface Wire { send: string | null; pre: boolean; gain: GainNode; delay: DelayNode | null; /** Last level asked for. */ level?: number }
+interface Wire { send: string | null; pre: boolean; gain: GainNode; delay: DelayNode | null; /** Last level asked for. */ level?: number; /** A line was moving it. */ held?: boolean }
 interface Channel {
   id: string;
   /** Where the built-in voices go in. */
@@ -153,6 +153,14 @@ export class Desk {
         // which would undo that, so voices are spread by a panner of their own before them.
         c.entry = ctx.createStereoPanner();
         c.entry.connect(c.input);
+      } else if (!stereo && c.entry !== c.input) {
+        // As in a song that never had effects here, where voices are mono up to the fader's pan. What
+        // still sounds through the panner is made mono again at the level it had before it.
+        const mono = ctx.createGain();
+        mono.channelCount = 1; mono.channelCountMode = 'explicit'; mono.gain.value = Math.SQRT2;
+        c.entry.disconnect();
+        c.entry.connect(mono).connect(c.input);
+        c.entry = c.input;
       }
     }
     const heldFx = new Map<string, Set<string>>();
@@ -203,8 +211,9 @@ export class Desk {
       // The effects' output also feeds the fader; only the wires are taken off it.
       for (const w of c.wires) if (w.pre) try { afterFx.disconnect(w.gain); } catch { /* it was connected to effects that are gone */ }
       c.pan.disconnect();
+      if (c.meter) c.pan.connect(c.meter.split);
       const wire = (from: AudioNode, dest: string, send: string | null, pre: boolean): Wire => {
-        const w: Wire = { send, pre, gain: ctx.createGain(), delay: null }, seconds = wait(dest);
+        const w: Wire = { send, pre, gain: ctx.createGain(), delay: null, held: held.has(`send:${send}`) }, seconds = wait(dest);
         w.gain.gain.value = levelOf(w);
         from.connect(w.gain);
         if (seconds > 0) { w.delay = ctx.createDelay(Math.max(1, seconds + 0.1)); w.delay.delayTime.value = seconds; w.gain.connect(w.delay); }
@@ -214,7 +223,7 @@ export class Desk {
       c.wires = [wire(c.pan, to, null, false), ...sends.map((x) => wire(x.pre ? afterFx : c.pan, x.bus, x.bus, x.pre))];
       return;
     }
-    for (const w of c.wires) if (!held.has(`send:${w.send}`)) { const v = levelOf(w); if (w.level !== v) { if (w.level !== undefined || w.gain.gain.value !== v) w.gain.gain.setTargetAtTime(v, ctx.currentTime, 0.015); w.level = v; } } else w.level = undefined;
+    for (const w of c.wires) if (!held.has(`send:${w.send}`)) { const v = levelOf(w); if (w.held) { w.held = false; w.gain.gain.cancelScheduledValues(0); } if (w.level !== v) { if (w.level !== undefined || w.gain.gain.value !== v) w.gain.gain.setTargetAtTime(v, ctx.currentTime, 0.015); w.level = v; } } else { w.level = undefined; w.held = true; }
   }
 
   private fail(insert: string, message: string) {
@@ -224,6 +233,8 @@ export class Desk {
     // Not from inside `fit`, which may be running now.
     queueMicrotask(() => this.apply(this.spec));
   }
+  /** Why an effect was taken out of the path, if it was. */
+  failureOf(insert: string): string | undefined { return this.failed.get(insert); }
   /** Give effects that failed another chance. */
   retry() { if (!this.failed.size) return; this.failed.clear(); this.apply(this.spec); }
 
@@ -259,7 +270,7 @@ export class Desk {
 
   // ---------- meters ----------
 
-  /** Peak level after the fader, 0..1 and above when it is too loud. A meter is only attached once somebody looks. */
+  /** Peak level after the fader and pan, 0..1 and above when it is too loud. A meter is only attached once somebody looks. */
   level(id: string): Level {
     const c = this.channels.get(id);
     if (!c) return { peak: 0, left: 0, right: 0 };
@@ -267,7 +278,7 @@ export class Desk {
       const split = this.ctx.createChannelSplitter(2);
       split.channelCount = 2; split.channelCountMode = 'explicit';
       const nodes = [0, 1].map((ch) => { const a = this.ctx.createAnalyser(); a.fftSize = this.scope.length; split.connect(a, ch); return a; });
-      (id === MASTER ? this.out : c.gain).connect(split);
+      (id === MASTER ? this.out : c.pan).connect(split);
       c.meter = { nodes, split };
     }
     const [left, right] = c.meter.nodes.map((a) => { a.getFloatTimeDomainData(this.scope); let peak = 0; for (const x of this.scope) { const v = x < 0 ? -x : x; if (v > peak) peak = v; } return peak; });

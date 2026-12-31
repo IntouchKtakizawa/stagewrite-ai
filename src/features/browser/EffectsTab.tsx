@@ -1,1 +1,81 @@
-export function EffectsTab() { return null; }
+import { useState, type DragEvent } from 'react';
+import { useStudio } from '../../app/studio';
+import { IconSearch, IconStar, IconTrash } from '../../components/Icons';
+import { uid } from '../../music/theory';
+import { addInserts, channelName, insertsFull, replaceInserts, stripOf } from '../../state/mixer';
+import { useSelectedChannel } from '../band/useChannelActions';
+import { CHAINS } from '../mixer/chains';
+import { findEffects, toggleFavourite, useFavourites } from '../mixer/catalog';
+import { SaveAs } from '../mixer/EffectPanel';
+import { DRAG_RECIPES, effectName, fromRecipes, openInsert, type Recipe } from '../mixer/inserts';
+import { dropChannelPreset, saveChannelPreset, usePresets } from '../mixer/presets';
+import '../mixer/mixer.css';
+import './effects.css';
+
+const carry = (list: readonly Recipe[]) => (e: DragEvent) => { e.dataTransfer.setData(DRAG_RECIPES, JSON.stringify(list)); e.dataTransfer.effectAllowed = 'copy'; };
+
+/** Effects and whole channels of effects, for the selected channel or to be dragged onto any other. */
+export function EffectsTab() {
+  const { api, project: p, toast } = useStudio();
+  const channel = useSelectedChannel() ?? 'master', name = channelName(p, channel);
+  const [words, setWords] = useState('');
+  const [naming, setNaming] = useState(false);
+  const favourites = useFavourites(), mine = usePresets().channels, strip = stripOf(p, channel);
+  const shelves = findEffects(words, favourites), full = insertsFull(p, channel);
+  const want = words.toLowerCase().split(/\s+/).filter(Boolean);
+  const fits = (...text: string[]) => want.every((w) => text.join(' ').toLowerCase().includes(w));
+  const chains = CHAINS.filter((c) => fits(c.name, c.for, c.about, 'chain channel')), own = mine.filter((c) => fits(c.name, 'preset channel', ...c.inserts.map((i) => effectName(i.type))));
+
+  const add = (type: string) => {
+    const inserts = fromRecipes([{ type }]);
+    api.update((q) => addInserts(q, channel, inserts));
+    openInsert(channel, inserts[0].id);
+    toast(`Added ${effectName(type)} to ${name}`);
+  };
+  const load = (title: string, list: readonly (Recipe & { on?: boolean })[]) => {
+    const inserts = fromRecipes(list).map((i, n) => ({ ...i, on: list[n].on !== false }));
+    api.update((q) => replaceInserts(q, channel, inserts));
+    toast(strip.inserts.length ? `${title} took the place of the effects on ${name}` : `Loaded ${title} on ${name}`);
+  };
+  const save = (title: string | null) => {
+    setNaming(false);
+    if (title && !saveChannelPreset({ id: uid() + uid(), name: title, inserts: strip.inserts.map(({ type, on, params }) => ({ type, on, params })) })) toast('The browser would not keep the preset. It is there until the page closes.');
+  };
+  return (
+    <div className="effects-tab">
+      <div className="fx-tab-head">
+        <label className="fx-search"><IconSearch size={14} /><input type="search" className="input" value={words} onChange={(e) => setWords(e.target.value)} placeholder="Search effects" aria-label="Search effects" autoComplete="off" spellCheck={false} /></label>
+        <p>{full ? <>{name} has no room for more effects.</> : <>A click adds to <strong>{name}</strong>. Drag to any other channel.</>}</p>
+      </div>
+      {shelves.map((s) => (
+        <section key={s.title} aria-label={s.title}>
+          <h2>{s.title}</h2>
+          {s.effects.map((e) => (
+            <div key={e.id} className="fx-row" draggable onDragStart={carry([{ type: e.id }])}>
+              <button type="button" className="fx-item" disabled={full} aria-label={`Add ${e.name} to ${name}`} onClick={() => add(e.id)}><strong>{e.name}</strong><small>{e.about}</small></button>
+              <button type="button" className="icon-btn" aria-pressed={favourites.has(e.id)} aria-label={`${e.name} is a favourite`} title={favourites.has(e.id) ? 'Take out of the favourites' : 'Add to the favourites'} onClick={() => toggleFavourite(e.id)}><IconStar size={14} filled={favourites.has(e.id)} /></button>
+            </div>
+          ))}
+        </section>
+      ))}
+      {chains.length > 0 && (
+        <section aria-label="Channel chains">
+          <h2>Channel chains</h2>
+          {chains.map((c) => <div key={c.id} className="fx-row" draggable onDragStart={carry(c.inserts)}><button type="button" className="fx-item" title={`Takes the place of the effects on ${name}`} onClick={() => load(c.name, c.inserts)}><strong>{c.name}</strong><small>{c.for}. {c.about}</small></button></div>)}
+        </section>
+      )}
+      <section aria-label="Your channel presets">
+        <h2>Your channel presets</h2>
+        {own.map((c) => (
+          <div key={c.id} className="fx-row" draggable onDragStart={carry(c.inserts)}>
+            <button type="button" className="fx-item" title={`Takes the place of the effects on ${name}`} onClick={() => load(c.name, c.inserts)}><strong>{c.name}</strong><small>{c.inserts.map((i) => effectName(i.type)).join(', ')}</small></button>
+            <button type="button" className="icon-btn" aria-label={`Delete the preset ${c.name}`} title="Delete" onClick={() => { dropChannelPreset(c.id); toast(`Deleted the preset ${c.name}`, { label: 'Undo', run: () => { saveChannelPreset(c); } }); }}><IconTrash size={14} /></button>
+          </div>
+        ))}
+        {naming ? <SaveAs label="Name of the channel preset" onDone={save} />
+          : <button type="button" className="btn fx-save" disabled={!strip.inserts.length} title={strip.inserts.length ? undefined : `${name} has no effects yet`} onClick={() => setNaming(true)}>Save the effects of {name}</button>}
+      </section>
+      {!shelves.length && !chains.length && !own.length && <p className="fx-none">Nothing matches "{words}".</p>}
+    </div>
+  );
+}

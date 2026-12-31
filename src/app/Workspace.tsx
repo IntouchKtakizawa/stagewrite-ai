@@ -5,6 +5,7 @@ import { ArrangeView } from '../features/arrange/ArrangeView';
 import { tipOf, useAllCommands } from './commands';
 import { useLayout } from './layout';
 import { AudioEditor, Browser, ChordsEditor, DrumEditor, Inspector, LyricsEditor, Mixer, PianoRoll, SamplerEditor, ScoreView } from './parts';
+import { arm, disarm, useRecording } from './recording';
 import { setUi, useStudio, useUi, type EditorId } from './studio';
 
 const EDITORS: { id: EditorId; label: string; Icon: typeof IconChords }[] = [
@@ -110,6 +111,8 @@ export function Workspace({ arrangement }: { arrangement: Arrangement }) {
   const split = useUi((s) => s.split);
   const inspectorOpen = useUi((s) => s.inspectorOpen);
   const browser = useUi((s) => s.browser);
+  const armed = useRecording((r) => r.armed), recording = useRecording((r) => r.status === 'recording' || r.status === 'saving');
+  const recordArm = (id: string) => ({ armed: armed === id, toggle: () => { if (armed === id) disarm(); else void arm(id); }, disabled: recording ? 'a recording is running' : undefined });
   const layout = useLayout();
   const phone = layout === 'phone';
   const root = useRef<HTMLDivElement>(null);
@@ -148,7 +151,7 @@ export function Workspace({ arrangement }: { arrangement: Arrangement }) {
               {editor === 'piano' && <PianoRoll arrangement={arrangement} />}
               {editor === 'score' && <ScoreView arrangement={arrangement} />}
               {editor === 'drums' && <DrumEditor />}
-              {editor === 'mixer' && <Mixer />}
+              {editor === 'mixer' && <Mixer recordArm={recordArm} />}
               {editor === 'lyrics' && <LyricsEditor />}
               {editor === 'audio' && <AudioEditor />}
               {editor === 'sampler' && <SamplerEditor />}

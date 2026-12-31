@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { seedJournal } from './song';
+import { seedJournal, storedSong } from './song';
 
 interface Seed { sections?: number; tracks?: string[]; repeat?: number; ts?: { num: number; den: number } }
 
@@ -276,8 +276,20 @@ test.describe('mixer', () => {
     await master.focus();
     await page.keyboard.press('End');
     await expect(master).toHaveAttribute('aria-valuetext', '0.0 dB');
+    // It belongs to the song: undo takes it back, and it is stored with the song.
+    await undo(page).click();
+    await expect(master).not.toHaveAttribute('aria-valuetext', '0.0 dB');
+    await master.focus();
+    await page.keyboard.press('End');
+    await expect.poll(async () => (await storedSong<{ master: { volume: number } }>(page)).master.volume).toBe(1);
+    // The level of this device is another control, and it leaves the song alone.
+    const monitor = page.getByRole('slider', { name: 'Monitor level, this device only' });
+    await monitor.focus();
+    await page.keyboard.press('Home');
     await page.reload();
     await expect(master).toHaveAttribute('aria-valuetext', '0.0 dB');
+    await expect(monitor).not.toHaveAttribute('aria-valuetext', '0.0 dB');
+    expect((await storedSong<{ master: { volume: number } }>(page)).master.volume).toBe(1);
   });
 });
 

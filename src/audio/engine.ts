@@ -143,6 +143,10 @@ class Engine {
   /** Told when an effect had to be taken out of the path. */
   onEffectFailure(l: (insert: string, message: string) => void) { this.failures.add(l); return () => { this.failures.delete(l); }; }
 
+  effectFailure(insert: string): string | undefined { return this.player?.desk.failureOf(insert); }
+  /** Try again with the effects that were taken out. */
+  retryEffects() { this.player?.desk.retry(); }
+
   /** Readings of an effect, such as gain reduction, while it is on the page. */
   watchEffect(channel: string, insert: Insert, fn: (value: number) => void): () => void { return this.player?.desk.watch(channel, insert.id, fn) ?? (() => {}); }
   /** The nodes of an effect, for displays that need more than a reading. */

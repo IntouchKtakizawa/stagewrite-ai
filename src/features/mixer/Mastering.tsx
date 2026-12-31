@@ -1,0 +1,134 @@
+import { useEffect, useState } from 'react';
+import { effectOf } from '../../audio/fx/registry';
+import { engine } from '../../audio/engine';
+import { audition, useAudition } from '../../app/audition';
+import { useTransport } from '../../app/transport';
+import { setUi, useStudio, useUi } from '../../app/studio';
+import { Seg, Switch } from '../../components/ui';
+import { isAutomated, replaceInserts, setInsertParams, setMasterStyle, stripOf } from '../../state/mixer';
+import type { Project } from '../../state/project';
+import { useMaster } from '../band/master';
+import { useChannelActions } from '../band/useChannelActions';
+import { analyse, cancelAnalysis, sameSound, useAnalysis, withoutMaster } from './analysis';
+import { fromRecipes, openInsert, preview } from './inserts';
+import { matchTrim, type Loudness } from './loudness';
+import { MASTER_PRESETS, masterChain } from './masterPresets';
+import { Rack } from './Rack';
+import { setView } from './view';
+import './mastering.css';
+
+const number = (v: number) => (Number.isFinite(v) ? v.toFixed(1).replace('-', '−') : 'silent');
+const READINGS: { label: string; unit: string; about: string; read: (l: Loudness) => string }[] = [
+  { label: 'Loudness', unit: 'LUFS', about: 'Of the whole song, without its pauses', read: (l) => number(l.integrated) },
+  { label: 'Loudest 3 s', unit: 'LUFS', about: 'Short-term loudness at its highest', read: (l) => number(l.shortTermMax) },
+  { label: 'True peak', unit: 'dBTP', about: 'Highest point of the waveform, also between the samples', read: (l) => number(l.truePeak) },
+  { label: 'Sample peak', unit: 'dB', about: 'Highest sample', read: (l) => number(l.samplePeak) },
+  { label: 'Range', unit: 'LU', about: 'Distance between the quiet and the loud passages', read: (l) => l.range.toFixed(1) },
+  { label: 'Peak to loudness', unit: 'dB', about: 'Room between the loudness and the peaks. Small numbers sound dense.', read: (l) => (Number.isFinite(l.integrated) ? (l.truePeak - l.integrated).toFixed(1) : 'silent') },
+];
+
+/** The end of the signal path: a chain, what it measures, and the song with and without it. */
+export function Mastering() {
+  const { api, project: p, toast } = useStudio();
+  const actions = useChannelActions();
+  const { phase, share, message, result } = useAnalysis();
+  const strip = stripOf(p, 'master'), live = strip.inserts.some((i) => i.on && effectOf(i.type));
+  const mine = result?.song.id === p.id ? result : null, stale = !!mine && !sameSound(mine.song, p);
+
+  const [chosen, setChosen] = useState('balanced');
+  const preset = MASTER_PRESETS.find((x) => x.id === chosen)!, chain = masterChain(preset);
+  const use = () => {
+    const inserts = fromRecipes(chain);
+    api.update((q) => setMasterStyle(replaceInserts(q, 'master', inserts), 'clean'));
+    openInsert('master', inserts[0].id);
+    toast(`${preset.name} is on the master${p.master.style === 'classic' ? ', and the end of the path is now Clean so the song is limited only once' : ''}`);
+  };
+
+  // Raising the limiter by what is missing gets close; a limiter that works harder gives a little less.
+  const limiter = [...strip.inserts].reverse().find((i) => i.type === 'limiter' && i.on), range = effectOf('limiter')?.params.find((d) => d.id === 'gain');
+  const gain = limiter?.params.gain ?? range?.def ?? 0, missing = mine && !stale && Number.isFinite(mine.after.integrated) ? preset.target - mine.after.integrated : 0;
+  // Only as far as the control goes, so the button never promises more than it does.
+  const step = limiter && range && !isAutomated(p, 'master', `fx:${limiter.id}:gain`) ? Math.round((Math.min(range.max, Math.max(range.min, gain + missing)) - gain) * 10) / 10 : 0;
+  const raise = () => { if (limiter) api.update((q) => setInsertParams(q, limiter.id, { gain: Math.round((gain + step) * 10) / 10 })); };
+
+  return (
+    <div className="mastering">
+      <section aria-labelledby="ms-chain">
+        <h2 id="ms-chain">Chain</h2>
+        <Seg label="End of the path" value={p.master.style} options={[{ value: 'classic', label: 'Classic' }, { value: 'clean', label: 'Clean' }]} onChange={(style) => api.update((q) => setMasterStyle(q, style))} />
+        <p>{p.master.style === 'classic'
+          ? 'Classic is how StageWrite 3 finished every song: after your effects, a gentle compressor and a limiter hold the level. Easy and safe, but it colours the sound, and it works on top of a limiter of your own.'
+          : 'Clean adds nothing after your effects. What leaves the last one is what you hear and export, so put a limiter at the end or keep an eye on the clip light.'}</p>
+        <Rack id="master" name="Master" actions={actions} />
+        <button type="button" className="btn ghost" onClick={() => { setView({ page: 'strips' }); setUi({ trackId: 'master' }); }}>Show the master fader</button>
+      </section>
+
+      <section aria-labelledby="ms-presets">
+        <h2 id="ms-presets">Starting points</h2>
+        <select className="select" aria-label="Starting point" value={chosen} onChange={(e) => setChosen(e.target.value)}>{MASTER_PRESETS.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+        <p>{preset.about} Aims at about {String(preset.target).replace('-', '−')} LUFS.</p>
+        <ol className="ms-steps">{chain.map((r) => <li key={r.type}><strong>{effectOf(r.type)!.name}</strong><span>{r.why}</span></li>)}</ol>
+        <button type="button" className="btn" onClick={use}>{strip.inserts.length ? 'Replace the chain' : 'Use this chain'}</button>
+      </section>
+
+      <section aria-labelledby="ms-analysis">
+        <h2 id="ms-analysis">Measurement</h2>
+        {phase === 'running'
+          ? <div className="ms-run" role="status"><progress max={1} value={share} aria-label="Measuring the song" /><button type="button" className="btn" onClick={cancelAnalysis}>Cancel</button></div>
+          : <button type="button" className={`btn ${mine && !stale ? '' : 'primary'}`} onClick={() => void analyse(p)}>{mine ? 'Measure again' : 'Measure the song'}</button>}
+        {phase === 'failed' && <p className="ms-bad" role="alert">The song could not be measured. {message}</p>}
+        {!mine && phase !== 'running' && <p>Renders the whole song as an export would and reads its loudness and peaks. Nothing is changed.</p>}
+        {mine && (
+          <>
+            {stale && <p className="ms-stale">The song has changed since this was measured.</p>}
+            <table data-stale={stale || undefined}>
+              <thead><tr><th scope="col"><span className="sr-only">Reading</span></th>{mine.before && <th scope="col">Without</th>}<th scope="col">{mine.before ? 'With' : 'Song'}</th></tr></thead>
+              <tbody>{READINGS.map((r) => <tr key={r.label}><th scope="row" title={r.about}>{r.label} <small>{r.unit}</small></th>{mine.before && <td>{r.read(mine.before)}</td>}<td>{r.read(mine.after)}</td></tr>)}</tbody>
+            </table>
+            {mine.after.truePeak > -0.5 && <p className="ms-stale">The true peak is close to full level. Streaming services may distort it when they convert the song; a ceiling of −1 dB is safer.</p>}
+            {Math.abs(step) >= 0.5 && <button type="button" className="btn" title="Changes the input gain of the limiter by what is missing. Measure again afterwards." onClick={raise}>{step > 0 ? 'Raise' : 'Lower'} the limiter by {Math.abs(step).toFixed(1)} dB towards {String(preset.target).replace('-', '−')} LUFS</button>}
+          </>
+        )}
+      </section>
+
+      <Compare key={p.id} song={p} live={live} before={stale ? null : mine?.before ?? null} after={stale ? null : mine?.after ?? null} />
+    </div>
+  );
+}
+
+/** Hear the song without its master effects. Only what this device plays changes, never the song. */
+function Compare({ song, live, before, after }: { song: Project; live: boolean; before: Loudness | null; after: Loudness | null }) {
+  const { api } = useStudio();
+  const level = useMaster(), region = useUi((s) => s.loopRegion), scope = useTransport((s) => s.scope), auditioning = useAudition((a) => a !== null);
+  const [match, setMatch] = useState(true);
+  // Any edit, another loop or an audition puts the real song back, and then this no longer holds.
+  const [bare, setBare] = useState<{ song: Project; region: typeof region; scope: typeof scope } | null>(null);
+  const without = live && bare?.song === song && bare.region === region && bare.scope === scope && !auditioning;
+  useEffect(() => audition.subscribe(() => { if (audition.get()) setBare(null); }), []);
+  const canMatch = !!before && !!after, on = match && canMatch;
+  const trim = !on ? 1 : without ? matchTrim(before.integrated, after.integrated) : matchTrim(after.integrated, before.integrated);
+
+  useEffect(() => {
+    if (!without) return;
+    // An audition has a desk of its own, which must be left alone.
+    const hear = () => { if (!audition.get()) preview(withoutMaster(song)); }, restore = () => { if (!audition.get()) preview(api.current()); };
+    hear();
+    // Pressing Play hands the engine the real song again.
+    let was = engine.playing;
+    const off = engine.subscribe(() => { if (engine.playing && !was) hear(); was = engine.playing; });
+    return () => { off(); restore(); };
+  }, [without, song, api]);
+  useEffect(() => { engine.setMonitor(level * trim); return () => engine.setMonitor(level); }, [level, trim]);
+
+  return (
+    <section aria-labelledby="ms-compare">
+      <h2 id="ms-compare">Before and after</h2>
+      {live ? <Seg label="Hear the song" value={without ? 'before' : 'after'} options={[{ value: 'before', label: 'Without chain' }, { value: 'after', label: 'With chain' }]} onChange={(v) => setBare(v === 'before' ? { song, region, scope } : null)} />
+        : <p>There is nothing to compare until an effect on the master is switched on.</p>}
+      {canMatch && <Switch label="Match the levels" checked={match} onChange={setMatch} />}
+      {live && <p>{canMatch
+        ? on ? Math.abs(before.integrated - after.integrated) < 0.05 ? 'Both are equally loud, so nothing is turned down.' : `The louder one is turned down by ${Math.abs(before.integrated - after.integrated).toFixed(1)} dB here, so you judge the sound and not the level. The song and its export stay as they are.` : 'You hear each at its own level. The louder one nearly always seems better.'
+        : 'Measure the song to match the levels of both. Without that, the louder one nearly always seems better.'}</p>}
+    </section>
+  );
+}
