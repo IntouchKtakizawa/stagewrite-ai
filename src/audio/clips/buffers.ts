@@ -5,7 +5,7 @@ import { assetBytes, getAsset, putAsset, readAudio, writeAudio, type AssetInfo, 
 import { isNeutral, type AudioClip } from '../../state/daw';
 import { decodeAiff, isAiff } from './aiff';
 import { forgetLong, loadLong, longBytes, PIECE_SECONDS, readyLong, type LongSound } from './long';
-import { makePeaks } from './peaks';
+import { peaksOf } from './peaksRun';
 
 /** What about a clip changes the samples themselves. Level, fades and position are applied while playing. */
 export type Shape = Pick<AudioClip, 'asset' | 'reverse' | 'mono' | 'stretch' | 'pitch' | 'warp'> & Partial<Pick<AudioClip, 'tune'>>;
@@ -54,7 +54,7 @@ export function memoryUse(): { held: number; song: number; streamed: number } {
 /** Forget everything about a file, after it was deleted. */
 export function forgetAsset(id: string) { for (const k of ready.keys()) if (k.startsWith(`${id}|`)) ready.delete(k); forgetLong(id); }
 /** Give back the memory of the song that was open. Whatever the next one needs is loaded when it plays. */
-export function forgetSong() { era++; pinned = new Set(); streamed = new Set(); ready.clear(); forgetLong(); }
+export function forgetSong() { era++; pinned = new Set(); streamed = new Set(); ready.clear(); peakMemory.clear(); forgetLong(); }
 
 /** The buffer if it is there now. For use while scheduling, where nothing can be waited for. */
 export const readyBuffer = (s: Shape, rate: number): AudioBuffer | undefined => ready.get(keyOf(s, rate));
@@ -165,8 +165,7 @@ export async function importAudio(file: ArrayBuffer, name: string, type: string,
   const rate = nativeRate(file) ?? 48000;
   const buffer = await decode(file, rate >= 8000 && rate <= 96000 ? rate : 48000);
   if (!buffer.length || !buffer.duration) throw new Error('There is no sound in this file.');
-  const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c));
-  const info = await putAsset(file, { name, type, seconds: buffer.duration, sampleRate: rate, channels: buffer.numberOfChannels, source }, makePeaks(channels));
+  const info = await putAsset(file, { name, type, seconds: buffer.duration, sampleRate: rate, channels: buffer.numberOfChannels, source }, await peaksOf(buffer));
   return { info, buffer };
 }
 
@@ -180,7 +179,7 @@ export function loadPeaks(id: string): Promise<Peaks | null> {
       if (kept) return kept;
       const info = await getAsset(id), b = info && await loadAsset(id, 48000).catch(() => null);
       if (!b) return null;
-      const made = makePeaks(Array.from({ length: b.numberOfChannels }, (_, c) => b.getChannelData(c)));
+      const made = await peaksOf(b);
       await writeAudio([['peaks', id, made]]).catch(() => { /* drawn again next time */ });
       return made;
     })();
