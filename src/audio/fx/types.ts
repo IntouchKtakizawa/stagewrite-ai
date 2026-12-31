@@ -19,6 +19,8 @@ export interface ParamDef {
   options?: readonly string[];
   /** Controls with the same group are drawn together. */
   group?: string;
+  /** Learned from the sound and not set by hand: it has no knob and no line of automation, and loading other settings keeps it. */
+  hidden?: true;
 }
 
 export type Params = Readonly<Record<string, number>>;

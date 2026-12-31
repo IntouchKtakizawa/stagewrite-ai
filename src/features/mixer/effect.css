@@ -70,6 +70,11 @@
 .param-choice { grid-column: 1 / -1; display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 8px; }
 .param-choice .param-name { text-align: left; }
 .param-held { font: 400 var(--t-xs)/1 var(--font-mono); color: var(--accent-text); }
+.fx-learn { display: grid; gap: 6px; justify-items: start; }
+.fx-learn .fx-screen { width: 100%; }
+.fx-learn small { color: var(--text-2); line-height: 1.4; }
+.noise-screen .none { font: 400 9px var(--font-ui); }
+
 @media (pointer: coarse), (max-width: 767px) {
   .param .knob { width: 54px; height: 54px; }
   .param-type { font-size: 16px; width: 92px; }

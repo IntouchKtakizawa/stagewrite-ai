@@ -43,7 +43,8 @@ test('every effect works in the audio thread: audible, different, and gone when 
     const sound = E.material(1.5), rows: Row[] = [];
     for (const e of E.registry.EFFECTS) {
       // At its defaults an effect may rightly do nothing, so take a preset, or the last choice where there is none.
-      const set = e.presets?.[0]?.params ?? Object.fromEntries(e.params.map((d: { id: string; max: number }) => [d.id, d.max]));
+      // The noise reduction changes nothing before it knows a noise, so it gets a loud one.
+      const set = e.id === 'denoise' ? Object.fromEntries(e.params.map((d: { id: string; def: number }) => [d.id, /^n\d/.test(d.id) ? -80 : d.def])) : e.presets?.[0]?.params ?? Object.fromEntries(e.params.map((d: { id: string; max: number }) => [d.id, d.max]));
       const i = E.fx(e.id, set), a = await E.through([i], sound), b = await E.through([i], sound), off = await E.through([{ ...i, on: false }], sound);
       rows.push({ id: e.id, name: e.presets?.[0]?.name ?? 'all up', finite: a.out.every((x: Float32Array) => x.every(Number.isFinite)), level: E.db(E.rms(a.out[0]) / E.rms(sound[0])), differs: E.difference(a.out[0], sound[0]) + E.difference(a.out[1], sound[1]), bypass: Math.max(E.difference(off.out[0], sound[0]), E.difference(off.out[1], sound[1])), errors: [...a.errors, ...off.errors], twice: E.difference(a.out[0], b.out[0]) });
     }

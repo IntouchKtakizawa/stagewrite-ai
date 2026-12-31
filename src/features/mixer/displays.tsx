@@ -1,6 +1,7 @@
 import { useEffect, useRef, type PointerEvent } from 'react';
 import { engine } from '../../audio/engine';
 import type { FxNode } from '../../audio/fx/host';
+import { knowsNoise, NOISE_HZ, NOISE_KEYS } from '../../audio/fx/kernels/denoise';
 import { formatParam, type EffectBase, type Params } from '../../audio/fx/types';
 import type { Insert } from '../../state/daw';
 import { compressorOut, F_HIGH, F_LOW, hzToX, pitchOf, xToHz, type EqShape, type Handle } from './curves';
@@ -169,6 +170,23 @@ export function FxMeter({ effect, insert, channel }: { effect: EffectBase; inser
     if (time - h.wrote > 120 && text.current) { h.wrote = time; text.current.textContent = `${h.value.toFixed(1)}${m.unit && ` ${m.unit}`}`; }
   });
   return <div className="fx-meter"><span>{m.name}</span><div ref={bar} className="fx-meter-bar" aria-hidden><i /></div><output ref={text} aria-label={m.name}>{`0.0${m.unit && ` ${m.unit}`}`}</output></div>;
+}
+
+// ---------- noise ----------
+
+/** The noise that was learned, louder upwards. Drawn 3 dB steeper for each octave, like the spectrum of the equaliser. */
+export function NoiseDisplay({ params: p }: { params: Params }) {
+  const known = knowsNoise(p), high = 60;
+  const y = (i: number) => high - Math.min(1, Math.max(0, (p[NOISE_KEYS[i]] + 3 * Math.log2(NOISE_HZ[i] / 1000) + 140) / 90)) * (high - 4);
+  const path = NOISE_HZ.map((hz, i) => `${i ? 'L' : 'M'}${(hzToX(hz) * W).toFixed(1)} ${y(i).toFixed(1)}`).join('');
+  return (
+    <div className="fx-screen noise-screen">
+      <svg viewBox={`0 0 ${W} ${high}`} role="img" aria-label={known ? 'The noise that was learned, from low to high' : 'No noise has been learned yet'}>
+        {[100, 1000, 10000].map((hz) => <g key={hz}><path className="grid" d={`M${hzToX(hz) * W} 0V${high}`} /><text x={hzToX(hz) * W + 2} y={8}>{short(hz)}</text></g>)}
+        {known ? <path className="curve" d={path} /> : <text className="none" x={W / 2} y={high / 2 + 4} textAnchor="middle">No noise learned yet, so nothing is changed</text>}
+      </svg>
+    </div>
+  );
 }
 
 // ---------- pitch ----------

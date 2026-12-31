@@ -3,6 +3,7 @@
 import type { KernelEffect } from '../types';
 import { compressorFx, eq3Fx, gainFx } from './basics';
 import { delayFx, pingpongFx, slapbackFx } from './delay';
+import { denoiseFx } from './denoise';
 import { dynamicFx } from './dynamicEq';
 import { deesserFx, expanderFx, gateFx, multibandFx, transientFx } from './dynamics';
 import { eq8Fx, filterFx } from './eq';
@@ -26,6 +27,6 @@ export const KERNELS: readonly KernelEffect[] = [
   tapeFx, tubeFx, overdriveFx, distortionFx, fuzzFx, bitcrusherFx, lofiFx,
   imagerFx, monoFx, polarityFx,
   loudnessFx,
-  graphicFx, dynamicFx,
+  graphicFx, dynamicFx, denoiseFx,
   tuneFx, doublerFx, harmoniserFx, tunerFx, ampFx, wahFx, octaverFx,
 ];
