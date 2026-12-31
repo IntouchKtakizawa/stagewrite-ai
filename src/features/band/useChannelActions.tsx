@@ -12,14 +12,15 @@ import {
 import { DAW_LIMITS, type BandChannel } from '../../state/daw';
 import { writeOut } from '../../state/writeOut';
 import { freeze, holds, isFrozen, unfreeze } from '../../state/freeze';
-import { addBus, addInserts, busOf, channelName, copyStrip, groupChannels, moveBus, newBus, pasteStrip, placeBounce, removeInsert, setChannelPan, setOutput, updateBus } from '../../state/mixer';
+import { addBus, addInserts, busOf, channelName, copyStrip, groupChannels, laneOf, moveBus, newBus, pasteStrip, placeBounce, removeInsert, setChannelPan, setOutput, stripOf, updateBus } from '../../state/mixer';
 import {
   canStep, dissolve, duplicateMany, giveBus, hiddenIn, isOn, linkStack, makeStack, membersOf, newStack, ownBusOf, placeChannels, removeMany, restoreMany, setHidden, setFader, setMany, shownOrder, stackBus, stackOf, stacksFull, stepChannels, takeBus, updateStack,
 } from '../../state/stacks';
 import { CHAINS } from '../mixer/chains';
 import { copyChannel, useCopied } from '../mixer/clipboard';
 import { runBounce, useBounceJob } from '../mixer/bounceJob';
-import { fromRecipes, preview } from '../mixer/inserts';
+import { fromRecipes, openInsert, preview } from '../mixer/inserts';
+import { showLine } from '../mixer/useAutomation';
 import { setView } from '../mixer/view';
 import { ICONS, TrackIcon, type IconId } from './icons';
 import { choosable, clearChosen, together } from './selection';
@@ -336,7 +337,13 @@ export function useChannelActions() {
 
   /** The channel's own menu. `compact` also lists what small screens have no room to show. */
   const menuItems = (id: string, startRename: () => void, compact = false): MenuItem[] => {
-    const all = everyItem(id, startRename, compact), frozen = isFrozen(p, id);
+    const inserts = stripOf(p, id).inserts, line = laneOf(p, id, 'volume')?.on;
+    // Heard, but without a control at this level.
+    const unseen: MenuItem[] = !simple ? [] : [
+      ...(inserts.length ? [{ id: 'unseen-effects', label: `Show ${inserts.length} effect${inserts.length === 1 ? '' : 's'}`, run: () => openInsert(id, inserts[0].id) }] : []),
+      ...(line ? [{ id: 'unseen-volume', label: 'Show the automated volume', run: () => showLine(p.id, id, 'volume') }] : []),
+    ];
+    const all = [...unseen, ...everyItem(id, startRename, compact)], frozen = isFrozen(p, id);
     return all.filter((m) => (m.id === 'bounce' || m.id === 'freeze' ? advanced || (m.id === 'freeze' && frozen) : !simple || !STUDIO_ITEMS.has(m.id)));
   };
   const everyItem = (id: string, startRename: () => void, compact: boolean): MenuItem[] => {

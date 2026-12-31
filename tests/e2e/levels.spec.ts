@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { addBand, addTrack, emptyProject, newTrack, startBand, type Project } from '../../src/state/project';
 import { seedJournal, storedSong } from './song';
 import { axe, openStudio, overflow, weakControls, type Ui } from './studio';
-import { apart, exportAs, loud, mixdown } from './work';
+import { apart, bring, exportAs, file, loud, mixdown, saved, sine, wav } from './work';
 
 type Level = NonNullable<Ui['level']>;
 
@@ -24,7 +24,7 @@ function rich(): Project {
     },
     automation: [{ id: 'l1', channel: 'keys', target: 'volume', on: true, points: [{ id: 'p1', tick: 0, value: 0.2, curve: 'linear' }, { id: 'p2', tick: 3000, value: 0.9, curve: 'linear' }] }],
     tempo: [{ id: 't1', tick: 1920, bpm: 120, curve: 'hold' }],
-  } as Project;
+  };
 }
 async function open(page: Page, project: Project, ui: Ui) {
   await page.addInitScript(([p, id]) => {
@@ -92,7 +92,7 @@ test('Simple names what it hides, and one press shows it at the right level', as
   await open(page, rich(), { level: 'simple' });
   const line = page.locator('.hidden-line');
   await expect(line).toContainText('You hear all of it');
-  await expect(page.getByRole('button', { name: /tempo changes in this song/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /tempo varies/ })).toBeVisible();
   await page.getByRole('button', { name: 'Keys has 2 effects. Show them' }).click();
   await expect(page.locator('.fx-panel')).toBeVisible();
   expect((await workspace(page)).level).toBe('studio');
@@ -100,6 +100,11 @@ test('Simple names what it hides, and one press shows it at the right level', as
   await toast.getByRole('button', { name: 'Go back' }).click();
   expect((await workspace(page)).level).toBe('simple');
   await expect(page.locator('.fx-panel')).toHaveCount(0);
+  // The menu of the track says it too, which is where a phone has it.
+  await page.getByRole('button', { name: 'Keys menu' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Show the automated volume' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Show 2 effects' })).toBeVisible();
+  await page.keyboard.press('Escape');
   // Once for each song.
   await page.reload();
   await expect(page.locator('.arr')).toBeVisible();
@@ -298,4 +303,96 @@ test('Compose comes up while an effect is open', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(page.locator('.fx-panel')).toHaveCount(0);
   await expect(page.getByRole('tab', { name: 'Compose' })).toHaveAttribute('aria-selected', 'true');
+});
+
+test('the playhead, the selection, the zoom and the playing itself stay when the level changes', async ({ page }) => {
+  await open(page, rich(), { level: 'advanced' });
+  await page.locator('.arr-head[aria-label="Low"] .arr-head-name').click();
+  await page.getByRole('button', { name: 'Zoom in' }).first().click();
+  const lane = async () => (await page.locator('.arr-section').first().boundingBox())!.width;
+  const wide = await lane();
+  await page.getByRole('button', { name: 'Loop', exact: true }).click();
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  const stop = page.getByRole('button', { name: 'Stop', exact: true });
+  await expect(stop).toBeVisible();
+  // Counted by the page itself, so that a stop between two looks is not missed.
+  await page.evaluate(() => {
+    const w = window as unknown as { stops: number }; w.stops = 0;
+    new MutationObserver(() => { if (!document.querySelector('.transport [aria-label="Stop"]')) w.stops += 1; }).observe(document.querySelector('.transport')!, { subtree: true, childList: true, attributes: true });
+  });
+  for (const level of ['Simple', 'Studio', 'Advanced', 'Simple']) {
+    const place = page.locator('.lcd-position'), was = await place.textContent();
+    await to(page, level);
+    await expect(place, level).not.toHaveText(was!);
+    await expect(stop, level).toBeVisible();
+    await expect(page.locator('.arr-head.selected'), level).toHaveAttribute('aria-label', 'Low');
+    expect(await lane(), level).toBeCloseTo(wide, 0);
+  }
+  expect(await page.evaluate(() => (window as unknown as { stops: number }).stops)).toBe(0);
+});
+
+test('on an instrument the big button records the notes of a keyboard', async ({ page }) => {
+  await page.addInitScript(() => {
+    const input = { name: 'Test keys', state: 'connected', onmidimessage: null as ((e: unknown) => void) | null };
+    Object.assign(window, { __key: (bytes: number[]) => input.onmidimessage?.({ data: new Uint8Array(bytes), timeStamp: performance.now() }) });
+    Object.defineProperty(navigator, 'requestMIDIAccess', { configurable: true, value: async () => ({ inputs: new Map([['0', input]]), onstatechange: null }) });
+  });
+  await open(page, { ...addTrack(emptyProject(), { ...newTrack('piano', 'Keys'), id: 'keys' }), id: 'midi' }, { level: 'simple' });
+  await page.locator('.arr-head[aria-label="Keys"] .arr-head-name').click();
+  const button = page.getByRole('button', { name: 'Record notes on Keys' }), key = (b: number[]) => page.evaluate((x) => (window as unknown as { __key: (b: number[]) => void }).__key(x), b);
+  await button.click();
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.lcd-position')).toContainText('1.2.');
+  await key([0x90, 60, 100]); await page.waitForTimeout(250); await key([0x80, 60, 0]);
+  await button.click();
+  await expect(button).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+  await expect.poll(async () => (await storedSong<Project>(page)).sections.flatMap((s) => s.notes.keys ?? []).map((n) => n.pitch)).toEqual([60]);
+  await page.getByRole('button', { name: 'Undo', exact: true }).first().click();
+  await expect.poll(async () => (await storedSong<Project>(page)).sections.flatMap((s) => s.notes.keys ?? []).length).toBe(0);
+});
+
+test('each panel shows what its level asks for', async ({ page }) => {
+  test.setTimeout(90_000);
+  await open(page, rich(), { level: 'advanced', editor: 'audio', browser: 'effects' });
+  await bring(page, file('Take.wav', wav(1, (t) => 0.4 * sine(220, t))));
+  const audio = page.getByRole('region', { name: 'Audio editor' }), effects = page.locator('.pane-browser');
+  const key = (n: number) => async () => { await page.locator('.arr-head[aria-label="Keys"] .arr-head-name').click(); await page.keyboard.press(String(n)); };
+  const pickClip = async () => { await page.locator('.arr-clip').click(); await page.keyboard.press('7'); };
+  const menu = async () => { await page.getByRole('button', { name: 'Keys menu' }).click(); };
+  const openEffect = async () => { await key(5)(); await page.locator('.strip').filter({ hasText: 'Keys' }).first().locator('.slot-name').first().click(); };
+  type Row = [what: string, before: () => Promise<void>, it: () => ReturnType<Page['locator']>, levels: string[]];
+  const ALL = ['Simple', 'Studio', 'Advanced'], ABOVE = ['Studio', 'Advanced'], TOP = ['Advanced'], none = async () => {};
+  const rows: Row[] = [
+    ['level of a recording', pickClip, () => audio.getByRole('slider', { name: 'Level' }), ALL],
+    ['timing', none, () => audio.getByRole('heading', { name: 'Timing' }), ABOVE],
+    ['silence', none, () => audio.getByRole('heading', { name: 'Silence' }), ABOVE],
+    ['clear markers', none, () => audio.getByRole('button', { name: 'Clear markers' }), ABOVE],
+    ['notes of a recording', none, () => audio.getByRole('group', { name: 'View' }), TOP],
+    ['ready-made sounds', none, () => effects.getByRole('button', { name: /^Indie Clean/ }), ALL],
+    ['single effects', none, () => effects.getByRole('region', { name: 'Dynamics' }), ABOVE],
+    ['note tools', key(2), () => page.getByRole('button', { name: 'Note tools' }), ABOVE],
+    ['quantise', none, () => page.getByRole('button', { name: 'Quantise', exact: true }), ALL],
+    ['metre of a section', none, () => page.locator('.pane-inspector').getByLabel('Metre of this section', { exact: true }), ABOVE],
+    ['clef', none, () => page.locator('.pane-inspector').getByText('Clef', { exact: true }), ABOVE],
+    ['meter', none, () => page.locator('.transport .meter'), ABOVE],
+    ['freeze', menu, () => page.getByRole('menuitem', { name: /^Freeze/ }), TOP],
+    ['strip to the mixer', none, () => page.getByRole('menuitem', { name: 'Show in the mixer' }), ABOVE],
+  ];
+  const mixing: Row[] = [
+    ['two settings of an effect', openEffect, () => page.getByRole('group', { name: 'Compare two settings' }), TOP],
+    ['new bus', none, () => page.locator('.mixer').getByRole('button', { name: 'Bus', exact: true }), TOP],
+    ['mastering', none, () => page.getByRole('group', { name: 'Page of the mixer' }), TOP],
+  ];
+  for (const level of ALL) {
+    await to(page, level);
+    for (const [what, before, it, levels] of level === 'Simple' ? rows : [...rows, ...mixing]) {
+      if (what === 'two settings of an effect') await page.keyboard.press('Escape');
+      await before();
+      await expect(it().first(), `${what} in ${level}`).toBeVisible({ visible: levels.includes(level) });
+    }
+    await page.keyboard.press('Escape');
+    // An open effect fills the inspector. After a reload none is open.
+    await saved(page); await page.reload(); await expect(page.locator('.arr')).toBeVisible();
+  }
 });

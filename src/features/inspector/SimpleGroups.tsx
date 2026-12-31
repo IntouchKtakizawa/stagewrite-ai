@@ -29,11 +29,11 @@ export function FinishRow() {
   const choose = (id: string) => {
     const preset = MASTER_PRESETS.find((x) => x.id === id);
     const next = api.update((q) => (preset ? setMasterStyle(replaceInserts(q, 'master', fromRecipes(masterChain(preset))), 'clean') : replaceInserts(q, 'master', [])));
-    toast(preset ? `${preset.name}: ${preset.about}` : 'The song ends as it was mixed', { label: 'Undo', run: () => { api.undoIfLatest(next); } });
+    toast(preset ? `${preset.name}: ${preset.about}` : 'Nothing more is done to the finished mix', { label: 'Undo', run: () => { api.undoIfLatest(next); } });
   };
   return (
     <select className="select" aria-label="Finish of the song" value={now} onChange={(e) => choose(e.target.value)}>
-      <option value={NONE}>As mixed</option>
+      <option value={NONE}>Nothing added</option>
       {now === OWN && <option value={OWN} disabled>Your own mastering</option>}
       {MASTER_PRESETS.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
     </select>

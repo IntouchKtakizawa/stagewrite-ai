@@ -223,7 +223,7 @@ export function TransportBar({ onStart }: { onStart: () => void }) {
         <div className="lcd-cell lcd-tempo">
           <NumberField className="lcd-big" label="Tempo" value={p.bpm} min={BPM_MIN} max={BPM_MAX} onChange={setTempo} />
           {/* The number is only where the tempo begins when the song changes it further on. */}
-          {p.tempo.length ? <button type="button" className="lcd-small lcd-varies" aria-label="The tempo changes in this song. Show where" title="The tempo changes in this song" onClick={() => raiseLevel('advanced', 'Changing the tempo')} disabled={advanced}>varies</button> : <span className="lcd-small">BPM</span>}
+          {p.tempo.length ? <button type="button" className="lcd-small lcd-varies" aria-label="The tempo varies. Show where" title="The tempo changes further on" onClick={() => raiseLevel('advanced', 'Changing the tempo')} disabled={advanced}>varies</button> : <span className="lcd-small">BPM</span>}
         </div>
         {!phone && !simple && <div className="lcd-cell lcd-meter">
           <MenuButton className="lcd-btn lcd-big" label={`Time signature, ${tsFullLabel(here.ts)}${own ? ` in ${here.section.name}` : ''}`} items={meters}>{tsLabel(here.ts)}</MenuButton>

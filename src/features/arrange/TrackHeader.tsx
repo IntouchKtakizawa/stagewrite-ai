@@ -39,7 +39,7 @@ function HeaderFader({ channel: c, actions: a }: { channel: Channel; actions: Re
   return <Fader value={line.value ?? c.volume} reset={BAND_LEVELS[c.id] ?? 0.8} label={`${c.name} volume`} held={line.held} onPreview={(v) => { if (!line.move(v)) a.previewVolume(c.id, v); }} onCommit={(v, key) => { if (!line.tap(v)) a.setVolume(c.id, v, key); }} onLetGo={line.letGo} />;
 }
 
-/** What is done to the sound of a track with controls that the level hides. It is heard, so it is named, and leads there. */
+/** What is done to the sound of a track with controls that the level hides. It is heard, so it is named, and leads there. The menu of the track says the same. */
 function HiddenBadge({ channel: c }: { channel: Channel }) {
   const { project: p } = useStudio(), inserts = stripOf(p, c.id).inserts, line = laneOf(p, c.id, 'volume');
   if (inserts.length) { const text = `${inserts.length} effect${inserts.length === 1 ? '' : 's'}`; return <button type="button" className="arr-head-badge" aria-label={`${c.name} has ${text}. Show them`} title="Heard, but shown only in Studio. Click to open" onClick={() => openInsert(c.id, inserts[0].id)}>{text}</button>; }

@@ -25,7 +25,7 @@ async function start(page: Page, library: unknown[] = LIBRARY, more: Record<stri
 const row = (page: Page, name: string) => page.locator('[data-song]').filter({ hasText: name });
 const names = (page: Page) => page.locator('[data-song] .pj-name').allTextContents();
 const list = (page: Page) => page.getByRole('grid', { name: 'Songs' });
-const mode = (page: Page, name: 'Projects' | 'Studio') => page.getByRole('button', { name, exact: true }).first().click();
+const mode = (page: Page, name: 'Projects' | 'Song') => page.getByRole('button', { name, exact: true }).first().click();
 const command = async (page: Page, name: string) => {
   await page.keyboard.press('ControlOrMeta+k');
   await expect(page.getByLabel('Command', { exact: true })).toBeFocused();
