@@ -1,4 +1,5 @@
 // Effects built from the browser's own nodes, for work it does far faster than a kernel could.
+import { cabFx } from './kernels/guitar';
 import type { EffectBase, Params } from './types';
 
 export interface NativeParts {
@@ -16,4 +17,4 @@ export interface NativeEffect extends EffectBase {
   build(ctx: BaseAudioContext, p: Params, file: AudioBuffer | null): NativeParts;
 }
 
-export const NATIVE: readonly NativeEffect[] = [];
+export const NATIVE: readonly NativeEffect[] = [cabFx];

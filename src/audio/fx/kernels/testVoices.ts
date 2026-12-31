@@ -133,3 +133,16 @@ export function idleControls(fx: KernelEffect, sr: number, x: Float32Array, wher
   }
   return idle;
 }
+
+/** Strings plucked together and again every `every` seconds, as a guitar gives them straight into the desk: peaks near -8 dB. */
+export function pluck(sr: number, notes: readonly number[], seconds: number, every = seconds): Float32Array {
+  const out = new Float32Array(Math.round(sr * seconds));
+  let peak = 0;
+  for (let i = 0; i < out.length; i++) {
+    const t = (i / sr) % every;
+    let y = 0;
+    for (const m of notes) { const f = midiHz(m); for (let k = 1; k <= 24 && k * f < 6000; k++) y += (Math.sin(k * 0.55) / k) * Math.exp(-t * (1.2 + k * 0.7)) * Math.sin(2 * Math.PI * k * f * t * (1 + k * k * 4e-5)); }
+    out[i] = y * Math.min(1, t / 0.002); peak = Math.max(peak, Math.abs(out[i]));
+  }
+  return out.map((v) => (v / peak) * 0.4);
+}
