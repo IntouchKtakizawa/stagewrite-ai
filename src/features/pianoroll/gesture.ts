@@ -5,6 +5,8 @@ import {
   clampVel, MIN_NOTE_TICKS, moveNotes, placeNotes, resizeNotes, resizeNotesStart, scaleVelocity, setNoteVelocity, type NoteEvent,
 } from '../../music/notes';
 import { snapDrag, type SnapGrid } from './geometry';
+import { dragInScale } from './tools/scale';
+import type { SongKey } from '../../state/schema';
 
 export interface Edit { notes: NoteEvent[]; ids: ReadonlySet<string> }
 
@@ -21,18 +23,18 @@ export interface MoveArgs {
   end: number;
   /** Id for the copy of a note, when copying. Must give the same answer throughout a drag. */
   copyId?: (id: string) => string;
+  /** Keep to this scale. */
+  key?: SongKey | null;
 }
 
-export function dragMove({ base, ids, grab, dTicks, dPitch, snap, end, copyId }: MoveArgs): Edit {
+export function dragMove({ base, ids, grab, dTicks, dPitch, snap, end, copyId, key }: MoveArgs): Edit {
   const sel = base.filter((n) => ids.has(n.id));
   if (!sel.length) return { notes: base, ids };
   const last = sel[sel.length - 1].start;
   const dt = Math.min(dTicks === 0 ? 0 : snapDrag(grab.start, grab.start + dTicks, snap) - grab.start, Math.max(0, end - MIN_NOTE_TICKS - last));
-  if (!copyId) {
-    const moved = moveNotes(base, ids, dt, dPitch);
-    return { notes: moved, ids };
-  }
-  const copies = moveNotes(sel.map((n) => ({ ...n, id: copyId(n.id) })), new Set(sel.map((n) => copyId(n.id))), dt, dPitch);
+  const move = (notes: NoteEvent[], which: ReadonlySet<string>) => (key ? dragInScale(moveNotes(notes, which, dt, 0), which, grab.pitch, dPitch, key) : moveNotes(notes, which, dt, dPitch));
+  if (!copyId) return { notes: move(base, ids), ids };
+  const copies = move(sel.map((n) => ({ ...n, id: copyId(n.id) })), new Set(sel.map((n) => copyId(n.id))));
   return { notes: [...base, ...copies].sort((a, b) => a.start - b.start || a.pitch - b.pitch), ids: new Set(copies.map((n) => n.id)) };
 }
 
