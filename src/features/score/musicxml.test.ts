@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { newProject, newTrack, sectionTicks, type Project } from '../../state/project';
 import { QUALITIES, uid, type Quality } from '../../music/theory';
 import type { TimeSignature } from '../../music/timing';
+import { SOUNDS } from '../../audio/instruments/presets';
 import { TRACK_INSTRUMENT_IDS } from '../../audio/presets';
 import { readImportFile } from '../io/importFile';
 import { exportMusicXml, importMusicXml, importMusicXmlDetailed } from './musicxml';
@@ -222,5 +223,18 @@ describe('faults found in review', () => {
     const t = performance.now();
     try { importMusicXml(xml); } catch { /* refusing it is fine */ }
     expect(performance.now() - t).toBeLessThan(2000);
+  });
+});
+
+describe('a film cue', () => {
+  it('names the instruments of the library and the markers, also one in a later pass of a repeat', () => {
+    const tracks = ['horn', 'violin', 'kit-orchestra'].map((id) => ({ ...newTrack('piano', id), patch: SOUNDS.find((s) => s.id === id)!.patch }));
+    const p: Project = { ...newProject(), tracks, sections: [{ id: uid(), name: 'Theme', repeat: 2, bars: 2, chords: [], notes: { [tracks[0].id]: [note(60, 0, 480)] } }], markers: [{ id: 'a', tick: 0, name: 'Start' }, { id: 'b', tick: 1920 + 960, name: 'Hit: <door> slams' }, { id: 'c', tick: 2 * 1920 + 480, name: 'Cut' }] };
+    const xml = exportMusicXml(p), doc = new DOMParser().parseFromString(xml, 'text/xml') as unknown as Document;
+    expect([...doc.querySelectorAll('score-part')].map((e) => ['instrument-name', 'midi-program', 'midi-channel'].map((t) => e.querySelector(t)!.textContent))).toEqual([['Synth French horn', '61', '1'], ['Synth solo violin', '41', '2'], ['Concert percussion', '1', '10']]);
+    const words = [...doc.querySelectorAll('direction')].filter((e) => e.querySelector('words')).map((e) => [e.parentElement!.getAttribute('number'), e.querySelector('offset')?.textContent ?? '0', e.querySelector('words')!.textContent]);
+    expect(words).toEqual([['1', '0', 'Start'], ['1', '480', 'Cut (2nd time)'], ['2', '960', 'Hit: <door> slams']]);
+    // Text over the staff does not begin a section when the file is read.
+    expect(importMusicXml(xml).sections.map((s) => [s.name, s.repeat])).toEqual([['Theme', 2]]);
   });
 });

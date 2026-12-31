@@ -5,7 +5,7 @@ import { barsUntil, metreAt, metresFrom, snapToGrid, tickOfBar, type Metres } fr
 import { barTicks, COMMON_TIME, PPQ, sameTs, STEP_TICKS, stepsPerBar, tsLabel, type TimeSignature } from '../music/timing';
 import { newProject, newTrack } from '../state/project';
 import type { TempoPoint } from '../music/tempo';
-import { DAW_LIMITS } from '../state/daw';
+import { DAW_LIMITS, type Marker } from '../state/daw';
 import { sameKey } from '../state/keys';
 import { CONTROL, LIMITS, MAX_SONG_TICKS, type ControlPoint, type Project, type Section, type SongKey } from '../state/schema';
 import { BEND_MAX, BEND_RANGE, movesIn, thinned } from './controls';
@@ -251,8 +251,7 @@ export function importMidi(bytes: Uint8Array, fileName = 'Imported song'): Impor
   // Many programs write C major without asking, so a lone signature that says nothing is not believed.
   const signed = file.keySigs.filter((k) => Math.abs(k.sharps) <= 7).map((k) => ({ tick: k.tick, key: { tonic: ((k.sharps * 7 + (k.minor ? 9 : 0)) % 12 + 12) % 12, mode: (k.minor ? 'minor' : 'major') as ModeId } }))
     .filter((k, i, all) => !i || !sameKey(k.key, all[i - 1].key));
-  const { sections, unusedMarkers, unusedKeys } = splitSections(file, parts, metres, ts, total, at, signed);
-  if (unusedMarkers) warnings.push(`${count(unusedMarkers, 'marker')} could not start a new section, because a note is held across it or it is not on a bar line.`);
+  const { sections, markers, unusedKeys } = splitSections(file, parts, metres, ts, total, at, signed);
   if (unusedKeys) warnings.push(`${count(unusedKeys, 'change')} of key could not start a section, because a note is held across it or it is not on a bar line. The next section takes the new key.`);
   const crowded = sections.some((s) => Object.values(s.notes).some((n) => n.length > LIMITS.notesPerPart));
   if (crowded) {
@@ -308,7 +307,7 @@ export function importMidi(bytes: Uint8Array, fileName = 'Imported song'): Impor
     warnings,
     project: {
       // Only what the file holds: its beat goes to the drums, and there are no chords or bass that it did not bring.
-      ...base, band: pattern ? ['drums'] : [], name: title.slice(0, LIMITS.name), bpm, tempo: changing, timeSig: ts, tonic: key.tonic, mode: key.mode, mood: key.mode === 'minor' ? 'sad' : 'happy',
+      ...base, band: pattern ? ['drums'] : [], name: title.slice(0, LIMITS.name), bpm, tempo: changing, markers, timeSig: ts, tonic: key.tonic, mode: key.mode, mood: key.mode === 'minor' ? 'sad' : 'happy',
       tracks: parts.map((p) => p.track), sections, activeSection: 0, notes: lyricText(file).slice(0, LIMITS.notes),
       playback: {
         ...playback, swing: 0, drumsOn: !!pattern, drumPreset: pattern ? 'custom' : playback.drumPreset,
@@ -355,9 +354,11 @@ function divideHeld(parts: { notes: NoteEvent[] }[], metres: Metres): number {
 }
 
 /** One section, or one for each change of metre, and each change of key and marker that sits on a bar line with nothing held across it. */
-function splitSections(file: MidiFile, parts: { track: { id: string }; notes: NoteEvent[]; moves: ControlPoint[] }[], metres: Metres, song: TimeSignature, total: number, at: (tick: number) => number, signed: { tick: number; key: SongKey }[]): { sections: Section[]; unusedMarkers: number; unusedKeys: number } {
+function splitSections(file: MidiFile, parts: { track: { id: string }; notes: NoteEvent[]; moves: ControlPoint[] }[], metres: Metres, song: TimeSignature, total: number, at: (tick: number) => number, signed: { tick: number; key: SongKey }[]): { sections: Section[]; markers: Marker[]; unusedKeys: number } {
   const cuts: { start: number; name: string }[] = metres.slice(1).map((m) => ({ start: m.tick, name: '' }));
-  let unusedMarkers = 0, unusedKeys = 0;
+  /** Those that do not begin a section stay markers. */
+  const markers: Marker[] = [], keep = (tick: number, name: string) => { if (markers.length < DAW_LIMITS.markers && !markers.some((m) => m.tick === tick)) markers.push({ id: uid(), tick, name: name.slice(0, 60) }); };
+  let unusedKeys = 0;
   // The furthest end of any note that begins before a tick tells whether something is held across it.
   const all = parts.flatMap((p) => p.notes).sort((a, b) => a.start - b.start);
   const reach = (tick: number) => { let end = 0; for (const n of all) { if (n.start >= tick) break; if (n.start + n.dur > end) end = n.start + n.dur; } return end; };
@@ -365,10 +366,10 @@ function splitSections(file: MidiFile, parts: { track: { id: string }; notes: No
     const raw = at(m.tick);
     const start = snapToGrid(metres, raw, 'bar');
     const same = cuts.find((c) => c.start === start);
-    if (same) { if (!same.name) same.name = m.text; continue; }
+    if (same) { if (!same.name) same.name = m.text; else if (same.name !== m.text) keep(raw, m.text); continue; }
     // A lead-in before the first bar line still names the opening.
     if (start === 0 || (Math.abs(raw - start) <= STEP_TICKS / 4 && start < total && reach(start) <= start && cuts.length < LIMITS.sections)) cuts.push({ start, name: m.text });
-    else unusedMarkers++;
+    else keep(raw, m.text);
   }
   const keys = signed.map((k, i) => ({ start: i ? snapToGrid(metres, at(k.tick), 'bar') : 0, raw: at(k.tick), key: k.key }));
   for (const { start, raw } of keys.slice(1)) {
@@ -387,7 +388,7 @@ function splitSections(file: MidiFile, parts: { track: { id: string }; notes: No
     if (start > cuts[i].start) cuts.push({ start, name: `Part ${cuts.length + 1}` });
   }
   cuts.sort((a, b) => a.start - b.start);
-  if (cuts.length > LIMITS.sections) { unusedMarkers += cuts.length - LIMITS.sections; cuts.length = LIMITS.sections; }
+  if (cuts.length > LIMITS.sections) for (const c of cuts.splice(LIMITS.sections)) if (c.name) keep(c.start, c.name);
   const sections = cuts.map((c, i): Section => {
     const end = cuts[i + 1]?.start ?? total, { ts } = metreAt(metres, c.start), key = keys.findLast((k) => k.start <= c.start)?.key;
     const notes: Record<string, NoteEvent[]> = {}, controls: Record<string, ControlPoint[]> = {};
@@ -399,7 +400,7 @@ function splitSections(file: MidiFile, parts: { track: { id: string }; notes: No
     }
     return { id: uid(), name: (c.name || (metres.length > 1 || keys.length > 1 ? `Part ${i + 1}` : '')).slice(0, LIMITS.sectionName), ...(sameTs(ts, song) ? {} : { timeSig: ts }), ...(key && !sameKey(key, keys[0].key) ? { key } : {}), chords: [], repeat: 1, bars: Math.min(LIMITS.bars, Math.max(1, Math.round((end - c.start) / barTicks(ts)))), notes, ...(Object.keys(controls).length ? { controls } : {}) };
   });
-  return { sections, unusedMarkers, unusedKeys };
+  return { sections, markers, unusedKeys };
 }
 
 /** Sung words, joined from the syllables karaoke files store. */

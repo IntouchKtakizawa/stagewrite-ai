@@ -333,7 +333,7 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
         )}
         {format === 'midi' && (
           <>
-            <p>Notes, instruments, tempo, metre and section names, for any music software. Muted parts are included.</p>
+            <p>Notes, instruments, tempo, metre, section names and markers, for any music software. Muted parts are included.</p>
             <Switch checked={band} onChange={setBand} label="Include the band" desc="Chords, bass and drums as separate tracks" />
             {files > 0 && !blocked && <p className="io-note">{recordings} MIDI cannot carry. They are left out, and so are effects.</p>}
           </>

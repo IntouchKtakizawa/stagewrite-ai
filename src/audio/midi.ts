@@ -7,7 +7,8 @@ import { CONTROL, noteTracks, type Project, type Section } from '../state/schema
 import type { Arrangement, RenderedNote } from './arrange';
 import { BEND_RANGE, type ControlLine } from './controls';
 import { mixLevels } from './mix';
-import { INSTRUMENT_INFO, instrumentLabel, type DrumVoice, type InstrumentId } from './presets';
+import { soundOf } from './instruments/programs';
+import { INSTRUMENT_INFO, instrumentLabel, type DrumVoice } from './presets';
 
 const DRUM_NOTES: Record<DrumVoice | 'crash', number> = { kick: 36, snare: 38, hat: 42, open: 46, ride: 51, tom: 45, crash: 49 };
 /** The key that stands for a drum in a MIDI file and in the kits. */
@@ -113,7 +114,7 @@ export function keySignature(tonic: number, mode: ModeId): number {
   return fifths > 5 ? fifths - 12 : fifths;
 }
 
-export type MidiSong = Pick<Project, 'bpm' | 'timeSig' | 'tracks' | 'playback' | 'name'> & Partial<Pick<Project, 'tonic' | 'mode'>> & { sections?: readonly Pick<Section, 'name' | 'key'>[] };
+export type MidiSong = Pick<Project, 'bpm' | 'timeSig' | 'tracks' | 'playback' | 'name'> & Partial<Pick<Project, 'tonic' | 'mode' | 'markers'>> & { sections?: readonly Pick<Section, 'name' | 'key'>[] };
 
 export interface MidiOptions {
   /** Include the chords, bass and drums the band plays. On unless switched off. */
@@ -126,13 +127,14 @@ export function buildMidi(arr: Arrangement, song: MidiSong, { band = true }: Mid
   const byChannel = new Map<string, RenderedNote[]>();
   for (const n of arr.notes) { const l = byChannel.get(n.channel); if (l) l.push(n); else byChannel.set(n.channel, [n]); }
 
-  const parts: { id: string; name: string; instrument: InstrumentId | null }[] = [
+  /** `program` is null for drums. */
+  const parts: { id: string; name: string; program: number | null }[] = [
     ...(band ? [
-      { id: 'chords', name: `Chords (${instrumentLabel(song.playback.instrument)})`, instrument: song.playback.instrument },
-      { id: 'bass', name: 'Bass', instrument: 'bass' as const },
-      { id: 'drums', name: 'Drums', instrument: null },
+      { id: 'chords', name: `Chords (${instrumentLabel(song.playback.instrument)})`, program: INSTRUMENT_INFO[song.playback.instrument].gm },
+      { id: 'bass', name: 'Bass', program: INSTRUMENT_INFO.bass.gm },
+      { id: 'drums', name: 'Drums', program: null },
     ] : []),
-    ...noteTracks(song),
+    ...noteTracks(song).map((t) => ({ id: t.id, name: t.name, program: soundOf(t).program })),
   ].filter((p) => byChannel.has(p.id));
 
   const conductor: Ev[] = [
@@ -153,16 +155,17 @@ export function buildMidi(arr: Arrangement, song: MidiSong, { band = true }: Mid
     const name = song.sections?.[seg.sectionIndex]?.name;
     if (name) conductor.push({ tick: Math.round(seg.start), rank: RANK.meta, data: text(0x06, name) });
   }
+  for (const m of song.markers ?? []) conductor.push({ tick: Math.round(m.tick), rank: RANK.meta, data: text(0x06, m.name) });
 
   const out = new Bytes();
   out.push(0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 1, (parts.length + 1) >> 8, (parts.length + 1) & 255, (PPQ >> 8) & 255, PPQ & 255);
   writeTrack(out, conductor, total);
 
   const mix = mixLevels({ tracks: song.tracks.map((t) => ({ ...t, mute: false, solo: false })), playback: { ...song.playback, mute: { chords: false, bass: false, drums: false }, solo: { chords: false, bass: false, drums: false } } });
-  const melodic = parts.filter((p) => p.instrument !== null).length;
+  const melodic = parts.filter((p) => p.program !== null).length;
   let next = 0;
   for (const part of parts) {
-    const drums = part.instrument === null;
+    const drums = part.program === null;
     // Fifteen channels are left beside the drums. Further parts go to another port, where the count starts again.
     const slot = drums ? 0 : next++;
     const port = drums ? 0 : Math.floor(slot / 15);
@@ -170,7 +173,7 @@ export function buildMidi(arr: Arrangement, song: MidiSong, { band = true }: Mid
     const { gain, pan } = mix[part.id];
     const ev: Ev[] = [{ tick: 0, rank: RANK.meta, data: text(0x03, part.name) }];
     if (melodic > 15) ev.push({ tick: 0, rank: RANK.meta, data: [0xff, 0x21, 0x01, port] });
-    if (part.instrument !== null) ev.push({ tick: 0, rank: RANK.setup, data: [0xc0 | ch, INSTRUMENT_INFO[part.instrument].gm] });
+    if (part.program !== null) ev.push({ tick: 0, rank: RANK.setup, data: [0xc0 | ch, part.program] });
     ev.push(
       { tick: 0, rank: RANK.setup, data: [0xb0 | ch, 7, Math.round(gain * 127)] },
       { tick: 0, rank: RANK.setup, data: [0xb0 | ch, 10, Math.min(127, Math.round(64 + pan * 64))] },
