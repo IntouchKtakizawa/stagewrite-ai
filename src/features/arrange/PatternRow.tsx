@@ -5,7 +5,7 @@ import { useStudio } from '../../app/studio';
 import { STEP_TICKS } from '../../music/timing';
 import type { Pattern, PatternBlock } from '../../state/daw';
 import { blocksOf, moveBlock } from '../../state/patterns';
-import type { Span } from './layout';
+import type { Grid, Span } from './layout';
 
 /** Hits of every round as small squares, one row for each lane that is used. */
 function hits(p: Pattern, length: number): string {
@@ -17,7 +17,7 @@ function hits(p: Pattern, length: number): string {
 
 interface Drag { id: string; end: boolean; x: number; from: PatternBlock; to: PatternBlock }
 
-export function PatternRow({ trackId, ppt, unit, span, selected, onSelect }: { trackId: string; ppt: number; unit: number; span: Span; selected: string | null; onSelect: (id: string) => void }) {
+export function PatternRow({ trackId, ppt, grid, span, selected, onSelect }: { trackId: string; ppt: number; grid: Grid; span: Span; selected: string | null; onSelect: (id: string) => void }) {
   const { api, project: p } = useStudio();
   const [drag, setDrag] = useState<Drag | null>(null), live = useRef<Drag | null>(null);
   const patterns = useMemo(() => new Map(p.patterns.map((x) => [x.id, x])), [p.patterns]);
@@ -31,11 +31,11 @@ export function PatternRow({ trackId, ppt, unit, span, selected, onSelect }: { t
   const move = (e: PointerEvent) => {
     const d = live.current;
     if (!d) return;
-    const by = (e.clientX - d.x) / ppt, snap = e.metaKey || e.ctrlKey ? STEP_TICKS : unit;
+    const by = (e.clientX - d.x) / ppt, at = d.from.start + by;
     if (d.end) {
       const one = (patterns.get(d.from.patternId)?.steps ?? 16) * STEP_TICKS;
       show({ ...d, to: { ...d.from, length: Math.max(1, Math.round((d.from.length + by) / one)) * one } });
-    } else show({ ...d, to: { ...d.from, start: Math.max(0, Math.round((d.from.start + by) / snap) * snap) } });
+    } else show({ ...d, to: { ...d.from, start: Math.max(0, e.metaKey || e.ctrlKey ? Math.round(at / STEP_TICKS) * STEP_TICKS : grid.snap(at)) } });
   };
   const up = () => {
     const d = live.current;

@@ -25,6 +25,7 @@
 .arr-bar { position: absolute; bottom: 0; height: 5px; border-left: 1px solid var(--line-strong); pointer-events: none; }
 .arr-bar.numbered { height: 56%; padding-left: 4px; font: 400 11px/14px var(--font-mono); color: var(--muted); }
 .arr[data-compact] .arr-bar.numbered { line-height: 24px; }
+.arr-metre { margin-left: 6px; font-style: normal; font-weight: 600; color: var(--text); }
 .arr-loop { position: absolute; top: 2px; height: calc(44% - 4px); border-radius: 2px; background: var(--surface-3); border: 1px solid var(--line-strong); cursor: grab; }
 .arr-loop:active { cursor: grabbing; }
 .arr-loop.on { background: var(--accent); border-color: transparent; }

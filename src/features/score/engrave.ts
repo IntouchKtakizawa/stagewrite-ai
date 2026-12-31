@@ -5,7 +5,7 @@ import { Accidental, Barline, Beam, Dot, Element as VexElement, Font, Formatter,
 import musicFontUrl from './font/Bravura.woff2?url';
 import type { VoiceItem } from '../../music/measures';
 import { staffStep, type Spelled } from '../../music/spelling';
-import { isCompound, tsLabel, type TimeSignature } from '../../music/timing';
+import { isCompound, tsLabel } from '../../music/timing';
 import type { ScoreBar } from './model';
 import { STAFF_H, STEP_H, topStep, type ScoreStaff, type SystemLayout } from './layout';
 
@@ -50,7 +50,6 @@ export interface EngraveInput {
   bars: ScoreBar[];
   staves: ScoreStaff[];
   fifths: number;
-  ts: TimeSignature;
   /** Shown over the first system. */
   tempo: number | null;
   narrow: boolean;
@@ -73,14 +72,15 @@ function put<K extends keyof SVGElementTagNameMap>(parent: Element, tag: K, attr
 export const glyph = (parent: Element, char: string, x: number, y: number, cls: string, size = 40) => put(parent, 'text', { x, y, class: `score-glyph ${cls}`, 'font-size': size, fill: 'currentColor', stroke: 'none' }, char);
 
 /** Where each beat of a slash bar falls: beats in simple time, beat groups in compound time. */
-const slashTicks = (bar: ScoreBar, ts: TimeSignature) => {
+const slashTicks = (bar: ScoreBar) => {
+  const { ts } = bar;
   const step = isCompound(ts) ? 720 : ts.den === 2 ? 960 : ts.den >= 8 && bar.ticks <= 720 ? 240 : 480;
   return Array.from({ length: Math.ceil(bar.ticks / step) }, (_, i) => i * step);
 };
 
 interface Placed { note: StaveNote; item: VoiceItem; bar: number; order: number[]; stem: number | null }
 
-export function engraveSystem(host: HTMLElement, { system: s, bars, staves, fifths, ts, tempo, narrow, width }: EngraveInput): DrawnSystem {
+export function engraveSystem(host: HTMLElement, { system: s, bars, staves, fifths, tempo, narrow, width }: EngraveInput): DrawnSystem {
   host.replaceChildren();
   const ctx = new SVGContext(host as HTMLDivElement);
   const svg = ctx.svg as SVGSVGElement;
@@ -99,7 +99,7 @@ export function engraveSystem(host: HTMLElement, { system: s, bars, staves, fift
   let x = s.left;
 
   for (let b = s.from; b < s.to; b++) {
-    const bar = bars[b];
+    const bar = bars[b], { ts } = bar;
     const isFirst = b === s.from;
     const w = s.widths[b - s.from] + (isFirst ? s.header : 0);
     const rows = staves.map((staff, k) => {
@@ -108,7 +108,7 @@ export function engraveSystem(host: HTMLElement, { system: s, bars, staves, fift
       if (isFirst) {
         stave.addClef(staff.clef, 'default', staff.octave ? '8vb' : undefined);
         if (fifths) stave.addKeySignature(keySpec(fifths));
-        if (s.index === 0) stave.addTimeSignature(tsLabel(ts));
+        if (bar.signed) stave.addTimeSignature(tsLabel(ts));
       }
       if (bar.first && bar.repeat > 1) stave.setBegBarType(Barline.type.REPEAT_BEGIN);
       stave.setEndBarType(bar.last && bar.repeat > 1 ? Barline.type.REPEAT_END : b === bars.length - 1 ? Barline.type.END : bar.last ? Barline.type.DOUBLE : Barline.type.SINGLE);
@@ -218,7 +218,7 @@ export function engraveSystem(host: HTMLElement, { system: s, bars, staves, fift
   }
   staves.forEach((staff, k) => {
     if (staff.kind === 'slash') {
-      points.forEach((line, i) => { const bar = bars[s.from + i]; if (bar.harmony) for (const t of slashTicks(bar, ts)) glyph(svg, '\uE101', xAt(line, t), s.tops[k] + 20, 'score-slash'); });
+      points.forEach((line, i) => { const bar = bars[s.from + i]; if (bar.harmony) for (const t of slashTicks(bar)) glyph(svg, '\uE101', xAt(line, t), s.tops[k] + 20, 'score-slash'); });
     }
     if (narrow && bars[s.from].first) put(svg, 'text', { x: s.left + (staves.length > 1 && !k ? 14 : 2), y: s.tops[k] - 20, class: 'score-name' }, staff.name);
     else if (!narrow && s.index === 0) put(svg, 'text', { x: s.left - (staves.length > 1 ? 16 : 8), y: s.tops[k] + 24, class: 'score-name', 'text-anchor': 'end' }, clip(staff.name));

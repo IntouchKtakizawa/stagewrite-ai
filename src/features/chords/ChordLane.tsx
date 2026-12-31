@@ -5,7 +5,7 @@ import { useTransport } from '../../app/transport';
 import { IconLock } from '../../components/Icons';
 import { chordFunction, chordSymbol, FUNCTION_INFO, romanNumeral, type Chord } from '../../music/theory';
 import { barTicks, beatTicks, PPQ } from '../../music/timing';
-import { sectionTicks } from '../../state/project';
+import { sectionSig, sectionTicks } from '../../state/project';
 import { fitChordName } from '../arrange/layout';
 import { Sym } from '../../components/Sym';
 import { beatsLabel, MIN_BEATS, moveRoot, reorder, resize } from './edit';
@@ -34,9 +34,9 @@ export function ChordLane({ selected, onEdit, onRemove }: { selected: string | n
     return () => ro.disconnect();
   }, []);
 
-  const ts = p.timeSig, bar = barTicks(ts), beat = beatTicks(ts);
+  const ts = sectionSig(p, section), bar = barTicks(ts), beat = beatTicks(ts);
   const chords = g?.kind === 'size' && g.live ? resize(section.chords, g.id, g.beats) : section.chords;
-  const total = Math.max(sectionTicks(section, ts), chords.reduce((n, c) => n + c.beats * PPQ, 0), bar);
+  const total = Math.max(sectionTicks(section, p.timeSig), chords.reduce((n, c) => n + c.beats * PPQ, 0), bar);
   const bars = Math.ceil(total / bar), inner = Math.max(width - 1, bars * MIN_BAR), ppt = inner / (bars * bar);
   const starts: number[] = [];
   chords.reduce((at, c) => { starts.push(at); return at + c.beats * PPQ; }, 0);

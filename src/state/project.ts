@@ -2,9 +2,9 @@ import { DAW_LIMITS } from './daw';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { generateProgression, GENRES, transposeChord, uid, type Chord } from '../music/theory';
 import { clampPitch, type NoteEvent } from '../music/notes';
-import { barQuarters, COMMON_TIME, stepsPerBar, type TimeSignature } from '../music/timing';
+import { barQuarters, COMMON_TIME, sameTs, stepsPerBar, type TimeSignature } from '../music/timing';
 import { fitDrums, instrumentLabel, isBassInstrument, type InstrumentId } from '../audio/presets';
-import { BAND_CHANNELS, cleanDaw, emptyDaw, LIMITS, TRACK_BASE, playbackForGenre, SCHEMA_VERSION, type BandChannel, type PlaybackSettings, type Project, type Section, type Track } from './schema';
+import { BAND_CHANNELS, cleanDaw, emptyDaw, LIMITS, TRACK_BASE, playbackForGenre, SCHEMA_VERSION, sectionSig, type BandChannel, type PlaybackSettings, type Project, type Section, type Track } from './schema';
 import {
   acceptOverwrite, acceptRemote, addSnapshot, checkOpenSong, getCurrentId, getSong, isUnsaved, journalWaiting, keepChangesBeside, onRemoteChange,
   openInEditor, readSong, sameSong, sameWork, saveOpen, setCurrentId, writeJournal,
@@ -165,13 +165,24 @@ export const transposeSong = (p: Project, semis: number): Project => ({
   })),
 });
 
-/** Change the metre. Chords that filled whole bars keep filling them, and drum patterns are refitted. */
+const refill = (chords: Chord[], from: number, to: number) => chords.map((c) => (c.beats % from === 0 ? { ...c, beats: Math.min(32, (c.beats / from) * to) } : c));
+
+/** Give one section a metre of its own, or null for that of the song. Its chords follow as they do when the song changes; its notes stay where they are. */
+export function setSectionTimeSignature(p: Project, index: number, ts: TimeSignature | null): Project {
+  const s = p.sections[index];
+  if (!s || (ts ? !!s.timeSig && sameTs(s.timeSig, ts) : !s.timeSig)) return p;
+  const { timeSig: _was, ...rest } = s, to = ts ?? p.timeSig;
+  return updateSection(p, index, () => ({ ...rest, ...(ts ? { timeSig: ts } : {}), chords: refill(s.chords, barQuarters(sectionSig(p, s)), barQuarters(to)) }));
+}
+
+/** Change the metre of the song. Chords that filled whole bars keep filling them, and drum patterns are refitted. */
 export function setTimeSignature(p: Project, ts: TimeSignature): Project {
   const from = barQuarters(p.timeSig), to = barQuarters(ts);
   if (p.timeSig.num === ts.num && p.timeSig.den === ts.den) return p;
   return {
     ...p, timeSig: ts,
-    sections: p.sections.map((s) => ({ ...s, chords: s.chords.map((c) => (c.beats % from === 0 ? { ...c, beats: Math.min(32, (c.beats / from) * to) } : c)) })),
+    // Sections with a metre of their own keep it.
+    sections: p.sections.map((s) => (s.timeSig ? s : { ...s, chords: refill(s.chords, from, to) })),
     playback: { ...p.playback, drums: fitDrums(p.playback.drums, stepsPerBar(ts)) },
   };
 }

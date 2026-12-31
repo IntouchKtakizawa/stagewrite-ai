@@ -8,7 +8,7 @@ import type { InstrumentId } from '../../audio/presets';
 import { BPM_MAX, BPM_MIN, clampBpm, GENRES, MODES, MOODS, noteName, prefersFlats, type GenreId, type ModeId, type MoodId } from '../../music/theory';
 import { clampVel, MIN_NOTE_TICKS, moveNotes, type NoteEvent } from '../../music/notes';
 import { barTicks, gridTicks, TIME_SIGNATURES, tsLabel } from '../../music/timing';
-import { LIMITS, partNotes, sectionTicks, setPart, setSectionBars, setSectionRepeat, setTimeSignature, transposeSong, updateSection, updateTrack, type Project, type Track } from '../../state/project';
+import { LIMITS, partNotes, sectionSig, sectionTicks, setPart, setSectionBars, setSectionRepeat, setSectionTimeSignature, setTimeSignature, transposeSong, updateSection, updateTrack, type Project, type Track } from '../../state/project';
 import { useSectionActions } from '../arrange/useSectionActions';
 import { DB_FLOOR, dbText, dbToGain, gainToDb, panText } from '../band/taper';
 import { pitchName } from '../pianoroll/names';
@@ -92,7 +92,7 @@ function NoteGroup({ notes, track }: { notes: NoteEvent[]; track: Track }) {
   const { api, project: p, section, flats } = useStudio();
   const grid = useUi((s) => s.grid);
   const scrub = useScrub(api);
-  const ts = p.timeSig, one = notes.length === 1;
+  const ts = sectionSig(p, section), one = notes.length === 1;
   const ids = new Set(notes.map((n) => n.id));
   const span = (get: (n: NoteEvent) => number): [number, number] => { const v = notes.map(get); return [Math.min(...v), Math.max(...v)]; };
   const pitch = span((n) => n.pitch), start = span((n) => n.start), dur = span((n) => n.dur), vel = span((n) => n.vel);
@@ -107,7 +107,7 @@ function NoteGroup({ notes, track }: { notes: NoteEvent[]; track: Track }) {
   });
   const low = (list: NoteEvent[], get: (n: NoteEvent) => number) => Math.min(...list.map(get));
   const each = (part: NoteEvent[], fn: (n: NoteEvent) => NoteEvent) => part.map((n) => (ids.has(n.id) ? fn(n) : n));
-  const room = Math.max(sectionTicks(section, ts), barTicks(ts));
+  const room = Math.max(sectionTicks(section, p.timeSig), barTicks(ts));
 
   return (
     <Group title={one ? 'Note' : `${notes.length} notes`} about={track.name}>
@@ -136,7 +136,7 @@ const Even = ({ label, text, onClick }: { label: string; text: string; onClick: 
 function SectionGroup() {
   const { api, project: p, section } = useStudio();
   const act = useSectionActions(), scrub = useScrub(api);
-  const i = p.sections.findIndex((s) => s.id === section.id), bar = barTicks(p.timeSig);
+  const i = p.sections.findIndex((s) => s.id === section.id), bar = barTicks(sectionSig(p, section));
   const bars = Math.ceil(sectionTicks(section, p.timeSig) / bar), filled = Math.ceil(sectionTicks({ ...section, bars: 1 }, p.timeSig) / bar);
   const at = (now: Project) => now.sections.findIndex((s) => s.id === section.id);
   const empty = !section.chords.length && !Object.values(section.notes).some((n) => n.length);
@@ -146,6 +146,9 @@ function SectionGroup() {
       <Row label="Bars"><NumberField label="Bars" value={bars} min={filled} max={LIMITS.bars} onChange={(v, g) => scrub(`${section.id}-${g}`, (now) => setSectionBars(now, at(now), v))} />
         {filled > 1 && <span className="insp-unit">{filled === bars ? 'filled by its music' : `${filled} have music`}</span>}</Row>
       <Row label="Repeats"><NumberField label="Repeats" value={section.repeat} min={1} max={LIMITS.repeat} format={(v) => (v === 1 ? 'Plays once' : `${v} times`)} onChange={(v, g) => scrub(`${section.id}-${g}`, (now) => setSectionRepeat(now, at(now), v))} /></Row>
+      <Row label="Metre"><select className="select" aria-label="Metre of this section" value={section.timeSig ? tsLabel(section.timeSig) : ''} title="Chords that fill whole bars keep filling them. Notes stay where they are"
+        onChange={(e) => { const ts = TIME_SIGNATURES.find((x) => tsLabel(x) === e.target.value) ?? null; api.update((now) => setSectionTimeSignature(now, at(now), ts)); }}>
+        <option value="">Same as the song, {tsLabel(p.timeSig)}</option>{section.timeSig && !TIME_SIGNATURES.some((x) => tsLabel(x) === tsLabel(section.timeSig!)) && <option>{tsLabel(section.timeSig)}</option>}{TIME_SIGNATURES.map((x) => <option key={tsLabel(x)}>{tsLabel(x)}</option>)}</select></Row>
       <Row label="Transpose"><Shift label="Move this section" disabled={empty ? 'This section is empty' : ''} onShift={(semis) => api.update((now) => transposeSection(now, at(now), semis))} /></Row>
       <div className="insp-acts">
         <button type="button" className="btn" disabled={i === 0} title={i === 0 ? 'This is the first section' : 'Move the section earlier'} onClick={() => act.move(i, i - 1)}>Earlier</button>

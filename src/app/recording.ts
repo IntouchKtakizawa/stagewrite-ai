@@ -7,6 +7,8 @@ import { CLIP_LEVEL, Input, inputProblem, joinBlocks, type Captured, type InputC
 import type { CaptureBlock } from '../audio/record/capture';
 import { measureDelay } from '../audio/record/measure';
 import { encodeWav } from '../audio/wav';
+import { layoutSong } from '../audio/arrange';
+import { metreAt } from '../music/metre';
 import { barTicks } from '../music/timing';
 import { uid } from '../music/theory';
 import { newAudioTrack } from '../state/clips';
@@ -200,9 +202,9 @@ export async function startRecording(): Promise<void> {
   if (room && room.quota - room.used < 60 * 2 ** 20) toast('There is little room left on this device. A long recording may not fit.', undefined, true);
   void keepStorage();
 
-  const bar = barTicks(p.timeSig), region = getUi().loopRegion, punch = state.punch && region ? region : null;
+  const region = getUi().loopRegion, punch = state.punch && region ? region : null;
   // Punching in needs a run-up.
-  const at = engine.tick, from = punch && at >= punch.start ? Math.max(0, punch.start - bar) : at;
+  const at = engine.tick, from = punch && at >= punch.start ? Math.max(0, punch.start - barTicks(metreAt(layoutSong(p).metres, punch.start - 1).ts)) : at;
   const take: TakeInfo = { id: uid() + uid(), name: takeName(p, trackId), sampleRate: input.ctx.sampleRate, channels: state.channels === 'stereo' ? 2 : 1, started: Date.now(), songId: p.id, trackId, start: from, skip: 0 };
   const r: Running = { take, name: take.name, punch, latency: 0, chunk: 0, pending: [], writes: Promise.resolve(), full: false, begun: false, unlock: hold(take.id), limit: 0 };
   run = r;

@@ -21,7 +21,7 @@ describe('layout', () => {
   const bars = scoreBars(p.sections, p.timeSig, key.fifths);
   const staff = (id: string): ScoreStaff => ({ id, name: 'Melody', kind: 'notes', clef: 'treble', octave: 0, bars: p.sections.flatMap((s) => partBars(s, p.tracks[0].id, p.timeSig, key)) });
   it.each([330, 700, 1200])('places every bar once within %i units, and staves apart', (width) => {
-    const systems = layoutScore(bars, [staff('a'), staff('b')], 0, p.timeSig, { width, narrow: width < 600, tempo: true });
+    const systems = layoutScore(bars, [staff('a'), staff('b')], 0, { width, narrow: width < 600, tempo: true });
     expect(systems.flatMap((s) => Array.from({ length: s.to - s.from }, (_, i) => s.from + i))).toEqual(bars.map((_, i) => i));
     for (const s of systems) {
       if (s.to - s.from > 1) expect(s.right).toBeLessThanOrEqual(width);

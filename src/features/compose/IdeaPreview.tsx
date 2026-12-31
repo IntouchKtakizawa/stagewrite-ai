@@ -1,5 +1,6 @@
 import { chordSpans } from '../../music/compose/scale';
 import { barTicks } from '../../music/timing';
+import { sectionSig } from '../../state/schema';
 import { chordFunction, chordSymbol, type ChordFunction } from '../../music/theory';
 import { Sym } from '../../components/Sym';
 import { useStudio } from '../../app/studio';
@@ -11,7 +12,7 @@ const TINT: Record<ChordFunction, string> = { tonic: 'tonic', subdominant: 'subd
 /** A drawing of the idea itself, to scale: every note or chord that would be written, and faintly what stays. */
 export function IdeaPreview({ request: r, idea, placing }: { request: ComposeRequest; idea: Idea; placing: Placing }) {
   const { project: p, flats, spell } = useStudio();
-  const bar = barTicks(p.timeSig);
+  const bar = barTicks(sectionSig(p, p.sections[sectionIndex(p, r.sectionId)]));
   if (isChordIdea(idea)) {
     const chords = idea.chords.map((c) => ({ ...c, id: c.id ?? '' }));
     const spans = chordSpans(chords), total = Math.max(bar, spans.at(-1)?.end ?? 0);

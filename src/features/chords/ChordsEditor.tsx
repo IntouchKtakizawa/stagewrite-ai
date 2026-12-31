@@ -7,7 +7,7 @@ import { GENRES, MOODS, parseChordList, uid, type Chord, type GenreId, type Mood
 import { writeChords } from '../../music/compose/harmony';
 import { pick } from '../../music/compose/random';
 import { barQuarters, barTicks } from '../../music/timing';
-import { LIMITS, sectionTicks, updateSection, type Project } from '../../state/project';
+import { LIMITS, sectionSig, sectionTicks, updateSection, type Project } from '../../state/project';
 import { setGenre, setMood } from '../inspector/song';
 import { useSectionActions } from '../arrange/useSectionActions';
 import { colourOf, setSettings } from '../compose/store';
@@ -31,7 +31,7 @@ export function ChordsEditor() {
   const [error, setError] = useState('');
   const id = useId();
   const { chords } = section, index = chords.findIndex((c) => c.id === chordId), chord = chords[index] ?? null;
-  const bar = barQuarters(p.timeSig);
+  const ts = sectionSig(p, section), bar = barQuarters(ts);
 
   /** Change the chords of this section in the newest version of the song. */
   const edit = (fn: (chords: Chord[]) => Chord[], key?: string) => api.update((now) => {
@@ -64,8 +64,8 @@ export function ChordsEditor() {
   const copy = () => { setClip(chord ? [chord] : chords); toast(chord ? 'Chord copied' : `${chords.length} chords copied`); };
   const paste = () => add(clip.map(({ id: _id, locked: _locked, ...c }) => c), chord?.id ?? null);
   const duplicate = () => { if (chord) { const { id: _id, locked: _locked, ...c } = chord; add([c], chord.id); } };
-  const cut = chord && splitLengths(chord.beats, p.timeSig);
-  const divide = () => { if (chord) edit((l) => split(l, chord.id, uid(), p.timeSig)); };
+  const cut = chord && splitLengths(chord.beats, ts);
+  const divide = () => { if (chord) edit((l) => split(l, chord.id, uid(), ts)); };
   const lock = () => { if (chord) edit((l) => setChordAt(l, chord.id, { locked: !chord.locked })); };
   const ideas = () => { setSettings(p.id, { kind: 'chords' }); runCommand('song.compose'); };
   const locked = chords.filter((c) => c.locked).length;
@@ -76,8 +76,8 @@ export function ChordsEditor() {
     const done = api.update((now): Project => {
       const i = now.sections.findIndex((s) => s.id === section.id);
       if (i < 0) return now;
-      const q = { ...setMood(setGenre(now, genre), mood), tonic }, s = q.sections[i], bars = Math.max(1, Math.ceil(sectionTicks(s, q.timeSig) / barTicks(q.timeSig)));
-      const made = writeChords(s.chords, { tonic, mode: q.mode, ts: q.timeSig, genre, complexity: colourOf(q), cadence: 'any', rhythm: 'medium', range: { start: 0, end: Infinity }, until: bars * barTicks(q.timeSig), seed });
+      const q = { ...setMood(setGenre(now, genre), mood), tonic }, s = q.sections[i], sig = sectionSig(q, s), bars = Math.max(1, Math.ceil(sectionTicks(s, q.timeSig) / barTicks(sig)));
+      const made = writeChords(s.chords, { tonic, mode: q.mode, ts: sig, genre, complexity: colourOf(q), cadence: 'any', rhythm: 'medium', range: { start: 0, end: Infinity }, until: bars * barTicks(sig), seed });
       return updateSection(q, i, (x) => ({ ...x, bars, chords: made.chords.map((c): Chord => (c.id ? (c as Chord) : { ...c, id: uid() })) }));
     });
     setUi({ chordId: null });

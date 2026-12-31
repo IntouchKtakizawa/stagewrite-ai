@@ -1,5 +1,6 @@
 import { engine } from '../audio/engine';
-import { barTicks } from '../music/timing';
+import { layoutSong } from '../audio/arrange';
+import { barAt, nextBar, tickOfBar } from '../music/metre';
 import { addSection, addTrack, duplicateSection, LIMITS, newTrack, transposeSong } from '../state/project';
 import { useCommands, type Command } from './commands';
 import { cancelRecording, startRecording, stopRecording, useRecording } from './recording';
@@ -26,7 +27,6 @@ export function useGlobalCommands({ studio, goToStart, newSong, theme, dark, set
   const recording = useRecording((s) => s.status === 'recording');
   const pb = p.playback;
   const flip = (k: 'loop' | 'metronome' | 'countIn' | 'humanize') => update((prev) => ({ ...prev, playback: { ...prev.playback, [k]: !prev.playback[k] } }));
-  const bar = barTicks(p.timeSig);
   const moreSections = p.sections.length < LIMITS.sections;
   const fullSections = `a song can have ${LIMITS.sections} sections`;
 
@@ -54,8 +54,8 @@ export function useGlobalCommands({ studio, goToStart, newSong, theme, dark, set
     { id: 'play.discard', label: 'Discard this recording', menu: 'Playback', group: 'play', enabled: recording, why: 'nothing is being recorded', run: () => { void cancelRecording(); } },
     { id: 'play.input', label: 'Recording input…', menu: 'Playback', group: 'play', run: () => openDialog('recording') },
     { id: 'play.start', label: 'Go to start', menu: 'Playback', group: 'play', keys: ['Enter', 'Home'], run: goToStart },
-    { id: 'play.back', label: 'Back one bar', menu: 'Playback', group: 'play', keys: [','], repeat: true, run: () => engine.seek(Math.max(0, (Math.ceil(engine.tick / bar) - 1) * bar)) },
-    { id: 'play.forward', label: 'Forward one bar', menu: 'Playback', group: 'play', keys: ['.'], repeat: true, run: () => engine.seek((Math.floor(engine.tick / bar) + 1) * bar) },
+    { id: 'play.back', label: 'Back one bar', menu: 'Playback', group: 'play', keys: [','], repeat: true, run: () => { const { metres } = layoutSong(p), { bar, start } = barAt(metres, engine.tick); engine.seek(start < engine.tick ? start : tickOfBar(metres, Math.max(0, bar - 1))); } },
+    { id: 'play.forward', label: 'Forward one bar', menu: 'Playback', group: 'play', keys: ['.'], repeat: true, run: () => engine.seek(nextBar(layoutSong(p).metres, engine.tick)) },
     { id: 'play.section', label: 'Play only this section', menu: 'Playback', group: 'options', keys: ['S'], checked: scope === 'section', run: () => setPlayScope(scope === 'section' ? 'song' : 'section') },
     { id: 'play.loop', label: 'Loop', menu: 'Playback', group: 'options', keys: ['L'], checked: pb.loop, run: () => flip('loop') },
     { id: 'play.metronome', label: 'Metronome', menu: 'Playback', group: 'options', keys: ['K'], checked: pb.metronome, run: () => flip('metronome') },

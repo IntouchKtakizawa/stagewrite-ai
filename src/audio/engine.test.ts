@@ -30,7 +30,7 @@ class FakeContext {
 
 const arr = (beats: number): Arrangement => ({
   notes: Array.from({ length: beats }, (_, i) => ({ tick: i * PPQ, dur: 100, pitch: 60, vel: 1, channel: 't', instrument: 'piano' as const })),
-  segments: [{ sectionIndex: 0, sectionId: 's', pass: 0, start: 0, length: beats * PPQ }], chords: [], total: beats * PPQ, timeSig: COMMON_TIME,
+  segments: [{ sectionIndex: 0, sectionId: 's', pass: 0, start: 0, length: beats * PPQ }], chords: [], total: beats * PPQ, timeSig: COMMON_TIME, metres: [{ tick: 0, ts: COMMON_TIME, bar: 0 }],
 });
 const opts = { bpm: 120, humanize: false, metronome: false, countIn: false, loop: null, mix: {} };
 

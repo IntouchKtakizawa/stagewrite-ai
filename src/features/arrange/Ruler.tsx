@@ -1,9 +1,11 @@
 import { useRef, useState, type PointerEvent } from 'react';
-import type { TimeSignature } from '../../music/timing';
-import { dragRegion, rulerMarks, snapTick, snapUnit, type Span } from './layout';
+import type { Metres } from '../../music/metre';
+import { tsLabel } from '../../music/timing';
+import { dragRegion, rulerMarks, snapTick, type Grid, type Span } from './layout';
 
 interface Props {
-  ts: TimeSignature;
+  metres: Metres;
+  grid: Grid;
   total: number;
   /** Pixels per tick. */
   ppt: number;
@@ -22,13 +24,12 @@ interface Props {
 type Drag = { kind: 'seek' } | { kind: 'new' | 'start' | 'end'; from: number; x: number; moved: boolean } | { kind: 'body'; from: number; x: number; moved: boolean; region: Span };
 
 /** Bar numbers. The lower part moves the playhead; the upper strip holds the loop. */
-export function Ruler({ ts, total, ppt, zoom, span, edges, loop, loopOn, onLoop, onToggleLoop, onSeek }: Props) {
+export function Ruler({ metres, grid, total, ppt, zoom, span, edges, loop, loopOn, onLoop, onToggleLoop, onSeek }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const [draft, setDraft] = useState<Span | null>(null);
-  const unit = snapUnit(ts, zoom);
   const raw = (e: PointerEvent) => (e.clientX - el.current!.getBoundingClientRect().left) / ppt;
-  const at = (e: PointerEvent) => snapTick(raw(e), unit, edges, total);
+  const at = (e: PointerEvent) => snapTick(raw(e), grid, edges, total);
   const shown = draft ?? loop;
 
   const down = (e: PointerEvent) => {
@@ -49,9 +50,9 @@ export function Ruler({ ts, total, ppt, zoom, span, edges, loop, loopOn, onLoop,
     d.moved = true;
     if (d.kind === 'body') {
       const len = d.region.end - d.region.start;
-      const start = Math.min(total - len, snapTick(d.region.start + raw(e) - d.from, unit, edges, total));
+      const start = Math.min(total - len, snapTick(d.region.start + raw(e) - d.from, grid, edges, total));
       setDraft({ start: Math.max(0, start), end: Math.max(0, start) + len });
-    } else setDraft(dragRegion(d.from, at(e), unit, total));
+    } else setDraft(dragRegion(d.from, at(e), grid.unitAt(d.from), total));
   };
   const up = (e: PointerEvent) => {
     const d = drag.current;
@@ -67,7 +68,7 @@ export function Ruler({ ts, total, ppt, zoom, span, edges, loop, loopOn, onLoop,
   return (
     <div ref={el} className="arr-ruler" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={(e) => { if (drag.current?.kind === 'seek') onSeek(at(e), true); drag.current = null; setDraft(null); }}>
       <div className="arr-loopstrip" title="Drag to set a loop" />
-      {rulerMarks(span, ts, zoom).map((m) => <span key={m.tick} className={`arr-bar ${m.label ? 'numbered' : ''}`} style={{ left: Math.round(m.tick * ppt) }}>{m.label && m.bar}</span>)}
+      {rulerMarks(span, metres, zoom).map((m) => <span key={m.tick} className={`arr-bar ${m.label ? 'numbered' : ''}`} style={{ left: Math.round(m.tick * ppt) }}>{m.label && m.bar}{m.metre && <i className="arr-metre" title={`${tsLabel(m.metre)} from bar ${m.bar}`}>{tsLabel(m.metre)}</i>}</span>)}
       {shown && (
         <div className={`arr-loop ${loopOn ? 'on' : ''}`} style={{ left: shown.start * ppt, width: Math.max(2, (shown.end - shown.start) * ppt) }} title={loopOn ? 'Loop. Drag to move, click to turn off' : 'Loop is off. Click to turn on'} data-testid="loop-region">
           <i data-edge="start" /><i data-edge="end" />

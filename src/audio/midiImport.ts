@@ -1,7 +1,8 @@
 // Turns a MIDI file into a song. Whatever StageWrite cannot hold is named in `warnings`.
 import { BPM_MAX, BPM_MIN, clampBpm, uid, type ModeId } from '../music/theory';
 import { MIN_NOTE_TICKS, sortNotes, type NoteEvent } from '../music/notes';
-import { barTicks, COMMON_TIME, PPQ, STEP_TICKS, stepsPerBar, tsLabel, type TimeSignature } from '../music/timing';
+import { barsUntil, metreAt, metresFrom, snapToGrid, tickOfBar, type Metres } from '../music/metre';
+import { barTicks, COMMON_TIME, PPQ, sameTs, STEP_TICKS, stepsPerBar, tsLabel, type TimeSignature } from '../music/timing';
 import { newProject, newTrack } from '../state/project';
 import { LIMITS, MAX_SONG_TICKS, type Project, type Section } from '../state/schema';
 import { DRUM_VOICES, instrumentForProgram, instrumentLabel, type DrumPattern, type DrumVoice, type InstrumentId } from './presets';
@@ -88,10 +89,46 @@ export function drumBar(notes: readonly MidiNote[], ts: TimeSignature, bars: num
 
 // ---------- the song ----------
 
-/** The metre that lasts longest, and where it first applies. */
-function mainMetre(file: MidiFile): { ts: TimeSignature; at: number; changes: number; odd: string | null } {
+/** The time signatures of the file in order, one at most for each place. A file that starts without one is in 4/4. */
+function signatures(file: MidiFile): MidiFile['timeSigs'] {
   const sigs = file.timeSigs.filter((s, i, a) => a[i + 1]?.tick !== s.tick);
   if (!sigs.length || sigs[0].tick > 0) sigs.unshift({ tick: 0, num: 4, den: 4 });
+  return sigs;
+}
+const isKnown = (s: { num: number; den: number }) => s.num <= 16 && [2, 4, 8, 16].includes(s.den);
+
+/**
+ * Where the metre changes, when every change falls on a bar line and is to a metre a section can have. Null when the
+ * file stays in one metre or cannot be divided that way. `pad` is the rest that makes a full bar of a pickup.
+ */
+function changesOf(file: MidiFile, scale: number): { parts: { start: number; ts: TimeSignature }[]; pad: number } | null {
+  const parts: { start: number; ts: TimeSignature }[] = [];
+  for (const s of signatures(file)) {
+    if (s.tick >= file.end && parts.length) break;
+    if (!isKnown(s)) return null;
+    const ts = { num: s.num, den: s.den as TimeSignature['den'] }, last = parts[parts.length - 1];
+    if (!last || !sameTs(last.ts, ts)) parts.push({ start: Math.round(s.tick * scale), ts });
+  }
+  let pad = 0;
+  // Programs write a pickup as one short bar with a time signature of its own.
+  if (parts.length > 1 && parts[1].start <= barTicks(parts[1].ts) / 2) {
+    const [, { start, ts }] = parts;
+    pad = barTicks(ts) - start;
+    parts.shift();
+    parts.forEach((x, i) => { x.start = i ? x.start + pad : 0; });
+  }
+  if (parts.length < 2 || parts.length > LIMITS.sections) return null;
+  for (let i = 1; i < parts.length; i++) {
+    const { start, ts } = parts[i - 1], bar = barTicks(ts), line = start + Math.round((parts[i].start - start) / bar) * bar;
+    if (line === start || Math.abs(line - parts[i].start) > 2) return null;
+    parts[i].start = line;
+  }
+  return { parts, pad };
+}
+
+/** The metre that lasts longest, and where it first applies. */
+function mainMetre(file: MidiFile): { ts: TimeSignature; at: number; changes: number; odd: string | null } {
+  const sigs = signatures(file);
   const spans = new Map<string, { num: number; den: number; at: number; length: number }>();
   sigs.forEach((s, i) => {
     const key = `${s.num}/${s.den}`;
@@ -100,7 +137,7 @@ function mainMetre(file: MidiFile): { ts: TimeSignature; at: number; changes: nu
     if (span) span.length += length; else spans.set(key, { num: s.num, den: s.den, at: s.tick, length });
   });
   const main = [...spans.values()].sort((a, b) => b.length - a.length)[0];
-  const known = main.num <= 16 && [2, 4, 8, 16].includes(main.den);
+  const known = isKnown(main);
   return {
     ts: known ? { num: main.num, den: main.den as TimeSignature['den'] } : COMMON_TIME,
     at: known ? main.at : 0, changes: spans.size - 1, odd: known ? null : `${main.num}/${main.den}`,
@@ -123,14 +160,14 @@ export function importMidi(bytes: Uint8Array, fileName = 'Imported song'): Impor
   if (tempoChanges > 0) warnings.push(`The tempo changes during the file. The song uses the first tempo, ${bpm} BPM, throughout.`);
   if (tempo < BPM_MIN - 0.5 || tempo > BPM_MAX + 0.5) warnings.push(`The file's tempo is ${Math.round(tempo)} BPM. StageWrite goes from ${BPM_MIN} to ${BPM_MAX}, so it is set to ${bpm}.`);
   else if (Math.abs(tempo - bpm) > 0.05) warnings.push(`The tempo is rounded from ${tempo.toFixed(1)} to ${bpm} BPM.`);
-  const metre = mainMetre(file);
+  const metre = mainMetre(file), changes = changesOf(file, scale);
   const { ts } = metre;
   const bar = barTicks(ts);
   if (metre.odd) warnings.push(`StageWrite has no ${metre.odd} metre, so the bars are drawn in 4/4. The notes keep their timing.`);
-  if (metre.changes > 0) warnings.push(`The time signature changes during the file. The song uses ${tsLabel(ts)} throughout: the notes keep their timing, but some bar lines will be in other places.`);
+  if (metre.changes > 0 && !changes) warnings.push(`The time signature changes during the file. The song uses ${tsLabel(ts)} throughout: the notes keep their timing, but some bar lines will be in other places.`);
   // Music before the main metre begins (a pickup) would push every bar line out of place. Pad it to a full bar.
   const lead = Math.round(metre.at * scale) % bar;
-  const pad = lead ? bar - lead : 0;
+  const pad = changes ? changes.pad : lead ? bar - lead : 0;
   if (pad) warnings.push('A short rest was added at the start so that the bar lines fall in the right places.');
   const at = (tick: number) => Math.round(tick * scale) + pad;
 
@@ -191,10 +228,13 @@ export function importMidi(bytes: Uint8Array, fileName = 'Imported song'): Impor
   let end = Math.max(1, at(file.end));
   for (const p of parts) for (const n of p.notes) end = Math.max(end, n.start + n.dur);
   for (const p of drums) for (const n of p.notes) end = Math.max(end, at(n.tick) + 1);
+  const metres = metresFrom(changes?.parts ?? [{ start: 0, ts }], ts);
   // A last note let go a little late does not need another bar.
-  const bars = Math.max(1, Math.ceil((end - STEP_TICKS / 2) / bar));
-  if (bars * bar > MAX_SONG_TICKS) throw new Error('This MIDI file is too long to import.');
-  const { sections, unusedMarkers } = splitSections(file, parts, bars, bar, at);
+  const bars = Math.max(1, barsUntil(metres, end - STEP_TICKS / 2)), total = tickOfBar(metres, bars);
+  if (total > MAX_SONG_TICKS) throw new Error('This MIDI file is too long to import.');
+  const divided = divideHeld(parts, metres);
+  if (divided) warnings.push(`${count(divided, 'note')} held across a change of metre ${divided === 1 ? 'was' : 'were'} divided there.`);
+  const { sections, unusedMarkers } = splitSections(file, parts, metres, ts, total, at);
   if (unusedMarkers) warnings.push(`${count(unusedMarkers, 'marker')} could not start a new section, because a note is held across it or it is not on a bar line.`);
   const crowded = sections.some((s) => Object.values(s.notes).some((n) => n.length > LIMITS.notesPerPart));
   if (crowded) {
@@ -207,11 +247,20 @@ export function importMidi(bytes: Uint8Array, fileName = 'Imported song'): Impor
   let pattern: DrumPattern | null = null;
   if (drums.length) {
     const hits = drums.flatMap((p) => p.notes.map((n) => ({ ...n, tick: at(n.tick) })));
-    const found = drumBar(hits, ts, bars);
+    // Only the parts in the main metre can show which bar repeats. They are put end to end.
+    let inMetre = 0;
+    const mine = metres.flatMap((m, i) => {
+      if (!sameTs(m.ts, ts)) return [];
+      const until = metres[i + 1]?.tick ?? Infinity, by = inMetre * bar - m.tick;
+      inMetre += (metres[i + 1]?.bar ?? bars) - m.bar;
+      return hits.filter((h) => h.tick >= m.tick && h.tick < until).map((h) => ({ ...h, tick: h.tick + by }));
+    });
+    const found = drumBar(mine, ts, inMetre);
     if (typeof found === 'string') warnings.push(`The drums were not imported (${count(hits.length, 'hit')}): ${found}, and StageWrite drums are one repeating bar.`);
     else {
       pattern = found.pattern;
       warnings.push(`The drums became one repeating bar${found.different ? `; ${count(found.different, 'bar')} with fills or changes follow it too` : ''}. StageWrite adds its own crash and fill to each section.`);
+      if (mine.length < hits.length) warnings.push(`Where the metre is not ${tsLabel(ts)}, as much of that bar is played as fits.`);
       if (found.other) warnings.push(`${count(found.other, 'percussion hit')} had no matching drum and were left out.`);
     }
   }
@@ -251,28 +300,44 @@ export function importMidi(bytes: Uint8Array, fileName = 'Imported song'): Impor
   };
 }
 
-/** One section, or one for each marker that sits on a bar line with nothing held across it. */
-function splitSections(file: MidiFile, parts: { track: { id: string }; notes: NoteEvent[] }[], bars: number, bar: number, at: (tick: number) => number): { sections: Section[]; unusedMarkers: number } {
-  const total = bars * bar;
-  const cuts: { start: number; name: string }[] = [];
+/** A new metre begins a new section, and a note cannot reach into it: what is held is played again there. Returns how many were divided. */
+function divideHeld(parts: { notes: NoteEvent[] }[], metres: Metres): number {
+  let divided = 0;
+  for (const { tick } of metres.slice(1)) for (const p of parts) {
+    const rest: NoteEvent[] = [];
+    for (const n of p.notes) {
+      const over = n.start + n.dur - tick;
+      if (n.start >= tick || over <= 0) continue;
+      n.dur = tick - n.start;
+      // A note let go a little late is only cut short.
+      if (over > STEP_TICKS / 4) { rest.push({ ...n, id: uid(), start: tick, dur: over }); divided++; }
+    }
+    p.notes.push(...rest);
+  }
+  return divided;
+}
+
+/** One section, or one for each change of metre and each marker that sits on a bar line with nothing held across it. */
+function splitSections(file: MidiFile, parts: { track: { id: string }; notes: NoteEvent[] }[], metres: Metres, song: TimeSignature, total: number, at: (tick: number) => number): { sections: Section[]; unusedMarkers: number } {
+  const cuts: { start: number; name: string }[] = metres.slice(1).map((m) => ({ start: m.tick, name: '' }));
   let unusedMarkers = 0;
   // The furthest end of any note that begins before a tick tells whether something is held across it.
   const all = parts.flatMap((p) => p.notes).sort((a, b) => a.start - b.start);
   const reach = (tick: number) => { let end = 0; for (const n of all) { if (n.start >= tick) break; if (n.start + n.dur > end) end = n.start + n.dur; } return end; };
   for (const m of file.markers) {
     const raw = at(m.tick);
-    const start = Math.round(raw / bar) * bar;
+    const start = snapToGrid(metres, raw, 'bar');
     const same = cuts.find((c) => c.start === start);
     if (same) { if (!same.name) same.name = m.text; continue; }
     // A lead-in before the first bar line still names the opening.
     if (start === 0 || (Math.abs(raw - start) <= STEP_TICKS / 4 && start < total && reach(start) <= start && cuts.length < LIMITS.sections)) cuts.push({ start, name: m.text });
     else unusedMarkers++;
   }
-  if (!cuts.some((c) => c.start === 0)) cuts.unshift({ start: 0, name: cuts.length ? 'Intro' : 'Song' });
+  if (!cuts.some((c) => c.start === 0)) cuts.unshift({ start: 0, name: cuts.some((c) => c.name) ? 'Intro' : cuts.length ? '' : 'Song' });
   // A section holds a limited number of bars, so a longer stretch is divided at the last clean bar line.
   for (let i = 0; i < cuts.length && cuts.length < LIMITS.sections; i++) {
     cuts.sort((a, b) => a.start - b.start);
-    const end = cuts[i + 1]?.start ?? total;
+    const end = cuts[i + 1]?.start ?? total, bar = barTicks(metreAt(metres, cuts[i].start).ts);
     if (end - cuts[i].start <= LIMITS.bars * bar) continue;
     let start = cuts[i].start + LIMITS.bars * bar;
     while (start > cuts[i].start && reach(start) > start) start -= bar;
@@ -281,13 +346,13 @@ function splitSections(file: MidiFile, parts: { track: { id: string }; notes: No
   cuts.sort((a, b) => a.start - b.start);
   if (cuts.length > LIMITS.sections) { unusedMarkers += cuts.length - LIMITS.sections; cuts.length = LIMITS.sections; }
   const sections = cuts.map((c, i): Section => {
-    const end = cuts[i + 1]?.start ?? total;
+    const end = cuts[i + 1]?.start ?? total, { ts } = metreAt(metres, c.start);
     const notes: Record<string, NoteEvent[]> = {};
     for (const p of parts) {
       const mine = p.notes.filter((n) => n.start >= c.start && (n.start < end || i === cuts.length - 1)).map((n) => ({ ...n, start: n.start - c.start }));
       if (mine.length) notes[p.track.id] = sortNotes(mine);
     }
-    return { id: uid(), name: c.name.slice(0, LIMITS.sectionName), chords: [], repeat: 1, bars: Math.min(LIMITS.bars, Math.max(1, Math.round((end - c.start) / bar))), notes };
+    return { id: uid(), name: (c.name || (metres.length > 1 ? `Part ${i + 1}` : '')).slice(0, LIMITS.sectionName), ...(sameTs(ts, song) ? {} : { timeSig: ts }), chords: [], repeat: 1, bars: Math.min(LIMITS.bars, Math.max(1, Math.round((end - c.start) / barTicks(ts)))), notes };
   });
   return { sections, unusedMarkers };
 }

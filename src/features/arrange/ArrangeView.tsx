@@ -17,7 +17,7 @@ import { useChannelActions, useSelectedChannel } from '../band/useChannelActions
 import { firstTarget, targetsOf } from './automation';
 import { AutomationHead } from './AutomationHead';
 import { Lanes } from './Lanes';
-import { clampLoop, clampZoom, fitZoom, openingZoom, sectionBlocks, segmentsOf, snapUnit, zoomScroll, type Span } from './layout';
+import { clampLoop, clampZoom, fitZoom, openingZoom, gridAt, sectionBlocks, segmentsOf, zoomScroll, type Span } from './layout';
 import { MarkDialog, MarksLane } from './MarksLane';
 import { Ruler } from './Ruler';
 import { SectionDialog } from './SectionDialog';
@@ -55,7 +55,7 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
   })) : null), [p, channels, automation, targets]);
   const loopRegion = useUi((s) => s.loopRegion);
   const playing = useTransport((s) => s.status === 'playing');
-  const { total, segments, timeSig: ts } = arrangement;
+  const { total, segments, metres, timeSig: ts } = arrangement;
 
   // ---------- size, zoom and scroll ----------
   const scroller = useRef<HTMLDivElement>(null);
@@ -64,6 +64,7 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
   const viewW = Math.max(60, size.w - headW);
   const zoom = mode === 'fit' ? fitZoom(total, ts, viewW) : mode === 'open' ? openingZoom(total, ts, viewW) : clampZoom(mode);
   const ppt = zoom / barTicks(ts);
+  const grid = useMemo(() => gridAt(metres, zoom), [metres, zoom]);
   const width = Math.max(viewW, Math.ceil(total * ppt) + (mode === 'fit' ? 48 : TAIL));
   const height = channels.length * rowH;
 
@@ -226,7 +227,7 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
   // ---------- recordings ----------
   const clips = useClipActions();
   const [clipMenu, setClipMenu] = useState<{ anchor: DOMRect; takes: boolean } | null>(null);
-  const drop = useFileDrop({ scroller, headW, rowH, ppt, zoom, ts, channels, onPlace: clips.place, onSound: clips.placeSound });
+  const drop = useFileDrop({ scroller, headW, rowH, ppt, grid, channels, onPlace: clips.place, onSound: clips.placeSound });
 
   // ---------- markers and tempo ----------
   const [mark, setMark] = useState<string | null>(null), marked = p.markers.length + p.tempo.length > 0;
@@ -301,9 +302,9 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
             )}
           </div>
           <div className="arr-top">
-            <Ruler ts={ts} total={total} ppt={ppt} zoom={zoom} span={span} edges={edges} loop={loop} loopOn={pb.loop} onLoop={setLoop} onSeek={onSeek}
+            <Ruler metres={metres} grid={grid} total={total} ppt={ppt} zoom={zoom} span={span} edges={edges} loop={loop} loopOn={pb.loop} onLoop={setLoop} onSeek={onSeek}
               onToggleLoop={() => api.update((prev) => updatePlayback(prev, { loop: !prev.playback.loop }))} />
-            {marked && <MarksLane ppt={ppt} span={span} unit={snapUnit(ts, zoom)} onSeek={(t) => onSeek(t, true)} onEdit={setMark} />}
+            {marked && <MarksLane ppt={ppt} span={span} metres={metres} grid={grid} onSeek={(t) => onSeek(t, true)} onEdit={setMark} />}
             <SectionLane blocks={blocks} names={p.sections.map((s) => s.name)} active={active} ppt={ppt} span={span} total={total} actions={sections} compact={compact}
               renaming={renamingSection} onRename={setRenamingSection} onLength={setLengthOf} onLoop={loopSection} onOpen={(i) => { sections.select(i); showEditor('chords'); }} />
           </div>
@@ -313,7 +314,7 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
             )))}
             {trackDrop && trackDrop.from !== trackDrop.to && <i className="arr-track-drop" style={{ top: (first + trackDrop.to + (trackDrop.to > trackDrop.from ? 1 : 0)) * rowH }} />}
           </div>
-          <Lanes lines={lines} arrangement={arrangement} channels={channels} rows={rows} rowH={rowH} ppt={ppt} zoom={zoom} span={span} width={width} active={active} selectedId={selectedId} edges={edges} clipActions={clips} onClipMenu={(anchor, takes) => setClipMenu({ anchor, takes })} onSelect={sections.select} />
+          <Lanes lines={lines} arrangement={arrangement} channels={channels} rows={rows} rowH={rowH} ppt={ppt} zoom={zoom} span={span} width={width} snapping={grid} active={active} selectedId={selectedId} edges={edges} clipActions={clips} onClipMenu={(anchor, takes) => setClipMenu({ anchor, takes })} onSelect={sections.select} />
           <div className="arr-playhead" ref={head} aria-hidden data-testid="playhead" />
           {loop && pb.loop && [loop.start, loop.end].map((t, i) => <i key={i} className="arr-loop-line" style={{ left: headW + t * ppt, height }} />)}
         </div>

@@ -2,7 +2,7 @@
 // worked out once and remembered for as long as it is in memory.
 import { layoutSong } from '../../audio/arrange';
 import { chordSymbol } from '../../music/theory';
-import { barTicks, tsLabel } from '../../music/timing';
+import { barsUntil, metresLabel } from '../../music/metre';
 import { tempoOf } from '../../music/tempo';
 import { clipEnd } from '../../state/clips';
 import { assetsOf } from '../../state/daw';
@@ -48,7 +48,7 @@ const known = new WeakMap<Project, Facts>();
 export function factsOf(p: Project): Facts {
   const hit = known.get(p);
   if (hit) return hit;
-  const { segments, total } = layoutSong(p);
+  const { segments, total, metres } = layoutSong(p);
   const blocks: Block[] = [];
   for (const s of segments) {
     if (s.pass === 0) blocks.push({ name: p.sections[s.sectionIndex].name, start: s.start, length: s.length, repeat: p.sections[s.sectionIndex].repeat, colour: sectionColour(p.sections[s.sectionIndex].name) });
@@ -67,7 +67,7 @@ export function factsOf(p: Project): Facts {
   // Both spellings, because the writer may think of either.
   for (const s of p.sections) for (const c of s.chords) { symbols.add(chordSymbol(c, false)); symbols.add(chordSymbol(c, true)); }
   const facts: Facts = {
-    key: keyLabelOf(p), metre: tsLabel(p.timeSig), bars: Math.ceil(total / barTicks(p.timeSig)), seconds: tempoOf(p).seconds(total), total, blocks, lanes, files: assetsOf(p).size,
+    key: keyLabelOf(p), metre: metresLabel(metres), bars: barsUntil(metres, total), seconds: tempoOf(p).seconds(total), total, blocks, lanes, files: assetsOf(p).size,
     text: { name: p.name.toLowerCase(), folder: p.folder.toLowerCase(), chords: [...symbols].join(' ').toLowerCase(), lyrics: p.notes.toLowerCase() },
   };
   known.set(p, facts);

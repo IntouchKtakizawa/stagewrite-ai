@@ -1,5 +1,6 @@
 // Audio exports as the dialog offers them: one mix, or one file for each part of it.
-import type { Arrangement } from '../../audio/arrange';
+import { layoutSong, type Arrangement } from '../../audio/arrange';
+import { metresLabel } from '../../music/metre';
 import { mixLevels } from '../../audio/mix';
 import { measure, renderPcm, tailOf, type RenderOptions } from '../../audio/renderAudio';
 import { busesThatReact, stemNames, stemsOf, type StemKind } from '../../audio/stems';
@@ -52,7 +53,7 @@ function readMe(p: Project, s: StemSettings, stems: ReturnType<typeof stemsOf>, 
   const reacting = s.kind === 'tracks' && s.effects ? busesThatReact(p) : [];
   return [
     `${p.name}: ${s.kind === 'tracks' ? 'one file per track' : 'one file per bus'}, ${s.rate} Hz, ${s.bits === 32 ? '32-bit float' : `${s.bits}-bit`}, stereo`,
-    `Tempo ${p.bpm} BPM${p.tempo.length ? ', with tempo changes' : ''}, ${p.timeSig.num}/${p.timeSig.den}`, '',
+    `Tempo ${p.bpm} BPM${p.tempo.length ? ', with tempo changes' : ''}, ${metresLabel(layoutSong(p).metres)}`, '',
     'Every file starts at the same moment and is equally long. Put them all at the beginning of a project and they line up.',
     s.effects ? 'Effects, sends, levels and pan are in the files.' : 'Levels and pan are in the files. Effects and sends are not.',
     'The effects on the master, and the glue and limiter of the classic master, are left out: they answer to the whole mix.',

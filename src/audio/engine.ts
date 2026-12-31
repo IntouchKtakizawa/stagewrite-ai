@@ -4,6 +4,7 @@
 import { onAssets } from '../state/assets';
 import { bassNote } from '../music/voicings';
 import type { Chord } from '../music/theory';
+import { metreAt } from '../music/metre';
 import { barTicks, COMMON_TIME, pulseTicks, STEP_TICKS, type TimeSignature } from '../music/timing';
 import { TempoMap } from '../music/tempo';
 import type { AudioClip, Insert, Patch } from '../state/daw';
@@ -224,7 +225,7 @@ class Engine {
   // ---------- transport ----------
 
   private opts!: TransportOptions;
-  private arr: Arrangement = { notes: [], segments: [], chords: [], total: 0, timeSig: COMMON_TIME };
+  private arr: Arrangement = { notes: [], segments: [], chords: [], total: 0, timeSig: COMMON_TIME, metres: [{ tick: 0, ts: COMMON_TIME, bar: 0 }] };
   private lookahead = LOOKAHEAD_VISIBLE;
 
   /** Playhead in ticks, as heard: output latency is taken off so the picture matches the sound. */
@@ -450,7 +451,7 @@ class Engine {
     let t0 = ctx.currentTime + START_DELAY;
     const { countIn } = this.opts;
     if (countIn) {
-      const ts = this.arr.timeSig, pulse = pulseTicks(ts), bar = barTicks(ts), spt = this.tempo.spt(tick);
+      const { ts } = metreAt(this.arr.metres, tick), pulse = pulseTicks(ts), bar = barTicks(ts), spt = this.tempo.spt(tick);
       for (let k = 0; k < bar; k += pulse) this.click(t0 + k * spt, k === 0);
       t0 += bar * spt;
     }
@@ -570,7 +571,7 @@ class Engine {
   }
 
   private scheduleRange(from: number, to: number, now: number, end: number) {
-    const { notes, timeSig } = this.arr;
+    const { notes, metres } = this.arr;
     const { humanize, metronome } = this.opts;
     const { tempo } = this;
     this.player!.desk.automate(from, to, (t) => this.timeOf(t));
@@ -581,30 +582,31 @@ class Engine {
       this.player!.perform(n, this.timeOf(n.tick), { seconds: tempo.between(n.tick, Math.min(n.tick + n.dur, end)), humanize, earliest: now });
     }
     if (!metronome) return;
-    const pulse = pulseTicks(timeSig), bar = barTicks(timeSig);
     let seg = segmentAt(this.arr, from);
     while (seg && seg.start < to) {
+      const { ts } = metreAt(metres, seg.start), pulse = pulseTicks(ts), bar = barTicks(ts);
       for (let k = Math.max(0, Math.ceil((from - seg.start) / pulse)) * pulse; k < seg.length && seg.start + k < to; k += pulse) this.click(Math.max(now, this.timeOf(seg.start + k)), k % bar === 0);
       seg = this.arr.segments[this.arr.segments.indexOf(seg) + 1];
     }
     // After the last section there may still be recordings, and bars to record into.
     const { segments } = this.arr, tail = segments.length ? segments[segments.length - 1].start + segments[segments.length - 1].length : 0;
+    const { ts } = metreAt(metres, tail), pulse = pulseTicks(ts), bar = barTicks(ts);
     for (let t = tail + Math.max(0, Math.ceil((from - tail) / pulse)) * pulse; t < to; t += pulse) this.click(Math.max(now, this.timeOf(t)), (t - tail) % bar === 0);
   }
 
   private publish(force = false) {
-    const ts = this.arr.timeSig;
     let next: Position | null = null;
     if (this.playing && this.ctx) {
       const left = this.countInEnd - this.heardTime();
       if (left > 0) {
+        const { ts } = metreAt(this.arr.metres, this.restTick);
         const at = barTicks(ts) - left / this.countInSpt;
         next = { sectionIndex: -1, chordIndex: -1, pass: 0, bar: 0, beat: Math.max(0, Math.floor(at / pulseTicks(ts))), step: 0, countIn: true };
       } else {
         const tick = this.tick;
         const seg = segmentAt(this.arr, tick);
         if (seg) {
-          const local = tick - seg.start;
+          const local = tick - seg.start, { ts } = metreAt(this.arr.metres, seg.start);
           const chord = chordSpanAt(this.arr, tick);
           const inBar = local % barTicks(ts);
           next = {

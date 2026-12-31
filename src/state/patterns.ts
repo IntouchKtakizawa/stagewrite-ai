@@ -6,6 +6,7 @@ import { unswing } from '../features/pianoroll/record';
 import { clampVel, makeNote, sortNotes, type NoteEvent } from '../music/notes';
 import { uid } from '../music/theory';
 import { barTicks, STEP_TICKS } from '../music/timing';
+import { sectionSig } from './schema';
 import { DAW_LIMITS, type Pattern, type PatternBlock, type PatternLane, type Step } from './daw';
 import type { Project } from './schema';
 
@@ -160,7 +161,7 @@ export interface Written<P> {
 export function writeToNotes<P extends Project>(p: P, ids: ReadonlySet<string>): Written<P> {
   const chosen = p.blocks.filter((b) => ids.has(b.id));
   if (!chosen.length) return { project: p, count: 0, lost: 0, repeats: false };
-  const { segments } = layoutSong({ ...p, blocks: [], clips: [] } as Project), bar = barTicks(p.timeSig);
+  const { segments } = layoutSong({ ...p, blocks: [], clips: [] } as Project);
   /** Loose timing puts a hit up to this much before its step. */
   const early = STEP_TICKS * 0.16;
   const taken = (channel: string, seg: Segment, at: number) => segments.some((s) => s.sectionIndex === seg.sectionIndex && s.pass < seg.pass
@@ -170,7 +171,7 @@ export function writeToNotes<P extends Project>(p: P, ids: ReadonlySet<string>):
   for (const n of patternNotes({ blocks: chosen, patterns: p.patterns, tracks: p.tracks })) {
     const seg = segments.find((s) => n.tick >= s.start && n.tick < s.start + s.length);
     if (!seg) { lost++; continue; }
-    const start = Math.min(seg.length - 1, Math.max(0, Math.round(unswing(n.tick - seg.start, p.playback.swing, bar))));
+    const start = Math.min(seg.length - 1, Math.max(0, Math.round(unswing(n.tick - seg.start, p.playback.swing, barTicks(sectionSig(p, p.sections[seg.sectionIndex]))))));
     let of = added.get(seg.sectionIndex);
     if (!of) added.set(seg.sectionIndex, (of = new Map()));
     const list = of.get(n.channel) ?? [], there = p.sections[seg.sectionIndex].notes[n.channel] ?? [];

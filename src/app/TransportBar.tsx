@@ -2,12 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { engine } from '../audio/engine';
 import { BPM_MAX, BPM_MIN, chordSymbol, clampBpm, MODES, noteName } from '../music/theory';
 import { tempoOf } from '../music/tempo';
-import { barBeat, pulsesPerBar, TIME_SIGNATURES, tsLabel } from '../music/timing';
+import { positionAt } from '../music/metre';
+import { pulsesPerBar, TIME_SIGNATURES, tsLabel, type TimeSignature } from '../music/timing';
+import { layoutSong } from '../audio/arrange';
 import { ChordName, prettySymbol, Seg, Sheet, Switch } from '../components/ui';
 import { MenuButton, type MenuItem } from '../components/Menu';
 import { NumberField } from '../components/NumberField';
 import { IconInspector, IconLoop, IconMetronome, IconMinus, IconPlay, IconPlus, IconRecord, IconStop, IconToStart, IconX } from '../components/Icons';
-import { setTimeSignature, transposeSong } from '../state/project';
+import { sectionSig, setSectionTimeSignature, setTimeSignature, transposeSong, type Project } from '../state/project';
 import { tipOf, useAllCommands } from './commands';
 import { useAudition } from './audition';
 import { useLayout } from './layout';
@@ -17,14 +19,24 @@ import { useStudio } from './studio';
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
 
+/** The section under the playhead, playing or not, and its metre. After the last section, that one still counts. */
+function useHere(p: Project) {
+  const { segments } = useMemo(() => layoutSong(p), [p]);
+  const [at, setAt] = useState(0);
+  usePlayhead((tick) => setAt(Math.max(0, segments.findLastIndex((s) => s.start <= tick))));
+  const index = segments[at]?.sectionIndex ?? 0, section = p.sections[index];
+  return { index, section, ts: sectionSig(p, section) };
+}
+
 /** Position display, written straight to the DOM on every frame. */
 function Counter() {
   const { project: p } = useStudio();
   const tempo = useMemo(() => tempoOf({ bpm: p.bpm, tempo: p.tempo }), [p.bpm, p.tempo]);
+  const { metres } = useMemo(() => layoutSong(p), [p]);
   const bars = useRef<HTMLSpanElement>(null);
   const time = useRef<HTMLSpanElement>(null);
   usePlayhead((tick) => {
-    const b = barBeat(tick, p.timeSig);
+    const b = positionAt(metres, tick);
     if (bars.current) bars.current.textContent = `${String(b.bar).padStart(3, ' ')}.${b.beat}.${b.sixteenth}`;
     if (time.current) time.current.textContent = clock(tempo.seconds(tick));
   });
@@ -54,11 +66,10 @@ function NowChord() {
   );
 }
 
-function BeatLights() {
-  const { project: p } = useStudio();
+function BeatLights({ ts }: { ts: TimeSignature }) {
   const beat = useTransport((s) => (s.pos ? s.pos.beat : -1));
   const count = useTransport((s) => !!s.pos?.countIn);
-  return <div className="beats" aria-hidden>{Array.from({ length: pulsesPerBar(p.timeSig) }, (_, b) => <i key={b} className={b === beat ? (count ? 'count' : 'on') : ''} />)}</div>;
+  return <div className="beats" aria-hidden>{Array.from({ length: pulsesPerBar(ts) }, (_, b) => <i key={b} className={b === beat ? (count ? 'count' : 'on') : ''} />)}</div>;
 }
 
 /** The quietest level the meter shows, in dB. */
@@ -160,7 +171,13 @@ export function TransportBar({ onStart }: { onStart: () => void }) {
   const pb = p.playback;
   const record = useRecording((s) => s.status), recording = record === 'recording';
   const running = status !== 'stopped';
-  const meters = TIME_SIGNATURES.map((ts): MenuItem => ({ id: tsLabel(ts), label: tsLabel(ts), checked: tsLabel(ts) === tsLabel(p.timeSig), run: () => setMeter(tsLabel(ts)) }));
+  const { api } = useStudio(), here = useHere(p), own = here.section?.timeSig;
+  // The menu changes what it shows: the metre of the song, or of the section when that has its own.
+  const setOwn = (ts: TimeSignature | null) => api.update((now) => setSectionTimeSignature(now, now.sections.findIndex((s) => s.id === here.section.id), ts));
+  const meters: MenuItem[] = [
+    ...(own ? [{ id: 'song', label: `Same as the song, ${tsLabel(p.timeSig)}`, run: () => setOwn(null) }] : []),
+    ...TIME_SIGNATURES.map((ts, i): MenuItem => ({ id: tsLabel(ts), label: tsLabel(ts), rule: !!own && i === 0, checked: tsLabel(ts) === tsLabel(here.ts), run: () => (own ? setOwn(ts) : setMeter(tsLabel(ts))) })),
+  ];
   const keys = Array.from({ length: 12 }, (_, pc): MenuItem => ({ id: String(pc), label: keyName(pc), checked: pc === p.tonic, run: () => setTonic(pc) }));
 
   return (
@@ -184,14 +201,14 @@ export function TransportBar({ onStart }: { onStart: () => void }) {
           <span className="lcd-small">BPM</span>
         </div>
         {!phone && <div className="lcd-cell lcd-meter">
-          <MenuButton className="lcd-btn lcd-big" label={`Time signature, ${tsLabel(p.timeSig)}`} items={meters}>{tsLabel(p.timeSig)}</MenuButton>
+          <MenuButton className="lcd-btn lcd-big" label={`Time signature, ${tsLabel(here.ts)}${own ? ` in ${here.section.name}` : ''}`} items={meters}>{tsLabel(here.ts)}</MenuButton>
           <span className="lcd-small">Time</span>
         </div>}
         {!phone && <div className="lcd-cell lcd-key">
           <MenuButton className="lcd-btn lcd-big" label={`Key, ${keyName(p.tonic)}. Changing it transposes the song`} items={keys}>{prettySymbol(noteName(p.tonic, flats))}</MenuButton>
           <span className="lcd-small">{MODES[p.mode].label}</span>
         </div>}
-        <BeatLights />
+        <BeatLights ts={here.ts} />
       </div>
 
       {phone ? (

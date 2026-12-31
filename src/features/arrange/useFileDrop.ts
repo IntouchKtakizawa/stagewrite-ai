@@ -1,15 +1,14 @@
 import { useEffect, useState, type DragEvent, type RefObject } from 'react';
-import type { TimeSignature } from '../../music/timing';
 import type { Channel } from '../band/channels';
 import { SOUND_DRAG } from '../sampler/library';
-import { snapUnit } from './layout';
+import type { Grid } from './layout';
 
-interface Args { scroller: RefObject<HTMLDivElement | null>; headW: number; rowH: number; ppt: number; zoom: number; ts: TimeSignature; channels: readonly Channel[]; onPlace: (files: File[], tick: number, trackId: string | null) => void ; onSound: (assetId: string, tick: number, trackId: string | null) => void }
+interface Args { scroller: RefObject<HTMLDivElement | null>; headW: number; rowH: number; ppt: number; grid: Grid; channels: readonly Channel[]; onPlace: (files: File[], tick: number, trackId: string | null) => void ; onSound: (assetId: string, tick: number, trackId: string | null) => void }
 const hasFiles = (e: { dataTransfer: DataTransfer | null }) => !!e.dataTransfer?.types.includes('Files');
 const fits = (e: DragEvent) => hasFiles(e) || e.dataTransfer.types.includes(SOUND_DRAG);
 
 /** Files, and sounds from My Sounds, dropped on the timeline land where they are let go: on an audio track, or on new tracks of their own. */
-export function useFileDrop({ scroller, headW, rowH, ppt, zoom, ts, channels, onPlace, onSound }: Args) {
+export function useFileDrop({ scroller, headW, rowH, ppt, grid, channels, onPlace, onSound }: Args) {
   const [over, setOver] = useState<{ track: Channel | null } | null>(null);
   // A file that misses the timeline would otherwise replace the app with itself.
   useEffect(() => {
@@ -20,9 +19,9 @@ export function useFileDrop({ scroller, headW, rowH, ppt, zoom, ts, channels, on
   }, []);
   const target = (e: DragEvent) => {
     const el = scroller.current!, r = el.getBoundingClientRect(), lanes = el.querySelector('.arr-lanes')!.getBoundingClientRect();
-    const unit = snapUnit(ts, zoom), x = e.clientX < r.left + headW ? 0 : e.clientX - lanes.left;
+    const x = e.clientX < r.left + headW ? 0 : e.clientX - lanes.left;
     const c = channels[Math.floor((e.clientY - lanes.top) / rowH)];
-    return { tick: Math.max(0, Math.round(x / ppt / unit) * unit), track: c?.kind === 'audio' ? c : null };
+    return { tick: Math.max(0, grid.snap(x / ppt)), track: c?.kind === 'audio' ? c : null };
   };
   const handlers = {
     onDragOver: (e: DragEvent) => {

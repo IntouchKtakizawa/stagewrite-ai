@@ -9,13 +9,13 @@ import { addLane, addPoint, laneOf, movePoints, removePoints, setCurve, targetVa
 import { uid } from '../../music/theory';
 import type { Channel } from '../band/channels';
 import { heightOf, linePath, valueAt, valueText } from './automation';
-import type { Span } from './layout';
+import type { Grid, Span } from './layout';
 
 const PAD = 7, CURVES: [Curve, string][] = [['linear', 'Straight to the next point'], ['smooth', 'Smooth to the next point'], ['hold', 'Hold until the next point']];
 interface Drag { ids: ReadonlySet<string>; x: number; y: number; ticks: number; value: number; moved: boolean; /** The point under the pointer, which snaps. */ lead: string; only: string | null; /** A point that is only added when the pointer is let go. */ fresh?: { id: string; tick: number; value: number } }
 
 /** The line of one control over a track. A press on it adds a point, a drag moves the chosen ones. */
-export function AutomationLane({ channel: c, target, name, ppt, span, unit, height }: { channel: Channel; target: string; name: string; ppt: number; span: Span; unit: number; height: number }) {
+export function AutomationLane({ channel: c, target, name, ppt, span, grid, height }: { channel: Channel; target: string; name: string; ppt: number; span: Span; grid: Grid; height: number }) {
   const { api, project: p } = useStudio();
   const lane = laneOf(p, c.id, target), stands = targetValue(p, c.id, target);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set()), [menu, setMenu] = useState<DOMRect | null>(null), [drag, setDrag] = useState<Drag | null>(null);
@@ -45,7 +45,7 @@ export function AutomationLane({ channel: c, target, name, ppt, span, unit, heig
   const path = useMemo(() => (shown?.points.length ? linePath(shown, target, ppt, span, height, PAD) : ''), [shown, target, ppt, span, height]);
   const y = (v: number) => PAD + (1 - heightOf(target, v)) * inner;
   const place = (e: { clientX: number; clientY: number }) => { const r = box.current!.getBoundingClientRect(); return { tick: Math.max(0, (e.clientX - r.left) / ppt), height: 1 - (e.clientY - r.top - PAD) / inner }; };
-  const snap = (tick: number, free: boolean) => (free ? Math.round(tick) : Math.round(tick / unit) * unit);
+  const snap = (tick: number, free: boolean) => (free ? Math.round(tick) : grid.snap(tick));
 
   const down = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button) return;
@@ -99,7 +99,7 @@ export function AutomationLane({ channel: c, target, name, ppt, span, unit, heig
     }
     if (!lane) return;
     if (e.key === 'Delete' || e.key === 'Backspace') { if (first) remove(); return; }
-    if (by !== undefined && e.shiftKey) { if (first) api.update((prev) => movePoints(prev, lane.id, chosen, by * unit, 0), { key: `auto-${lane.id}` }); return; }
+    if (by !== undefined && e.shiftKey) { if (first) api.update((prev) => movePoints(prev, lane.id, chosen, by * grid.unitAt(first.tick), 0), { key: `auto-${lane.id}` }); return; }
     if (by !== undefined) { const i = first ? points.indexOf(first) + by : by > 0 ? 0 : points.length - 1, q = points[Math.max(0, Math.min(points.length - 1, i))]; if (q) setChosen(new Set([q.id])); return; }
     if (first) { const step = valueAt(target, heightOf(target, first.value) + rise! * (e.shiftKey ? 0.1 : 0.02)) - first.value; api.update((prev) => movePoints(prev, lane.id, chosen, 0, step), { key: `auto-${lane.id}` }); }
   };

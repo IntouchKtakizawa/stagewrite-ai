@@ -27,6 +27,8 @@ export interface Section {
   repeat: number;
   /** Shortest length in bars. The section grows past it when its chords are longer. */
   bars: number;
+  /** Its own metre. Without one it has the metre of the song: ask `sectionSig`. */
+  timeSig?: TimeSignature;
   /** Track id to notes, in ticks from the start of the section. */
   notes: Record<string, NoteEvent[]>;
 }
@@ -169,26 +171,30 @@ function parseSection(x: unknown, i: number, trackIds: ReadonlySet<string>): Sec
       if (parsed.length) notes[id] = sortNotes(parsed);
     }
   }
-  const bars = num(x.bars);
+  const bars = num(x.bars), own = knownTimeSig(x.timeSig);
   // Before version 3 a section without chords could not exist, so an empty one there is damage.
   if (!chords.length && bars === undefined && !Object.keys(notes).length) return null;
   const repeat = Math.min(LIMITS.repeat, Math.max(1, Math.round(num(x.repeat) ?? 1)));
   return {
     id: str(x.id, 40, uid()), name: str(x.name, LIMITS.sectionName, `Part ${i + 1}`), chords, repeat,
-    bars: Math.min(LIMITS.bars, Math.max(1, Math.round(bars ?? 1))), notes,
+    bars: Math.min(LIMITS.bars, Math.max(1, Math.round(bars ?? 1))), notes, ...(own ? { timeSig: own } : {}),
   };
 }
 
-function parseTimeSig(x: unknown): TimeSignature {
-  if (!isObj(x)) return COMMON_TIME;
+function knownTimeSig(x: unknown): TimeSignature | null {
+  if (!isObj(x)) return null;
   const n = num(x.num), d = num(x.den);
-  if (n === undefined || !(d === 2 || d === 4 || d === 8 || d === 16) || n < 1 || n > 16) return COMMON_TIME;
+  if (n === undefined || !(d === 2 || d === 4 || d === 8 || d === 16) || n < 1 || n > 16) return null;
   return { num: Math.round(n), den: d };
 }
+const parseTimeSig = (x: unknown): TimeSignature => knownTimeSig(x) ?? COMMON_TIME;
 
-/** Length of one pass of a section: its chords, its notes or its minimum bars, whichever is longest, in whole bars. */
+/** The metre of a section: its own, or else that of the song. Nothing else may decide this. */
+export const sectionSig = (p: { timeSig: TimeSignature }, s: Pick<Section, 'timeSig'> | undefined): TimeSignature => s?.timeSig ?? p.timeSig;
+
+/** Length of one pass of a section: its chords, its notes or its minimum bars, whichever is longest, in whole bars. `ts` is the metre of the song. */
 export function sectionTicks(s: Section, ts: TimeSignature): number {
-  const bar = barTicks(ts);
+  const bar = barTicks(sectionSig({ timeSig: ts }, s));
   let end = s.chords.reduce((m, c) => m + c.beats * PPQ, 0);
   // Bars written out in full by the chords set the length even when they do not fill the last bar.
   const chordEnd = end;
@@ -330,7 +336,7 @@ export function encodeShare(p: Project): string {
     k: noted.length ? noted.map((t) => [t.name, t.instrument, t.volume, t.pan, t.clef]) : undefined,
     s: p.sections.map((s) => [
       s.name, s.repeat, s.chords.map((c) => [c.root, c.quality, c.beats, c.bass ?? -1]), s.bars,
-      noted.map((t) => (s.notes[t.id] ?? []).flatMap((n) => [n.pitch, n.start, n.dur, n.vel])),
+      noted.map((t) => (s.notes[t.id] ?? []).flatMap((n) => [n.pitch, n.start, n.dur, n.vel])), ...(s.timeSig ? [[s.timeSig.num, s.timeSig.den]] : []),
     ]),
   };
   const bytes = new TextEncoder().encode(JSON.stringify(compact));
@@ -362,9 +368,9 @@ export function decodeShare(code: string): Project | null {
       timeSig: Array.isArray(c.q) ? { num: c.q[0], den: c.q[1] } : undefined, tracks,
       id: uid(), name: typeof c.n === 'string' ? c.n : 'Shared song', tonic: c.t, mode: c.m, genre: c.g, bpm: c.b, notes: c.o,
       sections: c.s.map((s: unknown) => {
-        const [name, repeat, chords, bars, parts] = Array.isArray(s) ? s : [];
+        const [name, repeat, chords, bars, parts, sig] = Array.isArray(s) ? s : [];
         return {
-          name, repeat, bars,
+          name, repeat, bars, timeSig: Array.isArray(sig) ? { num: sig[0], den: sig[1] } : undefined,
           notes: Object.fromEntries(trackIds.map((id, i) => [id, unpack(Array.isArray(parts) ? parts[i] : undefined)])),
           chords: Array.isArray(chords) ? chords.map((ch: unknown) => {
             const [root, quality, beats, bass] = Array.isArray(ch) ? ch : [];

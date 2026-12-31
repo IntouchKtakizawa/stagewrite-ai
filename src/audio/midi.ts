@@ -99,7 +99,6 @@ export interface MidiOptions {
 
 /** Write what is played: the band parts and every written track, muted or not. */
 export function buildMidi(arr: Arrangement, song: MidiSong, { band = true }: MidiOptions = {}): Uint8Array<ArrayBuffer> {
-  const { num, den } = song.timeSig;
   const tempo = Math.round(60_000_000 / song.bpm);
   const total = Math.round(arr.total);
   const byChannel = new Map<string, RenderedNote[]>();
@@ -117,7 +116,7 @@ export function buildMidi(arr: Arrangement, song: MidiSong, { band = true }: Mid
   const conductor: Ev[] = [
     { tick: 0, rank: RANK.meta, data: text(0x03, song.name) },
     { tick: 0, rank: RANK.meta, data: [0xff, 0x51, 0x03, (tempo >> 16) & 255, (tempo >> 8) & 255, tempo & 255] },
-    { tick: 0, rank: RANK.meta, data: [0xff, 0x58, 0x04, num, Math.log2(den), Math.min(255, (pulseTicks(song.timeSig) / PPQ) * 24), 8] },
+    ...arr.metres.map(({ tick, ts }): Ev => ({ tick: Math.round(tick), rank: RANK.meta, data: [0xff, 0x58, 0x04, ts.num, Math.log2(ts.den), Math.min(255, (pulseTicks(ts) / PPQ) * 24), 8] })),
   ];
   if (song.tonic !== undefined && song.mode) {
     conductor.push({ tick: 0, rank: RANK.meta, data: [0xff, 0x59, 0x02, keySignature(song.tonic, song.mode) & 255, song.mode === 'minor' || song.mode === 'harmonic' ? 1 : 0] });

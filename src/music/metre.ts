@@ -1,0 +1,72 @@
+// Where the metre changes along a song. Bars are counted through the whole song, so everything that names a bar,
+// draws a bar line or snaps to one asks here. A song in one metre has a single entry at its start.
+import { barTicks, beatTicks, pulseTicks, sameTs, STEP_TICKS, tsLabel, type TimeSignature } from './timing';
+
+export interface Metre {
+  /** Song tick from which it holds. */
+  tick: number;
+  ts: TimeSignature;
+  /** Bars before it. A bar that the change cuts short counts as one. */
+  bar: number;
+}
+export type Metres = readonly Metre[];
+
+/** Metres of parts that follow one another. Only a real change makes an entry. */
+export function metresFrom(parts: readonly { start: number; ts: TimeSignature }[], fallback: TimeSignature): Metres {
+  const out: Metre[] = [];
+  for (const { start, ts } of parts) {
+    const last = out[out.length - 1];
+    if (!last) out.push({ tick: 0, ts, bar: 0 });
+    else if (!sameTs(last.ts, ts)) out.push({ tick: start, ts, bar: last.bar + Math.ceil((start - last.tick) / barTicks(last.ts) - 1e-6) });
+  }
+  return out.length ? out : [{ tick: 0, ts: fallback, bar: 0 }];
+}
+
+/** The metre that holds at a tick. */
+export function metreAt(metres: Metres, tick: number): Metre {
+  let i = metres.length - 1;
+  while (i > 0 && metres[i].tick > tick) i--;
+  return metres[i];
+}
+
+/** The bar a tick is in, counted from 0, and where that bar begins. */
+export function barAt(metres: Metres, tick: number): { bar: number; start: number; ts: TimeSignature } {
+  const m = metreAt(metres, tick), len = barTicks(m.ts), n = Math.max(0, Math.floor((tick - m.tick) / len));
+  return { bar: m.bar + n, start: m.tick + n * len, ts: m.ts };
+}
+
+/** Where the bar with this number, counted from 0, begins. */
+export function tickOfBar(metres: Metres, bar: number): number {
+  let i = metres.length - 1;
+  while (i > 0 && metres[i].bar > bar) i--;
+  return metres[i].tick + (bar - metres[i].bar) * barTicks(metres[i].ts);
+}
+
+/** Where the bar after a tick begins: a change of metre may come first. */
+export const nextBar = (metres: Metres, tick: number): number => tickOfBar(metres, barAt(metres, tick).bar + 1);
+
+/** Bars up to a tick, a part of one counting as one. */
+export function barsUntil(metres: Metres, total: number): number {
+  const m = metreAt(metres, Math.max(0, total - 1));
+  return m.bar + Math.max(0, Math.ceil((total - m.tick) / barTicks(m.ts)));
+}
+
+/** Bar, beat and sixteenth, all counted from 1, as shown in the transport display. */
+export function positionAt(metres: Metres, tick: number) {
+  const t = Math.max(0, Math.floor(tick)), { bar, start, ts } = barAt(metres, t), inBar = t - start, beat = beatTicks(ts);
+  return { bar: bar + 1, beat: Math.floor(inBar / beat) + 1, sixteenth: Math.floor((inBar % beat) / STEP_TICKS) + 1 };
+}
+
+/** Every metre that is used, in the order they are heard. */
+export const metresLabel = (metres: Metres): string => [...new Set(metres.map((m) => tsLabel(m.ts)))].join(', ');
+
+/** What a drag sticks to: whole bars, the beats that are felt, or written beats. */
+export type GridSize = 'bar' | 'pulse' | 'beat';
+export const gridSize = (ts: TimeSignature, size: GridSize) => (size === 'bar' ? barTicks(ts) : size === 'pulse' ? pulseTicks(ts) : beatTicks(ts));
+
+/** The nearest line of the grid. It starts again at every change of metre. */
+export function snapToGrid(metres: Metres, tick: number, size: GridSize): number {
+  const m = metreAt(metres, tick), unit = gridSize(m.ts, size), at = m.tick + Math.round((tick - m.tick) / unit) * unit;
+  const next = metres[metres.indexOf(m) + 1];
+  return next && at > next.tick ? next.tick : at;
+}

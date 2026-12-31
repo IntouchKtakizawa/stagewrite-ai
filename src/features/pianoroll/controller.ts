@@ -4,6 +4,7 @@ import { prefersCalm as calm } from '../../app/motion';
 import { isMac } from '../../app/commands';
 import { MIN_NOTE_TICKS, PITCH_MAX, placeNotes, rampVelocity, snapDown, snapNear, type NoteEvent } from '../../music/notes';
 import { uid, type ModeId } from '../../music/theory';
+import { barAt, type Metres } from '../../music/metre';
 import type { TimeSignature } from '../../music/timing';
 import type { Segment } from '../../audio/arrange';
 import { along, copyIds, dragMove, dragResize, dragVelocity, settle } from './gesture';
@@ -26,7 +27,7 @@ export interface Model {
   clef: 'treble' | 'bass';
   ts: TimeSignature; bar: number; beat: number;
   length: number; content: number;
-  segments: readonly Segment[]; sectionIndex: number;
+  segments: readonly Segment[]; metres: Metres; sectionIndex: number;
   chords: { start: number; length: number; label: string }[];
   loop: { start: number; end: number } | null;
   grid: number; snap: boolean;
@@ -298,7 +299,7 @@ export class Roll {
   private loopDraft: { start: number; end: number } | null = null;
 
   /** The bar number the transport shows at the start of this repeat. */
-  private firstBar() { return this.pass ? Math.floor(this.pass.start / this.m.bar) + 1 : 1; }
+  private firstBar() { return this.pass ? barAt(this.m.metres, this.pass.start).bar + 1 : 1; }
 
   paint() {
     const { grid, ruler, keys, velocity } = this.el;

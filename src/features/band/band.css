@@ -47,3 +47,4 @@
   .voice-name { padding: 0 2px; font-size: 13px; line-height: 1.15; }
   .step-pages { align-self: stretch; }
 }
+.band-note { margin: 0; padding: 8px 12px 0; font-size: var(--t-sm); line-height: 1.4; color: var(--muted); }
