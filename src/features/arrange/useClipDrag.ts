@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { useMemo, useRef, useState, type PointerEvent } from 'react';
 import { getUi, setUi, useStudio, useUi } from '../../app/studio';
 import { shapedSeconds } from '../../audio/clips/buffers';
 import { tempoOf } from '../../music/tempo';
@@ -37,25 +37,22 @@ export function useClipDrag(channels: readonly Channel[], rowH: number, ppt: num
   const clipIds = useUi((s) => s.clipIds), blockIds = useUi((s) => s.blockIds), selected = useMemo(() => new Set([...clipIds, ...blockIds]), [clipIds, blockIds]);
   const { tool, relative, cross, snap: choice } = useArrange();
   const gesture = useRef<Gesture | null>(null), marquee = useRef<Marquee | null>(null);
+  /** Taken back halfway: letting go of the pointer afterwards is not a click. */
+  const escaped = useRef(false);
   const [change, setChange] = useState<{ run: Change; note: string; at: string } | null>(null), [box, setBox] = useState<Box | null>(null);
   const preview = useMemo(() => (change ? change.run(p).project : p), [change, p]);
 
+  /** Escape comes here too, as a pointer that was cancelled. */
   const cancel = () => {
+    if (gesture.current?.moved || marquee.current?.moved) escaped.current = true;
     if (marquee.current?.moved) chooseRegions(p, marquee.current.was);
     gesture.current = null; marquee.current = null; setChange(null); setBox(null);
   };
   const dragging = change !== null || box !== null;
-  const letGo = useRef(cancel);
-  useEffect(() => { letGo.current = cancel; });
-  useEffect(() => {
-    if (!dragging) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); letGo.current(); } };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [dragging]);
 
   /** Returns true when the press was on a region and the lanes should leave it alone. */
   const onPointerDown = (e: PointerEvent): boolean => {
+    escaped.current = false;
     const t = e.target as HTMLElement, el = t.closest<HTMLElement>('[data-clip], [data-block]');
     if (e.button || still) return !!el;
     const id = el?.dataset.clip ?? el?.dataset.block, grip = (t.closest<HTMLElement>('[data-grip]')?.dataset.grip ?? 'body') as Grip;
@@ -145,7 +142,7 @@ export function useClipDrag(channels: readonly Channel[], rowH: number, ppt: num
     }
     gesture.current = null; marquee.current = null;
     setChange(null); setBox(null);
-    return !!g?.moved || !!m?.moved;
+    return !!g?.moved || !!m?.moved || escaped.current;
   };
   return { clips: preview.clips, blocks: preview.blocks, box, note: change?.note ?? '', noteAt: change?.at ?? null, dragging, onPointerDown, onPointerMove, onPointerUp, cancel };
 }
