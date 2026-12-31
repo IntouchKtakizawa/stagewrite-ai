@@ -4,7 +4,7 @@ import { getAsset } from '../state/assets';
 import type { AudioClip } from '../state/daw';
 import type { Project } from '../state/schema';
 import type { Arrangement } from './arrange';
-import { isPlain, loadAsset, loadBuffer, moved } from './clips/buffers';
+import { isPlain, loadAsset, loadBuffer, moved, shapeName } from './clips/buffers';
 import { chainTail, effectOf } from './fx/registry';
 import { loadPatches } from './instruments';
 import { deskOf, type DeskSpec } from './mix';
@@ -66,7 +66,7 @@ export async function memoryNeeded(clips: readonly AudioClip[], seconds: number,
   const seen = new Set<string>();
   let total = seconds * rate * 2 * 4 * 2;
   for (const c of clips) {
-    const key = `${c.asset} ${isPlain(c) ? '' : JSON.stringify([c.reverse, c.mono, c.stretch, c.pitch, c.warp, moved(c)])}`;
+    const key = shapeName(c);
     if (seen.has(key)) continue;
     seen.add(key);
     const a = await getAsset(c.asset);

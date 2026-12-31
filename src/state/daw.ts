@@ -46,6 +46,14 @@ export const TUNE_RANGE = 24;
 /** A note that sounds as it was sung. */
 export const isNeutral = (n: Pick<TuneNote, 'shift' | 'drift' | 'vibrato'>) => !n.shift && n.drift === 1 && n.vibrato === 1;
 
+/** A moment at which something is struck, in seconds of the file as it was recorded. It changes no sound: fitting to the beat and marking go by it. */
+export interface Hit { at: number; /** Put there by the user. */ hand?: true; /** Taken away by the user. It stays in the list, so that looking again does not bring it back. */ off?: true }
+/** A stretch of the file that is turned down, such as a breath. Seconds of the file as it was recorded. */
+export interface Dip { start: number; end: number; /** Decibels, 0 or below. */ db: number }
+export const DIP_FLOOR = -60;
+/** What stretching has to keep: a voice, or drums, which are cut between the markers and never stretched. */
+export type Character = 'voice' | 'drums';
+
 export interface AudioClip {
   id: string;
   trackId: string;
@@ -79,6 +87,13 @@ export interface AudioClip {
   /** A part of a take that is heard. The takes themselves then stay whole and muted beside the parts. See state/takes.ts. */
   piece?: boolean;
   colour: number | null;
+  /** Hits that were found or put in by hand. None while nobody looked for them. */
+  hits?: Hit[];
+  /** A full mix when missing. */
+  character?: Character;
+  /** Semitones that the formants move by. They follow the pitch when missing, and stay where they are at 0. */
+  formants?: number;
+  dips?: Dip[];
 }
 
 export const CLIP_DEFAULTS = {
@@ -264,7 +279,7 @@ export interface Freeze {
   seconds: number;
 }
 
-export const DAW_LIMITS = { clips: 4000, buses: 24, inserts: 16, sends: 8, lanes: 200, points: 5000, tempo: 500, markers: 200, patterns: 128, blocks: 2000, pads: 128, steps: 64, params: 128, warp: 2000, tune: 4000, zones: 1024, stacks: 32, macros: 8, macroMaps: 16, memo: 20000 };
+export const DAW_LIMITS = { clips: 4000, buses: 24, inserts: 16, sends: 8, lanes: 200, points: 5000, tempo: 500, markers: 200, patterns: 128, blocks: 2000, pads: 128, steps: 64, params: 128, warp: 2000, tune: 4000, hits: 4000, dips: 1000, zones: 1024, stacks: 32, macros: 8, macroMaps: 16, memo: 20000 };
 
 /** What a song without any studio work has. */
 export const emptyDaw = (style: MasterStyle = 'classic'): DawState => ({
@@ -298,6 +313,11 @@ export function parseClip(x: unknown): AudioClip | null {
     used.add(name);
     return { id: name, start: from, end: to, shift: within(n.shift, -TUNE_RANGE, TUNE_RANGE, 0), drift: within(n.drift, 0, 1, 1), vibrato: within(n.vibrato, 0, 1, 1) };
   }).sort((a, b) => a.start - b.start).reduce<TuneNote[]>((all, n) => { if (!all.length || n.start >= all[all.length - 1].end - 1e-6) all.push(n); return all; }, []);
+  const hits = listOf(x.hits, DAW_LIMITS.hits, (h): Hit | null => { const at = isObj(h) ? num(h.at) : undefined; return at === undefined || at < 0 || at > 36_000 ? null : { at, ...((h as { hand?: unknown }).hand === true ? { hand: true } : {}), ...((h as { off?: unknown }).off === true ? { off: true } : {}) }; }).sort((a, b) => a.at - b.at);
+  const dips = listOf(x.dips, DAW_LIMITS.dips, (d): Dip | null => {
+    const from = isObj(d) ? num(d.start) : undefined, to = isObj(d) ? num(d.end) : undefined;
+    return from === undefined || to === undefined || from < 0 || to > 36_000 || to - from < 0.001 ? null : { start: from, end: to, db: within((d as { db?: unknown }).db, DIP_FLOOR, 0, 0) };
+  }).sort((a, b) => a.start - b.start).reduce<Dip[]>((all, d) => { if (!all.length || d.start >= all[all.length - 1].end) all.push(d); return all; }, []);
   return {
     id: id(x.id), trackId, asset, name: str(x.name, 80, 'Audio'), start, length: long,
     offset: within(x.offset, 0, 36_000, 0), gain: within(x.gain, 0, 16, 1),
@@ -306,6 +326,7 @@ export function parseClip(x: unknown): AudioClip | null {
     loopLength: within(x.loopLength, 0, 36_000, 0), stretch: within(x.stretch, STRETCH_MIN, STRETCH_MAX, 1), pitch: within(x.pitch, -24, 24, 0),
     warp, tune, takes: safeId(x.takes), colour: colour(x.colour),
     ...(safeId(x.takes) && num(x.take) ? { take: Math.round(within(x.take, 1, DAW_LIMITS.clips, 1)), ...(x.piece === true ? { piece: true } : {}) } : {}),
+    ...(hits.length ? { hits } : {}), ...(x.character === 'voice' || x.character === 'drums' ? { character: x.character } : {}), ...(num(x.formants) !== undefined ? { formants: within(x.formants, -12, 12, 0) } : {}), ...(dips.length ? { dips } : {}),
   };
 }
 

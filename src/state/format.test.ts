@@ -36,6 +36,7 @@ const NEWER: Record<string, (p: Project) => Project> = {
   groups: (p) => ({ ...p, timeSig: { num: 8, den: 8, groups: [3, 3, 2] } }), sectionGroups: section({ timeSig: { num: 5, den: 8, groups: [2, 3] } }),
   key: section({ key: { tonic: 2, mode: 'dorian' } }), colour: section({ colour: 3 }), controls: section({ controls: { keys: [{ tick: 0, control: 64, value: 1 }] } }),
   comp: (p) => ({ ...p, clips: [{ take: 1, mute: true }, { take: 2, mute: true }, { take: 2, piece: true }].map((o, i) => newClip({ id: `c${i}`, trackId: 'keys', name: 'V', asset: 'a', start: 0, length: 2, takes: 'g', ...o })) }),
+  ...Object.fromEntries(Object.entries({ hits: [{ at: 0.5 }, { at: 1, hand: true }, { at: 1.5, off: true }], character: 'drums', formants: 0, dips: [{ start: 0.2, end: 0.5, db: -10 }] }).map(([k, v]) => [k, (p: Project) => ({ ...p, clips: [newClip({ id: 'c', trackId: 'keys', name: 'V', asset: 'a', start: 0, length: 2, [k]: v })] })])),
   drums: (p) => section({ drums: { ...p.playback.drums, kick: p.playback.drums.kick.map((x) => !x) } })(p),
 };
 

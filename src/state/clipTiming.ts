@@ -1,13 +1,12 @@
 // Moving moments inside a recording: timing markers, fitting hits to the beat, the tempo of the song, and
 // cutting out silence. Times called "heard" are seconds of the processed sound, after stretching.
 import { tempoOf } from '../music/tempo';
-import { warpLegs } from '../audio/clips/buffers';
+import { warpLegs, type Timing } from '../audio/clips/buffers';
 import { fitFades } from './clips';
-import { DAW_LIMITS, MIN_CLIP_SECONDS, type AudioClip, type WarpPoint } from './daw';
+import { DAW_LIMITS, MIN_CLIP_SECONDS, type AudioClip, type Character, type WarpPoint } from './daw';
 import type { Project } from './project';
 import { uid } from '../music/theory';
 
-type Timing = Pick<AudioClip, 'stretch' | 'warp'>;
 /** Two markers may not come closer than this, in seconds of the file: less cannot be stretched cleanly. */
 export const MARKER_GAP = 0.03;
 
@@ -18,8 +17,9 @@ export function fileTime(seconds: number, c: Timing, heard: number): number {
 }
 /** Where a second of the file is heard. */
 export function heardTime(seconds: number, c: Timing, file: number): number {
-  const legs = warpLegs(seconds, c), l = legs.find((x) => file <= x.to) ?? legs[legs.length - 1];
-  return l.at + ((file - l.from) / Math.max(1e-9, l.to - l.from)) * (l.end - l.at);
+  // Drums have gaps between their slices, so a marker belongs to the slice that begins there, or ends there when they play backwards.
+  const legs = warpLegs(seconds, c), l = (c.reverse || c.character !== 'drums' ? legs.find((x) => file <= x.to + 1e-9) : legs.findLast((x) => x.from <= file + 1e-9)) ?? legs[legs.length - 1];
+  return l.at + (Math.max(0, file - l.from) / Math.max(1e-9, l.to - l.from)) * (l.end - l.at);
 }
 
 /** Markers in order, none too close to the one before it. */
@@ -59,26 +59,66 @@ export const clearMarkers = (p: Project, id: string, seconds: number): Project =
   return fitFades({ ...plain, offset: from, length: c.loopLength ? c.length : length, loopLength: c.loopLength ? length : 0 });
 });
 
+/** A moment that is heard at `at` and is to be heard at `goes`. */
+export interface Move { at: number; goes: number }
 /**
- * Move each hit towards the nearest line of the grid. `hits` are heard times, `grid` is in ticks, and
- * `strength` 1 goes all the way. The beginning and end of the clip stay, so it still fits where it is.
+ * Bring moments of a clip to other places. Times are heard ones, in order. The beginning and end of the clip
+ * stay, so it still fits where it is. A moment that would come too near another is left out.
  */
-export const quantiseClip = (p: Project, id: string, seconds: number, hits: readonly number[], grid: number, strength = 1): Project => change(p, id, (c) => {
-  const tempo = tempoOf(p), long = c.loopLength || c.length, from = c.offset, to = c.offset + long;
+function carry(c: AudioClip, seconds: number, moves: readonly Move[]): AudioClip {
+  const long = c.loopLength || c.length, from = c.offset, to = c.offset + long, gap = MARKER_GAP * c.stretch;
   const hold = (heard: number, goes = heard): WarpPoint => ({ src: fileTime(seconds, c, heard), dst: goes / c.stretch });
   const warp: WarpPoint[] = from > MARKER_GAP ? [hold(from)] : [];
   let last = from;
-  for (const h of [...hits].sort((a, b) => a - b)) {
-    if (h - from < MARKER_GAP * c.stretch || to - h < MARKER_GAP * c.stretch) continue;
-    const tick = tempo.after(c.start, h - from), line = Math.round(tick / grid) * grid;
-    const goes = h + strength * (tempo.between(c.start, line) - (h - from));
-    if (goes - last < MARKER_GAP * c.stretch || to - goes < MARKER_GAP * c.stretch) continue;
-    warp.push(hold(h, goes)); last = goes;
+  for (const { at, goes } of moves) {
+    if (at - from < gap || to - at < gap || goes - last < gap || to - goes < gap) continue;
+    warp.push(hold(at, goes)); last = goes;
   }
   if (last === from) return c;
   warp.push(hold(to));
   return { ...c, warp: tidy(warp, seconds) };
-});
+}
+export const carryClip = (p: Project, id: string, seconds: number, moves: readonly Move[]): Project => change(p, id, (c) => carry(c, seconds, moves));
+
+/** Where hits of a clip go on the grid, in heard times. */
+function toGrid(p: Project, c: AudioClip, hits: readonly number[], grid: number, strength: number): Move[] {
+  const tempo = tempoOf(p);
+  return [...hits].sort((a, b) => a - b).map((at) => {
+    const line = Math.round(tempo.after(c.start, at - c.offset) / grid) * grid;
+    return { at, goes: at + strength * (tempo.between(c.start, line) - (at - c.offset)) };
+  });
+}
+/** Move each hit towards the nearest line of the grid. `hits` are heard times, `grid` is in ticks, and `strength` 1 goes all the way. */
+export const quantiseClip = (p: Project, id: string, seconds: number, hits: readonly number[], grid: number, strength = 1): Project => change(p, id, (c) => carry(c, seconds, toGrid(p, c, hits, grid, strength)));
+
+/**
+ * Fit several recordings of one performance to the beat together. The hits of `guide` say where to cut, and every
+ * other clip is cut at the same moments of the song and moved by the same amounts, so microphones of one drum
+ * kit stay in step with each other. All of them are sliced: stretching each on its own would pull them apart.
+ */
+export function quantiseTogether(p: Project, ids: readonly string[], guide: string, secondsOf: (asset: string) => number, hits: readonly number[], grid: number, strength = 1): Project {
+  const lead = p.clips.find((c) => c.id === guide), tempo = tempoOf(p);
+  if (!lead) return p;
+  const moves: Move[] = [];
+  // Which hits have room is decided once, or one microphone could move while another stays.
+  for (const m of toGrid(p, lead, hits, grid, strength)) if (!moves.length || (m.goes - moves[moves.length - 1].goes >= MARKER_GAP * 1.5 && m.at - moves[moves.length - 1].at >= MARKER_GAP * 1.5)) moves.push(m);
+  return ids.reduce((x, id) => change(x, id, (c) => {
+    const by = tempo.between(c.start, lead.start) - lead.offset + c.offset, seconds = secondsOf(c.asset);
+    if (c.loopLength || !seconds) return c;
+    const next = carry(c, seconds, moves.map((m) => ({ at: m.at + by, goes: m.goes + by })));
+    return next === c ? c : { ...next, character: 'drums' };
+  }), p);
+}
+
+/** Say what stretching has to keep. Drums need something to cut at, so their hits become markers, which leaves everything in its place. */
+export function setCharacter(p: Project, id: string, seconds: number, character: Character | undefined, hits: readonly number[] = []): Project {
+  return change(p, id, (c) => {
+    const { character: was, ...rest } = c;
+    if (was === character) return c;
+    const warp = character === 'drums' ? tidy([...c.warp, ...hits.map((heard) => ({ src: fileTime(seconds, c, heard), dst: heard / c.stretch }))], seconds) : c.warp;
+    return character ? { ...rest, warp, character } : rest;
+  });
+}
 
 /** Play a sound that was made at `bpm` at the tempo the song has where the clip begins. The pitch stays. */
 export const speedForTempo = (p: Project, c: Pick<AudioClip, 'start'>, bpm: number) => Math.min(4, Math.max(0.25, bpm / tempoOf(p).bpmAt(c.start)));

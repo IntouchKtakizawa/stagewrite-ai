@@ -22,6 +22,8 @@ export const NEW_SOUNDS: ReadonlySet<string> = new Set([
 const newSound = (t: Track) => t.patch?.type === 'synth' && NEW_SOUNDS.has(t.patch.preset);
 const newInTrack = (t: Track) => !!t.arp || t.bend !== undefined || t.patch?.type === 'zones' || newSound(t);
 const newInSection = (s: Section) => !!(s.key || s.drums || s.controls || s.colour !== undefined || s.timeSig?.groups);
+/** Notes to the editor, and ways of stretching and levels that version 4 does not know. */
+const shapedNew = (c: AudioClip) => !!c.hits || !!c.character || c.formants !== undefined || !!c.dips;
 const comped = (c: AudioClip) => !!c.takes && c.take !== undefined;
 const movedSteps = (x: Pattern) => x.lanes.some((l) => l.swing !== undefined || l.steps.some((s) => !!s.shift || !!s.pitch || !!s.pan));
 const plainTs = ({ groups: _g, ...ts }: TimeSignature): TimeSignature => ts;
@@ -51,6 +53,10 @@ export function newerParts(p: Song): string[] {
   add(p.tracks.some((t) => t.bend !== undefined), 'how far pitch bend goes');
   add(p.sections.some((s) => s.colour !== undefined), 'colours of sections');
   add(p.clips.some(comped), 'recordings put together from parts of several takes');
+  add(p.clips.some((c) => !!c.hits), 'hits that were marked in recordings');
+  add(p.clips.some((c) => !!c.character), 'recordings stretched as drums or as a voice, which sound a little different');
+  add(p.clips.some((c) => c.formants !== undefined), 'kept or moved formants of recordings');
+  add(p.clips.some((c) => !!c.dips), 'breaths that were turned down');
   return out;
 }
 
@@ -58,7 +64,7 @@ export function newerParts(p: Song): string[] {
 export function formatOf(p: Song): number {
   const newer = p.band.length < 3 || !!p.timeSig.groups || p.order.length > 0 || p.stacks.length > 0 || !!p.memo || p.tracks.some(newInTrack) || p.sections.some(newInSection)
     || p.blocks.some((b) => !!b.lead) || Object.keys(p.looks).length > 0 || p.tempo.some((t) => t.glide) || Object.values(p.strips).some((s) => !!s.trim || !!s.invert || !!s.macros?.length || s.inserts.some((i) => NEW_EFFECTS.has(i.type)))
-    || p.automation.some((l) => l.points.some((q) => q.curve === 'slow' || q.curve === 'fast')) || p.patterns.some((x) => !!x.grid || x.lanes.some((l) => l.steps.some((s) => !!s.roll)) || movedSteps(x)) || p.clips.some(comped);
+    || p.automation.some((l) => l.points.some((q) => q.curve === 'slow' || q.curve === 'fast')) || p.patterns.some((x) => !!x.grid || x.lanes.some((l) => l.steps.some((s) => !!s.roll)) || movedSteps(x)) || p.clips.some((c) => comped(c) || shapedNew(c));
   return newer ? FORMAT : OLD_FORMAT;
 }
 /** The same song with the right number on it. The same object when it was right already. */
@@ -82,7 +88,7 @@ export function forVersion4(p: Project): Project {
     blocks: p.blocks.filter((b) => !p.patterns.find((x) => x.id === b.patternId)?.grid).map(({ lead: _l, ...b }) => b),
     tracks: p.tracks.map(({ arp: _a, bend: _b, ...t }) => (t.patch?.type === 'zones' || newSound(t) ? { ...t, patch: null } : t)),
     // The parts go on sounding as they are. The takes they came from stay with them, muted.
-    clips: p.clips.map(({ take: _t, piece: _p, ...c }) => c),
+    clips: p.clips.map(({ take: _t, piece: _p, hits: _h, character: _c, formants: _f, dips: _d, ...c }) => c),
     sections: p.sections.map(({ key: _k, drums: _d, controls: _c, colour: _h, ...s }) => (s.timeSig ? { ...s, timeSig: plainTs(s.timeSig) } : s)),
   };
 }
