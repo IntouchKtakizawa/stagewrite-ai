@@ -9,8 +9,8 @@ import { dbText, gainToPos, posToGain } from '../band/taper';
 import type { Span } from './layout';
 
 export interface Target { id: string; name: string; group: string }
-/** The impulse response is made anew for these, which cannot be done smoothly while the song plays. */
-const FIXED: Record<string, readonly string[]> = { convolution: ['room', 'length'] };
+/** The impulse response is made anew for these, which cannot be done smoothly while the song plays. What a compressor listens to is set once. */
+const FIXED: Record<string, readonly string[]> = { convolution: ['room', 'length'], compressor: ['highcut'] };
 
 export function targetsOf(p: Project, channel: string): Target[] {
   const s = stripOf(p, channel), out: Target[] = [{ id: 'volume', name: 'Volume', group: 'Channel' }];

@@ -265,7 +265,7 @@ function Learn({ insert, channel, params }: { insert: Insert; channel: string; p
 function kickFor(p: Project, channel: string): { id: string; kit: boolean } | null {
   const others = p.tracks.filter((t) => t.id !== channel), own = others.find((t) => /\bkick/i.test(t.name));
   if (own) return { id: own.id, kit: false };
-  const kit = hasBand(p, 'drums') && channel !== 'drums' ? 'drums' : others.find((t) => t.kind === 'drum')?.id;
+  const kit = hasBand(p, 'drums') && p.playback.drumsOn && channel !== 'drums' ? 'drums' : others.find((t) => t.kind === 'drum')?.id;
   return kit ? { id: kit, kit: true } : null;
 }
 

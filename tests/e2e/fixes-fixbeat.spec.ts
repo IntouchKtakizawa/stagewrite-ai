@@ -94,14 +94,14 @@ test('several files become a song without a borrowed name, as long as they are',
 
 test('a recording with a tempo of its own can be fitted while it is imported into this song', async ({ page }) => {
   await openStudio(page, { mode: 'studio', editor: 'mixer', pane: 'arrange' });
-  await importing(page, [file('Loop 90bpm.wav', hits(4))]);
+  await importing(page, [file('Loop 93.5bpm.wav', hits(4))]);
   await page.getByRole('button', { name: 'This song' }).click();
-  await expect(page.getByText(/The names say 90 BPM/)).toBeVisible();
+  await expect(page.getByText(/The names say 93\.5 BPM/)).toBeVisible();
   await page.getByRole('switch', { name: /^Fit to/ }).click();
   await page.getByRole('button', { name: 'Import', exact: true }).click();
   await expect.poll(async () => (await song(page)).clips.length).toBe(1);
   const s = await song(page);
-  expect(s.clips[0].stretch).toBeCloseTo(90 / s.bpm, 3);
+  expect(s.clips[0].stretch).toBeCloseTo(93.5 / s.bpm, 4);
 });
 
 test('a reverb on a bus that others send to returns only the reverb', async ({ browser }) => {
@@ -138,4 +138,31 @@ test('mastering says how far a mix is over, and still leads to the target when t
   const now = (await view.getByRole('row', { name: /^Loudness/ }).getByRole('cell').allTextContents()).at(-1)!;
   expect(Math.abs(Number(now.replace('−', '-')) + 14)).toBeLessThan(0.3);
   await expect(fader).toHaveCount(0);
+});
+
+test('ducking follows a drum track when the beat of the band is off', async ({ page }) => {
+  await openStudio(page, { mode: 'studio', editor: 'drums', pane: 'editor', level: 'studio' });
+  await page.getByRole('switch', { name: 'Drums', exact: true }).click();
+  await page.keyboard.press('b');
+  await page.getByRole('tab', { name: 'Instruments' }).click();
+  await page.locator('.inst').getByRole('button', { name: 'Dry studio kit', exact: true }).click();
+  await page.locator('.inst').getByRole('button', { name: 'New track' }).click();
+  await expect.poll(async () => (await song(page)).tracks.some((t) => t.patch?.type === 'pads')).toBe(true);
+  const kit = (await song(page)).tracks.find((t) => t.patch?.type === 'pads')!.id;
+  await page.getByRole('tab', { name: 'Mixer', exact: true }).click();
+  await effect(page, 'Bass', 'Compressor');
+  await page.locator('.fx-panel').getByRole('button', { name: /presets/i }).first().click();
+  await page.getByRole('menuitem', { name: /^Duck under the kick/ }).click();
+  await expect.poll(async () => (await song(page)).strips.bass?.inserts[0]?.side).toBe(kit);
+});
+
+test('a recording without a key says so once it has been listened to', async ({ browser }) => {
+  const { page } = await studio(browser);
+  let seed = 7;
+  await bring(page, [file('Noise.wav', wav(6, (t) => { seed = (seed * 16807) % 2147483647; return 0.7 * Math.exp(-(t % 0.5) * 30) * (seed / 1073741823.5 - 1); }))]);
+  await page.locator('.arr-clip').first().click();
+  await page.getByRole('tab', { name: 'Audio', exact: true }).click();
+  await expect(page.locator('.sm-facts')).not.toContainText('key');
+  await page.getByRole('button', { name: 'Detect tempo and key' }).click();
+  await expect(page.locator('.sm-facts')).toContainText('No clear key', { timeout: 20_000 });
 });

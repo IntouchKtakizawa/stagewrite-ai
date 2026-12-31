@@ -67,10 +67,10 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
   const [state, setState] = useState<State>({ step: 'choose' });
   const [over, setOver] = useState(false);
   const [into, setInto] = useState<'new' | 'here'>('new');
-  const [tempo, setTempo] = useState<{ bpm: number; from: TempoFrom }>({ bpm: 120, from: 'unknown' });
+  const [tempo, setTempo] = useState<{ bpm: number; from: TempoFrom; /** Of the recordings, not rounded for a song. */ exact?: number }>({ bpm: 120, from: 'unknown' });
   const [fit, setFit] = useState(false);
   /** The recordings have a tempo of their own, which is not that of the open song. */
-  const songBpm = tempoOf(project).bpmAt(0), fits = (tempo.from === 'names' || tempo.from === 'sound') && Math.abs(tempo.bpm - songBpm) >= 0.5;
+  const songBpm = tempoOf(project).bpmAt(0), theirs = tempo.exact ?? tempo.bpm, fits = (tempo.from === 'names' || tempo.from === 'sound') && Math.abs(theirs - songBpm) >= 0.05;
   const input = useRef<HTMLInputElement>(null);
   const job = useRef<AbortController | null>(null);
   /** Only the latest file counts when several are chosen quickly. */
@@ -135,13 +135,13 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
     if (song) setInto('new');
     setState({ step: 'audio', name, title, sounds, song, notes, short });
     if (song) { setTempo({ bpm: song.songs[0].bpm, from: 'midi' }); return; }
-    if (named) { setTempo({ bpm: clampBpm(named), from: 'names' }); return; }
+    if (named) { setTempo({ bpm: clampBpm(named), from: 'names', exact: named }); return; }
     setTempo({ bpm: 120, from: 'listening' });
     job.current?.abort();
     job.current = new AbortController();
     const heard = await tempoInSounds(sounds, job.current.signal);
     // Whoever has typed a tempo meanwhile knows better.
-    if (mine === turn.current) setTempo((t) => (t.from === 'listening' ? { bpm: heard ?? 120, from: heard ? 'sound' : 'unknown' } : t));
+    if (mine === turn.current) setTempo((t) => (t.from === 'listening' ? { bpm: heard ?? 120, from: heard ? 'sound' : 'unknown', exact: heard ?? undefined } : t));
   };
 
   const drop = (e: DragEvent) => {
@@ -196,7 +196,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
       let left = 0;
       if (into === 'here') {
         await addSnapshot(api.current(), 'Before importing');
-        api.update((p) => { const r = placeAssets(p, assets, 0, null); left = assets.length - r.ids.length; return fits && fit ? stretchClips(r.project, r.ids, speedForTempo(p, { start: 0 }, tempo.bpm)) : r.project; });
+        api.update((p) => { const r = placeAssets(p, assets, 0, null); left = assets.length - r.ids.length; return fits && fit ? stretchClips(r.project, r.ids, speedForTempo(p, { start: 0 }, theirs)) : r.project; });
         setUi({ mode: 'studio', pane: 'arrange' });
         toast(`${many(assets.length - left, 'track')} added, starting at bar 1`);
         onClose();
@@ -265,7 +265,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
             <span className="muted" role="status">{TEMPO_WORDS[tempo.from]}</span>
           </div></div>
         )}
-        {into === 'here' && fits && <Switch checked={fit} onChange={setFit} label={`Fit to ${+songBpm.toFixed(1)} BPM`} desc={`${tempo.from === 'sound' ? 'Sounds like' : 'The names say'} ${tempo.bpm} BPM. The pitch stays the same`} />}
+        {into === 'here' && fits && <Switch checked={fit} onChange={setFit} label={`Fit to ${+songBpm.toFixed(1)} BPM`} desc={`${tempo.from === 'sound' ? 'Sounds like' : 'The names say'} ${+theirs.toFixed(1)} BPM. The pitch stays the same`} />}
         <p className="muted">{into === 'new' ? 'The recordings keep their own speed, whatever the tempo.' : `Added to "${project.name}", whose tempo stays as it is.`} Every file gets a track of its own and starts at bar 1. The files are copied into this browser, so the originals may move.</p>
         {full && <p className="io-note">A song holds {LIMITS.tracks} tracks, so not all of them will fit.</p>}
         {short && <p className="io-note" role="alert">{short}</p>}

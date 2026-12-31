@@ -30,7 +30,7 @@ export function PatchPanel({ patch, onChange, onSaved }: { patch: Patch; onChang
   const defs = paramsOf(patch), groups = [...new Set(defs.map((d) => d.group ?? 'Sound'))];
   const [shut, setShut] = useState<Readonly<Record<string, boolean>>>({});
   const id = useId();
-  const params: Readonly<Record<string, number>> = patch.type === 'pads' ? {} : patch.params, first: typeof params = patch.type === 'synth' ? presetPatch(getPreset(patch.preset)).params : {};
+  const params: Readonly<Record<string, number>> = patch.type === 'pads' ? {} : patch.params, first: typeof params = patch.type === 'synth' && 'gain' in patch.params ? presetPatch(getPreset(patch.preset)).params : {};
   const changed = Object.keys({ ...params, ...first }).some((k) => params[k] !== first[k]);
   return (
     <div className="patch" role="group" aria-label={`Controls of ${patch.name}`}>
