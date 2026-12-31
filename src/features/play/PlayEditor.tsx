@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { runCommand } from '../../app/commands';
 import { setUi, useNoteTrack, useStudio } from '../../app/studio';
-import { voicingFor } from '../../audio/arrange';
 import { engine } from '../../audio/engine';
 import { warmPatch } from '../../audio/instruments';
 import { IconArrowLeft, IconMinus, IconMore, IconPlus, IconRecord } from '../../components/Icons';
@@ -14,7 +13,7 @@ import type { Track } from '../../state/project';
 import { arm, lift, liftAll, press, turn, useLive } from '../perform/live';
 import { useRecordItems } from '../perform/recordItems';
 import { pitchName } from '../pianoroll/names';
-import { bassOf, EVEN, Fingers, padLayout, pianoLayout, pianoRows, scaleLayout, scaleRows, songChords, velocityAt } from './play';
+import { bassOf, EVEN, Fingers, padLayout, pianoLayout, pianoRows, scaleLayout, scaleRows, songChords, velocityAt, voiced } from './play';
 import './play.css';
 
 interface Prefs { view: 'keys' | 'chords'; scale: boolean; touch: boolean; octave: number }
@@ -66,10 +65,7 @@ function Surface({ track }: { track: Track }) {
   const pads = patch?.type === 'pads' ? patch.pads : null, view = pads ? 'pads' : prefs.view, key = sectionKey(p, section);
   const keyName = `${prettySymbol(noteName(key.tonic, flats))} ${MODES[key.mode].label.toLowerCase()}`;
   const written = useMemo(() => songChords(p, section.id), [p, section.id]);
-  const chords = useMemo(() => {
-    let prev: number[] | undefined;
-    return (written ?? diatonicChords(key.tonic, key.mode)).map((c) => ({ chord: c, notes: (prev = voicingFor(c, p.playback.instrument, prev)) }));
-  }, [written, key.tonic, key.mode, p.playback.instrument]);
+  const chords = useMemo(() => voiced(written ?? diatonicChords(key.tonic, key.mode), p.playback.instrument), [written, key.tonic, key.mode, p.playback.instrument]);
 
   const list = view === 'pads' ? pads! : view === 'chords' ? chords : [];
   const grid = padLayout(list.length, size.width, size.height, view === 'chords' ? { width: 84, height: 104 } : { width: 76, height: 60 });

@@ -1,4 +1,6 @@
 // What a playing surface needs to know: which finger holds which notes, how hard a place is hit, and what lies where.
+import { voicingFor } from '../../audio/arrange';
+import type { ChordInstrument } from '../../audio/presets';
 import { MODES, type Chord } from '../../music/theory';
 import type { Project } from '../../state/project';
 import type { SongKey } from '../../state/schema';
@@ -81,6 +83,12 @@ export function songChords(p: Pick<Project, 'sections'>, sectionId: string): Cho
   if (own.length) return own;
   const all = distinct(p.sections.flatMap((s) => s.chords));
   return all.length ? all : null;
+}
+/** Each chord as the band plays it, led on from the one before. */
+export function voiced(chords: readonly Chord[], instrument: ChordInstrument): { chord: Chord; notes: number[] }[] {
+  const out: { chord: Chord; notes: number[] }[] = [];
+  for (const chord of chords) out.push({ chord, notes: voicingFor(chord, instrument, out.at(-1)?.notes) });
+  return out;
 }
 /** The low note under a chord: its root, or the note after the slash. */
 export const bassOf = (c: Pick<Chord, 'root' | 'bass'>) => 36 + (c.bass ?? c.root);

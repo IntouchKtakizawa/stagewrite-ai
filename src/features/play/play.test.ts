@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Chord } from '../../music/theory';
 import { emptyProject, emptySection } from '../../state/project';
-import { bassOf, Fingers, padLayout, pianoLayout, pianoRows, scaleLayout, scaleRows, songChords, velocityAt } from './play';
+import { bassOf, Fingers, padLayout, pianoLayout, pianoRows, scaleLayout, scaleRows, songChords, velocityAt, voiced } from './play';
 
 const heard = () => { const log: string[] = []; return { log, fingers: new Fingers({ press: (p, v) => log.push(`+${p}@${v}`), lift: (p) => log.push(`-${p}`) }) }; };
 const chord = (root: number, quality: Chord['quality'] = '', bass?: number): Chord => ({ id: `${root}${quality}${bass ?? ''}${Math.random()}`, root, quality, beats: 4, ...(bass === undefined ? {} : { bass }) });
@@ -60,6 +60,11 @@ describe('chords to play along with', () => {
   it('are those of the song where a section has none, and nothing where the song has none', () => {
     expect(names('b')).toEqual(['0', '9m', '0/4', '5']);
     expect(songChords(emptyProject(), 'x')).toBeNull();
+  });
+  it('are led from one to the next', () => {
+    const [c, f] = voiced([chord(0), chord(5)], 'piano');
+    expect(new Set(f.notes.map((n) => n % 12))).toEqual(new Set([5, 9, 0]));
+    expect(Math.abs(Math.min(...f.notes) - Math.min(...c.notes))).toBeLessThanOrEqual(4);
   });
   it('have the note after the slash as their bass', () => { expect([bassOf(chord(9, 'm')), bassOf(chord(0, '', 4))]).toEqual([45, 40]); });
 });

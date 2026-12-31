@@ -24,6 +24,14 @@ async function open(page: Page, ui: object, p = song()) {
 const read = (page: Page) => storedSong<Project>(page);
 const undo = (page: Page) => page.getByRole('button', { name: 'Undo' }).first().tap();
 
+/** A second of A3. */
+function tone() {
+  const n = 44100, b = Buffer.alloc(44 + n * 2);
+  b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(n, 24); b.writeUInt32LE(n * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(9000 * Math.sin((2 * Math.PI * 220 * i) / n)), 44 + i * 2);
+  return b;
+}
+
 for (const size of ['phone', 'tablet'] as const) test(`the open section moves with a finger, and the others scroll (${size})`, async ({ browser }) => {
   const { page, context } = await touchPage(browser, size), h = await hand(page);
   await open(page, { pane: 'arrange' });
@@ -93,12 +101,9 @@ for (const size of ['phone', 'small', 'tablet', 'landscape'] as const) test(`a f
 test('the beginning of the sound and of its loop are held apart in the sampler', async ({ browser }) => {
   const { page, context } = await touchPage(browser, 'phone'), h = await hand(page);
   await open(page, { editor: 'sampler', pane: 'editor' }, song({ clips: [], tracks: [] }));
-  const n = 44100, b = Buffer.alloc(44 + n * 2);
-  b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(n, 24); b.writeUInt32LE(n * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40);
-  for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(9000 * Math.sin((2 * Math.PI * 220 * i) / n)), 44 + i * 2);
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Choose a file' }).tap();
-  await (await chooser).setFiles([{ name: 'tone.wav', mimeType: 'audio/wav', buffer: b }]);
+  await (await chooser).setFiles([{ name: 'tone.wav', mimeType: 'audio/wav', buffer: tone() }]);
   await page.getByRole('button', { name: 'Play over the keyboard' }).tap();
   const start = page.getByRole('slider', { name: 'Start', exact: true }), loop = page.getByRole('slider', { name: 'Loop start' });
   await expect(start).toBeVisible();
@@ -114,6 +119,25 @@ test('the beginning of the sound and of its loop are held apart in the sampler',
   await back();
   await h.drag({ x: wave.x + 8, y: wave.y + wave.height * 0.2 }, wave.width * 0.2);
   await expect.poll(async () => (await params())[0]).toBeGreaterThan(0.1);
+  await context.close();
+});
+
+for (const size of ['phone', 'tablet'] as const) test(`the start of a recording and its fade are held apart (${size})`, async ({ browser }) => {
+  const { page, context } = await touchPage(browser, size), h = await hand(page);
+  await open(page, { editor: 'audio', pane: 'editor' }, song({ clips: [], tracks: [] }));
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Import audio…' }).tap();
+  await (await chooser).setFiles([{ name: 'tone.wav', mimeType: 'audio/wav', buffer: tone() }]);
+  await expect(page.getByRole('slider', { name: 'Start', exact: true })).toBeVisible();
+  const wave = (await page.locator('.wv-box').first().boundingBox())!, clip = async () => { const [c] = (await read(page)).clips; return [c.offset, c.fadeIn]; };
+  await h.drag({ x: wave.x + 8, y: wave.y + wave.height * 0.75 }, wave.width * 0.3);
+  await expect.poll(async () => (await clip())[0]).toBeGreaterThan(0.15);
+  expect((await clip())[1]).toBe(0);
+  await undo(page);
+  await expect.poll(async () => (await clip())[0]).toBe(0);
+  await h.drag({ x: wave.x + 8, y: wave.y + 12 }, wave.width * 0.3);
+  await expect.poll(async () => (await clip())[1]).toBeGreaterThan(0.15);
+  expect((await clip())[0]).toBe(0);
   await context.close();
 });
 
