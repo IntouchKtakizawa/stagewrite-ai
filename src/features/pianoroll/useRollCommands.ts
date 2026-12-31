@@ -127,8 +127,9 @@ export function useRollCommands({ studio, notes, selected, grid, snap, bar, beat
 
   const quantise = () => {
     const q = getRoll(), groove = q.grooves.find((g) => g.id === q.groove), ids = target();
-    edit((l) => (groove ? applyGroove(l, ids, groove, { bar, strength: q.strength / 100, velocity: q.touch / 100, limit: length })
+    const moved = edit((l) => (groove ? applyGroove(l, ids, groove, { bar, strength: q.strength / 100, velocity: q.touch / 100, limit: length })
       : quantizeNotes(l, ids, { grid, bar, limit: length, strength: q.strength / 100, swing: q.swing / 100, ends: q.ends })));
+    if (!moved) toast('These notes are in time already.');
   };
   const openPanel = (id: PanelId) => { if (track) setRoll({ panel: { id, part: panelPart(section.id, track.id) } }); };
 

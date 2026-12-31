@@ -65,7 +65,7 @@ test('FLAC holds whole numbers only, and is named and tagged', async ({ page }) 
 });
 
 test('the loudness is measured, and says when the target is out of reach', async ({ page }) => {
-  await open(page);
+  await open(page, { sections: ['Verse', 'Chorus'].map((name) => ({ id: name, name, chords: [], repeat: 1, bars: 1, notes: { a: [], b: [{ ...note(60, 0), dur: 60 }] } })), master: { volume: 1, style: 'clean' } });
   await page.getByRole('button', { name: 'Measure it' }).click();
   const fact = page.locator('.io-fact', { hasText: 'Loudness' });
   await expect(fact).toContainText(/−\d+\.\d LUFS, true peak −\d+\.\d dB/, { timeout: 30_000 });

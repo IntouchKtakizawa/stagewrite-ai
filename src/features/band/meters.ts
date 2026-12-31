@@ -82,7 +82,9 @@ export function topLabel(peak: number): string {
   const s = Math.abs(db) >= 9.95 ? Math.abs(db).toFixed(0) : Math.abs(db).toFixed(1);
   return s === '0.0' ? s : `${db < 0 ? '−' : '+'}${s}`;
 }
-function writeTop(el: HTMLElement) { const text = topLabel(tops.get(numbers.get(el)!) ?? 0); if (el.textContent !== text) el.textContent = text; }
+function writeTop(el: HTMLElement) { const text = topLabel(tops.get(numbers.get(el)!) ?? 0); if (el.textContent !== text) el.textContent = text;
+  // Nothing has sounded since it was cleared, so there is nothing to clear.
+  el.closest('button')?.setAttribute('aria-disabled', String(text === '–')); }
 
 /** Keep what a reading says about the highest level. Exported for its test. */
 export function noteLevel(id: string, peak: number, now: number, tick: number) {
