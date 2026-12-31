@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { setUi, useShows, useStudio, useUi } from '../../app/studio';
+import { useShows, useStudio, useUi } from '../../app/studio';
 import { renderArrangement, type Arrangement } from '../../audio/arrange';
 import type { SoundType } from '../../audio/encode';
 import { lossyType, type Kbps, type LossyType } from '../../audio/encode/lossy';
@@ -14,7 +14,7 @@ import { clampLoop } from '../arrange/layout';
 import { backupName, fullBackup } from '../projects/backup';
 import { ARCHIVE_MAX, tooLargeMessage } from './archive';
 import { chordChart } from './chordChart';
-import { CEILING, dB, dbText, FIT_PEAK, gainFor, lengthOf, mixFile, renderMix, renderStems, sectionFiles, sectionsOf, soundBytes, stemBytes, tagsOf, type Aim, type AudioSettings, type Mix } from './exportAudio';
+import { CEILING, dB, dbText, FIT_PEAK, gainFor, lengthOf, mixFile, renderMix, renderStems, sectionFiles, sectionsOf, soundBytes, stemBytes, tagsOf, withoutSilence, type Aim, type AudioSettings, type Mix } from './exportAudio';
 import { sizeLabel } from './importAudioFiles';
 import { packLibrary, packSong } from './package';
 import { ForVersion4 } from '../projects/ForVersion4';
@@ -38,7 +38,7 @@ const FORMATS: { id: Format; label: string; hint: string; simple?: boolean }[] =
 
 /** Longer links are cut off by some chat and mail apps. */
 const LONG_LINK = 8000;
-const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const clock = (seconds: number) => { const s = Math.round(seconds); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const many = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 const Fact = ({ label, children }: { label: string; children: ReactNode }) => <div className="io-fact"><dt>{label}</dt><dd>{children}</dd></div>;
@@ -59,7 +59,9 @@ type Loud = { peak: number; what: string } & ({ kind: 'mix'; mix: Mix } | { kind
 
 export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangement; onClose: () => void }) {
   const { project: p, flats, spell, toast } = useStudio();
-  const [format, setFormat] = useState<Format>('wav'), studio = useShows('studio');
+  const [format, setFormat] = useState<Format>('wav');
+  /** With few controls the rarer files are one press away. That press is about this window only. */
+  const studio = useShows('studio'), [more, setMore] = useState(false), all = studio || more;
   const [rate, setRate] = useState<44100 | 48000>(48000);
   const [bits, setBits] = useState<BitDepth>(24);
   const [part, setPart] = useState<Part>('song');
@@ -193,7 +195,8 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
     await letGo();
     if (!sharesFiles(file, as)) to.current = toDownloads(file, as);
     const mix = await mixOf(s), gain = Math.min(1, gainFor(mix, 'peak').gain);
-    await work(async (w) => deliver(await mixFile(mix, s, gain, w, tagsOf(p, arrangement, s)), file, as, 'Song', gain < 0.999 ? `, turned down ${dbText(gain)} so that no player distorts it` : ''));
+    const heard = withoutSilence(mix, s.rate, lengthOf(p, arrangement, s).music);
+    await work(async (w) => deliver(await mixFile(heard, s, gain, w, tagsOf(p, arrangement, s)), file, as, 'Song', gain < 0.999 ? `, turned down ${dbText(gain)} so that no player distorts it` : ''));
   };
 
   /** Run an export, and show what went wrong. */
@@ -270,15 +273,17 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
         <p>{lossy ? `A small ${TYPE_NAMES[lossy]} file of the whole song, ready to send.` : 'The whole song in one file, ready to send. This browser cannot make small files, so it is a FLAC: larger, and as good as a CD.'}</p>
         <button type="button" className="btn" disabled={busy || !!loud || !!ready || !sound} onClick={() => { void attempt(share); }}>Share song</button>
       </div>
-      <div className="io-formats" role="radiogroup" aria-label="Format">
-        {FORMATS.filter((f) => studio || f.simple || f.id === format).map((f) => (
-          <label key={f.id}>
-            <input type="radio" name="export-format" value={f.id} checked={format === f.id} disabled={busy} onChange={() => setFormat(f.id)} />
-            <span>{f.label}</span><small>{f.hint}</small>
-          </label>
-        ))}
+      <div className="io-side">
+        <div className="io-formats" role="radiogroup" aria-label="Format">
+          {FORMATS.filter((f) => all || f.simple || f.id === format).map((f) => (
+            <label key={f.id}>
+              <input type="radio" name="export-format" value={f.id} checked={format === f.id} disabled={busy} onChange={() => setFormat(f.id)} />
+              <span>{f.label}</span><small>{f.hint}</small>
+            </label>
+          ))}
+        </div>
+        {!all && <button type="button" className="btn ghost" title="Stems, MIDI, a score, a chord chart, a song file and a backup of all songs" onClick={(e) => { const list = e.currentTarget.previousElementSibling; setMore(true); list?.querySelector<HTMLElement>(':checked')?.focus(); }}>More formats</button>}
       </div>
-      {!studio && <p className="io-note">Stems, MIDI, a score, a chord chart and a backup of all songs are in Studio. <button type="button" className="io-inline" onClick={() => setUi({ level: 'studio' })}>Show them</button></p>}
 
       <fieldset className="io-options" disabled={busy || !!loud} aria-label="Options">
         {audio && (
@@ -370,7 +375,6 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
             {songsWithSound > 0 && !withSound && <p className="io-note">{songsWithSound === 1 ? 'One song uses' : `${songsWithSound} songs use`} sound files, and this backup does not contain them.</p>}
           </>
         )}
-        {blocked && <p className="io-note">{blocked}</p>}
         {loud && (
           <div className="io-note" role="alert" ref={warning}>
             <p>{loud.what} {loud.kind === 'stems' && !loud.what.startsWith('The') ? 'go' : 'goes'} {dbText(loud.peak)} above full scale{loud.kind === 'mix' ? `, at ${loud.mix.over.toLocaleString('en-GB')} samples` : ''}. {small ? `${TYPE_NAMES[kind]} files` : `A ${depth}-bit file`} cannot hold that: the peaks would be cut off, which can be heard as distortion.</p>
@@ -399,7 +403,7 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
             <span className="io-ready" role="status">Your audio is ready, {sizeLabel(ready.blob.size)}.</span>
             <button type="button" className="btn primary" onClick={() => { void shareFile(ready.blob, ready.name, ready.kind).then((r) => finish(r, ready.what)); }}>Save or share</button>
           </>
-        ) : <button type="button" className="btn primary" disabled={!!blocked} onClick={() => { void attempt(run); }}>{format === 'link' ? 'Copy link' : 'Export'}</button>}
+        ) : <>{blocked && <span className="io-ready">{blocked}</span>}<button type="button" className="btn primary" disabled={!!blocked} onClick={() => { void attempt(run); }}>{format === 'link' ? 'Copy link' : 'Export'}</button></>}
       </footer>
     </div>
   );

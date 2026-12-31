@@ -1,7 +1,8 @@
 import type { MenuItem } from '../../components/Menu';
 import { useStudio } from '../../app/studio';
 import { keyNow } from '../../app/commands';
-import { addSection, duplicateSection, LIMITS, moveSection, removeSection, restoreSection, setSectionRepeat, updateSection } from '../../state/project';
+import { renameSection } from '../lyrics/lyrics';
+import { addSection, duplicateSection, LIMITS, moveSection, removeSection, restoreSection, setSectionRepeat } from '../../state/project';
 
 /** Everything that can be done to a section, shared by its block, its menu and the commands. */
 export function useSectionActions() {
@@ -24,7 +25,7 @@ export function useSectionActions() {
       update((prev) => { const back = restoreSection(prev, index, removed, song), at = back.sections.findIndex((s) => s === filler); return at < 0 ? back : removeSection(back, at); });
     } });
   };
-  const rename = (index: number, name: string) => update((prev) => updateSection(prev, index, (s) => ({ ...s, name: name.slice(0, LIMITS.sectionName) })));
+  const rename = (index: number, name: string) => update((prev) => renameSection(prev, index, name));
   const move = (from: number, to: number) => update((prev) => moveSection(prev, from, to));
   const repeat = (index: number, by: number) => update((prev) => setSectionRepeat(prev, index, (prev.sections[index]?.repeat ?? 1) + by));
 

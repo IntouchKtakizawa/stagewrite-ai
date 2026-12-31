@@ -5,6 +5,7 @@ import { barTicks } from '../../music/timing';
 import { upsertSong } from '../../state/library';
 import { newProject, setTimeSignature } from '../../state/project';
 import { chartBars, chordChart } from './chordChart';
+import { withoutSilence, type Mix } from './exportAudio';
 import { readImportFile } from './importFile';
 import { backupJson, readSongsJson, slug, songJson, withFreshIds } from './songFiles';
 import { scoreFromMxl } from './zip';
@@ -20,6 +21,21 @@ describe('chord chart', () => {
     expect(bars([chord(0, 6), chord(7, 2)], 2)).toEqual(['C', 'C / G /']);
     expect(bars([chord(0, 3), chord(7, 1.5), chord(5, 1.5)], 2, { num: 6, den: 8 })).toEqual(['C', 'G F']);
     expect(bars([chord(0, 1)], 1)).toEqual(['C']);
+  });
+  it('puts the words of a section under its chords, and loses none', () => {
+    const base = newProject(), [s] = base.sections, notes = 'Hum\n\n[Verse]\nMorning\n\n[Lost]\nNobody';
+    const text = chordChart({ ...base, notes, sections: [{ ...s, name: 'Verse', chords: [chord(0, 4)], bars: 1 }, { ...s, id: 'b', name: 'Break', chords: [], bars: 4 }] }, false);
+    expect(text).toMatch(/Hum\n\n\[Verse\]\n\| C +\|\n +I\n\nMorning\n\n\[Lost\]\nNobody\n\n\[Break\]\n +4 bars without chords\n/);
+    expect(text).not.toContain('N.C.');
+    for (const w of ['Hum', 'Morning', 'Nobody']) expect(text.split(w)).toHaveLength(2);
+  });
+  it('cuts the silence off the end of a song, never the song', () => {
+    const pcm = [new Float32Array(1000), new Float32Array(1000)], mix = { pcm, peak: 1 } as unknown as Mix;
+    pcm[1][300] = 0.1; pcm[0][600] = 0.0001;
+    expect(withoutSilence(mix, 100, 2).pcm.map((c) => c.length)).toEqual([306, 306]);
+    expect(withoutSilence(mix, 100, 5).pcm[0]).toHaveLength(505);
+    pcm[0][999] = 0.1;
+    expect(withoutSilence(mix, 100, 5)).toBe(mix);
   });
   it('names the real metre', () => {
     const p = setTimeSignature({ ...newProject(), name: 'Waltz' }, { num: 3, den: 4 });

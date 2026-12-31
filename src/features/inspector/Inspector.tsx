@@ -8,7 +8,8 @@ import type { InstrumentId } from '../../audio/presets';
 import { BPM_MAX, BPM_MIN, clampBpm, GENRES, MODES, MOODS, noteName, prefersFlats, type GenreId, type ModeId, type MoodId } from '../../music/theory';
 import { clampVel, MIN_NOTE_TICKS, moveNotes, type NoteEvent } from '../../music/notes';
 import { barTicks, gridTicks } from '../../music/timing';
-import { LIMITS, partNotes, sectionSig, sectionTicks, setPart, setSectionBars, setSectionRepeat, transposeSong, updateSection, updateTrack, type Project, type Track } from '../../state/project';
+import { LIMITS, partNotes, sectionSig, sectionTicks, setPart, setSectionBars, setSectionRepeat, transposeSong, updateTrack, type Project, type Track } from '../../state/project';
+import { renameSection } from '../lyrics/lyrics';
 import { setFader } from '../../state/stacks';
 import { SectionKeyFields, SectionMetre, SongMetre } from '../arrange/Metre';
 import { useSectionActions } from '../arrange/useSectionActions';
@@ -80,12 +81,12 @@ function Group({ title, about, children }: { title: string; about?: ReactNode; c
 const Row = ({ label, children }: { label: string; children: ReactNode }) => <div className="insp-row"><span aria-hidden>{label}</span><div>{children}</div></div>;
 
 /** Text that is written to the song as it is typed, one undo step for a burst of typing. */
-function TextField({ label, value, max, onChange }: { label: string; value: string; max: number; onChange: (v: string) => void }) {
+function TextField({ label, value, max, late, onChange }: { label: string; value: string; max: number; /** Only once it is finished, where half a name would mean something else. */ late?: boolean; onChange: (v: string) => void }) {
   const [draft, setDraft] = useState<string | null>(null);
   return (
     <input className="input" aria-label={label} value={draft ?? value} maxLength={max} autoComplete="off" spellCheck={false}
-      onFocus={() => setDraft(value)} onChange={(e) => { setDraft(e.target.value); if (e.target.value.trim()) onChange(e.target.value); }}
-      onBlur={() => setDraft(null)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur(); }} />
+      onFocus={() => setDraft(value)} onChange={(e) => { setDraft(e.target.value); if (!late && e.target.value.trim()) onChange(e.target.value); }}
+      onBlur={() => { if (late && draft?.trim() && draft !== value) onChange(draft); setDraft(null); }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur(); }} />
   );
 }
 
@@ -151,7 +152,7 @@ function SectionGroup() {
   const empty = !section.chords.length && !Object.values(section.notes).some((n) => n.length);
   return (
     <Group title="Section" about={`${i + 1} of ${p.sections.length}`}>
-      <Row label="Name"><TextField label="Name of this section" value={section.name} max={LIMITS.sectionName} onChange={(v) => api.update((now) => updateSection(now, at(now), (s) => ({ ...s, name: v })), { key: `section-name-${section.id}` })} /></Row>
+      <Row label="Name"><TextField label="Name of this section" value={section.name} max={LIMITS.sectionName} late onChange={(v) => api.update((now) => renameSection(now, at(now), v))} /></Row>
       <Row label="Bars"><NumberField label="Bars" value={bars} min={filled} max={LIMITS.bars} onChange={(v, g) => scrub(`${section.id}-${g}`, (now) => setSectionBars(now, at(now), v))} />
         {filled > 1 && <span className="insp-unit">{filled === bars ? 'filled by its music' : `${filled} have music`}</span>}</Row>
       <Row label="Repeats"><NumberField label="Repeats" value={section.repeat} min={1} max={LIMITS.repeat} format={(v) => (v === 1 ? 'Plays once' : `${v} times`)} onChange={(v, g) => scrub(`${section.id}-${g}`, (now) => setSectionRepeat(now, at(now), v))} /></Row>

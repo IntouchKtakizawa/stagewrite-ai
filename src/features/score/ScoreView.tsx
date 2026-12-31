@@ -500,7 +500,7 @@ export function ScoreView({ arrangement }: { arrangement: Arrangement }) {
   }, [ready, toast]);
   useEffect(() => {
     // Also when the browser's own Print is used.
-    const before = () => { if (ready === 'ready') flushSync(() => setPrinting(true)); };
+    const before = () => { if (ready === 'ready' && !document.documentElement.classList.contains('ly-printing')) flushSync(() => setPrinting(true)); };
     const after = () => setPrinting(false);
     window.addEventListener('beforeprint', before);
     window.addEventListener('afterprint', after);
