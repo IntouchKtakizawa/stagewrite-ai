@@ -302,6 +302,11 @@ test('a knob learns an effect, forgets it, and one turn is one undo step', async
   const turn = async (...values: number[]) => { for (const v of values) { await send(page, [0xb0, 30, v]); await page.waitForTimeout(40); } };
   await turn(0, 127, 90, 20, 0);
   await expect(knob).toHaveAttribute('aria-valuenow', (await knob.getAttribute('aria-valuemin'))!);
+  // Another knob takes over without a jump.
+  await send(page, [0xb0, 31, 120]);
+  await expect(bar).toContainText('follows controller 31');
+  await page.waitForTimeout(80);
+  await expect(knob).toHaveAttribute('aria-valuenow', (await knob.getAttribute('aria-valuemin'))!);
   await bar.getByRole('button', { name: 'Done' }).click();
   await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(async () => Number(await knob.getAttribute('aria-valuenow'))).toBe(before);
@@ -314,4 +319,36 @@ test('a knob learns an effect, forgets it, and one turn is one undo step', async
   await expect(bar).toHaveCount(0);
   await turn(0, 127, 60);
   expect(Number(await knob.getAttribute('aria-valuenow'))).toBe(before);
+});
+
+test('a knob leaves an automated control alone', async ({ page }) => {
+  await keyboards(page);
+  await page.addInitScript(() => localStorage.setItem('sw5:learn', JSON.stringify([['volume', 40], ['pan', 41]].map(([target, controller]) => ({ channel: 'lead', target, input: 'Test keys', midi: 0, controller })))));
+  await open(page, { automation: [{ id: 'a', channel: 'lead', target: 'volume', on: true, points: [{ id: 'q', tick: 0, value: 0.5, curve: 'linear' }] }] });
+  await page.getByRole('button', { name: 'MIDI keyboard' }).click();
+  type Mixed = Song & { tracks: { volume: number; pan: number }[] };
+  const lead = async () => (await storedSong<Mixed>(page)).tracks[0], before = (await lead()).volume;
+  for (const controller of [40, 41]) for (const v of [0, 127, 30]) { await send(page, [0xb0, controller, v]); await page.waitForTimeout(40); }
+  // The pan, which has no line, did move.
+  await expect.poll(async () => (await lead()).pan).toBeLessThan(-0.4);
+  expect((await lead()).volume).toBe(before);
+});
+
+test('the lane works with a finger, and nothing is cut off on a phone', async ({ page }) => {
+  await keyboards(page);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await open(page, {}, [4]);
+  await page.evaluate(() => localStorage.setItem('sw5:lane', JSON.stringify({ open: true, control: 64 })));
+  await page.reload();
+  const area = page.locator('.pf-area');
+  await expect(area).toBeVisible();
+  const b = (await area.boundingBox())!;
+  expect(b.x + b.width).toBeLessThanOrEqual(375);
+  expect(b.y + b.height).toBeLessThanOrEqual(812);
+  const cdp = await page.context().newCDPSession(page), at = (x: number) => [{ x: b.x + x, y: b.y + 20 }];
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(30) });
+  for (const x of [60, 90, 120]) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(x) });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect.poll(async () => (await points(page)).map((x) => x.value)).toEqual([1, 0]);
+  await page.screenshot({ path: test.info().outputPath('phone.png') });
 });

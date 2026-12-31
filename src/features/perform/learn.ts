@@ -70,7 +70,8 @@ export function grips(was: Grip | undefined, at: number, stands: number): boolea
 const NOT_KNOBS: readonly number[] = [0, 6, 32, 38, CONTROL.sustain, 98, 99, 100, 101];
 
 export function startLearn(song: () => Pick<ProjectApi, 'current' | 'update'>): () => void {
-  const hands = new Map<string, Grip>(), waiting = new Map<string, { a: Address; at: number }>();
+  // By knob, and not by control: a control that is given to another knob is not in its hand yet.
+  const hands = new Map<string, Grip & { a: Address }>(), waiting = new Map<string, { a: Address; at: number }>();
   let frame = 0;
   const flush = () => {
     frame = 0;
@@ -78,10 +79,10 @@ export function startLearn(song: () => Pick<ProjectApi, 'current' | 'update'>): 
     for (const [key, { a, at }] of waiting) {
       const p = song().current();
       if (!targetExists(p, a.channel, a.target) || isAutomated(p, a.channel, a.target)) { hands.delete(key); continue; }
-      const stands = heightOf(a.target, targetValue(p, a.channel, a.target)), was = hands.get(key);
-      if (!grips(was, at, stands)) { hands.set(key, { at, left: null }); continue; }
+      const stands = heightOf(a.target, targetValue(p, a.channel, a.target)), held = hands.get(key), was = held && same(held.a, a) ? held : undefined;
+      if (!grips(was, at, stands)) { hands.set(key, { a, at, left: null }); continue; }
       const next = song().update((q) => moveTo(q, a, at), { key: `knob-${key}` });
-      hands.set(key, { at, left: heightOf(a.target, targetValue(next, a.channel, a.target)) });
+      hands.set(key, { a, at, left: heightOf(a.target, targetValue(next, a.channel, a.target)) });
     }
     waiting.clear();
   };
@@ -94,8 +95,10 @@ export function startLearn(song: () => Pick<ProjectApi, 'current' | 'update'>): 
       if (!now || now.input !== input || now.midi !== midi || now.controller !== controller) set({ links: withLink(state.links, { ...state.chosen, input, midi, controller }, exists) });
     }
     const link = state.links.find((l) => l.input === input && l.midi === midi && l.controller === controller && exists(l));
-    if (!link) return state.on;
-    waiting.set(`${link.channel}|${link.target}`, { a: { channel: link.channel, target: link.target }, at: d[2] / 127 });
+    const knob = `${input}|${midi}|${controller}`;
+    // A turn that moved nothing here still turned the knob.
+    if (!link) { hands.delete(knob); return state.on; }
+    waiting.set(knob, { a: { channel: link.channel, target: link.target }, at: d[2] / 127 });
     // A page in the background draws no pictures.
     if (document.hidden) flush(); else frame ||= requestAnimationFrame(flush);
     return true;
