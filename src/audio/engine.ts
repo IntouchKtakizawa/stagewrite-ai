@@ -12,7 +12,8 @@ import type { AudioClip, Insert, Patch } from '../state/daw';
 import { loadShapes, readyBuffer } from './clips/buffers';
 import { loadPatches, prepareNotes } from './instruments';
 import type { DeskSpec } from './mix';
-import type { Level } from './desk';
+import { NO_LEVEL, type Level } from './desk';
+import { MasterTap, type MasterListener } from './metering/tap';
 import { chordSpanAt, firstAt, segmentAt, voicingFor, type Arrangement, type RenderedNote } from './arrange';
 import { Player, type ChannelMix } from './player';
 import { drumPaths, instrumentPaths, loadSamples, nearestSamples, pathsFor, type LoadResult } from './samples';
@@ -59,6 +60,9 @@ export interface Anchor { time: number; tick: number; tempo: TempoMap }
 /** End of a song that is being recorded onto. */
 const FAR = 1e9;
 
+/** 20 dB down. */
+const DIM = 0.1;
+
 /** Longest a live key can sound; released well before that in practice. */
 const HOLD_SECONDS = 60;
 
@@ -69,6 +73,16 @@ class Engine {
   analyser: AnalyserNode | null = null;
   /** How loud this device plays. Comes after everything, so it is not part of the song or of an export. */
   private monitor: GainNode | null = null;
+  // Also between the song and this device only: the song itself, which gives way to a reference; both
+  // sides made one; and turned down for a moment.
+  private song: GainNode | null = null;
+  private fold: GainNode | null = null;
+  private dimmer: GainNode | null = null;
+  private songLevel = 1;
+  private mono = false;
+  private dim = false;
+  private masterTap = new MasterTap();
+  private reopened = new Set<() => void>();
   private timer: number | null = null;
   private raf = 0;
   private listeners = new Set<Listener>();
@@ -104,7 +118,11 @@ class Engine {
     if (!ctx) return;
     this.stop();
     ctx.removeEventListener('statechange', this.onContextState);
-    this.player = null; this.analyser = null; this.monitor = null; this.ctx = null;
+    this.player = null; this.analyser = null; this.monitor = null; this.song = null; this.fold = null; this.dimmer = null; this.ctx = null;
+    // Whatever stood in for the song went with the old output.
+    this.songLevel = 1;
+    this.masterTap.attach(null, null);
+    this.reopened.forEach((l) => l());
     void ctx.close().catch(() => { /* it is gone either way */ });
   }
 
@@ -123,7 +141,12 @@ class Engine {
       this.monitor.gain.value = this.monitorLevel;
       this.analyser = ctx.createAnalyser();
       this.analyser.fftSize = 1024;
-      this.player.out.connect(this.analyser).connect(this.monitor).connect(ctx.destination);
+      this.song = ctx.createGain(); this.fold = ctx.createGain(); this.dimmer = ctx.createGain();
+      this.song.gain.value = this.songLevel;
+      this.dimmer.gain.value = this.dim ? DIM : 1;
+      this.foldSides();
+      this.player.out.connect(this.analyser).connect(this.song).connect(this.fold).connect(this.dimmer).connect(this.monitor).connect(ctx.destination);
+      this.masterTap.attach(ctx, this.player.out);
       ctx.addEventListener('statechange', this.onContextState);
       this.ctx = ctx;
     }
@@ -151,6 +174,21 @@ class Engine {
     if (this.ctx) this.monitor?.gain.setTargetAtTime(level, this.ctx.currentTime, 0.02);
   }
 
+  /** Turn this device down for a moment, to talk or to hear the balance quietly. */
+  setDim(on: boolean) { this.dim = on; if (this.ctx) this.dimmer?.gain.setTargetAtTime(on ? DIM : 1, this.ctx.currentTime, 0.02); }
+  /** Hear both sides added up, as on a phone or in a shop. */
+  setMono(on: boolean) { this.mono = on; this.foldSides(); }
+  private foldSides() { if (this.fold) { this.fold.channelCount = this.mono ? 1 : 2; this.fold.channelCountMode = this.mono ? 'explicit' : 'max'; } }
+  /** How much of the song this device plays, while another sound is compared with it. */
+  setSongLevel(level: number) { this.songLevel = level; if (this.ctx) this.song?.gain.setTargetAtTime(level, this.ctx.currentTime, 0.01); }
+  /** Where a sound goes in that is heard on this device and is no part of the song. */
+  get aside(): AudioNode { this.ensure(); return this.fold!; }
+  /** Told when the output was closed, and everything that sounded with it. */
+  onReopen(l: () => void) { this.reopened.add(l); return () => { this.reopened.delete(l); }; }
+  /** Readings of the finished song, before anything that belongs to this device. Costs nothing while nobody listens. */
+  listenMaster(l: MasterListener): () => void { return this.masterTap.listen(l); }
+  spectrum(out: Float32Array) { return this.masterTap.spectrum(out); }
+
   private failures = new Set<(insert: string, message: string) => void>();
   /** Told when an effect had to be taken out of the path. */
   onEffectFailure(l: (insert: string, message: string) => void) { this.failures.add(l); return () => { this.failures.delete(l); }; }
@@ -171,7 +209,9 @@ class Engine {
     return Math.min(1, this.levels(id).peak);
   }
   /** Both sides, and not cut off at 1, so that too loud can be told from loud. */
-  levels(id: string): Level { return this.player?.level(id) ?? { peak: 0, left: 0, right: 0 }; }
+  levels(id: string, seconds?: number): Level { return this.player?.desk.level(id, seconds) ?? NO_LEVEL; }
+  /** Nobody looks at the meter of this channel any more. */
+  unmeter(id: string) { this.player?.desk.unmeter(id); }
 
   preload(instrument: InstrumentId, drums = false): Promise<LoadResult> {
     return loadSamples([...instrumentPaths(instrument), ...instrumentPaths('bass'), ...(drums ? drumPaths() : [])], this.ensure());

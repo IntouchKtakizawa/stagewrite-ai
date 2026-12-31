@@ -4,7 +4,7 @@ import { mixLevels } from '../audio/mix';
 import { busOf, newBus, removeBus, setOutput, stripOf } from './mixer';
 import { channelOrder, channelVolume, newProject, newTrack, parseProject, setChannelVolume, setLook, type Project } from './project';
 import {
-  canStep, dissolve, duplicateMany, giveBus, hiddenIn, makeStack, membersOf, newStack, ownBusOf, placeChannels, removeMany, restoreMany, setHidden, setMany, setVolumes, shownOrder, stackBus, stackOf, stepChannels, takeBus, updateStack,
+  canStep, dissolve, duplicateMany, giveBus, hiddenIn, linkedWith, linkStack, makeStack, membersOf, moveTogether, newStack, ownBusOf, placeChannels, removeMany, restoreMany, setHidden, setMany, setVolumes, shownOrder, stackBus, stackOf, stepChannels, takeBus, updateStack,
 } from './stacks';
 
 const song = (): Project => ({ ...newProject(), tracks: ['a', 'b', 'c', 'd'].map((id) => ({ ...newTrack('piano', id), id })) });
@@ -134,6 +134,19 @@ describe('several at once', () => {
     expect(channelVolume(p, 'b')).toBeCloseTo(0.1);
     expect(channelVolume(p, 'c')).toBeCloseTo(0.4);
     expect(channelVolume(p, 'd')).toBeCloseTo(0.8);
+  });
+  describe('with its faders tied together', () => {
+    const tied = () => linkStack([['b', 0.4], ['d', 0.2]].reduce((p, [id, v]) => setChannelVolume(p, id as string, v as number), folder()), 'f', true);
+    const both = (p: Project) => [channelVolume(p, 'b'), channelVolume(p, 'd')];
+    it('is kept with the song, and can be undone', () => { expect(read(tied()).stacks).toEqual([{ ...F, linked: true }]); expect(linkStack(tied(), 'f', false).stacks).toEqual([F]); const p = tied(); expect(linkStack(p, 'f', true)).toBe(p); });
+    it('finds what moves with a fader, and only for folders that are tied', () => { expect(linkedWith(tied(), ['d']).sort()).toEqual(['b', 'd']); expect(linkedWith(tied(), ['a'])).toEqual(['a']); expect(linkedWith(folder(), ['d'])).toEqual(['d']); });
+    it('moves by the same number of decibels and leaves the rest alone', () => { const p = moveTogether(tied(), ['b', 'd'], 'd', 0.1); expect(both(p)[0]).toBeCloseTo(0.2); expect(both(p)[1]).toBeCloseTo(0.1); expect(channelVolume(p, 'a')).toBe(channelVolume(tied(), 'a')); });
+    it('stops all of them when the loudest is at full level', () => { const [b, d] = both(moveTogether(tied(), ['b', 'd'], 'd', 1)); expect(b).toBeCloseTo(1); expect(d).toBeCloseTo(0.5); });
+    it('finds the old balance again after silence, also when the song was saved meanwhile', () => {
+      const low = read(moveTogether(tied(), ['b', 'd'], 'b', 0)); expect(Math.max(...both(low))).toBeLessThan(0.001);
+      const [b, d] = both(moveTogether(low, ['b', 'd'], 'b', 0.4)); expect(b).toBeCloseTo(0.4); expect(d).toBeCloseTo(0.2);
+    });
+    it('leaves a track that is silent as it is', () => { const p = setChannelVolume(tied(), 'd', 0); expect(both(moveTogether(p, ['b', 'd'], 'b', 0.8))).toEqual([0.8, 0]); expect(both(moveTogether(p, ['b', 'd'], 'd', 0.5))).toEqual([0.4, 0.5]); });
   });
   it('names a new folder so that it can be told apart', () => {
     expect(newStack({ stacks: [{ ...F, name: 'Folder' }] }).name).toBe('Folder 2');

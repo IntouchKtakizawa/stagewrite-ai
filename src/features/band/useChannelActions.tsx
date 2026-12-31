@@ -13,7 +13,7 @@ import { DAW_LIMITS } from '../../state/daw';
 import { freeze, holds, isFrozen, unfreeze } from '../../state/freeze';
 import { addBus, addInserts, busOf, channelName, copyStrip, groupChannels, moveBus, newBus, pasteStrip, placeBounce, removeInsert, setChannelPan, setOutput, updateBus } from '../../state/mixer';
 import {
-  canStep, dissolve, duplicateMany, giveBus, hiddenIn, isOn, makeStack, membersOf, newStack, ownBusOf, placeChannels, removeMany, restoreMany, setHidden, setMany, setVolumes, shownOrder, stackBus, stackOf, stacksFull, stepChannels, takeBus, updateStack,
+  canStep, dissolve, duplicateMany, giveBus, hiddenIn, isOn, linkedWith, linkStack, makeStack, membersOf, moveTogether, newStack, ownBusOf, placeChannels, removeMany, restoreMany, setHidden, setMany, setVolumes, shownOrder, stackBus, stackOf, stacksFull, stepChannels, takeBus, updateStack,
 } from '../../state/stacks';
 import { CHAINS } from '../mixer/chains';
 import { copyChannel, useCopied } from '../mixer/clipboard';
@@ -130,8 +130,10 @@ export function useChannelActions() {
   };
   const show = (ids: readonly string[]) => update((prev) => setHidden(prev, ids, false));
   /** Hear a level while its fader is still moving, without rebuilding the song. */
-  const previewVolume = (id: string, v: number) => preview(setVolumes(api.current(), together(api.current(), id), id, v));
-  const setVolume = (id: string, v: number, key?: string) => update((prev) => setVolumes(prev, together(prev, id), id, v), { key });
+  const levelled = (p: Project, id: string, v: number) => { const chosen = together(p, id), all = linkedWith(p, chosen); return all.length > chosen.length || p.stacks.some((s) => s.linked && s.id === stackOf(p, id)?.id) ? moveTogether(p, all, id, v) : setVolumes(p, chosen, id, v); };
+  const previewVolume = (id: string, v: number) => preview(levelled(api.current(), id, v));
+  const setVolume = (id: string, v: number, key?: string) => update((prev) => levelled(prev, id, v), { key });
+  const link = (id: string, on: boolean) => update((prev) => linkStack(prev, id, on));
   const previewPan = (id: string, pan: number) => preview(setChannelPan(api.current(), id, pan));
   const setPan = (id: string, pan: number, key?: string) => update((prev) => setChannelPan(prev, id, pan), { key });
 
@@ -187,6 +189,7 @@ export function useChannelActions() {
       { id: 'fold', label: s.closed ? 'Unfold' : 'Fold', run: () => fold(id, !s.closed) },
       { id: 'choose', label: ids.length === 1 ? 'Select its track' : `Select its ${ids.length} tracks`, run: () => { setView({ picked: new Set(ids) }); setUi({ trackId: ids[0] }); } },
       { id: 'solo', label: 'Solo', checked: (bus ? [bus.id] : ids).every((x) => isOn(p, x, 'solo')), run: () => update((prev) => { const own = bus ? [bus.id] : ids; return setMany(prev, own, 'solo', !own.every((x) => isOn(prev, x, 'solo'))); }) },
+      { id: 'link', label: 'Move its faders together', checked: !!s.linked, run: () => link(id, !s.linked) },
       { id: 'rename', label: 'Rename', run: startRename },
       ...stepItems(ids, true),
       colourItem(s.colour, (colour) => update((prev) => updateStack(prev, id, { colour }))),
@@ -361,5 +364,5 @@ export function useChannelActions() {
     ];
   };
 
-  return { createBus, busesFull, group, starts, fold, folder, place, manyItems, hiddenItems, setAll, hide, show, channelItems, recolour, copy, paste, bounce, add, addAudio, full, duplicate, remove, rename, move, toggle, previewVolume, setVolume, previewPan, setPan, soundItems, addItems, menuItems };
+  return { createBus, busesFull, group, starts, fold, link, folder, place, manyItems, hiddenItems, setAll, hide, show, channelItems, recolour, copy, paste, bounce, add, addAudio, full, duplicate, remove, rename, move, toggle, previewVolume, setVolume, previewPan, setPan, soundItems, addItems, menuItems };
 }

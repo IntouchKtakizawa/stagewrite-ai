@@ -108,6 +108,29 @@ export function updateStack(p: Project, id: string, patch: Partial<Pick<TrackSta
   return was.bus ? updateBus(out, was.bus, { name: next.name, colour: next.colour }) : out;
 }
 
+/** Tie the faders of a folder together, or let each go alone again. */
+export function linkStack(p: Project, id: string, on: boolean): Project {
+  return p.stacks.some((s) => s.id === id && !!s.linked !== on) ? { ...p, stacks: p.stacks.map((s) => { if (s.id !== id) return s; const { linked: _was, ...rest } = s; return on ? { ...rest, linked: true } : rest; }) } : p;
+}
+/** What moves when a fader is moved: `ids`, and every track whose folder ties it to one of them. */
+export function linkedWith(p: Project, ids: readonly string[]): string[] {
+  const all = new Set(ids);
+  for (const id of ids) { const s = stackOf(p, id); if (s?.linked) for (const k of membersOf(p, s.id)) all.add(k); }
+  return [...all];
+}
+/** -80 dB: as good as silent, and still enough to find the way back to the old balance. */
+const HUSH = 1e-4;
+/**
+ * Set the level of one channel and move the others by as many decibels, as one fader for all of them. The
+ * balance holds: they stop together once the loudest is at full level, and come back from silence as they were.
+ */
+export function moveTogether(p: Project, ids: readonly string[], id: string, volume: number): Project {
+  const levels = ids.map((k) => channelVolume(p, k)), was = channelVolume(p, id);
+  if (!(was > 0)) return setChannelVolume(p, id, volume);
+  const ratio = Math.min(Math.max(HUSH, volume) / was, 1 / Math.max(...levels));
+  return ids.reduce((q, k, i) => (levels[i] > 0 ? setChannelVolume(q, k, levels[i] * ratio) : q), p);
+}
+
 /** Let the tracks of a folder go through a bus of their own. */
 export function giveBus(p: Project, id: string, bus: Bus): Project {
   const s = p.stacks.find((x) => x.id === id);

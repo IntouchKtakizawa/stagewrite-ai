@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { engine } from '../audio/engine';
 import { BPM_MAX, BPM_MIN, chordSymbol, clampBpm, MODES, noteName } from '../music/theory';
 import { tempoOf } from '../music/tempo';
 import { positionAt } from '../music/metre';
@@ -20,6 +19,8 @@ import { useLayout } from './layout';
 import { startRecording, stopRecording, useRecording } from './recording';
 import { setPlayScope, usePlayhead, useTransport } from './transport';
 import { useStudio } from './studio';
+import { readLevel, watchLevel } from '../features/band/meters';
+import { MonitorReminder } from '../features/meters/Monitoring';
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
 
@@ -88,14 +89,14 @@ function Meter() {
   const playing = useTransport((s) => s.status === 'playing');
   useEffect(() => {
     let raf = 0, level = 0, peak = 0, since = 0;
-    const buf = new Float32Array(1024);
+    const off = playing ? watchLevel('master') : () => {};
     const show = () => {
       if (lit.current) lit.current.style.clipPath = `inset(0 ${(1 - level) * 100}% 0 0)`;
       if (mark.current) { mark.current.style.left = `${peak * 100}%`; mark.current.style.opacity = peak > 0.01 ? '1' : '0'; }
     };
     const draw = (now: number) => {
-      let top = 0;
-      if (playing) { engine.analyser?.getFloatTimeDomainData(buf); for (const v of buf) { const a = v < 0 ? -v : v; if (a > top) top = a; } }
+      // The louder side, as on the master strip.
+      const top = playing ? readLevel('master', now).peak : 0;
       const at = place(20 * Math.log10(top || 1e-6));
       level = Math.max(at, level - 0.02);
       if (at >= peak) { peak = at; since = now; } else if (now - since > 1200) peak = Math.max(at, peak - 0.015);
@@ -105,7 +106,7 @@ function Meter() {
     if (playing) raf = requestAnimationFrame(draw);
     // After a stop the bar falls from where it was instead of vanishing.
     else { const inset = /inset\(0(?:px)? ([\d.]+)%/.exec(lit.current?.style.clipPath ?? ''); level = peak = inset ? 1 - Number(inset[1]) / 100 : 0; if (level > 0) raf = requestAnimationFrame(draw); }
-    return () => cancelAnimationFrame(raf);
+    return () => { cancelAnimationFrame(raf); off(); };
   }, [playing]);
   return (
     <div className="meter" title="Output level in dB" aria-hidden>
@@ -235,6 +236,7 @@ export function TransportBar({ onStart }: { onStart: () => void }) {
             <button type="button" aria-pressed={scope === 'song'} title="Play the whole song" onClick={() => setPlayScope('song')}>Song</button>
             <button type="button" aria-pressed={scope === 'section'} title={tip('play.section', 'Play only the open section')} onClick={() => setPlayScope('section')}>Section</button>
           </div>
+          <MonitorReminder />
           <Meter />
         </div>
       )}
