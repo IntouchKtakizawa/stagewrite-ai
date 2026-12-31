@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { BPM_MAX, BPM_MIN, chordSymbol, clampBpm, MODES, noteName } from '../music/theory';
 import { tempoOf } from '../music/tempo';
 import { positionAt } from '../music/metre';
@@ -13,6 +13,7 @@ import { namesIn, setSectionKey } from '../state/keys';
 import { nearestShift } from '../features/inspector/song';
 import { SectionKeyFields, SectionMetre, SongMetre, type MetreRow } from '../features/arrange/Metre';
 import { keyText, metreChoices, useMetre } from '../features/arrange/useMetre';
+import { announce } from './announce';
 import { tipOf, useAllCommands } from './commands';
 import { useAudition } from './audition';
 import { useLayout } from './layout';
@@ -85,6 +86,22 @@ const FLOOR = -48;
 const SCALE = [-36, -24, -12, 0];
 const place = (db: number) => Math.min(1, Math.max(0, 1 - db / FLOOR));
 
+/** Says that recording has begun, and on what. Where a recording is kept, that is said where it is put on its track. */
+function RecordingWords() {
+  const studio = useStudio(), { kind, name, recording } = useRecordTarget(studio);
+  const names = useRecording((s) => s.arms.map((a) => a.id).join()).split(',').flatMap((id) => studio.project.tracks.find((t) => t.id === id)?.name ?? []);
+  // The song has to be running: until then the sounds may still be loading, or it may not start.
+  const on = useTransport((s) => s.status === 'playing') && recording, notes = kind === 'notes';
+  const said = useEffectEvent(() => announce(notes ? `Recording notes on ${name}` : `Recording on ${names.join(' and ') || name}`));
+  const ended = useEffectEvent(() => { if (notes) announce('Recording stopped'); });
+  const was = useRef(false);
+  useEffect(() => {
+    if (on) said(); else if (was.current) ended();
+    was.current = on;
+  }, [on]);
+  return null;
+}
+
 /** Level of the whole mix. The peak stays for a moment, so short hits can be read. */
 function Meter() {
   const lit = useRef<HTMLElement>(null);
@@ -120,10 +137,11 @@ function Meter() {
 }
 
 function useSongSettings() {
-  const { project: p, api, flats } = useStudio();
+  const { project: p, api, flats, spell } = useStudio();
   const { update } = api;
   const setTonic = (pc: number) => update((prev) => { const up = (pc - prev.tonic + 12) % 12; return transposeSong(prev, up > 6 ? up - 12 : up); });
-  const keyName = (pc: number) => `${prettySymbol(noteName(pc, flats))} ${MODES[p.mode].label}`;
+  // Each key by its own usual name, as in the details of the song.
+  const keyName = (pc: number) => keyText({ tonic: pc, mode: p.mode }, spell ? undefined : flats);
   return {
     setTonic, keyName,
     setTempo: (v: number, key: string) => update((prev) => ({ ...prev, bpm: clampBpm(v) }), { key }),
@@ -189,7 +207,7 @@ export function TransportBar({ onStart }: { onStart: () => void }) {
   const setMetre = (ts: TimeSignature) => (own ? metre.setSection(here.section.id, ts) : metre.setSong(ts));
   const ways = groupings(here.ts), grouped = groupsLabel(groupUnits(here.ts));
   const meters: MenuItem[] = [
-    ...(own ? [{ id: 'song', label: `Same as the song, ${tsLabel(p.timeSig)}`, run: () => metre.setSection(here.section.id, null) }] : []),
+    ...(own ? [{ id: 'song', label: `Song, ${tsLabel(p.timeSig)}`, run: () => metre.setSection(here.section.id, null) }] : []),
     ...metreChoices(here.ts).map((ts, i): MenuItem => ({ id: tsLabel(ts), label: tsLabel(ts), rule: !!own && i === 0, checked: tsLabel(ts) === tsLabel(here.ts), run: () => setMetre(ts) })),
     ...(ways.length > 1 ? ways.map((g, i): MenuItem => ({ id: groupsLabel(g), label: `Beats ${groupsLabel(g)}`, rule: i === 0, checked: groupsLabel(g) === grouped, run: () => setMetre({ num: here.ts.num, den: here.ts.den, groups: g }) })) : []),
   ];
@@ -200,11 +218,12 @@ export function TransportBar({ onStart }: { onStart: () => void }) {
     ? Array.from({ length: 12 }, (_, pc): MenuItem => ({ id: String(pc), label: keyText({ tonic: pc, mode: ownKey.mode }, spell ? undefined : flats), checked: pc === ownKey.tonic, run: () => moveHere(pc) }))
     : [
       ...Array.from({ length: 12 }, (_, pc): MenuItem => ({ id: String(pc), label: keyName(pc), checked: pc === p.tonic, run: () => setTonic(pc) })),
-      { id: 'only', label: 'Change the key, not the music', rule: true, items: Array.from({ length: 12 }, (_, pc): MenuItem => ({ id: `only-${pc}`, label: keyName(pc), checked: pc === p.tonic, run: () => api.update((now) => ({ ...now, tonic: pc })) })) },
+      { id: 'only', label: 'Only change the key', rule: true, items: Array.from({ length: 12 }, (_, pc): MenuItem => ({ id: `only-${pc}`, label: keyName(pc), checked: pc === p.tonic, run: () => api.update((now) => ({ ...now, tonic: pc })) })) },
     ];
 
   return (
     <section className="transport" aria-label="Transport">
+      <RecordingWords />
       <div className="transport-buttons">
         <button type="button" className="t-btn" aria-label="Go to start" title={tip('play.start', 'Go to start')} onClick={onStart}><IconToStart size={18} /></button>
         <button type="button" className={`t-btn play ${running ? 'on' : ''} ${status}`} aria-label={running ? 'Stop' : 'Play'} title={tip('play.toggle', running ? 'Stop' : 'Play')} onClick={togglePlay}>
@@ -229,8 +248,8 @@ export function TransportBar({ onStart }: { onStart: () => void }) {
           {p.tempo.length ? <button type="button" className="lcd-small lcd-varies" aria-label="The tempo varies. Show where" title="The tempo changes further on" onClick={() => raiseLevel('advanced', 'Changing the tempo')} disabled={advanced}>varies</button> : <span className="lcd-small">BPM</span>}
         </div>
         {!phone && !simple && <div className="lcd-cell lcd-meter">
-          <MenuButton className="lcd-btn lcd-big" label={`Time signature, ${tsFullLabel(here.ts)}${own ? ` in ${here.section.name}` : ''}`} items={meters}>{tsLabel(here.ts)}</MenuButton>
-          <span className="lcd-small">Time</span>
+          <MenuButton className="lcd-btn lcd-big" label={`Metre, ${tsFullLabel(here.ts)}${own ? ` in ${here.section.name}` : ''}`} items={meters}>{tsLabel(here.ts)}</MenuButton>
+          <span className="lcd-small">Metre</span>
         </div>}
         {!phone && <div className="lcd-cell lcd-key">
           <MenuButton className="lcd-btn lcd-big" label={ownKey ? `Key, ${keyText(ownKey, spell ? undefined : flats)} in ${here.section.name}. Changing it transposes the section` : `Key, ${keyName(p.tonic)}. Changing it transposes the song`} items={keys}>{prettySymbol(noteName(names.key.tonic, names.flats))}</MenuButton>

@@ -18,7 +18,7 @@ function MetreFields({ row: Row, label, value, same, onPick }: { row: MetreRow; 
     <>
       <Row label="Metre"><select className="select" aria-label={label} value={value ? tsLabel(value) : ''} title="Chords stay in their bars. Notes stay where they are"
         onChange={(e) => onPick(metreChoices(shown).find((x) => tsLabel(x) === e.target.value) ?? null)}>
-        {same && <option value="">Same as the song, {tsLabel(same)}</option>}{metreChoices(shown).map((x) => <option key={tsLabel(x)}>{tsLabel(x)}</option>)}</select></Row>
+        {same && <option value="">Song, {tsLabel(same)}</option>}{metreChoices(shown).map((x) => <option key={tsLabel(x)}>{tsLabel(x)}</option>)}</select></Row>
       {value && ways.length > 1 && <Row label="Beats"><select className="select" aria-label={`${label}, how its beats are grouped`} value={now} title="Where the beats of a bar fall: beams, slashes, clicks and the band follow them"
         onChange={(e) => { const groups = ways.find((g) => groupsLabel(g) === e.target.value); if (groups) onPick({ num: value.num, den: value.den, groups }); }}>
         {!ways.some((g) => groupsLabel(g) === now) && <option>{now}</option>}{ways.map((g) => <option key={groupsLabel(g)}>{groupsLabel(g)}</option>)}</select></Row>}
@@ -54,7 +54,7 @@ export function SectionKeyFields({ index, row: Row }: { index: number; row: Metr
   return (
     <>
       <Row label="Key"><select className="select" aria-label="Key of this section" value={shown ? shown.tonic : ''} onChange={(e) => (e.target.value === '' ? set(null) : pick(Number(e.target.value)))}>
-        <option value="">Same as the song, {keyText(p, forced)}</option>
+        <option value="">Song, {keyText(p, forced)}</option>
         {Array.from({ length: 12 }, (_, pc) => <option key={pc} value={pc}>{prettySymbol(noteName(pc, forced ?? prefersFlats(pc, now.mode)))}</option>)}</select></Row>
       {to && (
         <div className="key-ask" role="group" aria-label={`Change key of this section to ${keyText(to, forced)}`}>

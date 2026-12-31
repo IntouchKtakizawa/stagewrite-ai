@@ -56,7 +56,7 @@ const CHOICES = {
 } satisfies { [K in Exclude<keyof ComposeOptions, 'fit'>]: Choice<ComposeOptions[K]> };
 type ChoiceKey = keyof typeof CHOICES;
 const FIELDS: Record<WriteKind, [ChoiceKey, string][]> = {
-  chords: [['cadence', 'Ending'], ['harmonicRhythm', 'Chords change'], ['complexity', 'Colour']],
+  chords: [['cadence', 'Ending'], ['harmonicRhythm', 'Chords change'], ['complexity', 'Richness']],
   melody: [['density', 'Notes'], ['contour', 'Shape'], ['spread', 'Range'], ['ending', 'Ends']],
   harmony: [['side', 'Voice']], bass: [['bass', 'Style']], accompaniment: [['comp', 'Pattern']], variation: [['vary', 'Change']],
 };

@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { engine } from '../../audio/engine';
+import { announce } from '../../app/announce';
 import { useCommands, type Command } from '../../app/commands';
 import { getUi, selectNotes, setUi, type Studio } from '../../app/studio';
 import { setPlayScope } from '../../app/transport';
@@ -112,6 +113,11 @@ export function useRollCommands({ studio, notes, selected, grid, snap, bar, beat
     setRoll({ clip: list.map((n) => ({ ...n, start: n.start - list[0].start })) });
   };
 
+  const remove = () => {
+    const n = chosen().length;
+    if (edit((l) => deleteNotes(l, selected), { select: [] })) announce(`${n === 1 ? 'Note' : plural(n)} removed, ${plural(notes.length - n)} left`);
+  };
+
   const step = (dir: 1 | -1) => {
     if (!notes.length) return;
     const list = chosen();
@@ -179,14 +185,14 @@ export function useRollCommands({ studio, notes, selected, grid, snap, bar, beat
   };
 
   const commands: Command[] = [
-    { id: 'edit.cut', label: 'Cut', menu: 'Edit', group: 'clipboard', keys: ['Mod+X'], enabled: some, run: () => { copy(); edit((l) => deleteNotes(l, selected), { select: [] }); } },
+    { id: 'edit.cut', label: 'Cut', menu: 'Edit', group: 'clipboard', keys: ['Mod+X'], enabled: some, run: () => { copy(); remove(); } },
     { id: 'edit.copy', label: 'Copy', menu: 'Edit', group: 'clipboard', keys: ['Mod+C'], enabled: some, run: copy },
     { id: 'edit.paste', label: 'Paste at playhead', menu: 'Edit', group: 'clipboard', keys: ['Mod+V'], enabled: r.clip.length > 0 && !!track, run: () => { const at = here(); place(r.clip, snap ? Math.min(snapDown(length - 1, grid, bar), snapNear(at, grid, bar)) : Math.round(at), length); } },
     { id: 'edit.duplicate', label: 'Duplicate', menu: 'Edit', group: 'clipboard', keys: ['Mod+D'], enabled: some, run: () => {
       const s = noteSpan(notes, selected)!, list = chosen();
       place(list.map((n) => ({ ...n, start: n.start - s.start })), s.start + duplicateOffset(s, grid, beat, bar), length);
     } },
-    { id: 'edit.delete', label: 'Delete', menu: 'Edit', group: 'clipboard', keys: ['Backspace', 'Delete'], enabled: some, run: () => edit((l) => deleteNotes(l, selected), { select: [] }) },
+    { id: 'edit.delete', label: 'Delete', menu: 'Edit', group: 'clipboard', keys: ['Backspace', 'Delete'], enabled: some, run: remove },
     { id: 'edit.selectAll', label: 'Select all notes', menu: 'Edit', group: 'select', keys: ['Mod+A'], enabled: notes.length > 0, run: () => selectNotes(notes.map((n) => n.id)) },
     { id: 'edit.selectNone', label: 'Select none', menu: 'Edit', group: 'select', keys: ['Escape'], enabled: some, run: () => selectNotes([]) },
     { id: 'edit.next', label: 'Select next note', menu: 'Edit', group: 'select', keys: some ? ['Alt+ArrowRight'] : ['Alt+ArrowRight', 'ArrowRight'], enabled: notes.length > 0, repeat: true, run: () => step(1) },

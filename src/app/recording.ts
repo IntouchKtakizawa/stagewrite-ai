@@ -24,6 +24,7 @@ import { addRecording, clipsFrom, withoutUnder, type Leg } from '../state/record
 import { dropAudio, keepStorage, listAudio, storageRoom, writeAudio, type TakeInfo } from '../state/assets';
 import { addTrack, LIMITS, type Project, type ProjectApi } from '../state/project';
 
+import { announce } from './announce';
 import { audition } from './audition';
 import { keepAwake } from './awake';
 import { trackToRecord } from './recordTarget';
@@ -560,10 +561,12 @@ function place(api: ProjectApi, r: Running, kept: readonly { part: Part; clips: 
   if (all(p) === p) { say(`${names(there)} ${there.length > 1 ? 'are' : 'is'} stored in My Sounds. The song holds no more regions.`, undefined, true); return; }
   api.update(all);
   setUi({ clipIds: new Set(there.map((k) => k.clips.find((c) => !c.mute)!.id)), trackId: there[0].part.take.trackId });
+  const heard = Math.max(...there.map((k) => k.clips.find((c) => !c.mute)!.length));
+  announce(`Recording stopped. ${names(there)} kept, ${heard.toFixed(1)} seconds`);
   const lostMs = Math.round(Math.max(...there.map((k) => k.lost)) * 1000);
   if (lostMs > 2) say(`The browser could not keep up and lost ${lostMs} ms of sound. Close other tabs before the next take.`, undefined, true);
-  if (clipped.has('device')) say('The input was too loud and is distorted. Turn it down at the microphone or interface and record again.', undefined, true);
-  else if (clipped.has('gain')) say('The gain of the input made the recording too loud, so it is distorted. Turn the gain down and record again.', undefined, true);
+  if (clipped.has('device')) say('Too loud, so it is distorted. Turn the microphone or interface down and record again.');
+  else if (clipped.has('gain')) say('Too loud, so it is distorted. Turn the gain of the input down and record again.');
 }
 
 // ---------- what was just played ----------

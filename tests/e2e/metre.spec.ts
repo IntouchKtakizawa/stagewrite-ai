@@ -31,7 +31,7 @@ test('a section can have its own metre, and the ruler, the transport and the sco
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page);
   expect(await metres(page)).toEqual([]);
-  await expect(time(page)).toHaveAccessibleName('Time signature, 4/4');
+  await expect(time(page)).toHaveAccessibleName('Metre, 4/4');
   const once = await signs(page).count();
   expect(once).toBeGreaterThan(0);
 
@@ -49,10 +49,10 @@ test('a section can have its own metre, and the ruler, the transport and the sco
   // The transport shows the metre and the beat at the playhead.
   const ruler = (await page.locator('.arr-ruler').boundingBox())!, places = await page.locator('.arr-metre').evaluateAll((l) => l.map((x) => x.parentElement!.getBoundingClientRect().left));
   await page.mouse.click(places[1] + 2, ruler.y + ruler.height - 4);
-  await expect(time(page)).toHaveAccessibleName('Time signature, 3/4 in Waltz');
+  await expect(time(page)).toHaveAccessibleName('Metre, 3/4 in Waltz');
   await expect(page.locator('.lcd-position .lcd-big')).toHaveText(/^\s*3\.1\.1$/);
   await page.mouse.click(places[2] + 2, ruler.y + ruler.height - 4);
-  await expect(time(page)).toHaveAccessibleName('Time signature, 4/4');
+  await expect(time(page)).toHaveAccessibleName('Metre, 4/4');
   await expect(page.locator('.lcd-position .lcd-big')).toHaveText(/^\s*5\.1\.1$/);
 
   // It is saved with the song.
@@ -69,7 +69,7 @@ test('a section can have its own metre, and the ruler, the transport and the sco
   await page.getByRole('menuitemcheckbox', { name: '6/8' }).click();
   await expect.poll(() => metres(page)).toEqual(['4/4', '6/8', '4/4']);
   await time(page).click();
-  await page.getByRole('menuitem', { name: 'Same as the song, 4/4' }).click();
+  await page.getByRole('menuitem', { name: 'Song, 4/4' }).click();
   await expect.poll(() => metres(page)).toEqual([]);
   await page.locator('.arr-lanes').focus();
   await page.keyboard.press('ControlOrMeta+z');
@@ -93,7 +93,7 @@ test('a section can have its own key and grouped beats, on screen and on paper',
   await page.getByLabel('Metre of this section', { exact: true }).selectOption('7/8');
   await page.getByLabel('Metre of this section, how its beats are grouped').selectOption('3+2+2');
   await expect(page.getByLabel('Metre of this section, how its beats are grouped').locator('option:checked')).toHaveText('3+2+2');
-  await expect(time(page)).toHaveAccessibleName('Time signature, 4/4');
+  await expect(time(page)).toHaveAccessibleName('Metre, 4/4');
   await page.getByLabel('Key of this section').selectOption({ label: 'E♭' });
   const ask = page.getByRole('group', { name: 'Change key of this section to E♭ Major' });
   await shot(page, 'key-ask');

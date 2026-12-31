@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { IconX } from '../components/Icons';
 import { uid } from '../music/theory';
+import { useSaid } from './announce';
 import type { ToastAction, ToastFn } from './studio';
 
 interface Item { id: string; msg: string; action?: ToastAction; stay?: boolean }
@@ -23,9 +24,9 @@ function Toast({ item, dismiss }: { item: Item; dismiss: (id: string) => void })
   // Time stops while the pointer or focus is on the message, so there is always time to reach its button.
   useEffect(() => {
     if (held || stay) return;
-    const t = setTimeout(() => dismiss(id), action ? 8000 : 4000);
+    const t = setTimeout(() => dismiss(id), Math.max(action ? 8000 : 4000, msg.length * 80));
     return () => clearTimeout(t);
-  }, [held, stay, id, action, dismiss]);
+  }, [held, stay, id, msg, action, dismiss]);
   return (
     <div className="toast" onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}>
       <span>{msg}</span>
@@ -33,6 +34,12 @@ function Toast({ item, dismiss }: { item: Item; dismiss: (id: string) => void })
       {stay && <button type="button" className="toast-close" aria-label="Dismiss" onClick={() => dismiss(id)}><IconX size={16} /></button>}
     </div>
   );
+}
+
+/** The same words twice in a row are a new node, so they are read twice. */
+function Said() {
+  const { text, n } = useSaid();
+  return <div className="sr-only" role="status" aria-live="polite" data-said>{text && <span key={n}>{text}</span>}</div>;
 }
 
 export function Toasts({ toasts, dismiss }: { toasts: Item[]; dismiss: (id: string) => void }) {
@@ -46,8 +53,11 @@ export function Toasts({ toasts, dismiss }: { toasts: Item[]; dismiss: (id: stri
     if (!el.matches(':popover-open')) el.showPopover();
   }, [last]);
   return (
+    <>
     <div className="toasts" ref={ref} popover="manual" role="status" aria-live="polite" aria-atomic="false">
       {toasts.map((t) => <Toast key={t.id} item={t} dismiss={dismiss} />)}
     </div>
+    <Said />
+    </>
   );
 }

@@ -27,11 +27,11 @@ export const INSTRUMENT_INFO: Record<InstrumentId, InstrumentInfo> = {
   epiano: { label: 'Electric piano', category: 'Keys', range: [28, 103], gm: 4 },
   organ: { label: 'Organ', category: 'Keys', range: [36, 96], gm: 16 },
   vibraphone: { label: 'Vibraphone', category: 'Mallets', range: [53, 89], gm: 11 },
-  'guitar-clean': { label: 'Clean electric', category: 'Guitars', range: [40, 86], gm: 27 },
-  'guitar-nylon': { label: 'Nylon acoustic', category: 'Guitars', range: [40, 83], gm: 24 },
+  'guitar-clean': { label: 'Clean electric guitar', category: 'Guitars', range: [40, 86], gm: 27 },
+  'guitar-nylon': { label: 'Nylon guitar', category: 'Guitars', range: [40, 83], gm: 24 },
   'guitar-jazz': { label: 'Jazz guitar', category: 'Guitars', range: [40, 86], gm: 26 },
-  'guitar-overdrive': { label: 'Overdrive', category: 'Guitars', range: [40, 86], gm: 29 },
-  'guitar-distortion': { label: 'Distortion', category: 'Guitars', range: [40, 86], gm: 30 },
+  'guitar-overdrive': { label: 'Overdriven guitar', category: 'Guitars', range: [40, 86], gm: 29 },
+  'guitar-distortion': { label: 'Distorted guitar', category: 'Guitars', range: [40, 86], gm: 30 },
   // General MIDI has no ukulele: nylon guitar is the usual stand-in.
   ukulele: { label: 'Ukulele', category: 'Guitars', range: [60, 88], gm: 24 },
   strings: { label: 'String ensemble', category: 'Strings', range: [28, 96], gm: 48 },
@@ -69,11 +69,11 @@ export const INSTRUMENTS: Record<ChordInstrument, { label: string; kind: 'keys' 
   epiano: { label: 'Electric piano', kind: 'keys' },
   organ: { label: 'Organ', kind: 'keys' },
   vibraphone: { label: 'Vibraphone', kind: 'keys' },
-  'guitar-clean': { label: 'Clean electric', kind: 'guitar' },
-  'guitar-nylon': { label: 'Nylon acoustic', kind: 'guitar' },
+  'guitar-clean': { label: 'Clean electric guitar', kind: 'guitar' },
+  'guitar-nylon': { label: 'Nylon guitar', kind: 'guitar' },
   'guitar-jazz': { label: 'Jazz guitar', kind: 'guitar' },
-  'guitar-overdrive': { label: 'Overdrive', kind: 'guitar' },
-  'guitar-distortion': { label: 'Distortion', kind: 'guitar' },
+  'guitar-overdrive': { label: 'Overdriven guitar', kind: 'guitar' },
+  'guitar-distortion': { label: 'Distorted guitar', kind: 'guitar' },
   ukulele: { label: 'Ukulele', kind: 'ukulele' },
   strings: { label: 'String ensemble', kind: 'keys' },
   pad: { label: 'Synth pad', kind: 'keys' },
@@ -82,7 +82,7 @@ export const INSTRUMENTS: Record<ChordInstrument, { label: string; kind: 'keys' 
 export type CompStyle = 'sustain' | 'pulse' | 'strum' | 'arp' | 'offbeat';
 export type BassStyle = 'off' | 'root' | 'eighths' | 'fifths' | 'walk';
 export const COMP_STYLES: { value: CompStyle; label: string }[] = [
-  { value: 'sustain', label: 'Pads' }, { value: 'pulse', label: 'Pulse' }, { value: 'strum', label: 'Strum' }, { value: 'arp', label: 'Arp' }, { value: 'offbeat', label: 'Skank' },
+  { value: 'sustain', label: 'Pads' }, { value: 'pulse', label: 'Pulse' }, { value: 'strum', label: 'Strum' }, { value: 'arp', label: 'Arpeggio' }, { value: 'offbeat', label: 'Offbeat' },
 ];
 export const BASS_STYLES: { value: BassStyle; label: string }[] = [
   { value: 'off', label: 'Off' }, { value: 'root', label: 'Roots' }, { value: 'eighths', label: 'Drive' }, { value: 'fifths', label: '5ths' }, { value: 'walk', label: 'Walk' },

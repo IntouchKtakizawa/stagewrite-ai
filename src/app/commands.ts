@@ -137,11 +137,16 @@ const isTyping = (el: Element | null) => !!el?.closest('input:not([type=range]):
  * studio, and not press the button again. A button reached with the keyboard keeps Space for itself.
  */
 let clicked: Element | null = null;
+/** A drum step. Enter turns it on and off, and Space plays the song from there, as it does among the notes of the piano roll. */
+const STEP = '.steps-grid .step, .ds-step';
+export const spacePlays = () => !!getCommand('play.toggle')?.keys?.includes('Space');
+/** For the grid of steps: letting go of Space would press the step, also while the song cannot play. */
+export const keepStep = (e: { key: string; target: EventTarget; preventDefault: () => void }) => { if (e.key === ' ' && spacePlays() && (e.target as Element).closest(STEP)) e.preventDefault(); };
 /** Elements that use these keys themselves. */
 const ownsKey = (el: Element | null, combo: string) => {
   const key = combo.split('+').pop()!;
   if (!el) return false;
-  if (key === 'Space' && el === clicked) return false;
+  if (key === 'Space' && (el === clicked || (combo === 'Space' && spacePlays() && el.closest(STEP)))) return false;
   if (key === 'Space' || key === 'Enter') return !!el.closest('button, a[href], summary, [role="button"], [role="switch"], [role="menuitem"], [role="tab"], [role="option"]');
   if (key.startsWith('Arrow') || key === 'Home' || key === 'End') return !!el.closest('input, [role="slider"], [role="menu"], [role="tablist"], [role="listbox"], [role="spinbutton"]') || (!/^(Mod|Alt)/.test(combo) && !!el.closest('[data-owns-arrows]'));
   return false;
