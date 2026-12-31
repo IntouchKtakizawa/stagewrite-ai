@@ -98,6 +98,11 @@ describe('deleting channels', () => {
     const p: Project = { ...song(), band: ['drums'] };
     expect(withChords(p, updateSection(p, 0, (s) => ({ ...s, chords: [...s.chords, ...s.chords] }))).band).toEqual(['drums']);
   });
+  it('a new section has chords only where the whole band plays along', () => {
+    expect(addSection(newProject()).sections[1].chords.length).toBeGreaterThan(0);
+    const own = updateSection(emptyProject(), 0, (s) => ({ ...s, chords: [{ id: 'c', root: 0, quality: '' as const, beats: 4 }] }));
+    expect(addSection(withChords(emptyProject(), own)).sections.map((s) => [s.chords.length, s.bars])).toEqual([[1, 8], [0, 8]]);
+  });
   it('says what plays without notes of its own', () => {
     expect(playedForYou(song())).toBe('Chords, Bass and Drums are played for you.');
     expect(playedForYou(addBand(emptyProject(), 'drums'))).toBe('Drums is played for you.');

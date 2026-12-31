@@ -143,6 +143,14 @@ test('an instrument in an empty project opens the keyboard, and recording on it 
   await page.context().close();
 });
 
+test('a double-click on a ready-made beat puts it into the song', async ({ browser }) => {
+  const page = await visit(browser, 'Empty project');
+  await page.getByRole('button', { name: /browser/i }).first().click();
+  await page.locator('[data-loop]').filter({ hasText: 'Dusty boom bap' }).locator('.snd-name').dblclick();
+  await expect.poll(async () => (await song(page)).blocks.length).toBe(1);
+  await page.context().close();
+});
+
 for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
   test(`Record something shows how to record, and the take while it is made, at ${size.width}`, async ({ browser }) => {
     const own = await browser.browserType().launch({ channel: 'chrome', headless: true, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--disable-audio-output'] });

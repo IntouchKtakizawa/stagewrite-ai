@@ -66,14 +66,14 @@ export const updateSection = (p: Project, idx: number, fn: (s: Section) => Secti
 
 const SECTION_NAMES = ['Verse', 'Pre-chorus', 'Chorus', 'Bridge', 'Outro', 'Intro'];
 
-/** Append a new section with a freshly generated progression in the song's vibe, and select it. */
+/** Append a new section and select it. A song that the whole band plays gets a fresh progression in its vibe. */
 export function addSection(p: Project): Project {
   // Anything past the limit would be dropped the next time the song is opened.
   if (p.sections.length >= LIMITS.sections) return p;
   const used = new Set(p.sections.map((s) => s.name));
   const name = SECTION_NAMES.find((n) => !used.has(n)) ?? `Part ${p.sections.length + 1}`;
-  // Someone who writes without chords, or took them out, gets room and no chords.
-  if (!p.sections.some((s) => s.chords.length)) return { ...p, sections: [...p.sections, emptySection(`Section ${p.sections.length + 1}`, p.sections[p.activeSection]?.bars ?? 8)], activeSection: p.sections.length };
+  // Someone who puts a song together by hand gets room, and no chords that they did not choose.
+  if (p.band.length < BAND_CHANNELS.length || !hasChords(p)) return { ...p, sections: [...p.sections, emptySection(`Section ${p.sections.length + 1}`, p.sections[p.activeSection]?.bars ?? 8)], activeSection: p.sections.length };
   const chords = fitToBar(generateProgression({ tonic: p.tonic, mode: p.mode, genre: p.genre, complexity: p.complexity, length: p.length }), p.timeSig);
   return { ...p, sections: [...p.sections, { id: uid(), name, chords, repeat: 1, bars: p.length, notes: {} }], activeSection: p.sections.length };
 }
