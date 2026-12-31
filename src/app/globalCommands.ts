@@ -10,7 +10,7 @@ import { setUi, showEditor, toggleInspector, useUi, type EditorId, type Studio, 
 
 interface Args { studio: Studio; goToStart: () => void; newSong: () => void; newEmpty: () => void; theme: ThemePref; dark: boolean; setTheme: (t: ThemePref) => void; update: (() => void) | null }
 
-const EDITOR_NAMES: [EditorId, string][] = [['chords', 'Chords'], ['piano', 'Piano roll'], ['score', 'Score'], ['drums', 'Drums'], ['mixer', 'Mixer'], ['lyrics', 'Lyrics'], ['audio', 'Audio'], ['sampler', 'Sampler']];
+const EDITOR_NAMES: [EditorId, string][] = [['chords', 'Chords'], ['piano', 'Piano roll'], ['score', 'Score'], ['drums', 'Drums'], ['mixer', 'Mixer'], ['lyrics', 'Lyrics'], ['audio', 'Audio'], ['sampler', 'Sampler'], ['play', 'Play by hand']];
 
 /** Commands that work anywhere. Editors add their own while they are open. */
 export function useGlobalCommands({ studio, goToStart, newSong, newEmpty, theme, dark, setTheme, update: installUpdate }: Args) {

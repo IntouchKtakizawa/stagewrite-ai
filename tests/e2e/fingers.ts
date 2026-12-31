@@ -4,10 +4,11 @@ export interface Spot { x: number; y: number }
 /** Real touches, one or several at a time. Scrolling and zooming of the browser take part, as they do on a device. */
 export async function hand(page: Page) {
   const cdp = await page.context().newCDPSession(page), down = new Map<number, Spot>();
-  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd') => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...down].map(([id, s]) => ({ id, ...s })) });
+  const send = (type: 'touchStart' | 'touchMove') => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...down].map(([id, s]) => ({ id, ...s })) });
   const press = async (at: Spot, id = 0) => { down.set(id, at); await send('touchStart'); };
   const move = async (at: Spot, id = 0) => { down.set(id, at); await send('touchMove'); };
-  const lift = async (id = 0) => { down.delete(id); await send('touchEnd'); };
+  // The points of a `touchEnd` are the ones that end.
+  const lift = async (id = 0) => { const at = down.get(id)!; down.delete(id); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: down.size ? [{ id, ...at }] : [] }); };
   /** Down, along and up again. `rest` keeps the finger where it ends for some milliseconds. */
   const drag = async (from: Spot, dx: number, dy = 0, rest = 0) => {
     await press(from);

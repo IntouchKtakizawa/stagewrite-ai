@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import type { Arrangement } from '../audio/arrange';
-import { IconAudio, IconChords, IconDrums, IconLyrics, IconMixer, IconPiano, IconSampler, IconScore, IconX } from '../components/Icons';
+import { IconAudio, IconChords, IconDrums, IconLyrics, IconMixer, IconPiano, IconPlayByHand, IconSampler, IconScore, IconX } from '../components/Icons';
 import { ArrangeView } from '../features/arrange/ArrangeView';
 import { tipOf, useAllCommands } from './commands';
 import { useLayout } from './layout';
-import { AudioEditor, Browser, ChordsEditor, DrumEditor, Inspector, LyricsEditor, Mixer, PianoRoll, SamplerEditor, ScoreView } from './parts';
+import { AudioEditor, Browser, ChordsEditor, DrumEditor, Inspector, LyricsEditor, Mixer, PianoRoll, PlayEditor, SamplerEditor, ScoreView } from './parts';
 import { arm, disarm, useRecording } from './recording';
 import { setUi, useStudio, useUi, type EditorId } from './studio';
 
@@ -17,6 +17,7 @@ const EDITORS: { id: EditorId; label: string; Icon: typeof IconChords }[] = [
   { id: 'lyrics', label: 'Lyrics', Icon: IconLyrics },
   { id: 'audio', label: 'Audio', Icon: IconAudio },
   { id: 'sampler', label: 'Sampler', Icon: IconSampler },
+  { id: 'play', label: 'Play', Icon: IconPlayByHand },
 ];
 
 function EditorTabs() {
@@ -155,6 +156,7 @@ export function Workspace({ arrangement }: { arrangement: Arrangement }) {
               {editor === 'lyrics' && <LyricsEditor />}
               {editor === 'audio' && <AudioEditor />}
               {editor === 'sampler' && <SamplerEditor />}
+              {editor === 'play' && <PlayEditor />}
             </div>
           </section>
         )}

@@ -5,7 +5,7 @@ import type { GridValue } from '../music/timing';
 import { getLayout, onLayout } from './layout';
 
 export type Mode = 'projects' | 'studio' | 'learn' | 'tune';
-export type EditorId = 'chords' | 'piano' | 'score' | 'drums' | 'mixer' | 'lyrics' | 'audio' | 'sampler';
+export type EditorId = 'chords' | 'piano' | 'score' | 'drums' | 'mixer' | 'lyrics' | 'audio' | 'sampler' | 'play';
 /** On phones one pane is shown at a time. */
 export type Pane = 'arrange' | 'editor' | 'inspector';
 /** What the browser at the left shows. */
@@ -88,7 +88,7 @@ const DEFAULTS: UiState = {
   grid: '1/16', snap: true, trackId: null, noteIds: NONE, chordId: null, loopRegion: null, browser: null, clipIds: NONE, blockIds: NONE, insertId: null,
 };
 const ALLOWED: Partial<Record<keyof UiState, readonly unknown[]>> = {
-  mode: ['projects', 'studio', 'learn', 'tune'], editor: ['chords', 'piano', 'score', 'drums', 'mixer', 'lyrics', 'audio', 'sampler'],
+  mode: ['projects', 'studio', 'learn', 'tune'], editor: ['chords', 'piano', 'score', 'drums', 'mixer', 'lyrics', 'audio', 'sampler', 'play'],
   pane: ['arrange', 'editor', 'inspector'], inspector: ['details', 'compose'],
   grid: ['1/1', '1/2', '1/4', '1/4T', '1/8', '1/8T', '1/16', '1/16T', '1/32'],
 };

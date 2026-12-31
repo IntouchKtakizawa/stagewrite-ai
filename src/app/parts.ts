@@ -12,6 +12,7 @@ export const Mixer = part(() => import('../features/band/Mixer').then((m) => m.M
 export const LyricsEditor = part(() => import('../features/lyrics/LyricsEditor').then((m) => m.LyricsEditor));
 export const AudioEditor = part(() => import('../features/audio/AudioEditor').then((m) => m.AudioEditor));
 export const SamplerEditor = part(() => import('../features/sampler/SamplerEditor').then((m) => m.SamplerEditor));
+export const PlayEditor = part(() => import('../features/play/PlayEditor').then((m) => m.PlayEditor));
 export const Browser = part(() => import('../features/browser/Browser').then((m) => m.Browser));
 export const Inspector = part(() => import('../features/inspector/Inspector').then((m) => m.Inspector));
 
@@ -27,7 +28,7 @@ export const RecordingPanel = part(() => import('../features/record/RecordingPan
 export const SettingsPanel = part(() => import('../features/settings/SettingsPanel').then((m) => m.SettingsPanel));
 
 type Preload = Pick<Part<object>, 'preload'>;
-const EDITORS: Record<EditorId, Preload> = { chords: ChordsEditor, piano: PianoRoll, score: ScoreView, drums: DrumEditor, mixer: Mixer, lyrics: LyricsEditor, audio: AudioEditor, sampler: SamplerEditor };
+const EDITORS: Record<EditorId, Preload> = { chords: ChordsEditor, piano: PianoRoll, score: ScoreView, drums: DrumEditor, mixer: Mixer, lyrics: LyricsEditor, audio: AudioEditor, sampler: SamplerEditor, play: PlayEditor };
 
 /** What the first render will show. */
 export function preloadVisible(): Promise<unknown> {
@@ -42,7 +43,7 @@ export function preloadVisible(): Promise<unknown> {
 
 /** Fetch the rest one at a time while nothing else is happening, so that opening an editor is instant. */
 export async function preloadAll() {
-  const rest: Preload[] = [ChordsEditor, PianoRoll, Inspector, Mixer, DrumEditor, LyricsEditor, Browser, AudioEditor, SamplerEditor, ProjectsView, ExportDialog, ImportDialog, RecordingPanel, SettingsPanel, TemplateDialog, HistoryDialog, LearnView, TuneView];
+  const rest: Preload[] = [ChordsEditor, PianoRoll, Inspector, Mixer, DrumEditor, LyricsEditor, Browser, AudioEditor, SamplerEditor, PlayEditor, ProjectsView, ExportDialog, ImportDialog, RecordingPanel, SettingsPanel, TemplateDialog, HistoryDialog, LearnView, TuneView];
   for (const p of rest) {
     await new Promise((r) => { if ('requestIdleCallback' in window) requestIdleCallback(r, { timeout: 2000 }); else setTimeout(r, 50); });
     await p.preload();
