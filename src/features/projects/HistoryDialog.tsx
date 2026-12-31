@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { setUi, useStudio } from '../../app/studio';
 import { IconPlay, IconStop, IconTrash } from '../../components/Icons';
-import { addSnapshot, AUTO_RECENT, getSong, listSnapshots, OLDER_LABEL, removeSnapshot, subscribeLibrary, type Snapshot } from '../../state/library';
+import { addSnapshot, AUTO_RECENT, damagedSongs, getSong, listSnapshots, OLDER_LABEL, removeSnapshot, subscribeLibrary, type Snapshot } from '../../state/library';
 import { FORMAT, formatOf } from '../../state/format';
 import type { Project } from '../../state/project';
 import { useActions } from './actions';
@@ -26,6 +26,8 @@ export function HistoryPanel({ songId, onClose }: { songId: string; onClose: () 
   const preview = usePreview();
   const stored = useSyncExternalStore(subscribeLibrary, () => getSong(songId));
   const isOpen = open.id === songId;
+  /** A song whose record cannot be read: its versions can be heard and opened as copies, and nothing here touches it. */
+  const damaged = useSyncExternalStore(subscribeLibrary, damagedSongs).find((s) => s.id === songId);
   const song = isOpen ? open : stored;
   const [versions, setVersions] = useState<Snapshot[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -45,9 +47,9 @@ export function HistoryPanel({ songId, onClose }: { songId: string; onClose: () 
     void lackingSounds(versions).then((m) => { if (here) setGone(m); }, () => { /* nothing to warn of that is known */ });
     return () => { here = false; };
   }, [versions]);
-  if (!song) return <div className="dialog-body"><p>This song is no longer here.</p></div>;
+  if (!song && !damaged) return <div className="dialog-body"><p>This song is no longer here.</p></div>;
 
-  const now = () => (api.current().id === songId ? api.current() : getSong(songId) ?? song);
+  const now = () => (api.current().id === songId ? api.current() : getSong(songId) ?? song!);
   const saveVersion = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -96,7 +98,7 @@ export function HistoryPanel({ songId, onClose }: { songId: string; onClose: () 
     setBusy(true);
     setError(null);
     preview.stop();
-    const copy = await act.keepAsSong({ ...v.project, folder: song.folder, favourite: false }, 'earlier version');
+    const copy = await act.keepAsSong({ ...v.project, folder: song?.folder ?? v.project.folder, favourite: false }, 'earlier version');
     setBusy(false);
     if (!copy) return;
     act.open(copy);
@@ -107,29 +109,29 @@ export function HistoryPanel({ songId, onClose }: { songId: string; onClose: () 
 
   return (
     <div className="pj-history">
-      <form className="pj-save-version" onSubmit={(e) => { void saveVersion(e); }}>
+      {song ? <form className="pj-save-version" onSubmit={(e) => { void saveVersion(e); }}>
         <label className="field"><span className="pj-label">Save "{song.name}" as it is now</span>
           <input className="input" value={name} maxLength={80} placeholder="Name, such as Before the new bridge" onChange={(e) => setName(e.target.value)} /></label>
         <button type="submit" className="btn primary" disabled={busy}>Save a version</button>
-      </form>
+      </form> : <p className="pj-history-note">"{damaged!.name}" cannot be read, but these versions of it can. A version opens as a song of its own.</p>}
       {error && <p className="pj-history-note field-error" role="alert">{error}</p>}
       {failed ? <p className="pj-history-note" role="alert">The versions could not be read just now. Close this and try again.</p>
         : versions === null ? <p className="pj-history-note" role="status">Loading versions</p>
-          : !versions.length ? <p className="pj-history-note">No versions yet. One is kept when you open and change the song, and every ten minutes while you work.</p>
+          : !versions.length ? <p className="pj-history-note">No versions yet. One is kept when you open and change the song, before a track or section is deleted, and every ten minutes while you work.</p>
             : (
               <ol className="pj-versions">
                 {versions.map((v) => {
                   const f = factsOf(v.project);
                   const playing = preview.id === v.id;
                   const silent = isSilent(v.project);
-                  const changes = describeChanges(song, v.project);
+                  const changes = song ? describeChanges(song, v.project) : [];
                   const same = changes.length === 1 && changes[0] === 'The same music';
                   return (
                     <li key={v.id}>
                       <button type="button" className="icon-btn" aria-label={playing ? 'Stop' : `Play the version from ${when(v.at)}`} title={silent ? 'There is nothing to play in this version' : playing ? 'Stop' : 'Play'} disabled={silent} aria-pressed={playing} onClick={() => (playing ? preview.stop() : preview.play(v.id, v.project))}>{playing ? <IconStop size={16} /> : <IconPlay size={16} />}</button>
                       <div className="pj-version">
                         <p className="pj-line"><b>{v.kind === 'named' ? v.label : when(v.at)}</b><span className="pj-note">{v.kind === 'named' ? when(v.at) : v.label}</span><span className="mono pj-note">{clock(f.seconds)}</span></p>
-                        <p className="pj-diff">{same ? 'The same as the song now' : `Compared with now: ${changes.slice(0, 4).map((c, i) => (i && !/^"/.test(c) ? c[0].toLowerCase() + c.slice(1) : c)).join(', ')}${changes.length > 4 ? `, and ${changes.length - 4} more` : ''}`}</p>
+                        {song && <p className="pj-diff">{same ? 'The same as the song now' : `Compared with now: ${changes.slice(0, 4).map((c, i) => (i && !/^"/.test(c) ? c[0].toLowerCase() + c.slice(1) : c)).join(', ')}${changes.length > 4 ? `, and ${changes.length - 4} more` : ''}`}</p>}
                         {v.label === OLDER_LABEL && <p className="pj-diff">Kept by itself, just before the song first needed version 5. It stays until you delete it.</p>}
                         {gone.get(v.id) ? <p className="pj-diff">{gone.get(v.id)} sound file{gone.get(v.id) === 1 ? '' : 's'} of this version {gone.get(v.id) === 1 ? 'is' : 'are'} not on this device any more</p> : null}
                         <Overview song={v.project} />
@@ -139,9 +141,9 @@ export function HistoryPanel({ songId, onClose }: { songId: string; onClose: () 
                           <><button type="button" className="btn danger" onClick={() => { setRemoving(null); if (playing) preview.stop(); void removeSnapshot(v.id).then((ok) => { if (!ok) setError('The version could not be deleted.'); return load(); }); }}>Delete for good</button><button type="button" className="btn ghost" onClick={() => setRemoving(null)}>Keep</button></>
                         ) : (
                           <>
-                            <button type="button" className="btn" disabled={busy || same} title={same ? 'This is the song as it is now' : undefined} onClick={() => { void restore(v); }}>Restore</button>
+                            {song && <button type="button" className="btn" disabled={busy || same} title={same ? 'This is the song as it is now' : undefined} onClick={() => { void restore(v); }}>Restore</button>}
                             <button type="button" className="btn ghost" disabled={busy} onClick={() => { void openCopy(v); }}>Open as copy</button>
-                            <button type="button" className="icon-btn" aria-label={`Delete the version from ${when(v.at)}`} title="Delete this version" onClick={() => setRemoving(v.id)}><IconTrash size={15} /></button>
+                            {song && <button type="button" className="icon-btn" aria-label={`Delete the version from ${when(v.at)}`} title="Delete this version" onClick={() => setRemoving(v.id)}><IconTrash size={15} /></button>}
                           </>
                         )}
                       </div>
@@ -150,8 +152,8 @@ export function HistoryPanel({ songId, onClose }: { songId: string; onClose: () 
                 })}
               </ol>
             )}
-      {formatOf(song) === FORMAT && <div className="pj-history-note"><ForVersion4 song={song} /></div>}
-      <p className="pj-history-note">Automatic versions are kept like this: the last {AUTO_RECENT}, one for each day of the past month, and one for each week of the past year. Every version you name stays until you delete it. Restoring keeps the song as it is now as a version too.</p>
+      {song && formatOf(song) === FORMAT && <div className="pj-history-note"><ForVersion4 song={song} /></div>}
+      {song && <p className="pj-history-note">Automatic versions are kept like this: the last {AUTO_RECENT}, one for each day of the past month, and one for each week of the past year. Every version you name stays until you delete it. Restoring keeps the song as it is now as a version too.</p>}
     </div>
   );
 }

@@ -155,6 +155,8 @@ async function make(wanted: Shape, rate: number): Promise<AudioBuffer | null> {
 
 // ---------- decoding ----------
 
+/** Said of a file that the browser gives no reason for. */
+export const UNKNOWN_SOUND = 'This browser cannot read the sound in this file. WAV, MP3 and FLAC work everywhere.';
 /** Turn a file into samples at `rate`. The file itself is left as it is. */
 export async function decode(file: ArrayBuffer, rate: number): Promise<AudioBuffer> {
   if (isAiff(file)) {
@@ -164,7 +166,7 @@ export async function decode(file: ArrayBuffer, rate: number): Promise<AudioBuff
     return resample(own, rate);
   }
   try { return await new OfflineAudioContext(1, 1, rate).decodeAudioData(file.slice(0)); }
-  catch (e) { throw new Error('This browser cannot read the sound in this file. WAV, MP3 and FLAC work everywhere.', { cause: e }); }
+  catch (e) { throw new Error(UNKNOWN_SOUND, { cause: e }); }
 }
 
 async function resample(b: AudioBuffer, rate: number): Promise<AudioBuffer> {

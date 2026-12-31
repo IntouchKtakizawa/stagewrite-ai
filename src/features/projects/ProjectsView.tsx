@@ -4,7 +4,7 @@ import { useCommands } from '../../app/commands';
 import { MenuButton, MenuPopup, type MenuItem } from '../../components/Menu';
 import { Dialog, Seg, useMediaQuery } from '../../components/ui';
 import { IconFolder, IconHistory, IconMore, IconPlus, IconSearch, IconStar, IconTrash, IconLibrary, IconX } from '../../components/Icons';
-import { getSong, loadFolders, loadLibrary, loadTrash, saveFolders, subscribeLibrary, unreadableCount, unreadableDump } from '../../state/library';
+import { damagedSongs, getSong, loadFolders, loadLibrary, loadTrash, saveFolders, subscribeLibrary, unreadableCount, unreadableDump } from '../../state/library';
 import { FORMAT, formatOf } from '../../state/format';
 import { emptyProject, isTouched, LIMITS, newProject, type Project } from '../../state/project';
 import { InlineName } from '../band/InlineName';
@@ -35,6 +35,7 @@ export function ProjectsView() {
   const made = useSyncExternalStore(subscribeLibrary, loadFolders);
   const trash = useSyncExternalStore(subscribeLibrary, loadTrash);
   const unreadable = useSyncExternalStore(subscribeLibrary, unreadableCount);
+  const damaged = useSyncExternalStore(subscribeLibrary, damagedSongs);
   const phone = useMediaQuery('(max-width: 767px)');
   const rail = useMediaQuery('(min-width: 1000px)');
 
@@ -248,7 +249,8 @@ export function ProjectsView() {
 
         {unreadable > 0 && (
           <div className="pj-strip" role="status">
-            <p>{songCount(unreadable)} could not be read. {unreadable === 1 ? 'It is' : 'They are'} still stored in this browser, untouched.</p>
+            <p>{songCount(unreadable)} could not be read{damaged.length ? `: ${damaged.map((s) => s.name).join(', ')}` : ''}. {unreadable === 1 ? 'It is' : 'They are'} still stored in this browser, untouched.</p>
+            {damaged.filter((s) => s.versions).map((s) => <button key={s.id} type="button" className="btn" onClick={() => setHistoryOf(s.id)}>{damaged.length === 1 ? 'Versions' : `Versions of ${s.name}`}</button>)}
             <button type="button" className="btn" onClick={() => { void exportUnreadable(); }}>Export {unreadable === 1 ? 'it' : 'them'}</button>
           </div>
         )}

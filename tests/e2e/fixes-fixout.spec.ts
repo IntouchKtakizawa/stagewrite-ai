@@ -55,9 +55,10 @@ for (const [width, height] of [[1440, 900], [1024, 768], [390, 844]]) {
 
 test('Export says beside the button why it is off, and shows more formats without changing the level', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await start(page, [song('a', 'Alpha', { sections: [{ id: 's', name: 'Verse', chords: [], repeat: 1 }] })], {}, CURRENT);
+  await start(page, [song('a', 'Alpha')], {}, CURRENT);
+  await command(page, 'New empty project');
   await command(page, 'Export');
-  await expect(page.getByRole('button', { name: 'Export', exact: true }).last()).toBeDisabled();
+  await expect(page.locator('.io-export .dialog-foot').getByRole('button', { name: 'Export' })).toBeDisabled();
   await expect(page.getByText('This song has no notes, chords or recordings yet.')).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole('radio', { name: /Stems/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'More formats' }).click();
@@ -167,4 +168,103 @@ test('words and chords print together, alone on the page', async ({ page }) => {
   await page.getByText('Read with chords').click();
   await page.locator('.ly').getByRole('button', { name: 'Print' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-printed', '2');
+});
+
+test('words and chords print alone also with the score open, and Print the score is not promised', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await noPrinter(page);
+  await start(page, [song('a', 'Kitchen light', { notes: WORDS })], { level: 'studio', editor: 'score' }, CURRENT);
+  await expect(page.locator('.score-system svg').first()).toBeVisible({ timeout: 20000 });
+  await command(page, 'print words');
+  await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('.ly-print')).toBeVisible();
+  await expect(page.locator('.score-print')).toHaveCount(0);
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+  await expect(page.locator('.score-print')).toBeVisible();
+});
+
+test('renaming a section keeps its words with its chords, in one step', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await start(page, [song('a', 'Kitchen light', { notes: WORDS })], { editor: 'lyrics', inspector: 'details', inspectorOpen: true }, CURRENT);
+  const name = page.getByLabel('Name of this section');
+  await name.fill('Verse one');
+  await name.press('Enter');
+  await expect.poll(async () => (await stored(page, 'a'))?.notes).toBe(WORDS.replace('[Verse]', '[Verse one]'));
+  await page.locator('.topbar').getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect.poll(async () => { const s = await stored(page, 'a'); return [s!.sections[0].name, s!.notes]; }).toEqual(['Verse', WORDS]);
+});
+
+test('words without a heading say what is missing', async ({ page }) => {
+  await start(page, [song('a', 'Kitchen light', { notes: 'Morning on the water' })], { editor: 'lyrics' }, CURRENT);
+  await page.getByText('Read with chords').click();
+  await expect(page.getByText('write the name of their section on the line before them')).toBeVisible();
+  await page.getByText('Write', { exact: true }).first().click();
+  await page.getByLabel('Lyrics and notes').fill('Verse:\nMorning on the water');
+  await page.getByText('Read with chords').click();
+  await expect(page.getByText('write the name of their section')).toHaveCount(0);
+  await expect(page.locator('.ly-read section').first()).toContainText(/Verse.*Am.*Morning/s);
+});
+
+test('a number reached with Tab is replaced by what is typed', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await start(page, [song('a', 'Alpha')], { inspector: 'details', inspectorOpen: true }, CURRENT);
+  await page.getByRole('spinbutton', { name: 'Bars', exact: true }).click();
+  await page.keyboard.press('Tab');
+  const repeats = page.getByRole('spinbutton', { name: 'Repeats' });
+  await expect(repeats).toBeFocused();
+  await page.keyboard.type('3');
+  await page.keyboard.press('Enter');
+  await expect(repeats).toHaveValue('3 times');
+});
+
+test('old messages about a song that is gone for good say so', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await start(page, [song('a', 'Alpha'), song('b', 'Beta')], { mode: 'projects' }, { 'stagewrite3:current': 'b' });
+  await row(page, 'Alpha').click();
+  await page.keyboard.press('Delete');
+  await expect(page.getByText('"Alpha" deleted')).toBeVisible();
+  await page.locator('.toasts').hover();
+  await page.getByRole('button', { name: /Recently deleted/ }).click();
+  await row(page, 'Alpha').dblclick();
+  const restore = page.locator('.toasts').getByRole('button', { name: 'Restore' });
+  await expect(restore).toBeVisible();
+  await page.getByRole('button', { name: /^Empty/ }).click();
+  await page.getByRole('button', { name: 'Delete permanently' }).last().click();
+  await expect(page.getByText('1 song deleted permanently')).toBeVisible();
+  await expect(page.locator('.topbar').getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+  await restore.click();
+  await expect(page.getByText('This song was deleted permanently.')).toBeVisible();
+  await expect(page.getByText(/storage is full/)).toHaveCount(0);
+});
+
+test('a track deleted before a refresh is in a version', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await start(page, [song('a', 'Alpha')], {}, CURRENT);
+  await command(page, 'New song');
+  await page.goto('/favicon.svg');
+  await start(page, [song('a', 'Alpha')], { fresh: 'chords', level: 'studio' }, { 'stagewrite3:current': 'none' });
+  await command(page, 'Add section');
+  await expect(page.locator('.doc-state')).toHaveText('Saved');
+  await command(page, 'Version history');
+  await expect(page.locator('.pj-versions li')).toHaveCount(1);
+  await expect(page.locator('.pj-versions')).toContainText('As it began');
+});
+
+test('a sound file that was cut short says how much of it there is', async ({ page }) => {
+  await start(page, [song('a', 'Alpha')], {}, CURRENT);
+  const b = Buffer.alloc(44 + 8000 * 2 * 5);
+  b.write('RIFF', 0); b.writeUInt32LE(36 + 160000, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(8000, 24); b.writeUInt32LE(16000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(160000, 40);
+  for (let i = 0; i < 40000; i++) b.writeInt16LE(Math.round(8000 * Math.sin(i / 5)), 44 + i * 2);
+  const put = async (name: string, buffer: Buffer) => {
+    await command(page, 'Import');
+    await page.locator('.dialog input[type=file]').setInputFiles({ name, mimeType: 'audio/wav', buffer });
+    await page.locator('.dialog-foot').getByRole('button', { name: /^Import/ }).click();
+  };
+  await put('half.wav', b);
+  await expect(page.getByText('half.wav is cut short: 5 of 10 seconds are in the file.')).toBeVisible({ timeout: 20000 });
+  await put('broken.wav', Buffer.concat([b.subarray(0, 12), Buffer.alloc(500, 7)]));
+  await expect(page.getByText(/broken\.wav: It is damaged or empty/)).toBeVisible({ timeout: 20000 });
 });

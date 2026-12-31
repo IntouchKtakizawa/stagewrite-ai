@@ -399,6 +399,11 @@ const AUTOSAVE_MAX_WAIT_MS = 4000;
 const RETRY_MS = 15_000;
 /** While a song is being worked on, keep a restorable version this often. */
 const SNAPSHOT_MS = 10 * 60_000;
+/** Deletions closer together than this share the version from before the first of them. */
+const LOSS_MS = 60_000;
+/** Whether a track, a section or a part of the band is gone. */
+const hasLost = (was: Project, now: Project) => was.band.some((b) => !now.band.includes(b))
+  || (['tracks', 'sections'] as const).some((k) => { const left = new Set(now[k].map((x) => x.id)); return was[k].some((x) => !left.has(x.id)); });
 
 /** new: nothing worth saving yet. conflict: another tab changed or deleted the song, and the user has to choose. */
 export type SaveState = 'new' | 'saved' | 'saving' | 'failed' | 'conflict';
@@ -424,7 +429,7 @@ export function useProject(fresh: () => Project = newProject) {
   const conflictRef = useRef<SongConflict | null>(null);
   /** The state known to be on disk. */
   const lastSaved = useRef<Project>(h.present);
-  const lastSnapshot = useRef(0);
+  const lastSnapshot = useRef(0), lastLoss = useRef(0);
   const dirtySince = useRef({ journal: 0, disk: 0 });
   /** False when unsaved work is only in this page's memory, so leaving has to be questioned. */
   const journalOk = useRef(true);
@@ -451,11 +456,17 @@ export function useProject(fresh: () => Project = newProject) {
       journalOk.current = true;
       // A newer edit may have been made while this one was being written.
       if (ref.current.present === p) setSaveState('saved');
-      if (Date.now() - lastSnapshot.current > SNAPSHOT_MS && !viewOnly) {
-        // The first save of a session keeps the song as it was when it was opened.
-        if (lastSnapshot.current) void addSnapshot(p, 'Automatic');
-        else if (onDisk && before.id === p.id) void addSnapshot(before, 'When opened');
-        lastSnapshot.current = Date.now();
+      const now = Date.now(), first = !lastSnapshot.current;
+      // Undo ends with the page, so what a large deletion took away is kept for longer than that.
+      if (!viewOnly && before.id === p.id && now - lastLoss.current > LOSS_MS && hasLost(before, p)) {
+        void addSnapshot(before, 'Before something was deleted');
+        lastLoss.current = now;
+        if (first) lastSnapshot.current = now;
+      } else if (now - lastSnapshot.current > SNAPSHOT_MS && !viewOnly) {
+        // The first save of a session keeps the song as it was when it was opened, also a new one that began with something.
+        if (!first) void addSnapshot(p, 'Automatic');
+        else if (before.id === p.id && (onDisk || before.sections.some((s) => s.chords.length))) void addSnapshot(before, onDisk ? 'When opened' : 'As it began');
+        lastSnapshot.current = now;
       }
       return true;
     }
@@ -548,6 +559,7 @@ export function useProject(fresh: () => Project = newProject) {
     const p = known && known.updatedAt >= wanted.updatedAt ? known : wanted;
     lastSaved.current = p;
     lastSnapshot.current = 0;
+    lastLoss.current = 0;
     dirtySince.current = { journal: 0, disk: 0 };
     setConflict(null);
     commit(startHistory(p));

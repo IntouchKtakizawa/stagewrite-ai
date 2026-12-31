@@ -14,7 +14,7 @@ import { tempoOf } from '../../music/tempo';
 import type { AssetInfo } from '../../state/assets';
 import { dragEnd, dragStart, splitTakes } from '../../state/takes';
 import type { Takes } from '../takes/useTakes';
-import { importAudioFiles } from '../io/importAudioFiles';
+import { cutText, importAudioFiles } from '../io/importAudioFiles';
 import { audioFile } from './useAudioFiles';
 import { clipPeak } from './wave';
 import { chooseRegions, useRegions } from './dragSelect';
@@ -66,9 +66,10 @@ export function useClipActions(takes?: Takes) {
   };
   const place = async (files: readonly File[], tick: number, to: string | null) => {
     const song = p.id;
-    const { assets, failed } = await importAudioFiles(files, ({ done, total, name }) => setBusy(total > 1 ? `Importing ${done + 1} of ${total}: ${name}` : `Importing ${name}`));
+    const { assets, failed, short } = await importAudioFiles(files, ({ done, total, name }) => setBusy(total > 1 ? `Importing ${done + 1} of ${total}: ${name}` : `Importing ${name}`));
     setBusy(null);
     if (failed.length) toast(failed.length === 1 ? `Not imported. ${failed[0].name}: ${failed[0].reason}` : `${failed.length} files were not imported. ${failed.map((f) => `${f.name}: ${f.reason}`).join(' ')}`, undefined, true);
+    if (short.length) toast(short.map(cutText).join(' '), undefined, true);
     if (!assets.length) return;
     if (api.current().id !== song) { toast('The files are stored in My Sounds. Another song is open now, so they were not placed.'); return; }
     placeStored(assets, tick, to);
