@@ -2,8 +2,10 @@
 .dialog:has(.io-export) { width: 620px; }
 .dialog:has(.io-import) { width: 540px; }
 
-.io-export { display: grid; grid-template-columns: 184px minmax(0, 1fr); grid-template-rows: minmax(264px, auto) auto; }
+.io-export { display: grid; grid-template-columns: 184px minmax(0, 1fr); grid-template-rows: auto minmax(264px, auto) auto; }
 .io-export .dialog-foot { grid-column: 1 / -1; align-items: center; }
+.io-share { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: var(--t-sm); }
+.io-share .btn { flex: none; }
 .io-import .dialog-foot { align-items: center; }
 
 .io-formats { padding: 8px; border-right: 1px solid var(--line); display: grid; align-content: start; gap: 1px; }
@@ -29,6 +31,12 @@ fieldset.io-options:disabled > :not([role='alert']) { opacity: 0.6; }
 .io-fact dt { color: var(--muted); }
 .io-fact dd { margin: 0; }
 .io-note { padding-left: 10px; border-left: 2px solid var(--warn); font-size: var(--t-sm); }
+.io-hint { font-size: var(--t-sm); color: var(--muted); }
+.io-checks { display: grid; max-height: 168px; overflow: auto; background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-2); padding: 4px 10px; font-size: var(--t-sm); }
+.io-checks label { display: flex; align-items: center; gap: 8px; min-height: var(--ctl); overflow-wrap: anywhere; }
+.io-checks .mono { color: var(--muted); min-width: 2ch; text-align: right; }
+.io-choose { display: grid; gap: 8px; font-size: var(--t-sm); }
+.io-choose summary { min-height: var(--ctl); align-content: center; cursor: pointer; }
 .io-inline { color: var(--accent-text); text-decoration: underline; text-underline-offset: 2px; min-height: var(--ctl); }
 .io-copy { justify-self: start; }
 .io-chart { margin: 0; padding: 10px; max-height: 230px; overflow: auto; font: 400 var(--t-xs)/1.5 var(--font-mono); background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-2); }
@@ -60,7 +68,7 @@ fieldset.io-options:disabled > :not([role='alert']) { opacity: 0.6; }
 
 @media (max-width: 767px) {
   .dialog:has(.io-export), .dialog:has(.io-import) { width: 100%; }
-  .io-export { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(220px, auto) auto; }
+  .io-export { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(220px, auto) auto; }
   .io-formats { grid-template-columns: 1fr 1fr; border-right: 0; border-bottom: 1px solid var(--line); }
   .io-export .dialog-foot, .io-import .dialog-foot { flex-wrap: wrap; }
   .io-import .io-file { flex-basis: 100%; }

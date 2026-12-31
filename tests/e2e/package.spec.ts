@@ -40,7 +40,7 @@ async function exportAs(page: Page, format: RegExp, prepare?: () => Promise<unkn
   return { name: file.suggestedFilename(), data: await readFile(await file.path()) };
 }
 /** Samples of a 32-bit float WAV. */
-const floats = (b: Buffer) => { expect([b.readUInt16LE(20), b.readUInt16LE(34)]).toEqual([3, 32]); const at = b.indexOf('data') + 8; return Float32Array.from({ length: (b.length - at) / 4 }, (_, i) => b.readFloatLE(at + i * 4)); };
+const floats = (b: Buffer) => { expect([b.readUInt16LE(20), b.readUInt16LE(34)]).toEqual([3, 32]); const at = b.indexOf('data') + 8; return Float32Array.from({ length: b.readUInt32LE(at - 4) / 4 }, (_, i) => b.readFloatLE(at + i * 4)); };
 const asFloat = (page: Page) => page.getByRole('button', { name: '32-bit float' }).click();
 const banner = (page: Page) => page.getByText(/not on this device, so/);
 
@@ -137,7 +137,7 @@ test('stems come in one archive, and a peak above full scale is a question', asy
   await page.getByRole('button', { name: /^Turn down/ }).click();
   const file = await readFile(await (await waiting).path());
   let peak = 0;
-  for (let i = 44; i < file.length; i += 3) peak = Math.max(peak, Math.abs(file.readIntLE(i, 3)));
+  for (let i = 44; i < 44 + file.readUInt32LE(40); i += 3) peak = Math.max(peak, Math.abs(file.readIntLE(i, 3)));
   expect(peak / 2 ** 23).toBeGreaterThan(0.95);
   expect(peak / 2 ** 23).toBeLessThan(1);
 });

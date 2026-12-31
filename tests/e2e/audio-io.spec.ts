@@ -43,7 +43,9 @@ async function exportAs(page: Page, format: RegExp, prepare?: () => Promise<void
 function readWav(b: Buffer) {
   expect(b.toString('latin1', 0, 4) + b.toString('latin1', 8, 12)).toBe('RIFFWAVE');
   const channels = b.readUInt16LE(22), rate = b.readUInt32LE(24), bits = b.readUInt16LE(34), size = b.readUInt32LE(40);
-  expect(b.length).toBe(44 + size);
+  // The title and the like come after the sound.
+  expect(b.readUInt32LE(4) + 8).toBe(b.length);
+  expect(b.length).toBeGreaterThanOrEqual(44 + size);
   const width = bits / 8, frames = size / width / channels;
   const data = Array.from({ length: channels }, () => new Float32Array(frames));
   for (let i = 0; i < frames; i++) for (let c = 0; c < channels; c++) data[c][i] = b.readIntLE(44 + (i * channels + c) * width, width) / 2 ** (bits - 1);
