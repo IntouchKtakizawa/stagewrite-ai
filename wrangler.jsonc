@@ -10,5 +10,7 @@
   },
   "observability": {
     "enabled": true
-  }
+  },
+  // Builds of branches run `wrangler preview`, which stops in CI when this is missing. Empty means the same settings as above.
+  "previews": {}
 }
