@@ -15,6 +15,7 @@ export default defineConfig({
   workers: 3,
   timeout: 120_000,
   reporter: [['list']],
-  use: { ...devices['Desktop Chrome'], headless: true, channel: 'chrome', baseURL: `http://localhost:${PORT}/`, launchOptions: { args: ['--disable-audio-output', '--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] } },
+  // A browser that was here before: everything is shown, also what a first visit in Simple leaves out.
+  use: { storageState: { cookies: [], origins: [{ origin: `http://localhost:${PORT}`, localStorage: [{ name: 'sw3:workspace', value: '{}' }] }] }, ...devices['Desktop Chrome'], headless: true, channel: 'chrome', baseURL: `http://localhost:${PORT}/`, launchOptions: { args: ['--disable-audio-output', '--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] } },
   webServer: { command: `npx vite --port ${PORT} --strictPort --open false`, url: `http://localhost:${PORT}/`, reuseExistingServer: !process.env.CI },
 });

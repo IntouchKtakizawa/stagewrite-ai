@@ -69,7 +69,7 @@ test('a file is cut into sixteen pads, a cut is moved, and the sound is there af
   await page.reload();
   await page.getByRole('region', { name: 'Arrangement' }).getByText('Dusty beat').first().click();
   await expect(page.getByRole('button', { name: 'Pad 16, Slice 16' })).toBeVisible();
-  await page.keyboard.press('b');
+  // The list is still open, as it was left.
   await expect(page.getByRole('button', { name: 'Play Dusty beat.wav' })).toBeVisible();
   expect(errors).toEqual([]);
 });

@@ -51,12 +51,11 @@ test('a preset of a SoundFont is chosen, imported, and still there after a reloa
   await expect(editor(page)).toBeVisible();
   await expect.poll(async () => (await patches(page)).map((p) => [p.name, p.zones.map((z) => [z.low, z.high, z.root])])).toEqual([['Split keys', [[0, 65, 57], [66, 127, 81]]]]);
   await page.reload();
-  await page.getByRole('button', { name: /^Split keys/ }).first().click();
+  await page.getByRole('region', { name: 'Arrangement' }).getByRole('button', { name: /^Split keys/ }).first().click();
   await expect(editor(page).getByRole('button', { name: 'Low, C-1 to F4' })).toBeVisible();
   await expect(editor(page).getByRole('alert')).toHaveCount(0);
   await expect(editor(page).getByRole('slider', { name: 'Loop start' })).toBeVisible();
-  // It can be chosen again for another song, and its sounds have a folder.
-  await page.keyboard.press('b');
+  // It can be chosen again for another song, and its sounds have a folder. The list is still open, as it was left.
   await page.getByRole('tab', { name: 'Instruments' }).click();
   await page.getByLabel('Show', { exact: true }).selectOption({ label: 'Your presets (1)' });
   await expect(page.locator('.inst-name', { hasText: 'Split keys' })).toBeVisible();
@@ -134,7 +133,7 @@ test('a sound added to keys that were set by hand gets one key, and a missing so
     open.onsuccess = () => { const tx = open.result.transaction(['info', 'data', 'peaks'], 'readwrite'); for (const s of ['info', 'data', 'peaks']) tx.objectStore(s).delete(key); tx.oncomplete = () => { open.result.close(); done(); }; };
   }), id);
   await page.reload();
-  await page.getByRole('button', { name: /^Split keys/ }).first().click();
+  await page.getByRole('region', { name: 'Arrangement' }).getByRole('button', { name: /^Split keys/ }).first().click();
   await expect(editor(page).getByText('1 sound of this instrument is not on this device', { exact: false })).toBeVisible();
   await editor(page).getByRole('button', { name: 'Next part' }).click();
   await editor(page).getByRole('button', { name: 'Next part' }).click();

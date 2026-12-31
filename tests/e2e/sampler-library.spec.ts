@@ -80,7 +80,6 @@ test('a loop is added in the tempo of the song as one step, and as it is when th
   // The choice is kept.
   await page.reload();
   await expect(page.getByRole('region', { name: 'Arrangement' })).toBeVisible();
-  await page.keyboard.press('b');
   await expect(page.getByRole('switch', { name: 'In time with the song' })).not.toBeChecked();
 });
 
@@ -157,7 +156,6 @@ test('the starter library is there without a file: found, marked, heard, and add
   await expect.poll(async () => { const s = await full(page); return [s.tracks.length, s.blocks.length, s.patterns.length]; }).toEqual([1, 0, 0]);
   await page.reload();
   await expect(page.getByRole('region', { name: 'Arrangement' })).toBeVisible();
-  await page.keyboard.press('b');
   await page.getByRole('button', { name: 'Favourites' }).click();
   await expect(loops(page).locator('[data-part="name"] > span')).toHaveText(['Pop roots']);
   await page.getByRole('button', { name: 'Favourites' }).click();
