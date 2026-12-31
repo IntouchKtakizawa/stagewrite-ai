@@ -30,10 +30,11 @@ export function bandSound(p: Project, id: 'chords' | 'bass' | 'drums'): string {
   return !pb.drumsOn ? 'Off' : DRUM_PRESETS[pb.drumPreset]?.label ?? 'Custom beat';
 }
 
+const live = (p: Project, id: string, sound: string) => (id in p.freezes ? `Frozen: ${sound}` : sound);
 /** Band first, then the written tracks, in song order. */
 export const listChannels = (p: Project): Channel[] => [
-  ...BAND_CHANNELS.map((id) => ({ id, name: BAND_NAMES[id], sound: bandSound(p, id), colour: 'var(--faint)', band: true, kind: 'instrument' as const, volume: p.playback.mix[id], mute: p.playback.mute[id], solo: p.playback.solo[id] })),
-  ...p.tracks.map((t, i) => ({ id: t.id, name: t.name, sound: trackSound(t), colour: colourOf(t, i), band: false, kind: t.kind, volume: t.volume, mute: t.mute, solo: t.solo })),
+  ...BAND_CHANNELS.map((id) => ({ id, name: BAND_NAMES[id], sound: live(p, id, bandSound(p, id)), colour: 'var(--faint)', band: true, kind: 'instrument' as const, volume: p.playback.mix[id], mute: p.playback.mute[id], solo: p.playback.solo[id] })),
+  ...p.tracks.map((t, i) => ({ id: t.id, name: t.name, sound: live(p, t.id, trackSound(t)), colour: colourOf(t, i), band: false, kind: t.kind, volume: t.volume, mute: t.mute, solo: t.solo })),
 ];
 
 /** The buses, which only the mixer shows. */

@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react';
 import { engine } from '../../audio/engine';
 import { effectOf, newInsert } from '../../audio/fx/registry';
-import { deskOf, mixLevels } from '../../audio/mix';
+import { liveDesk, liveMix } from '../../audio/frozen';
 import { getLayout } from '../../app/layout';
 import { setUi, useStudio, useUi } from '../../app/studio';
 import type { Insert } from '../../state/daw';
@@ -11,7 +11,7 @@ import { findInsert, type InsertPlace } from '../../state/mixer';
 import type { Project } from '../../state/project';
 
 /** Hear a song without keeping it, while a control is still moving. */
-export const preview = (p: Project) => engine.update({ mix: mixLevels(p), desk: deskOf(p) });
+export const preview = (p: Project) => engine.update({ mix: liveMix(p), desk: liveDesk(p) });
 
 export const effectName = (type: string) => effectOf(type)?.name ?? type;
 

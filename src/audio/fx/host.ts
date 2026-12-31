@@ -5,6 +5,7 @@ import { loadAsset } from '../clips/buffers';
 import { KERNELS } from './kernels';
 import { NATIVE, type NativeEffect } from './native';
 import { fillParams, type KernelEffect } from './types';
+import { getQuality } from '../quality';
 import { PLUGIN } from '../plugins/catalogue';
 import type { Driven } from '../plugins/drive';
 import workletUrl from './worklet.ts?worker&url';
@@ -17,6 +18,8 @@ export interface FxNode {
   /** Apply the values, except for parameters in `held`, which automation is moving. */
   apply(i: Insert, held: ReadonlySet<string>): void;
   param(id: string): Driven | null;
+  /** Where the channel goes in that moves this effect, and whether one does. */
+  key?: { input: AudioNode; index: number; use(on: boolean): void };
   /** Resolves once everything asked of it so far has reached the audio thread. An export waits for it. */
   settle?(): Promise<void>;
   /** The window of a hosted plugin, and what the plugin holds now. */
@@ -101,7 +104,7 @@ export function makeFx(ctx: BaseAudioContext, i: Insert, failed: (message: strin
 function kernelNode(ctx: BaseAudioContext, fx: KernelEffect, i: Insert, failed: (message: string) => void): FxNode {
   // Values go in with the node, so the first block of an export already has them.
   const start = fillParams(fx.params, i.params);
-  const node = new AudioWorkletNode(ctx, `sw-${fx.id}`, { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit', parameterData: { ...start, on: i.on ? 1 : 0 } });
+  const node = new AudioWorkletNode(ctx, `sw-${fx.id}`, { numberOfInputs: fx.sidechain ? 2 : 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit', parameterData: { ...start, on: i.on ? 1 : 0 }, processorOptions: { light: getQuality().detail === 'light' && !(ctx instanceof OfflineAudioContext) } });
   const params = node.parameters as unknown as Map<string, AudioParam>;
   const now = new Map(Object.entries(start));
   const watchers = new Set<(v: number) => void>();
@@ -121,7 +124,8 @@ function kernelNode(ctx: BaseAudioContext, fx: KernelEffect, i: Insert, failed: 
       }
       if (next.on !== on) { on = next.on; params.get('on')!.value = on ? 1 : 0; }
     },
-    param: (id) => (id === 'on' ? null : params.get(id) ?? null),
+    param: (id) => (id === 'on' || id === 'keyed' ? null : params.get(id) ?? null),
+    ...(fx.sidechain && { key: { input: node, index: 1, use: (on: boolean) => { params.get('keyed')!.value = on ? 1 : 0; } } }),
     watch(fn) { watchers.add(fn); if (watchers.size === 1) node.port.postMessage('watch'); return () => { watchers.delete(fn); if (!watchers.size) node.port.postMessage('unwatch'); }; },
     dispose() { node.port.postMessage('close'); node.port.onmessage = null; node.disconnect(); },
   };

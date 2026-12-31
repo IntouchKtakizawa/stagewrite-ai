@@ -67,16 +67,16 @@ export const compressorFx: KernelEffect = {
     { name: 'Drum punch', params: { threshold: -18, ratio: 4, attack: 30, release: 80, makeup: 4 } },
     { name: 'Parallel', params: { threshold: -36, ratio: 10, attack: 2, release: 100, makeup: 12, mix: 35 } },
   ],
-  meter: { name: 'Gain reduction', unit: 'dB', min: 0, max: 24 },
+  meter: { name: 'Gain reduction', unit: 'dB', min: 0, max: 24 }, sidechain: true,
   create(sr) {
     // Reduction in dB, smoothed after the curve, so attack and release are the times printed on them.
     const wet = new Smooth(sr), make = new Smooth(sr);
     let gr = 0;
     return {
-      process(inL, inR, outL, outR, n, p) {
+      process(inL, inR, outL, outR, n, p, keyL = inL, keyR = inR) {
         const at = glide(p.attack / 1000, sr), rel = glide(p.release / 1000, sr), slope = 1 - 1 / p.ratio, half = p.knee / 2, makeup = dbToGain(p.makeup);
         for (let i = 0; i < n; i++) {
-          const over = gainToDb(Math.max(Math.abs(inL[i]), Math.abs(inR[i]))) - p.threshold;
+          const over = gainToDb(Math.max(Math.abs(keyL[i]), Math.abs(keyR[i]))) - p.threshold;
           const want = over <= -half ? 0 : over >= half ? over * slope : (slope * (over + half) ** 2) / (2 * p.knee);
           gr = flush(gr + (want - gr) * (want > gr ? at : rel));
           const m = wet.next(p.mix / 100), g = dbToGain(-gr) * make.next(makeup) * m + 1 - m;

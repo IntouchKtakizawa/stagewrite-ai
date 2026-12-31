@@ -1,6 +1,7 @@
 // Web Audio engine: live playback of a rendered Arrangement with a lookahead scheduler.
 // The audio clock is the only clock: the playhead is derived from it. How notes sound is in
 // voices.ts, and how they are mixed is in player.ts, both shared with audio export.
+import { getQuality, maxVoices } from './quality';
 import { onAssets } from '../state/assets';
 import { bassNote } from '../music/voicings';
 import type { Chord } from '../music/theory';
@@ -57,8 +58,6 @@ export interface Anchor { time: number; tick: number; tempo: TempoMap }
 /** End of a song that is being recorded onto. */
 const FAR = 1e9;
 
-const maxVoices = () => (typeof navigator !== 'undefined' && (navigator.hardwareConcurrency ?? 8) <= 4 ? 56 : 96);
-
 /** Longest a live key can sound; released well before that in practice. */
 const HOLD_SECONDS = 60;
 
@@ -97,15 +96,27 @@ class Engine {
     navigator.mediaDevices?.enumerateDevices?.().catch(() => { /* the first sound will start it instead */ });
   }
 
+  private unwatch: (() => void) | null = null;
+  /** Begin again with another setting for quality. The next sound opens the new path. */
+  reopen() {
+    const { ctx } = this;
+    if (!ctx) return;
+    this.stop();
+    ctx.removeEventListener('statechange', this.onContextState);
+    this.player = null; this.analyser = null; this.monitor = null; this.ctx = null;
+    void ctx.close().catch(() => { /* it is gone either way */ });
+  }
+
   ensure(): AudioContext {
     if (!this.ctx || this.ctx.state === 'closed') {
       // iOS: play through the silent switch like a music app.
       const nav = navigator as Navigator & { audioSession?: { type: string } };
       if (nav.audioSession) try { nav.audioSession.type = 'playback'; } catch { /* unsupported */ }
-      const ctx = new AudioContext({ latencyHint: 'interactive' });
+      const ctx = new AudioContext({ latencyHint: getQuality().buffer });
       this.player = new Player(ctx, { maxVoices: maxVoices(), desk: this.opts?.desk, mix: this.mix });
       // A file that was missing may be there now.
-      onAssets(() => this.player?.desk.retry());
+      this.unwatch?.();
+      this.unwatch = onAssets(() => this.player?.desk.retry());
       this.player.desk.onFailure = (insert, message) => { this.failures.forEach((l) => l(insert, message)); };
       this.monitor = ctx.createGain();
       this.monitor.gain.value = this.monitorLevel;

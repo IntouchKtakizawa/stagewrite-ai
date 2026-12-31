@@ -234,3 +234,96 @@ test('before and after in mastering changes what is heard at matched levels, and
   await page.locator('.mix-bar').getByText('Channels').click();
   expect(await page.evaluate(async () => (await import(/* @vite-ignore */ '/src/audio/engine.ts' as string)).engine.monitorLevel)).toBeCloseTo(1, 3);
 });
+
+test('one channel moves the effect of another, in the song, in stems, in a bounce and live', async ({ page }) => {
+  const r = await inPage(page, async (T) => {
+    const { m, engine, wait } = T, tone = await T.sound('tone', 4, T.tone()), hit = await T.sound('hit', 4, (t: number) => (t >= 1 && t < 2 ? 0.5 * Math.sin(2 * Math.PI * 90 * t) : 0));
+    let p = { ...T.song(), clips: [T.clip({ trackId: 't1', name: 'hit', asset: hit.id, start: 0, length: 4 }), T.clip({ trackId: 't2', name: 'tone', asset: tone.id, start: 0, length: 4 })] };
+    p = m.addInserts(p, 't2', [{ ...T.fx('compressor', { threshold: -40, ratio: 20, attack: 1, release: 20 }), id: 'k' }]);
+    const muted = (q: { tracks: { id: string }[] }) => ({ ...q, tracks: q.tracks.map((t) => (t.id === 't1' ? { ...t, mute: true } : t)) });
+    const keyed = m.setInsertKey(p, 'k', 't1'), quietKey = muted(keyed);
+    /** Level where the other channel is silent, and where it plays. */
+    const two = (x: Float32Array) => [T.db(T.rms(x, 0.4, 0.9) / 0.35355), T.db(T.rms(x, 1.3, 1.9) / 0.35355)];
+    const mute = await T.render(quietKey), own = await T.render(muted(p));
+    const solo = await T.render({ ...keyed, tracks: keyed.tracks.map((t: { id: string }) => (t.id === 't2' ? { ...t, solo: true } : t)) });
+    const faded = await T.render(m.setOutput({ ...T.project.setChannelVolume(keyed, 't1', 0) }, 't2', 'master'));
+    // A key that comes late through its own effects: the channel it moves waits, so nothing shifts between them.
+    const late = await T.render(m.addInserts(quietKey, 't1', [T.fx('overdrive', { mix: 0 })]));
+    // A key that is itself a bus, fed by a channel that is not heard.
+    let viaBus = m.addBus(p, { ...m.newBus(p), id: 'b', name: 'b' }); viaBus = m.setInsertKey(m.setOutput(viaBus, 't1', 'b'), 'k', 'b');
+    const bus = await T.render({ ...viaBus, buses: viaBus.buses.map((b: object) => ({ ...b, mute: true })) });
+    const load = (x: string) => import(/* @vite-ignore */ x), { stemsOf } = await load('/src/audio/stems.ts'), arr = T.arrange(keyed);
+    const stem = stemsOf(keyed, arr, 'tracks', true).find((x: { name: string }) => x.name === 't2')!, stemPcm = await T.render(stem.project, { mix: stem.mix });
+    const done = await T.bounce.bounceChannel(keyed, 't2', { sampleRate: 48000 }), bounced = await T.render(m.placeBounce(keyed, 't2', done, 'new'), {});
+    const back = muted({ ...m.placeBounce(keyed, 't2', done, 'new') });
+    // Live, muted all along, from before the hit into it.
+    const buf = new Float32Array(1024), now = () => { engine.analyser.getFloatTimeDomainData(buf); return T.db(Math.sqrt(buf.reduce((a, v) => a + v * v, 0) / buf.length) / 0.35355); };
+    await engine.start(T.arrange(quietKey), T.opts(quietKey), 0);
+    const at = async (tick: number) => { for (let n = 0; n < 400 && engine.tick < tick; n++) await wait(10); return now(); };
+    const live = [await at(700), await at(1500)];
+    // Its own sound again, while it plays.
+    const p2 = m.setInsertKey(quietKey, 'k', null); engine.update(T.opts(p2), T.arrange(p2)); live.push(await at(2300)); engine.stop();
+    return {
+      mute: two(mute[0]), own: two(own[0]), solo: two(solo[0]), faded: two(faded[0]), bus: two(bus[0]), stem: two(stemPcm[0]), late: T.apart(mute, late, 0.01, 3.9), stemApart: T.apart(mute, stemPcm, 0.01, 3.9), bounceApart: T.apart(mute, await T.render(back), 0.01, 3.9), any: two(bounced[0]), live,
+      loop: m.setInsertKey(m.addInserts(keyed, 't1', [{ ...T.fx('gate'), id: 'g' }]), 'g', 't2').strips.t1.inserts.at(-1).side ?? null, why: m.keyRefusal(m.addInserts(keyed, 't1', [{ ...T.fx('gate'), id: 'g' }]), 'g', 't2'),
+    };
+  });
+  console.log(JSON.stringify(r));
+  for (const x of [r.mute, r.solo, r.faded, r.bus, r.stem]) { near(x[0], 0, 0.2); expect(x[1]).toBeLessThan(-20); }
+  near(r.own[0], r.own[1], 0.2);
+  expect(r.late.diff).toBeLessThan(-80); expect(r.stemApart.diff).toBeLessThan(-80); expect(r.bounceApart.diff).toBeLessThan(-60);
+  near(r.live[0], 0, 0.5); expect(r.live[1]).toBeLessThan(-20); near(r.live[2], r.own[0], 1);
+  expect(r.loop).toBeNull(); expect(r.why).toBeTruthy();
+});
+
+test('lighter playback changes what is played and never what is exported', async ({ page }) => {
+  const r = await inPage(page, async (T) => {
+    const { m, engine, wait } = T, q = await import(/* @vite-ignore */ '/src/audio/quality.ts' as string), a = await T.sound('tone', 4, T.tone(1000, 0.3));
+    const p = m.addInserts({ ...T.song(), clips: [T.clip({ trackId: 't1', name: 'x', asset: a.id, start: 0, length: 4 })] }, 't1', [T.fx('distortion', { drive: 30 }), T.fx('amp')]);
+    const full = await T.render(p), buf = new Float32Array(1024), levels: number[] = [], late: number[] = [];
+    let light: Float32Array[] = [];
+    for (const detail of ['full', 'light']) {
+      q.setQuality({ detail, buffer: detail === 'light' ? 'playback' : 'interactive' }); engine.reopen();
+      if (detail === 'light') light = await T.render(p);
+      await engine.start(T.arrange(p), T.opts(p), 0);
+      for (let n = 0; n < 300 && engine.tick < 900; n++) await wait(10);
+      engine.analyser.getFloatTimeDomainData(buf); levels.push(T.db(Math.sqrt(buf.reduce((s, v) => s + v * v, 0) / buf.length))); late.push(engine.ctx.baseLatency); engine.stop();
+    }
+    q.setQuality({ detail: 'full', buffer: 'interactive' }); engine.reopen();
+    return { same: full.every((c: Float32Array, k: number) => c.length === light[k].length && c.every((v, i) => v === light[k][i])), levels, late };
+  });
+  console.log(JSON.stringify(r));
+  expect(r.same).toBe(true); expect(r.levels[0]).toBeGreaterThan(-40); near(r.levels[0], r.levels[1], 0.5);
+  expect(r.late[1]).toBeGreaterThanOrEqual(r.late[0]);
+});
+
+test('a frozen channel sounds as before, does less work and leaves the export alone', async ({ page }) => {
+  const r = await inPage(page, async (T) => {
+    const load = (x: string) => import(/* @vite-ignore */ x), { m, engine, wait } = T;
+    const [{ renderFreeze }, fz, live, { renderPcm }] = await Promise.all([load('/src/features/mixer/freeze.ts'), load('/src/state/freeze.ts'), load('/src/audio/frozen.ts'), load('/src/audio/renderAudio.ts')]);
+    const a = await T.sound('chirp', 3.5, (t: number) => 0.6 * Math.sin(2 * Math.PI * (120 * t + 260 * t * t)) * Math.exp(-0.4 * t), (t: number) => 0.4 * Math.sin(2 * Math.PI * 700 * t));
+    const notes = [60, 64, 67, 72].map((pitch, i) => ({ id: `n${i}`, pitch, start: i * 900, dur: 960, vel: 100 })), base = T.song(['a']);
+    let p = { ...base, tracks: base.tracks.map((t: { id: string }) => (t.id === 't2' ? { ...t, kind: 'instrument', volume: 0.7 } : t)), clips: [T.clip({ trackId: 't1', name: 'x', asset: a.id, start: 240, length: 3 })], sections: [{ ...base.sections[0], chords: [{ id: 'c', root: 0, quality: '', beats: 8 }], notes: { t2: notes } }], playback: { ...base.playback, drumsOn: true, humanize: true } };
+    p = m.addInserts(p, 't1', [T.fx('gain', { gain: 14 }), T.fx('distortion', { drive: 12 }), T.fx('reverb', { decay: 1 })]);
+    p = m.addSend(m.setChannelPan(m.setChannelPan(p, 't1', 0.4), 't2', -0.6), 't1', 'a', 0.4, false);
+    const only = (s: { tracks: { id: string }[]; playback: object }, keep: string) => ({ ...s, tracks: s.tracks.map((t) => (t.id === keep ? t : { ...t, mute: true })), playback: { ...s.playback, mute: { chords: keep !== 'chords', bass: keep !== 'bass', drums: keep !== 'drums' } } });
+    /** What the live path plays, rendered. */
+    const played = async (q: never) => { const o = { ...(q as object), stereo: live.liveDesk(q).stereo, strips: live.liveDesk(q).strips, automation: live.liveDesk(q).lanes }; return renderPcm(live.liveArrangement(q), { bpm: 120, humanize: true, mix: live.liveMix(q), sampleRate: 48000, bits: 24, project: o }); };
+    const out: Record<string, unknown> = {}; let all = p;
+    for (const id of ['t1', 't2', 'chords', 'drums']) {
+      const f = await renderFreeze(p, id, { sampleRate: 48000 }); all = fz.freeze(all, id, f);
+      // Alone, against the render of the whole song's own humanising.
+      const one = only(p, id), q = fz.freeze(one, id, f);
+      out[id] = T.apart(await T.render(one, { whole: T.mix.mixLevels(p) }), await played(q as never), 0, 3.9).diff;
+    }
+    const before = await T.render(p), again = await T.render(p), after = await T.render(all), spec = live.liveDesk(all);
+    await engine.start(live.liveArrangement(all), { ...T.opts(all), desk: spec, mix: live.liveMix(all) }, 0);
+    for (let n = 0; n < 300 && engine.tick < 900; n++) await wait(10);
+    const buf = new Float32Array(1024); engine.analyser.getFloatTimeDomainData(buf); const level = T.db(Math.sqrt(buf.reduce((s, v) => s + v * v, 0) / buf.length)); engine.stop();
+    return { ...out, exported: T.apart(before, after).diff, twice: T.apart(before, again).diff, effects: spec.strips.t1.inserts.length, notes: [...new Set(live.liveArrangement(all).notes.map((n: { channel: string }) => n.channel))], level };
+  });
+  console.log(JSON.stringify(r));
+  const o = r as unknown as Record<string, number>;
+  for (const id of ['t1', 't2', 'chords', 'drums']) expect(o[id], id).toBeLessThan(-70);
+  expect(o.exported).toBeLessThan(-110); expect(o.effects).toBe(0); expect(r.notes).toEqual(['bass']); expect(o.level).toBeGreaterThan(-50);
+});

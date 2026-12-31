@@ -33,17 +33,18 @@ export const gateFx: KernelEffect = {
     { name: 'Guitar hum', params: { threshold: -55, range: 50, attack: 1, hold: 60, release: 180, lowcut: 90 } },
   ],
   meter: { name: 'Gain reduction', unit: 'dB', min: 0, max: 80 },
+  sidechain: true,
   create(sr) {
     const det = new Detector(sr), lo = new Biquad(sr), hi = new Biquad(sr);
     let open = false, left = 0, g = NaN;
     return {
-      process(inL, inR, outL, outR, n, p) {
+      process(inL, inR, outL, outR, n, p, keyL = inL, keyR = inR) {
         lo.set('highpass', p.lowcut); hi.set('lowpass', Math.min(p.highcut, sr * 0.45));
         const on = dbToGain(p.threshold), off = dbToGain(p.threshold - p.hysteresis), floor = dbToGain(-p.range), at = glide(p.attack / 1000, sr), rel = glide(p.release / 1000, sr), hold = (p.hold / 1000) * sr;
         const low = p.lowcut > 20, high = p.highcut < 20000;
         if (Number.isNaN(g)) g = floor;
         for (let i = 0; i < n; i++) {
-          let l = inL[i], r = inR[i];
+          let l = keyL[i], r = keyR[i];
           if (low) { l = lo.left(l); r = lo.right(r); }
           if (high) { l = hi.left(l); r = hi.right(r); }
           const x = det.next(l, r);
@@ -73,14 +74,15 @@ export const expanderFx: KernelEffect = {
     { name: 'Breaths', params: { threshold: -36, ratio: 3, range: 14, attack: 2, release: 120 } },
   ],
   meter: { name: 'Gain reduction', unit: 'dB', min: 0, max: 60 },
+  sidechain: true,
   create(sr) {
     const det = new Detector(sr);
     let gr = NaN;
     return {
-      process(inL, inR, outL, outR, n, p) {
+      process(inL, inR, outL, outR, n, p, keyL = inL, keyR = inR) {
         const slope = p.ratio - 1, at = glide(p.attack / 1000, sr), rel = glide(p.release / 1000, sr);
         for (let i = 0; i < n; i++) {
-          const want = Math.min(p.range, curve(p.threshold - gainToDb(det.next(inL[i], inR[i])), slope, p.knee));
+          const want = Math.min(p.range, curve(p.threshold - gainToDb(det.next(keyL[i], keyR[i])), slope, p.knee));
           // Opening up is the attack: that is when the sound arrives.
           if (Number.isNaN(gr)) gr = want; else gr = flush(gr + (want - gr) * (want < gr ? at : rel));
           const g = dbToGain(-gr);

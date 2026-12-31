@@ -9,31 +9,38 @@ const choice = (v: number, count: number) => Math.max(0, Math.min(count - 1, Mat
 // ------------------------------------------------------------------------------------------- amplifiers
 
 /** Distortion makes overtones without end. At four times the rate there is room for them, and they are filtered off on the way back. */
-const OVER = 4, TAPS = 24 * OVER + 1;
-/** Windowed sinc (Kaiser): flat to some 0.4 of the sample rate, 80 dB down from 0.6. */
-const LOWPASS = (() => {
+const OVER = 4, LATE = 24;
+/**
+ * Windowed sinc (Kaiser): flat to some 0.4 of the sample rate, 80 dB down from 0.6.
+ * For 2 or 4 times the rate. The trip there and back takes `LATE` samples of the song either way.
+ */
+const lowpass = (times: number) => {
+  const TAPS = LATE * times + 1;
   const bessel = (x: number) => { let sum = 1, term = 1; for (let k = 1; k < 30; k++) { term *= (x / (2 * k)) ** 2; sum += term; } return sum; };
-  const h = Float64Array.from({ length: TAPS }, (_, i) => { const t = i - (TAPS - 1) / 2, x = t / OVER, w = bessel(8 * Math.sqrt(1 - ((2 * t) / (TAPS - 1)) ** 2)) / bessel(8); return (t === 0 ? 1 : Math.sin(Math.PI * x) / (Math.PI * x)) * w; });
+  const h = Float64Array.from({ length: TAPS }, (_, i) => { const t = i - (TAPS - 1) / 2, x = t / times, w = bessel(8 * Math.sqrt(1 - ((2 * t) / (TAPS - 1)) ** 2)) / bessel(8); return (t === 0 ? 1 : Math.sin(Math.PI * x) / (Math.PI * x)) * w; });
   const sum = h.reduce((a, b) => a + b, 0);
   return h.map((v) => v / sum);
-})();
-/** Both filters together, in samples of the song. */
-const LATE = (TAPS - 1) / OVER;
+};
+const LOWPASS = { 2: lowpass(2), 4: lowpass(OVER) };
 
-/** To four times the rate and back. */
+/** To four times the rate and back, or twice where lighter work is asked for. */
 class Oversampler {
   private x = new Float64Array(32); private i = 0;
   private y = new Float64Array(128); private j = 0;
+  private times: 2 | 4; private taps: Float64Array;
+  constructor(times: 2 | 4) { this.times = times; this.taps = LOWPASS[times]; }
   up(v: number, out: Float64Array) {
+    const { times, taps } = this;
     this.i = (this.i + 1) & 31; this.x[this.i] = v;
-    for (let p = 0; p < OVER; p++) { let s = 0; for (let k = p, q = this.i; k < TAPS; k += OVER, q--) s += LOWPASS[k] * this.x[q & 31]; out[p] = s * OVER; }
+    for (let p = 0; p < times; p++) { let s = 0; for (let k = p, q = this.i; k < taps.length; k += times, q--) s += taps[k] * this.x[q & 31]; out[p] = s * times; }
   }
   down(v: Float64Array): number {
+    const { times, taps } = this;
     let s = 0;
-    // The filter ends on the first of the four, so that the whole trip takes a whole number of samples.
+    // The filter ends on the first of them, so that the whole trip takes a whole number of samples.
     this.j = (this.j + 1) & 127; this.y[this.j] = v[0];
-    for (let k = 0, q = this.j; k < TAPS; k++, q--) s += LOWPASS[k] * this.y[q & 127];
-    for (let p = 1; p < OVER; p++) { this.j = (this.j + 1) & 127; this.y[this.j] = v[p]; }
+    for (let k = 0, q = this.j; k < taps.length; k++, q--) s += taps[k] * this.y[q & 127];
+    for (let p = 1; p < times; p++) { this.j = (this.j + 1) & 127; this.y[this.j] = v[p]; }
     return s;
   }
 }
@@ -140,14 +147,15 @@ const MAKE_UP = MODELS.map((m) => 1 / stackGain(m.stack, 0.5, 0.5, 0.1, 700));
 
 /** One side of an amplifier, at four times the rate. */
 class AmpSide {
-  private over = new Oversampler(); private four = new Float64Array(OVER);
+  private over: Oversampler; private four: Float64Array; private times: 2 | 4;
   private valves = Array.from({ length: MOST + 1 }, () => new Valve());
   private stack = new ToneStack(); private presence: Biquad; private thump: Biquad; private block: Biquad;
   private supply = 1; private load = 0; private x = 0; private root = 1;
   private readonly rate: number; private readonly attack: number; private readonly release: number;
   private count = 1; private sag = 0;
-  constructor(sr: number) {
-    this.rate = sr * OVER; this.attack = glide(0.02, sr); this.release = glide(0.14, sr);
+  constructor(sr: number, light = false) {
+    this.times = light ? 2 : OVER; this.over = new Oversampler(this.times); this.four = new Float64Array(this.times);
+    this.rate = sr * this.times; this.attack = glide(0.02, sr); this.release = glide(0.14, sr);
     this.presence = new Biquad(this.rate); this.thump = new Biquad(this.rate); this.block = new Biquad(sr);
     this.block.set('highpass', 18);
   }
@@ -162,11 +170,11 @@ class AmpSide {
   }
   /** `drive` is what the first valves see, `master` what the power stage does. */
   run(v: number, drive: number, master: number): number {
-    const { four, valves, count } = this;
+    const { four, valves, count, times } = this;
     this.over.up(v * drive, four);
     const low = this.supply, soft = Math.sqrt(low);
     let used = 0;
-    for (let p = 0; p < OVER; p++) {
+    for (let p = 0; p < times; p++) {
       let y = four[p];
       for (let k = 0; k < count; k++) y = valves[k].run(y);
       y = valves[MOST].run(this.stack.run(y));
@@ -176,7 +184,7 @@ class AmpSide {
       this.x = x; this.root = root;
       four[p] = z; used += Math.abs(z);
     }
-    used /= OVER;
+    used /= times;
     this.load = flush(this.load + (used - this.load) * (used > this.load ? this.attack : this.release));
     this.supply = 1 - Math.min(0.6, this.sag * this.load);
     // Rounding alone keeps the valves busy for ever, 300 dB down. That is silence.
@@ -206,8 +214,8 @@ export const ampFx: KernelEffect = {
     { name: 'Growling bass', params: { model: 3, drive: 8, bass: 6, middle: 7, treble: 6, presence: 6, master: 5 } },
   ],
   latency: () => LATE,
-  create(sr) {
-    const l = new AmpSide(sr), r = new AmpSide(sr), drive = new Smooth(sr), master = new Smooth(sr), level = new Smooth(sr);
+  create(sr, light) {
+    const l = new AmpSide(sr, light), r = new AmpSide(sr, light), drive = new Smooth(sr), master = new Smooth(sr), level = new Smooth(sr);
     // Tone controls move in steps too small to hear. While they stand still nothing is worked out again.
     const EACH = 8, slow = () => new Smooth(sr / EACH, 0.03), treble = slow(), middle = slow(), bass = slow(), presence = slow(), sag = slow();
     let model = -1, moved = true, count = 0, open = 1, stereo = false, apart = 0, begun = false;

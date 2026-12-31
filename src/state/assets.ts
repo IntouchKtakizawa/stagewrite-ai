@@ -5,7 +5,7 @@
 import { StorageError, type StorageProblem } from './db';
 import { uid } from '../music/theory';
 
-export type AssetSource = 'import' | 'recording' | 'bounce' | 'package';
+export type AssetSource = 'import' | 'recording' | 'bounce' | 'package' | 'freeze';
 export interface AssetInfo {
   id: string;
   name: string;

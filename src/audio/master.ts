@@ -5,6 +5,10 @@ export interface ChannelMix {
   pan: number;
   /** Muted, or not among what is soloed: nothing leaves it, not even sends before the fader. */
   silent?: boolean;
+  /** It is not heard, but its sound moves an effect of a channel that is. */
+  key?: true;
+  /** Buses it still goes to while it is not heard, because they move an effect. */
+  only?: readonly string[];
   /** false: heard only through its sends, because a bus it feeds is soloed. */
   dry?: boolean;
 }

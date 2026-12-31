@@ -36,6 +36,13 @@ interface Channel {
   volumeHeld?: boolean;
   panHeld?: boolean;
   meter?: { nodes: AnalyserNode[]; split: ChannelSplitterNode };
+  /** Holds everything back so that a channel that moves an effect here, and is late, can keep up. */
+  hold: DelayNode | null;
+  /** The last of the effects, and the place where other channels listen. */
+  after: AudioNode;
+  tap: GainNode | null;
+  /** Channels that move effects here, by effect. */
+  keys: Map<string, { how: string; fx: FxNode; tap: AudioNode; delay: DelayNode }>;
 }
 export interface Level { peak: number; left: number; right: number }
 
@@ -115,12 +122,16 @@ export class Desk {
     this.lateness = new Map();
     this.arrival = new Map();
     const busIds = new Set(buses.map((b) => b.id)), ids = Object.keys(strips).filter((id) => id !== MASTER);
+    const late = (i: Insert, id: string) => { const e = effectOf(i.type); return this.failed.has(i.id) ? 0 : e?.latency ? Math.round(e.latency(rate)) / rate : this.node(id, i.id)?.latency ?? 0; };
     const arrive = (id: string): number => {
       const known = this.arrival.get(id);
       if (known !== undefined) return known;
       this.arrival.set(id, 0);
       let at = 0;
       if (id === MASTER || busIds.has(id)) for (const from of new Set([...ids, ...busIds])) { const s = strips[from] ?? EMPTY_STRIP; if ((busIds.has(s.output) ? s.output : MASTER) === id || s.sends.some((x) => x.bus === id)) at = Math.max(at, leave(from)); }
+      // An effect that is moved by another channel waits for it.
+      let before = 0;
+      for (const i of strips[id]?.inserts ?? []) { if (this.keyOf(id, i)) at = Math.max(at, leave(i.side!) - before); before += late(i, id); }
       this.arrival.set(id, at);
       return at;
     };
@@ -128,13 +139,18 @@ export class Desk {
     [MASTER, ...busIds, ...ids].forEach(leave);
   }
   private arrival = new Map<string, number>();
+  /** The channel that moves an effect, if it is there. */
+  private keyOf(channel: string, i: Insert): string | null {
+    const { side } = i;
+    return side && side !== channel && side !== MASTER && (side in this.mix || this.spec.buses.some((b) => b.id === side)) && effectOf(i.type)?.sidechain ? side : null;
+  }
 
   private channel(id: string): Channel {
     let c = this.channels.get(id);
     if (c) return c;
     const { ctx } = this, make = () => ctx.createGain();
     const input = id === MASTER ? this.sum : make();
-    c = { id, entry: input, input, fx: new Map(), chain: '-', line: make(), gain: make(), pan: ctx.createStereoPanner(), wires: [], wiring: '', stereo: false };
+    c = { id, entry: input, input, fx: new Map(), chain: '-', line: make(), gain: make(), pan: ctx.createStereoPanner(), wires: [], wiring: '', stereo: false, hold: null, after: input, tap: null, keys: new Map() };
     // A new channel starts at its level; only later changes glide.
     const m = this.mix[id];
     if (m && id !== MASTER) { c.gain.gain.value = m.gain; c.pan.pan.value = m.pan; }
@@ -183,21 +199,54 @@ export class Desk {
       wanted.add(key);
       nodes.push(n);
     }
-    const chain = [...wanted].join('|');
+    // Buses and the master are lined up by the wires that lead to them. Other channels wait by themselves.
+    const wait = c.id === MASTER || this.spec.buses.some((b) => b.id === c.id) ? 0 : this.arrival.get(c.id) ?? 0;
+    const chain = `${wait} ${[...wanted].join('|')}`;
     if (chain !== c.chain) {
       c.chain = chain;
       c.input.disconnect();
       for (const [key, n] of c.fx) { n.output.disconnect(); if (!wanted.has(key)) { n.dispose(); c.fx.delete(key); } }
+      c.hold?.disconnect();
+      c.hold = wait ? ctx.createDelay(Math.max(1, wait + 0.1)) : null;
       let at: AudioNode = c.input;
+      if (c.hold) { c.hold.delayTime.value = wait; at.connect(c.hold); at = c.hold; }
       for (const n of nodes) { at.connect(n.input); at = n.output; }
       at.connect(c.line);
+      c.after = at;
+      if (c.tap) at.connect(c.tap);
       c.wiring = '';
     }
     if (!held.has('volume') && c.volumeHeld) { c.line.gain.cancelScheduledValues(0); c.line.gain.value = 1; }
     c.volumeHeld = held.has('volume');
     if (c.panHeld && !held.has('pan')) { c.pan.pan.cancelScheduledValues(0); c.pan.pan.value = this.mix[c.id]?.pan ?? 0; }
     c.panHeld = held.has('pan');
-    if (c.id !== MASTER) this.wire(c, s, nodes[nodes.length - 1]?.output ?? c.input, held);
+    if (c.id !== MASTER) this.wire(c, s, c.after, held);
+    this.listen(c, s);
+  }
+
+  /** Let other channels move the effects of this one. */
+  private listen(c: Channel, s: ChannelStrip) {
+    const { ctx } = this, there = new Set<string>();
+    let at = this.arrival.get(c.id) ?? 0;
+    for (const i of s.inserts) {
+      const fx = this.failed.has(i.id) ? undefined : c.fx.get(`${i.id} ${i.type} ${i.asset ?? ''}`), from = fx?.key && this.keyOf(c.id, i);
+      if (fx?.key && from) {
+        there.add(i.id);
+        const source = this.channel(from), tap = source.tap ??= ctx.createGain(), wait = Math.max(0, at - (this.lateness.get(from) ?? 0)), how = `${from} ${wait}`, was = c.keys.get(i.id);
+        if (was?.how !== how || was.fx !== fx || was.tap !== tap) {
+          if (was) { was.tap.disconnect(was.delay); was.delay.disconnect(); }
+          source.after.connect(tap);
+          const delay = ctx.createDelay(Math.max(1, wait + 0.1));
+          delay.delayTime.value = wait;
+          tap.connect(delay);
+          delay.connect(fx.key.input, 0, fx.key.index);
+          fx.key.use(true);
+          c.keys.set(i.id, { how, fx, tap, delay });
+        }
+      }
+      at += fx?.latency ?? 0;
+    }
+    for (const [id, k] of c.keys) if (!there.has(id)) { k.tap.disconnect(k.delay); k.delay.disconnect(); k.fx.key?.use(false); c.keys.delete(id); }
   }
 
   /** Connect a channel to where it goes, with the delays that keep everything together. */
@@ -208,7 +257,7 @@ export class Desk {
     const sends = s.sends.filter((x) => buses.has(x.bus) && x.bus !== c.id);
     const wiring = JSON.stringify([to, wait(to), sends.map((x) => [x.bus, x.pre, wait(x.bus)])]);
     const m = this.mix[c.id];
-    const levelOf = (w: Wire) => (w.send === null ? (m?.dry === false ? 0 : 1) : w.pre && m?.silent ? 0 : sends.find((x) => x.bus === w.send)?.level ?? 0);
+    const levelOf = (w: Wire) => (m?.only && !m.only.includes(w.send ?? to) ? 0 : w.send === null ? (m?.dry === false ? 0 : 1) : w.pre && m?.silent ? 0 : sends.find((x) => x.bus === w.send)?.level ?? 0);
     if (wiring !== c.wiring) {
       c.wiring = wiring;
       for (const w of c.wires) { w.gain.disconnect(); w.delay?.disconnect(); }
@@ -248,10 +297,10 @@ export class Desk {
     const t = this.ctx.currentTime;
     for (const [id, m] of Object.entries(mix)) {
       const c = this.channels.get(id), was = old[id];
-      if (!c || (was && was.gain === m.gain && was.pan === m.pan && was.silent === m.silent && was.dry === m.dry)) continue;
+      if (!c || (was && was.gain === m.gain && was.pan === m.pan && was.silent === m.silent && was.dry === m.dry && `${was.only}` === `${m.only}`)) continue;
       c.gain.gain.setTargetAtTime(m.gain, t, 0.015);
       if (!c.panHeld) c.pan.pan.setTargetAtTime(m.pan, t, 0.015);
-      if (was?.silent !== m.silent || was?.dry !== m.dry) this.fit(c);
+      if (was?.silent !== m.silent || was?.dry !== m.dry || `${was?.only}` !== `${m.only}`) this.fit(c);
     }
   }
   levelOf(id: string): ChannelMix | undefined { return this.mix[id]; }
@@ -266,6 +315,8 @@ export class Desk {
     for (const [id, c] of this.channels) if (id !== MASTER && !(id in keep)) {
       for (const n of [c.entry, c.input, c.line, c.gain, c.pan]) n.disconnect();
       for (const w of c.wires) { w.gain.disconnect(); w.delay?.disconnect(); }
+      c.hold?.disconnect(); c.tap?.disconnect();
+      for (const k of c.keys.values()) { try { k.tap.disconnect(k.delay); } catch { /* the other channel went first */ } k.delay.disconnect(); }
       for (const n of c.fx.values()) n.dispose();
       this.channels.delete(id);
       delete this.mix[id];

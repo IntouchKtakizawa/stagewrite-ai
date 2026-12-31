@@ -4,6 +4,7 @@
 import { effectOf } from '../audio/fx/registry';
 import { fillParams, toUnit } from '../audio/fx/types';
 import { uid } from '../music/theory';
+import { keysOf } from '../audio/mix';
 import { DAW_LIMITS, EMPTY_STRIP, newClip, wouldFeedBack, type AutomationLane, type AutoPoint, type Bus, type ChannelStrip, type Curve, type Insert, type MasterStyle, type Send } from './daw';
 import { BAND_CHANNELS, channelVolume, isBand, LIMITS, newTrack, updateTrack, type Project, type Track } from './project';
 
@@ -113,6 +114,19 @@ export const setInsertAsset = (p: Project, insertId: string, asset: string | und
 
 // ---------- sends and routing ----------
 
+/** Why the channel `from` may not move an effect, or null when it may. */
+export function keyRefusal(p: Project, insertId: string, from: string): string | null {
+  const at = findInsert(p, insertId);
+  if (!at || from === 'master' || !hasStrip(p, from)) return 'It is not there any more.';
+  if (from === at.channel) return 'That is the channel itself.';
+  return wouldFeedBack(p.strips, from, at.channel) ? `"${channelName(p, at.channel)}" already shapes "${channelName(p, from)}", so the two would chase each other.` : null;
+}
+/** Let another channel move an effect, or give the effect back its own sound. */
+export const setInsertKey = (p: Project, insertId: string, from: string | null): Project => {
+  const now = findInsert(p, insertId)?.insert.side ?? null;
+  if (now === from || (from && keyRefusal(p, insertId, from))) return p;
+  return editInsert(p, insertId, ({ side: _was, ...i }) => (from ? { ...i, side: from } : i));
+};
 /** Why sound of `from` may not go to `to`, in words for the user, or null when it may. */
 export function routeRefusal(p: Project, from: string, to: string): string | null {
   if (from === MASTER) return 'The master is the end of the path and goes nowhere else.';
@@ -317,11 +331,13 @@ export const pansStereo = (p: Project, id: string) => { const t = p.tracks.find(
  * where the recording could not follow it exactly.
  */
 export function bounceSong(p: Project, id: string): Project {
-  const baked = !pansStereo(p, id);
+  const baked = !pansStereo(p, id), own = { [id]: { ...stripOf(p, id), sends: [], output: MASTER } };
+  // Channels that move its effects are at work too, without being heard.
+  const keys = keysOf({ buses: p.buses, strips: { ...p.strips, ...own, [MASTER]: EMPTY_STRIP } }, [id]);
   return {
-    ...p, buses: [], master: { style: 'clean', volume: 1 },
-    strips: { [id]: { ...stripOf(p, id), sends: [], output: MASTER } },
-    automation: p.automation.filter((l) => l.channel === id && (l.target.startsWith('fx:') || (baked && l.target === 'pan'))),
+    ...p, buses: p.buses.filter((b) => keys.has(b.id)), master: { style: 'clean', volume: 1 },
+    strips: { ...Object.fromEntries(Object.entries(p.strips).filter(([k]) => keys.has(k))), ...own },
+    automation: p.automation.filter((l) => keys.has(l.channel) || l.channel === id && (l.target.startsWith('fx:') || (baked && l.target === 'pan'))),
     tracks: p.tracks.map((t) => ({ ...t, volume: 1, mute: false, solo: false, pan: t.id === id && baked ? t.pan : 0 })),
   };
 }

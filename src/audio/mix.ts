@@ -37,13 +37,42 @@ export function mixLevels(p: Parts): Record<string, ChannelMix> {
     if (!silent && sending.has(id)) out.dry = false;
     return out;
   };
-  return {
+  const all: Record<string, ChannelMix> = {
     ...Object.fromEntries(BAND_CHANNELS.map((c) => [c, channel(c, mix[c], 0, mute[c])])),
     click: { gain: mix.click, pan: 0 },
     preview: { gain: 0.8, pan: 0 },
     ...Object.fromEntries(p.tracks.map((t) => [t.id, channel(t.id, t.volume, t.pan, t.mute)])),
     ...Object.fromEntries(buses.map((b) => [b.id, channel(b.id, b.volume, b.pan, b.mute)])),
   };
+  // What a solo silences may still move an effect of what is heard.
+  return soloed.size ? withKeys({ strips, buses }, all, mixLevels({ ...p, tracks: p.tracks.map((t) => ({ ...t, solo: false })), buses: buses.map((b) => ({ ...b, solo: false })), playback: { ...p.playback, solo: { chords: false, bass: false, drums: false } } })) : withKeys({ strips, buses }, all, all);
+}
+
+type Paths = Pick<Project, 'strips' | 'buses'>;
+/** Channels whose effects are at work when the ones in `heard` are: those that move their effects, and what those are made of. */
+export function keysOf({ strips, buses }: Paths, heard: Iterable<string>): Set<string> {
+  const busIds = new Set(buses.map((b) => b.id)), out = new Set<string>(), seen = new Set<string>();
+  const need = (id: string) => {
+    if (out.has(id)) return;
+    out.add(id);
+    if (busIds.has(id)) for (const [from, s] of Object.entries(strips)) if (from !== 'master' && (s.output === id || s.sends.some((x) => x.bus === id))) need(from);
+    look(id);
+  };
+  const look = (id: string) => { if (seen.has(id)) return; seen.add(id); for (const i of strips[id]?.inserts ?? []) if (i.on && i.side) need(i.side); };
+  for (const id of heard) look(id);
+  look('master');
+  return out;
+}
+/**
+ * Levels in which a part of the song is silent, with the silent channels that move the effects of the rest
+ * kept at work. They go to nothing but the buses that need them, at the levels they have in `whole`.
+ */
+export function withKeys(paths: Paths, mix: Record<string, ChannelMix>, whole: Record<string, ChannelMix>): Record<string, ChannelMix> {
+  if (!Object.values(paths.strips).some((s) => s.inserts.some((i) => i.side))) return mix;
+  const keys = keysOf(paths, Object.keys(mix).filter((id) => !mix[id].silent)), only = paths.buses.map((b) => b.id).filter((id) => keys.has(id));
+  const out = { ...mix };
+  for (const id of keys) if (mix[id] && !mix[id].silent) out[id] = { ...mix[id], key: true }; else if (mix[id]) out[id] = { ...(whole[id]?.silent || !whole[id] ? mix[id] : { gain: whole[id].gain, pan: whole[id].pan }), key: true, only: only.filter((b) => mix[b]?.silent) };
+  return out;
 }
 
 /** Everything about a song that shapes how its channels are wired, apart from their levels. */
@@ -55,6 +84,6 @@ export interface DeskSpec {
   /** Channels that carry stereo sound of the user rather than the built-in voices. */
   stereo: readonly string[];
 }
-export const deskOf = (p: Pick<Project, 'tracks' | 'strips' | 'buses' | 'master' | 'automation'>): DeskSpec => ({
-  strips: p.strips, buses: p.buses, master: p.master, lanes: p.automation, stereo: p.tracks.filter((t) => t.kind !== 'instrument' || t.patch).map((t) => t.id),
+export const deskOf = (p: Pick<Project, 'tracks' | 'strips' | 'buses' | 'master' | 'automation'> & { /** More channels with stereo sound. */ stereo?: readonly string[] }): DeskSpec => ({
+  strips: p.strips, buses: p.buses, master: p.master, lanes: p.automation, stereo: [...(p.stereo ?? []), ...p.tracks.filter((t) => t.kind !== 'instrument' || t.patch).map((t) => t.id)],
 });

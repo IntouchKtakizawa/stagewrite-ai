@@ -4,9 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStudio } from '../../app/studio';
 import { getRecording, stopRecording } from '../../app/recording';
 import { setTransportStatus, useTransport } from '../../app/transport';
-import { renderArrangement } from '../../audio/arrange';
 import { engine } from '../../audio/engine';
-import { deskOf, mixLevels } from '../../audio/mix';
+import { liveArrangement, liveDesk, liveMix } from '../../audio/frozen';
 import { tempoOf } from '../../music/tempo';
 import type { Project } from '../../state/schema';
 
@@ -34,7 +33,7 @@ export function usePreview(): Preview {
     const p = current();
     engine.stop();
     setTransportStatus('stopped');
-    engine.update({ bpm: p.bpm, tempo: tempoOf(p), desk: deskOf(p), mix: mixLevels(p) }, renderArrangement(p));
+    engine.update({ bpm: p.bpm, tempo: tempoOf(p), desk: liveDesk(p), mix: liveMix(p) }, liveArrangement(p));
     engine.seek(back);
   }, [current]);
 
@@ -45,7 +44,7 @@ export function usePreview(): Preview {
     setId(next);
     engine.stop();
     setTransportStatus('loading');
-    engine.start(renderArrangement(song), { bpm: song.bpm, tempo: tempoOf(song), desk: deskOf(song), humanize: song.playback.humanize, metronome: false, countIn: false, loop: null, mix: mixLevels(song) }, from)
+    engine.start(liveArrangement(song), { bpm: song.bpm, tempo: tempoOf(song), desk: liveDesk(song), humanize: song.playback.humanize, metronome: false, countIn: false, loop: null, mix: liveMix(song) }, from)
       .then((r) => { if (r.started) setTransportStatus('playing'); })
       .catch(() => { toast('Audio could not start on this device.'); stop(); });
   }, [stop, toast]);

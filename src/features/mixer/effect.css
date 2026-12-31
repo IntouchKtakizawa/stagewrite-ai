@@ -78,3 +78,6 @@
 .fx-plugin { color: color-mix(in srgb, var(--c) 70%, var(--text)); margin-bottom: var(--s-3, 12px); }
 .fx-plugin p { font-size: var(--t-sm); }
 .fx-item em { margin-left: 6px; padding: 0 5px; font-style: normal; font-weight: 500; font-size: var(--t-xs); color: var(--muted); border: 1px solid var(--line-strong); border-radius: var(--r-1); }
+
+.fx-side { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; align-items: center; font-size: var(--t-sm); }
+.fx-side small { grid-column: 1 / -1; color: var(--text-2); }

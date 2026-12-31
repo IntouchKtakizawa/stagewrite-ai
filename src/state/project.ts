@@ -4,6 +4,7 @@ import { generateProgression, GENRES, transposeChord, uid, type Chord } from '..
 import { clampPitch, type NoteEvent } from '../music/notes';
 import { barQuarters, COMMON_TIME, stepsPerBar, type TimeSignature } from '../music/timing';
 import { fitDrums, instrumentLabel, isBassInstrument, type InstrumentId } from '../audio/presets';
+import { thawChanged } from './freeze';
 import { BAND_CHANNELS, cleanDaw, emptyDaw, LIMITS, TRACK_BASE, playbackForGenre, SCHEMA_VERSION, type BandChannel, type PlaybackSettings, type Project, type Section, type Track } from './schema';
 import {
   acceptOverwrite, acceptRemote, addSnapshot, checkOpenSong, getCurrentId, getSong, isUnsaved, journalWaiting, keepChangesBeside, onRemoteChange,
@@ -406,7 +407,7 @@ export function useProject() {
   /** Apply a change. Returns the new project so a caller can later check it is still the latest. */
   const update = useCallback((fn: (p: Project) => Project, opts: ChangeOptions = {}): Project => {
     const prev = ref.current;
-    const changed = fn(prev.present);
+    const changed = thawChanged(prev.present, fn(prev.present));
     if (changed === prev.present) return changed;
     // Looking at another section is not an edit: it does not date the song or count as unsaved work.
     const view = opts.record === false && sameWork(prev.present, changed);

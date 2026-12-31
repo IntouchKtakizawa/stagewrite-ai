@@ -9,6 +9,7 @@ import {
   addTrack, duplicateTrack, isBand, LIMITS, moveTrack, newTrack, removeTrack, restoreTrack, setChannelVolume, toggleChannel, updatePlayback, updateTrack,
 } from '../../state/project';
 import { DAW_LIMITS } from '../../state/daw';
+import { freeze, holds, isFrozen, unfreeze } from '../../state/freeze';
 import { addBus, busOf, channelName, copyStrip, groupChannels, moveBus, newBus, pasteStrip, placeBounce, removeBus, restoreBus, setChannelPan, setOutput, updateBus } from '../../state/mixer';
 import { copyChannel, useCopied } from '../mixer/clipboard';
 import { runBounce, useBounceJob } from '../mixer/bounceJob';
@@ -125,6 +126,19 @@ export function useChannelActions() {
       toast(!stillTrue(was, now, id) ? `Bounced ${name} as it was when the bounce began. You have changed it since.` : done.rings ? `Bounced ${name}. It rings on past the end of the song, where the recording is cut.` : `Bounced ${name} to a new track and muted the original`);
     } catch (e) { toast(`${name} could not be bounced. ${e instanceof Error ? e.message : ''}`.trim(), undefined, true); }
   };
+  const freezeChannel = async (id: string) => {
+    const was = api.current(), name = channelName(was, id);
+    try {
+      const { renderFreeze } = await import('../mixer/freeze');
+      const made = await runBounce(name, (signal, onProgress) => renderFreeze(was, id, { signal, onProgress }));
+      if (!made) return;
+      const now = api.current();
+      if (now.id !== was.id) { toast(`"${was.name}" is not open any more, so ${name} was not frozen.`); return; }
+      if (!holds(was, now, id)) { toast(`${name} was changed in the meantime, so it was not frozen. Freeze it again when it is ready.`); return; }
+      update((prev) => freeze(prev, id, made));
+      toast(`Froze ${name}. It plays from a recording until you change it. Level, pan and sends stay live, and exports use the original.`);
+    } catch (e) { toast(`${name} could not be frozen. ${e instanceof Error ? e.message : ''}`.trim(), undefined, true); }
+  };
   const channelItems = (id: string): MenuItem[] => {
     const picked = getView().picked.has(id), colour = busOf(p, id)?.colour ?? p.tracks.find((t) => t.id === id)?.colour ?? null;
     return [
@@ -133,6 +147,9 @@ export function useChannelActions() {
       { id: 'paste-strip', label: copied ? `Paste settings of ${copied.from}` : 'Paste channel settings', disabled: !copied, why: 'nothing is copied yet', run: () => paste(id) },
       ...(id === 'master' ? [] : [{ id: 'pick', label: picked ? 'Take out of the group selection' : 'Pick for a group', run: () => { pick(id); showEditor('mixer'); } }]),
       ...(id === 'master' || busOf(p, id) ? [] : [{ id: 'bounce', label: 'Bounce to a new audio track', disabled: full || !!bouncing, why: bouncing ? 'another bounce is running' : fullHint, run: () => void bounce(id) }]),
+      ...(id === 'master' || busOf(p, id) ? [] : [isFrozen(p, id)
+        ? { id: 'freeze', label: 'Unfreeze', run: () => update((prev) => unfreeze(prev, [id])) }
+        : { id: 'freeze', label: 'Freeze to save work', disabled: !!bouncing, why: 'something else is being rendered', run: () => void freezeChannel(id) }]),
     ];
   };
 

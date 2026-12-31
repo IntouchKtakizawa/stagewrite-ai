@@ -68,6 +68,8 @@ export interface Insert {
   params: Record<string, number>;
   /** An impulse response or another file the effect needs. */
   asset?: string;
+  /** Channel whose sound moves this effect instead of its own. Taken after that channel's effects and before its fader, so it also works muted. */
+  side?: string;
   /** State of a hosted plugin, as the plugin gave it. */
   state?: unknown;
 }
@@ -162,13 +164,21 @@ export interface DawState {
   master: MasterSettings;
   patterns: Pattern[];
   blocks: PatternBlock[];
+  /** Channels that play a recording of themselves, to save work. Only while playing: exports use the originals. */
+  freezes: Record<string, Freeze>;
+}
+
+export interface Freeze {
+  asset: string;
+  /** Length of the file, with what rings on after the song. */
+  seconds: number;
 }
 
 export const DAW_LIMITS = { clips: 4000, buses: 24, inserts: 16, sends: 8, lanes: 200, points: 5000, tempo: 500, markers: 200, patterns: 128, blocks: 2000, pads: 128, steps: 64, params: 128, warp: 2000 };
 
 /** What a song without any studio work has. */
 export const emptyDaw = (style: MasterStyle = 'classic'): DawState => ({
-  tempo: [], markers: [], clips: [], buses: [], strips: {}, automation: [], master: { style, volume: style === 'classic' ? 0.9 : 1 }, patterns: [], blocks: [],
+  tempo: [], markers: [], clips: [], buses: [], strips: {}, automation: [], master: { style, volume: style === 'classic' ? 0.9 : 1 }, patterns: [], blocks: [], freezes: {},
 });
 
 const MAX_TICK = 1e9;
@@ -207,6 +217,8 @@ export function parseInsert(x: unknown): Insert | null {
   const out: Insert = { id: id(x.id), type, on: bool(x.on, true), params: parseParams(x.params) };
   const asset = safeId(x.asset);
   if (asset) out.asset = asset;
+  const side = safeId(x.side);
+  if (side && side !== 'master') out.side = side;
   // Plugins may keep whatever they like, as long as it stays a reasonable size.
   if (x.state !== undefined && x.state !== null) try { if (JSON.stringify(x.state).length < 200_000) out.state = x.state; } catch { /* not plain data */ }
   return out;
@@ -267,6 +279,11 @@ function parsePattern(x: unknown): Pattern | null {
 export function parseDaw(x: Record<string, unknown>): DawState {
   const strips: Record<string, ChannelStrip> = {};
   if (isObj(x.strips)) for (const [k, v] of Object.entries(x.strips)) { const s = safeId(k) ? parseStrip(v) : null; if (s) strips[k] = s; }
+  const freezes: Record<string, Freeze> = {};
+  if (isObj(x.freezes)) for (const [k, v] of Object.entries(x.freezes)) {
+    const asset = isObj(v) ? safeId(v.asset) : null, seconds = isObj(v) ? num(v.seconds) : undefined;
+    if (safeId(k) && asset && seconds !== undefined && seconds > 0 && seconds < 86400) freezes[k] = { asset, seconds };
+  }
   const m = isObj(x.master) ? x.master : {};
   const style = oneOf<MasterStyle>(m.style, ['classic', 'clean'], 'classic');
   return {
@@ -274,7 +291,7 @@ export function parseDaw(x: Record<string, unknown>): DawState {
     markers: unique(listOf(x.markers, DAW_LIMITS.markers, (t): Marker | null => { const at = isObj(t) ? tick(t.tick) : null; return at !== null ? { id: id((t as { id?: unknown }).id), tick: at, name: str((t as { name?: unknown }).name, 40, 'Marker') } : null; })).sort((a, b) => a.tick - b.tick),
     clips: unique(listOf(x.clips, DAW_LIMITS.clips, parseClip)),
     buses: unique(listOf(x.buses, DAW_LIMITS.buses, (b): Bus | null => (isObj(b) ? { id: id(b.id), name: str(b.name, 40, 'Bus'), colour: colour(b.colour) ?? 0, volume: unit(b.volume, 0.8), pan: within(b.pan, -1, 1, 0), mute: bool(b.mute, false), solo: bool(b.solo, false) } : null))),
-    strips,
+    strips, freezes,
     automation: unique(listOf(x.automation, DAW_LIMITS.lanes, (l): AutomationLane | null => {
       if (!isObj(l)) return null;
       const channel = safeId(l.channel), target = str(l.target, 200, '');
@@ -291,7 +308,7 @@ export function parseDaw(x: Record<string, unknown>): DawState {
   };
 }
 
-/** True when sound sent to `to` would come back to `from`. */
+/** True when sound sent to `to` would come back to `from`, also by moving an effect. */
 export function wouldFeedBack(strips: Record<string, ChannelStrip>, from: string, to: string): boolean {
   const seen = new Set<string>();
   const walk = (at: string): boolean => {
@@ -299,7 +316,7 @@ export function wouldFeedBack(strips: Record<string, ChannelStrip>, from: string
     if (at === 'master' || seen.has(at)) return false;
     seen.add(at);
     const s = strips[at];
-    return !!s && (walk(s.output) || s.sends.some((x) => walk(x.bus)));
+    return (!!s && (walk(s.output) || s.sends.some((x) => walk(x.bus)))) || Object.entries(strips).some(([id, x]) => x.inserts.some((i) => i.side === at) && walk(id));
   };
   return walk(to);
 }
@@ -313,7 +330,7 @@ export function cleanDaw(d: DawState, tracks: readonly { id: string }[]): DawSta
   const buses = d.buses.filter((b) => !trackIds.has(b.id)), busIds = new Set(buses.map((b) => b.id));
   const known = new Set(['chords', 'bass', 'drums', 'click', 'master', ...trackIds, ...busIds]);
   const strips: Record<string, ChannelStrip> = {};
-  for (const [id, s] of Object.entries(d.strips)) if (known.has(id)) strips[id] = { ...s, output: 'master', sends: [] };
+  for (const [id, s] of Object.entries(d.strips)) if (known.has(id)) strips[id] = { inserts: s.inserts.map(({ side: _side, ...i }) => i), output: 'master', sends: [] };
   // Connections go back in one at a time, so a file with a loop in it loses only the last link of the loop.
   for (const id of Object.keys(strips)) {
     const s = d.strips[id];
@@ -323,8 +340,12 @@ export function cleanDaw(d: DawState, tracks: readonly { id: string }[]): DawSta
     const seen = new Set<string>();
     for (const x of s.sends) if (!seen.has(x.bus) && fits(x.bus)) { seen.add(x.bus); strips[id] = { ...strips[id], sends: [...strips[id].sends, x] }; }
   }
+  for (const id of Object.keys(strips)) d.strips[id].inserts.forEach((i, k) => {
+    if (i.side && i.side !== 'click' && known.has(i.side) && !wouldFeedBack(strips, i.side, id)) strips[id] = { ...strips[id], inserts: strips[id].inserts.map((x, n) => (n === k ? { ...x, side: i.side } : x)) };
+  });
   return {
     ...d, buses, strips,
+    freezes: Object.fromEntries(Object.entries(d.freezes).filter(([id]) => trackIds.has(id) || id === 'chords' || id === 'bass' || id === 'drums')),
     clips: d.clips.filter((c) => trackIds.has(c.trackId)),
     blocks: d.blocks.filter((b) => trackIds.has(b.trackId) && patternIds.has(b.patternId)),
     automation: d.automation.filter((l) => known.has(l.channel)),
@@ -332,10 +353,11 @@ export function cleanDaw(d: DawState, tracks: readonly { id: string }[]): DawSta
 }
 
 /** Every file of the asset store a song uses. */
-export function assetsOf(p: Pick<DawState, 'clips' | 'strips'> & { tracks: readonly { patch: Patch | null }[] }): Set<string> {
+export function assetsOf(p: Pick<DawState, 'clips' | 'strips'> & Partial<Pick<DawState, 'freezes'>> & { tracks: readonly { patch: Patch | null }[] }): Set<string> {
   const out = new Set(p.clips.map((c) => c.asset));
   const ref = (s: SoundRef) => { if (s.startsWith('asset:')) out.add(s.slice(6)); };
   for (const { patch } of p.tracks) if (patch?.type === 'sampler') ref(patch.sound); else if (patch?.type === 'pads') patch.pads.forEach((x) => ref(x.sound));
   for (const s of Object.values(p.strips)) for (const i of s.inserts) if (i.asset) out.add(i.asset);
+  for (const f of Object.values(p.freezes ?? {})) out.add(f.asset);
   return out;
 }

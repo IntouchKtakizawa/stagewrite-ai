@@ -4,7 +4,7 @@ import { BAND_CHANNELS, type Project } from '../state/schema';
 import type { Arrangement } from './arrange';
 import { effectOf } from './fx/registry';
 import type { ChannelMix } from './master';
-import { mixLevels } from './mix';
+import { mixLevels, withKeys } from './mix';
 
 /** tracks: one for every track and band part. buses: one for every bus, and one for whatever reaches the master without one. */
 export type StemKind = 'tracks' | 'buses';
@@ -36,11 +36,16 @@ export function stemsOf(p: Project, arr: Pick<Arrangement, 'notes' | 'clips'>, k
   const open: Record<string, ChannelStrip> = { ...p.strips };
   if (open.master) open.master = { ...open.master, inserts: [] };
   const base: Project = { ...p, strips: open, master: { ...p.master, style: 'clean' } };
-  const only = (keep: ReadonlySet<string>, mix = whole) => Object.fromEntries(Object.entries(mix).map(([id, m]) => [id, keep.has(id) || busIds.has(id) ? m : quiet(m)]));
+  /** These channels and the buses they get to. */
+  const only = (keep: ReadonlySet<string>, mix = whole) => {
+    const open = new Set<string>(), walk = (id: string) => { if (open.has(id)) return; open.add(id); for (const to of [strip(id).output, ...strip(id).sends.map((x) => x.bus)]) if (busIds.has(to)) walk(to); };
+    keep.forEach(walk);
+    return Object.fromEntries(Object.entries(mix).map(([id, m]) => [id, open.has(id) ? m : quiet(m)]));
+  };
 
   if (kind === 'tracks') {
     const project = effects ? base : { ...base, strips: Object.fromEntries(Object.entries(open).map(([id, s]) => [id, { ...s, inserts: [], sends: [] }])) };
-    return sources.map((c) => ({ id: c.id, name: c.name, project, mix: only(new Set([c.id])), inside: null }));
+    return sources.map((c) => ({ id: c.id, name: c.name, project, mix: withKeys(project, only(new Set([c.id])), whole), inside: null }));
   }
 
   /** Channels whose sound arrives at a bus, straight or through others. */
@@ -56,9 +61,9 @@ export function stemsOf(p: Project, arr: Pick<Arrangement, 'notes' | 'clips'>, k
     if (!from.size || whole[b.id]?.silent) continue;
     const inside = outOf(b.id);
     const project = inside === 'master' ? base : { ...base, strips: { ...open, [b.id]: { ...strip(b.id), output: 'master' } } };
-    out.push({ id: b.id, name: b.name, project, mix: alone(b.id, only(from)), inside: inside === 'master' ? null : inside });
+    out.push({ id: b.id, name: b.name, project, mix: withKeys(project, alone(b.id, only(from)), whole), inside: inside === 'master' ? null : inside });
   }
-  for (const c of sources) if (outOf(c.id) === 'master' && whole[c.id]?.dry !== false) out.push({ id: c.id, name: c.name, project: base, mix: alone(c.id, only(new Set([c.id]))), inside: null });
+  for (const c of sources) if (outOf(c.id) === 'master' && whole[c.id]?.dry !== false) out.push({ id: c.id, name: c.name, project: base, mix: withKeys(base, alone(c.id, only(new Set([c.id]))), whole), inside: null });
   return out;
 }
 

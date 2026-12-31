@@ -1,13 +1,14 @@
 // StageWrite's own files: one song, or a backup of all of them. Also decides ids and dates for
 // anything that comes in from outside.
 import { uid } from '../../music/theory';
+import { withoutFreezes } from '../../state/freeze';
 import { getSong, loadLibrary, takenIds } from '../../state/library';
 import { isTouched, parseProject, SCHEMA_VERSION, type Project } from '../../state/project';
 
 export const slug = (s: string) => s.normalize('NFKC').trim().replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 60).toLowerCase() || 'song';
 
-export const songJson = (p: Project): string => JSON.stringify({ app: 'stagewrite', version: SCHEMA_VERSION, projects: [p] }, null, 1);
-export const backupJson = (songs: readonly Project[]): string => JSON.stringify({ app: 'stagewrite', version: SCHEMA_VERSION, projects: songs });
+export const songJson = (p: Project): string => JSON.stringify({ app: 'stagewrite', version: SCHEMA_VERSION, projects: [withoutFreezes(p)] }, null, 1);
+export const backupJson = (songs: readonly Project[]): string => JSON.stringify({ app: 'stagewrite', version: SCHEMA_VERSION, projects: songs.map(withoutFreezes) });
 
 /** Every saved song, with the open one in its latest state. */
 export function allSongs(open: Project): Project[] {

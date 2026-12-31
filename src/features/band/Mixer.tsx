@@ -68,7 +68,7 @@ export function Mixer({ recordArm }: MixerProps) {
             <button type="button" className="btn" disabled={!picked.length || actions.busesFull} title={picked.length ? 'Send the picked channels through a new bus' : 'Shift-click the names of channels to pick them first'} onClick={actions.group}>Group{picked.length > 0 && ` ${picked.length}`}</button>
           </>
         )}
-        {job && <div className="bounce-job" role="status"><span>Bouncing {job.name}</span><progress max={1} value={job.share} aria-label="Bounce" /><button type="button" className="icon-btn" aria-label="Cancel the bounce" title="Cancel" onClick={job.cancel}><IconX size={14} /></button></div>}
+        {job && <div className="bounce-job" role="status"><span>Rendering {job.name}</span><progress max={1} value={job.share} aria-label="Rendering" /><button type="button" className="icon-btn" aria-label="Cancel the bounce" title="Cancel" onClick={job.cancel}><IconX size={14} /></button></div>}
         <Monitor />
       </div>
       {view.page === 'mastering' ? <Suspense fallback={null}><Mastering /></Suspense> : (

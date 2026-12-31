@@ -63,7 +63,9 @@ export class Oversampler {
   private base = new Float64Array(BLOCK); private mid = new Float64Array(BLOCK * 2);
   private outer = new Stage(STEEP, 8, BLOCK); private inner = new Stage(SHORT, 8, BLOCK * 2);
   private held = 0;
-  constructor(times: 2 | 4) { this.times = times; this.data = new Float64Array(BLOCK * times); }
+  /** Holds twice the rate back, so that it is as late as four times the rate. */
+  private pad: Float64Array | null; private at = 0;
+  constructor(times: 2 | 4, lateAs: 2 | 4 = times) { this.times = times; this.data = new Float64Array(BLOCK * times); this.pad = lateAs > times ? new Float64Array(SHORT) : null; }
   raise(x: Float32Array | Float64Array, n: number) {
     const { base, mid, data } = this;
     for (let i = 0; i < n; i++) base[i] = x[i];
@@ -79,6 +81,8 @@ export class Oversampler {
     const { base, mid, data } = this;
     if (this.times === 2) this.outer.lower(data, base, n);
     else { this.inner.lower(data, mid, n * 2); this.outer.lower(mid, base, n); }
+    const { pad } = this;
+    if (pad) for (let i = 0; i < n; i++) { const v = pad[this.at]; pad[this.at] = base[i]; base[i] = v; this.at = (this.at + 1) % pad.length; }
     for (let i = 0; i < n; i++) y[i] = base[i];
   }
 }

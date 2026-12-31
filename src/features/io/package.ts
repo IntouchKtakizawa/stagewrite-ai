@@ -9,6 +9,7 @@ import { ArchiveWriter, ARCHIVE_MAX, openArchive, readEntry, tooLargeMessage, ty
 import { readSongsJson, songJson } from './songFiles';
 import { assetBytes, audioKeys, getAsset, keepStorage, listAssets, missingAssets, putAsset, readAudio, writeAudio, type AssetInfo } from '../../state/assets';
 import { assetsOf } from '../../state/daw';
+import { withoutFreezes } from '../../state/freeze';
 import { isObj, num, safeId, str, within, type Obj } from '../../state/parse';
 import type { Project } from '../../state/schema';
 import { relinkAssets, usesOf } from '../projects/missing';
@@ -89,14 +90,14 @@ async function pack(kind: Kind, name: string, json: string, wanted: readonly str
 
 /** One song with everything it plays. */
 export async function packSong(p: Project, work: Work = {}): Promise<PackageResult> {
-  const used = [...assetsOf(p)], gone = new Set(await missingAssets(used));
+  const used = [...assetsOf(withoutFreezes(p))], gone = new Set(await missingAssets(used));
   return pack('song', p.name, songJson(p), used.filter((id) => !gone.has(id)), [...gone].map((id) => ({ id, name: usesOf(p, id).name })), work);
 }
 
 /** Everything: the JSON of a full backup, and every sound file on this device whether a song uses it or not. */
 export async function packLibrary(json: string, work: Work = {}): Promise<PackageResult> {
   const { songs } = readSongsJson(json, true);
-  const have = new Set((await listAssets()).map((a) => a.id)), missing = new Map<string, string>();
+  const have = new Set((await listAssets()).filter((a) => a.source !== 'freeze').map((a) => a.id)), missing = new Map<string, string>();
   const gone = new Set(await missingAssets(new Set([...have, ...songs.flatMap((s) => [...assetsOf(s)])])));
   for (const s of songs) for (const id of assetsOf(s)) if (gone.has(id)) missing.set(id, usesOf(s, id).name);
   return pack('library', 'Everything', json, [...have].filter((id) => !gone.has(id)), [...missing].map(([id, name]) => ({ id, name })), work);

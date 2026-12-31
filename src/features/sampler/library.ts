@@ -79,7 +79,7 @@ export function refreshLibrary(): Promise<void> {
     do {
       again = false;
       try {
-        const [infos, metas, folders, presets] = await Promise.all([listAssets(), listAudio<{ id?: string }>('sounds', 'sound:'), readAudio<{ names?: unknown }>('sounds', FOLDERS), listAudio<unknown>('sounds', 'preset:')]);
+        const [infos, metas, folders, presets] = await Promise.all([listAssets().then((l) => l.filter((a) => a.source !== 'freeze')), listAudio<{ id?: string }>('sounds', 'sound:'), readAudio<{ names?: unknown }>('sounds', FOLDERS), listAudio<unknown>('sounds', 'preset:')]);
         const byId = new Map(metas.map((m) => [m?.id, m]));
         const sounds = infos.map((info) => ({ info, meta: parseMeta(byId.get(info.id), info) })).sort((a, b) => b.info.created - a.info.created);
         const names = Array.isArray(folders?.names) ? folders.names.map((n) => text(n, 40)).filter(Boolean) : [];

@@ -36,9 +36,10 @@ interface Colour {
   after?: Biquad[];
 }
 /** What all of them share: filter, drive, bend at the higher rate, filter, level and mix. */
-function bender(sr: number, c: Colour) {
+function bender(sr: number, c: Colour, light = false) {
+  const times = light ? 2 : OVER;
   const { curve, area } = c.bend, last = new Float64Array(2), kept = [new Float64Array(128), new Float64Array(128)];
-  const os = [new Oversampler(OVER), new Oversampler(OVER)], dry = [new DelayLine(LATE + 1), new DelayLine(LATE + 1)], buf = [new Float64Array(128), new Float64Array(128)];
+  const os = [new Oversampler(times, OVER), new Oversampler(times, OVER)], dry = [new DelayLine(LATE + 1), new DelayLine(LATE + 1)], buf = [new Float64Array(128), new Float64Array(128)];
   const gain = new Smooth(sr), push = new Smooth(sr / 128, 0.02), level = new Smooth(sr), wet = new Smooth(sr), before = c.before ?? [], after = c.after ?? [];
   // A curve that is not the same both ways leaves a constant behind.
   const block = new Biquad(sr); block.set('highpass', 8);
@@ -60,12 +61,12 @@ function bender(sr: number, c: Colour) {
       const o = os[ch], { data } = o;
       o.raise(buf[ch], n);
       // Silence must stay silence while the bias moves, so what the push alone gives is taken away again.
-      const from = curve(was), step = 1 / (n * OVER);
+      const from = curve(was), step = 1 / (n * times);
       // Instead of the curve at each sample, its average between this sample and the last: that is the area
       // between them over their distance. It takes most of the overtones that are too high even for the
       // higher rate, and costs an eighth of a sample of delay.
       let x0 = last[ch], a0 = area(x0);
-      for (let i = 0; i < n * OVER; i++) {
+      for (let i = 0; i < n * times; i++) {
         const x1 = data[i] + was + (off - was) * i * step, a1 = area(x1), d = x1 - x0;
         data[i] = (d > 1e-4 || d < -1e-4 ? (a1 - a0) / d : curve((x0 + x1) / 2)) - (from + (rest - from) * i * step);
         x0 = x1; a0 = a1;
@@ -99,14 +100,14 @@ export const tapeFx: KernelEffect = {
     { name: 'Dark cassette', params: { drive: 18, speed: 0, bump: 3.5 } },
   ],
   latency: () => LATE,
-  create(sr) {
+  create(sr, light) {
     const lift = new Biquad(sr), drop = new Biquad(sr), head = new Biquad(sr), gap = new Biquad(sr), top = sr * 0.45, bump = new Knob(sr), headHz = new Knob(sr, true), gapHz = new Knob(sr, true);
     return { process: bender(sr, { bend: magnetic, before: [lift], after: [drop, head, gap], set(p) {
       const s = Math.round(p.speed);
       // Recording lifts the highs and playback lowers them again. In between, they reach the limits of the tape first.
       lift.set('highshelf', 3500, Math.SQRT1_2, 5); drop.set('highshelf', 3500, Math.SQRT1_2, -5);
       head.set('peak', headHz.next(s === 0 ? 55 : s === 1 ? 80 : 120), 0.9, bump.next(p.bump)); gap.set('lowpass', Math.min(top, gapHz.next(s === 0 ? 11000 : s === 1 ? 17000 : 22000)), 0.6);
-    } }) };
+    } }, light) };
   },
 };
 
@@ -124,9 +125,9 @@ export const tubeFx: KernelEffect = {
     { name: 'Pushed hard', params: { drive: 28, bias: 25, tone: -2 } },
   ],
   latency: () => LATE,
-  create(sr) {
+  create(sr, light) {
     const tone = new Biquad(sr), t = new Knob(sr, false, 0.08);
-    return { process: bender(sr, { bend: valve, after: [tone], set(p) { tone.set('highshelf', 2500, 0.6, t.next(p.tone)); }, push: (p) => (p.bias / 100) * 0.9 }) };
+    return { process: bender(sr, { bend: valve, after: [tone], set(p) { tone.set('highshelf', 2500, 0.6, t.next(p.tone)); }, push: (p) => (p.bias / 100) * 0.9 }, light) };
   },
 };
 
@@ -148,10 +149,10 @@ export const overdriveFx: KernelEffect = {
     { name: 'Dirty bass', params: { drive: 24, tone: 2500, tight: 200, mix: 55 } },
   ],
   latency: () => LATE,
-  create(sr) {
+  create(sr, light) {
     // One pole's worth of low cut: lows are held back, not removed.
     const cut = new Biquad(sr), tone = new Biquad(sr), open = openTo(tone, sr), tight = new Knob(sr, true);
-    return { process: bender(sr, { bend: diodes, before: [cut], after: [tone], set(p) { cut.set('lowshelf', tight.next(p.tight), 0.6, -14); open(p); } }) };
+    return { process: bender(sr, { bend: diodes, before: [cut], after: [tone], set(p) { cut.set('lowshelf', tight.next(p.tight), 0.6, -14); open(p); } }, light) };
   },
 };
 
@@ -169,9 +170,9 @@ export const distortionFx: KernelEffect = {
     { name: 'Drum bus dirt', params: { drive: 26, tone: 9000, mix: 30 } },
   ],
   latency: () => LATE,
-  create(sr) {
+  create(sr, light) {
     const cut = new Biquad(sr), mids = new Biquad(sr), tone = new Biquad(sr), open = openTo(tone, sr), m = new Knob(sr);
-    return { process: bender(sr, { bend: corner, before: [cut], after: [mids, tone], set(p) { cut.set('highpass', 70, 0.6); mids.set('peak', 700, 0.7, m.next(p.mids)); open(p); } }) };
+    return { process: bender(sr, { bend: corner, before: [cut], after: [mids, tone], set(p) { cut.set('highpass', 70, 0.6); mids.set('peak', 700, 0.7, m.next(p.mids)); open(p); } }, light) };
   },
 };
 
@@ -189,13 +190,13 @@ export const fuzzFx: KernelEffect = {
     { name: 'Wall of wool', params: { drive: 56, tone: 1800, starve: 10 } },
   ],
   latency: () => LATE,
-  create(sr) {
+  create(sr, light) {
     const cut = new Biquad(sr), tone = new Biquad(sr), open = openTo(tone, sr), starve = new Knob(sr);
     let dead = 0;
     // Two starved transistors: nothing until the wave is big enough, then flat almost at once, and unevenly.
     const under = (u: number, flat: number) => (u <= 0 ? 0 : u < flat ? (u * u) / 2 : flat * u - (flat * flat) / 2);
     const bend: Bend = { curve: (x) => (x > dead ? Math.min(1, x - dead) : x < -dead ? Math.max(-0.62, x + dead) : 0), area: (x) => (x > 0 ? under(x - dead, 1) : under(-x - dead, 0.62)) };
-    return { process: bender(sr, { bend, before: [cut], after: [tone], set(p) { cut.set('highpass', 40, 0.6); open(p); dead = 0.02 + (starve.next(p.starve) / 100) * 0.5; } }) };
+    return { process: bender(sr, { bend, before: [cut], after: [tone], set(p) { cut.set('highpass', 40, 0.6); open(p); dead = 0.02 + (starve.next(p.starve) / 100) * 0.5; } }, light) };
   },
 };
 

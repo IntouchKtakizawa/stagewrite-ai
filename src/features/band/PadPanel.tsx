@@ -28,7 +28,7 @@ function useFiles() {
   const [files, setFiles] = useState<AssetInfo[] | 'failed' | null>(null);
   useEffect(() => {
     let live = true;
-    const get = () => { listAssets().then((l) => { if (live) setFiles([...l].sort((a, b) => a.name.localeCompare(b.name))); }, () => { if (live) setFiles('failed'); }); };
+    const get = () => { listAssets().then((l) => { if (live) setFiles(l.filter((a) => a.source !== 'freeze').sort((a, b) => a.name.localeCompare(b.name))); }, () => { if (live) setFiles('failed'); }); };
     get();
     const off = onAssets(get);
     return () => { live = false; off(); };

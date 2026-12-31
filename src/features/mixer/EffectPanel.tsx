@@ -9,7 +9,7 @@ import { IconMore, IconTrash, IconX } from '../../components/Icons';
 import type { Insert } from '../../state/daw';
 import { MenuButton, type MenuItem } from '../../components/Menu';
 import { Seg, Switch } from '../../components/ui';
-import { channelName, findInsert, insertsFull, isAutomated, laneOf, loadInsertParams, mixerOrder, moveInsert, removeInsert, removeLane, setInsertOn, setInsertParams, setInsertState, setLaneOn, type InsertPlace } from '../../state/mixer';
+import { channelName, findInsert, hasStrip, insertsFull, isAutomated, keyRefusal, laneOf, loadInsertParams, mixerOrder, moveInsert, removeInsert, removeLane, setInsertKey, setInsertOn, setInsertParams, setInsertState, setLaneOn, type InsertPlace } from '../../state/mixer';
 import { listBuses, listChannels } from '../band/channels';
 import { eqShape } from './curves';
 import { CompressorDisplay, EqDisplay, FxMeter, PitchDisplay } from './displays';
@@ -120,6 +120,7 @@ function Controls({ place: { insert, channel }, effect, failure }: { place: Inse
       <div className="fx-view" data-off={!insert.on || undefined}>
         {shape && <EqDisplay insert={insert} channel={channel} params={values} shape={shape} selected={eight ? band : undefined} onSelect={eight ? setBand : undefined} held={heldBy} onPreview={show} onCommit={commit} />}
         {effect.id === 'compressor' ? <CompressorDisplay effect={effect} insert={insert} channel={channel} params={values} /> : effect.id === 'tune' ? <PitchDisplay insert={insert} channel={channel} /> : effect.meter && <FxMeter effect={effect} insert={insert} channel={channel} />}
+        {effect.sidechain && <Sidechain insert={insert} channel={channel} />}
         {eight && <Seg label="Band" value={band} options={Array.from({ length: 8 }, (_, i) => ({ value: i, label: i + 1 }))} onChange={setBand} />}
         {effect.id.startsWith(PLUGIN) && <PluginWindow insert={insert} channel={channel} name={effect.name} />}
         {groups.map((g) => (
@@ -166,6 +167,24 @@ function PluginWindow({ insert, channel, name }: { insert: Insert; channel: stri
       <div ref={box} role="group" aria-label={`Window of ${name}`} onPointerUp={() => void keep()} onKeyUp={() => void keep()} />
       {state === 'waiting' && <p className="muted">The plugin draws its own window here once the song has played.</p>}
     </div>
+  );
+}
+
+/** Which channel moves the effect: its own, or another, as when a kick makes the bass step back. */
+function Sidechain({ insert, channel }: { insert: Insert; channel: string }) {
+  const { api, project: p } = useStudio(), { side } = insert;
+  const choices = mixerOrder(p).filter((id) => id !== 'master' && id !== channel).map((id) => ({ id, name: channelName(p, id), why: keyRefusal(p, insert.id, id) }));
+  const gone = side !== undefined && !hasStrip(p, side);
+  return (
+    <label className="fx-side">
+      <span>Moved by</span>
+      <select className="select" value={side ?? ''} onChange={(e) => api.update((q) => setInsertKey(q, insert.id, e.target.value || null))}>
+        <option value="">Its own sound</option>
+        {gone && <option value={side}>A channel that is gone</option>}
+        {choices.map((c) => <option key={c.id} value={c.id} disabled={!!c.why} title={c.why ?? undefined}>{c.name}</option>)}
+      </select>
+      <small>{side && !gone ? `Follows ${channelName(p, side)} before its fader, also while it is muted.` : 'Choose another channel to make this one step back when that one plays.'}</small>
+    </label>
   );
 }
 

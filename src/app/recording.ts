@@ -1,5 +1,6 @@
 // Recording: which track is armed, which input it listens to, and one recording from start to saved clip.
 // Lives outside React, because a recording must survive every redraw and every change of view.
+import { unfreeze } from '../state/freeze';
 import { useSyncExternalStore } from 'react';
 import { importAudio } from '../audio/clips/buffers';
 import { engine } from '../audio/engine';
@@ -118,6 +119,8 @@ async function lost() {
 
 export async function arm(trackId: string): Promise<boolean> {
   if (state.status === 'recording' || state.status === 'saving') return false;
+  // What comes in is heard through the effects of the track, and what is recorded changes it.
+  desk?.api.update((p) => unfreeze(p, [trackId]));
   set({ armed: trackId });
   if (input && state.status === 'ready') { route(); return true; }
   return open();

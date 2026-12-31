@@ -22,7 +22,7 @@ const studio = (over: Partial<Project> = {}): Project => {
     buses: [{ id: 'verb', name: 'Reverb', colour: 1, volume: 0.7, pan: 0.1, mute: false, solo: false }],
     strips: { voice: { inserts: [newInsert('compressor', { ratio: 3 })], sends: [{ bus: 'verb', level: 0.4, pre: false }], output: 'master' }, verb: { inserts: [newInsert('reverb')], sends: [], output: 'master' } },
     automation: [{ id: 'l', channel: 'voice', target: 'volume', on: true, points: [{ id: 'p', tick: 0, value: 0.2, curve: 'linear' }, { id: 'q', tick: 960, value: 0.9, curve: 'linear' }] }],
-    patterns: [{ id: 'pat', name: 'Riff', steps: 16, swing: 0, humanize: 0, lanes: [] }], blocks: [{ id: 'b', patternId: 'pat', trackId: 'keys', start: 0, length: 3840 }],
+    patterns: [{ id: 'pat', name: 'Riff', steps: 16, swing: 0, humanize: 0, lanes: [] }], blocks: [{ id: 'b', patternId: 'pat', trackId: 'keys', start: 0, length: 3840 }], freezes: { keys: { asset: 'frozen', seconds: 4 } },
     tempo: [{ id: 't', tick: 1920, bpm: 90 }], markers: [{ id: 'm', tick: 1920, name: 'Drop' }], master: { style: 'clean', volume: 0.95 }, ...over,
   })!;
 };
@@ -74,7 +74,7 @@ it('is whole in a template and in a copy', async () => {
 it('two songs that differ only in what version 4 added are not taken for the same', async () => {
   const { lib } = await page(), p = studio();
   expect(lib.sameSong(p, structuredClone(p))).toBe(true);
-  for (const k of STUDIO_KEYS) expect(lib.sameSong(p, { ...p, [k]: studio({ [k]: k === 'strips' ? {} : k === 'master' ? { style: 'classic', volume: 0.9 } : [] })[k] }), k).toBe(false);
+  for (const k of STUDIO_KEYS) expect(lib.sameSong(p, { ...p, [k]: studio({ [k]: k === 'strips' ? {} : k === 'master' ? { style: 'classic', volume: 0.9 } : k === 'freezes' ? {} : [] })[k] }), k).toBe(false);
 });
 
 it('a song from version 3 is read, and opening it changes nothing on the disk', async () => {

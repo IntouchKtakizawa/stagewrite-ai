@@ -2,7 +2,7 @@
 // too, with the untouched sound delayed as much as the effect delays it, so switching never clicks
 // and never moves anything in time.
 import { KERNELS } from './kernels';
-import type { KernelEffect } from './types';
+import type { Kernel, KernelEffect } from './types';
 
 declare const sampleRate: number;
 declare function registerProcessor(name: string, processor: unknown): void;
@@ -22,9 +22,10 @@ const METER_BLOCKS = Math.round(sampleRate / BLOCK / 30);
 function processorFor(fx: KernelEffect) {
   return class extends AudioWorkletProcessor {
     static get parameterDescriptors() {
-      return [{ name: 'on', defaultValue: 1, minValue: 0, maxValue: 1, automationRate: 'k-rate' }, ...fx.params.map((d) => ({ name: d.id, defaultValue: d.def, minValue: d.min, maxValue: d.max, automationRate: 'k-rate' }))];
+      return [{ name: 'on', defaultValue: 1, minValue: 0, maxValue: 1, automationRate: 'k-rate' }, { name: 'keyed', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' }, ...fx.params.map((d) => ({ name: d.id, defaultValue: d.def, minValue: d.min, maxValue: d.max, automationRate: 'k-rate' }))];
     }
-    private kernel = fx.create(sampleRate);
+    private light = false;
+    private kernel: Kernel;
     private values: Record<string, number> = Object.fromEntries(fx.params.map((d) => [d.id, d.def]));
     private silence = new Float32Array(BLOCK);
     private wetL = new Float32Array(BLOCK); private wetR = new Float32Array(BLOCK);
@@ -39,6 +40,8 @@ function processorFor(fx: KernelEffect) {
     private closed = false;
     constructor(options?: unknown) {
       super(options);
+      this.light = (options as { processorOptions?: { light?: boolean } } | undefined)?.processorOptions?.light === true;
+      this.kernel = fx.create(sampleRate, this.light);
       this.port.onmessage = (e) => { if (e.data === 'watch') this.watched = true; else if (e.data === 'unwatch') this.watched = false; else if (e.data === 'close') this.closed = true; };
     }
 
@@ -58,7 +61,9 @@ function processorFor(fx: KernelEffect) {
       const resting = this.quiet >= REST_BLOCKS;
       // Kept running while bypassed: its tail and its detectors are right when it comes back.
       if (resting) { this.wetL.fill(0); this.wetR.fill(0); } else if (!this.broken) {
-        try { this.kernel.process(inL, inR, this.wetL, this.wetR, n, values); } catch (e) { this.fail(String(e)); }
+        // A channel that is listened to and says nothing gives no input at all, which is silence and not "nobody".
+        const key = parameters.keyed[0] >= 0.5 ? inputs[1] ?? [] : null, keyL = key ? key[0] ?? this.silence : undefined;
+        try { this.kernel.process(inL, inR, this.wetL, this.wetR, n, values, keyL, key ? key[1] ?? keyL : undefined); } catch (e) { this.fail(String(e)); }
         // One bad number would stay in every filter after this one for good.
         if (!Number.isFinite(this.wetL[n - 1] + this.wetR[n - 1])) this.restart();
       }
@@ -81,7 +86,7 @@ function processorFor(fx: KernelEffect) {
     private restarts = 0;
     private restart() {
       this.wetL.fill(0); this.wetR.fill(0);
-      this.kernel = fx.create(sampleRate);
+      this.kernel = fx.create(sampleRate, this.light);
       if (++this.restarts > 20) this.fail('unstable');
     }
     /** An effect that fails lets the sound through and says so, instead of silencing the song. */

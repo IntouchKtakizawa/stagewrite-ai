@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { assetsPersist } from './state/assets';
-import { decodeShare, isTouched, newProject, useProject, type Project } from './state/project';
+import { BAND_CHANNELS, decodeShare, isTouched, newProject, useProject, type Project } from './state/project';
 import { getSong, upsertSong, writeJournal, type StartReport } from './state/library';
 import { engine, type LoadResult, type TransportOptions } from './audio/engine';
 import { renderArrangement } from './audio/arrange';
 import { connectRecorder, disarm, getRecording, recoverTake, stopRecording, strandedTakes, useRecording } from './app/recording';
 import type { AudioClip } from './state/daw';
 import { withoutUnder } from './state/recording';
-import { deskOf, mixLevels } from './audio/mix';
+import { missingAssets, onAssets } from './state/assets';
+import { holds, unfreeze } from './state/freeze';
+import { channelName } from './state/mixer';
+import { liveArrangement, liveDesk, liveMix, thinArrangement } from './audio/frozen';
 import { tempoOf } from './music/tempo';
 import { prefersFlats, type Chord } from './music/theory';
 import { TopBar } from './app/TopBar';
@@ -109,10 +112,10 @@ export default function App({ report }: { report: StartReport }) {
 
   // ---------- transport ----------
   // Names, lyrics and the open section do not change the sound, so they do not re-render it.
-  const { sections, tracks, playback, timeSig, bpm, tempo, clips, blocks, patterns } = p;
-  const arrangement = useMemo(() => renderArrangement({ sections, tracks, playback, timeSig, bpm, tempo, clips, blocks, patterns } as Project), [sections, tracks, playback, timeSig, bpm, tempo, clips, blocks, patterns]);
+  const { sections, tracks, playback, timeSig, bpm, tempo, clips, blocks, patterns, freezes } = p;
+  const arrangement = useMemo(() => liveArrangement({ sections, tracks, playback, timeSig, bpm, tempo, clips, blocks, patterns, freezes } as Project), [sections, tracks, playback, timeSig, bpm, tempo, clips, blocks, patterns, freezes]);
   const { strips, buses, master, automation } = p;
-  const desk = useMemo(() => deskOf({ tracks, strips, buses, master, automation }), [tracks, strips, buses, master, automation]);
+  const desk = useMemo(() => liveDesk({ tracks, strips, buses, master, automation, freezes }), [tracks, strips, buses, master, automation, freezes]);
   const arrRef = useRef(arrangement);
   useEffect(() => { arrRef.current = arrangement; }, [arrangement]);
 
@@ -122,9 +125,28 @@ export default function App({ report }: { report: StartReport }) {
     return {
       bpm: p.bpm, tempo: tempoOf(p), desk, humanize: playback.humanize, metronome: playback.metronome, countIn: playback.countIn,
       loop: playback.loop ? (scope === 'song' && clampLoop(loopRegion, arrangement.total)) || whole : null,
-      mix: mixLevels(p),
+      mix: liveMix(p),
     };
   }, [arrangement, p, playback, scope, loopRegion, desk]);
+  // A freeze ends with the first edit that would make it untrue, or when its recording is gone.
+  const frozen = useRef(p);
+  useEffect(() => {
+    const was = frozen.current;
+    frozen.current = p;
+    if (was.id !== p.id || was.freezes === p.freezes) return;
+    const back = Object.keys(was.freezes).filter((id) => !(id in p.freezes) && !holds(was, p, id) && (BAND_CHANNELS.some((b) => b === id) || p.tracks.some((t) => t.id === id)));
+    if (back.length) toast(`${back.map((id) => channelName(p, id)).join(', ')} ${back.length > 1 ? 'were' : 'was'} changed, so ${back.length > 1 ? 'they play' : 'it plays'} live again instead of frozen.`);
+  }, [p, toast]);
+  const { update } = api;
+  useEffect(() => {
+    const ids = Object.keys(freezes);
+    if (!ids.length) return;
+    let live = true;
+    const look = () => void missingAssets(ids.map((id) => freezes[id].asset)).then((gone) => { if (live && gone.length) update((x) => unfreeze(x, ids.filter((id) => gone.includes(freezes[id].asset))), { record: false }); }).catch(() => { /* the audio store says so itself */ });
+    look();
+    const off = onAssets(look);
+    return () => { live = false; off(); };
+  }, [freezes, update]);
   const optRef = useRef(options);
   // An audition plays a changed copy of the song. Any edit ends it, and the real song goes back afterwards.
   const auditioning = useAudition((a) => a !== null);
@@ -170,8 +192,9 @@ export default function App({ report }: { report: StartReport }) {
       try {
         const opts = optRef.current(), song = api.current();
         looping.current = r.loop;
-        replacing.current = (x) => withoutUnder(x, r.trackId, r.from, r.to).filter((c) => !c.mute).sort((a, b) => a.start - b.start);
-        const res = await engine.start({ ...renderArrangement(song), clips: replacing.current(song) }, { ...opts, open: true, loop: r.loop ? opts.loop : null }, from);
+        const kept = (x: Project) => thinArrangement({ ...renderArrangement(x), clips: withoutUnder(x, r.trackId, r.from, r.to).filter((c) => !c.mute).sort((a, b) => a.start - b.start) }, x.freezes).clips!.slice();
+        replacing.current = kept;
+        const res = await engine.start({ ...liveArrangement(song), clips: kept(song) }, { ...opts, open: true, loop: r.loop ? opts.loop : null }, from);
         reportLoad(res);
         if (mine === seq.current) setTransportStatus(res.started && engine.playing ? 'playing' : 'stopped');
         return res.started && mine === seq.current;

@@ -2,6 +2,7 @@
 import { effectOf } from '../../audio/fx/registry';
 import { getAsset, missingAssets } from '../../state/assets';
 import { assetsOf, type AudioClip, type Insert, type Patch } from '../../state/daw';
+import { withoutFreezes } from '../../state/freeze';
 import type { Project } from '../../state/schema';
 
 export interface MissingFile {
@@ -46,7 +47,8 @@ function nameOfPlugin(i: Insert): string {
 }
 
 export async function findMissing(p: Project): Promise<Missing> {
-  const needed = assetsOf(p), effects = missingEffects(p);
+  // A frozen channel whose recording is gone plays its original again, so nothing is missing.
+  const needed = assetsOf(withoutFreezes(p)), effects = missingEffects(p);
   if (!needed.size) return effects.length ? { files: [], effects } : NOTHING_MISSING;
   const files = await Promise.all((await missingAssets(needed)).map(async (id) => {
     // The entry may outlive the contents, and knows the name of the file itself.

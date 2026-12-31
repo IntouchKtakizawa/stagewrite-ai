@@ -89,7 +89,7 @@ export async function renderPcm(arr: Arrangement, o: RenderOptions): Promise<Flo
   // Room for effects that answer late. How late is known once they are in place.
   const spare = Math.round(o.sampleRate * 0.5);
   // Muted parts need no work at all.
-  const quiet = (mix: Record<string, ChannelMix>) => (channel: string) => { const m = mix[channel]; return !!m && (m.silent || (m.gain === 0 && !spec?.strips[channel]?.sends.some((x) => x.pre))); };
+  const quiet = (mix: Record<string, ChannelMix>) => (channel: string) => { const m = mix[channel]; return !!m && !m.key && (m.silent || (m.gain === 0 && !spec?.strips[channel]?.sends.some((x) => x.pre))); };
   const silent = quiet(o.mix), unmixed = quiet(o.whole ?? o.mix);
   const random = seeded(1);
   const notes = arr.notes.filter((n) => (!silent(n.channel) || !unmixed(n.channel)) && n.tick < end && (n.tick >= from || n.tick + n.dur > from));

@@ -1,7 +1,8 @@
+import { liveArrangement, liveDesk, liveMix } from '../../audio/frozen';
+import { thawChanged } from '../../state/freeze';
 import { useEffect, useMemo, useState } from 'react';
 import { renderArrangement } from '../../audio/arrange';
 import { getRecording } from '../../app/recording';
-import { deskOf, mixLevels } from '../../audio/mix';
 import { tempoOf } from '../../music/tempo';
 import { instrumentLabel, isBassInstrument, type InstrumentId } from '../../audio/presets';
 import { IconPlay, IconPlus, IconRedo, IconStar, IconStop, IconX } from '../../components/Icons';
@@ -83,14 +84,15 @@ async function hear(p: Project, c: Candidate, how: 'replace' | 'add', muteBand: 
   const soloing = temp.tracks.some((t) => t.solo) || Object.values(temp.playback.solo).some(Boolean);
   if (c.request.kind === 'chords') temp = { ...temp, playback: { ...temp.playback, mute: { ...temp.playback.mute, chords: false }, solo: { ...temp.playback.solo, chords: soloing } } };
   else temp = { ...temp, tracks: temp.tracks.map((t) => (t.id === c.request.trackId ? { ...t, mute: false, solo: soloing } : t)) };
-  const arrangement = renderArrangement(temp);
+  temp = thawChanged(p, temp);
+  const arrangement = liveArrangement(temp);
   const seg = arrangement.segments.find((s) => s.sectionId === c.request.sectionId);
   if (!seg) return null;
   const range = isChordIdea(c.written) && c.request.where === 'section' ? { start: 0, end: seg.length } : isChordIdea(c.written) ? c.request.range : c.written.range;
   const from = seg.start + floorBar(range.start, p.timeSig), to = Math.min(seg.start + seg.length, seg.start + ceilBar(range.end, p.timeSig));
   return audition.start({
     key: c.id, project: temp, from, arrangement: { ...arrangement, total: to },
-    options: { bpm: p.bpm, tempo: tempoOf(temp), desk: deskOf(temp), humanize: p.playback.humanize, metronome: false, countIn: false, loop: null, mix: mixLevels(temp) },
+    options: { bpm: p.bpm, tempo: tempoOf(temp), desk: liveDesk(temp), humanize: p.playback.humanize, metronome: false, countIn: false, loop: null, mix: liveMix(temp) },
   });
 }
 

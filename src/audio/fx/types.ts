@@ -25,7 +25,7 @@ export type Params = Readonly<Record<string, number>>;
 
 /** Always stereo in and out. `n` is at most 128. In and out are never the same arrays. Must not allocate memory. */
 export interface Kernel {
-  process(inL: Float32Array, inR: Float32Array, outL: Float32Array, outR: Float32Array, n: number, p: Params): void;
+  process(inL: Float32Array, inR: Float32Array, outL: Float32Array, outR: Float32Array, n: number, p: Params, /** What an effect with a `sidechain` listens to instead of its own input. */ keyL?: Float32Array, keyR?: Float32Array): void;
   /** What it is doing now, for display: gain reduction in dB, or the detected pitch, as the effect defines. */
   meter?(): number;
 }
@@ -40,6 +40,8 @@ export interface EffectBase {
   about: string;
   params: readonly ParamDef[];
   presets?: readonly { name: string; params: Record<string, number> }[];
+  /** It can be moved by the sound of another channel. */
+  sidechain?: true;
   /** What the meter shows. */
   meter?: { name: string; unit: Unit; min: number; max: number };
   /** Samples by which the output is late, whatever the parameters. The desk lines everything else up with it. */
@@ -48,7 +50,8 @@ export interface EffectBase {
   tail?(p: Params): number;
 }
 
-export interface KernelEffect extends EffectBase { create(sampleRate: number): Kernel }
+/** `light` asks for less exact work, with the same latency. Only playback does, and only when it is chosen in the settings. */
+export interface KernelEffect extends EffectBase { create(sampleRate: number, light?: boolean): Kernel }
 
 /** Every parameter with its default filled in and limits applied. */
 export function fillParams(defs: readonly ParamDef[], given: Params = {}): Record<string, number> {
