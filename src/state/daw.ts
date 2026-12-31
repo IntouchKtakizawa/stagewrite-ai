@@ -18,6 +18,24 @@ export interface WarpPoint { src: number; dst: number }
  * one of them can be undone. `offset`, `length` and fades are in seconds of the sound as it is heard,
  * after stretching, so audio keeps its length when the tempo changes.
  */
+/** One sung or played note of a file, and what is done to its pitch. */
+export interface TuneNote {
+  id: string;
+  /** Seconds of the file as it was recorded. */
+  start: number;
+  end: number;
+  /** Semitones, with fractions. */
+  shift: number;
+  /** How much stays of the slow wandering within the note, 0..1. */
+  drift: number;
+  /** How much stays of the quick movement, such as vibrato, 0..1. */
+  vibrato: number;
+}
+/** Semitones a note can be moved by, up or down. */
+export const TUNE_RANGE = 24;
+/** A note that sounds as it was sung. */
+export const isNeutral = (n: Pick<TuneNote, 'shift' | 'drift' | 'vibrato'>) => !n.shift && n.drift === 1 && n.vibrato === 1;
+
 export interface AudioClip {
   id: string;
   trackId: string;
@@ -42,13 +60,15 @@ export interface AudioClip {
   /** Semitones, with fractions. Length stays. */
   pitch: number;
   warp: WarpPoint[];
+  /** Notes of the recording that were looked at by hand. Empty leaves it as it was sung. */
+  tune: TuneNote[];
   /** Takes of the same passage share this. Only the chosen one is not muted. */
   takes: string | null;
   colour: number | null;
 }
 
 export const CLIP_DEFAULTS = {
-  offset: 0, gain: 1, fadeIn: 0, fadeOut: 0, mute: false, reverse: false, mono: false, loopLength: 0, stretch: 1, pitch: 0, warp: [] as WarpPoint[], takes: null, colour: null,
+  offset: 0, gain: 1, fadeIn: 0, fadeOut: 0, mute: false, reverse: false, mono: false, loopLength: 0, stretch: 1, pitch: 0, warp: [] as WarpPoint[], tune: [] as TuneNote[], takes: null, colour: null,
 } satisfies Partial<AudioClip>;
 
 /** Shortest piece that can be left by trimming and splitting. */
@@ -164,7 +184,7 @@ export interface DawState {
   blocks: PatternBlock[];
 }
 
-export const DAW_LIMITS = { clips: 4000, buses: 24, inserts: 16, sends: 8, lanes: 200, points: 5000, tempo: 500, markers: 200, patterns: 128, blocks: 2000, pads: 128, steps: 64, params: 128, warp: 2000 };
+export const DAW_LIMITS = { clips: 4000, buses: 24, inserts: 16, sends: 8, lanes: 200, points: 5000, tempo: 500, markers: 200, patterns: 128, blocks: 2000, pads: 128, steps: 64, params: 128, warp: 2000, tune: 4000 };
 
 /** What a song without any studio work has. */
 export const emptyDaw = (style: MasterStyle = 'classic'): DawState => ({
@@ -190,13 +210,21 @@ export function parseClip(x: unknown): AudioClip | null {
   const long = Math.min(36_000, Math.max(MIN_CLIP_SECONDS, length));
   const warp = listOf(x.warp, DAW_LIMITS.warp, (w) => (isObj(w) && num(w.src) !== undefined && num(w.dst) !== undefined ? { src: Math.max(0, num(w.src)!), dst: Math.max(0, num(w.dst)!) } : null))
     .sort((a, b) => a.src - b.src).filter((w, i, all) => !i || (w.src > all[i - 1].src && w.dst > all[i - 1].dst));
+  const used = new Set<string>();
+  const tune = listOf(x.tune, DAW_LIMITS.tune, (n) => {
+    const from = isObj(n) ? num(n.start) : undefined, to = isObj(n) ? num(n.end) : undefined;
+    if (!isObj(n) || from === undefined || to === undefined || from < 0 || to > 36_000 || to - from < 0.001) return null;
+    const own = safeId(n.id), name = own && !used.has(own) ? own : uid() + uid();
+    used.add(name);
+    return { id: name, start: from, end: to, shift: within(n.shift, -TUNE_RANGE, TUNE_RANGE, 0), drift: within(n.drift, 0, 1, 1), vibrato: within(n.vibrato, 0, 1, 1) };
+  }).sort((a, b) => a.start - b.start).reduce<TuneNote[]>((all, n) => { if (!all.length || n.start >= all[all.length - 1].end - 1e-6) all.push(n); return all; }, []);
   return {
     id: id(x.id), trackId, asset, name: str(x.name, 80, 'Audio'), start, length: long,
     offset: within(x.offset, 0, 36_000, 0), gain: within(x.gain, 0, 16, 1),
     fadeIn: within(x.fadeIn, 0, long, 0), fadeOut: within(x.fadeOut, 0, long, 0),
     mute: bool(x.mute, false), reverse: bool(x.reverse, false), mono: bool(x.mono, false),
     loopLength: within(x.loopLength, 0, 36_000, 0), stretch: within(x.stretch, STRETCH_MIN, STRETCH_MAX, 1), pitch: within(x.pitch, -24, 24, 0),
-    warp, takes: safeId(x.takes), colour: colour(x.colour),
+    warp, tune, takes: safeId(x.takes), colour: colour(x.colour),
   };
 }
 

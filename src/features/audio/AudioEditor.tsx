@@ -5,6 +5,7 @@ import { analyse } from '../../audio/analysis/run';
 import { shapedSeconds } from '../../audio/clips/buffers';
 import { engine } from '../../audio/engine';
 import type { ParamDef, Unit } from '../../audio/fx/types';
+import { Seg } from '../../components/ui';
 import { NumberField } from '../../components/NumberField';
 import { tempoOf } from '../../music/tempo';
 import { addMarker, clearMarkers, cutSilence, heardTime, moveMarker, quantiseClip, removeMarker, speedForTempo } from '../../state/clipTiming';
@@ -20,12 +21,16 @@ import '../sampler/sampler.css';
 import { keyName } from '../sampler/patch';
 import { WaveHandle, WaveView, type View } from '../sampler/WaveView';
 import './audio.css';
+import { NotesView } from './NotesView';
 import { useShaped } from './useShaped';
 
 const def = (id: string, name: string, min: number, max: number, usual: number, unit: Unit, step?: number, scale?: 'log'): ParamDef => ({ id, name, min, max, def: usual, unit, step, scale });
 const LEVEL = def('level', 'Level', -36, 18, 0, 'dB', 0.1), PITCH = def('pitch', 'Pitch', -24, 24, 0, 'st', 1), FINE = def('fine', 'Fine', -50, 50, 0, 'ct', 1), SPEED = def('speed', 'Speed', 25, 400, 100, '%', 0.1, 'log');
 const GRIDS = [['1/4', 480], ['1/8', 240], ['1/8 triplet', 160], ['1/16', 120], ['1/16 triplet', 80]] as const;
 const db = (gain: number) => (gain > 0.001 ? 20 * Math.log10(gain) : -36);
+
+/** What was looked at last. Another recording opens the same way. */
+let lastView: 'sound' | 'notes' = 'sound';
 
 /** Everything about the recording that is selected on the timeline. The file itself is never changed. */
 export function AudioEditor() {
@@ -53,6 +58,7 @@ function ClipEditor({ clip: c }: { clip: AudioClip }) {
   const [hits, setHits] = useState<{ of: AudioBuffer; at: number[] } | null>(null), [busy, setBusy] = useState(false);
   const [sense, setSense] = useState(0.5), [grid, setGrid] = useState(120), [strength, setStrength] = useState(100), [floor, setFloor] = useState(-48);
   const [facts, setFacts] = useState<{ asset: string; facts: SoundFacts } | null>(null);
+  const [view, setView] = useState(lastView);
   const known = facts?.asset === c.asset ? facts.facts : null, bpm = known?.tempo?.bpm ?? null;
   const edit = (f: (now: Project) => Project, key?: string) => api.update(f, key ? { key: `${c.id}-${key}` } : undefined);
   const patch = (x: Partial<AudioClip>, key?: string) => edit((now) => updateClips(now, [c.id], x), key);
@@ -137,6 +143,7 @@ function ClipEditor({ clip: c }: { clip: AudioClip }) {
       <header className="sm-head">
         <h2 className="ae-name">{c.name}</h2>
         <span className="sm-facts"><span>{c.length.toFixed(2)} s</span>{file.info && <span>{file.info.channels === 1 ? 'Mono' : 'Stereo'}, {(file.info.sampleRate / 1000).toFixed(1)} kHz</span>}{known?.key && <span>{keyName(known.key, flats)}{known.key.estimated ? ' (estimate)' : ''}</span>}</span>
+        <Seg label="View" value={view} options={[{ value: 'sound', label: 'Sound' }, { value: 'notes', label: 'Notes' }]} onChange={(v) => { lastView = v; setView(v); }} />
         <span role="status" className="ae-status">{sound.working || busy ? 'Working…' : ''}</span>
         <span className="sm-gap" />
         {takes.length > 1 && <label className="ae-takes">Take <select className="select" value={c.id} onChange={(e) => { const id = e.target.value; edit((now) => chooseTake(now, id)); setUi({ clipIds: new Set([id]) }); }}>{takes.map((x, i) => <option key={x.id} value={x.id}>{i + 1}: {x.name}</option>)}</select></label>}
@@ -144,6 +151,7 @@ function ClipEditor({ clip: c }: { clip: AudioClip }) {
         <button type="button" className="btn" onClick={() => chopSample(c.asset)}>Chop</button>
       </header>
       <div className="sm-body"><div className="sm-main">
+        {view === 'notes' && seconds ? <NotesView clip={c} seconds={seconds} sound={sound.state === 'ready' && !sound.working ? sound.buffer : null} /> : <>
         {sound.wave && total ? (
           <WaveView wave={sound.wave} label={`Waveform of ${c.name}. Double-click to add a timing marker`} over={paint} onDouble={(s) => { if (!off) edit((now) => addMarker(now, c.id, seconds, s * total)); }}
             tools={<>
@@ -198,6 +206,7 @@ function ClipEditor({ clip: c }: { clip: AudioClip }) {
             <button type="button" className="btn" disabled={off || !!c.loopLength} onClick={silence}>Cut out silence</button>
           </div></section>
         </div>
+        </>}
       </div></div>
     </div>
   );

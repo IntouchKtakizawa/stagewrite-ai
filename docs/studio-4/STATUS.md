@@ -27,7 +27,8 @@ What is there, how it was checked, and what is missing. Checked in Chrome on one
 | Recording: input, level, count-in, punch, loop takes, monitoring, delay correction | Partial | One track at a time. **Never tried with a real microphone** |
 | Editing regions: split, trim, fades, crossfades, gain, reverse, normalise, silence, loop, stretch, pitch, warp | Tested | Moving a section does not move recordings |
 | Tempo and key estimates | Partial | 41 of 60 made-up loops had exactly the right tempo. Can be corrected by hand |
-| Pitch correction and harmoniser | Partial | One voice at a time, 39 ms late. No editor for single notes |
+| Pitch correction and harmoniser | Partial | One voice at a time, 39 ms late |
+| Notes of a recording: move, split, join, snap to the scale, drift, vibrato | Tested | One voice at a time. Measured on made-up voices, not on a real singer |
 | Effects: 40, plus one plugin, with 22 chains | Tested | No sidechain |
 | Guitar amplifiers, pedals, cabinets, impulse responses | Tested | Not compared with real amplifiers |
 | Instruments: 291 presets | Tested | Synthesised. **No recorded sample packs**; loading one is built, none is listed |

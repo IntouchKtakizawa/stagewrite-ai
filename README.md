@@ -13,7 +13,7 @@ It can be installed: on iPhone use *Share, Add to Home Screen*; in Chrome use *I
 - **Arrange.** Sections and tracks on one timeline. Move, copy, repeat and transpose sections, loop a region, and set level, pan, mute and solo per track.
 - **Record.** Choose a microphone or interface, set the level, count in, punch in and out, and keep every take. Lateness is measured and corrected.
 - **Import.** WAV, MP3, FLAC, AIFF, M4A, AAC and OGG, several at once, onto tracks of their own.
-- **Audio editor.** Split, trim, fade, stretch, change the pitch, reverse, and fit to the beat, always without touching the original.
+- **Audio editor.** Split, trim, fade, stretch, change the pitch, move single sung notes, reverse, and fit to the beat, always without touching the original.
 - **Sampler.** Cut a recording into slices, play them on 16 pads or across the keys, record what you play, and keep it as an instrument.
 - **Mixer.** Effects, sends, buses, groups, automation on the timeline, and mastering with loudness and true peak. 40 effects, among them pitch correction and guitar amplifiers.
 - **Piano roll.** Draw, move, resize and copy notes, edit velocity, quantise, transpose, and record from the computer keyboard or a MIDI keyboard.

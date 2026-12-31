@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { loadBuffer, type Shape } from '../../audio/clips/buffers';
+import { loadBuffer, moved, type Shape } from '../../audio/clips/buffers';
 import type { Wave } from '../../audio/clips/drawWave';
 import { makePeaks } from '../../audio/clips/peaks';
 import { engine } from '../../audio/engine';
@@ -9,14 +9,14 @@ const NONE: Omit<Shaped, 'working'> = { state: 'loading', buffer: null, wave: nu
 
 /** The sound of a clip as it is heard: turned round, stretched and tuned. */
 export function useShaped(c: Shape): Shaped {
-  const { asset, reverse, mono, stretch, pitch, warp } = c, key = JSON.stringify([asset, reverse, mono, stretch, pitch, warp]);
+  const { asset, reverse, mono, stretch, pitch, warp, tune } = c, key = JSON.stringify([asset, reverse, mono, stretch, pitch, warp, moved(c)]);
   const [got, setGot] = useState<{ key: string; asset: string; sound: Omit<Shaped, 'working'> }>({ key: '', asset: '', sound: NONE });
   useEffect(() => {
     let gone = false;
     const done = (sound: Omit<Shaped, 'working'>) => { if (!gone) setGot({ key, asset, sound }); };
     // Turning a dial asks for many versions. Only the one it stops at is made.
     const wait = setTimeout(() => {
-      loadBuffer({ asset, reverse, mono, stretch, pitch, warp }, engine.ensure().sampleRate).then((buffer) => {
+      loadBuffer({ asset, reverse, mono, stretch, pitch, warp, tune }, engine.ensure().sampleRate).then((buffer) => {
         if (!buffer) { done({ ...NONE, state: 'missing' }); return; }
         if (gone) return;
         const peaks = makePeaks(Array.from({ length: buffer.numberOfChannels }, (_, i) => buffer.getChannelData(i)));

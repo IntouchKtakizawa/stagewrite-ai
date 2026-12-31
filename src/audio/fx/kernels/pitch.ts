@@ -494,9 +494,10 @@ export interface PitchCurve { sampleRate: number; /** Samples between points. */
 const SHORTEST = 0.03;
 
 /** The pitch of a whole recording of one voice, for drawing and for editing notes. */
-export function pitchCurve(x: Float32Array, sampleRate: number, low = VOICE_RANGES[2].low, high = VOICE_RANGES[0].high): PitchCurve {
+export function pitchCurve(x: Float32Array, sampleRate: number, low = VOICE_RANGES[2].low, high = VOICE_RANGES[0].high, onProgress?: (share: number) => void): PitchCurve {
   const t = new PitchTracker(sampleRate, low, high), points: PitchPoint[] = [], block = new Float32Array(128);
   for (let at = 0; at < x.length + t.lag; at += 128) {
+    if (onProgress && at % 65536 === 0) onProgress(Math.min(1, at / x.length));
     block.fill(0); if (at < x.length) block.set(x.subarray(at, Math.min(x.length, at + 128)));
     if (t.push(block, 128)) points.push({ time: (t.now - t.lag) / sampleRate, midi: hzToMidi(sampleRate / t.period), voiced: t.voiced, clarity: t.clarity });
   }
@@ -518,6 +519,17 @@ export function pitchCurve(x: Float32Array, sampleRate: number, low = VOICE_RANG
 function middle(p: readonly PitchPoint[]): number {
   const edge = Math.floor(p.length * 0.2), part = p.slice(edge, p.length - edge);
   return part.reduce((sum, x) => sum + x.midi, 0) / (part.length || 1);
+}
+
+/** The pitch of the voice between two moments, in seconds, or null where there is none. */
+export function noteCentre(curve: PitchCurve, start: number, end: number): number | null {
+  const mine = between(curve.points, start, end).filter((p) => p.voiced);
+  return mine.length ? middle(mine) : null;
+}
+/** Points from one moment up to another. */
+function between(points: readonly PitchPoint[], start: number, end: number): readonly PitchPoint[] {
+  const first = (t: number) => { let a = 0, b = points.length; while (a < b) { const m = (a + b) >> 1; if (points[m].time < t) a = m + 1; else b = m; } return a; };
+  return points.slice(first(start), first(end));
 }
 
 export interface SungNote { /** Seconds. */ start: number; end: number; /** The pitch it was meant to have. */ note: number; /** The pitch it has: the middle of its vibrato. */ midi: number }
@@ -557,7 +569,18 @@ export function sungNotes(curve: PitchCurve, scale?: { key: number; scale: numbe
   return out;
 }
 
-export interface NoteEdit { /** Seconds. */ start: number; end: number; /** Semitones to move the note. */ shift: number; /** 0 leaves the singer's movement around the note as it is, 1 irons it flat. */ steady?: number }
+/** Longer than one swing of a vibrato, in seconds: what is left after this much smoothing is the slow wandering of a note. */
+const SLOW = 0.2;
+/** The slow part of a note's movement. */
+function wander(p: readonly PitchPoint[]): number[] {
+  return p.map((x) => {
+    let sum = 0, weight = 0;
+    for (const y of between(p, x.time - SLOW, x.time + SLOW)) { const w = 1 + Math.cos((Math.PI * (y.time - x.time)) / SLOW); sum += y.midi * w; weight += w; }
+    return weight ? sum / weight : x.midi;
+  });
+}
+
+export interface NoteEdit { /** How much stays of slow wandering and of vibrato, 0..1. */ drift?: number; vibrato?: number; /** Seconds. */ start: number; end: number; /** Semitones to move the note. */ shift: number; /** 0 leaves the singer's movement around the note as it is, 1 irons it flat. */ steady?: number }
 
 /**
  * Renders a recording with single notes moved, formants kept. `curve` must be the curve of this recording.
@@ -566,9 +589,13 @@ export interface NoteEdit { /** Seconds. */ start: number; end: number; /** Semi
 export function renderNotes(channels: readonly Float32Array[], curve: PitchCurve, edits: readonly NoteEdit[]): Float32Array[] {
   const { sampleRate: sr, hop, points } = curve, left = channels[0], right = channels[1] ?? left, length = left.length, late = shifterLatency(sr);
   const shifts = new Float64Array(points.length);
+  // Notes are looked up by place: a long recording has thousands of them.
+  const place = new Map(points.map((p, i) => [p, i]));
   for (const e of edits) {
-    const mine = points.map((p, i) => ({ p, i })).filter(({ p }) => p.voiced && p.time >= e.start && p.time < e.end), centre = middle(mine.map(({ p }) => p));
-    for (const { p, i } of mine) shifts[i] = e.shift + (centre - p.midi) * (e.steady ?? 0);
+    const mine = between(points, e.start, e.end).filter((p) => p.voiced), centre = middle(mine), slow = wander(mine);
+    mine.forEach((p, k) => {
+      shifts[place.get(p)!] = e.shift + (centre - p.midi) * (e.steady ?? 0) + (centre - slow[k]) * (1 - (e.drift ?? 1)) + (slow[k] - p.midi) * (1 - (e.vibrato ?? 1));
+    });
   }
   // From one note to the next over some 25 ms, as a voice does.
   const soft = shifts.map((s, i) => { let sum = s, n = 1; for (const d of [-1, 1]) for (let k = 1; k <= 2 && points[i + d * k]?.voiced; k++) { sum += shifts[i + d * k]; n++; } return points[i].voiced ? sum / n : 0; });

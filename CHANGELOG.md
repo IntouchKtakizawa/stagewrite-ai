@@ -9,6 +9,7 @@
 - Recording from a microphone or interface, with count-in, punch, loop takes, monitoring and correction of lateness.
 - Import of WAV, MP3, FLAC, AIFF, M4A, AAC and OGG onto audio tracks, and an editor that never changes the original.
 - Time-stretch, pitch-shift, warping, and estimates of tempo and key.
+- A view of the notes in a recording of one voice, where each can be moved, split, joined, steadied and snapped to the scale.
 - A sampler with slices, 16 pads and keys, and a library of your own sounds.
 - 40 effects with presets and chains, among them pitch correction, guitar amplifiers and cabinets, and a convolution reverb that takes your own impulse responses.
 - Buses, sends, groups, automation, markers and tempo changes.
