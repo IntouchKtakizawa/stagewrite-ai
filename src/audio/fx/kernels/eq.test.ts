@@ -3,7 +3,7 @@ import { click, dB, gainAt, levelAt, loudest, make, run, SR, step, tone } from '
 import type { Params } from '../types';
 import { eq8Fx, eq8Response, filterFx } from './eq';
 
-vi.setConfig({ testTimeout: 60_000 });
+vi.setConfig({ testTimeout: 120_000 });
 
 const answer = (fx: typeof eq8Fx, p: Record<string, number>, sr = SR) => run(fx, p, click(1, 1, sr), undefined, sr).l;
 const flat = Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [`on${n}`, 0]));

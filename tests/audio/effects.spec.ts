@@ -134,6 +134,29 @@ test('automation moves the convolution reverb and lets go of it again', async ({
   expect(r.before).toBeCloseTo(1, 3); expect(Math.abs(r.during)).toBeLessThan(0.01); expect(r.after).toBeCloseTo(1, 3); expect(r.known).toBeNull();
 });
 
+test('the convolution reverb changes rooms while it plays, without a gap', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
+  const r = await inPage(page, async (E) => {
+    const { rate } = E, wait = (ms: number) => new Promise((ok) => { setTimeout(ok, ms); });
+    const run = async (change: object | null, leave = false) => {
+      const ctx = new OfflineAudioContext(2, rate * 5, rate), i = E.fx('convolution', { room: 0, mix: 100 }), buffer = ctx.createBuffer(2, rate * 5, rate), src = ctx.createBufferSource();
+      E.material(5).forEach((x: Float32Array, c: number) => { let s = c + 3; buffer.copyToChannel(x.map(() => { s = (s * 16807) % 2147483647; return (s / 1073741823.5 - 1) * 0.2; }) as Float32Array<ArrayBuffer>, c); });
+      src.buffer = buffer; await E.host.prepareFx(ctx, [i]);
+      const n = E.host.makeFx(ctx, i, () => {}); src.connect(n.input); n.output.connect(ctx.destination); src.start();
+      void ctx.suspend(2).then(async () => { if (change) { n.apply({ ...i, params: { ...i.params, ...change } }, new Set()); await wait(500); } if (leave) n.dispose(); return ctx.resume(); });
+      return (await ctx.startRendering()).getChannelData(0);
+    };
+    const same = await run(null), hall = await run({ room: 3 }), short = await run({ length: 0.1 });
+    await run({ room: 4 }, true); await wait(1300);
+    // Loudness every 20 ms from just before the change on.
+    const lowest = (x: Float32Array) => { let m = Infinity; for (let t = 1.9; t < 4.9; t += 0.02) m = Math.min(m, E.rms(x, t, t + 0.02)); return E.db(m / E.rms(x, 1, 1.9)); };
+    return { before: E.difference(same.slice(0, rate * 1.9), hall.slice(0, rate * 1.9)), hall: E.difference(same.slice(rate * 3), hall.slice(rate * 3)), short: E.difference(same.slice(rate * 3), short.slice(rate * 3)), gaps: [lowest(same), lowest(hall), lowest(short)] };
+  });
+  console.log(JSON.stringify(r));
+  expect(errors).toEqual([]); expect(r.before).toBeLessThan(1e-6); expect(r.hall).toBeGreaterThan(0.05); expect(r.short).toBeGreaterThan(0.02);
+  for (const g of r.gaps) expect(g).toBeGreaterThan(-9);
+});
+
 test('how much of the processor each effect needs', async ({ page }) => {
   const r = await inPage(page, async (E) => {
     const seconds = 10, sound = E.material(seconds), rows: { id: string; share: number }[] = [];

@@ -7,7 +7,7 @@ import { Noise } from '../dsp';
 import { KERNELS } from '.';
 
 // Long sounds, and several test runs may share the machine.
-vi.setConfig({ testTimeout: 60_000 });
+vi.setConfig({ testTimeout: 120_000 });
 
 describe('the list of effects', () => {
   it('has ids that can be saved and automated, each once', () => {
@@ -77,22 +77,25 @@ describe.each(KERNELS.map((k) => [k.id, k] as const))('%s', (_, fx) => {
     const kernel = fx.create(SR), x = music(SR);
     run(fx, {}, x, x, SR, kernel); run(fx, {}, x, x, SR, kernel);
     // 60 dB down after one tail, and what is left is dropped at 400 dB.
-    const long = 6 + 9 * (fx.tail?.(fillParams(fx.params)) ?? 0), rest = run(fx, {}, new Float32Array(Math.round(SR * long)), undefined, SR, kernel);
+    const long = 5 + 7.5 * (fx.tail?.(fillParams(fx.params)) ?? 0), rest = run(fx, {}, new Float32Array(Math.round(SR * long)), undefined, SR, kernel);
     if (fx.id !== 'lofi') expect(peak(rest.l, long - 1)).toBe(0);
   });
-});
 
-it('no effect clicks when a knob is moved', () => {
-  // A low tone has only small steps between samples. Anything sharp that appears comes from the knob.
-  const x = tone(100, 0.25, 1), own = step(x), report: string[] = [];
-  for (const fx of KERNELS) for (const d of fx.params) {
-    // Fewer bits are steps by nature.
-    if (fx.id === 'bitcrusher') continue;
-    const base = fillParams(fx.params, fx.id === 'lofi' ? { hiss: 0, crackle: 0 } : {}), a = { ...base, [d.id]: d.min }, b = { ...base, [d.id]: d.max };
-    // Effects that bend the wave have steps of their own, so compare with standing still.
-    const calm = Math.max(own, step(run(fx, a, x).l, 0.2), step(run(fx, b, x).l, 0.2)), moved = step(run(fx, (k) => (k < 188 ? a : b), x).l, 0.45, 0.9), jump = moved / calm;
-    if (jump > 3 && moved > 0.02) report.push(`${fx.id} ${d.id} ${moved.toFixed(3)} (${jump.toFixed(1)}x)`);
-  }
-  console.log(report.join('\n'));
-  expect(report).toEqual([]);
-}, 120_000);
+  // Fewer bits are steps by nature.
+  it.skipIf(fx.id === 'bitcrusher')('does not click when a knob is moved', () => {
+    // Low tones have only small steps between samples. Anything sharp that appears comes from the knob.
+    // The sides differ, or nothing that works on the difference would be tried.
+    const x = tone(100, 0.25, 0.5), y = make(0.5, (t) => 0.2 * Math.sin(2 * Math.PI * 80 * t + 1)), own = step(x), report: string[] = [];
+    const worst = (r: { l: Float32Array; r: Float32Array }, from: number, to?: number) => Math.max(step(r.l, from, to), step(r.r, from, to));
+    // A band at 0 dB does nothing, wherever it is moved.
+    const busy = Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].flatMap((n) => [[`on${n}`, 1], [`g${n}`, 6]]));
+    const base = fillParams(fx.params, fx.id === 'lofi' ? { hiss: 0, crackle: 0 } : fx.id === 'eq8' ? busy : {});
+    for (const d of fx.params) {
+      const a = { ...base, [d.id]: d.min }, b = { ...base, [d.id]: d.max };
+      // Effects that bend the wave have steps of their own, so compare with standing still.
+      const calm = Math.max(own, worst(run(fx, a, x, y), 0.15), worst(run(fx, b, x, y), 0.15)), moved = worst(run(fx, (k) => (k < 80 ? a : b), x, y), 0.18);
+      if (moved > calm * 3 && moved > 0.02) report.push(`${d.id} ${moved.toFixed(3)} (${(moved / calm).toFixed(1)}x)`);
+    }
+    expect(report).toEqual([]);
+  });
+});

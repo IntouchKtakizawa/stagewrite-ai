@@ -4,7 +4,7 @@ import { aliasLevel, click, dB, gainAt, levelAt, loudest, make, peak, rms, run, 
 import type { KernelEffect } from '../types';
 import { bitcrusherFx, distortionFx, fuzzFx, lofiFx, overdriveFx, tapeFx, tubeFx } from './saturation';
 
-vi.setConfig({ testTimeout: 60_000 });
+vi.setConfig({ testTimeout: 120_000 });
 
 const bending: KernelEffect[] = [tapeFx, tubeFx, overdriveFx, distortionFx, fuzzFx];
 const BIN = 1709;

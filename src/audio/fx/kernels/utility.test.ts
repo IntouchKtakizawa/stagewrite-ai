@@ -3,7 +3,7 @@ import { measureLoudness } from '../loudness';
 import { dB, hiss, levelAt, make, rms, run, SR, tone } from '../testing';
 import { imagerFx, loudnessFx, monoFx, polarityFx } from './utility';
 
-vi.setConfig({ testTimeout: 60_000 });
+vi.setConfig({ testTimeout: 120_000 });
 
 const side = (l: Float32Array, r: Float32Array) => l.map((v, i) => (v - r[i]) / 2), mid = (l: Float32Array, r: Float32Array) => l.map((v, i) => (v + r[i]) / 2);
 

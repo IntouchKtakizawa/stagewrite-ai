@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { click, dB, gainAt, hiss, loudest, make, peak, rms, run, SR, tone } from '../testing';
 import { chorusFx, flangerFx, phaserFx, tremoloFx, vibratoFx } from './modulation';
 
-vi.setConfig({ testTimeout: 60_000 });
+vi.setConfig({ testTimeout: 120_000 });
 
 /** Pitch over time from the places where the wave goes up through zero. */
 function pitches(x: Float32Array): { t: number; hz: number }[] {

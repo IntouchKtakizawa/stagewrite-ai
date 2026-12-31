@@ -3,7 +3,7 @@ import { click, dB, firstAbove, gainAt, hiss, levelAt, make, rms, run, SR, tone 
 import { compressorFx } from './basics';
 import { deesserFx, expanderFx, gateFx, multibandFx, transientFx } from './dynamics';
 
-vi.setConfig({ testTimeout: 60_000 });
+vi.setConfig({ testTimeout: 120_000 });
 
 const ms = SR / 1000;
 /** A tone that is quiet, then loud, then quiet again, half a second each. */

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { click, dB, finite, gainAt, hiss, loudest, peak, run, SR, step, tone } from '../testing';
 import { delayFx, pingpongFx, slapbackFx } from './delay';
 
-vi.setConfig({ testTimeout: 60_000 });
+vi.setConfig({ testTimeout: 120_000 });
 
 const open = { lowcut: 20, highcut: 20000, mix: 100 };
 const at = (ms: number) => Math.round((ms / 1000) * SR);

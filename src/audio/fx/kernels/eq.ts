@@ -53,7 +53,7 @@ export const eq8Fx: KernelEffect = {
   ],
   tail: (p) => Math.max(0, ...KEYS.map((k) => (bandOn(p, k) ? ringing(p[k.f], p[k.q]) : 0))),
   create(sr) {
-    const bands = KEYS.map((k) => ({ k, b: new Biquad(sr), type: -1, wet: 0, idle: true, hz: new Knob(sr, true), db: new Knob(sr), q: new Knob(sr, true) }));
+    const bands = KEYS.map((k) => ({ k, b: new Biquad(sr), type: -1, wet: 0, idle: true, hz: new Knob(sr, true), db: new Knob(sr), q: new Knob(sr, true, 0.06) }));
     const out = new Smooth(sr), fade = 1 / (0.01 * sr);
     let fresh = true;
     return {

@@ -69,13 +69,15 @@ export const convolutionFx: NativeEffect = {
       pre.connect(node).connect(level).connect(lo);
       return { node, level };
     };
-    let now = place(p.room, p.length), room = p.room, length = p.length, timer = 0;
+    let now = place(p.room, p.length), room = p.room, length = p.length, timer = 0, going: { place: typeof now; timer: number } | null = null;
+    const clear = () => { if (!going) return; clearTimeout(going.timer); pre.disconnect(going.place.node); going.place.node.disconnect(); going.place.level.disconnect(); going = null; };
     const swap = () => {
+      clear();
       const old = now, t = ctx.currentTime;
       now = place(room, length);
       now.level.gain.setValueAtTime(0, t); now.level.gain.linearRampToValueAtTime(1, t + SWAP);
       old.level.gain.setValueAtTime(1, t); old.level.gain.linearRampToValueAtTime(0, t + SWAP);
-      setTimeout(() => { pre.disconnect(old.node); old.node.disconnect(); old.level.disconnect(); }, 1000);
+      going = { place: old, timer: setTimeout(clear, 1000) as unknown as number };
     };
     return {
       input, output,
@@ -88,7 +90,7 @@ export const convolutionFx: NativeEffect = {
         clearTimeout(timer);
         timer = setTimeout(swap, 120) as unknown as number;
       },
-      dispose() { clearTimeout(timer); for (const c of [mix, late]) { c.stop(); c.disconnect(); } for (const x of [input, dry, wet, pre, lo, hi, less, now.node, now.level]) x.disconnect(); },
+      dispose() { clearTimeout(timer); clear(); for (const c of [mix, late]) { c.stop(); c.disconnect(); } for (const x of [input, dry, wet, pre, lo, hi, less, now.node, now.level]) x.disconnect(); },
     };
   },
 };

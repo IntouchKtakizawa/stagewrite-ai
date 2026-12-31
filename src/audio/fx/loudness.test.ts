@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { gainToTarget, kWeighting, measureLoudness, truePeak } from './loudness';
 import { dB, make, tone } from './testing';
 
-vi.setConfig({ testTimeout: 60_000 });
+vi.setConfig({ testTimeout: 120_000 });
 
 const at = (db: number) => 10 ** (db / 20);
 /** A 1 kHz tone in both channels that goes through these levels, as in EBU Tech 3341 and 3342. */
