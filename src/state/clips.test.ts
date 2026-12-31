@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TempoMap } from '../music/tempo';
-import { chooseTake, clipEnd, crossfade, duplicateClips, moveClips, placeAssets, removeClips, reverseClip, splitClips, stretchClips, trimEnd, trimStart, updateClips } from './clips';
+import { chooseTake, crossfade, duplicateClips, moveClips, placeAssets, removeClips, reverseClip, splitClips, stretchClips, trimEnd, trimStart, updateClips } from './clips';
 import { newClip, type AudioClip } from './daw';
 import { newProject } from './project';
 import { addRecording, clipsFrom, withoutUnder, type Leg } from './recording';
@@ -92,10 +92,11 @@ describe('placing recordings', () => {
     const old = song(clip({ start: 0, length: 8 })), fresh = [clip({ id: 'n', start: 1920, length: 2, asset: 'y' })];
     const p = addRecording(old, fresh), heard = p.clips.filter((c) => !c.mute).sort((a, b) => a.start - b.start);
     expect(heard.map((c) => [c.start, c.asset])).toEqual([[0, 'x'], [1920, 'y'], [3840, 'x']]);
-    const under = p.clips.find((c) => c.mute)!;
+    const under = p.clips.find((c) => c.id === 'a')!;
     expect(under.takes).toBe(p.clips.find((c) => c.id === 'n')!.takes);
     expect(chooseTake(p, under.id).clips.find((c) => c.id === 'n')!.mute).toBe(true);
-    near(clipEnd(p, under), 3840);
+    // The old take stays whole, so its joints with the new one can be moved.
+    expect(under).toMatchObject({ start: 0, length: 8, mute: true });
   });
   it('plays the lead-in but not what is being replaced', () => {
     const c = withoutUnder(song(clip({ start: 0, length: 8 })), 't', 1920, 3840);

@@ -3,6 +3,7 @@ import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FORMAT, formatOf, forVersion4, newerParts, OLD_FORMAT, stamped } from './format';
+import { newClip } from './daw';
 import { newProject, newTrack } from './project';
 import { decodeShare, encodeShare, parseProject, type Project } from './schema';
 
@@ -25,6 +26,7 @@ const NEWER: Record<string, (p: Project) => Project> = {
   zones: (p) => ({ ...p, tracks: [{ ...p.tracks[0], patch: { type: 'zones', name: 'z', params: {}, zones: [{ sound: 'asset:a', low: 0, high: 60, soft: 0, loud: 127, root: 50, tune: 0, gain: 1, pan: 0, loopStart: 0, loopEnd: 0, params: { decay: 2, choke: 1 } }] } }] }),
   groups: (p) => ({ ...p, timeSig: { num: 8, den: 8, groups: [3, 3, 2] } }), sectionGroups: section({ timeSig: { num: 5, den: 8, groups: [2, 3] } }),
   key: section({ key: { tonic: 2, mode: 'dorian' } }), colour: section({ colour: 3 }), controls: section({ controls: { keys: [{ tick: 0, control: 64, value: 1 }] } }),
+  comp: (p) => ({ ...p, clips: [{ take: 1, mute: true }, { take: 2, mute: true }, { take: 2, piece: true }].map((o, i) => newClip({ id: `c${i}`, trackId: 'keys', name: 'V', asset: 'a', start: 0, length: 2, takes: 'g', ...o })) }),
   drums: (p) => section({ drums: { ...p.playback.drums, kick: p.playback.drums.kick.map((x) => !x) } })(p),
 };
 

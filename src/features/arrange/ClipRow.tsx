@@ -1,6 +1,7 @@
 import { memo, useMemo, type CSSProperties } from 'react';
 import type { TempoMap } from '../../music/tempo';
 import type { AudioClip } from '../../state/daw';
+import { isPiece, isWaiting } from '../../state/takes';
 import type { Span } from './layout';
 import { audioFile, useAudioFiles, type AudioFile } from './useAudioFiles';
 import { clipWave } from './wave';
@@ -20,7 +21,7 @@ const Clip = memo(function Clip({ clip: c, file, left, width, from, to, ppt, tem
       aria-label={`${c.name}, ${c.length.toFixed(1)} seconds${c.mute ? ', muted' : ''}${file.state === 'missing' ? ', file missing' : ''}${takes > 1 ? `, ${takes} takes` : ''}`}>
       {path && <svg viewBox={`0 0 ${width} 100`} preserveAspectRatio="none" aria-hidden><path d={path} /></svg>}
       {width > 26 && <span className="arr-clip-name">{file.state === 'missing' ? `Missing: ${c.name}` : c.name}{c.loopLength ? ' (loop)' : ''}</span>}
-      {takes > 1 && wide && <button type="button" tabIndex={-1} className="arr-clip-takes" data-grip="takes" aria-label={`Choose between ${takes} takes`} title="Choose a take">{takes}</button>}
+      {takes > 1 && wide && <button type="button" tabIndex={-1} className="arr-clip-takes" data-grip="takes" aria-label={`Show ${takes} takes`} title="Show takes">{takes}</button>}
       {wide && <><i data-grip="start" /><i data-grip="end" />
         <b data-grip="fadeIn" className={c.fadeIn ? 'set' : ''} style={{ left: Math.min(width - 10, px(c.fadeIn)) }} /><b data-grip="fadeOut" className={c.fadeOut ? 'set' : ''} style={{ left: Math.max(0, width - px(c.fadeOut) - 10) }} /></>}
     </div>
@@ -33,13 +34,16 @@ interface Props { clips: readonly AudioClip[]; tempo: TempoMap; ppt: number; spa
 export function ClipRow({ clips, tempo, ppt, span, selected }: Props) {
   const seen = clips.filter((c) => c.start < span.end && tempo.after(c.start, c.length) > span.start);
   useAudioFiles(seen.map((c) => c.asset));
-  const count = new Map<string, number>(), chosen = new Set<string>();
-  for (const c of clips) if (c.takes) { count.set(c.takes, (count.get(c.takes) ?? 0) + 1); if (!c.mute) chosen.add(c.takes); }
+  const count = new Map<string, number>(), chosen = new Set<string>(), first = new Map<string, AudioClip>();
+  for (const c of clips) if (c.takes) {
+    if (!isPiece(c)) count.set(c.takes, (count.get(c.takes) ?? 0) + 1);
+    if (!isWaiting(c)) { chosen.add(c.takes); if (c.start < (first.get(c.takes)?.start ?? Infinity)) first.set(c.takes, c); }
+  }
   return seen.map((c) => {
-    if (c.takes && c.mute && chosen.has(c.takes)) return null;
+    if (isWaiting(c) && chosen.has(c.takes!)) return null;
     const left = c.start * ppt, width = Math.max(3, (tempo.after(c.start, c.length) - c.start) * ppt);
     // Only what is near the view is drawn. Whole steps, so that scrolling a little changes nothing.
     const from = Math.max(0, Math.floor(span.start * ppt - left)), to = Math.min(Math.ceil(width), Math.ceil(span.end * ppt - left));
-    return <Clip key={c.id} clip={c} file={audioFile(c.asset)} left={left} width={width} from={from} to={to} ppt={ppt} tempo={tempo} selected={selected.has(c.id)} takes={c.takes ? count.get(c.takes)! : 0} />;
+    return <Clip key={c.id} clip={c} file={audioFile(c.asset)} left={left} width={width} from={from} to={to} ppt={ppt} tempo={tempo} selected={selected.has(c.id)} takes={c.takes && (first.get(c.takes) ?? c) === c ? count.get(c.takes) ?? 0 : 0} />;
   });
 }

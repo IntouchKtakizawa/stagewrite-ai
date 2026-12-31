@@ -43,6 +43,8 @@ function clipsIn(p: Project, from: number, to: number): AudioClip[] {
       const [a, b] = tidy(left, takes ? { ...right, takes } : right);
       song = { ...project, clips: project.clips.map((x) => (x === left ? a : x === right ? b : x)) };
     }
+    // Parts of a take that begin later go with the right half of it.
+    song = { ...song, clips: song.clips.map((x) => { const takes = x.takes && x.start >= tick ? groups.get(`${tick} ${x.takes}`) : null; return takes ? { ...x, takes } : x; }) };
   };
   if (from > 0) cut(from, (l, r) => [l, { ...r, fadeIn: Math.min(EDGE, r.length / 2) }]);
   if (to < Infinity) cut(to, (l, r) => [{ ...l, fadeOut: Math.max(l.fadeOut, Math.min(EDGE, l.length / 2)) }, r]);

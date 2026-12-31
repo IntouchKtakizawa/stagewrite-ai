@@ -74,6 +74,10 @@ export interface AudioClip {
   tune: TuneNote[];
   /** Takes of the same passage share this. Only the chosen one is not muted. */
   takes: string | null;
+  /** Its number among the takes, once parts of them were put together. Until then their order counts. */
+  take?: number;
+  /** A part of a take that is heard. The takes themselves then stay whole and muted beside the parts. See state/takes.ts. */
+  piece?: boolean;
   colour: number | null;
 }
 
@@ -284,6 +288,7 @@ export function parseClip(x: unknown): AudioClip | null {
     mute: bool(x.mute, false), reverse: bool(x.reverse, false), mono: bool(x.mono, false),
     loopLength: within(x.loopLength, 0, 36_000, 0), stretch: within(x.stretch, STRETCH_MIN, STRETCH_MAX, 1), pitch: within(x.pitch, -24, 24, 0),
     warp, tune, takes: safeId(x.takes), colour: colour(x.colour),
+    ...(safeId(x.takes) && num(x.take) ? { take: Math.round(within(x.take, 1, DAW_LIMITS.clips, 1)), ...(x.piece === true ? { piece: true } : {}) } : {}),
   };
 }
 

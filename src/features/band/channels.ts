@@ -11,8 +11,8 @@ export interface Channel {
   sound: string;
   colour: string;
   band: boolean;
-  /** What a track holds: notes, recordings or drum patterns. The band counts as notes, a bus holds nothing, and a stack is the row of a folder. */
-  kind: Track['kind'] | 'bus' | 'stack';
+  /** What a track holds: notes, recordings or drum patterns. The band counts as notes, a bus holds nothing, a stack is the row of a folder, and a take is a row under its track. */
+  kind: Track['kind'] | 'bus' | 'stack' | 'take';
   icon: IconId;
   volume: number;
   mute: boolean;
@@ -21,6 +21,8 @@ export interface Channel {
   stack?: string;
   /** Of a folder: everything in it, whether it is folded, and its bus when it has one. */
   members?: string[]; closed?: boolean; bus?: string;
+  /** Of a row of takes. */
+  take?: { track: string; number: number };
 }
 
 export const trackColour = (index: number) => `var(--track-${index % 8})`;

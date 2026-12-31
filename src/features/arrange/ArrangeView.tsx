@@ -26,7 +26,10 @@ import { SectionDialog } from './SectionDialog';
 import { SectionLane } from './SectionLane';
 import { StackHeader } from './StackHeader';
 import { StartPanel } from './StartPanel';
-import { dropAt, type TrackDrop } from './trackDrop';
+import type { TrackDrop } from './trackDrop';
+import { TakeHeader } from '../takes/TakeHeader';
+import { dropPast, owners, useOpenTakes, withTakeRows } from '../takes/rows';
+import { useTakes } from '../takes/useTakes';
 import { TrackHeader } from './TrackHeader';
 import { useClipActions } from './useClipActions';
 import { useFileDrop } from './useFileDrop';
@@ -53,8 +56,10 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
   const { zoom: mode, follow, tall, automation, targets } = useArrange();
   const rowH = (phone ? 72 : coarse ? 60 : 46) + (tall ? 40 : automation && !coarse ? 18 : 0);
   // Buses and the master have nothing on the timeline but their automation.
-  const channels = useMemo(() => (automation ? [...listChannels(p).filter((c) => inView(p, c)), ...listBuses(p), masterChannel(p)] : listRows(p)), [p, automation]);
-  const seen = useMemo(() => channels.filter((c) => c.kind !== 'stack' && c.kind !== 'bus').map((c) => c.id), [channels]);
+  const openTakes = useOpenTakes();
+  const channels = useMemo(() => (automation ? [...listChannels(p).filter((c) => inView(p, c)), ...listBuses(p), masterChannel(p)] : withTakeRows(p, listRows(p), openTakes)), [p, automation, openTakes]);
+  const owner = useMemo(() => owners(channels), [channels]);
+  const seen = useMemo(() => channels.filter((c) => c.kind !== 'stack' && c.kind !== 'bus' && c.kind !== 'take').map((c) => c.id), [channels]);
   const chosen = useChosen(selectedId, seen), hidden = hiddenIn(p), nothing = !shownOrder(p).length;
   const selectedRow = rowOf(p, channels, selectedId);
   const lines = useMemo(() => (automation ? new Map(channels.map((c) => {
@@ -66,7 +71,7 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
   const { total, segments, metres, timeSig: ts } = arrangement;
 
   // ---------- size, zoom and scroll ----------
-  const scroller = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null), heads = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 800, h: 300 });
   const [scroll, setScroll] = useState({ x: 0, y: 0 });
   const viewW = Math.max(60, size.w - headW);
@@ -158,6 +163,17 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
   const lastRow = Math.min(channels.length, Math.ceil((scroll.y + size.h + CHUNK * 2) / rowH));
   const rows = useMemo(() => Array.from({ length: Math.max(0, lastRow - firstRow) }, (_, i) => firstRow + i), [firstRow, lastRow]);
 
+  // Takes that were just opened are often under the lower edge of the view.
+  const shownTakes = useRef(openTakes);
+  useLayoutEffect(() => {
+    const track = [...openTakes].find((id) => !shownTakes.current.has(id)), el = scroller.current!;
+    shownTakes.current = openTakes;
+    const top = channels.findIndex((c) => c.id === track), last = channels.findLastIndex((c) => c.take?.track === track);
+    if (!track || last < 0) return;
+    const room = el.clientHeight - heads.current!.offsetTop, low = (last + 1) * rowH - room;
+    if (top * rowH < el.scrollTop || low > el.scrollTop) el.scrollTop = Math.max(0, Math.min(top * rowH, low));
+  }, [openTakes, channels, rowH]);
+
   // ---------- playhead ----------
   const head = useRef<HTMLDivElement>(null);
   const scrub = useRef<number | null>(null);
@@ -209,7 +225,6 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
     if (x < el.scrollLeft || x > el.scrollLeft + viewW - 60) el.scrollLeft = Math.max(0, x - 24);
   };
 
-  const heads = useRef<HTMLDivElement>(null);
   const trackDrag = useRef<{ id: string; y: number; pointer: number; moved: boolean } | null>(null);
   const [trackDrop, setTrackDrop] = useState<{ /** What moves: tracks, or everything in a folder. */ ids: readonly string[]; stack: string | null; to: TrackDrop } | null>(null);
   const onTrackDown = (e: PointerEvent, id: string) => {
@@ -222,7 +237,7 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
     if (!d || (!d.moved && Math.abs(e.clientY - d.y) < 6)) return;
     if (!d.moved) { d.moved = true; heads.current!.setPointerCapture(d.pointer); }
     const stack = p.stacks.some((s) => s.id === d.id) ? d.id : null;
-    setTrackDrop({ ids: stack ? membersOf(p, stack) : together(p, d.id).filter((id) => seen.includes(id)), stack, to: dropAt(channels, (e.clientY - heads.current!.getBoundingClientRect().top) / rowH, !!stack) });
+    setTrackDrop({ ids: stack ? membersOf(p, stack) : together(p, d.id).filter((id) => seen.includes(id)), stack, to: dropPast(channels, (e.clientY - heads.current!.getBoundingClientRect().top) / rowH, !!stack) });
   };
   const onTrackUp = () => {
     if (trackDrop) { tracks.place(trackDrop.ids, trackDrop.stack ? undefined : trackDrop.to.stack, trackDrop.to.before); if (!trackDrop.stack && !chosen.ids.length) setUi({ trackId: trackDrop.ids[0] }); }
@@ -231,9 +246,9 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
   };
 
   // ---------- recordings ----------
-  const clips = useClipActions();
-  const [clipMenu, setClipMenu] = useState<{ anchor: DOMRect; takes: boolean } | null>(null);
-  const drop = useFileDrop({ scroller, headW, rowH, ppt, grid, channels, onPlace: clips.place, onSound: clips.placeSound });
+  const takes = useTakes(), clips = useClipActions(takes);
+  const [clipMenu, setClipMenu] = useState<DOMRect | null>(null);
+  const drop = useFileDrop({ scroller, headW, rowH, ppt, grid, channels: owner, onPlace: clips.place, onSound: clips.placeSound });
 
   // ---------- markers and tempo ----------
   const [mark, setMark] = useState<string | null>(null), marked = p.markers.length + p.tempo.length > 0;
@@ -269,7 +284,7 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
     { id: 'song.tempo', label: 'Change tempo at the playhead…', menu: 'Song', group: 'marks', keys: ['Alt+B'], run: addTempo },
     { id: 'play.loopsection', label: 'Loop this section', menu: 'Playback', group: 'loop', keys: ['Alt+L'], run: () => loopSection(active) },
     { id: 'play.loopclear', label: 'Clear loop region', menu: 'Playback', group: 'loop', keys: ['Alt+Shift+L'], enabled: !!loop, run: () => setUi({ loopRegion: null }) },
-    ...clips.commands,
+    ...clips.commands, ...takes.commands,
     { id: 'view.zoomin', label: 'Zoom arrangement in', menu: 'View', group: 'zoom', keys: ['Alt+X'], repeat: true, run: () => zoomBy(1.35) },
     { id: 'view.zoomout', label: 'Zoom arrangement out', menu: 'View', group: 'zoom', keys: ['Alt+C'], repeat: true, run: () => zoomBy(1 / 1.35) },
     { id: 'view.zoomfit', label: 'Fit song', menu: 'View', group: 'zoom', keys: ['Alt+Z'], checked: mode === 'fit', run: () => setArrange({ zoom: 'fit' }) },
@@ -320,13 +335,13 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
           <div className="arr-heads" ref={heads} style={{ height }} onPointerMove={onTrackMove} onPointerUp={onTrackUp} onPointerCancel={() => { trackDrag.current = null; setTrackDrop(null); }}>
             {channels.map((c) => (c.kind === 'stack' ? (
               <StackHeader key={c.id} channel={c} selected={channels[selectedRow]?.id === c.id || (chosen.ids.length > 0 && c.members!.every(chosen.has))} compact={compact} renaming={renamingTrack === c.id} dragging={trackDrop?.stack === c.id} target={!!trackDrop?.to.onto && trackDrop.to.stack === c.id} onRename={setRenamingTrack} actions={tracks} chosen={chosen} onDragStart={onTrackDown} />
-            ) : lines ? <AutomationHead key={c.id} channel={c} selected={c.id === selectedId} target={lines.get(c.id)!.target.id} targets={lines.get(c.id)!.all} /> : (
+            ) : c.kind === 'take' ? <TakeHeader key={c.id} channel={c} phone={phone} takes={takes} /> : lines ? <AutomationHead key={c.id} channel={c} selected={c.id === selectedId} target={lines.get(c.id)!.target.id} targets={lines.get(c.id)!.all} /> : (
               <TrackHeader key={c.id} channel={c} selected={c.id === selectedId} compact={compact} renaming={renamingTrack === c.id} dragging={!!trackDrop?.ids.includes(c.id)} folder={c.stack && channels.find((x) => x.id === c.stack)?.colour} onRename={setRenamingTrack} actions={tracks} chosen={chosen} onDragStart={onTrackDown} />
             )))}
             {trackDrop && !trackDrop.to.onto && <i className={`arr-track-drop ${trackDrop.to.stack ? 'inside' : ''}`} style={{ top: trackDrop.to.line * rowH }} />}
             {phone && hidden.length > 0 && <MenuButton className="arr-hidden foot" label={`${hidden.length} hidden ${hidden.length === 1 ? 'track' : 'tracks'}`} items={tracks.hiddenItems()}>{hidden.length} hidden</MenuButton>}
           </div>
-          <Lanes lines={lines} arrangement={arrangement} channels={channels} rows={rows} rowH={rowH} ppt={ppt} zoom={zoom} span={span} width={width} snapping={grid} active={active} selectedId={selectedId} selectedRow={selectedRow} chosen={chosen} edges={edges} clipActions={clips} onClipMenu={(anchor, takes) => setClipMenu({ anchor, takes })} onSelect={sections.select} />
+          <Lanes lines={lines} arrangement={arrangement} channels={channels} rows={rows} rowH={rowH} ppt={ppt} zoom={zoom} span={span} width={width} snapping={grid} active={active} selectedId={selectedId} selectedRow={selectedRow} chosen={chosen} edges={edges} clipActions={clips} takes={takes} onClipMenu={setClipMenu} onSelect={sections.select} />
           <div className="arr-playhead" ref={head} aria-hidden data-testid="playhead" />
           {loop && pb.loop && [loop.start, loop.end].map((t, i) => <i key={i} className="arr-loop-line" style={{ left: headW + t * ppt, height }} />)}
         </div>
@@ -341,8 +356,8 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
         </div>
       )}
       <MarkDialog id={mark} onClose={() => setMark(null)} />
-      {clipMenu && <MenuPopup items={clipMenu.takes ? clips.takeItems() : clips.items()} anchor={clipMenu.anchor} label={clipMenu.takes ? 'Takes' : 'Recording'} onClose={() => setClipMenu(null)} />}
-      {clips.busy && <p className="arr-busy" role="status">{clips.busy}</p>}
+      {clipMenu && <MenuPopup items={clips.items()} anchor={clipMenu} label="Recording" onClose={() => setClipMenu(null)} />}
+      {(clips.busy || takes.busy) && <p className="arr-busy" role="status">{clips.busy ?? 'Putting the takes together'}</p>}
       {drop.over && <p className="arr-busy" aria-hidden>Drop to add {drop.track ? `to ${drop.track}` : 'a new audio track'}</p>}
       <SectionDialog index={lengthOf} onClose={closeLength} />
     </div>
