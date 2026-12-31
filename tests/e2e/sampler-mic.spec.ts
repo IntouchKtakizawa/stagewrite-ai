@@ -9,12 +9,12 @@ interface Song { tracks: { name: string; patch: { type: string; sound: string; p
 const patchOf = async (page: Page) => (await storedSong<Song>(page)).tracks.findLast((t) => t.patch)?.patch ?? null;
 const pads = async (page: Page) => (await patchOf(page))?.pads.map((p) => `${p.note} ${p.name}`) ?? [];
 const start = (page: Page) => openStudio(page, { mode: 'studio', editor: 'sampler', pane: 'editor' });
-async function record(page: Page, name: string) {
+async function record(page: Page, name: string, ms = 1300) {
   await page.getByRole('button', { name, exact: true }).click();
   const answer = page.getByRole('dialog').getByRole('button', { name: 'Record', exact: true });
   if (await answer.isVisible()) await answer.click();
   await expect(page.getByRole('button', { name: 'Stop recording' })).toBeVisible();
-  await page.waitForTimeout(1300);
+  await page.waitForTimeout(ms);
   await page.getByRole('button', { name: 'Stop recording' }).click();
 }
 
@@ -55,7 +55,8 @@ test('the microphone starts an instrument, and changes the sound of one', async 
   await page.getByRole('button', { name: 'Play over the keyboard' }).click();
   await expect(page.getByRole('region', { name: 'Sampler editor' })).toBeVisible();
   const first = (await patchOf(page))?.sound;
-  await record(page, 'Record a new sound');
+  // Longer than the first: two takes of the stand-in can be the same to the last sample, and are then one file.
+  await record(page, 'Record a new sound', 2600);
   await expect.poll(async () => { const s = (await patchOf(page))?.sound; return !!s && s !== first; }).toBe(true);
 });
 
