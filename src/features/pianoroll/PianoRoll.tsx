@@ -2,6 +2,8 @@ import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRe
 import type { Arrangement } from '../../audio/arrange';
 import { engine } from '../../audio/engine';
 import { MenuPopup } from '../../components/Menu';
+import { useLive } from '../perform/live';
+import { LiveNotice } from '../perform/LiveNotice';
 import { prettySymbol, useMediaQuery } from '../../components/ui';
 import { runCommand } from '../../app/commands';
 import { selectNotes, useNoteTrack, useStudio, useUi } from '../../app/studio';
@@ -13,13 +15,11 @@ import { barTicks, beatTicks, gridTicks, PPQ } from '../../music/timing';
 import { LIMITS, partNotes, sectionTicks, type Track } from '../../state/project';
 import { Roll, type Callbacks, type Model } from './controller';
 import { activePass, indexNotes, locate } from './geometry';
-import { useMidi } from './midi';
 import { describeNote } from './names';
 import { useRoll } from './store';
 import { Toolbar } from './Toolbar';
 import { useNoteMenu } from './useCommandButtons';
 import { useCommit } from './useCommit';
-import { useLiveInput } from './useLiveInput';
 import { setLoop, useRollCommands } from './useRollCommands';
 import './pianoroll.css';
 
@@ -47,11 +47,8 @@ function Editor({ arrangement, track }: { arrangement: Arrangement; track: Track
   const noteIds = useUi((s) => s.noteIds);
   const loopRegion = useUi((s) => s.loopRegion);
   const scope = useTransport((s) => s.scope);
-  const playing = useTransport((s) => s.status === 'playing');
   const r = useRoll();
-  const midi = useMidi();
-  const [wantsRecord, setArmed] = useState(false);
-  const armed = wantsRecord && midi.status === 'on';
+  const lit = useLive((s) => s.lit);
   const [cramped, setCramped] = useState(false);
   const [menu, setMenu] = useState<DOMRect | null>(null);
   const noteMenu = useNoteMenu();
@@ -67,7 +64,7 @@ function Editor({ arrangement, track }: { arrangement: Arrangement; track: Track
   const content = Math.max(length, Math.min((Math.ceil(length / bar) + 1) * bar, LIMITS.bars * bar));
   const { segments, metres } = arrangement;
   const sectionIndex = p.sections.indexOf(section);
-  const { commit, record, endTake } = useCommit(studio, section.id, track.id);
+  const { commit } = useCommit(studio, section.id, track.id);
 
   const ghosts = useMemo(() => (r.ghosts ? p.tracks.flatMap((t, colour) => (t.id !== track.id && section.notes[t.id]?.length ? [{ index: indexNotes(section.notes[t.id]), colour }] : [])) : []), [r.ghosts, p.tracks, section.notes, track.id]);
   const chords = useMemo(() => section.chords.reduce<Model['chords']>((list, c) => {
@@ -125,13 +122,12 @@ function Editor({ arrangement, track }: { arrangement: Arrangement; track: Track
 
   useRollCommands({ studio, notes, selected, grid, snap, bar, beat, length, content, newLength: newLength ?? grid, segments, sectionIndex, roll, commit });
 
-  // ---------- recording ----------
-  useEffect(() => { endTake(); }, [playing, armed, endTake]);
-  useLiveInput({
-    on: midi.status === 'on', armed, instrument: track.instrument, patch: track.patch, bpm: p.bpm, swing: p.playback.swing, bar, segments, sectionIndex, target: `${p.id}/${section.id}/${track.id}`,
-    repeats: section.repeat > 1 || (p.playback.loop && (scope === 'section' || p.sections.length === 1 || (!!loop && loop.end >= length))),
-    write: record, light: (pitch, on) => roll.current?.setLit(pitch, on),
-  });
+  // ---------- played by hand ----------
+  useEffect(() => {
+    const r = roll.current;
+    lit.forEach((pitch) => r?.setLit(pitch, true));
+    return () => lit.forEach((pitch) => r?.setLit(pitch, false));
+  }, [lit]);
 
   // ---------- words for screen readers ----------
   const firstBar = useCallback(() => { const pass = locate(segments, sectionIndex, engine.tick)?.seg ?? segments.find((s) => s.sectionIndex === sectionIndex); return pass ? barAt(metres, pass.start).bar + 1 : 1; }, [segments, metres, sectionIndex]);
@@ -145,7 +141,8 @@ function Editor({ arrangement, track }: { arrangement: Arrangement; track: Track
 
   return (
     <div className="pr">
-      <Toolbar count={selected.size} cramped={cramped} armed={armed} onArm={setArmed} />
+      <Toolbar count={selected.size} cramped={cramped} />
+      <LiveNotice />
       <div className="pr-body" ref={body}>
         <div className="pr-corner" />
         <canvas className="pr-ruler" ref={ruler} aria-hidden data-surface="ruler" />

@@ -6,7 +6,7 @@ import { secondsToTicks, STEP_TICKS, ticksToSeconds } from '../../music/timing';
 import type { Pad, Pattern, PatternBlock } from '../../state/daw';
 import type { Track } from '../../state/project';
 import { ACCENT_VEL, nearestStep } from '../../state/patterns';
-import { onMidi } from '../pianoroll/midi';
+import { claimMidi } from '../pianoroll/midi';
 import { parseMidi } from '../pianoroll/record';
 
 /** Keys for pads, in the order of the pads: three rows of the keyboard from the bottom. By place on the keyboard, so it works in every layout. */
@@ -83,7 +83,7 @@ export function useDrumInput(input: Input) {
 
   useEffect(() => {
     const held = new Map<number, () => void>();
-    const off = onMidi((e) => {
+    const off = claimMidi((e) => {
       const m = e.data && parseMidi(e.data);
       if (!m || m.type === 'pedal') return;
       held.get(m.pitch)?.(); held.delete(m.pitch);

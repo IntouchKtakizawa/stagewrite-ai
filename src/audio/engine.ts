@@ -318,6 +318,9 @@ class Engine {
     return a.time + a.tempo.between(a.tick, tick);
   }
 
+  /** What playback goes round at the moment, or null when it goes straight on. */
+  get round(): { start: number; end: number } | null { return this.opts ? this.boundary().loop : null; }
+
   /** The loop as it can be played now: a region that has fallen off the end of a shorter song is ignored. */
   private loop(): { start: number; end: number } | null {
     const l = this.opts.loop;

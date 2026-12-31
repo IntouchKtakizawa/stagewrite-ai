@@ -25,8 +25,8 @@ const HANDLES = [['start', 'Start', 'start'], ['end', 'End', 'end'], ['loopStart
 /** One sound played over the keyboard. */
 export function KeysEditor({ track, patch }: { track: Track; patch: SamplerPatch }) {
   const studio = useStudio(), { toast, api, flats } = studio, assetId = assetIn(patch.sound), sound = useWave(assetId);
-  const [armed, setArmed] = useState(false), [snap, setSnap] = useState(true), [draft, setDraft] = useState<Record<string, number> | null>(null);
-  const snapTo = useSnap(sound.buffer, snap), notes = useNotes(studio, track, patch, armed), seconds = sound.info?.seconds ?? 0, least = seconds ? Math.min(0.5, LEAST / seconds) : 0.0005;
+  const [snap, setSnap] = useState(true), [draft, setDraft] = useState<Record<string, number> | null>(null);
+  const snapTo = useSnap(sound.buffer, snap), notes = useNotes(patch), seconds = sound.info?.seconds ?? 0, least = seconds ? Math.min(0.5, LEAST / seconds) : 0.0005;
   const p = useMemo(() => fillParams(SAMPLER_PARAMS, (draft ? withParams(patch, draft, least) : patch).params), [patch, draft, least]);
   const set = (change: Record<string, number>, key?: string) => setPatch(studio, track.id, (x) => (x.type === 'sampler' ? withParams(x, change, least) : x), key);
 
@@ -54,7 +54,7 @@ export function KeysEditor({ track, patch }: { track: Track; patch: SamplerPatch
   };
   return (
     <div className="sm" tabIndex={-1} aria-label="Sampler editor" role="region">
-      <Head track={track} patch={patch} assetId={assetId} armed={armed} onArm={setArmed} items={[{ id: 'chop', label: 'Cut this sound into pads', hint: 'New track', rule: true, disabled: sound.state !== 'ready', run: () => { if (assetId) chopSample(assetId); } }]} />
+      <Head track={track} patch={patch} assetId={assetId} items={[{ id: 'chop', label: 'Cut this sound into pads', hint: 'New track', rule: true, disabled: sound.state !== 'ready', run: () => { if (assetId) chopSample(assetId); } }]} />
       <div className={`sm-body keys ${over ? 'over' : ''}`} {...drop}>
         <div className="sm-main">
           {!assetId || sound.state === 'missing' ? <MissingSound name={sound.info?.name ?? null} onPick={change} onFiles={(f) => void files(f)} /> : !sound.wave ? <div className="pane-loading" role="status">Loading the sound…</div> : (

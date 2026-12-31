@@ -5,8 +5,8 @@ test.beforeEach(async ({ page }) => { await page.goto('/'); await page.evaluate(
 
 async function setup() {
   const load = (p: string) => import(/* @vite-ignore */ p);
-  const [m, project, notes, schema, arrange, render, mix, presets, { importAudio }, { encodeWav }, eng] = await Promise.all([
-    load('/tests/audio/measure.ts'), load('/src/state/project.ts'), load('/src/music/notes.ts'), load('/src/state/schema.ts'), load('/src/audio/arrange.ts'), load('/src/audio/renderAudio.ts'), load('/src/audio/mix.ts'), load('/src/audio/instruments/presets/index.ts'), load('/src/audio/clips/buffers.ts'), load('/src/audio/wav.ts'), load('/src/audio/engine.ts')]);
+  const [m, project, notes, arrange, render, mix, presets, { importAudio }, { encodeWav }, eng] = await Promise.all([
+    load('/tests/audio/measure.ts'), load('/src/state/project.ts'), load('/src/music/notes.ts'), load('/src/audio/arrange.ts'), load('/src/audio/renderAudio.ts'), load('/src/audio/mix.ts'), load('/src/audio/instruments/presets/index.ts'), load('/src/audio/clips/buffers.ts'), load('/src/audio/wav.ts'), load('/src/audio/engine.ts')]);
   /** Two bars at 120 BPM with one held note, on a track with this sound. */
   const song = (sound: { instrument?: string; patch?: object; bend?: number }, controls: number[][], list = [[60, 0, 1920]]) => {
     const base = project.emptyProject(), t = { ...project.newTrack(sound.instrument ?? 'piano', 'T'), patch: sound.patch ?? null, ...(sound.bend ? { bend: sound.bend } : {}) };
