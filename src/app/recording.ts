@@ -10,6 +10,7 @@ import { measureDelay } from '../audio/record/measure';
 import { encodeWav } from '../audio/wav';
 import { layoutSong } from '../audio/arrange';
 import { metreAt } from '../music/metre';
+import { tempoOf } from '../music/tempo';
 import { barTicks } from '../music/timing';
 import { uid } from '../music/theory';
 import { newAudioTrack } from '../state/clips';
@@ -17,6 +18,7 @@ import { addRecording, clipsFrom } from '../state/recording';
 import { dropAudio, keepStorage, listAudio, storageRoom, writeAudio, type TakeInfo } from '../state/assets';
 import { addTrack, LIMITS, type Project, type ProjectApi } from '../state/project';
 
+import { audition } from './audition';
 import { getUi, setUi, type ToastFn } from './studio';
 
 export type RecordStatus = 'idle' | 'opening' | 'ready' | 'recording' | 'saving';
@@ -62,9 +64,14 @@ export interface Desk {
   api: ProjectApi;
   toast: ToastFn;
   /** Start the song for recording, from this tick. False when it could not start. */
-  begin: (from: number, record: { trackId: string; from: number; to: number; loop: boolean }) => Promise<boolean>;
+  begin: (from: number, record: Taking) => Promise<boolean>;
+  /** Record into the song that is playing, without stopping it. What the recording replaces goes silent between the two ticks. */
+  join: (record: Taking) => void;
+  /** The recording is over and the song plays on as it is now. */
+  leave: () => void;
   halt: () => void;
 }
+interface Taking { trackId: string; from: number; to: number; loop: boolean }
 let desk: Desk | null = null;
 export const connectRecorder = (d: Desk) => { desk = d; };
 
@@ -147,7 +154,7 @@ export function setInput(patch: Partial<Saved>) {
 // ---------- one recording ----------
 
 const MAX_SECONDS = 45 * 60;
-interface Running { take: TakeInfo; name: string; punch: { start: number; end: number } | null; latency: number; chunk: number; pending: CaptureBlock[]; writes: Promise<void>; full: boolean; begun: boolean; unlock: () => void; limit: number }
+interface Running { take: TakeInfo; name: string; punch: { start: number; end: number } | null; latency: number; chunk: number; pending: CaptureBlock[]; writes: Promise<void>; full: boolean; begun: boolean; unlock: () => void; limit: number; /** Where the playhead was. */ at: number; /** It began while the song was playing. */ live: Taking | null }
 let run: Running | null = null;
 /** Peaks of the recording so far, for drawing it while it grows. `time` is on the audio clock, as heard. */
 export const livePeaks: { time: number; peak: number }[] = [];
@@ -165,7 +172,9 @@ function persist(r: Running) {
   const b = joinBlocks(r.pending, r.take.sampleRate);
   r.pending = [];
   const row: Chunk = { frame: Math.round(b.from * r.take.sampleRate), channels: b.channels }, key = chunkKey(r.take.id, r.chunk++);
-  r.writes = r.writes.then(() => writeAudio([['chunks', key, row]])).catch(() => spill(r));
+  // With the place in the song, which only the running engine knows.
+  const take: TakeInfo = r.begun && run === r ? { ...r.take, legs: engine.journey.map(({ time, tick }) => ({ time, tick })), latency: roundTrip(), punch: r.punch } : r.take;
+  r.writes = r.writes.then(() => writeAudio(take === r.take ? [['chunks', key, row]] : [['takes', take.id, take], ['chunks', key, row]])).catch(() => spill(r));
 }
 /** Nothing more of this recording reaches the disk. */
 function spill(r: Running) {
@@ -186,8 +195,11 @@ export async function startRecording(): Promise<void> {
   if (!desk || state.status === 'recording' || state.status === 'saving' || state.status === 'opening') return;
   const { api, toast } = desk;
   if (measuring) { toast('The delay is being measured. Record when it is done.'); return; }
-  if (engine.playing) desk.halt();
   let p = api.current();
+  const region = getUi().loopRegion, punch = state.punch && region ? region : null, at = engine.tick;
+  // With the track armed, recording begins where the song is. Otherwise the input has to be opened first.
+  const live = engine.playing && state.status === 'ready' && !!input && !audition.get() && p.tracks.some((t) => t.id === state.armed && t.kind === 'audio') && (!punch || at < punch.start);
+  if (live) input!.keep(); else if (engine.playing) desk.halt();
   let trackId = p.tracks.find((t) => t.id === state.armed && t.kind === 'audio')?.id ?? p.tracks.find((t) => t.id === getUi().trackId && t.kind === 'audio')?.id;
   if (!trackId) {
     if (p.tracks.length >= LIMITS.tracks) { toast(`A song can have ${LIMITS.tracks} tracks. Delete one to record on a new one.`); return; }
@@ -200,16 +212,15 @@ export async function startRecording(): Promise<void> {
     p = api.current();
   }
   setUi({ trackId });
-  if (!(await arm(trackId)) || !input) { if (state.error) toast(state.error, undefined, true); return; }
-  const room = await storageRoom().catch(() => null);
-  if (room && room.quota - room.used < 60 * 2 ** 20) toast('There is little room left on this device. A long recording may not fit.', undefined, true);
+  if (!live && !(await arm(trackId)) || !input) { if (state.error) toast(state.error, undefined, true); return; }
+  const roomy = storageRoom().catch(() => null).then((room) => { if (room && room.quota - room.used < 60 * 2 ** 20) toast('There is little room left on this device. A long recording may not fit.', undefined, true); });
+  if (!live) await roomy;
   void keepStorage();
 
-  const region = getUi().loopRegion, punch = state.punch && region ? region : null;
   // Punching in needs a run-up.
-  const at = engine.tick, from = punch && at >= punch.start ? Math.max(0, punch.start - barTicks(metreAt(layoutSong(p).metres, punch.start - 1).ts)) : at;
+  const from = punch && at >= punch.start ? Math.max(0, punch.start - barTicks(metreAt(layoutSong(p).metres, punch.start - 1).ts)) : at;
   const take: TakeInfo = { id: uid() + uid(), name: takeName(p, trackId), sampleRate: input.ctx.sampleRate, channels: state.channels === 'stereo' ? 2 : 1, started: Date.now(), songId: p.id, trackId, start: from, skip: 0 };
-  const r: Running = { take, name: take.name, punch, latency: 0, chunk: 0, pending: [], writes: Promise.resolve(), full: false, begun: false, unlock: hold(take.id), limit: 0 };
+  const r: Running = { take, name: take.name, punch, latency: 0, chunk: 0, pending: [], writes: Promise.resolve(), full: false, begun: false, unlock: hold(take.id), limit: 0, at, live: null };
   run = r;
   livePeaks.length = 0;
   let since = 0;
@@ -221,8 +232,10 @@ export async function startRecording(): Promise<void> {
   };
   r.writes = writeAudio([['takes', take.id, take]]).catch(() => spill(r));
   set({ status: 'recording', error: null });
-  input.keep();
-  const started = await desk.begin(from, { trackId, from: punch?.start ?? from, to: punch?.end ?? Infinity, loop: !punch }).catch(() => false);
+  // Going round makes a take of each round, which is only wanted when a region was chosen for it.
+  const taking: Taking = { trackId, from: punch?.start ?? from, to: punch?.end ?? Infinity, loop: !punch && !!region };
+  if (live) { api.update((x) => unfreeze(x, [trackId])); r.live = taking; r.latency = roundTrip(); desk.join(taking); } else input.keep();
+  const started = live || await desk.begin(from, taking).catch(() => false);
   if (run !== r) return;
   if (started) r.begun = true;
   if (!started) { await discard(r); toast('Recording did not start, and nothing was recorded. Press Record to try again.', undefined, true); return; }
@@ -259,8 +272,10 @@ async function saveAsFile(pcm: Captured, name: string) {
   await saveFile(new Blob([await wav(pcm)], { type: 'audio/wav' }), `${name}.wav`, FILE_KINDS.wav);
 }
 
+/** What Record does while recording: a recording that began in the playing song ends without stopping it. */
+export const finishRecording = () => stopRecording(!!run?.live && engine.playing);
 /** Stop, store the file and put it on the timeline. One undo takes it off again; the file stays. */
-export async function stopRecording(): Promise<void> {
+export async function stopRecording(playOn = false): Promise<void> {
   const r = run;
   if (!r || !desk || !input || state.status !== 'recording') return;
   const { api, toast } = desk;
@@ -269,8 +284,9 @@ export async function stopRecording(): Promise<void> {
   run = null;
   set({ status: 'saving' });
   r.latency = roundTrip();
-  const legs = [...engine.journey], until = engine.ctx!.currentTime - engine.outputLatency;
-  desk.halt();
+  const legs = [...engine.journey], until = engine.ctx!.currentTime - engine.outputLatency, reach = r.punch || r.live ? 0 : engine.round?.end ?? Infinity;
+  // What was there before is heard again from here on.
+  if (playOn && r.live) desk.join({ ...r.live, to: Math.min(r.live.to, Math.max(r.live.from + 1, engine.tick)) }); else desk.halt();
   // What was sung just before the button was pressed is still on its way in.
   await new Promise((ok) => { setTimeout(ok, Math.min(800, r.latency * 1000 + 40)); });
   const mic = input, clipped = mic.top >= CLIP_LEVEL;
@@ -286,9 +302,9 @@ export async function stopRecording(): Promise<void> {
     const p = api.current();
     if (p.id !== r.take.songId || !p.tracks.some((t) => t.id === r.take.trackId)) toast(`${r.name} is stored in My Sounds. Its track is not in the open song.`, undefined, true);
     else if (!clips.length) toast(r.punch ? 'Nothing was recorded: playback did not reach the loop region.' : 'The recording was too short to keep.');
-    else if (addRecording(p, clips) === p) toast(`${r.name} is stored in My Sounds. The song holds no more regions.`, undefined, true);
+    else if (addRecording(p, clips, reach) === p) toast(`${r.name} is stored in My Sounds. The song holds no more regions.`, undefined, true);
     else {
-      api.update((prev) => addRecording(prev, clips));
+      api.update((prev) => addRecording(prev, clips, reach));
       setUi({ clipIds: new Set([clips.find((c) => !c.mute)!.id]), trackId: r.take.trackId });
       if (pcm.lost > 0.002) toast(`The browser could not keep up and lost ${Math.round(pcm.lost * 1000)} ms of sound. Close other tabs before the next take.`, undefined, true);
       else if (clipped) toast('The input was too loud and is distorted. Turn it down and record again.', undefined, true);
@@ -306,6 +322,8 @@ export async function stopRecording(): Promise<void> {
   livePeaks.length = 0;
   if (kept || !pcm.channels.length) await clear(r); else { clearTimeout(r.limit); await r.writes; r.unlock(); }
   set({ status: 'ready' });
+  // Ready to sing it again.
+  if (playOn && engine.playing) desk.leave(); else if (!engine.playing && api.current().id === r.take.songId) engine.seek(r.at);
   if (gone) { gone = false; disarm(); set({ error: 'The input was disconnected.' }); }
 }
 
@@ -320,11 +338,35 @@ export async function strandedTakes(): Promise<TakeInfo[]> {
 }
 /** Turn what was written of a take into a file in My Sounds. Returns its id, or null when nothing was. */
 export async function recoverTake(t: TakeInfo): Promise<string | null> {
-  const chunks = await listAudio<Chunk>('chunks', `${t.id}:`);
-  let id: string | null = null;
-  if (chunks.length) id = (await importAudio(await wav(joinBlocks(chunks, t.sampleRate)), `${t.name} (recovered).wav`, 'audio/wav', 'recording')).info.id;
+  return (await recover(t))?.id ?? null;
+}
+async function recover(t: TakeInfo): Promise<{ id: string; name: string; from: number; seconds: number } | null> {
+  const chunks = await listAudio<Chunk>('chunks', `${t.id}:`), name = `${t.name} (recovered)`;
+  let got = null;
+  if (chunks.length) {
+    const pcm = joinBlocks(chunks, t.sampleRate), { info } = await importAudio(await wav(pcm), `${name}.wav`, 'audio/wav', 'recording');
+    got = { id: info.id, name, from: pcm.from, seconds: pcm.channels[0].length / t.sampleRate };
+  }
   await dropAudio([['takes', t.id], ...chunks.map((_, i): ['chunks', string] => ['chunks', chunkKey(t.id, i)])]);
-  return id;
+  return got;
+}
+/** Save cut off takes, and put those of the open song back where they were sung, as one step. A track that is gone stays gone: its takes are in My Sounds. */
+export async function putBackTakes(takes: readonly TakeInfo[]): Promise<{ saved: number; placed: number }> {
+  let saved = 0, placed = 0;
+  const key = `recover:${uid()}`;
+  for (const t of takes) {
+    const got = await recover(t);
+    if (!got) continue;
+    saved++;
+    const api = desk?.api, p = api?.current();
+    if (!api || !p || p.id !== t.songId || !t.legs?.length || !p.tracks.some((x) => x.id === t.trackId && x.kind === 'audio')) continue;
+    const tempo = tempoOf(p);
+    const clips = clipsFrom({ trackId: t.trackId, name: got.name, asset: got.id, legs: t.legs.map((l) => ({ ...l, tempo })), until: Infinity, from: got.from, seconds: got.seconds, latency: t.latency ?? 0, punch: t.punch ?? null });
+    if (!clips.length || addRecording(p, clips) === p) continue;
+    api.update((prev) => addRecording(unfreeze(prev, [t.trackId]), clips), { key });
+    placed++;
+  }
+  return { saved, placed };
 }
 
 /** Measure how late the input is by listening for clicks. Returns milliseconds, or null when they were not heard.

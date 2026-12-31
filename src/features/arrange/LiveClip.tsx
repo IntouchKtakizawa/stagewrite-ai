@@ -15,13 +15,15 @@ export function LiveClip({ trackId, ppt }: { trackId: string; ppt: number }) {
       last = now;
       const legs = engine.journey, leg = legs[legs.length - 1], tick = engine.tick;
       if (!leg || !engine.playing || tick <= leg.tick) { box.current.style.width = '0'; return; }
-      const width = (tick - leg.tick) * ppt;
-      box.current.style.transform = `translateX(${leg.tick * ppt}px)`;
+      // A recording that began in the playing song does not begin where the song did.
+      const began = livePeaks[0] && livePeaks[0].time > leg.time + 0.1 ? leg.tempo.after(leg.tick, livePeaks[0].time - leg.time) : leg.tick;
+      const width = Math.max(0, tick - began) * ppt;
+      box.current.style.transform = `translateX(${began * ppt}px)`;
       box.current.style.width = `${width}px`;
       // One column a pixel is all that can be seen, however long the recording gets.
       const columns = new Map<number, number>();
       for (let i = livePeaks.length - 1; i >= 0 && livePeaks[i].time >= leg.time; i--) {
-        const x = Math.floor((leg.tempo.after(leg.tick, livePeaks[i].time - leg.time) - leg.tick) * ppt);
+        const x = Math.floor((leg.tempo.after(leg.tick, livePeaks[i].time - leg.time) - began) * ppt);
         if (x <= width) columns.set(x, Math.max(columns.get(x) ?? 0, livePeaks[i].peak));
       }
       let d = '';

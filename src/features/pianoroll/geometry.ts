@@ -70,10 +70,10 @@ export const rangeOf = (ix: NoteIndex, from: number, to: number): [number, numbe
 export type Zone = 'body' | 'start' | 'end';
 export interface Hit { note: NoteEvent; zone: Zone }
 
-/** Reach of a pointer in pixels: `edge` inside a note's ends, `slop` outside the note. */
-export interface Reach { edge: number; slop: number }
-export const MOUSE: Reach = { edge: 7, slop: 3 };
-export const TOUCH: Reach = { edge: 18, slop: 14 };
+/** Reach of a pointer in pixels: `edge` inside a note's ends, `slop` outside the note. A note narrower than `whole` is moved wherever it is held, and made longer from just outside it. */
+export interface Reach { edge: number; slop: number; whole: number }
+export const MOUSE: Reach = { edge: 7, slop: 3, whole: 10 };
+export const TOUCH: Reach = { edge: 18, slop: 14, whole: 44 };
 
 /** The note under a point. A note that contains the point always wins over one that is only near it. */
 export function hitTest(ix: NoteIndex, v: View, x: number, y: number, reach: Reach): Hit | null {
@@ -88,7 +88,7 @@ export function hitTest(ix: NoteIndex, v: View, x: number, y: number, reach: Rea
     if (dx > reach.slop || dy > Math.max(0, Math.min(reach.slop, 22 - v.row / 2))) continue;
     if (dx === 0 && dy === 0) {
       // Very short notes are all body, otherwise they could not be moved.
-      const edge = w < 10 ? 0 : Math.min(reach.edge, w / 3);
+      const edge = w < reach.whole ? 0 : Math.min(reach.edge, w / 3);
       return { note, zone: x > left + w - edge ? 'end' : x < left + edge ? 'start' : 'body' };
     }
     // Being just above a note is fine for a finger, but a mouse is precise enough to mean the row it is on.

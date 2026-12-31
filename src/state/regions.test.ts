@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { barTicks, COMMON_TIME } from '../music/timing';
-import { slipClips } from './clips';
+import { clipEnd, slipClips } from './clips';
 import { newClip, type AudioClip } from './daw';
 import { emptyProject, emptySection, newTrack, type Project } from './project';
-import { closeGap, copyRegions, covered, crossOverlaps, duplicateRegions, moveRegions, pasteRegions, regionsOf, removeRegions } from './regions';
+import { stamped } from './format';
+import { cutTime, insertTime } from './ripple';
+import { parseProject } from './schema';
+import { choosePart, isPiece, isWaiting, lanesOf } from './takes';
+import { canJoin, clearRegions, closeGap, copyRegions, covered, crossOverlaps, duplicateRegions, joinRegions, moveRegions, pasteRegions, regionsOf, removeRegions } from './regions';
 
 // At 120 a bar is two seconds.
 const BAR = barTicks(COMMON_TIME);
@@ -111,4 +115,98 @@ describe('slipping the sound', () => {
     const { offset: _was, ...rest } = p.clips[0], { offset: _is, ...now } = slipClips(p, ids('a'), 0.2, () => 4).clips[0]; expect(now).toEqual(rest);
   });
   it('counts one round of a loop, not all of them', () => { const l = song({ clips: [clip('a', 0, 20, { loopLength: 1, offset: 1 })] }); expect(slipClips(l, ids('a'), -9, () => 3).clips[0].offset).toBe(2); });
+});
+
+describe('passages with takes', () => {
+  // Bars 2 to 6 are heard. The first take is longer on both sides, and the second one is as long as what is heard.
+  const plain = song({ clips: [clip('early', 1, 12, { takes: 'g', mute: true }), clip('other', 2, 8, { takes: 'g', mute: true }), clip('main', 2, 8, { takes: 'g' }), clip('next', 7, 2)] });
+  /** Main in bar 2, the early take in bars 3 and 4, main again in bar 5. */
+  const comp = choosePart(plain, 'early', 3 * BAR, 5 * BAR);
+  const parts = (p: Project) => p.clips.filter(isPiece).sort((a, b) => a.start - b.start), part = (n: number) => parts(comp)[n].id;
+  const everyPart = ids(...parts(comp).map((c) => c.id));
+  /** What is heard on the track: which take, and from which bar to which. */
+  const heard = (p: Project) => { const all = p.clips.filter((c) => !c.mute && c.trackId === 'v').sort((a, b) => a.start - b.start); return all.map((c, i) => [c.name, +(c.start / BAR).toFixed(3), +(Math.min(clipEnd(p, c), all[i + 1]?.takes === c.takes && c.takes ? all[i + 1].start : Infinity) / BAR).toFixed(3)]); };
+  /** Never two at once, beyond the short fade of a joint, no part without its take, no take that shows without being heard, and it can be saved and opened. */
+  const sane = (p: Project, rests = false) => {
+    const all = p.clips.filter((c) => !c.mute).sort((a, b) => a.start - b.start);
+    all.forEach((c, i) => { for (const n of all.slice(i + 1)) if (n.trackId === c.trackId) expect(clipEnd(p, c) - n.start).toBeLessThan(9); });
+    for (const c of p.clips.filter(isPiece)) expect(lanesOf(p, c.takes).some((l) => l.take === c.take)).toBe(true);
+    const seen = new Set(regionsOf(p).map((r) => r.id));
+    if (!rests) expect(p.clips.filter((c) => isWaiting(c) && seen.has(c.id))).toEqual([]);
+    expect(parseProject(JSON.parse(JSON.stringify(stamped(p))))!.clips).toEqual(p.clips);
+  };
+  it('starts from what these tests say', () => { expect(heard(comp)).toEqual([['main', 2, 3], ['early', 3, 5], ['main', 5, 6], ['next', 7, 8]]); sane(comp); });
+
+  it('move whole, to another track too, and stop where their earliest take is at the start', () => {
+    for (const [p, id] of [[plain, 'main'], [comp, part(1)]] as const) {
+      const q = moveRegions(p, ids(id), -9 * BAR, new Map([['v', 'w']])), own = q.clips.filter((c) => c.takes);
+      expect(own.map((c) => c.start)).toEqual(p.clips.filter((c) => c.takes).map((c) => c.start - BAR));
+      expect(new Set(own.map((c) => `${c.trackId} ${c.takes}`)).size).toBe(1); sane(q);
+    }
+  });
+  it('go over into another recording at their ends, but their own joints stay', () => {
+    const wide = moveRegions(comp, ids('next'), -1.5 * BAR), q = crossOverlaps(comp, wide), fade = (p: Project) => parts(p).map((c) => [c.fadeIn, c.fadeOut].map((x) => +x.toFixed(3)));
+    expect(fade(q)).toEqual([[0, 0.008], [0.008, 0.008], [0.008, 1]]); expect(q.clips.find((c) => c.id === 'next')!.fadeIn).toBeCloseTo(1, 3);
+    // Over a joint there is no end to fade at.
+    const over = moveRegions(comp, ids('next'), -2.5 * BAR); expect(fade(crossOverlaps(comp, over))).toEqual(fade(comp));
+    expect(crossOverlaps(comp, moveRegions(comp, ids(part(0)), BAR / 2)).clips.filter(isPiece).map((c) => c.fadeOut)).toEqual(parts(comp).map((c) => c.fadeOut));
+  });
+  it('let another take be heard when what is heard is deleted, and leave the other parts when one is', () => {
+    expect(heard(removeRegions(plain, ids('main')))).toEqual([['other', 2, 6], ['next', 7, 8]]);
+    expect(heard(removeRegions(comp, everyPart))[0][0]).toBe('main');
+    const q = removeRegions(comp, ids(part(1))); expect(heard(q).map((h) => [h[0], h[1]])).toEqual([['main', 2], ['main', 5], ['next', 7]]); expect(clipEnd(q, parts(q)[0]) / BAR).toBeCloseTo(3, 1);
+    expect(lanesOf(q, 'g')).toHaveLength(3);
+  });
+  it('are copied as what is heard, behind all of the passage', () => {
+    const { project: q, ids: made } = duplicateRegions(plain, ids('main')), copy = q.clips.find((c) => c.id === made[0])!;
+    expect(copy).toMatchObject({ takes: null, start: 6 * BAR, mute: false });
+    const { project: one, ids: [id] } = duplicateRegions({ ...comp, clips: comp.clips.filter((c) => c.id !== 'next') }, ids(part(0))), c = one.clips.find((x) => x.id === id)!;
+    expect(c).toMatchObject({ takes: null, start: 6 * BAR }); expect([c.take, c.piece]).toEqual([undefined, undefined]); sane(one);
+    const all = duplicateRegions(comp, everyPart, 10 * BAR); expect(heard(all.project).slice(4).map((h) => [h[0], h[1]])).toEqual([['main', 12], ['early', 13], ['main', 15]]); sane(all.project);
+    expect(all.project.clips.slice(0, comp.clips.length)).toEqual(comp.clips);
+  });
+  it('are pasted as what is heard, or with all of their takes when they were cut', () => {
+    const copied = pasteRegions(comp, copyRegions(comp, everyPart)!, 10 * BAR); expect(copied.project.clips.slice(comp.clips.length).every((c) => c.takes === null && !c.piece)).toBe(true); expect(copied.ids).toHaveLength(3); sane(copied.project);
+    const left = clearRegions(comp, everyPart); expect(left.clips.map((c) => c.id)).toEqual(['next']);
+    const board = copyRegions(comp, everyPart, true)!, back = pasteRegions(left, board, board.from), again = pasteRegions(back.project, board, 12 * BAR);
+    expect(heard(back.project)).toEqual(heard(comp)); expect(back.ids).toHaveLength(3); sane(back.project);
+    expect(new Set(again.project.clips.map((c) => c.takes)).size).toBe(3); expect(lanesOf(again.project, again.project.clips.at(-1)!.takes)).toHaveLength(3); sane(again.project);
+    // One part that is cut leaves the others and their takes.
+    expect(copyRegions(comp, ids(part(1)), true)!.clips).toMatchObject([{ takes: null }]); expect(lanesOf(clearRegions(comp, ids(part(1))), 'g')).toHaveLength(3);
+  });
+  it('close up around a part, and go with all of their takes when they are chosen whole', () => {
+    const close = (p: Project, ...x: string[]) => { const q = closeGap(p, ids(...x)); sane(q); return heard(q); };
+    expect(close(comp, part(0))).toEqual([['early', 2, 4], ['main', 4, 5], ['next', 6, 7]]);
+    expect(close(comp, part(1))).toEqual([['main', 2, expect.closeTo(3, 1)], ['main', 3, 4], ['next', 5, 6]]);
+    expect(close(comp, part(2))).toEqual([['main', 2, 3], ['early', 3, expect.closeTo(5, 1)], ['next', 6, 7]]);
+    expect(close(plain, 'main')).toEqual([['next', 3, 4]]); expect(close(comp, ...everyPart)).toEqual([['next', 3, 4]]);
+  });
+  it('take the time of a part out of the song without the next one', () => {
+    const q = covered(comp, ids(part(1))).reduceRight((x, s) => cutTime(x, s.start, s.end), clearRegions(comp, ids(part(1))));
+    expect(heard(q).map((h) => [h[0], h[1]])).toEqual([['main', 2], ['main', 3], ['next', 5]]); sane(q);
+  });
+  it('keep every part when time is cut or put in, also a hair beside a joint', () => {
+    for (const p of [plain, comp]) for (const at of [2, 2.5, 3, 4, 5, 5.5, 6]) for (const off of [0, 4, -4]) {
+      const from = at * BAR + off, seconds = (q: Project) => q.clips.filter((c) => !c.mute).reduce((n, c) => n + c.length, 0);
+      // Nothing goes when room is made, so there a take that was only cut off can stay behind, muted.
+      const wide = insertTime(p, from, BAR); sane(wide, true); expect(Math.abs(seconds(wide) - seconds(p))).toBeLessThan(0.02);
+      const less = cutTime(p, from, from + BAR); sane(less);
+      const gone = Math.max(0, Math.min(from + BAR, 6 * BAR) - from) + Math.max(0, from + BAR - 7 * BAR); expect(Math.abs(seconds(p) - seconds(less) - gone / 960)).toBeLessThan(0.03);
+    }
+  });
+  it('give one more take when their parts are joined, and nothing sounds twice', () => {
+    const own = parts(comp), made = (start: number, seconds: number) => clip('made', start / BAR, seconds, { asset: 'made' });
+    const all = joinRegions(comp, own, made(own[0].start, 8)); expect(heard(all.project)).toEqual([['made', 2, 6], ['next', 7, 8]]); expect(lanesOf(all.project, 'g')).toHaveLength(4); expect(all.id).toBe('made'); sane(all.project);
+    const two = joinRegions(comp, own.slice(0, 2), made(own[0].start, 6.008)); expect(heard(two.project)).toEqual([['made', 2, 5], ['main', 5, 6], ['next', 7, 8]]); sane(two.project);
+    const mixed = joinRegions(comp, [...own, comp.clips.find((c) => c.id === 'next')!], made(own[0].start, 12)); expect(mixed.project.clips.map((c) => c.id)).toEqual(['made']);
+    expect(canJoin(comp, own)).toBe(true); expect(canJoin(comp, [own[0], own[2]])).toBe(false);
+  });
+});
+
+describe('blocks on tracks that play pads', () => {
+  const pads = { type: 'pads' } as unknown as NonNullable<Project['tracks'][number]['patch']>, base = song({ blocks: [block('d', 0, 1)] }), p = { ...base, tracks: [...base.tracks, { ...newTrack('piano', 'Pads'), id: 'q', patch: pads }] };
+  it('are pasted on any of them, but not on other tracks', () => {
+    const paste = (to: string) => pasteRegions(p, copyRegions(p, ids('d'))!, 4 * BAR, to).project.blocks.at(-1)!.trackId;
+    expect([paste('q'), paste('v'), paste('k')]).toEqual(['q', 'k', 'k']);
+  });
 });

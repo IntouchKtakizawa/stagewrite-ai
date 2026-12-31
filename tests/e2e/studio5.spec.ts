@@ -68,7 +68,8 @@ test('C: a MIDI track, a part played on a keyboard, put right in the piano roll,
   const play = (...bytes: number[]) => page.evaluate((b) => (window as unknown as { __play: (...x: number[]) => void }).__play(...b), bytes);
   await empty(page);
   await page.getByRole('button', { name: 'Add track' }).first().click();
-  await page.getByRole('menuitem', { name: /piano/i }).first().click();
+  await page.getByRole('menuitem', { name: /^Instrument/ }).click();
+  await page.getByRole('menuitem', { name: 'Grand piano' }).click();
   await expect.poll(() => heads(page)).toHaveLength(1);
   await page.getByRole('button', { name: 'Record', exact: true }).click();
   await page.keyboard.press('Space');

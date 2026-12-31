@@ -56,7 +56,8 @@ function prepare(ui: object) {
   count(AudioBufferSourceNode.prototype, 'start');
   window.print = () => { w.effects++; };
   // The system's own dialogs, which would open outside the page.
-  Object.assign(window, { showSaveFilePicker: () => { w.effects++; return Promise.reject(new DOMException('no', 'AbortError')); } });
+  const cancelled = () => { w.effects++; return Promise.reject(new DOMException('no', 'AbortError')); };
+  Object.assign(window, { showSaveFilePicker: cancelled, showDirectoryPicker: cancelled });
   Object.defineProperty(navigator, 'share', { value: () => { w.effects++; return Promise.reject(new DOMException('no', 'AbortError')); } });
   window.open = () => { w.effects++; return null; };
   navigator.mediaDevices.getUserMedia = () => { w.effects++; return Promise.reject(new DOMException('no', 'NotFoundError')); };

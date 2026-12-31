@@ -4,7 +4,7 @@ import { prettySymbol } from '../../components/ui';
 import { MODES, noteName, prefersFlats, type ModeId } from '../../music/theory';
 import { groupings, groupsLabel, groupUnits, tsLabel, type TimeSignature } from '../../music/timing';
 import { sameKey, setSectionKey } from '../../state/keys';
-import { sectionKey, type SongKey } from '../../state/project';
+import { playsPads, sectionKey, type SongKey } from '../../state/project';
 import { nearestShift } from '../inspector/song';
 import { keyText, metreChoices, useMetre } from './useMetre';
 import './metre.css';
@@ -46,7 +46,7 @@ export function SectionKeyFields({ index, row: Row }: { index: number; row: Metr
   if (!s) return null;
   const forced = spell ? undefined : flats, now = sectionKey(p, s);
   const set = (key: SongKey | null, semis = 0) => { api.update((q) => setSectionKey(q, q.sections.findIndex((x) => x.id === s.id), key, semis)); setAsked(null); };
-  const drums = new Set(p.tracks.filter((t) => t.kind === 'drum').map((t) => t.id));
+  const drums = new Set(p.tracks.filter(playsPads).map((t) => t.id));
   const holds = s.chords.length > 0 || Object.entries(s.notes).some(([id, n]) => n.length && !drums.has(id));
   const to = asked?.id === s.id && asked.key.tonic !== now.tonic ? asked.key : null, shown = to ?? (s.key ? now : null), shift = to ? nearestShift(now.tonic, to.tonic) : 0;
   const own = to && sameKey(to, p) ? null : to;

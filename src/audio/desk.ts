@@ -46,7 +46,10 @@ interface Channel {
   /** Channels that move effects here, by effect. */
   keys: Map<string, { how: string; fx: FxNode; tap: AudioNode; delay: DelayNode }>;
 }
-export interface Level { peak: number; left: number; right: number }
+export interface Level { peak: number; left: number; right: number; /** Mean square of each side over the same time. */ powerL: number; powerR: number }
+export const NO_LEVEL: Level = { peak: 0, left: 0, right: 0, powerL: 0, powerR: 0 };
+/** What a meter looks at when it is not told how far back to look, and the most it can look back, in samples. */
+const GLANCE = 1024, REACH = 0.08;
 
 const NO_LANES: readonly AutomationLane[] = [];
 export const PLAIN: DeskSpec = { strips: {}, buses: [], master: { style: 'classic', volume: 0.9 }, lanes: NO_LANES, stereo: [] };
@@ -68,7 +71,7 @@ export class Desk {
   private failed = new Map<string, string>();
   /** Called with the id of an effect that had to be taken out of the path, and why. */
   onFailure: ((insert: string, message: string) => void) | null = null;
-  private scope = new Float32Array(1024);
+  private scope = new Float32Array(0);
 
   constructor(ctx: BaseAudioContext, spec: DeskSpec = PLAIN, mix: Record<string, ChannelMix> = {}) {
     this.ctx = ctx;
@@ -335,20 +338,40 @@ export class Desk {
 
   // ---------- meters ----------
 
-  /** Peak level after the fader and pan, 0..1 and above when it is too loud. A meter is only attached once somebody looks. */
-  level(id: string): Level {
-    const c = this.channels.get(id);
-    if (!c) return { peak: 0, left: 0, right: 0 };
+  /**
+   * Level after the fader and pan, 0..1 and above when it is too loud, over the last `seconds`. A meter is
+   * only attached once somebody looks, and `unmeter` takes it off again.
+   */
+  level(id: string, seconds = 0): Level {
+    const c = this.channels.get(id), rate = this.ctx.sampleRate;
+    if (!c) return NO_LEVEL;
     if (!c.meter) {
       const split = this.ctx.createChannelSplitter(2);
       split.channelCount = 2; split.channelCountMode = 'explicit';
-      const nodes = [0, 1].map((ch) => { const a = this.ctx.createAnalyser(); a.fftSize = this.scope.length; split.connect(a, ch); return a; });
+      const nodes = [0, 1].map((ch) => { const a = this.ctx.createAnalyser(); a.fftSize = Math.max(GLANCE, 2 ** Math.ceil(Math.log2(REACH * rate))); split.connect(a, ch); return a; });
       (id === MASTER ? this.out : c.pan).connect(split);
       c.meter = { nodes, split };
     }
-    const [left, right] = c.meter.nodes.map((a) => { a.getFloatTimeDomainData(this.scope); let peak = 0; for (const x of this.scope) { const v = x < 0 ? -x : x; if (v > peak) peak = v; } return peak; });
-    return { peak: Math.max(left, right), left, right };
+    const size = c.meter.nodes[0].fftSize, from = size - Math.min(size, seconds > 0 ? Math.ceil(seconds * rate) : GLANCE);
+    if (this.scope.length !== size) this.scope = new Float32Array(size);
+    const [l, r] = c.meter.nodes.map((a) => {
+      a.getFloatTimeDomainData(this.scope);
+      let peak = 0, sum = 0;
+      for (let i = from; i < size; i++) { const x = this.scope[i], v = x < 0 ? -x : x; if (v > peak) peak = v; sum += x * x; }
+      return { peak, power: sum / (size - from) };
+    });
+    return { peak: Math.max(l.peak, r.peak), left: l.peak, right: r.peak, powerL: l.power, powerR: r.power };
   }
+  /** Take the meter off a channel that nobody looks at any more. */
+  unmeter(id: string) {
+    const c = this.channels.get(id);
+    if (!c?.meter) return;
+    (id === MASTER ? this.out : c.pan).disconnect(c.meter.split);
+    c.meter.split.disconnect();
+    c.meter = undefined;
+  }
+  /** Channels that have a meter on them now. */
+  get metered(): string[] { return [...this.channels.values()].filter((c) => c.meter).map((c) => c.id); }
   /** Follow the meter of an effect. */
   watch(channel: string, insert: string, fn: (v: number) => void): () => void { return this.node(channel, insert)?.watch(fn) ?? (() => {}); }
   node(channel: string, insert: string): FxNode | undefined { const c = this.channels.get(channel); return c && [...c.fx].find(([k]) => k.startsWith(`${insert} `))?.[1]; }

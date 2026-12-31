@@ -3,9 +3,10 @@ import { getUi, setUi, useStudio, useUi } from '../../app/studio';
 import { shapedSeconds } from '../../audio/clips/buffers';
 import { tempoOf } from '../../music/tempo';
 import { STEP_TICKS } from '../../music/timing';
-import { clipEnd, slipClips, trimEnd, trimStart, updateClips } from '../../state/clips';
+import { clipEnd, slipClips, updateClips, withTakes } from '../../state/clips';
 import type { Project } from '../../state/project';
-import { crossOverlaps, duplicateRegions, homeOf, moveRegions, regionsOf } from '../../state/regions';
+import { canHold, crossOverlaps, duplicateRegions, moveRegions, regionsOf } from '../../state/regions';
+import { dragEnd, dragStart } from '../../state/takes';
 import type { Channel } from '../band/channels';
 import type { Grip } from './ClipRow';
 import { snapTick, type Grid } from './layout';
@@ -84,7 +85,8 @@ export function useClipDrag(channels: readonly Channel[], rowH: number, ppt: num
     const r = e.currentTarget.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
     m.x1 = x; m.y1 = y;
     const [left, right] = [Math.min(m.x0, x) / ppt, Math.max(m.x0, x) / ppt], [top, bottom] = [Math.min(m.y0, y) / rowH, Math.max(m.y0, y) / rowH];
-    const row = new Map(channels.map((c, i) => [c.id, i]));
+    // Rows of takes count as their track, whose own row is the first.
+    const row = new Map(channels.map((c, i): [string, number] => [c.id, i]).reverse());
     const hit = regionsOf(p).filter((g) => { const i = row.get(g.trackId); return i !== undefined && i < bottom && i + 1 > top && g.start < right && g.end > left; });
     chooseRegions(p, [...m.base, ...hit.map((g) => g.id)]);
     setBox({ x0: m.x0, y0: m.y0, x1: x, y1: y });
@@ -104,8 +106,8 @@ export function useClipDrag(channels: readonly Channel[], rowH: number, ppt: num
     const all = regionsOf(p), mine = all.filter((x) => g.ids.has(x.id)), region = mine.find((x) => x.id === g.id), c = p.clips.find((x) => x.id === g.id);
     if (!region) { cancel(); return; }
     const free = e.metaKey || e.ctrlKey, tempo = tempoOf(p), d = dx / ppt;
-    // Regions stick to the grid, to sections and to each other's edges. Holding Cmd or Ctrl lets go of them.
-    const near = free || !sticks(choice) ? [] : [...edges, ...all.filter((x) => !g.ids.has(x.id)).flatMap((x) => [x.start, Math.round(x.end)])];
+    // Regions stick to the grid, to sections and to the edges of others, but not of their own passage, which moves with them. Holding Cmd or Ctrl lets go of them.
+    const own = new Set([...g.ids, ...withTakes(p, g.ids)]), near = free || !sticks(choice) ? [] : [...edges, ...all.filter((x) => !own.has(x.id)).flatMap((x) => [x.start, Math.round(x.end)])];
     const snap = (tick: number) => (free ? Math.max(0, Math.round(tick)) : snapTick(tick, grid, near, Infinity));
     const settle = (q: Project) => ({ project: cross ? crossOverlaps(p, q) : q });
     // What is done to the edge of one is done to all that are chosen.
@@ -120,12 +122,12 @@ export function useClipDrag(channels: readonly Channel[], rowH: number, ppt: num
       const at = free ? Math.max(0, region.kind === 'block' ? Math.round((region.start + d) / STEP_TICKS) * STEP_TICKS : Math.round(region.start + d)) : landing(region.start, d, grid, near, relative);
       const by = at - region.start, rows = Math.round(dy / rowH), to = new Map<string, string>();
       // All go to another track, or none does.
-      if (rows) for (const r of mine) { const target = channels[channels.findIndex((x) => x.id === r.trackId) + rows]; if (target?.kind === homeOf(r.kind)) to.set(r.trackId, target.id); else { to.clear(); break; } }
+      if (rows) for (const r of mine) { const target = channels[channels.findIndex((x) => x.id === r.trackId) + rows]; if (target && canHold(p.tracks.find((t) => t.id === target.id), r.kind)) to.set(r.trackId, target.id); else { to.clear(); break; } }
       const run: Change = g.copy ? (x) => { if (!by && !to.size) return { project: x }; const made = duplicateRegions(x, g.ids, by, to); return { ...settle(made.project), ids: made.ids }; } : (x) => settle(moveRegions(x, g.ids, by, to));
       setChange({ run, note: '', at: g.id });
     } else if (!c) return;
-    else if (g.grip === 'start') { const by = snap(c.start + d) - c.start; setChange({ run: (x) => settle(each(x, (y, id) => trimStart(y, id, was(id).start + by))), note: '', at: g.id }); }
-    else if (g.grip === 'end') { const end = clipEnd(p, c), by = snap(end + d) - end; setChange({ run: (x) => settle(each(x, (y, id) => trimEnd(y, id, clipEnd(p, was(id)) + by, soundOf(was(id))))), note: '', at: g.id }); }
+    else if (g.grip === 'start') { const by = snap(c.start + d) - c.start; setChange({ run: (x) => settle(each(x, (y, id) => dragStart(y, id, was(id).start + by))), note: '', at: g.id }); }
+    else if (g.grip === 'end') { const end = clipEnd(p, c), by = snap(end + d) - end; setChange({ run: (x) => settle(each(x, (y, id) => dragEnd(y, id, clipEnd(p, was(id)) + by, soundOf(was(id))))), note: '', at: g.id }); }
     else if (g.grip === 'fadeIn') { const s = Math.min(Math.max(0, tempo.between(c.start, Math.max(c.start, tempo.after(c.start, c.fadeIn) + d))), c.length - c.fadeOut); setChange({ run: (x) => ({ project: each(x, (y, id) => updateClips(y, [id], { fadeIn: Math.min(s, was(id).length - was(id).fadeOut) })) }), note: `Fade in ${secs(s)}`, at: g.id }); }
     else { const end = clipEnd(p, c), s = Math.min(Math.max(0, tempo.between(Math.min(end, tempo.after(c.start, c.length - c.fadeOut) + d), end)), c.length - c.fadeIn); setChange({ run: (x) => ({ project: each(x, (y, id) => updateClips(y, [id], { fadeOut: Math.min(s, was(id).length - was(id).fadeIn) })) }), note: `Fade out ${secs(s)}`, at: g.id }); }
   };

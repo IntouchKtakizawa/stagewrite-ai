@@ -515,7 +515,7 @@ export async function listUserTemplates(): Promise<UserTemplate[]> {
   }).sort((a, b) => a.name.localeCompare(b.name));
 }
 export async function putUserTemplates(items: UserTemplate[]): Promise<boolean> {
-  try { await db.change(items.map((t): Change => ({ store: 'meta', key: TEMPLATE + t.id, decide: () => t }))); return db.persistent; } catch (e) { noteProblem(problemOf(e)); return false; }
+  try { await db.change(items.map((t): Change => ({ store: 'meta', key: TEMPLATE + t.id, decide: () => ({ ...t, project: stamped(t.project) }) }))); return db.persistent; } catch (e) { noteProblem(problemOf(e)); return false; }
 }
 export async function removeUserTemplate(id: string): Promise<boolean> {
   try { await db.remove('meta', TEMPLATE + id); return true; } catch { return false; }
@@ -768,7 +768,8 @@ export const setCurrentId = (id: string) => { sessionSet(CURRENT, id); safeSet(C
 /** 'named' versions were asked for by the user and are only ever removed by the user. */
 export type SnapshotKind = 'auto' | 'named';
 export interface Snapshot { id: string; songId: string; at: number; label: string; kind: SnapshotKind; project: Project }
-const AUTO_PER_SONG = 20;
+export const AUTO_RECENT = 20;
+const DAY = 86_400_000;
 const snapshotKey = (songId: string, kind: SnapshotKind, at: number) => `${songId}:${kind}:${String(at).padStart(15, '0')}:${uid()}`;
 
 /** Versions kept before keys said which song they belong to. */
@@ -793,6 +794,22 @@ export async function listSnapshots(songId: string): Promise<Snapshot[]> {
   }).sort((a, b) => b.at - a.at);
 }
 
+/**
+ * The automatic versions that are let go, of a list of keys from old to new. The last few always stay. Of
+ * the others, the last of each day stays for a month, and the last of each week for a year.
+ */
+function tooMany(keys: string[], now: number): string[] {
+  const later = new Set<string>(), out: string[] = [];
+  for (const [i, key] of [...keys].reverse().entries()) {
+    const at = Number(key.split(':').at(-2)), age = now - at, d = new Date(at);
+    const day = Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY);
+    const span = age < 31 * DAY ? `day ${day}` : age < 366 * DAY ? `week ${Math.floor((day + 3) / 7)}` : null;
+    if (i >= AUTO_RECENT && (!span || later.has(span))) out.push(key);
+    if (span) later.add(span);
+  }
+  return out;
+}
+
 /** Keep a version of a song. An automatic one is skipped when nothing has changed since the last. */
 export async function addSnapshot(project: Project, label: string, kind: SnapshotKind = 'auto'): Promise<boolean> {
   const { id: songId } = project;
@@ -803,7 +820,7 @@ export async function addSnapshot(project: Project, label: string, kind: Snapsho
       if (last && sameSong(last, project)) return db.persistent;
     }
     const at = Date.now();
-    const full = kind === 'auto' ? autos.slice(0, Math.max(0, autos.length + 1 - AUTO_PER_SONG)) : [];
+    const full = kind === 'auto' ? tooMany([...autos, snapshotKey(songId, 'auto', at)], at) : [];
     await db.change([
       { store: 'snapshots', key: snapshotKey(songId, kind, at), decide: () => ({ songId, at, label, kind, project: stamped(project) }) },
       ...full.map((key): Change => ({ store: 'snapshots', key, decide: () => null })),
@@ -866,4 +883,13 @@ export async function unreadableDump(): Promise<{ songs: unknown[]; version2: un
   const found: unknown[] = [];
   for (const id of unreadable) found.push(await db.get('songs', id).catch(() => ({ id, error: 'The browser could not read this record.' })));
   return { songs: found, version2: damagedV2() };
+}
+
+// ---------- things to remember on this device ----------
+
+const SETTING = 'setting:';
+/** For what localStorage cannot hold, such as permission to use a folder. */
+export const readSetting = (key: string): Promise<unknown> => db.get('meta', SETTING + key).catch(() => undefined);
+export async function writeSetting(key: string, value: unknown): Promise<boolean> {
+  try { if (value === undefined) await db.remove('meta', SETTING + key); else await db.change([{ store: 'meta', key: SETTING + key, decide: () => value }]); return db.persistent; } catch { return false; }
 }

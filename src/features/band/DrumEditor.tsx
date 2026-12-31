@@ -1,17 +1,18 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { engine } from '../../audio/engine';
-import { BASS_STYLES, COMP_STYLES, DRUM_PRESETS, DRUM_VOICES, fitDrums, INSTRUMENTS, type BassStyle, type ChordInstrument, type CompStyle, type DrumPattern, type DrumVoice } from '../../audio/presets';
+import { BASS_STYLES, COMP_STYLES, DRUM_VOICES, fitDrums, INSTRUMENTS, type BassStyle, type ChordInstrument, type CompStyle, type DrumPattern, type DrumVoice } from '../../audio/presets';
 import { useStudio, useUi } from '../../app/studio';
 import { useTransport } from '../../app/transport';
 import { MenuButton, type MenuItem } from '../../components/Menu';
 import { NumberField } from '../../components/NumberField';
 import { IconMore } from '../../components/Icons';
-import { useMediaQuery } from '../../components/ui';
-import { sameTs, stepsPerBar, tsLabel } from '../../music/timing';
-import { sectionSig } from '../../state/schema';
+import { Seg, useMediaQuery } from '../../components/ui';
+import { groupStarts, sameTs, STEP_TICKS, stepsPerBar, tsLabel } from '../../music/timing';
+import { playsPads, sectionSig, type Section } from '../../state/schema';
 import { isBand, updatePlayback, type PlaybackSettings } from '../../state/project';
 import { clearVoice, fillChoices, fillVoice, paint, shiftVoice, stepInfo, stepPages } from './steps';
 import { DrumStudio } from './DrumStudio';
+import { beatsFor, sameBeat } from './metreBeats';
 import './band.css';
 
 const VOICE_LABEL: Record<DrumVoice, string> = { kick: 'Kick', snare: 'Snare', hat: 'Hat', open: 'Open hat', ride: 'Ride', tom: 'Tom' };
@@ -39,33 +40,48 @@ function PageDot({ from, to }: { from: number; to: number }) {
 export function DrumEditor() {
   const { track } = useStudio();
   const band = useUi((s) => isBand(s.trackId));
-  return track?.kind === 'drum' && !band ? <DrumStudio key={track.id} track={track} /> : <BandDrums />;
+  return track && playsPads(track) && !band ? <DrumStudio key={track.id} track={track} /> : <BandDrums />;
 }
 
 function BandDrums() {
-  const { api, project: p, section } = useStudio();
+  const { api, project: p, section, toast } = useStudio();
   const pb = p.playback;
-  const ts = p.timeSig;
+  /** The beat of the open section, when it has one of its own. */
+  const own = section.drums;
+  const here = sectionSig(p, section), ts = own ? here : p.timeSig;
   const phone = useMediaQuery('(max-width: 767px)');
   const steps = stepsPerBar(ts);
-  const here = sectionSig(p, section), played = stepsPerBar(here);
+  const played = stepsPerBar(here), beat = useMemo(() => (own ? fitDrums(own, steps) : pb.drums), [own, steps, pb.drums]);
   const paged = phone && steps > 8;
   const pages = stepPages(ts);
   const [pageAt, setPage] = useState(0);
   // The metre can change while a later page is open.
   const page = Math.min(pageAt, pages.length - 1);
   const { from, to } = paged ? pages[page] : { from: 0, to: steps };
-  const info = stepInfo(ts).slice(from, to);
+  const strong = new Set(groupStarts(ts).map((t) => t / STEP_TICKS)), info = stepInfo(ts).slice(from, to);
 
   const set = (patch: Partial<PlaybackSettings>, key?: string) => api.update((prev) => updatePlayback(prev, patch), { key });
-  const setDrums = (drums: DrumPattern) => { if (drums !== pb.drums) set({ drums, drumPreset: 'custom', drumsOn: true }); };
+  const only = section.name.length > 16 ? 'Only this section' : `Only ${section.name}`;
+  const setOwn = (drums: DrumPattern | undefined) => api.update((prev) => {
+    const i = prev.sections.findIndex((s) => s.id === section.id), { drums: _d, ...rest } = prev.sections[i] ?? {};
+    return i < 0 ? prev : { ...prev, sections: prev.sections.map((s, j) => (j === i ? (drums ? { ...s, drums } : rest as Section) : s)), ...(drums && !prev.playback.drumsOn ? { playback: { ...prev.playback, drumsOn: true } } : {}) };
+  });
+  const setDrums = (drums: DrumPattern, preset = 'custom') => { if (drums === beat) return; if (own) setOwn(drums); else set({ drums, drumPreset: preset, drumsOn: true }); };
+  const beats = useMemo(() => beatsFor(ts), [ts]), named = own ? beats.find((b) => sameBeat(b.pattern, beat)) : beats.find((b) => b.id === pb.drumPreset || (b.own && sameBeat(b.pattern, beat)));
+  const choose = (kind: 'song' | 'own') => {
+    if ((kind === 'own') === !!own) return;
+    // It begins with what is heard there now.
+    if (kind === 'own') { setOwn(fitDrums(pb.drums, played)); return; }
+    const after = setOwn(undefined);
+    toast(`${section.name} plays the beat of the song again`, { label: 'Undo', run: () => { api.undoIfLatest(after); } });
+  };
 
   // ---------- painting ----------
   const grid = useRef<HTMLDivElement>(null);
   const stroke = useRef<{ on: boolean; voice: DrumVoice; step: number; pattern: DrumPattern } | null>(null);
   /** The pattern while a stroke is being drawn; written once, when the pointer is released. */
   const [draft, setDraft] = useState<DrumPattern | null>(null);
-  const shown = draft ?? pb.drums;
+  const shown = draft ?? beat;
   const [focus, setFocus] = useState<{ voice: DrumVoice; step: number }>({ voice: 'kick', step: 0 });
 
   const cellAt = (x: number, y: number) => {
@@ -76,8 +92,8 @@ function BandDrums() {
     const c = cellAt(e.clientX, e.clientY);
     if (e.button || !c || !(e.target as Element).closest('.step')) return;
     grid.current!.setPointerCapture(e.pointerId);
-    const on = !pb.drums[c.voice][c.step];
-    const pattern = paint(pb.drums, c.voice, c.step, c.step, on);
+    const on = !beat[c.voice][c.step];
+    const pattern = paint(beat, c.voice, c.step, c.step, on);
     stroke.current = { on, ...c, pattern };
     setDraft(pattern);
     setFocus(c);
@@ -116,10 +132,10 @@ function BandDrums() {
 
   const voiceItems = (v: DrumVoice): MenuItem[] => [
     ...(phone ? [{ id: 'hear', label: 'Play the sound', run: () => { void hear(v); } }] : []),
-    ...fillChoices(ts).map((f, i): MenuItem => ({ id: `${f.every}/${f.offset}`, label: f.label, rule: phone && i === 0, run: () => setDrums(fillVoice(pb.drums, v, f.every, f.offset)) })),
-    { id: 'later', label: 'Shift one step later', rule: true, run: () => setDrums(shiftVoice(pb.drums, v, 1)) },
-    { id: 'earlier', label: 'Shift one step earlier', run: () => setDrums(shiftVoice(pb.drums, v, -1)) },
-    { id: 'clear', label: 'Clear', rule: true, disabled: !pb.drums[v].some(Boolean), hint: pb.drums[v].some(Boolean) ? undefined : 'Already empty', run: () => setDrums(clearVoice(pb.drums, v)) },
+    ...fillChoices(ts).map((f, i): MenuItem => ({ id: `${f.every}/${f.offset}`, label: f.label, rule: phone && i === 0, run: () => setDrums(fillVoice(beat, v, f.every, f.offset)) })),
+    { id: 'later', label: 'Shift one step later', rule: true, run: () => setDrums(shiftVoice(beat, v, 1)) },
+    { id: 'earlier', label: 'Shift one step earlier', run: () => setDrums(shiftVoice(beat, v, -1)) },
+    { id: 'clear', label: 'Clear', rule: true, disabled: !beat[v].some(Boolean), hint: beat[v].some(Boolean) ? undefined : 'Already empty', run: () => setDrums(clearVoice(beat, v)) },
   ];
 
   /** Chord and bass players. Phones show them after the grid, which is what the page is for. */
@@ -144,17 +160,18 @@ function BandDrums() {
       <div className="band-bar" role="group" aria-label="Band settings">
         <label className="band-field toggle"><button type="button" role="switch" className="switch" aria-checked={pb.drumsOn} aria-label="Drums" onClick={() => set({ drumsOn: !pb.drumsOn })} />Drums</label>
         <label className="band-field toggle"><button type="button" role="switch" className="switch" aria-checked={pb.humanize} aria-label="Humanise" title="Small differences in timing and loudness" onClick={() => set({ humanize: !pb.humanize })} />Humanise</label>
+        <Seg label={`Beat of ${section.name}`} value={own ? 'own' : 'song'} options={[{ value: 'song', label: 'Song beat' }, { value: 'own', label: only }]} onChange={choose} />
         <label className="band-field">Beat
-          <select className="select" value={pb.drumPreset in DRUM_PRESETS ? pb.drumPreset : 'custom'} aria-label="Beat" onChange={(e) => { const d = DRUM_PRESETS[e.target.value]; if (d) set({ drumPreset: e.target.value, drumsOn: true, drums: fitDrums(d.pattern, steps) }); }}>
-            {!(pb.drumPreset in DRUM_PRESETS) && <option value="custom">Custom beat</option>}
-            {Object.entries(DRUM_PRESETS).map(([id, d]) => <option key={id} value={id}>{d.label}</option>)}
+          <select className="select" value={named?.id ?? 'custom'} aria-label="Beat" onChange={(e) => { const b = beats.find((x) => x.id === e.target.value); if (b) setDrums(b.pattern, b.own ? 'custom' : b.id); }}>
+            {!named && <option value="custom">Custom beat</option>}
+            {beats.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
           </select>
         </label>
         <span className="band-field">Swing<NumberField label="Swing" value={Math.round(pb.swing * 100)} min={0} max={100} format={(v) => `${v}%`} onChange={(v, key) => set({ swing: v / 100 }, key)} /></span>
         {!phone && <><span className="band-sep" aria-hidden />{accompaniment}</>}
       </div>
 
-      {!sameTs(here, ts) && <p className="band-note">{section.name} is in {tsLabel(here)}, and this pattern is in {tsLabel(ts)}. {played < steps ? `There, the first ${played} steps are played.` : played > steps ? `There, the pattern starts again after ${steps} steps to fill the bar.` : 'There, all of it is played.'}</p>}
+      {!own && !sameTs(here, ts) && <p className="band-note">{section.name} is in {tsLabel(here)}, and this pattern is in {tsLabel(ts)}. {played < steps ? `There, the first ${played} steps are played.` : played > steps ? `There, the pattern starts again after ${steps} steps to fill the bar.` : 'There, all of it is played.'} Choose “{only}” to give it a beat of its own in {tsLabel(here)}.</p>}
       <div className={`steps-wrap ${pb.drumsOn ? '' : 'off'}`}>
         {paged && (
           <div className="seg step-pages" role="group" aria-label="Beats shown">
@@ -173,10 +190,10 @@ function BandDrums() {
           ))}
           {ROWS.map((v, r) => info.map((s) => (
             <button key={`${v}${s.step}`} type="button" data-voice={v} data-step={s.step} aria-pressed={!!shown[v][s.step]} aria-label={`${VOICE_LABEL[v]}, step ${s.step + 1}`} tabIndex={tabStop.voice === v && tabStop.step === s.step ? 0 : -1}
-              className={`step ${s.beat % 2 ? '' : 'alt'} ${shown[v][s.step] ? 'on' : ''} ${s.step % 4 === 0 ? 'strong' : ''}`} style={{ gridColumn: s.step - from + 2, gridRow: r + 2 }}
+              className={`step ${s.beat % 2 ? '' : 'alt'} ${shown[v][s.step] ? 'on' : ''} ${strong.has(s.step) ? 'strong' : ''}`} style={{ gridColumn: s.step - from + 2, gridRow: r + 2 }}
               onFocus={() => setFocus({ voice: v, step: s.step })}
               // Pointer presses are handled by the grid; this is for the keyboard and screen readers.
-              onClick={(e) => { if (e.detail === 0) setDrums(paint(pb.drums, v, s.step, s.step, !pb.drums[v][s.step])); }} />
+              onClick={(e) => { if (e.detail === 0) setDrums(paint(beat, v, s.step, s.step, !beat[v][s.step])); }} />
           )))}
           <NowColumn from={from} to={to} />
         </div>

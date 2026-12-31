@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { engine } from '../audio/engine';
 import { BPM_MAX, BPM_MIN, chordSymbol, clampBpm, MODES, noteName } from '../music/theory';
 import { tempoOf } from '../music/tempo';
 import { positionAt } from '../music/metre';
@@ -17,9 +16,11 @@ import { keyText, metreChoices, useMetre } from '../features/arrange/useMetre';
 import { tipOf, useAllCommands } from './commands';
 import { useAudition } from './audition';
 import { useLayout } from './layout';
-import { startRecording, stopRecording, useRecording } from './recording';
+import { finishRecording, startRecording, useRecording } from './recording';
 import { setPlayScope, usePlayhead, useTransport } from './transport';
 import { useStudio } from './studio';
+import { readLevel, watchLevel } from '../features/band/meters';
+import { MonitorReminder, useMonitoringNames } from '../features/meters/Monitoring';
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
 
@@ -88,14 +89,14 @@ function Meter() {
   const playing = useTransport((s) => s.status === 'playing');
   useEffect(() => {
     let raf = 0, level = 0, peak = 0, since = 0;
-    const buf = new Float32Array(1024);
+    const off = playing ? watchLevel('master') : () => {};
     const show = () => {
       if (lit.current) lit.current.style.clipPath = `inset(0 ${(1 - level) * 100}% 0 0)`;
       if (mark.current) { mark.current.style.left = `${peak * 100}%`; mark.current.style.opacity = peak > 0.01 ? '1' : '0'; }
     };
     const draw = (now: number) => {
-      let top = 0;
-      if (playing) { engine.analyser?.getFloatTimeDomainData(buf); for (const v of buf) { const a = v < 0 ? -v : v; if (a > top) top = a; } }
+      // The louder side, as on the master strip.
+      const top = playing ? readLevel('master', now).peak : 0;
       const at = place(20 * Math.log10(top || 1e-6));
       level = Math.max(at, level - 0.02);
       if (at >= peak) { peak = at; since = now; } else if (now - since > 1200) peak = Math.max(at, peak - 0.015);
@@ -105,7 +106,7 @@ function Meter() {
     if (playing) raf = requestAnimationFrame(draw);
     // After a stop the bar falls from where it was instead of vanishing.
     else { const inset = /inset\(0(?:px)? ([\d.]+)%/.exec(lit.current?.style.clipPath ?? ''); level = peak = inset ? 1 - Number(inset[1]) / 100 : 0; if (level > 0) raf = requestAnimationFrame(draw); }
-    return () => cancelAnimationFrame(raf);
+    return () => { cancelAnimationFrame(raf); off(); };
   }, [playing]);
   return (
     <div className="meter" title="Output level in dB" aria-hidden>
@@ -134,11 +135,12 @@ function PlaybackSheet({ open, onClose }: { open: boolean; onClose: () => void }
   const { project: p, section } = useStudio();
   const scope = useTransport((s) => s.scope);
   const { setTonic, keyName, setTempo, flip } = useSongSettings();
-  const pb = p.playback;
+  const pb = p.playback, listening = useMonitoringNames();
   return (
     <Sheet open={open} onClose={onClose} label="Playback" className="sheet playback-sheet">
       <div className="sheet-head"><h2>Playback</h2><button type="button" className="icon-btn" aria-label="Close" onClick={onClose}><IconX size={18} /></button></div>
       <div className="playback-rows">
+        {listening && <div className="prop"><span className="label">This device</span><MonitorReminder /></div>}
         <div className="prop"><span className="label">Play</span><Seg value={scope} onChange={setPlayScope} label="Play" options={[{ value: 'song', label: 'Whole song' }, { value: 'section', label: 'This section' }]} /></div>
         <div className="prop"><span className="label">Tempo</span>
           <div className="stepper">
@@ -169,7 +171,7 @@ export function TransportBar({ onStart }: { onStart: () => void }) {
   const { project: p, flats, togglePlay } = useStudio();
   const status = useTransport((s) => s.status);
   const scope = useTransport((s) => s.scope);
-  const phone = useLayout() === 'phone';
+  const phone = useLayout() === 'phone', listening = useMonitoringNames();
   const [sheet, setSheet] = useState(false);
   const commands = useAllCommands();
   const tip = (id: string, name: string) => tipOf(commands.find((c) => c.id === id), name);
@@ -200,7 +202,7 @@ export function TransportBar({ onStart }: { onStart: () => void }) {
         <button type="button" className={`t-btn play ${running ? 'on' : ''} ${status}`} aria-label={running ? 'Stop' : 'Play'} title={tip('play.toggle', running ? 'Stop' : 'Play')} onClick={togglePlay}>
           {running ? <IconStop size={18} /> : <IconPlay size={20} />}
         </button>
-        <button type="button" className={`t-btn rec ${recording ? 'on' : ''}`} aria-pressed={recording} disabled={record === 'opening' || record === 'saving'} aria-label="Record audio" title={tip('play.record', recording ? 'Stop recording' : 'Record')} onClick={() => { void (recording ? stopRecording() : startRecording()); }}><IconRecord size={18} /></button>
+        <button type="button" className={`t-btn rec ${recording ? 'on' : ''}`} aria-pressed={recording} disabled={record === 'opening' || record === 'saving'} aria-label="Record audio" title={tip('play.record', recording ? 'Stop recording' : 'Record')} onClick={() => { void (recording ? finishRecording() : startRecording()); }}><IconRecord size={18} /></button>
         {/* A phone has room for four buttons. Loop is in its playback options. */}
         {!phone && <button type="button" className={`t-btn ${pb.loop ? 'on' : ''}`} aria-pressed={pb.loop} aria-label="Loop" title={tip('play.loop', 'Loop')} onClick={() => flip('loop')}><IconLoop size={18} /></button>}
         {!phone && <button type="button" className={`t-btn ${pb.metronome ? 'on' : ''}`} aria-pressed={pb.metronome} aria-label="Metronome" title={tip('play.metronome', 'Metronome')} onClick={() => flip('metronome')}><IconMetronome size={18} /></button>}
@@ -226,7 +228,7 @@ export function TransportBar({ onStart }: { onStart: () => void }) {
 
       {phone ? (
         <div className="transport-end">
-          <button type="button" className="t-btn" aria-label="Playback options" title="Playback options" aria-haspopup="dialog" onClick={() => setSheet(true)}><IconInspector size={18} /></button>
+          <button type="button" className={`t-btn ${listening ? 'on' : ''}`} aria-label={`Playback options${listening && `, ${listening} is on`}`} title="Playback options" aria-haspopup="dialog" onClick={() => setSheet(true)}><IconInspector size={18} /></button>
           <PlaybackSheet open={sheet} onClose={() => setSheet(false)} />
         </div>
       ) : (
@@ -235,6 +237,7 @@ export function TransportBar({ onStart }: { onStart: () => void }) {
             <button type="button" aria-pressed={scope === 'song'} title="Play the whole song" onClick={() => setPlayScope('song')}>Song</button>
             <button type="button" aria-pressed={scope === 'section'} title={tip('play.section', 'Play only the open section')} onClick={() => setPlayScope('section')}>Section</button>
           </div>
+          <MonitorReminder />
           <Meter />
         </div>
       )}

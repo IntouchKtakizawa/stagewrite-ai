@@ -17,6 +17,7 @@ import { chordChart } from './chordChart';
 import { CEILING, dB, dbText, FIT_PEAK, gainFor, lengthOf, mixFile, renderMix, renderStems, sectionFiles, sectionsOf, soundBytes, stemBytes, tagsOf, type Aim, type AudioSettings, type Mix } from './exportAudio';
 import { sizeLabel } from './importAudioFiles';
 import { packLibrary, packSong } from './package';
+import { ForVersion4 } from '../projects/ForVersion4';
 import { chooseDestination, FILE_KINDS, saveFile, saveWork, shareFile, sharesFiles, toDownloads, type Destination, type FileKind, type SaveOutcome } from './saveFile';
 import { allSongs, backupJson, slug, songJson } from './songFiles';
 import './io.css';
@@ -358,6 +359,7 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
         )}
         {format === 'song' && <><p>{files ? 'The song without its sound' : 'Everything in this song'}, for another device or another person. Open it with Import.</p>
           {files > 0 && <p className="io-note">{recordings} are not in a song file. On another device those clips would be silent. <button type="button" className="io-inline" onClick={() => setFormat('package')}>Export a package instead</button></p>}</>}
+        {(format === 'package' || format === 'song') && <ForVersion4 song={p} />}
         {format === 'backup' && (
           <>
             <p>Every song on this device in one file. Version history is not included.</p>

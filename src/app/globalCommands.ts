@@ -3,7 +3,7 @@ import { layoutSong } from '../audio/arrange';
 import { barAt, nextBar, tickOfBar } from '../music/metre';
 import { addSection, addTrack, duplicateSection, LIMITS, newTrack, transposeSong } from '../state/project';
 import { useCommands, type Command } from './commands';
-import { cancelRecording, startRecording, stopRecording, useRecording } from './recording';
+import { cancelRecording, finishRecording, startRecording, useRecording } from './recording';
 import { setPlayScope, useTransport } from './transport';
 import { useLayout } from './layout';
 import { setUi, showEditor, toggleInspector, useUi, type EditorId, type Studio, type ThemePref } from './studio';
@@ -51,7 +51,7 @@ export function useGlobalCommands({ studio, goToStart, newSong, newEmpty, theme,
     { id: 'song.compose', label: 'Compose…', menu: 'Song', group: 'compose', keys: ['G'], run: () => setUi({ mode: 'studio', inspectorOpen: true, inspector: 'compose', pane: 'inspector' }) },
 
     { id: 'play.toggle', label: playing ? 'Stop' : 'Play', menu: 'Playback', group: 'play', keys: ['Space'], enabled: mode !== 'tune', why: 'the tuner is open', run: togglePlay },
-    { id: 'play.record', label: recording ? 'Stop recording' : 'Record', menu: 'Playback', group: 'play', keys: ['R'], enabled: mode !== 'tune', why: 'the tuner is open', run: () => { void (recording ? stopRecording() : startRecording()); } },
+    { id: 'play.record', label: recording ? 'Stop recording' : 'Record', menu: 'Playback', group: 'play', keys: ['R'], enabled: mode !== 'tune', why: 'the tuner is open', run: () => { void (recording ? finishRecording() : startRecording()); } },
     { id: 'play.discard', label: 'Discard this recording', menu: 'Playback', group: 'play', enabled: recording, why: 'nothing is being recorded', run: () => { void cancelRecording(); } },
     { id: 'play.input', label: 'Recording input…', menu: 'Playback', group: 'play', run: () => openDialog('recording') },
     { id: 'play.start', label: 'Go to start', menu: 'Playback', group: 'play', keys: ['Enter', 'Home'], run: goToStart },

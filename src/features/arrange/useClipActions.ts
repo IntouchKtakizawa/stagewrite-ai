@@ -1,23 +1,26 @@
-import { useRef, useState, useSyncExternalStore } from 'react';
+import { useRef, useState } from 'react';
 import { comboOf, type Command } from '../../app/commands';
 import { getUi, setUi, showEditor, useStudio, useUi } from '../../app/studio';
 import type { Project } from '../../state/project';
 import { shapedSeconds } from '../../audio/clips/buffers';
 import { engine } from '../../audio/engine';
 import type { MenuItem } from '../../components/Menu';
-import { addClips, chooseTake, clipEnd, crossfade, placeAssets, reverseClip, slipClips, splitClips, stretchClips, trimEnd, trimStart, updateClips } from '../../state/clips';
-import { newClip } from '../../state/daw';
-import { closeGap, copyRegions, covered, crossOverlaps, duplicateRegions, moveRegions, pasteRegions, regionsOf, removeRegions, type Board } from '../../state/regions';
+import { clipEnd, crossfade, placeAssets, reverseClip, slipClips, stretchClips, updateClips } from '../../state/clips';
+import { newClip, type AudioClip } from '../../state/daw';
+import { canJoin, clearRegions, closeGap, covered, firstOf, joinRegions, jointsOf, moveRegions, regionsOf } from '../../state/regions';
 import { cutSong, insertSong, WHOLE_BARS, type Timed } from '../../state/time';
 import { tempoOf } from '../../music/tempo';
 import type { AssetInfo } from '../../state/assets';
+import { dragEnd, dragStart, splitTakes } from '../../state/takes';
+import type { Takes } from '../takes/useTakes';
 import { importAudioFiles } from '../io/importAudioFiles';
 import { audioFile } from './useAudioFiles';
 import { clipPeak } from './wave';
 import { chooseRegions, useRegions } from './dragSelect';
 import type { Grid } from './layout';
 import { soundOf } from './useClipDrag';
-import { getArrange } from './view';
+import { NO_ROOM, settled, useRegionEdits } from './regionEdits';
+import { useBlockActions } from '../band/useBlockActions';
 import { cutClip } from '../../audio/clips/cut';
 import { joinParts } from '../../audio/clips/join';
 import { importAudio, loadBuffer } from '../../audio/clips/buffers';
@@ -35,26 +38,17 @@ const NORMAL = 10 ** (-1 / 20);
 
 const nativeOr = (rate = 48000) => (rate >= 8000 && rate <= 96000 ? rate : 48000);
 
-/** What was cut or copied. It outlives the song, so regions can be taken to another one. */
-let board: Board | null = null;
-const listeners = new Set<() => void>();
-const setBoard = (b: Board) => { board = b; listeners.forEach((l) => l()); };
-const useBoard = () => useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, () => board);
-
 /** Seconds that a fine step moves a region or its sound by. */
 const FINE_STEP = 0.01;
-/** Where recordings have come to overlap they fade into each other, unless that is turned off. */
-const settled = (before: Project, after: Project) => (getArrange().cross ? crossOverlaps(before, after) : after);
 
 /** Everything that can be done to the regions on the timeline, shared by the menu, the keys and the pointer. */
-export function useClipActions() {
+export function useClipActions(takes?: Takes) {
   const { api, project: p, toast, flats } = useStudio();
-  const ids = useRegions(p), held = useBoard(), range = useUi((s) => s.loopRegion);
+  const ids = useRegions(p), edits = useRegionEdits(), blocks = useBlockActions(), range = useUi((s) => s.loopRegion);
   const trackId = useUi((s) => s.trackId);
   const [busy, setBusy] = useState<string | null>(null);
   const mine = p.clips.filter((c) => ids.has(c.id)), one = mine.length === 1 ? mine[0] : null;
   const some = mine.length > 0, any = ids.size > 0, sounding = mine.filter((c) => !c.mute);
-  const full = 'The song has no room for more regions.';
 
   /** Put stored files on the timeline and select them. */
   const placeStored = (assets: readonly AssetInfo[], tick: number, to: string | null) => {
@@ -90,19 +84,12 @@ export function useClipActions() {
     input.click();
   };
 
-  /** Take a change over and choose what came of it. */
-  const put = (made: { project: Project; ids: string[] }, before: Project) => {
-    if (!made.ids.length) { toast(full); return false; }
-    const after = settled(before, made.project);
-    api.update(() => after); chooseRegions(after, made.ids);
-    return true;
-  };
-  const remove = () => { const before = api.current(); api.update(() => settled(before, removeRegions(before, ids))); setUi({ clipIds: new Set() }); };
+  const { held } = edits, remove = () => edits.remove(ids), copy = () => { edits.copy(ids); }, cut = () => edits.cut(ids), paste = edits.paste, duplicate = () => edits.duplicate(ids);
   /** Steps with the keys are counted from where they began, so a region that passes over another leaves it whole. */
   const steps = useRef<{ base: Project; out: Project; ids: string; by: number } | null>(null);
   const shift = (by: number) => {
     const now = api.current(), s = steps.current, key = [...ids].join(), on = s && s.ids === key && s.out.clips === now.clips && s.out.blocks === now.blocks ? s : { base: now, by: 0 };
-    const from = { ...now, clips: on.base.clips, blocks: on.base.blocks }, first = Math.min(...regionsOf(from).filter((r) => ids.has(r.id)).map((r) => r.start)), total = Math.max(-first, on.by + by);
+    const from = { ...now, clips: on.base.clips, blocks: on.base.blocks }, total = Math.max(-firstOf(from, ids), on.by + by);
     const out = settled(from, moveRegions(from, ids, total));
     steps.current = { base: from, out, ids: key, by: total };
     api.update(() => out, { key: `clip-nudge-${key.slice(0, 80)}` });
@@ -119,26 +106,16 @@ export function useClipActions() {
   };
   const choose = (fits: (r: { start: number; end: number }) => boolean, none: string) => { const found = regionsOf(p).filter(fits); chooseRegions(p, found.map((r) => r.id)); if (!found.length) toast(none); };
 
-  // ---------- cut, copy and paste ----------
-  const copy = () => { const b = copyRegions(api.current(), ids); if (b) setBoard(b); return !!b; };
-  const cut = () => { if (copy()) remove(); };
-  const paste = (inPlace = false) => {
-    if (!held) return;
-    const before = api.current(), at = inPlace ? held.from : Math.round(engine.tick);
-    // The next one goes after it, so pasting again and again makes a row.
-    if (put(pasteRegions(before, held, at, inPlace ? null : getUi().trackId), before) && !inPlace && !engine.playing) engine.seek(at + held.length);
-  };
-
   // ---------- time ----------
   /** The playhead stays with what it stood in front of. */
   const timed = (r: Timed, done: () => void) => { if ('why' in r) { toast(r.why); return; } api.update(() => r.project); done(); };
   const without = (from: number, to: number) => { const t = engine.tick; if (t > from) engine.seek(t >= to ? t - (to - from) : from); };
   const cutTime = () => { if (range) timed(cutSong(api.current(), Math.round(range.start), Math.round(range.end)), () => { setUi({ loopRegion: null, clipIds: new Set() }); without(range.start, range.end); }); };
   const insertTime = () => { if (range) timed(insertSong(api.current(), Math.round(range.start), Math.round(range.end - range.start)), () => { if (engine.tick >= range.start && !engine.playing) engine.seek(range.start); }); };
-  const closeOne = () => { const before = api.current(), after = closeGap(before, ids); if (after === before) { toast(full); return; } api.update(() => settled(before, after)); setUi({ clipIds: new Set() }); };
+  const closeOne = () => { const before = api.current(), after = closeGap(before, ids); if (after === before) { toast(NO_ROOM); return; } api.update(() => settled(before, after)); setUi({ clipIds: new Set() }); };
   const closeAll = () => {
     const spans = covered(api.current(), ids).reverse();
-    let r: Timed = { project: removeRegions(api.current(), ids) };
+    let r: Timed = { project: clearRegions(api.current(), ids) };
     for (const { start, end } of spans) if ('project' in r) r = cutSong(r.project, start, end);
     if ('why' in r && r.why === WHOLE_BARS) r = { why: 'Chords and notes go by whole bars, and these regions do not. Close the gap on their own track, or put their ends on bar lines.' };
     timed(r, () => { setUi({ clipIds: new Set(), loopRegion: null }); for (const { start, end } of spans) without(start, end); });
@@ -154,37 +131,40 @@ export function useClipActions() {
   const trimTo = (end: boolean) => {
     const at = Math.round(engine.tick), before = api.current(), under = before.clips.filter((c) => ids.has(c.id) && c.start < at && clipEnd(before, c) > at);
     if (!under.length) { toast('Put the playhead inside the recording to trim it there.'); return; }
-    api.update(() => settled(before, under.reduce((x, c) => (end ? trimEnd(x, c.id, at, soundOf(c)) : trimStart(x, c.id, at)), before)));
+    api.update(() => settled(before, under.reduce((x, c) => (end ? dragEnd(x, c.id, at, soundOf(c)) : dragStart(x, c.id, at)), before)));
   };
-  const joinable = sounding.length > 1 && sounding.every((c) => c.trackId === sounding[0].trackId);
+  const joinable = canJoin(p, sounding);
   /** Make one new file of several recordings, as they sound now. Their own files stay in My Sounds, and undo brings the regions back. */
   const join = async () => {
     if (!joinable) return;
     const song = p.id, parts = [...sounding].sort((a, b) => a.start - b.start), tempo = tempoOf(p);
     setBusy('Joining recordings');
+    // The fade into a part that is not joined is made again where the new recording meets it.
+    const own = parts.every((c) => c.takes === parts[0].takes), first = own && jointsOf(p, parts[0]).head, last = own && jointsOf(p, parts[parts.length - 1]).tail;
+    const plain = (c: AudioClip) => ({ ...c, ...(first && c === parts[0] ? { fadeIn: 0 } : {}), ...(last && c === parts[parts.length - 1] ? { fadeOut: 0 } : {}) });
     try {
       const rate = Math.max(...parts.map((c) => nativeOr(audioFile(c.asset).info?.sampleRate))), sounds = [];
       for (const c of parts) {
         const b = await loadBuffer(c, rate);
         if (!b) { toast(`The file of ${c.name} is not on this device, so nothing was joined.`); return; }
-        sounds.push({ at: tempo.between(parts[0].start, c.start), channels: cutClip(b, c) });
+        sounds.push({ at: tempo.between(parts[0].start, c.start), channels: cutClip(b, plain(c)) });
       }
       const name = `${parts[0].name} joined`.slice(0, 80), { info } = await importAudio(await (await encodeWav(joinParts(sounds, rate), rate, 32)).arrayBuffer(), `${name}.wav`, 'audio/wav', 'bounce');
       const now = api.current();
       if (now.id !== song || parts.some((c) => !now.clips.includes(c))) { toast('The regions were changed while they were joined. The new file is in My Sounds.'); return; }
-      const groups = new Set(parts.map((c) => c.takes)), made = newClip({ trackId: parts[0].trackId, name, asset: info.id, start: parts[0].start, length: info.seconds, colour: parts[0].colour, takes: groups.size === 1 ? parts[0].takes : null });
-      api.update((prev) => addClips(removeRegions(prev, new Set(parts.map((c) => c.id))), [made]));
-      setUi({ clipIds: new Set([made.id]) });
+      const made = newClip({ trackId: parts[0].trackId, name, asset: info.id, start: parts[0].start, length: info.seconds, colour: parts[0].colour }), joined = joinRegions(now, parts, made);
+      if (joined.project === now) { toast(`${NO_ROOM} The new file is in My Sounds.`); return; }
+      api.update(() => joined.project);
+      setUi({ clipIds: new Set([joined.id]) });
     } catch { toast('These recordings could not be joined. Nothing was changed.', undefined, true); } finally { setBusy(null); }
   };
 
   const split = () => {
-    const at = engine.tick, r = splitClips(api.current(), ids, at);
+    const at = engine.tick, r = splitTakes(api.current(), ids, at);
     if (!r.ids.length) { toast('Put the playhead inside the recording to split it there.'); return; }
     api.update(() => r.project);
     setUi({ clipIds: new Set(r.ids) });
   };
-  const duplicate = () => { const before = api.current(); put(duplicateRegions(before, ids), before); };
   const reverse = () => api.update((prev) => mine.reduce((x, c) => { const info = audioFile(c.asset).info; return info ? reverseClip(x, c.id, shapedSeconds(info.seconds, c)) : x; }, prev));
   const normalise = () => {
     let quiet = 0;
@@ -225,8 +205,8 @@ export function useClipActions() {
     } catch { toast('This recording could not be exported.', undefined, true); }
   };
 
-  const edits = (): MenuItem[] => [
-    { id: 'cut', label: 'Cut', rule: some, run: cut }, { id: 'copy', label: 'Copy', run: copy },
+  const common = (): MenuItem[] => [
+    { id: 'cut', label: 'Cut', rule: true, run: cut }, { id: 'copy', label: 'Copy', run: copy },
     { id: 'paste', label: 'Paste at the playhead', disabled: !held, hint: held ? undefined : 'Nothing was copied', run: () => paste() },
     { id: 'duplicate', label: 'Duplicate', run: duplicate },
   ];
@@ -234,11 +214,12 @@ export function useClipActions() {
     { id: 'delete', label: 'Delete', danger: true, rule: true, run: remove },
     { id: 'gap', label: 'Close the gap', items: [{ id: 'one', label: 'Take out and close up this track', run: closeOne }, { id: 'all', label: 'Take out this time on every track', run: closeAll }] },
   ];
-  const items = (): MenuItem[] => (!some ? [...edits(), ...ends()] : [
+  const beats = p.blocks.filter((b) => ids.has(b.id));
+  const items = (): MenuItem[] => (!some ? [...blocks.own(beats), ...common(), ...ends()] : [
     { id: 'edit', label: 'Edit audio', run: () => showEditor('audio') },
     { id: 'split', label: 'Split at the playhead', run: split },
-    { id: 'join', label: 'Join to one recording', disabled: !joinable, hint: joinable ? undefined : 'Choose several on one track', run: () => void join() },
-    ...edits(),
+    { id: 'join', label: 'Join to one recording', disabled: !joinable, hint: joinable ? undefined : 'Choose several side by side on one track', run: () => void join() },
+    ...common(),
     { id: 'mute', label: 'Mute', checked: muted, rule: true, run: () => api.update((prev) => updateClips(prev, ids, { mute: !muted })) },
     { id: 'reverse', label: 'Reverse', checked: !!one?.reverse, run: reverse },
     { id: 'normalise', label: 'Normalise to −1 dB', run: normalise },
@@ -249,12 +230,9 @@ export function useClipActions() {
     { id: 'match', label: 'Match the tempo of the song', run: () => void match() },
     { id: 'export', label: 'Export region as WAV', disabled: !one, run: () => void exportClip() },
     { id: 'crossfade', label: 'Crossfade', disabled: !overlap, hint: overlap ? undefined : 'Choose two that overlap', run: () => api.update((prev) => crossfade(prev, ids)) },
-    ...(one?.takes ? [{ id: 'takes', label: 'Takes', items: takeItems() }] : []),
+    ...(one?.takes && takes ? [{ id: 'takes', label: 'Takes', items: takes.items() }] : []),
     ...ends(),
   ]);
-  const takeItems = (): MenuItem[] => p.clips.filter((c) => c.takes && c.takes === one?.takes).map((c, i) => ({
-    id: c.id, label: `Take ${i + 1}: ${c.name}`, checked: !c.mute, run: () => { api.update((prev) => chooseTake(prev, c.id)); setUi({ clipIds: new Set([c.id]) }); },
-  }));
 
   const why = 'no recording is selected', none = 'no region is selected', noRange = 'no loop region is set', noMarks = 'the song has no markers';
   const commands: Command[] = [
@@ -274,7 +252,7 @@ export function useClipActions() {
     { id: 'region.later', label: 'Move regions 10 ms later', timeline: true, menu: 'Edit', group: 'region', keys: ['Mod+Shift+ArrowRight'], repeat: true, hidden: true, enabled: any, why: none, run: () => nudgeFine(1) },
     { id: 'region.earlier', label: 'Move regions 10 ms earlier', timeline: true, menu: 'Edit', group: 'region', keys: ['Mod+Shift+ArrowLeft'], repeat: true, hidden: true, enabled: any, why: none, run: () => nudgeFine(-1) },
     { id: 'clip.split', label: 'Split recording at the playhead', menu: 'Edit', group: 'clip', keys: ['Alt+P'], enabled: some, why, run: split },
-    { id: 'clip.join', label: 'Join recordings', menu: 'Edit', group: 'clip', keys: ['Alt+Shift+J'], enabled: joinable, why: 'choose several recordings on one track', run: () => void join() },
+    { id: 'clip.join', label: 'Join recordings', menu: 'Edit', group: 'clip', keys: ['Alt+Shift+J'], enabled: joinable, why: 'choose several recordings side by side on one track', run: () => void join() },
     { id: 'clip.reverse', label: 'Reverse recording', menu: 'Edit', group: 'clip', enabled: some, why, run: reverse },
     { id: 'clip.normalise', label: 'Normalise recording', menu: 'Edit', group: 'clip', enabled: some, why, run: normalise },
     { id: 'clip.trimstart', label: 'Trim the start of the recording to the playhead', menu: 'Edit', group: 'clip', keys: ['Alt+Shift+E'], hidden: true, enabled: some, why, run: () => trimTo(false) },
@@ -297,5 +275,5 @@ export function useClipActions() {
     if (!e.repeat || c.repeat) c.run();
     return true;
   };
-  return { busy, trackId, chosen: ids, place, placeSound, placeStored, pick, remove, nudge, walk, key, items, takeItems, commands };
+  return { busy, trackId, chosen: ids, place, placeSound, placeStored, pick, remove, nudge, walk, key, items, commands };
 }

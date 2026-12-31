@@ -135,7 +135,7 @@ test.describe('the drum studio', () => {
     await page.keyboard.press('ArrowDown');
     await expect(bar).toHaveAttribute('aria-valuenow', '84');
 
-    await drums(page).getByRole('button', { name: '32', exact: true }).click();
+    await drums(page).getByRole('button', { name: '2 bars', exact: true }).click();
     await expect(step(page, 'Kick', 17)).toHaveAttribute('aria-pressed', 'true');
     await drums(page).getByRole('button', { name: 'Place at playhead' }).click();
     await drums(page).getByRole('button', { name: 'Add to the end' }).click();

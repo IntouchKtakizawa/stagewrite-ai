@@ -10,6 +10,8 @@ import { mixLevels } from './mix';
 import { INSTRUMENT_INFO, instrumentLabel, type DrumVoice, type InstrumentId } from './presets';
 
 const DRUM_NOTES: Record<DrumVoice | 'crash', number> = { kick: 36, snare: 38, hat: 42, open: 46, ride: 51, tom: 45, crash: 49 };
+/** The key that stands for a drum in a MIDI file and in the kits. */
+export const hitKeyOf = (drum: DrumVoice | 'crash'): number => DRUM_NOTES[drum];
 const DRUM_CHANNEL = 9;
 
 /** A growing byte list. Plain arrays with spread overflow the stack on long songs. */

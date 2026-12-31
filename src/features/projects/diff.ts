@@ -4,8 +4,9 @@ import { barsUntil } from '../../music/metre';
 import { tsFullLabel } from '../../music/timing';
 import { layoutSong } from '../../audio/arrange';
 import { effectOf } from '../../audio/fx/registry';
-import type { AudioClip, Insert } from '../../state/daw';
+import { BAND_CHANNELS, type AudioClip, type Insert } from '../../state/daw';
 import { sameSong } from '../../state/library';
+import { bandName } from '../../state/project';
 import type { Project, Section } from '../../state/schema';
 
 const many = (n: number, one: string, more = `${one}s`) => `${n.toLocaleString('en-GB')} ${n === 1 ? one : more}`;
@@ -80,8 +81,11 @@ function clipChanges(a: Project, b: Project, out: string[]) {
 
 function studioChanges(a: Project, b: Project, out: string[]) {
   clipChanges(a, b, out);
+  for (const id of BAND_CHANNELS) if (a.band.includes(id) !== b.band.includes(id)) out.push(`"${bandName(b.band.includes(id) ? b : a, id)}" ${b.band.includes(id) ? 'back' : 'deleted'}`);
+  const place = (p: Project) => JSON.stringify([p.order, p.looks, p.stacks]);
+  if (!strangers(a.tracks, b.tracks) && place(a) !== place(b)) out.push('Tracks arranged, named or coloured differently');
   // Buses, and what is on the channels. A copy has other ids, so names stand in for them there.
-  const channels = (p: Project) => new Map([['chords', 'Chords'], ['bass', 'Bass'], ['drums', 'Drums'], ['master', 'Master'], ...p.tracks.map((t) => [t.id, t.name]), ...p.buses.map((t) => [t.id, t.name])] as [string, string][]);
+  const channels = (p: Project) => new Map([...BAND_CHANNELS.map((id) => [id, bandName(p, id)]), ['master', 'Master'], ...p.tracks.map((t) => [t.id, t.name]), ...p.buses.map((t) => [t.id, t.name])] as [string, string][]);
   const names = new Map([...channels(a), ...channels(b)]);
   if (!strangers(a.buses, b.buses)) {
     compareParts(a.buses, b.buses, 'bus', out);
@@ -91,7 +95,7 @@ function studioChanges(a: Project, b: Project, out: string[]) {
   const copied = strangers(a.tracks, b.tracks);
   if (!copied) {
     const effectName = (i: Insert) => effectOf(i.type)?.name ?? i.type;
-    const settings = new Set<string>(), routing = new Set<string>();
+    const settings = new Set<string>(), routing = new Set<string>(), inputs = new Set<string>(), knobs = new Set<string>();
     for (const id of new Set([...Object.keys(a.strips), ...Object.keys(b.strips)])) {
       const was = a.strips[id], is = b.strips[id], channel = names.get(id) ?? 'a channel';
       // A track that came or went took its effects along, which has been said already.
@@ -100,9 +104,13 @@ function studioChanges(a: Project, b: Project, out: string[]) {
       for (const i of y) if (!x.some((q) => q.id === i.id)) out.push(`${effectName(i)} added to "${channel}"`);
       for (const i of x) if (!y.some((q) => q.id === i.id)) out.push(`${effectName(i)} removed from "${channel}"`);
       if (x.some((i) => { const now = y.find((q) => q.id === i.id); return now && JSON.stringify(now) !== JSON.stringify(i); }) || x.filter((i) => y.some((q) => q.id === i.id)).map((i) => i.id).join() !== y.filter((i) => x.some((q) => q.id === i.id)).map((i) => i.id).join()) settings.add(channel);
+      if ((was?.trim ?? 0) !== (is?.trim ?? 0) || !!was?.invert !== !!is?.invert) inputs.add(channel);
+      if (JSON.stringify(was?.macros ?? []) !== JSON.stringify(is?.macros ?? [])) knobs.add(channel);
       if (JSON.stringify([was?.sends ?? [], was?.output ?? 'master']) !== JSON.stringify([is?.sends ?? [], is?.output ?? 'master'])) routing.add(channel);
     }
     if (settings.size) out.push(`Effect settings changed on ${list([...settings])}`);
+    if (inputs.size) out.push(`Input level or polarity changed on ${list([...inputs])}`);
+    if (knobs.size) out.push(`Macro knobs changed on ${list([...knobs])}`);
     if (routing.size) out.push(`Sends or output changed on ${list([...routing])}`);
   }
   if (!strangers(a.automation, b.automation)) {
@@ -115,7 +123,7 @@ function studioChanges(a: Project, b: Project, out: string[]) {
     if (edited.length) out.push(`Steps changed in ${list(edited.map(([, y]) => y.name))}`);
   } else if (a.patterns.length !== b.patterns.length) out.push(`${many(b.patterns.length, 'pattern')} instead of ${a.patterns.length}`);
   if (!strangers(a.blocks, b.blocks) && tally(a.blocks, b.blocks).added + tally(a.blocks, b.blocks).removed + tally(a.blocks, b.blocks).changed) out.push('Patterns placed differently on the timeline');
-  const tempo = (p: Project) => JSON.stringify(p.tempo.map((t) => [t.tick, t.bpm]));
+  const tempo = (p: Project) => JSON.stringify(p.tempo.map((t) => [t.tick, t.bpm, !!t.glide]));
   if (tempo(a) !== tempo(b)) out.push(!b.tempo.length ? 'Tempo changes removed' : !a.tempo.length ? `${many(b.tempo.length, 'tempo change')} added` : 'Tempo changes edited');
   const marks = (p: Project) => JSON.stringify(p.markers.map((m) => [m.tick, m.name]));
   if (marks(a) !== marks(b)) out.push(a.markers.length === b.markers.length ? 'Markers moved or renamed' : `${many(Math.abs(b.markers.length - a.markers.length), 'marker')} ${b.markers.length > a.markers.length ? 'added' : 'removed'}`);
@@ -143,12 +151,20 @@ export function describeChanges(a: Project, b: Project): string[] {
   const home = (s: Section) => (s.key ? keyLabelOf(s.key) : ''), rekeyed = b.sections.filter((s) => { const was = old.get(s.id); return was && home(was) !== home(s); });
   if (rekeyed.length) out.push(`Key changed in ${list(rekeyed.map((s) => s.name))}`);
   if (reworked.length) out.push(`Chords changed in ${list(reworked.map((s) => s.name))}`);
+  /** Kept sections and tracks in which something has changed, by name. */
+  const differs = <T extends { id: string; name: string }>(x: T[], y: T[], part: (t: T) => unknown) => y.filter((t) => { const was = x.find((q) => q.id === t.id); return was && JSON.stringify(part(was) ?? null) !== JSON.stringify(part(t) ?? null); }).map((t) => t.name);
+  const beats = differs(a.sections, b.sections, (s) => s.drums), moves = differs(a.sections, b.sections, (s) => s.controls), colours = differs(a.sections, b.sections, (s) => s.colour), arps = differs(a.tracks, b.tracks, (t) => t.arp);
+  if (beats.length) out.push(`Drum beat changed in ${list(beats)}`);
+  if (moves.length) out.push(`Pedal, wheel or pitch bend changed in ${list(moves)}`);
+  if (colours.length) out.push(`Colour changed of ${list(colours)}`);
+  if (arps.length) out.push(`Arpeggiator changed on ${list(arps)}`);
   const { added, removed } = noteChanges(a, b);
   if (added && removed) out.push(`${many(Math.max(added, removed), 'note')} changed${added !== removed ? `, ${many(Math.abs(added - removed), 'note')} ${added > removed ? 'more' : 'fewer'}` : ''}`);
   else if (added) out.push(`${many(added, 'note')} added`);
   else if (removed) out.push(`${many(removed, 'note')} removed`);
   studioChanges(a, b, out);
   if (a.notes !== b.notes) out.push('Lyrics changed');
+  if (a.memo !== b.memo) out.push('Project notes changed');
   if (JSON.stringify(a.playback) !== JSON.stringify(b.playback)) out.push('Band or drum settings changed');
   const sound = (p: Project) => JSON.stringify(p.tracks.map((t) => [t.instrument, t.volume, t.pan, t.mute, t.solo, t.patch]));
   if (a.tracks.length === b.tracks.length && sound(a) !== sound(b)) out.push('Track instruments or levels changed');

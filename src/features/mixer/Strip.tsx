@@ -15,6 +15,7 @@ import { dbLabel, dbToGain, FADER_MARKS, gainToPos, panLabel } from '../band/tap
 import { TrackIcon } from '../band/icons';
 import { howOf, useHold, type Chosen } from '../band/selection';
 import type { useChannelActions } from '../band/useChannelActions';
+import { LinkButton } from '../meters/LinkButton';
 import { ClipLight, StereoMeter } from './Meter';
 import { Rack } from './Rack';
 import { isWide, turnStrip, useView } from './view';
@@ -73,6 +74,7 @@ export function StackTab({ channel: c, actions: a, chosen }: { channel: Channel;
     <div className="strip-stack" style={{ '--c': c.colour } as CSSProperties} role="group" aria-label={`Folder ${c.name}`} data-stack={c.id}>
       <button type="button" className="strip-fold" aria-expanded={!c.closed} aria-label={`${c.closed ? 'Unfold' : 'Fold'} ${c.name}`} title={c.closed ? 'Unfold' : 'Fold'} onClick={() => a.fold(c.id, !c.closed)}><IconChevron size={13} /></button>
       <button type="button" className="strip-stack-name" title={`Choose the ${c.sound} of ${c.name}`} onClick={() => chosen.all(c.members!)}>{c.name}</button>
+      <LinkButton id={c.id} name={c.name} link={a.link} />
     </div>
   );
 }

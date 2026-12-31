@@ -1,14 +1,14 @@
 // The key of a section: its own, or that of the song. Changing it, moving a section with it, and the names its notes go by.
 import { clampPitch } from '../music/notes';
 import { prefersFlats, transposeChord } from '../music/theory';
-import { sectionKey, updateSection, type Project, type Section, type SongKey } from './project';
+import { playsPads, sectionKey, updateSection, type Project, type Section, type SongKey } from './project';
 
 const turn = (pc: number, semis: number) => (((pc + semis) % 12) + 12) % 12;
 export const sameKey = (a: SongKey, b: SongKey) => a.tonic === b.tonic && a.mode === b.mode;
 
 /** Move the chords and notes of one section, and its key if it has one of its own. A section in the key of the song stays in it. */
 export function transposeSection(p: Project, index: number, semis: number): Project {
-  const drums = new Set(p.tracks.filter((t) => t.kind === 'drum').map((t) => t.id));
+  const drums = new Set(p.tracks.filter(playsPads).map((t) => t.id));
   return updateSection(p, index, (s) => ({
     ...s, ...(s.key ? { key: { ...s.key, tonic: turn(s.key.tonic, semis) } } : {}),
     chords: s.chords.map((c) => transposeChord(c, semis)),

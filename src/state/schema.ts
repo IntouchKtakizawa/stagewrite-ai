@@ -57,6 +57,8 @@ export interface Section {
 /** audio: holds recordings and imported sound. instrument and drum: hold notes. */
 export type TrackKind = 'instrument' | 'audio' | 'drum';
 
+/** Each key of it is a sound of its own: a kit or a chopped recording. It plays patterns, and is not moved to another key. */
+export const playsPads = (t: Pick<Track, 'kind' | 'patch'>) => t.kind === 'drum' || t.patch?.type === 'pads';
 export interface Track {
   id: string;
   name: string;

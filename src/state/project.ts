@@ -8,7 +8,7 @@ import { refitChords } from '../music/refit';
 import { formatOf, OLD_FORMAT, stamped } from './format';
 import { thawChanged } from './freeze';
 import { resized, withSections } from './ripple';
-import { BAND_CHANNELS, cleanDaw, emptyDaw, LIMITS, TRACK_BASE, playbackForGenre, sectionSig, type BandChannel, type ChannelLook, type PlaybackSettings, type Project, type Section, type Track } from './schema';
+import { BAND_CHANNELS, cleanDaw, emptyDaw, LIMITS, playsPads, TRACK_BASE, playbackForGenre, sectionSig, type BandChannel, type ChannelLook, type PlaybackSettings, type Project, type Section, type Track } from './schema';
 import {
   acceptOverwrite, acceptRemote, addSnapshot, checkOpenSong, getCurrentId, getSong, isUnsaved, journalWaiting, keepChangesBeside, onRemoteChange,
   openInEditor, readSong, sameSong, sameWork, saveOpen, setCurrentId, writeJournal,
@@ -180,7 +180,7 @@ export const transposeSong = (p: Project, semis: number): Project => ({
   })),
 });
 /** The pitches of a drum track are its pads, which no key moves. */
-const isDrum = (p: Project, trackId: string) => p.tracks.find((t) => t.id === trackId)?.kind === 'drum';
+const isDrum = (p: Project, trackId: string) => p.tracks.some((t) => t.id === trackId && playsPads(t));
 
 /**
  * Give one section a metre of its own, or null for that of the song. Its chords stay in their bars and its notes where
