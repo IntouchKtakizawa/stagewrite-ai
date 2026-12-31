@@ -72,9 +72,10 @@ const SAME_START = 0.25;
 /**
  * Add new recordings, unless the song has no room for them. Whatever was under them stays as another take.
  * Singing the same thing again replaces the older take, however long either is. Punching in, or beginning
- * somewhere else, replaces that part only, and the older take goes on around it.
+ * somewhere else, replaces that part only, and the older take goes on around it. `reach` is how far this
+ * recording could go: to the end of the loop it went round, or 0 when it was punched in.
  */
-export function addRecording(p: Project, clips: readonly AudioClip[], punched = false): Project {
+export function addRecording(p: Project, clips: readonly AudioClip[], reach = Infinity): Project {
   if (!clips.length) return p;
   const tempo = tempoOf(p), { trackId } = clips[0], start = Math.min(...clips.map((c) => c.start)), end = Math.max(...clips.map((c) => clipEnd(p, c)));
   const under = p.clips.filter((c) => c.trackId === trackId && tempo.between(c.start, end) > MIN_CLIP_SECONDS && tempo.between(start, clipEnd(p, c)) > MIN_CLIP_SECONDS);
@@ -93,7 +94,8 @@ export function addRecording(p: Project, clips: readonly AudioClip[], punched = 
   const fresh = clips.map((c, i) => ({ ...c, take: comp.lanes.length + i + 1 })), chosen = fresh.find((c) => !c.mute) ?? fresh[fresh.length - 1];
   const part = { start: chosen.start, end: clipEnd(p, chosen), from: { ...chosen, mute: false }, id: null, take: chosen.take }, first = Math.min(...comp.parts.map((q) => q.start));
   const passages = new Set(under.map((c) => c.takes ?? c.id));
-  const again = !punched && passages.size === 1 && Math.abs(tempo.between(first, chosen.start)) < SAME_START;
+  const last = Math.max(...comp.parts.map((q) => q.end));
+  const again = passages.size === 1 && (reach === Infinity || tempo.between(reach, last) < SAME_START) && reach > 0 && Math.abs(tempo.between(first, chosen.start)) < SAME_START;
   const members = new Set(withTakes(p, under.map((c) => c.id)));
   return writeComp(p, { ...comp, lanes: [...comp.lanes, ...fresh], parts: again ? [part] : over(tempo, comp.parts, part) }, members);
 }

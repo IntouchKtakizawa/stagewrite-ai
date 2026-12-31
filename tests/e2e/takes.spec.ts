@@ -136,6 +136,28 @@ test('deleting what is heard brings back another take, and a moved phrase keeps 
   await expect.poll(async () => (await clips(page)).map((c) => c.mute)).toEqual([true, false]);
 });
 
+test('the head of a take stands for the passage at the playhead', async ({ page }) => {
+  await openStudio(page, { mode: 'studio', editor: 'mixer', pane: 'editor' });
+  const seek = async (x: number) => { const r = (await page.locator('.arr-ruler').boundingBox())!; await page.mouse.click(r.x + x, r.y + r.height - 4); };
+  await record(page, 1400, 1); await record(page, 1400, 2);
+  await seek(500);
+  await record(page, 1400, 3); await record(page, 1400, 4);
+  await page.getByRole('button', { name: 'Show 2 takes' }).first().click();
+  await expect(page.locator('.take-clip')).toHaveCount(4);
+  await page.locator('.arr-lanes [data-section]').first().click();
+  const use = async (x: number) => {
+    await seek(x);
+    await page.getByRole('button', { name: /^Take 1 of .* menu$/ }).click();
+    await page.getByRole('menuitem', { name: /Use the whole take/ }).or(page.getByRole('menuitemcheckbox', { name: /Use the whole take/ })).click();
+    // Nothing stays selected, so that only the playhead can say which passage is meant.
+    await page.locator('.arr-lanes [data-section]').first().click();
+  };
+  await use(540);
+  await expect.poll(async () => (await clips(page)).map((c) => c.mute)).toEqual([true, false, false, true]);
+  await use(40);
+  await expect.poll(async () => (await clips(page)).map((c) => c.mute)).toEqual([false, true, false, true]);
+});
+
 test('Record pressed in a playing song begins there, and pressed again it leaves the song playing', async ({ page }) => {
   await openStudio(page, { mode: 'studio', editor: 'mixer', pane: 'editor' });
   await record(page, 5000, 1);
@@ -171,6 +193,7 @@ test('takes are chosen with a finger, and the rows still scroll up and down', as
   await page.getByRole('button', { name: /^Take 1 of .* menu$/ }).tap();
   const item = page.getByRole('menuitem', { name: 'Listen' });
   await expect(item).toBeVisible();
-  expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(40);
+  // Every menu of the app has items of this height.
+  await expect.poll(async () => (await item.boundingBox())!.height).toBeGreaterThanOrEqual(42);
   await context.close();
 });

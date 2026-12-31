@@ -1,6 +1,6 @@
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { useAudition } from '../../app/audition';
-import { useTransport } from '../../app/transport';
+import { usePlayhead } from '../../app/transport';
 import { MenuButton } from '../../components/Menu';
 import { IconMore, IconPlay, IconStop } from '../../components/Icons';
 import type { Channel } from '../band/channels';
@@ -10,8 +10,9 @@ import './takes.css';
 /** The head of a row of takes: hear it, or open what can be done with it. */
 export function TakeHeader({ channel: c, phone, takes }: { channel: Channel; phone: boolean; takes: Takes }) {
   const { track, number } = c.take!;
-  // Which passage it stands for follows the playhead, which only comes to rest when playing stops.
-  useTransport((s) => s.status);
+  // Which passage it stands for follows the playhead.
+  const [, setAt] = useState<string>();
+  usePlayhead(() => setAt(takes.inRow(track, number)?.id));
   const take = takes.inRow(track, number), heard = useAudition((a) => !!take && a?.key === `take:${take.id}`);
   if (!take) return <div className="arr-head take" />;
   const label = `${c.name} of ${c.sound}`;

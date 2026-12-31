@@ -171,6 +171,12 @@ describe('recording over what is there', () => {
       expect(formatOf(p)).toBe(OLD_FORMAT);
     }
   });
+  it('leaves what comes after the loop when the rounds of a loop are recorded at its start', () => {
+    const rounds = [clip({ id: 'm', length: 2, takes: 'r', mute: true }), clip({ id: 'n', length: 2, takes: 'r' })];
+    expect(heard(addRecording(song(clip({ id: 'a' })), rounds, 2 * S))).toEqual([['n', 0, 2], ['a', 2, 8]]);
+    // An older take of the same loop is replaced whole, though this one was stopped a little early.
+    expect(heard(addRecording(song(clip({ id: 'a', length: 2 })), [clip({ id: 'n', length: 1.7 })], 2 * S))).toEqual([['n', 0, 1.7]]);
+  });
   it('leaves the next recording alone when it reaches into it', () => {
     const p = song(clip({ id: 'a', length: 2 }), clip({ id: 'b', start: 3 * S, length: 5 }));
     expect(heard(addRecording(p, fresh({ start: 0, length: 4 })))).toEqual([['n', 0, 4], ['b', 4, 8]]);
@@ -182,14 +188,14 @@ describe('recording over what is there', () => {
     expect(new Set(p.clips.map((c) => c.takes)).size).toBe(1);
   });
   it('replaces only its own part when it is punched in, also into parts of takes', () => {
-    const p = addRecording(three(), fresh({ start: 3 * S, length: 2 }), true);
+    const p = addRecording(three(), fresh({ start: 3 * S, length: 2 }), 0);
     expect(heard(p)).toEqual([['c', 0, 3], ['n', 3, 5], ['c', 5, 8]]);
     sound(p);
-    const q = addRecording(p, [clip({ id: 'm', start: 4 * S, length: 2 })], true);
+    const q = addRecording(p, [clip({ id: 'm', start: 4 * S, length: 2 })], 0);
     expect(heard(q)).toEqual([['c', 0, 3], ['n', 3, 4], ['m', 4, 6], ['c', 6, 8]]);
     expect(lanesOf(q, 'g').map((c) => c.take)).toEqual([1, 2, 3, 4, 5]);
     sound(q);
-    expect(heard(addRecording(song(clip({ id: 'a' })), fresh({ start: 0, length: 2 }), true))).toEqual([['n', 0, 2], ['a', 2, 8]]);
+    expect(heard(addRecording(song(clip({ id: 'a' })), fresh({ start: 0, length: 2 }), 0))).toEqual([['n', 0, 2], ['a', 2, 8]]);
   });
   it('joins two passages that it reaches over', () => {
     const p = song(clip({ id: 'a', length: 3, takes: 'g', mute: true }), clip({ id: 'b', length: 3, takes: 'g' }), clip({ id: 'd', start: 4 * S, length: 3 }));

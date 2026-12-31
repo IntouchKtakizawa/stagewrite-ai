@@ -281,7 +281,7 @@ export async function stopRecording(playOn = false): Promise<void> {
   run = null;
   set({ status: 'saving' });
   r.latency = roundTrip();
-  const legs = [...engine.journey], until = engine.ctx!.currentTime - engine.outputLatency;
+  const legs = [...engine.journey], until = engine.ctx!.currentTime - engine.outputLatency, reach = r.punch || r.live ? 0 : engine.round?.end ?? Infinity;
   // What was there before is heard again from here on.
   if (playOn && r.live) desk.join({ ...r.live, to: Math.min(r.live.to, Math.max(r.live.from + 1, engine.tick)) }); else desk.halt();
   // What was sung just before the button was pressed is still on its way in.
@@ -296,12 +296,12 @@ export async function stopRecording(playOn = false): Promise<void> {
     const { info } = await importAudio(await wav(pcm), `${r.name}.wav`, 'audio/wav', 'recording');
     kept = true;
     const clips = clipsFrom({ trackId: r.take.trackId, name: r.name, asset: info.id, legs, until, from: pcm.from, seconds, latency: r.latency, punch: r.punch });
-    const p = api.current(), punched = !!r.punch || !!r.live;
+    const p = api.current();
     if (p.id !== r.take.songId || !p.tracks.some((t) => t.id === r.take.trackId)) toast(`${r.name} is stored in My Sounds. Its track is not in the open song.`, undefined, true);
     else if (!clips.length) toast(r.punch ? 'Nothing was recorded: playback did not reach the loop region.' : 'The recording was too short to keep.');
-    else if (addRecording(p, clips, punched) === p) toast(`${r.name} is stored in My Sounds. The song holds no more regions.`, undefined, true);
+    else if (addRecording(p, clips, reach) === p) toast(`${r.name} is stored in My Sounds. The song holds no more regions.`, undefined, true);
     else {
-      api.update((prev) => addRecording(prev, clips, punched));
+      api.update((prev) => addRecording(prev, clips, reach));
       setUi({ clipIds: new Set([clips.find((c) => !c.mute)!.id]), trackId: r.take.trackId });
       if (pcm.lost > 0.002) toast(`The browser could not keep up and lost ${Math.round(pcm.lost * 1000)} ms of sound. Close other tabs before the next take.`, undefined, true);
       else if (clipped) toast('The input was too loud and is distorted. Turn it down and record again.', undefined, true);
