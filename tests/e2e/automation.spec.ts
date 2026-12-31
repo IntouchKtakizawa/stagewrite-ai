@@ -71,3 +71,30 @@ test('regions come back, tracks can be taller, and it is readable', async ({ pag
   expect(await axe(page)).toEqual([]);
   await page.screenshot({ path: info.outputPath('tall.png') });
 });
+
+test('markers and changes of tempo stand on the timeline', async ({ page }, info) => {
+  const kept = () => storedSong<{ markers: { name: string; tick: number }[]; tempo: { tick: number; bpm: number }[] }>(page);
+  await page.keyboard.press('Alt+a');
+  await page.keyboard.press('Alt+j');
+  const flag = page.getByRole('button', { name: 'Marker Marker 1, bar 1' });
+  await flag.dblclick();
+  await page.getByLabel('Name', { exact: true }).last().fill('Intro');
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect.poll(async () => (await kept()).markers).toMatchObject([{ name: 'Intro', tick: 0 }]);
+  const r = (await page.locator('.arr-ruler').boundingBox())!, bar = await page.locator('.arr-bar.numbered').nth(1).evaluate((el) => (el as HTMLElement).offsetLeft);
+  await page.mouse.click(r.x + 2 * bar, r.y + r.height - 5);
+  await page.keyboard.press('Alt+b');
+  const tempo = page.getByRole('spinbutton', { name: 'Tempo from here' });
+  await tempo.focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown');
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect.poll(async () => (await kept()).tempo).toMatchObject([{ tick: 3840, bpm: 100 }]);
+  const change = page.getByRole('button', { name: 'Tempo 100 BPM, bar 3' });
+  await change.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(async () => (await kept()).tempo[0].tick).toBeGreaterThan(3840);
+  expect(await axe(page)).toEqual([]);
+  await page.screenshot({ path: info.outputPath('marks.png') });
+  await page.keyboard.press('Delete');
+  await expect.poll(async () => (await kept()).tempo).toEqual([]);
+});

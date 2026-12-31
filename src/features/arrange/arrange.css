@@ -191,3 +191,14 @@
 .arr-auto .point .reach { fill: transparent; stroke: none; }
 .arr-auto .point.chosen circle:not(.reach) { fill: var(--accent); stroke: var(--accent); }
 .arr-auto-value { position: absolute; transform: translate(10px, -50%); padding: 1px 6px; font: 400 var(--t-xs) var(--font-mono); color: var(--paper); background: var(--text); border-radius: var(--r-1); white-space: nowrap; pointer-events: none; }
+
+/* Markers and changes of tempo have a row of their own, which is there only when it is needed. */
+.arr[data-marks] { --arr-marks: 22px; }
+.arr[data-marks][data-compact] { --arr-marks: 44px; }
+.arr-canvas { grid-template-rows: calc(var(--arr-ruler) + var(--arr-marks, 0px) + var(--arr-lane)) auto; }
+.arr[data-marks] .arr-top { grid-template-rows: var(--arr-ruler) var(--arr-marks) var(--arr-lane); }
+.arr-loop-line { top: calc(var(--arr-ruler) + var(--arr-marks, 0px) + var(--arr-lane)); }
+.arr-marks { position: relative; border-top: 1px solid var(--line); overflow: hidden; }
+.arr-mark { position: absolute; top: 2px; bottom: 2px; padding: 0 7px 0 6px; font-size: var(--t-xs); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 0 var(--r-1) var(--r-1) 0; background: var(--surface-3); color: var(--text); touch-action: none; cursor: grab; }
+.arr-mark.tempo { background: none; box-shadow: inset 1px 0 var(--text), inset 0 0 0 1px var(--line-strong); font-family: var(--font-mono); }
+.arr-mark:hover { background: var(--line-strong); }
