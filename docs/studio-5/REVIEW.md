@@ -5,7 +5,7 @@ kind of customer. **They are simulations, not people.** They clicked, typed and 
 and the microphone was Chrome's artificial one. No real customer has tried Studio 5.
 
 They tried 187 tasks: 107 were done, 73 were done with trouble and 7 failed. No finding was a blocker. Eight agents
-then worked through the findings. The table shows what became of them, by the word of the agent that did the work.
+then worked through the findings. The table shows what became of them, as the agent that did the work reported it.
 
 | Severity | Fixed | Partly | Left on purpose | Open |
 | --- | --- | --- | --- | --- |

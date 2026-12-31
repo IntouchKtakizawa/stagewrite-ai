@@ -2,9 +2,9 @@
 
 Written by `tests/bench/bench.mjs`. Run it again with `npx vite build && node tests/bench/bench.mjs`.
 
-- When: 2026-12-31 19:01 UTC, in 51 s
+- When: 2026-12-31 23:44 UTC, in 43 s
 - Where: Apple M1 Pro, 8 cores, 16 GB, Chrome 159.0.8154.113, headless
-- Other work on the computer: load average 18.2 before and 16.3 after. Above 8 the numbers are worse than those of an idle computer.
+- Other work on the computer: load average 4.1 before and 4.0 after. Above 8 the numbers are worse than those of an idle computer.
 
 ## Working out the sound
 
@@ -12,12 +12,12 @@ Written by `tests/bench/bench.mjs`. Run it again with `npx vite build && node te
 
 | Tracks | What is on them | Time, ms | Times real time |
 | ---: | ---: | ---: | ---: |
-| 10 | One recording each | 484 | 3.1 |
-| 50 | One recording each | 1971 | 0.8 |
-| 100 | One recording each | 3741 | 0.4 |
-| 10 | Piano, four notes at a time | 536 | 2.8 |
-| 50 | Piano, four notes at a time | 3123 | 0.5 |
-| 100 | Piano, four notes at a time | 5623 | 0.3 |
+| 10 | One recording each | 337 | 4.4 |
+| 50 | One recording each | 1546 | 1.0 |
+| 100 | One recording each | 3227 | 0.5 |
+| 10 | Piano, four notes at a time | 476 | 3.2 |
+| 50 | Piano, four notes at a time | 2411 | 0.6 |
+| 100 | Piano, four notes at a time | 4511 | 0.3 |
 
 ## The interface
 
@@ -25,6 +25,6 @@ The built app at 1440 by 900 with the mixer open, 16 regions and two effects on 
 
 | Tracks | Regions in the song | Regions drawn | Open the song, ms | Frame, middle, ms | Frame, slowest 5%, ms | JavaScript memory, MB |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 10 | 160 | 160 | 143 | 16.7 | 16.7 | 11 |
-| 50 | 800 | 336 | 283 | 16.7 | 16.8 | 15 |
-| 64 | 1024 | 336 | 303 | 16.7 | 16.8 | 16 |
+| 10 | 160 | 160 | 152 | 16.7 | 16.8 | 12 |
+| 50 | 800 | 336 | 254 | 16.7 | 16.7 | 17 |
+| 64 | 1024 | 336 | 277 | 16.7 | 16.8 | 18 |

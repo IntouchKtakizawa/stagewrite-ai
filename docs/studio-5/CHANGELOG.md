@@ -24,6 +24,13 @@ Version 5.0.0-beta.1. Not released yet. Everything here is on the branch `feat/s
 - The first beat of an export was up to 8 dB too quiet. This is so in version 4 too.
 - After the page was held up, recordings that were sounding were started a second time over themselves.
 - A hit at the very start of a stretched or tuned recording was all but lost.
+- With the mixer open, playback drew 15 frames a second on a computer slowed down six times, and now draws 60.
+- Deleting a recording could bring a rejected take back, and singing only an opening again silenced the rest of the first take.
+- Recordings in later sections stayed behind when an earlier section became longer.
+- Another metre pulled the chords and the written notes of a section apart and cut its last note.
+- Instruments of the library were written as a grand piano into MIDI and MusicXML files, and markers were left out.
+- Space pressed the last clicked button after a dialog instead of starting the song.
+- The tuner always listened to the first input, whatever was chosen for recording.
 - A likely cause of the failing Cloudflare previews: `wrangler.jsonc` had no `previews`. Only a pushed branch can prove it.
 
 ## Changed

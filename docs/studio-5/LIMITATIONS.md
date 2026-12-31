@@ -17,7 +17,8 @@ What a browser cannot do, what was left out, and what was never tried. The state
 - Exchange with other studios as a DAWproject file, compressed SoundFonts (SF3), folders in folders, parallel effect chains.
 - A generated drummer that follows a song, a launcher for loops, and stutter effects to perform with.
 - Editing inside the spectrum, and turning recorded chords into notes.
-- Automation of mute, bypass and instrument knobs.
+- Automation of mute, bypass and instrument knobs. For a filter sweep the automation list offers a Filter effect.
+- Parts for transposing instruments (horn, trumpet, clarinet) and the alto and tenor clefs.
 - MIDI brought into the open song. It opens as a new one.
 
 ## Worth knowing
