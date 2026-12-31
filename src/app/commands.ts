@@ -1,6 +1,8 @@
 // Every action in the app is a command. Menus, toolbar tooltips, keyboard shortcuts, the command
 // palette and the shortcut list are all generated from this registry, so they cannot disagree.
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { levelOfCommand, WORDS, type Level } from './levels';
+import { raiseLevel } from './studio';
 
 export type MenuId = 'File' | 'Edit' | 'Song' | 'Notes' | 'Playback' | 'View' | 'Help';
 export const MENUS: MenuId[] = ['File', 'Edit', 'Song', 'Notes', 'Playback', 'View', 'Help'];
@@ -25,16 +27,28 @@ export interface Command {
   repeat?: boolean;
   /** It changes regions on the timeline, so its keys do nothing while the editor below has the focus. */
   timeline?: boolean;
+  /** The lowest level at which it has its control on the screen. Filled in from levels.ts. Menus leave out what is hidden; the command search never does. */
+  level?: Level;
+  /** Other words it is found by. Filled in from levels.ts. */
+  words?: string;
 }
 
-const groups = new Map<symbol, { commands: Command[]; base: boolean }>();
+/** Which of two editors side by side a component is part of. */
+export type EditorPlace = 'main' | 'side';
+export const EditorPlaceContext = createContext<EditorPlace | null>(null);
+/** Of two open editors, the one that was used last. Its commands and keys win. */
+let working: EditorPlace = 'main';
+export function workIn(place: EditorPlace) { if (place !== working) { working = place; rebuild(); } }
+
+const groups = new Map<symbol, { commands: Command[]; base: boolean; place: EditorPlace | null }>();
 let all: Command[] = [];
 const listeners = new Set<() => void>();
 const rebuild = () => {
   // The open editor wins over the commands of the app itself, in whichever order they were registered:
   // an editor that is ready before the first picture registers first. After that, later wins.
   const byId = new Map<string, Command>();
-  for (const base of [true, false]) for (const g of groups.values()) if (g.base === base) for (const c of g.commands) { byId.delete(c.id); byId.set(c.id, c); }
+  const rank = (g: { base: boolean; place: EditorPlace | null }) => (g.base ? 0 : g.place && g.place !== working ? 1 : 2);
+  for (const r of [0, 1, 2]) for (const g of groups.values()) if (rank(g) === r) for (const c of g.commands) { byId.delete(c.id); byId.set(c.id, c); }
   all = [...byId.values()];
   listeners.forEach((l) => l());
 };
@@ -61,11 +75,17 @@ export function useCommands(commands: Command[], base = false) {
   useEffect(() => { latest.current = commands; });
   const shape = JSON.stringify(commands.map(({ run: _run, ...c }) => c));
   const stable = useMemo(() => (JSON.parse(shape) as Omit<Command, 'run'>[]).map((c) => ({
-    ...c, run: () => latest.current.find((x) => x.id === c.id)?.run(),
+    ...c, level: levelOfCommand(c.id), words: WORDS[c.id],
+    run: () => {
+      // Turning something off never needs more controls.
+      if (!c.checked) raiseLevel(levelOfCommand(c.id), c.label.replace('…', ''));
+      latest.current.find((x) => x.id === c.id)?.run();
+    },
   })), [shape]);
+  const place = useContext(EditorPlaceContext);
   // One key for the life of the component, so an update keeps its place among the others.
   const [key] = useState(() => Symbol('commands'));
-  useEffect(() => { groups.set(key, { commands: stable, base }); rebuild(); }, [key, stable, base]);
+  useEffect(() => { groups.set(key, { commands: stable, base, place }); rebuild(); }, [key, stable, base, place]);
   useEffect(() => () => { groups.delete(key); rebuild(); }, [key]);
 }
 
@@ -144,7 +164,7 @@ export function installShortcuts(): () => void {
     const combo = comboOf(e);
     if (isTyping(el) || ownsKey(el, combo)) return;
     // Search from the end so an open editor's keys win over global ones.
-    const c = getCommands().findLast((x) => x.enabled !== false && x.keys?.includes(combo) && !(x.timeline && el?.closest('#editor-panel')));
+    const c = getCommands().findLast((x) => x.enabled !== false && x.keys?.includes(combo) && !(x.timeline && el?.closest('.editor-body')));
     if (!c) return;
     e.preventDefault();
     if (e.repeat && !c.repeat) return;

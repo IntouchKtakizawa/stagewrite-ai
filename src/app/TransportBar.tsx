@@ -18,7 +18,8 @@ import { useAudition } from './audition';
 import { useLayout } from './layout';
 import { finishRecording, startRecording, useRecording } from './recording';
 import { setPlayScope, usePlayhead, useTransport } from './transport';
-import { useStudio } from './studio';
+import { raiseLevel, useShows, useStudio } from './studio';
+import { useRecordTarget } from './record';
 import { readLevel, watchLevel } from '../features/band/meters';
 import { MonitorReminder, useMonitoringNames } from '../features/meters/Monitoring';
 
@@ -176,6 +177,7 @@ export function TransportBar({ onStart }: { onStart: () => void }) {
   const commands = useAllCommands();
   const tip = (id: string, name: string) => tipOf(commands.find((c) => c.id === id), name);
   const { setTonic, keyName, setTempo, flip } = useSongSettings(), metre = useMetre();
+  const simple = !useShows('studio'), advanced = useShows('advanced'), target = useRecordTarget();
   const pb = p.playback;
   const record = useRecording((s) => s.status), recording = record === 'recording';
   const running = status !== 'stopped';
@@ -193,7 +195,10 @@ export function TransportBar({ onStart }: { onStart: () => void }) {
   const moveHere = (tonic: number) => api.update((now) => setSectionKey(now, now.sections.findIndex((s) => s.id === here.section.id), { tonic, mode: names.key.mode }, nearestShift(names.key.tonic, tonic)));
   const keys: MenuItem[] = ownKey
     ? Array.from({ length: 12 }, (_, pc): MenuItem => ({ id: String(pc), label: keyText({ tonic: pc, mode: ownKey.mode }, spell ? undefined : flats), checked: pc === ownKey.tonic, run: () => moveHere(pc) }))
-    : Array.from({ length: 12 }, (_, pc): MenuItem => ({ id: String(pc), label: keyName(pc), checked: pc === p.tonic, run: () => setTonic(pc) }));
+    : [
+      ...Array.from({ length: 12 }, (_, pc): MenuItem => ({ id: String(pc), label: keyName(pc), checked: pc === p.tonic, run: () => setTonic(pc) })),
+      { id: 'only', label: 'Change the key, not the music', rule: true, items: Array.from({ length: 12 }, (_, pc): MenuItem => ({ id: `only-${pc}`, label: keyName(pc), checked: pc === p.tonic, run: () => api.update((now) => ({ ...now, tonic: pc })) })) },
+    ];
 
   return (
     <section className="transport" aria-label="Transport">
@@ -202,7 +207,11 @@ export function TransportBar({ onStart }: { onStart: () => void }) {
         <button type="button" className={`t-btn play ${running ? 'on' : ''} ${status}`} aria-label={running ? 'Stop' : 'Play'} title={tip('play.toggle', running ? 'Stop' : 'Play')} onClick={togglePlay}>
           {running ? <IconStop size={18} /> : <IconPlay size={20} />}
         </button>
-        <button type="button" className={`t-btn rec ${recording ? 'on' : ''}`} aria-pressed={recording} disabled={record === 'opening' || record === 'saving'} aria-label="Record audio" title={tip('play.record', recording ? 'Stop recording' : 'Record')} onClick={() => { void (recording ? finishRecording() : startRecording()); }}><IconRecord size={18} /></button>
+        {simple ? (
+          <button type="button" className={`t-btn rec big ${target.recording ? 'on' : ''}`} aria-pressed={target.recording} disabled={target.busy} aria-label={`Record ${target.kind === 'notes' ? 'notes' : 'audio'} on ${target.name}`} title={tip('play.record', target.recording ? 'Stop recording' : `Record ${target.kind === 'notes' ? 'what you play on a MIDI keyboard' : 'from the microphone'} on ${target.name}`)} onClick={target.toggle}>
+            <IconRecord size={18} />{!phone && <span><b>{target.recording ? 'Stop' : 'Record'}</b><small>{target.name}</small></span>}
+          </button>
+        ) : <button type="button" className={`t-btn rec ${recording ? 'on' : ''}`} aria-pressed={recording} disabled={record === 'opening' || record === 'saving'} aria-label="Record audio" title={tip('play.record', recording ? 'Stop recording' : 'Record')} onClick={() => { void (recording ? finishRecording() : startRecording()); }}><IconRecord size={18} /></button>}
         {/* A phone has room for four buttons. Loop is in its playback options. */}
         {!phone && <button type="button" className={`t-btn ${pb.loop ? 'on' : ''}`} aria-pressed={pb.loop} aria-label="Loop" title={tip('play.loop', 'Loop')} onClick={() => flip('loop')}><IconLoop size={18} /></button>}
         {!phone && <button type="button" className={`t-btn ${pb.metronome ? 'on' : ''}`} aria-pressed={pb.metronome} aria-label="Metronome" title={tip('play.metronome', 'Metronome')} onClick={() => flip('metronome')}><IconMetronome size={18} /></button>}
@@ -213,9 +222,10 @@ export function TransportBar({ onStart }: { onStart: () => void }) {
         <NowChord />
         <div className="lcd-cell lcd-tempo">
           <NumberField className="lcd-big" label="Tempo" value={p.bpm} min={BPM_MIN} max={BPM_MAX} onChange={setTempo} />
-          <span className="lcd-small">BPM</span>
+          {/* The number is only where the tempo begins when the song changes it further on. */}
+          {p.tempo.length ? <button type="button" className="lcd-small lcd-varies" aria-label="The tempo changes in this song. Show where" title="The tempo changes in this song" onClick={() => raiseLevel('advanced', 'Changing the tempo')} disabled={advanced}>varies</button> : <span className="lcd-small">BPM</span>}
         </div>
-        {!phone && <div className="lcd-cell lcd-meter">
+        {!phone && !simple && <div className="lcd-cell lcd-meter">
           <MenuButton className="lcd-btn lcd-big" label={`Time signature, ${tsFullLabel(here.ts)}${own ? ` in ${here.section.name}` : ''}`} items={meters}>{tsLabel(here.ts)}</MenuButton>
           <span className="lcd-small">Time</span>
         </div>}
@@ -233,12 +243,12 @@ export function TransportBar({ onStart }: { onStart: () => void }) {
         </div>
       ) : (
         <div className="transport-end">
-          <div className="seg scope" role="group" aria-label="Play">
+          {(!simple || scope === 'section') && <div className="seg scope" role="group" aria-label="Play">
             <button type="button" aria-pressed={scope === 'song'} title="Play the whole song" onClick={() => setPlayScope('song')}>Song</button>
             <button type="button" aria-pressed={scope === 'section'} title={tip('play.section', 'Play only the open section')} onClick={() => setPlayScope('section')}>Section</button>
-          </div>
+          </div>}
           <MonitorReminder />
-          <Meter />
+          {!simple && <Meter />}
         </div>
       )}
     </section>

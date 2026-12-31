@@ -21,14 +21,14 @@ import { useGlobalCommands } from './app/globalCommands';
 import { installEscape, installShortcuts } from './app/commands';
 import { audition, useAudition } from './app/audition';
 import { getTransport, setTransportStatus, useTransport } from './app/transport';
-import { setUi, showEditor, StudioContext, useUi, type DialogId, type Spelling, type Studio, type ThemePref } from './app/studio';
+import { connectLevels, getUi, setUi, showEditor, StudioContext, useUi, type DialogId, type Spelling, type Studio, type ThemePref } from './app/studio';
 import { useMediaQuery } from './components/ui';
 import type { DiagramKind } from './features/chords/ChordEditor';
 import { clampLoop } from './features/arrange/layout';
 import { SongGuard } from './features/projects/SongGuard';
 import { LivePlaying } from './features/perform/LivePlaying';
 import { Dialogs } from './app/Dialogs';
-import { LearnView, ProjectsView, TuneView } from './app/parts';
+import { LearnView, ProjectsView, StartView, TuneView } from './app/parts';
 import { Toasts, useToasts } from './app/Toasts';
 import { watchForUpdates } from './app/updates';
 
@@ -37,10 +37,10 @@ const pref = <T extends string>(k: string, d: T, allowed: readonly T[]): T => {
 };
 const setPref = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } };
 
-const PLACES = { projects: 'Projects', studio: 'Studio', learn: 'Learn', tune: 'Tuner' };
+const PLACES = { start: 'First screen', projects: 'Projects', studio: 'Song', learn: 'Learn', tune: 'Tuner' };
 
 export default function App({ report }: { report: StartReport }) {
-  const api = useProject();
+  const api = useProject(getUi().fresh === 'empty' ? emptyProject : newProject);
   const { project: p, switchTo } = api;
   const mode = useUi((s) => s.mode);
   const trackId = useUi((s) => s.trackId);
@@ -175,6 +175,7 @@ export default function App({ report }: { report: StartReport }) {
     setTransportStatus('loading');
     try {
       const opts = optRef.current();
+      if (!arrRef.current.notes.length && !arrRef.current.clips?.length && !opts.metronome) toast('This song is empty. Add a chord, a note or a recording.');
       const seg = arrRef.current.segments.find((s) => s.sectionIndex === api.current().activeSection);
       const inSection = seg && engine.tick >= seg.start && engine.tick < seg.start + seg.length;
       const r = await engine.start(arrRef.current, opts, getTransport().scope === 'section' && seg && !inSection ? seg.start : undefined);
@@ -230,6 +231,7 @@ export default function App({ report }: { report: StartReport }) {
   }, [api]);
   useEffect(() => () => { audition.stop(); engine.stop(); }, []);
   useEffect(() => { if (mode !== 'tune') return; if (getRecording().status === 'recording') void stopRecording(); else if (engine.playing) engine.stop(); }, [mode]);
+  useEffect(() => connectLevels(toast), [toast]);
   useEffect(installShortcuts, []);
   useEffect(installEscape, []);
 
@@ -250,8 +252,9 @@ export default function App({ report }: { report: StartReport }) {
     api, project: p, section, track, flats, spell, diagram, setDiagram, toast, openDialog: setDialog, togglePlay: () => { void togglePlay(); }, auditionChord,
   }), [api, p, section, track, flats, spell, diagram, toast, togglePlay, auditionChord]);
 
-  const newSong = useCallback(() => { switchTo(newProject()); setUi({ mode: 'studio' }); }, [switchTo]);
-  const newEmpty = useCallback(() => { switchTo(emptyProject()); setUi({ mode: 'studio', trackId: null }); }, [switchTo]);
+  // With few controls, a new song begins on the first screen, where the ways to begin are explained.
+  const newSong = useCallback(() => { if (getUi().level === 'simple') { setUi({ mode: 'start' }); return; } switchTo(newProject()); setUi({ mode: 'studio', fresh: 'chords' }); }, [switchTo]);
+  const newEmpty = useCallback(() => { switchTo(emptyProject()); setUi({ mode: 'studio', trackId: null, fresh: 'empty' }); }, [switchTo]);
   useGlobalCommands({ studio, goToStart, newSong, newEmpty, theme, dark, setTheme, update: installUpdate });
 
   return (
@@ -260,8 +263,9 @@ export default function App({ report }: { report: StartReport }) {
         <TopBar />
         {(mode === 'studio' || mode === 'learn') && <TransportBar onStart={goToStart} />}
         <main className="stage" id="main" aria-label={PLACES[mode]}>
-          {mode === 'studio' && <h1 className="sr-only">Studio</h1>}
+          {mode === 'studio' && <h1 className="sr-only">Song</h1>}
           <SongGuard report={report} />
+          {mode === 'start' && <div className="page"><StartView /></div>}
           {mode === 'studio' && <Workspace arrangement={arrangement} />}
           {mode === 'projects' && <ProjectsView />}
           {mode === 'learn' && <div className="page"><LearnView api={api} flats={flats} diagram={diagram} onDiagram={setDiagram} toast={toast} onGoWrite={() => showEditor('chords')} /></div>}

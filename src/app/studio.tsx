@@ -2,9 +2,10 @@
 import { createContext, useContext, useSyncExternalStore } from 'react';
 import type { Project, ProjectApi, Section, Track } from '../state/project';
 import type { GridValue } from '../music/timing';
-import { getLayout, onLayout } from './layout';
+import { getLayout, onLayout, useLayout } from './layout';
+import { editorOf, levelName, shows, type Level } from './levels';
 
-export type Mode = 'projects' | 'studio' | 'learn' | 'tune';
+export type Mode = 'start' | 'projects' | 'studio' | 'learn' | 'tune';
 export type EditorId = 'chords' | 'piano' | 'score' | 'drums' | 'mixer' | 'lyrics' | 'audio' | 'sampler';
 /** On phones one pane is shown at a time. */
 export type Pane = 'arrange' | 'editor' | 'inspector';
@@ -54,13 +55,25 @@ export function useNoteTrack(): Track | null {
 
 export interface UiState {
   mode: Mode;
+  /** How many controls are shown. See levels.ts. */
+  level: Level;
+  /** The editor that was chosen. The level may hide it: `visibleEditor` says which one is showing. */
   editor: EditorId;
+  /** The second editor, or null. It shows at the Advanced level on a desktop. */
+  side: EditorId | null;
   pane: Pane;
   inspector: InspectorTab;
   /** Whether the inspector is showing: beside the editor on a desktop, over it on a tablet. Phones use `pane`. */
   inspectorOpen: boolean;
   /** Height of the arrangement as a share of the workspace, 0.15 .. 0.75. */
   split: number;
+  /** Width of the first editor as a share of both, 0.25 .. 0.75. */
+  sideSplit: number;
+  /** Widths of the panels at the sides, in pixels. */
+  inspectorWidth: number;
+  browserWidth: number;
+  /** What opens when there is no song to go back to: an empty project, or chords and a band. */
+  fresh: 'empty' | 'chords';
   grid: GridValue;
   snap: boolean;
   trackId: string | null;
@@ -81,26 +94,34 @@ export interface UiState {
 }
 
 const KEY = 'sw3:workspace';
-const PERSISTED = ['mode', 'editor', 'pane', 'inspector', 'inspectorOpen', 'split', 'grid', 'snap'] as const;
+const PERSISTED = ['mode', 'level', 'editor', 'side', 'sideSplit', 'pane', 'inspector', 'inspectorOpen', 'inspectorWidth', 'browser', 'browserWidth', 'split', 'fresh', 'grid', 'snap'] as const;
 const NONE: ReadonlySet<string> = new Set();
 const DEFAULTS: UiState = {
-  mode: 'studio', editor: 'chords', pane: 'editor', inspector: 'details', inspectorOpen: true, split: 0.36,
+  mode: 'studio', level: 'advanced', editor: 'chords', side: null, sideSplit: 0.5, pane: 'editor', inspector: 'details', inspectorOpen: true, inspectorWidth: 288, browserWidth: 264, split: 0.36, fresh: 'chords',
   grid: '1/16', snap: true, trackId: null, noteIds: NONE, chordId: null, loopRegion: null, browser: null, clipIds: NONE, blockIds: NONE, insertId: null,
 };
+const EDITOR_IDS = ['chords', 'piano', 'score', 'drums', 'mixer', 'lyrics', 'audio', 'sampler'];
 const ALLOWED: Partial<Record<keyof UiState, readonly unknown[]>> = {
-  mode: ['projects', 'studio', 'learn', 'tune'], editor: ['chords', 'piano', 'score', 'drums', 'mixer', 'lyrics', 'audio', 'sampler'],
-  pane: ['arrange', 'editor', 'inspector'], inspector: ['details', 'compose'],
+  mode: ['start', 'projects', 'studio', 'learn', 'tune'], level: ['simple', 'studio', 'advanced'], editor: EDITOR_IDS, side: [null, ...EDITOR_IDS],
+  pane: ['arrange', 'editor', 'inspector'], inspector: ['details', 'compose'], browser: [null, 'sounds', 'instruments', 'effects'], fresh: ['empty', 'chords'],
   grid: ['1/1', '1/2', '1/4', '1/4T', '1/8', '1/8T', '1/16', '1/16T', '1/32'],
 };
+/** How far each panel can be resized. */
+export const LIMITS = { split: [0.15, 0.75], sideSplit: [0.25, 0.75], inspectorWidth: [240, 480], browserWidth: [220, 440] } as const;
+export const within = (k: keyof typeof LIMITS, v: number) => Math.min(LIMITS[k][1], Math.max(LIMITS[k][0], v));
 
+/** Whether this browser has kept a workspace before. Asked once, before anything is written. */
+let known = false;
 function restore(): UiState {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, unknown>;
+    const kept = localStorage.getItem(KEY), raw = JSON.parse(kept ?? '{}') as Record<string, unknown>;
+    known = kept !== null;
     const out: Record<string, unknown> = { ...DEFAULTS };
     for (const k of PERSISTED) {
       const v = raw[k];
-      if (typeof v === typeof DEFAULTS[k] && (!ALLOWED[k] || ALLOWED[k].includes(v))) out[k] = v;
+      if (ALLOWED[k] ? ALLOWED[k].includes(v) : typeof v === typeof DEFAULTS[k]) out[k] = typeof v === 'number' && k in LIMITS ? within(k as keyof typeof LIMITS, v) : v;
     }
+    if (out.side === out.editor) out.side = null;
     return out as unknown as UiState;
   } catch { return DEFAULTS; }
 }
@@ -108,31 +129,90 @@ function restore(): UiState {
 let ui = restore();
 /** Open or closed as last chosen on a desktop. On a tablet the inspector covers the editor, so it starts closed there and is not remembered. */
 let docked = ui.inspectorOpen;
+let lastBrowser: BrowserTab = ui.browser ?? 'sounds';
 if (getLayout() === 'tablet') ui = { ...ui, inspectorOpen: false };
+// The browser covers the music on small screens, so it is only open there when it was asked for.
+if (getLayout() !== 'desk') ui = { ...ui, browser: null };
 onLayout(() => setUi({ inspectorOpen: getLayout() === 'tablet' ? false : docked }));
 
 const listeners = new Set<() => void>();
 export const getUi = () => ui;
+let tell: ToastFn | null = null;
+/** Where a change of level is announced. The workspace connects it once it can show messages. */
+export const connectLevels = (toast: ToastFn) => { tell = toast; };
+/** The level these changes need to be seen, and what they open. */
+function needs(patch: Partial<UiState>): { level: Level; what: string } | null {
+  if (patch.editor) { const e = editorOf(patch.editor); return { level: e.level, what: e.label === 'Mixer' || e.label === 'Score' || e.label === 'Sampler' ? `The ${e.label.toLowerCase()}` : e.label }; }
+  if (patch.insertId) return { level: 'studio', what: 'A single effect' };
+  return null;
+}
+function announce(what: string, level: Level, back: UiState) {
+  const { mode, editor, pane, inspectorOpen } = back;
+  tell?.(`${what} belongs to ${levelName(level)}, so more controls are showing now.`, { label: 'Go back', run: () => setUi({ level: back.level, mode, editor, pane, inspectorOpen }) });
+}
+/** Show at least `level`, for something that belongs to it, and say so with a way back. The song is not touched. */
+export function raiseLevel(level: Level, what: string) {
+  if (shows(ui.level, level)) return;
+  const back = ui;
+  setUi({ level });
+  announce(what, level, back);
+}
 export function setUi(patch: Partial<UiState>) {
-  const next = { ...ui, ...patch };
+  const back = ui, next = { ...ui, ...patch };
+  // Whatever opens something that the level hides raises the level, wherever it was asked for.
+  const need = patch.level ? null : needs(patch), raised = need && !shows(ui.level, need.level) ? need : null;
+  if (raised) next.level = raised.level;
+  // Choosing the editor that is open at the side changes places with it.
+  if (patch.editor && patch.editor === ui.side && patch.side === undefined) next.side = visibleEditor(ui);
+  if (next.side === next.editor) next.side = null;
   // Notes belong to one track and section, so choosing another track drops the note selection.
   if (patch.trackId !== undefined && patch.trackId !== ui.trackId && !patch.noteIds) next.noteIds = NONE;
   if (patch.clipIds && !patch.blockIds) next.blockIds = NONE;
   if (getLayout() !== 'tablet') docked = next.inspectorOpen;
+  if (next.browser) lastBrowser = next.browser;
   ui = next;
-  if (PERSISTED.some((k) => k in patch)) {
-    try { localStorage.setItem(KEY, JSON.stringify({ ...Object.fromEntries(PERSISTED.map((k) => [k, ui[k]])), inspectorOpen: docked })); } catch { /* not essential */ }
-  }
+  if (raised || PERSISTED.some((k) => k in patch)) keep();
   listeners.forEach((l) => l());
+  if (raised) announce(raised.what, raised.level, back);
+}
+function keep() {
+  try { localStorage.setItem(KEY, JSON.stringify({ ...Object.fromEntries(PERSISTED.map((k) => [k, ui[k]])), inspectorOpen: docked })); } catch { /* not essential */ }
 }
 export function useUi<T>(select: (s: UiState) => T): T {
   return useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, () => select(ui));
 }
+
+// ---------- levels ----------
+
+export const firstVisit = () => !known;
+/**
+ * Settle the level of a browser that has no workspace yet, once its songs are known. Whoever has songs keeps
+ * everything they had. Someone new starts with the first screen and few controls.
+ */
+export function settleLevel(songs: boolean, link: boolean) {
+  if (known) return;
+  known = true;
+  setUi(songs ? { level: 'advanced' } : { level: 'simple', fresh: 'empty', mode: link ? 'studio' : 'start' });
+}
+export const useLevel = () => useUi((s) => s.level);
+/** Whether the controls of `level` are shown. */
+export const useShows = (level: Level) => useUi((s) => shows(s.level, level));
+/** The editor that is showing: the chosen one, or the nearest thing the level has instead. It returns with its level. */
+export const visibleEditor = (s: UiState): EditorId => (shows(s.level, editorOf(s.editor).level) ? s.editor : s.clipIds.size ? 'audio' : 'chords');
+export const useEditor = () => useUi(visibleEditor);
+/** The second editor, where there is room for it. */
+export function useSide(): EditorId | null {
+  const side = useUi((s) => (shows(s.level, 'advanced') ? s.side : null)), layout = useLayout();
+  return layout === 'desk' ? side : null;
+}
+
 export const selectNotes = (ids: Iterable<string>) => setUi({ noteIds: new Set(ids) });
 /** Show or hide the inspector, whatever that means at this screen size. */
 export const toggleInspector = () => {
   if (getLayout() === 'phone') setUi({ mode: 'studio', pane: ui.mode === 'studio' && ui.pane === 'inspector' ? 'editor' : 'inspector' });
   else setUi({ mode: 'studio', inspectorOpen: ui.mode !== 'studio' || !ui.inspectorOpen });
 };
-/** Bring an editor into view, on any screen size. */
-export const showEditor = (editor: EditorId) => setUi({ mode: 'studio', editor, pane: 'editor' });
+/** Show or hide the browser, on the tab it had. */
+export const toggleBrowser = () => setUi({ mode: 'studio', browser: ui.mode === 'studio' && ui.browser ? null : ui.browser ?? lastBrowser });
+/** Bring an editor into view, on any screen size. One that is open at the side already stays there. */
+export const showEditor = (editor: EditorId) => setUi(editor === ui.side && shows(ui.level, 'advanced') && getLayout() === 'desk' ? { mode: 'studio' } : { mode: 'studio', editor, pane: 'editor' });

@@ -1,7 +1,7 @@
 // Everything that is not needed for the first picture. Each editor and dialog is its own download.
 import { part, type Part } from '../components/part';
 import { getLayout } from './layout';
-import { getUi, type EditorId } from './studio';
+import { getUi, visibleEditor, type EditorId } from './studio';
 
 export const ChordsEditor = part(() => import('../features/chords/ChordsEditor').then((m) => m.ChordsEditor));
 export const PianoRoll = part(() => import('../features/pianoroll/PianoRoll').then((m) => m.PianoRoll));
@@ -16,6 +16,7 @@ export const Browser = part(() => import('../features/browser/Browser').then((m)
 export const Inspector = part(() => import('../features/inspector/Inspector').then((m) => m.Inspector));
 
 export const ProjectsView = part(() => import('../features/projects/ProjectsView').then((m) => m.ProjectsView));
+export const StartView = part(() => import('../views/StartView').then((m) => m.StartView));
 export const LearnView = part(() => import('../views/LearnView').then((m) => m.LearnView));
 export const TuneView = part(() => import('../views/TuneView').then((m) => m.TuneView));
 
@@ -31,7 +32,8 @@ const EDITORS: Record<EditorId, Preload> = { chords: ChordsEditor, piano: PianoR
 
 /** What the first render will show. */
 export function preloadVisible(): Promise<unknown> {
-  const { mode, editor, inspectorOpen, pane } = getUi();
+  const { mode, inspectorOpen, pane } = getUi(), editor = visibleEditor(getUi());
+  if (mode === 'start') return StartView.preload();
   if (mode === 'projects') return ProjectsView.preload();
   if (mode === 'learn') return LearnView.preload();
   if (mode === 'tune') return TuneView.preload();
@@ -42,7 +44,7 @@ export function preloadVisible(): Promise<unknown> {
 
 /** Fetch the rest one at a time while nothing else is happening, so that opening an editor is instant. */
 export async function preloadAll() {
-  const rest: Preload[] = [ChordsEditor, PianoRoll, Inspector, Mixer, DrumEditor, LyricsEditor, Browser, AudioEditor, SamplerEditor, ProjectsView, ExportDialog, ImportDialog, RecordingPanel, SettingsPanel, TemplateDialog, HistoryDialog, LearnView, TuneView];
+  const rest: Preload[] = [ChordsEditor, PianoRoll, Inspector, Mixer, DrumEditor, LyricsEditor, Browser, AudioEditor, SamplerEditor, ProjectsView, ExportDialog, ImportDialog, RecordingPanel, SettingsPanel, TemplateDialog, HistoryDialog, StartView, LearnView, TuneView];
   for (const p of rest) {
     await new Promise((r) => { if ('requestIdleCallback' in window) requestIdleCallback(r, { timeout: 2000 }); else setTimeout(r, 50); });
     await p.preload();

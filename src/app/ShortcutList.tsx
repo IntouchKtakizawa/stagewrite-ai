@@ -12,7 +12,7 @@ export function ShortcutList() {
           ))}</dl>
         </section>
       ))}
-      <p className="muted">Shortcuts for notes appear here while the piano roll or score is open.</p>
+      <p className="muted">This list belongs to what is open now. The piano roll, the score, the chords and Projects each add shortcuts of their own while they are showing.</p>
     </div>
   );
 }

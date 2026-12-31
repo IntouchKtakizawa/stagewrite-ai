@@ -2,7 +2,7 @@ import { type Page, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
-export interface Ui { mode?: 'projects' | 'studio' | 'learn' | 'tune'; editor?: string; pane?: string; inspectorOpen?: boolean; split?: number }
+export interface Ui { level?: 'simple' | 'studio' | 'advanced'; side?: string; browser?: string | null; mode?: 'start' | 'projects' | 'studio' | 'learn' | 'tune'; editor?: string; pane?: string; inspectorOpen?: boolean; split?: number }
 
 /** Open the app with this workspace, as a returning visitor would find it. */
 export async function openStudio(page: Page, ui: Ui = {}, theme?: 'light' | 'dark') {

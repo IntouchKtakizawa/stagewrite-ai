@@ -3,29 +3,49 @@ import { layoutSong } from '../audio/arrange';
 import { barAt, nextBar, tickOfBar } from '../music/metre';
 import { addSection, addTrack, duplicateSection, LIMITS, newTrack, transposeSong } from '../state/project';
 import { useCommands, type Command } from './commands';
+import { EDITORS, LEVELS } from './levels';
+import { useRecordTarget } from './record';
 import { cancelRecording, finishRecording, startRecording, useRecording } from './recording';
 import { setPlayScope, useTransport } from './transport';
 import { useLayout } from './layout';
-import { setUi, showEditor, toggleInspector, useUi, type EditorId, type Studio, type ThemePref } from './studio';
+import { setView } from '../features/mixer/view';
+import { setUi, showEditor, toggleBrowser, toggleInspector, useEditor, useLevel, useSide, useUi, type Studio, type ThemePref } from './studio';
 
 interface Args { studio: Studio; goToStart: () => void; newSong: () => void; newEmpty: () => void; theme: ThemePref; dark: boolean; setTheme: (t: ThemePref) => void; update: (() => void) | null }
 
-const EDITOR_NAMES: [EditorId, string][] = [['chords', 'Chords'], ['piano', 'Piano roll'], ['score', 'Score'], ['drums', 'Drums'], ['mixer', 'Mixer'], ['lyrics', 'Lyrics'], ['audio', 'Audio'], ['sampler', 'Sampler']];
+const browse = (tab: 'sounds' | 'instruments' | 'effects') => () => setUi({ mode: 'studio', browser: tab });
+const FIND: { id: string; label: string; menu: Command['menu']; run: () => void }[] = [
+  { id: 'sounds', label: 'Browse sounds and recordings', menu: 'View', run: browse('sounds') },
+  { id: 'instruments', label: 'Browse instruments and kits', menu: 'View', run: browse('instruments') },
+  { id: 'chains', label: 'Ready-made sounds for the track', menu: 'View', run: browse('effects') },
+  { id: 'effects', label: 'Add an effect to the track', menu: 'View', run: browse('effects') },
+  { id: 'plugins', label: 'Browse plugins', menu: 'View', run: browse('effects') },
+  { id: 'patch', label: 'Synthesiser of the track', menu: 'View', run: browse('instruments') },
+  { id: 'notes', label: 'Quantise, humanise and shape notes', menu: 'Notes', run: () => showEditor('piano') },
+  { id: 'audio', label: 'Trim, fade, tune and stretch a recording', menu: 'Edit', run: () => showEditor('audio') },
+  { id: 'slice', label: 'Chop a recording into pads', menu: 'Edit', run: () => showEditor('sampler') },
+  { id: 'print', label: 'Print the score', menu: 'File', run: () => showEditor('score') },
+  { id: 'meters', label: 'Loudness and spectrum meters', menu: 'View', run: () => { showEditor('mixer'); setView({ meters: true }); } },
+  { id: 'bus', label: 'Buses, sends and groups', menu: 'View', run: () => showEditor('mixer') },
+  { id: 'master', label: 'Mastering', menu: 'View', run: () => { showEditor('mixer'); setView({ page: 'mastering' }); } },
+];
 
 /** Commands that work anywhere. Editors add their own while they are open. */
 export function useGlobalCommands({ studio, goToStart, newSong, newEmpty, theme, dark, setTheme, update: installUpdate }: Args) {
   const { api, project: p, openDialog, togglePlay } = studio;
   const { update } = api;
   const mode = useUi((s) => s.mode);
-  const editor = useUi((s) => s.editor);
+  const editor = useEditor(), side = useSide(), level = useLevel(), record = useRecordTarget();
   const pane = useUi((s) => s.pane);
-  const phone = useLayout() === 'phone';
+  const layout = useLayout(), phone = layout === 'phone', desk = layout === 'desk';
   const inspectorOpen = useUi((s) => s.inspectorOpen);
   const browser = useUi((s) => s.browser);
   const scope = useTransport((s) => s.scope);
   const playing = useTransport((s) => s.status !== 'stopped');
   const recording = useRecording((s) => s.status === 'recording');
   const pb = p.playback;
+  // The song is only on the screen in its own page. Changing it from another one would happen out of sight.
+  const here = mode === 'studio', away = 'open the song first', silent = mode === 'tune' || mode === 'start', why = mode === 'tune' ? 'the tuner is open' : 'choose how to begin first';
   const flip = (k: 'loop' | 'metronome' | 'countIn' | 'humanize') => update((prev) => ({ ...prev, playback: { ...prev.playback, [k]: !prev.playback[k] } }));
   const moreSections = p.sections.length < LIMITS.sections;
   const fullSections = `a song can have ${LIMITS.sections} sections`;
@@ -43,15 +63,15 @@ export function useGlobalCommands({ studio, goToStart, newSong, newEmpty, theme,
     { id: 'edit.undo', label: 'Undo', menu: 'Edit', group: 'undo', keys: ['Mod+Z'], enabled: api.canUndo, why: 'nothing to undo', repeat: true, run: api.undo },
     { id: 'edit.redo', label: 'Redo', menu: 'Edit', group: 'undo', keys: ['Mod+Shift+Z', 'Mod+Y'], enabled: api.canRedo, why: 'nothing to redo', repeat: true, run: api.redo },
 
-    { id: 'song.section', label: 'Add section', menu: 'Song', group: 'section', keys: ['Alt+S'], enabled: moreSections, why: fullSections, run: () => update(addSection) },
-    { id: 'song.duplicate', label: 'Duplicate section', menu: 'Song', group: 'section', keys: ['Alt+D'], enabled: moreSections, why: fullSections, run: () => update((prev) => duplicateSection(prev, prev.activeSection)) },
-    { id: 'song.track', label: 'Add track', menu: 'Song', group: 'track', keys: ['Alt+T'], enabled: p.tracks.length < LIMITS.tracks, why: `a song can have ${LIMITS.tracks} tracks`, run: () => { const t = newTrack('piano', `Track ${p.tracks.length + 1}`); update((prev) => addTrack(prev, t)); setUi({ trackId: t.id }); } },
-    { id: 'song.up', label: 'Transpose song up a semitone', menu: 'Song', group: 'key', keys: ['Alt+ArrowUp'], repeat: true, run: () => update((prev) => transposeSong(prev, 1)) },
-    { id: 'song.down', label: 'Transpose song down a semitone', menu: 'Song', group: 'key', keys: ['Alt+ArrowDown'], repeat: true, run: () => update((prev) => transposeSong(prev, -1)) },
-    { id: 'song.compose', label: 'Compose…', menu: 'Song', group: 'compose', keys: ['G'], run: () => setUi({ mode: 'studio', inspectorOpen: true, inspector: 'compose', pane: 'inspector' }) },
+    { id: 'song.section', label: 'Add section', menu: 'Song', group: 'section', keys: ['Alt+S'], enabled: here && moreSections, why: here ? fullSections : away, run: () => update(addSection) },
+    { id: 'song.duplicate', label: 'Duplicate section', menu: 'Song', group: 'section', keys: ['Alt+D'], enabled: here && moreSections, why: here ? fullSections : away, run: () => update((prev) => duplicateSection(prev, prev.activeSection)) },
+    { id: 'song.track', label: 'Add track', menu: 'Song', group: 'track', keys: ['Alt+T'], enabled: here && p.tracks.length < LIMITS.tracks, why: here ? `a song can have ${LIMITS.tracks} tracks` : away, run: () => { const t = newTrack('piano', `Track ${p.tracks.length + 1}`); update((prev) => addTrack(prev, t)); setUi({ trackId: t.id }); } },
+    { id: 'song.up', label: 'Transpose song up a semitone', menu: 'Song', group: 'key', keys: ['Alt+ArrowUp'], enabled: here, why: away, repeat: true, run: () => update((prev) => transposeSong(prev, 1)) },
+    { id: 'song.down', label: 'Transpose song down a semitone', menu: 'Song', group: 'key', keys: ['Alt+ArrowDown'], enabled: here, why: away, repeat: true, run: () => update((prev) => transposeSong(prev, -1)) },
+    { id: 'song.compose', label: 'Compose…', menu: 'Song', group: 'compose', keys: ['G'], run: () => setUi({ mode: 'studio', inspectorOpen: true, inspector: 'compose', pane: 'inspector', insertId: null }) },
 
-    { id: 'play.toggle', label: playing ? 'Stop' : 'Play', menu: 'Playback', group: 'play', keys: ['Space'], enabled: mode !== 'tune', why: 'the tuner is open', run: togglePlay },
-    { id: 'play.record', label: recording ? 'Stop recording' : 'Record', menu: 'Playback', group: 'play', keys: ['R'], enabled: mode !== 'tune', why: 'the tuner is open', run: () => { void (recording ? finishRecording() : startRecording()); } },
+    { id: 'play.toggle', label: playing ? 'Stop' : 'Play', menu: 'Playback', group: 'play', keys: ['Space'], enabled: !silent, why, run: togglePlay },
+    { id: 'play.record', label: recording || (level === 'simple' && record.recording) ? 'Stop recording' : 'Record', menu: 'Playback', group: 'play', keys: ['R'], enabled: !silent, why, run: () => { if (level === 'simple') record.toggle(); else void (recording ? finishRecording() : startRecording()); } },
     { id: 'play.discard', label: 'Discard this recording', menu: 'Playback', group: 'play', enabled: recording, why: 'nothing is being recorded', run: () => { void cancelRecording(); } },
     { id: 'play.input', label: 'Recording input…', menu: 'Playback', group: 'play', run: () => openDialog('recording') },
     { id: 'play.start', label: 'Go to start', menu: 'Playback', group: 'play', keys: ['Enter', 'Home'], run: goToStart },
@@ -63,14 +83,20 @@ export function useGlobalCommands({ studio, goToStart, newSong, newEmpty, theme,
     { id: 'play.countin', label: 'Count-in', menu: 'Playback', group: 'options', checked: pb.countIn, run: () => flip('countIn') },
     { id: 'play.humanize', label: 'Humanise the band', menu: 'Playback', group: 'options', checked: pb.humanize, run: () => flip('humanize') },
 
-    ...EDITOR_NAMES.map(([id, label], i): Command => ({ id: `view.${id}`, label, menu: 'View', group: 'editor', keys: [String(i + 1)], checked: mode === 'studio' && editor === id, run: () => showEditor(id) })),
+    ...EDITORS.map(({ id, label }, i): Command => ({ id: `view.${id}`, label, menu: 'View', group: 'editor', keys: [String(i + 1)], checked: mode === 'studio' && (editor === id || side === id), run: () => showEditor(id) })),
+    { id: 'view.side', label: side ? 'Close the second editor' : 'Two editors side by side', menu: 'View', group: 'panels', keys: ['Shift+D'], enabled: desk, why: 'it needs a wider window', checked: here && !!side, run: () => setUi({ mode: 'studio', side: side ? null : editor === 'mixer' ? 'piano' : 'mixer' }) },
     { id: 'view.inspector', label: 'Inspector', menu: 'View', group: 'panels', keys: ['I'], checked: mode === 'studio' && (phone ? pane === 'inspector' : inspectorOpen), run: toggleInspector },
-    { id: 'view.browser', label: 'Sounds, instruments and effects', menu: 'View', group: 'panels', keys: ['B'], checked: mode === 'studio' && browser !== null, run: () => setUi({ mode: 'studio', browser: browser ? null : 'sounds' }) },
+    { id: 'view.browser', label: 'Sounds, instruments and effects', menu: 'View', group: 'panels', keys: ['B'], checked: mode === 'studio' && browser !== null, run: toggleBrowser },
+    ...LEVELS.map((l): Command => ({ id: `level.${l.id}`, label: `${l.label} controls`, menu: 'View', group: 'level', checked: level === l.id, run: () => setUi({ level: l.id }) })),
+    { id: 'view.start', label: 'First screen', menu: 'View', group: 'modes', checked: mode === 'start', run: () => setUi({ mode: 'start' }) },
     { id: 'view.projects', label: 'Projects', menu: 'View', group: 'modes', checked: mode === 'projects', run: () => setUi({ mode: 'projects' }) },
     { id: 'view.learn', label: 'Learn', menu: 'View', group: 'modes', checked: mode === 'learn', run: () => setUi({ mode: 'learn' }) },
     { id: 'view.tuner', label: 'Tuner', menu: 'View', group: 'modes', checked: mode === 'tune', run: () => setUi({ mode: 'tune' }) },
     { id: 'view.theme', label: dark ? 'Use light theme' : 'Use dark theme', menu: 'View', group: 'theme', run: () => setTheme(dark ? 'light' : 'dark') },
     { id: 'view.system', label: 'Match the system theme', menu: 'View', group: 'theme', checked: theme === 'system', run: () => setTheme(theme === 'system' ? (dark ? 'dark' : 'light') : 'system') },
+
+    // What has its home inside an editor or a panel, so that the search can lead there.
+    ...FIND.map((f): Command => ({ id: `find.${f.id}`, label: f.label, menu: f.menu, hidden: true, run: f.run })),
 
     { id: 'help.palette', label: 'Find a command…', menu: 'Help', keys: ['Mod+K'], run: () => openDialog('palette') },
     { id: 'help.shortcuts', label: 'Keyboard shortcuts', menu: 'Help', keys: ['?'], run: () => openDialog('shortcuts') },

@@ -190,7 +190,12 @@ function hold(take: string): () => void {
   return () => free();
 }
 
-/** Start recording on the armed track, on the selected audio track, or on a new one. */
+/** An audio track that was prepared and has nothing on it yet, best one with effects. */
+export const emptyInput = (p: Project) => {
+  const free = p.tracks.filter((t) => t.kind === 'audio' && !p.clips.some((c) => c.trackId === t.id));
+  return free.find((t) => p.strips[t.id]?.inserts.length) ?? free[0];
+};
+/** Start recording on the armed track, on the selected audio track, on an empty one, or on a new one. */
 export async function startRecording(): Promise<void> {
   if (!desk || state.status === 'recording' || state.status === 'saving' || state.status === 'opening') return;
   const { api, toast } = desk;
@@ -200,7 +205,7 @@ export async function startRecording(): Promise<void> {
   // With the track armed, recording begins where the song is. Otherwise the input has to be opened first.
   const live = engine.playing && state.status === 'ready' && !!input && !audition.get() && p.tracks.some((t) => t.id === state.armed && t.kind === 'audio') && (!punch || at < punch.start);
   if (live) input!.keep(); else if (engine.playing) desk.halt();
-  let trackId = p.tracks.find((t) => t.id === state.armed && t.kind === 'audio')?.id ?? p.tracks.find((t) => t.id === getUi().trackId && t.kind === 'audio')?.id;
+  let trackId = p.tracks.find((t) => t.id === state.armed && t.kind === 'audio')?.id ?? p.tracks.find((t) => t.id === getUi().trackId && t.kind === 'audio')?.id ?? emptyInput(p)?.id;
   if (!trackId) {
     if (p.tracks.length >= LIMITS.tracks) { toast(`A song can have ${LIMITS.tracks} tracks. Delete one to record on a new one.`); return; }
     const names = new Set(p.tracks.map((t) => t.name));
