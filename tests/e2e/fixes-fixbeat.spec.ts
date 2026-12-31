@@ -109,11 +109,14 @@ test('a reverb on a bus that others send to returns only the reverb', async ({ b
   await effect(page, 'Chords', 'Reverb');
   await expect.poll(async () => (await song(page)).strips.chords?.inserts[0]?.params.mix).toBe(22);
   await page.getByRole('button', { name: 'Add a send to Chords' }).or(page.getByRole('button', { name: /Chords.*send|send.*Chords/i })).first().click();
-  await page.getByRole('menuitem', { name: /New bus/ }).click();
+  await page.getByRole('menuitem', { name: 'Empty bus' }).click();
   await expect.poll(async () => (await song(page)).buses.length).toBe(1);
   const bus = (await song(page)).buses[0];
   await effect(page, bus.name, 'Reverb');
   await expect.poll(async () => (await song(page)).strips[bus.id]?.inserts[0]?.params.mix).toBe(100);
+  await page.getByRole('button', { name: 'Add a send to Bass' }).click();
+  await page.getByRole('menuitem', { name: 'New reverb' }).click();
+  await expect.poll(async () => { const now = await song(page); return now.strips[now.buses[1]?.id]?.inserts[0]?.params.mix; }).toBe(100);
 });
 
 test('mastering says how far a mix is over, and still leads to the target when the limiter can do no more', async ({ page }) => {
