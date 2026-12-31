@@ -11,6 +11,7 @@ import { TempoMap } from '../music/tempo';
 import type { AudioClip, Insert, Patch } from '../state/daw';
 import { loadShapes, readyBuffer } from './clips/buffers';
 import { loadPatches, prepareNotes } from './instruments';
+import type { PatchNote } from './instruments/types';
 import type { DeskSpec } from './mix';
 import { NO_LEVEL, type Level } from './desk';
 import { MasterTap, type MasterListener } from './metering/tap';
@@ -270,6 +271,12 @@ class Engine {
     if (isSampled(instrument)) void loadSamples([nearestSamples(instrument, pitch)[0].path], ctx);
     const voice = this.desk.note({ instrument, pitch, time: ctx.currentTime, dur: HOLD_SECONDS, vel }, channel);
     return () => voice?.stop(ctx.currentTime, 0.14);
+  }
+
+  /** One note of a patch at a moment of the audio clock, for repeats that have to be even. */
+  strike(channel: string, patch: Patch, n: PatchNote) {
+    void loadPatches([patch], this.ensure());
+    this.desk.patchNote(patch, n, channel);
   }
 
   /** Move a wheel under what is played by hand. */

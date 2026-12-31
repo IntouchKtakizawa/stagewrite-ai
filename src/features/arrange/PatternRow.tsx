@@ -3,15 +3,16 @@
 import { useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { useStudio } from '../../app/studio';
 import { STEP_TICKS } from '../../music/timing';
+import { patternTicks, stepTicks } from '../../audio/patterns';
 import type { Pattern, PatternBlock } from '../../state/daw';
 import { blocksOf, moveBlock } from '../../state/patterns';
 import type { Grid, Span } from './layout';
 
 /** Hits of every round as small squares, one row for each lane that is used. */
-function hits(p: Pattern, length: number): string {
-  const lanes = p.lanes.filter((l) => l.steps.length), one = p.steps * STEP_TICKS, h = 100 / Math.max(4, lanes.length);
+function hits(p: Pattern, length: number, lead: number): string {
+  const lanes = p.lanes.filter((l) => l.steps.length), one = patternTicks(p), step = stepTicks(p), h = 100 / Math.max(4, lanes.length);
   let d = '';
-  for (let at = 0; at < length; at += one) lanes.forEach((l, i) => { for (const s of l.steps) { const x = at + s.at * STEP_TICKS; if (x < length) d += `M${x} ${(100 - (i + 0.85) * h).toFixed(1)}h${STEP_TICKS * 0.7}v${(h * 0.7).toFixed(1)}h${-STEP_TICKS * 0.7}z`; } });
+  for (let at = -lead; at < length; at += one) lanes.forEach((l, i) => { for (const s of l.steps) { const x = at + s.at * step + (s.shift ?? 0); if (x > -step && x < length) d += `M${x} ${(100 - (i + 0.85) * h).toFixed(1)}h${step * 0.7}v${(h * 0.7).toFixed(1)}h${-step * 0.7}z`; } });
   return d;
 }
 
@@ -33,7 +34,7 @@ export function PatternRow({ trackId, ppt, grid, span, selected, onSelect }: { t
     if (!d) return;
     const by = (e.clientX - d.x) / ppt, at = d.from.start + by;
     if (d.end) {
-      const one = (patterns.get(d.from.patternId)?.steps ?? 16) * STEP_TICKS;
+      const x = patterns.get(d.from.patternId), one = x ? patternTicks(x) : 16 * STEP_TICKS;
       show({ ...d, to: { ...d.from, length: Math.max(1, Math.round((d.from.length + by) / one)) * one } });
     } else show({ ...d, to: { ...d.from, start: Math.max(0, e.metaKey || e.ctrlKey ? Math.round(at / STEP_TICKS) * STEP_TICKS : grid.snap(at)) } });
   };
@@ -51,10 +52,10 @@ export function PatternRow({ trackId, ppt, grid, span, selected, onSelect }: { t
         const x = patterns.get(b.patternId);
         if (!x) return null;
         return (
-          <div key={b.id} id={`block-${b.id}`} data-block={b.id} role="gridcell" aria-selected={selected === b.id} aria-label={`${x.name}, pattern of ${x.steps} steps, ${+(b.length / (x.steps * STEP_TICKS)).toFixed(2)} rounds`}
-            className={`arr-region arr-block ${selected === b.id ? 'selected' : ''} ${drag?.id === b.id ? 'dragging' : ''}`} style={{ left: b.start * ppt, width: Math.max(3, b.length * ppt), '--round': `${x.steps * STEP_TICKS * ppt}px` } as CSSProperties}
+          <div key={b.id} id={`block-${b.id}`} data-block={b.id} role="gridcell" aria-selected={selected === b.id} aria-label={`${x.name}, pattern of ${x.steps} steps, ${+(b.length / patternTicks(x)).toFixed(2)} rounds`}
+            className={`arr-region arr-block ${selected === b.id ? 'selected' : ''} ${drag?.id === b.id ? 'dragging' : ''}`} style={{ left: b.start * ppt, width: Math.max(3, b.length * ppt), '--round': `${patternTicks(x) * ppt}px` } as CSSProperties}
             onPointerDown={(e) => down(e, b)} onPointerMove={move} onPointerUp={up} onPointerCancel={() => show(null)}>
-            <svg viewBox={`0 0 ${b.length} 100`} preserveAspectRatio="none" aria-hidden><path d={hits(x, b.length)} /></svg>
+            <svg viewBox={`0 0 ${b.length} 100`} preserveAspectRatio="none" aria-hidden><path d={hits(x, b.length, b.lead ?? 0)} /></svg>
             <span className="arr-block-name">{x.name}</span>
             <i data-grip="end" />
           </div>

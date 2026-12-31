@@ -1,6 +1,8 @@
 // Cutting a sound into pieces and laying the pieces on pads. The pads are the only record of the cuts: a cut is wherever
 // a pad starts or ends, so what is drawn, what is played and what is saved can never disagree. Positions are shares of the sound, 0..1.
-import { PAD_DEFAULTS, type Pad, type PadsPatch, type SoundRef } from './daw';
+import { barTicks, PPQ, type TimeSignature } from '../music/timing';
+import { uid } from '../music/theory';
+import { DAW_LIMITS, PAD_DEFAULTS, type Pad, type PadsPatch, type Pattern, type SoundRef } from './daw';
 
 export interface Slice { start: number; end: number }
 
@@ -153,4 +155,37 @@ export function renderSlice(channels: readonly Float32Array[], rate: number, pad
     }
     return out;
   });
+}
+
+// ---------- the pattern that replays the cuts ----------
+
+/** A beat that was estimated at half or double the tempo is the same beat. The one nearest to the song is meant. */
+export function nearTempo(bpm: number, song: number): number {
+  while (bpm * Math.SQRT2 < song) bpm *= 2;
+  while (bpm > song * Math.SQRT2) bpm /= 2;
+  return bpm;
+}
+
+/**
+ * Patterns that play the pads of a cut sound one after the other as they come in it, so that it sounds as
+ * it did. `bpm` is the tempo of the sound, or that of the song where it is not known: it then plays as fast
+ * as it was recorded. What lies beside a step is moved there exactly. A long sound takes several patterns,
+ * each of whole bars.
+ */
+export function chopPatterns(name: string, pads: readonly Pick<Pad, 'note' | 'start'>[], seconds: number, bpm: number, ts: TimeSignature): Pattern[] {
+  if (pads.length < 2 || !(seconds > 0) || !(bpm > 0)) return [];
+  const rate = (bpm / 60) * PPQ, bar = barTicks(ts), long = seconds * rate, grid = [120, 60, 240, 480].find((g) => bar % g === 0 && bar / g <= DAW_LIMITS.steps) ?? 120;
+  const hits = pads.map((p) => ({ note: p.note, tick: Math.round(p.start * long) })), last = Math.max(...hits.map((h) => h.tick));
+  // Less than a bar goes round after its own number of beats.
+  const short = Math.max(1, Math.round(long / PPQ)) * PPQ, whole = long < bar * 0.75 && last < short && short < bar ? short : Math.max(1, Math.round(long / bar), Math.ceil((last + 1) / bar)) * bar;
+  const one = Math.max(1, Math.floor((DAW_LIMITS.steps * grid) / bar)) * bar, out: Pattern[] = [];
+  for (let from = 0; from < whole; from += one) {
+    const length = Math.min(one, whole - from), steps = length / grid;
+    const lanes = hits.filter((h) => h.tick >= from && h.tick < from + length).map(({ note, tick }) => {
+      const at = Math.min(steps - 1, Math.round((tick - from) / grid)), shift = tick - from - at * grid;
+      return { note, steps: [{ at, vel: 127, prob: 1, ...(shift ? { shift } : {}) }] };
+    }).sort((a, b) => a.note - b.note);
+    out.push({ id: uid() + uid(), name: name.slice(0, 36) || 'Beat', steps, ...(grid === 120 ? {} : { grid }), swing: 0, humanize: 0, lanes });
+  }
+  return out;
 }

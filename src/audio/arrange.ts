@@ -26,6 +26,9 @@ export interface RenderedNote {
   drum?: DrumVoice | 'crash';
   /** Strum spread: constant time, not musical time. */
   delay?: number;
+  /** Of a step of a drum pattern: semitones above its pad, and how far to the left or right of it. */
+  tune?: number;
+  pan?: number;
 }
 
 export interface Segment { sectionIndex: number; sectionId: string; pass: number; start: number; length: number }

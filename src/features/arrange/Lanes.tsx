@@ -4,7 +4,11 @@ import { setUi, showEditor, useStudio, useUi } from '../../app/studio';
 import { useTransport } from '../../app/transport';
 import { ChordName, useMediaQuery } from '../../components/ui';
 import { chordFunction, chordSymbol } from '../../music/theory';
-import { isBand, updatePlayback } from '../../state/project';
+import { MenuPopup } from '../../components/Menu';
+import type { PatternBlock } from '../../state/daw';
+import { isBand, playsPads, updatePlayback } from '../../state/project';
+import { openPattern } from '../band/openPattern';
+import { useBlockActions } from '../band/useBlockActions';
 import { namesIn } from '../../state/keys';
 import { tempoOf } from '../../music/tempo';
 import type { Channel } from '../band/channels';
@@ -82,6 +86,8 @@ export function Lanes({ lines, arrangement, channels, rows, rowH, ppt, zoom, spa
   const { metres } = arrangement, tempo = useMemo(() => tempoOf(p), [p.bpm, p.tempo]); // eslint-disable-line react-hooks/exhaustive-deps
   const drag = useClipDrag(useMemo(() => owners(channels), [channels]), rowH, ppt, snapping, edges);
   const clipIds = useUi((s) => s.clipIds);
+  const blockActions = useBlockActions(), [blockMenu, setBlockMenu] = useState<{ block: PatternBlock; anchor: DOMRect } | null>(null);
+  const onPads = useMemo(() => new Set(p.tracks.filter(playsPads).map((t) => t.id)), [p.tracks]);
   const [blockId, setBlock] = useState<string | null>(null), block = p.blocks.find((b) => b.id === blockId && b.trackId === selectedId) ?? null;
   const height = channels.length * rowH;
 
@@ -90,7 +96,7 @@ export function Lanes({ lines, arrangement, channels, rows, rowH, ppt, zoom, spa
     return { bars: rulerMarks(span, metres, zoom).map((m) => line(m.tick)).join(''), beats: beatMarks(span, metres, ppt).map(line).join('') };
   }, [span, metres, zoom, ppt, height]);
 
-  const open = (id: string) => showEditor(channels.find((c) => c.id === id)?.kind === 'audio' ? 'audio' : id === 'drums' || channels.find((c) => c.id === id)?.kind === 'drum' ? 'drums' : isBand(id) ? 'chords' : 'piano');
+  const open = (id: string) => showEditor(channels.find((c) => c.id === id)?.kind === 'audio' ? 'audio' : id === 'drums' || onPads.has(id) ? 'drums' : isBand(id) ? 'chords' : 'piano');
   // Dragging captures the pointer, so the click that ends it lands on the lanes and not on the clip.
   const dragged = useRef(false);
   const onClick = (e: MouseEvent) => {
@@ -120,11 +126,20 @@ export function Lanes({ lines, arrangement, channels, rows, rowH, ppt, zoom, spa
   };
   const onDouble = (e: MouseEvent) => {
     if ((e.target as HTMLElement).closest('[data-clip]')) { showEditor('audio'); return; }
-    if ((e.target as HTMLElement).closest('[data-block]')) { showEditor('drums'); return; }
+    const pressed = (e.target as HTMLElement).closest<HTMLElement>('[data-block]'), one = pressed && p.blocks.find((b) => b.id === pressed.dataset.block);
+    if (one) { openPattern(one.trackId, one.patternId); showEditor('drums'); return; }
     const cell = (e.target as HTMLElement).closest<HTMLElement>('[data-section]');
     if (cell) open(channels[Number(cell.dataset.row)].id);
   };
   const onMenu = (e: MouseEvent) => {
+    const own = (e.target as HTMLElement).closest<HTMLElement>('[data-block]'), of = own ? p.blocks.find((b) => b.id === own.dataset.block) : e.clientX || clipIds.size ? null : block, shown = of && document.getElementById(`block-${of.id}`);
+    if (of && shown) {
+      e.preventDefault();
+      setBlock(of.id); setUi({ trackId: of.trackId, clipIds: new Set() });
+      const r = shown.getBoundingClientRect();
+      setBlockMenu({ block: of, anchor: e.clientX ? new DOMRect(e.clientX, e.clientY, 0, 0) : new DOMRect(r.left + 8, r.bottom - 8, 0, 0) });
+      return;
+    }
     const el = (e.target as HTMLElement).closest<HTMLElement>('[data-clip]');
     // The menu key opens it for the selected clip, which is not where the event happens.
     const id = el?.dataset.clip ?? (clipIds.size ? [...clipIds][0] : null), at = el ?? (id ? document.getElementById(`clip-${id}`) : null);
@@ -149,6 +164,10 @@ export function Lanes({ lines, arrangement, channels, rows, rowH, ppt, zoom, spa
     return true;
   };
   const onKey = (e: KeyboardEvent) => {
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && !clipIds.size && onPads.has(selectedId ?? '')) {
+      const act = { d: block && (() => setBlock(blockActions.duplicate(block))), c: block && (() => blockActions.copy(block)), v: blockActions.canPaste && (() => setBlock(blockActions.paste())) }[e.key.toLowerCase()];
+      if (act) { e.preventDefault(); e.stopPropagation(); act(); return; }
+    }
     if (e.altKey || e.metaKey || e.ctrlKey) return;
     if (onClipKey(e)) { e.preventDefault(); return; }
     const by = e.key === 'ArrowDown' ? 1 : -1;
@@ -168,6 +187,7 @@ export function Lanes({ lines, arrangement, channels, rows, rowH, ppt, zoom, spa
   );
 
   return (
+    <>
     <div className="arr-lanes" role="grid" aria-label="Regions. Arrow keys choose a track and a section, Enter opens the editor" aria-rowcount={channels.length} tabIndex={0} data-owns-arrows
       aria-activedescendant={clipIds.size ? `clip-${[...clipIds][0]}` : block ? `block-${block.id}` : selectedRow >= 0 ? `arr-${selectedRow}-${active}-0` : undefined} style={{ height, width }} onClick={onClick} onDoubleClick={onDouble} onContextMenu={onMenu} onKeyDown={onKey}
       onPointerDown={(e: PointerEvent) => { dragged.current = false; drag.onPointerDown(e); }} onPointerMove={drag.onPointerMove} onPointerUp={() => { dragged.current = drag.onPointerUp(); }} onPointerCancel={drag.cancel}>
@@ -191,14 +211,16 @@ export function Lanes({ lines, arrangement, channels, rows, rowH, ppt, zoom, spa
                 const width = s.length * ppt;
                 return (
                   <Region key={`${s.sectionId}/${s.pass}`} id={`arr-${row}-${s.sectionIndex}-${s.pass}`} row={row} seg={s.start} section={s.sectionIndex} left={s.start * ppt} width={width} length={s.length} path={path} ghost={s.pass > 0} selected={selected}
-                    label={`${c.name}, ${section.name}${s.pass ? `, repeat ${s.pass + 1}` : ''}${c.band ? '' : `, ${notes?.length ?? 0} notes`}`} hint={!path && !lines && !c.band && c.kind !== 'drum' && selected && width > 190 ? `Double-${finger ? 'tap' : 'click'} to write notes` : undefined} />
+                    label={`${c.name}, ${section.name}${s.pass ? `, repeat ${s.pass + 1}` : ''}${c.band ? '' : `, ${notes?.length ?? 0} notes`}`} hint={!path && !lines && !c.band && !onPads.has(c.id) && selected && width > 190 ? `Double-${finger ? 'tap' : 'click'} to write notes` : undefined} />
                 );
               })}
             {lines && <div role="gridcell" className="arr-auto-cell"><AutomationLane key={lines.get(c.id)!.target.id} channel={c} target={lines.get(c.id)!.target.id} name={lines.get(c.id)!.target.name} ppt={ppt} span={span} grid={snapping} height={rowH - 1} /></div>}
-            {c.kind === 'drum' && <PatternRow trackId={c.id} ppt={ppt} grid={snapping} span={span} selected={block?.id ?? null} onSelect={(id) => { setBlock(id); setUi({ trackId: c.id, clipIds: new Set() }); }} />}
+            {onPads.has(c.id) && <PatternRow trackId={c.id} ppt={ppt} grid={snapping} span={span} selected={block?.id ?? null} onSelect={(id) => { setBlock(id); setUi({ trackId: c.id, clipIds: new Set() }); }} />}
           </div>
         );
       })}
     </div>
+    {blockMenu && <MenuPopup items={blockActions.items(blockMenu.block, true)} anchor={blockMenu.anchor} label="Pattern block" onClose={() => setBlockMenu(null)} />}
+    </>
   );
 }

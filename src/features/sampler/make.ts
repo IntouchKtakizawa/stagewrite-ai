@@ -5,20 +5,24 @@ import { engine } from '../../audio/engine';
 import { setUi, type Studio } from '../../app/studio';
 import { getAsset } from '../../state/assets';
 import { plainName } from '../../state/clips';
-import type { Patch } from '../../state/daw';
-import { addTrack, LIMITS, newTrack } from '../../state/project';
-import { attackSlices, equalSlices, padsFromSlices } from '../../state/slices';
+import type { PadsPatch, Patch } from '../../state/daw';
+import { addTrack, LIMITS, newTrack, type Project } from '../../state/project';
+import { placeAll } from '../../state/patterns';
+import { attackSlices, chopPatterns, equalSlices, nearTempo, padsFromSlices } from '../../state/slices';
+import { layoutSong } from '../../audio/arrange';
+import { barAt } from '../../music/metre';
+import { analyseAsset } from './actions';
 import { touchSound } from './library';
 import { newSampler } from './params';
 
 /** The shortest piece a cut may leave, in seconds. */
 export const LEAST = 0.01;
 
-/** Add a track that plays a patch, and select it. False when the song has no room. */
-export function addPatchTrack({ api, toast }: Pick<Studio, 'api' | 'toast'>, name: string, patch: Patch): boolean {
+/** Add a track that plays a patch, and select it. `also` is part of the same step. False when the song has no room. */
+export function addPatchTrack({ api, toast }: Pick<Studio, 'api' | 'toast'>, name: string, patch: Patch, also: (p: Project, trackId: string) => Project = (p) => p): boolean {
   const track = { ...newTrack('piano', name.slice(0, LIMITS.trackName)), patch }, before = api.current();
   if (before.tracks.length >= LIMITS.tracks) { toast(`A song holds up to ${LIMITS.tracks} tracks. Delete one to make room.`); return false; }
-  const after = api.update((p) => addTrack(p, track));
+  const after = api.update((p) => also(addTrack(p, track), track.id));
   setUi({ trackId: track.id });
   toast(`Added the track “${track.name}”`, { label: 'Undo', run: () => { api.undoIfLatest(after); } });
   return true;
@@ -48,15 +52,27 @@ export async function chopToPads(assetId: string) {
   const info = await getAsset(assetId), buffer = info && await loadAsset(assetId, engine.ensure().sampleRate);
   if (!info || !buffer) return null;
   const found = attackSlices(await analyse(buffer, { kind: 'attacks', sensitivity: 0.5 }), 0.03 / buffer.duration);
-  return padsFromSlices(`asset:${assetId}`, plainName(info.name), found.length > 1 ? found : equalSlices(16));
+  return padsFromSlices(`asset:${assetId}`, plainName(info.name), found.length > 1 ? found : buffer.duration < 0.8 ? [{ start: 0, end: 1 }] : equalSlices(16));
+}
+
+/** What a cut needs to be played back in time: how long the sound is, and its tempo when it is known. */
+export interface Timing { seconds: number; bpm: number | null; estimated: boolean }
+export async function timingOf(assetId: string): Promise<Timing> {
+  const [info, facts] = await Promise.all([getAsset(assetId), analyseAsset(assetId).catch(() => null)]);
+  return { seconds: info?.seconds ?? 0, bpm: facts?.tempo?.bpm ?? null, estimated: !!facts?.tempo?.estimated };
+}
+/** The bar the playhead is in, where a new pattern goes, and the patterns that replay the cuts from there. */
+export function replayOf(p: Project, patch: PadsPatch, t: Timing) {
+  const { start, ts } = barAt(layoutSong(p).metres, engine.tick);
+  return { start, patterns: chopPatterns(patch.name, patch.pads, t.seconds, t.bpm === null ? p.bpm : t.estimated ? nearTempo(t.bpm, p.bpm) : t.bpm, ts) };
 }
 
 export async function makePadsTrack(studio: Studio, assetId: string): Promise<boolean> {
-  const song = studio.api.current().id, made = await chopToPads(assetId);
+  const song = studio.api.current().id, made = await chopToPads(assetId), timing = made && await timingOf(assetId);
   if (!stillOpen(studio, song)) return false;
-  if (!made) { studio.toast(MISSING); return false; }
+  if (!made || !timing) { studio.toast(MISSING); return false; }
   void touchSound(assetId);
-  const done = addPatchTrack(studio, made.patch.name, made.patch);
+  const done = addPatchTrack(studio, made.patch.name, made.patch, (p, id) => { const r = replayOf(p, made.patch, timing); return placeAll(p, id, r.patterns, r.start) ?? p; });
   if (done && made.left) studio.toast(`There is room for ${made.patch.pads.length} pads. ${made.left} more pieces were left out.`);
   return done;
 }
