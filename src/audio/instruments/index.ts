@@ -5,7 +5,7 @@ import type { Voice } from '../voices';
 import { startPad } from './pads';
 import { startSampler } from './sampler';
 import { loadSet, startSet } from './sets';
-import { filesOf, loadSound, nameOfRef, refsOf } from './sounds';
+import { filesOf, loadSound, nameOfRef, readySound, refsOf } from './sounds';
 import { prepareSynth, startSynth } from './synth';
 import type { PatchNote } from './types';
 
@@ -20,7 +20,8 @@ export { prepareSynth, synthParams } from './synth';
 export async function loadPatches(patches: readonly Patch[], ctx: BaseAudioContext): Promise<string[]> {
   const refs = [...new Set(patches.flatMap(refsOf))], sets = patches.filter((p) => p.type === 'samples');
   const [sounds, gone] = await Promise.all([Promise.all(refs.map((r) => loadSound(r, ctx))), Promise.all(sets.map((s) => loadSet(s.set, ctx)))]);
-  return [...refs.filter((_, i) => !sounds[i]).map(nameOfRef), ...sets.filter((_, i) => !gone[i]).map((s) => s.name)];
+  // Together they may be more than is held, and one that had to go again is as silent as one that never came.
+  return [...refs.filter((r, i) => !sounds[i] || !readySound(r, ctx.sampleRate)).map(nameOfRef), ...sets.filter((_, i) => !gone[i]).map((s) => s.name)];
 }
 
 /**

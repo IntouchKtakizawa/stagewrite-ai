@@ -187,6 +187,8 @@ export interface Zone {
   pan: number;
   /** Seconds between which a held note goes round. Equal means it does not. */
   loopStart: number; loopEnd: number;
+  /** Settings of the sampler that are its own, such as its envelope. What is set for the whole instrument comes first. `choke` is a group whose notes silence each other. */
+  params?: Record<string, number>;
 }
 /** Several recordings across the keyboard: made by hand, or read from a SoundFont. */
 export interface ZonesPatch { type: 'zones'; name: string; zones: Zone[]; params: Record<string, number> }
@@ -337,6 +339,7 @@ function parseZone(x: unknown): Zone | null {
   return {
     sound, low: Math.min(low, high), high: Math.max(low, high), soft: Math.min(soft, loud), loud: Math.max(soft, loud), root: key(x.root, 60), tune: within(x.tune, -48, 48, 0),
     gain: within(x.gain, 0, 8, 1), pan: within(x.pan, -1, 1, 0), loopStart, loopEnd: Math.max(loopStart, within(x.loopEnd, 0, 36_000, 0)),
+    ...(isObj(x.params) ? { params: parseParams(x.params) } : {}),
   };
 }
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useStudio } from '../../app/studio';
 import { IconSampler } from '../../components/Icons';
+import { ZonesEditor } from '../instruments/ZonesEditor';
 import { chopSample, onRequest, openInSampler, takeRequest } from './actions';
 import { KeysEditor } from './KeysEditor';
 import { importSounds, useLibrary } from './library';
@@ -31,6 +32,7 @@ export function SamplerEditor() {
   if (busy) return <div className="pane-loading" role="status">Opening the sound…</div>;
   if (track && patch?.type === 'pads') return <PadsEditor key={track.id} track={track} patch={patch} />;
   if (track && patch?.type === 'sampler') return <KeysEditor key={track.id} track={track} patch={patch} />;
+  if (track && patch?.type === 'zones') return <ZonesEditor key={track.id} track={track} patch={patch} />;
   return <Start name={track?.name ?? null} />;
 }
 

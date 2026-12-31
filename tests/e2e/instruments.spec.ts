@@ -88,6 +88,16 @@ test.describe('the instrument browser', () => {
     await expect(inst(page).locator('.inst-name')).toHaveText(['My Sunday organ']);
   });
 
+  test('narrows the list to one kind of instrument', async ({ page }) => {
+    await openInstruments(page);
+    const show = inst(page).getByLabel('Show', { exact: true });
+    await expect(show.locator('optgroup[label="Kinds"] option')).toHaveCount(20);
+    await show.selectOption('kind:808 bass');
+    await expect(inst(page).locator('.inst-name')).toHaveCount(6);
+    await expect(inst(page).getByRole('button', { name: 'Sliding boom bass', exact: true })).toBeVisible();
+    await show.selectOption('kind:Piano');
+    await expect(inst(page).getByRole('button', { name: 'Grand piano', exact: true })).toBeVisible();
+  });
   test('says when nothing is found', async ({ page }) => {
     await openInstruments(page);
     await inst(page).getByLabel('Search instruments').fill('zzz');

@@ -20,7 +20,7 @@ const NEWER: Record<string, (p: Project) => Project> = {
   roll: (p) => ({ ...p, patterns: [{ id: 'x', name: 'x', steps: 16, swing: 0, humanize: 0, lanes: [{ note: 36, steps: [{ at: 0, vel: 100, prob: 1, roll: 3 }] }] }] }),
   lead: (p) => ({ ...p, patterns: [{ id: 'x', name: 'x', steps: 16, swing: 0, humanize: 0, lanes: [] }], blocks: [{ id: 'b', trackId: 'keys', patternId: 'x', start: 0, length: 960, lead: 480 }] }),
   arp: (p) => ({ ...p, tracks: [{ ...p.tracks[0], arp: { order: 'up', rate: 240, octaves: 2, gate: 0.5 } }] }),
-  zones: (p) => ({ ...p, tracks: [{ ...p.tracks[0], patch: { type: 'zones', name: 'z', params: {}, zones: [{ sound: 'asset:a', low: 0, high: 60, soft: 0, loud: 127, root: 50, tune: 0, gain: 1, pan: 0, loopStart: 0, loopEnd: 0 }] } }] }),
+  zones: (p) => ({ ...p, tracks: [{ ...p.tracks[0], patch: { type: 'zones', name: 'z', params: {}, zones: [{ sound: 'asset:a', low: 0, high: 60, soft: 0, loud: 127, root: 50, tune: 0, gain: 1, pan: 0, loopStart: 0, loopEnd: 0, params: { decay: 2, choke: 1 } }] } }] }),
   key: section({ key: { tonic: 2, mode: 'dorian' } }), colour: section({ colour: 3 }), controls: section({ controls: { keys: [{ tick: 0, control: 64, value: 1 }] } }),
   drums: (p) => section({ drums: { ...p.playback.drums, kick: p.playback.drums.kick.map((x) => !x) } })(p),
 };

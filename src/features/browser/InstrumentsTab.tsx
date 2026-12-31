@@ -1,12 +1,19 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { showEditor, setUi, useStudio, useUi } from '../../app/studio';
 import { IconChevron, IconPlus, IconSearch, IconStar, IconTrash, IconX } from '../../components/Icons';
+import { KINDS } from '../../audio/instruments/presets/kinds';
 import { LIMITS, updateTrack } from '../../state/project';
 import { CATEGORIES, deleteOwn, FACTORY, loadOwn, markUsed, ownEntry, restoreOwn, search, toggleFavourite, useMarks, useOwn, type Entry } from '../instruments/library';
 import { chosenTrack, fits, loadEntry, stopTrying, tryEntry } from '../instruments/load';
+import { FontDialog } from '../instruments/FontDialog';
+import { makeFromFiles } from '../instruments/make';
 import { PatchPanel } from '../instruments/PatchPanel';
+import { AUDIO_ACCEPT } from '../sampler/library';
 
 const ALL = 'All instruments', FAVOURITES = 'Favourites', RECENT = 'Recently used', OWN = 'Your presets';
+/** Set before the name of a kind, because a category may have the same one. */
+const KIND = 'kind:';
+const ofKind = (list: readonly Entry[], c: string) => { const holds = KINDS.find(([name]) => KIND + name === c)?.[1]; return holds ? list.filter(holds) : []; };
 
 /** Every instrument there is: to find, to hear and to put on a track. */
 export function InstrumentsTab() {
@@ -27,14 +34,14 @@ export function InstrumentsTab() {
   const byId = useMemo(() => new Map(everything.map((e) => [e.id, e])), [everything]);
   const within = useMemo((): readonly Entry[] => {
     const pick = (ids: readonly string[]) => ids.map((id) => byId.get(id)).filter((e): e is Entry => !!e);
-    return show === ALL ? everything : show === FAVOURITES ? pick(marks.fav).sort((a, b) => a.name.localeCompare(b.name)) : show === RECENT ? pick(marks.recent) : everything.filter((e) => e.category === show);
+    return show === ALL ? everything : show === FAVOURITES ? pick(marks.fav).sort((a, b) => a.name.localeCompare(b.name)) : show === RECENT ? pick(marks.recent) : show.startsWith(KIND) ? ofKind(everything, show) : everything.filter((e) => e.category === show);
   }, [show, everything, byId, marks]);
   const found = useMemo(() => search(within, words), [within, words]);
   /** With headings only while the order is that of the categories. */
   const groups: [string | null, readonly Entry[]][] = show === ALL && !words.trim() ? [OWN, ...CATEGORIES].map((c): [string, readonly Entry[]] => [c, found.filter((e) => e.category === c)]).filter(([, l]) => l.length) : found.length ? [[null, found]] : [];
   const order = groups.flatMap(([, l]) => l);
   const current = order.find((e) => e.id === currentId) ?? null;
-  const count = (c: string) => (c === ALL ? everything.length : c === FAVOURITES ? marks.fav.filter((id) => byId.has(id)).length : c === RECENT ? marks.recent.filter((id) => byId.has(id)).length : everything.filter((e) => e.category === c).length);
+  const count = (c: string) => (c === ALL ? everything.length : c === FAVOURITES ? marks.fav.filter((id) => byId.has(id)).length : c === RECENT ? marks.recent.filter((id) => byId.has(id)).length : c.startsWith(KIND) ? ofKind(everything, c).length : everything.filter((e) => e.category === c).length);
 
   const hear = async (e: Entry) => {
     setCurrent(e.id); setFailed(null);
@@ -86,8 +93,10 @@ export function InstrumentsTab() {
         </div>
         <select className="select" aria-label="Show" value={show} onChange={(e) => setShow(e.target.value)}>
           {[ALL, FAVOURITES, RECENT, OWN].map((c) => <option key={c} value={c}>{c} ({count(c)})</option>)}
+          <optgroup label="Kinds">{KINDS.map(([c]) => <option key={c} value={KIND + c}>{c} ({count(KIND + c)})</option>)}</optgroup>
           <optgroup label="Categories">{CATEGORIES.map((c) => <option key={c} value={c}>{c} ({count(c)})</option>)}</optgroup>
         </select>
+        <OwnInstrument />
       </div>
       <p className="sr-only" role="status">{words.trim() ? `${found.length} ${found.length === 1 ? 'instrument' : 'instruments'} found` : ''}</p>
 
@@ -96,7 +105,7 @@ export function InstrumentsTab() {
 
       <div className="inst-list" ref={list} onKeyDown={onKey} data-owns-arrows>
         {groups.map(([title, entries]) => (
-          <section key={title ?? 'found'} aria-label={title ?? (words.trim() ? 'Found' : show)}>
+          <section key={title ?? 'found'} aria-label={title ?? (words.trim() ? 'Found' : show.replace(KIND, ''))}>
             {title && <h2>{title}<span aria-hidden>{entries.length}</span></h2>}
             <ul>
               {entries.map((e) => {
@@ -140,12 +149,31 @@ export function InstrumentsTab() {
   );
 }
 
+/** Instruments from the user's own files. */
+function OwnInstrument() {
+  const studio = useStudio(), sounds = useRef<HTMLInputElement>(null), fonts = useRef<HTMLInputElement>(null);
+  const [font, setFont] = useState<File | null>(null), [busy, setBusy] = useState(false);
+  const make = async (files: File[]) => {
+    setBusy(true);
+    try { if (await makeFromFiles(studio, files)) showEditor('sampler'); } catch { studio.toast('The instrument could not be made. There may be no room left on this device.', undefined, true); } finally { setBusy(false); }
+  };
+  return (
+    <div className="inst-own">
+      <input ref={sounds} type="file" hidden multiple accept={AUDIO_ACCEPT} aria-label="Sounds for an instrument" onChange={(e) => { const files = [...e.target.files ?? []]; e.target.value = ''; if (files.length) void make(files); }} />
+      <input ref={fonts} type="file" hidden aria-label="SoundFont file" onChange={(e) => { const [f] = e.target.files ?? []; if (f) setFont(f); e.target.value = ''; }} />
+      <button type="button" className="btn" disabled={busy} title="Choose several recordings of one instrument. The notes are read from the file names" onClick={() => sounds.current?.click()}>{busy ? 'Reading…' : 'From sounds…'}</button>
+      <button type="button" className="btn" disabled={busy} title="Import an instrument from an .sf2 file" onClick={() => fonts.current?.click()}>SoundFont…</button>
+      <FontDialog file={font} onClose={() => setFont(null)} />
+    </div>
+  );
+}
+
 function TrackSound({ name, patch, onChange, drums }: { name: string; patch: NonNullable<Entry['patch']>; onChange: Parameters<typeof PatchPanel>[0]['onChange']; drums: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <section className="inst-track" aria-label={`Sound of ${name}`}>
       <h2><button type="button" aria-expanded={open} onClick={() => setOpen(!open)}><IconChevron size={13} /><span>{name}</span><small>{patch.name}</small></button></h2>
-      {open && <div className="inst-panel"><PatchPanel patch={patch} onChange={onChange} />{drums && <button type="button" className="btn" onClick={() => showEditor('drums')}>Open the drum studio</button>}</div>}
+      {open && <div className="inst-panel"><PatchPanel patch={patch} onChange={onChange} />{drums && <button type="button" className="btn" onClick={() => showEditor('drums')}>Open the drum studio</button>}{patch.type === 'zones' && <button type="button" className="btn" onClick={() => showEditor('sampler')}>Edit its parts</button>}</div>}
     </section>
   );
 }
