@@ -94,6 +94,10 @@ test('pads play by key only where they should, and a performance is recorded wit
   for (const k of ['Digit1', 'Digit2', 'KeyV']) { await page.keyboard.down(k); await page.waitForTimeout(90); await page.keyboard.up(k); await page.waitForTimeout(60); }
   const notes = async () => { const s = await kept(page), t = s.tracks.findLast((x) => x.patch)!; return s.sections.flatMap((x) => x.notes[t.id] ?? []).map((n) => n.pitch).sort((a, b) => a - b); };
   await expect.poll(notes).toEqual([36, 37, 51]);
+  // Each note lies where the song was when its pad was struck: in the order played, and not all in one place.
+  const played = await (async () => { const song = await kept(page), t = song.tracks.findLast((x) => x.patch)!; return [36, 37, 51].map((p) => song.sections.flatMap((x) => x.notes[t.id] ?? []).find((n) => n.pitch === p)!.start); })();
+  expect(played).toEqual([...played].sort((a, b) => a - b));
+  expect(played[2]).toBeGreaterThan(played[0]);
   await page.getByRole('button', { name: 'Recording is on' }).click();
   await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(notes).toEqual([]);
@@ -207,6 +211,15 @@ test('My Sounds sorts, corrects, recognises copies and never deletes what a song
   await expect(page.getByRole('region', { name: 'Sampler editor' })).toBeVisible();
 });
 
+test('a file is dropped onto a pad', async ({ page }) => {
+  await chopped(page);
+  await page.getByRole('button', { name: 'Bank B' }).click();
+  const data = await page.evaluateHandle((b64) => { const d = new DataTransfer(); d.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], 'Clap.wav', { type: 'audio/wav' })); return d; }, beatWav(1, 9).toString('base64'));
+  const pad = page.getByRole('button', { name: 'Pad 20, empty' });
+  for (const type of ['dragenter', 'dragover', 'drop']) await pad.dispatchEvent(type, { dataTransfer: data });
+  await expect(page.getByRole('button', { name: 'Pad 20, Clap' })).toBeVisible();
+});
+
 test('a sound is dragged onto a pad', async ({ page }) => {
   await chopped(page);
   await page.getByRole('button', { name: 'Bank B' }).click();
@@ -228,7 +241,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByText('Used in:')).toBeVisible();
     await expect(page.locator('.toast')).toHaveCount(0, { timeout: 15_000 });
     await shot(page, `pads-${theme}`);
-    // The close button among the browser's tabs belongs to the shell.
+    // Left out: the tabs of the browser belong to the shell, and hold a close button and, in the dark theme, a chosen tab that is too dark.
     expect(await axe(page, ['.browser-tabs'])).toEqual([]);
     expect(await weakControls(page)).toEqual([]);
     await page.getByRole('button', { name: 'Actions for Dusty beat.wav' }).click();
@@ -237,7 +250,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.getByRole('region', { name: 'Sampler editor' }).getByRole('button', { name: 'Loop', exact: true }).click();
     await expect(page.locator('.toast')).toHaveCount(0, { timeout: 15_000 });
     await shot(page, `keys-${theme}`);
-    // The close button among the browser's tabs belongs to the shell.
+    // Left out: the tabs of the browser belong to the shell, and hold a close button and, in the dark theme, a chosen tab that is too dark.
     expect(await axe(page, ['.browser-tabs'])).toEqual([]);
     expect(await weakControls(page)).toEqual([]);
     expect(await overflow(page)).toBe(0);
