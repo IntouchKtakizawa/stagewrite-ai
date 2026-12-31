@@ -44,12 +44,12 @@ export function EffectsTab() {
   return (
     <div className="effects-tab">
       <div className="fx-tab-head">
-        <label className="fx-search"><IconSearch size={14} /><input type="search" value={words} onChange={(e) => setWords(e.target.value)} placeholder="Search effects" aria-label="Search effects" autoComplete="off" spellCheck={false} /></label>
+        <label className="fx-search"><IconSearch size={14} /><input type="search" className="input" value={words} onChange={(e) => setWords(e.target.value)} placeholder="Search effects" aria-label="Search effects" autoComplete="off" spellCheck={false} /></label>
         <p>{full ? <>{name} has no room for more effects.</> : <>A click adds to <strong>{name}</strong>. Drag to any other channel.</>}</p>
       </div>
       {shelves.map((s) => (
         <section key={s.title} aria-label={s.title}>
-          <h3>{s.title}</h3>
+          <h2>{s.title}</h2>
           {s.effects.map((e) => (
             <div key={e.id} className="fx-row" draggable onDragStart={carry([{ type: e.id }])}>
               <button type="button" className="fx-item" disabled={full} aria-label={`Add ${e.name} to ${name}`} onClick={() => add(e.id)}><strong>{e.name}</strong><small>{e.about}</small></button>
@@ -60,12 +60,12 @@ export function EffectsTab() {
       ))}
       {chains.length > 0 && (
         <section aria-label="Channel chains">
-          <h3>Channel chains</h3>
+          <h2>Channel chains</h2>
           {chains.map((c) => <div key={c.id} className="fx-row" draggable onDragStart={carry(c.inserts)}><button type="button" className="fx-item" title={`Takes the place of the effects on ${name}`} onClick={() => load(c.name, c.inserts)}><strong>{c.name}</strong><small>{c.for}. {c.about}</small></button></div>)}
         </section>
       )}
       <section aria-label="Your channel presets">
-        <h3>Your channel presets</h3>
+        <h2>Your channel presets</h2>
         {own.map((c) => (
           <div key={c.id} className="fx-row" draggable onDragStart={carry(c.inserts)}>
             <button type="button" className="fx-item" title={`Takes the place of the effects on ${name}`} onClick={() => load(c.name, c.inserts)}><strong>{c.name}</strong><small>{c.inserts.map((i) => effectName(i.type)).join(', ')}</small></button>

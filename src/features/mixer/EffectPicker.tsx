@@ -5,13 +5,13 @@ import { findEffects, useFavourites } from './catalog';
 
 /** A searchable list of effects under a button. */
 export function EffectPicker({ label, full, onPick }: { label: string; /** Why nothing more fits. */ full?: string; onPick: (type: string) => void }) {
-  const [anchor, setAnchor] = useState<DOMRect | null>(null);
+  const [open, setOpen] = useState<{ anchor: DOMRect; opener: HTMLElement } | null>(null);
   const button = useRef<HTMLButtonElement>(null);
-  const close = (refocus: boolean) => { setAnchor(null); if (refocus) button.current?.focus({ preventScroll: true }); };
+  const close = (refocus: boolean) => { setOpen(null); if (refocus) button.current?.focus({ preventScroll: true }); };
   return (
     <>
-      <button ref={button} type="button" className="rack-add" disabled={!!full} title={full ?? label} aria-label={label} aria-haspopup="dialog" aria-expanded={!!anchor} onClick={() => setAnchor(anchor ? null : button.current!.getBoundingClientRect())}><IconPlus size={12} />Effect</button>
-      {anchor && <Popup label={label} anchor={anchor} opener={button.current!} onClose={close} onPick={(type) => { close(true); onPick(type); }} />}
+      <button ref={button} type="button" className="rack-add" disabled={!!full} title={full ?? label} aria-label={label} aria-haspopup="dialog" aria-expanded={!!open} onClick={(e) => setOpen(open ? null : { anchor: e.currentTarget.getBoundingClientRect(), opener: e.currentTarget })}><IconPlus size={12} />Effect</button>
+      {open && <Popup label={label} {...open} onClose={close} onPick={(type) => { close(true); onPick(type); }} />}
     </>
   );
 }
@@ -53,7 +53,7 @@ function Popup({ label, anchor, opener, onClose, onPick }: { label: string; anch
   };
   return createPortal(
     <div ref={ref} className="menu fx-picker" role="dialog" aria-label={label} tabIndex={-1} onKeyDown={onKey} style={at ? { left: at.left, top: at.top } : { visibility: 'hidden' }}>
-      <label className="fx-search"><IconSearch size={14} /><input type="search" value={words} onChange={(e) => setWords(e.target.value)} placeholder="Search effects" aria-label="Search effects" autoComplete="off" spellCheck={false} /></label>
+      <label className="fx-search"><IconSearch size={14} /><input type="search" className="input" value={words} onChange={(e) => setWords(e.target.value)} placeholder="Search effects" aria-label="Search effects" autoComplete="off" spellCheck={false} /></label>
       <div className="fx-shelves">
         {shelves.map((s) => (
           <section key={s.title} aria-label={s.title}>

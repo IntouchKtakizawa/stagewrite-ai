@@ -104,12 +104,12 @@ function Compare({ song, live, before, after }: { song: Project; live: boolean; 
 
   useEffect(() => {
     if (!without) return;
-    const hear = () => preview(withoutMaster(song));
+    const hear = () => preview(withoutMaster(song)), restore = () => preview(api.current());
     hear();
     // Pressing Play hands the engine the real song again.
     let was = engine.playing;
     const off = engine.subscribe(() => { if (engine.playing && !was) hear(); was = engine.playing; });
-    return () => { off(); preview(api.current()); };
+    return () => { off(); restore(); };
   }, [without, song, api]);
   useEffect(() => { engine.setMonitor(level * trim); return () => engine.setMonitor(level); }, [level, trim]);
 

@@ -104,10 +104,9 @@ button.strip-sound:hover, .strip-sound[aria-expanded='true'] { background: var(-
 
 /* The searchable list of effects */
 .fx-picker { width: 272px; max-height: min(430px, calc(100dvh - 16px)); padding: 0; display: flex; flex-direction: column; overflow: hidden; }
-.fx-search { flex: none; display: flex; align-items: center; gap: 7px; padding: 0 10px; border-bottom: 1px solid var(--line); color: var(--muted); }
-.fx-search input { flex: 1; min-width: 0; height: max(34px, var(--ctl)); border: 0; background: none; color: var(--text); font: inherit; outline: none; }
-.fx-search input::placeholder { color: var(--faint); }
-.fx-search:focus-within { box-shadow: inset 0 -2px var(--accent); }
+.fx-search { position: relative; flex: none; display: block; padding: 8px; border-bottom: 1px solid var(--line); color: var(--muted); }
+.fx-search svg { position: absolute; left: 17px; top: 50%; translate: 0 -50%; pointer-events: none; }
+.fx-search .input { width: 100%; padding-left: 30px; }
 .fx-shelves { overflow-y: auto; padding: 0 0 6px; }
 .fx-shelves h3 { position: sticky; top: 0; margin: 0; padding: 8px 10px 3px; background: inherit; font: 600 var(--t-xs)/1.3 var(--font-ui); color: var(--muted); }
 .fx-item { display: block; width: 100%; padding: 5px 10px; text-align: left; }
