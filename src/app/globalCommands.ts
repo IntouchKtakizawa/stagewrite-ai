@@ -8,7 +8,7 @@ import { setUi, showEditor, toggleInspector, useUi, type EditorId, type Studio, 
 
 interface Args { studio: Studio; goToStart: () => void; newSong: () => void; theme: ThemePref; dark: boolean; setTheme: (t: ThemePref) => void; update: (() => void) | null }
 
-const EDITOR_NAMES: [EditorId, string][] = [['chords', 'Chords'], ['piano', 'Piano roll'], ['score', 'Score'], ['drums', 'Drums'], ['mixer', 'Mixer'], ['lyrics', 'Lyrics']];
+const EDITOR_NAMES: [EditorId, string][] = [['chords', 'Chords'], ['piano', 'Piano roll'], ['score', 'Score'], ['drums', 'Drums'], ['mixer', 'Mixer'], ['lyrics', 'Lyrics'], ['audio', 'Audio'], ['sampler', 'Sampler']];
 
 /** Commands that work anywhere. Editors add their own while they are open. */
 export function useGlobalCommands({ studio, goToStart, newSong, theme, dark, setTheme, update: installUpdate }: Args) {
@@ -19,6 +19,7 @@ export function useGlobalCommands({ studio, goToStart, newSong, theme, dark, set
   const pane = useUi((s) => s.pane);
   const phone = useLayout() === 'phone';
   const inspectorOpen = useUi((s) => s.inspectorOpen);
+  const browser = useUi((s) => s.browser);
   const scope = useTransport((s) => s.scope);
   const playing = useTransport((s) => s.status !== 'stopped');
   const pb = p.playback;
@@ -58,6 +59,7 @@ export function useGlobalCommands({ studio, goToStart, newSong, theme, dark, set
 
     ...EDITOR_NAMES.map(([id, label], i): Command => ({ id: `view.${id}`, label, menu: 'View', group: 'editor', keys: [String(i + 1)], checked: mode === 'studio' && editor === id, run: () => showEditor(id) })),
     { id: 'view.inspector', label: 'Inspector', menu: 'View', group: 'panels', keys: ['I'], checked: mode === 'studio' && (phone ? pane === 'inspector' : inspectorOpen), run: toggleInspector },
+    { id: 'view.browser', label: 'Sounds, instruments and effects', menu: 'View', group: 'panels', keys: ['B'], checked: mode === 'studio' && browser !== null, run: () => setUi({ mode: 'studio', browser: browser ? null : 'sounds' }) },
     { id: 'view.projects', label: 'Projects', menu: 'View', group: 'modes', checked: mode === 'projects', run: () => setUi({ mode: 'projects' }) },
     { id: 'view.learn', label: 'Learn', menu: 'View', group: 'modes', checked: mode === 'learn', run: () => setUi({ mode: 'learn' }) },
     { id: 'view.tuner', label: 'Tuner', menu: 'View', group: 'modes', checked: mode === 'tune', run: () => setUi({ mode: 'tune' }) },

@@ -1,0 +1,24 @@
+import { IconX } from '../../components/Icons';
+import { setUi, useUi, type BrowserTab } from '../../app/studio';
+import { EffectsTab } from './EffectsTab';
+import { InstrumentsTab } from './InstrumentsTab';
+import { SoundsTab } from './SoundsTab';
+import './browser.css';
+
+const TABS: { id: BrowserTab; label: string }[] = [{ id: 'sounds', label: 'Sounds' }, { id: 'instruments', label: 'Instruments' }, { id: 'effects', label: 'Effects' }];
+
+/** Everything that can be put into a song, at the left of the workspace. */
+export function Browser() {
+  const tab = useUi((s) => s.browser) ?? 'sounds';
+  return (
+    <div className="browser">
+      <div className="browser-tabs" role="tablist" aria-label="Browser">
+        {TABS.map((t) => <button key={t.id} type="button" role="tab" id={`browser-${t.id}`} aria-selected={tab === t.id} aria-controls="browser-panel" onClick={() => setUi({ browser: t.id })}>{t.label}</button>)}
+        <button type="button" className="icon-btn" aria-label="Close the browser" title="Close" onClick={() => setUi({ browser: null })}><IconX size={15} /></button>
+      </div>
+      <div className="browser-body" role="tabpanel" id="browser-panel" aria-labelledby={`browser-${tab}`}>
+        {tab === 'sounds' ? <SoundsTab /> : tab === 'instruments' ? <InstrumentsTab /> : <EffectsTab />}
+      </div>
+    </div>
+  );
+}
