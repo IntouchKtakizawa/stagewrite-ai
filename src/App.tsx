@@ -27,6 +27,7 @@ import type { DiagramKind } from './features/chords/ChordEditor';
 import { clampLoop } from './features/arrange/layout';
 import { SongGuard } from './features/projects/SongGuard';
 import { LivePlaying } from './features/perform/LivePlaying';
+import { HelpHost } from './features/help/HelpHost';
 import { Dialogs } from './app/Dialogs';
 import { LearnView, ProjectsView, StartView, TuneView } from './app/parts';
 import { Toasts, useToasts } from './app/Toasts';
@@ -273,6 +274,7 @@ export default function App({ report }: { report: StartReport }) {
         <Dialogs open={dialog} onClose={() => setDialog(null)} prefs={{ theme, setTheme, spelling, setSpelling, diagram, setDiagram }} arrangement={arrangement} />
         <Toasts toasts={toasts} dismiss={dismiss} />
         <LivePlaying />
+        <HelpHost />
       </div>
     </StudioContext.Provider>
   );

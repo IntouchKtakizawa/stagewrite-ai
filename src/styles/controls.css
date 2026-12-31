@@ -114,7 +114,7 @@ html.modal-open { overflow: hidden; }
   .dialog.bare { margin-top: 0; }
 }
 
-/* Command palette and shortcut list */
+/* Command palette */
 .palette-input { width: 100%; border: 0; border-bottom: 1px solid var(--line); background: transparent; padding: 14px 16px; font-size: var(--t-lg); }
 .palette-input:focus { outline: none; }
 .palette ul { list-style: none; margin: 0; padding: 6px; max-height: 50dvh; overflow: auto; }
@@ -124,12 +124,6 @@ html.modal-open { overflow: hidden; }
 .palette li span small { margin-left: 8px; font-size: var(--t-xs); }
 .palette-level { font-size: var(--t-xs); color: var(--muted); }
 .palette li[role='presentation'] { display: block; padding: 10px; cursor: default; }
-.shortcuts { padding: 16px; columns: 2 300px; column-gap: 32px; }
-.shortcuts section { break-inside: avoid; margin-bottom: 18px; }
-.shortcuts h3 { font-size: var(--t-lg); margin-bottom: 6px; }
-.shortcuts dl { margin: 0; }
-.shortcuts dl div { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 0; border-top: 1px solid var(--line); }
-.shortcuts dd { margin: 0; display: flex; gap: 4px; }
 
 
 /* Messages */

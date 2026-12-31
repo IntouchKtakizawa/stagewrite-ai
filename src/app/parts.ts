@@ -25,6 +25,9 @@ export const ImportDialog = part(() => import('../features/io/ImportDialog').the
 export const HistoryDialog = part(() => import('../features/projects/HistoryDialog').then((m) => m.HistoryDialog));
 export const TemplateDialog = part(() => import('../features/projects/TemplateDialog').then((m) => m.TemplateDialog));
 export const RecordingPanel = part(() => import('../features/record/RecordingPanel').then((m) => m.RecordingPanel));
+/** Not fetched ahead of time: many people never open it. */
+export const HelpPanel = part(() => import('../features/help/HelpPanel').then((m) => m.HelpPanel));
+export const ShortcutSheet = part(() => import('../features/help/ShortcutSheet').then((m) => m.ShortcutSheet));
 export const SettingsPanel = part(() => import('../features/settings/SettingsPanel').then((m) => m.SettingsPanel));
 
 type Preload = Pick<Part<object>, 'preload'>;
@@ -44,7 +47,7 @@ export function preloadVisible(): Promise<unknown> {
 
 /** Fetch the rest one at a time while nothing else is happening, so that opening an editor is instant. */
 export async function preloadAll() {
-  const rest: Preload[] = [ChordsEditor, PianoRoll, Inspector, Mixer, DrumEditor, LyricsEditor, Browser, AudioEditor, SamplerEditor, ProjectsView, ExportDialog, ImportDialog, RecordingPanel, SettingsPanel, TemplateDialog, HistoryDialog, StartView, LearnView, TuneView];
+  const rest: Preload[] = [ChordsEditor, PianoRoll, Inspector, Mixer, DrumEditor, LyricsEditor, Browser, AudioEditor, SamplerEditor, ProjectsView, ExportDialog, ImportDialog, RecordingPanel, SettingsPanel, ShortcutSheet, TemplateDialog, HistoryDialog, StartView, LearnView, TuneView];
   for (const p of rest) {
     await new Promise((r) => { if ('requestIdleCallback' in window) requestIdleCallback(r, { timeout: 2000 }); else setTimeout(r, 50); });
     await p.preload();
