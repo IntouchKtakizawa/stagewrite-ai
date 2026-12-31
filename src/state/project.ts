@@ -486,6 +486,8 @@ export function useProject() {
     project: h.present, update, switchTo, undo, redo, undoIfLatest, saveState, flush, conflict, resolveConflict,
     /** Latest state, for event handlers that outlive a render. */
     current: useCallback(() => ref.current.present, []),
+    /** Every state that undo and redo can bring back, and the present one. */
+    states: useCallback(() => [...ref.current.past, ref.current.present, ...ref.current.future], []),
     canUndo: h.past.length > 0, canRedo: h.future.length > 0,
   };
 }

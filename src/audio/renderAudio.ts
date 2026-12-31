@@ -1,14 +1,16 @@
 // Renders a song to audio faster than real time, with the same voices and mixing desk as playback.
 import { TempoMap, tempoOf } from '../music/tempo';
+import { getAsset } from '../state/assets';
+import { assetsOf, type AudioClip } from '../state/daw';
 import type { Project } from '../state/schema';
 import type { Arrangement } from './arrange';
-import { loadShapes, readyBuffer } from './clips/buffers';
-import { chainTail } from './fx/registry';
+import { isPlain, loadAsset, loadBuffer } from './clips/buffers';
+import { chainTail, effectOf } from './fx/registry';
 import { loadPatches } from './instruments';
-import { deskOf } from './mix';
+import { deskOf, type DeskSpec } from './mix';
 import { Player, seeded, type ChannelMix } from './player';
 import { loadSamples, pathsFor } from './samples';
-import { encodeWav, type BitDepth } from './wav';
+import { encodeWav, peakOf, type BitDepth } from './wav';
 
 export interface RenderOptions {
   bpm: number;
@@ -16,11 +18,13 @@ export interface RenderOptions {
   mix: Record<string, ChannelMix>;
   /** The song itself, for its tempo changes, effects, routing and automation. */
   project?: Pick<Project, 'bpm' | 'tempo' | 'tracks' | 'strips' | 'buses' | 'master' | 'automation'>;
+  /** Levels of the whole mix, when this is one part of it: the band is then loosened up exactly as in the mix. */
+  whole?: Record<string, ChannelMix>;
   /** Only this part of the song, in ticks. */
   range?: { start: number; end: number };
   sampleRate: 44100 | 48000;
   bits: BitDepth;
-  /** Seconds kept after the last bar, for notes to ring out. */
+  /** Seconds kept after the last bar, for notes to ring out. 0 ends the file exactly on the bar line. */
   tail?: number;
   onProgress?: (share: number) => void;
   signal?: AbortSignal;
@@ -35,8 +39,41 @@ const MAX_TAIL = 20;
 
 /** Seconds of music prepared at a time. Notes are only turned into sound just before they are due. */
 const WINDOW = 2;
+const BAND: ReadonlySet<string> = new Set(['chords', 'bass', 'drums']);
 
 const aborted = () => new DOMException('Cancelled', 'AbortError');
+
+/** Seconds the effects of a song may ring after its end: along each channel's way through its buses, then the master. */
+function ringOf(spec: DeskSpec): number {
+  const buses = new Set(spec.buses.map((b) => b.id));
+  const own = (id: string) => chainTail(spec.strips[id]?.inserts ?? []);
+  const along = (id: string, seen: readonly string[]): number => {
+    if (seen.includes(id)) return 0;
+    const s = spec.strips[id], next = s ? [s.output, ...s.sends.map((x) => x.bus)].filter((b) => buses.has(b)) : [];
+    return own(id) + Math.max(0, ...next.map((b) => along(b, [...seen, id])));
+  };
+  return Math.max(0, ...Object.keys(spec.strips).filter((id) => id !== 'master').map((id) => along(id, []))) + own('master');
+}
+/** Seconds kept after the end of a song, unless told otherwise. */
+export const tailOf = (p?: RenderOptions['project']) => (p ? Math.min(MAX_TAIL, Math.max(TAIL_SECONDS, ringOf(deskOf(p)))) : TAIL_SECONDS);
+
+const deviceMemory = (typeof navigator !== 'undefined' && (navigator as { deviceMemory?: number }).deviceMemory) || 8;
+/** Bytes an export may hold at once. A page that goes over what the browser allows is closed without a word. */
+const MEMORY_LIMIT = Math.max(600, deviceMemory * 320) * 2 ** 20;
+/** Bytes of decoded sound an export needs: the files it plays, and the result twice while it is copied out. */
+export async function memoryNeeded(clips: readonly AudioClip[], seconds: number, rate: number): Promise<number> {
+  const seen = new Set<string>();
+  let total = seconds * rate * 2 * 4 * 2;
+  for (const c of clips) {
+    const key = `${c.asset} ${isPlain(c) ? '' : JSON.stringify([c.reverse, c.mono, c.stretch, c.pitch, c.warp])}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const a = await getAsset(c.asset);
+    // A shaped file is held beside the original while it is made.
+    if (a) total += a.seconds * rate * Math.min(2, a.channels) * 4 * (isPlain(c) ? 1 : 1 + c.stretch);
+  }
+  return total;
+}
 
 /** The whole song as left and right samples. Rejects with an AbortError when cancelled. */
 export async function renderPcm(arr: Arrangement, o: RenderOptions): Promise<Float32Array<ArrayBuffer>[]> {
@@ -47,30 +84,43 @@ export async function renderPcm(arr: Arrangement, o: RenderOptions): Promise<Flo
   if (seconds > MAX_MINUTES * 60) throw new Error(`Audio export is limited to ${MAX_MINUTES} minutes. This song lasts ${Math.ceil(seconds / 60)}.`);
   const spec = o.project && deskOf(o.project);
   // Reverbs and echoes ring for as long as they were set to, not for a fixed time.
-  const ring = spec ? Math.max(0, ...Object.entries(spec.strips).filter(([id]) => id !== 'master').map(([, s]) => chainTail(s.inserts))) + chainTail(spec.strips.master?.inserts ?? []) : 0;
-  const tail = o.tail ?? Math.min(MAX_TAIL, Math.max(TAIL_SECONDS, ring));
+  const tail = o.tail ?? tailOf(o.project);
   const frames = Math.round((seconds + tail) * o.sampleRate);
   // Room for effects that answer late. How late is known once they are in place.
   const spare = Math.round(o.sampleRate * 0.5);
-  const ctx = new OfflineAudioContext(2, frames + spare, o.sampleRate);
   // Muted parts need no work at all.
-  const silent = (channel: string) => { const m = o.mix[channel]; return !!m && (m.silent || (m.gain === 0 && !spec?.strips[channel]?.sends.some((x) => x.pre))); };
-  const notes = arr.notes.filter((n) => !silent(n.channel) && n.tick < end && (n.tick >= from || n.tick + n.dur > from));
+  const quiet = (mix: Record<string, ChannelMix>) => (channel: string) => { const m = mix[channel]; return !!m && (m.silent || (m.gain === 0 && !spec?.strips[channel]?.sends.some((x) => x.pre))); };
+  const silent = quiet(o.mix), unmixed = quiet(o.whole ?? o.mix);
+  const random = seeded(1);
+  const notes = arr.notes.filter((n) => (!silent(n.channel) || !unmixed(n.channel)) && n.tick < end && (n.tick >= from || n.tick + n.dur > from));
   const clips = (arr.clips ?? []).filter((c) => !silent(c.trackId) && c.start < end && tempo.seconds(c.start) + c.length > tempo.seconds(from));
+  const need = await memoryNeeded(clips, seconds + tail, o.sampleRate);
+  if (need > MEMORY_LIMIT) throw new Error(`This export would need about ${(need / 2 ** 30).toFixed(1)} GB of memory, more than the browser allows on this device. Export a shorter range at a time.`);
+  const ctx = new OfflineAudioContext(2, frames + spare, o.sampleRate);
   const patches = Object.fromEntries(Object.entries(arr.patches ?? {}).filter(([id]) => !silent(id)));
-  const { failed } = await loadSamples(pathsFor(notes), ctx);
+  const { failed } = await loadSamples(pathsFor(notes.filter((n) => !silent(n.channel))), ctx);
   if (failed) throw new Error(`${failed} sound file${failed > 1 ? 's' : ''} could not be loaded, so the recording would have silent notes. Check your connection and try again.`);
-  const missing = [...await loadShapes(clips, o.sampleRate, false), ...await loadPatches(Object.values(patches), ctx)];
-  if (missing.length) throw new Error(`${missing.length} audio file${missing.length > 1 ? 's' : ''} of this song ${missing.length > 1 ? 'are' : 'is'} not on this device, so the export would have silence in ${missing.length > 1 ? 'their' : 'its'} place. Import ${missing.length > 1 ? 'them' : 'it'} again, or mute the clips.`);
   // Held on to here, so nothing else that is loaded meanwhile can push them out.
-  const sounds = new Map(clips.map((c) => [c, readyBuffer(c, o.sampleRate)]));
+  const sounds = new Map<AudioClip, AudioBuffer>(), gone = new Set<string>();
+  for (const c of clips) {
+    const b = gone.has(c.asset) ? null : await loadBuffer(c, o.sampleRate).catch(() => null);
+    if (b) sounds.set(c, b); else gone.add(c.asset);
+    if (o.signal?.aborted) throw aborted();
+  }
+  const heard = spec ? Object.entries(spec.strips).filter(([id]) => !silent(id)) : [];
+  const held = await Promise.all([...assetsOf({ clips: [], tracks: [], strips: Object.fromEntries(heard) })].map(async (id) => [id, await loadAsset(id, o.sampleRate).catch(() => null)] as const));
+  const missing = [...new Set([...gone, ...await loadPatches(Object.values(patches), ctx), ...held.filter(([, b]) => !b).map(([id]) => id)])];
+  if (missing.length) throw new Error(`${missing.length} audio file${missing.length > 1 ? 's' : ''} of this song ${missing.length > 1 ? 'are' : 'is'} not on this device, so the export would have silence in ${missing.length > 1 ? 'their' : 'its'} place. Import ${missing.length > 1 ? 'them' : 'it'} again, or mute the clips.`);
   if (o.signal?.aborted) throw aborted();
 
-  const player = new Player(ctx, { maxVoices: 256, random: seeded(1), desk: spec, mix: o.mix });
+  const player = new Player(ctx, { maxVoices: 256, random, desk: spec, mix: o.mix });
   let broken = '';
   player.desk.onFailure = (_insert, message) => { broken = message; };
   await player.desk.prepare();
   if (spec) player.desk.apply(spec);
+  // An effect this version or device does not have would be passed by in silence.
+  const absent = heard.flatMap(([id, s]) => { if (s.inserts.length) player.desk.stereo(id); return s.inserts.filter((i) => i.on && !player.desk.node(id, i.id)); });
+  if (absent.length && !broken) throw new Error(`This song uses ${absent.length === 1 ? 'an effect that is' : 'effects that are'} not available here (${[...new Set(absent.map((i) => effectOf(i.type)?.name ?? i.type))].join(', ')}), so the export would not sound like the song. Bypass or remove ${absent.length === 1 ? 'it' : 'them'} and try again.`);
   player.patches = patches;
   const skip = Math.round(player.desk.latency * o.sampleRate);
   player.out.connect(ctx.destination);
@@ -87,7 +137,13 @@ export async function renderPcm(arr: Arrangement, o: RenderOptions): Promise<Flo
     player.desk.automate(lined, to, timeOf);
     lined = to;
     while (next < notes.length && timeOf(notes[next].tick) < until) {
-      const n = notes[next++], time = timeOf(n.tick), stop = Math.min(n.tick + n.dur, o.range ? end : Infinity);
+      const n = notes[next++], time = timeOf(n.tick);
+      if (silent(n.channel)) {
+        // Draw the numbers this note would have used, so the ones that follow get their own.
+        if (time >= 0) { if (o.humanize && BAND.has(n.channel)) { random(); random(); } if (n.instrument === 'drums') random(); }
+        continue;
+      }
+      const stop = Math.min(n.tick + n.dur, o.range ? end : Infinity);
       if (time >= 0) player.perform(n, time, { seconds: tempo.between(n.tick, stop), humanize: o.humanize, earliest: ctx.currentTime });
       else if (n.instrument !== 'drums') player.perform(n, 0, { seconds: tempo.between(from, stop), humanize: false, earliest: 0, offset: -time });
     }
@@ -116,18 +172,24 @@ export async function renderPcm(arr: Arrangement, o: RenderOptions): Promise<Flo
 
   const out = [0, 1].map((c) => buffer.getChannelData(c).slice(skip, skip + frames) as Float32Array<ArrayBuffer>);
   // Whatever still rings at the very end fades out instead of being cut.
-  const fade = Math.min(frames, Math.round(0.25 * o.sampleRate));
+  const fade = Math.min(frames, Math.round(Math.max(0.003, Math.min(0.25, tail)) * o.sampleRate));
   for (const ch of out) for (let i = 0; i < fade; i++) ch[frames - 1 - i] *= i / fade;
   return out;
 }
 
-export interface WavResult { blob: Blob; seconds: number; /** Highest sample before conversion, where 1 is full scale. */ peak: number }
+export interface WavResult { blob: Blob; seconds: number; /** Highest sample before conversion, where 1 is full scale. */ peak: number; /** Samples above full scale, which 16 and 24 bits cut off. */ over: number }
 
-export async function renderWav(arr: Arrangement, o: RenderOptions): Promise<WavResult> {
+/** Peak of a finished render. Rejects sound that no file can hold. */
+export function measure(pcm: readonly Float32Array[]) {
+  const m = peakOf(pcm);
+  if (!Number.isFinite(m.peak)) throw new Error('An effect produced sound that is not valid, so nothing was saved. Bypass the effects one by one to find it.');
+  return m;
+}
+
+export async function renderWav(arr: Arrangement, o: RenderOptions & { /** Applied to the finished sound. */ gain?: number }): Promise<WavResult> {
   const pcm = await renderPcm(arr, o);
-  let peak = 0;
-  for (const ch of pcm) for (const x of ch) { const a = Math.abs(x); if (a > peak) peak = a; }
-  const blob = await encodeWav(pcm, o.sampleRate, o.bits, (d) => { if (o.signal?.aborted) throw aborted(); o.onProgress?.(0.9 + d * 0.1); });
+  const { peak, over } = measure(pcm);
+  const blob = await encodeWav(pcm, o.sampleRate, o.bits, (d) => { if (o.signal?.aborted) throw aborted(); o.onProgress?.(0.9 + d * 0.1); }, o.gain);
   if (o.signal?.aborted) throw aborted();
-  return { blob, seconds: pcm[0].length / o.sampleRate, peak };
+  return { blob, seconds: pcm[0].length / o.sampleRate, peak, over };
 }

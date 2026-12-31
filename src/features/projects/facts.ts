@@ -2,12 +2,15 @@
 // worked out once and remembered for as long as it is in memory.
 import { layoutSong } from '../../audio/arrange';
 import { chordSymbol } from '../../music/theory';
-import { barTicks, ticksToSeconds, tsLabel } from '../../music/timing';
+import { barTicks, tsLabel } from '../../music/timing';
+import { tempoOf } from '../../music/tempo';
+import { clipEnd } from '../../state/clips';
+import { assetsOf } from '../../state/daw';
 import type { Project } from '../../state/schema';
 import { keyLabelOf } from './diff';
 
 export interface Block { name: string; start: number; length: number; repeat: number; colour: number }
-/** Stretches of the song in which a track has written notes. */
+/** Stretches of the song in which a track has written notes, recordings or patterns. */
 export interface Lane { colour: number; spans: { start: number; length: number }[] }
 export interface Facts {
   key: string;
@@ -17,6 +20,8 @@ export interface Facts {
   total: number;
   blocks: Block[];
   lanes: Lane[];
+  /** Sound files the song uses. */
+  files: number;
   /** Lower-case text to search, by where it comes from. */
   text: { name: string; folder: string; chords: string; lyrics: string };
 }
@@ -35,6 +40,9 @@ export function sectionColour(name: string): number {
   return h % 8;
 }
 
+/** Nothing in it would make a sound. */
+export const isSilent = (p: Project) => !p.clips.some((c) => !c.mute) && !p.blocks.length && !p.sections.some((s) => s.chords.length || Object.values(s.notes).some((n) => n.length));
+
 const MAX_LANES = 3;
 const known = new WeakMap<Project, Facts>();
 export function factsOf(p: Project): Facts {
@@ -48,14 +56,18 @@ export function factsOf(p: Project): Facts {
   const lanes: Lane[] = [];
   p.tracks.forEach((t, i) => {
     if (lanes.length === MAX_LANES) return;
-    const spans = blocks.filter((_, k) => p.sections[k].notes[t.id]?.length).map((b) => ({ start: b.start, length: b.length * b.repeat }));
+    const spans = [
+      ...blocks.filter((_, k) => p.sections[k].notes[t.id]?.length).map((b) => ({ start: b.start, length: b.length * b.repeat })),
+      ...p.clips.filter((c) => c.trackId === t.id && !c.mute).map((c) => ({ start: c.start, length: Math.max(1, clipEnd(p, c) - c.start) })),
+      ...p.blocks.filter((b) => b.trackId === t.id).map((b) => ({ start: b.start, length: b.length })),
+    ].sort((a, b) => a.start - b.start);
     if (spans.length) lanes.push({ colour: i % 8, spans });
   });
   const symbols = new Set<string>();
   // Both spellings, because the writer may think of either.
   for (const s of p.sections) for (const c of s.chords) { symbols.add(chordSymbol(c, false)); symbols.add(chordSymbol(c, true)); }
   const facts: Facts = {
-    key: keyLabelOf(p), metre: tsLabel(p.timeSig), bars: Math.ceil(total / barTicks(p.timeSig)), seconds: ticksToSeconds(total, p.bpm), total, blocks, lanes,
+    key: keyLabelOf(p), metre: tsLabel(p.timeSig), bars: Math.ceil(total / barTicks(p.timeSig)), seconds: tempoOf(p).seconds(total), total, blocks, lanes, files: assetsOf(p).size,
     text: { name: p.name.toLowerCase(), folder: p.folder.toLowerCase(), chords: [...symbols].join(' ').toLowerCase(), lyrics: p.notes.toLowerCase() },
   };
   known.set(p, facts);

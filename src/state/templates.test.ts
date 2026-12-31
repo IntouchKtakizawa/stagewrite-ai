@@ -54,7 +54,7 @@ describe('forms', () => {
     expect(find('songwriter').timeSig).toEqual({ num: 6, den: 8 });
   });
   it('make a sound, except for the blank one', () => {
-    for (const [name, p, t] of built) expect(renderArrangement(p).notes.length > 0, name).toBe(t.id !== 'blank');
+    for (const [name, p, t] of built) expect(renderArrangement(p).notes.length > 0, name).toBe(t.id !== 'blank' && t.kind !== 'audio');
   });
 });
 

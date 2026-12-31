@@ -814,6 +814,31 @@ export async function askToPersist(): Promise<boolean | null> { safeSet(ASKED, '
 /** Asked once, after the first real save: by then there is something worth keeping. */
 async function askToPersistOnce() { if (safeGet(ASKED) === null && !(await isPersisted())) await askToPersist(); }
 
+/** Is StageWrite open in another tab or window? Null when this browser cannot say. */
+export async function otherTabsOpen(): Promise<boolean | null> {
+  try {
+    const { held = [] } = await navigator.locks.query();
+    return held.some((l) => l.name?.startsWith(tabLock('')) && l.name !== tabLock(tab));
+  } catch { return null; }
+}
+
+/**
+ * Every record as text, whether or not this version can read it, to find out if something is still
+ * mentioned anywhere: songs, versions, trash, templates, unsaved work and what version 2 left behind.
+ * Rejects when any of it cannot be read, because a gap would look like nothing being there.
+ */
+export async function storedTexts(): Promise<string[]> {
+  const out: string[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k?.startsWith('stagewrite')) out.push(localStorage.getItem(k) ?? '');
+  }
+  // One record at a time: all versions of all songs as one text could be more than a string can hold.
+  for (const s of ['songs', 'snapshots', 'meta'] as const) for (const row of await db.all(s)) out.push(JSON.stringify(row.value) ?? '');
+  for (const p of [...songs.values(), ...unsaved.values(), ...journaled.values(), ...trash.map((t) => t.project)]) out.push(JSON.stringify(p));
+  return out;
+}
+
 /** Everything StageWrite keeps on this device, for the recovery screen's download. */
 export async function rawStorageDump(): Promise<Record<string, unknown>> {
   const out: Record<string, unknown> = {};
