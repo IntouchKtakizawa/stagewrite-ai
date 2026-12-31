@@ -30,7 +30,7 @@ test('drums are cut and laid out whole: hits stay the same, and two microphones 
     const slow = { ...song.clips[0], stretch: 1.5, length: seconds * 1.5 }, cut = quantiseClip({ ...song, clips: [{ ...slow, character: 'drums' }] }, 'a', seconds, hits.map((h) => h * 1.5), 1, 0.0001).clips[0];
     const before = (y: Float32Array, k: number) => { const out: number[] = []; for (const o of onsets.slice(1)) { const at = Math.round(o * k); let p = 0, h = 0; for (let i = 0; i < 720; i++) { p += y[at - 960 + i] ** 2; h += y[at + 60 + i] ** 2; } out.push(10 * Math.log10((p + 1e-9) / (h + 1e-9))); } return out.sort((m, n) => m - n)[out.length >> 1]; };
     const mixed = await get(slow), sliced = await get(cut), short = await get({ ...slow, character: 'drums' });
-    return { moved, same, step, lengths: [ya.length, x.length, sliced.length], pre: { dry: before(x, 1), mix: before(mixed, 1.5), drums: before(sliced, 1.5), unmarked: before(short, 1.5) }, markers: cut.warp.length };
+    return { moved, same, step, lengths: [ya.length, x.length, sliced.length], pre: { dry: before(x, 1), mix: before(mixed, 1.5), drums: before(sliced, 1.5), unmarked: before(short, 1.5), voice: before(await get({ ...slow, character: 'voice' }), 1.5) }, markers: cut.warp.length };
   });
   console.log(JSON.stringify(r));
   expect(Math.max(...r.moved.map(Math.abs))).toBeGreaterThan(500);
@@ -40,6 +40,9 @@ test('drums are cut and laid out whole: hits stay the same, and two microphones 
   // What is heard just before a hit, against the hit: as in the recording when cut, and smeared by stretching.
   expect(r.pre.drums).toBeLessThan(r.pre.dry + 3);
   expect(r.pre.drums).toBeLessThan(r.pre.mix - 3);
+  // In shorter pieces it is smeared less.
+  expect(r.pre.unmarked).toBeLessThan(r.pre.mix - 3);
+  expect(r.pre.voice).toBeLessThan(r.pre.mix);
 });
 
 test('a voice keeps its formants when asked, and nothing else changes for a song without the new settings', async ({ page }) => {

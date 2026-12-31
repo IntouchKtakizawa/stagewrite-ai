@@ -55,3 +55,4 @@
 /* The buttons above the waveform take two rows on a phone, and it must not slide under what follows. */
 .ae .wv { flex: 1 0 auto; min-height: 172px; }
 .ae .ae-intro { flex: none; }
+.ae-under { padding: 0 var(--s-3) var(--s-2); font-size: var(--t-xs); color: var(--muted); }

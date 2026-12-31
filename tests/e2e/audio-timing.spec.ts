@@ -61,6 +61,23 @@ test('hits can be moved, taken away and added before they are used', async ({ pa
   expect((await clips(page))[0].warp.some((w) => Math.abs(w.src - moved) < 0.002 && Math.abs(w.dst / SIXTEENTH - Math.round(w.dst / SIXTEENTH)) < 0.01)).toBe(true);
 });
 
+test('a found hit keeps the keyboard while it is moved and taken away', async ({ page }) => {
+  await open(page, [{ name: 'hits.wav', buffer: beats(HITS) }]);
+  await expect(ed(page).getByRole('button', { name: 'Fit to the beat' })).toBeEnabled();
+  await ed(page).getByRole('button', { name: 'Find hits' }).click();
+  await ed(page).getByRole('button', { name: 'Edit hits' }).click();
+  await expect.poll(async () => (await clips(page))[0].hits?.length).toBe(4);
+  const live = async () => (await clips(page))[0].hits!.filter((h) => !h.off).map((h) => h.at), was = await live(), second = ed(page).getByRole('slider', { name: 'Hit 2' });
+  await second.focus();
+  await page.keyboard.press('Shift+ArrowRight'); await page.keyboard.press('Shift+ArrowRight');
+  await expect(second).toBeFocused();
+  await expect.poll(async () => (await live())[1] - was[1]).toBeCloseTo(0.02, 3);
+  await page.keyboard.press('Delete'); await page.keyboard.press('Delete');
+  await expect.poll(async () => (await live()).length).toBe(2);
+  expect((await live())[1]).toBeCloseTo(was[3], 3);
+  expect(await clips(page)).toHaveLength(1);
+});
+
 test('made for drums it is cut at its hits, made for a voice it keeps its formants, each as one step', async ({ page }) => {
   await open(page, [{ name: 'hits.wav', buffer: beats(HITS) }]);
   await expect(ed(page).getByRole('button', { name: 'Fit to the beat' })).toBeEnabled();
@@ -71,6 +88,9 @@ test('made for drums it is cut at its hits, made for a voice it keeps its forman
   await expect.poll(async () => { const [c] = await clips(page); return [c.character, c.warp.length, c.hits]; }).toEqual([undefined, 0, undefined]);
   await kind.selectOption('Voice');
   await expect.poll(async () => { const [c] = await clips(page); return [c.character, c.formants]; }).toEqual(['voice', 0]);
+  await kind.selectOption('Full mix');
+  await expect.poll(async () => { const [c] = await clips(page); return [c.character, c.formants]; }).toEqual([undefined, undefined]);
+  await kind.selectOption('Voice');
   await ed(page).getByRole('button', { name: 'Keep formants' }).click();
   await expect.poll(async () => { const [c] = await clips(page); return [c.character, c.formants]; }).toEqual(['voice', undefined]);
 });

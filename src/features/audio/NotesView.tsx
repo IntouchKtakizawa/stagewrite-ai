@@ -295,7 +295,7 @@ function Editor({ clip: c, seconds, sound, curve, found }: Props & { curve: Pitc
       <section className="sm-panel"><h3>Copy to a track</h3><div className="sm-row">
         <label className="sm-field"><span>Timing</span><select className="select" aria-label="Timing of the copied notes" value={timing} onChange={(e) => setTiming(Number(e.target.value))}><option value={0}>As sung</option>{GRIDS.map(([n, v]) => <option key={v} value={v}>{n}</option>)}</select></label>
         <button type="button" className="btn" onClick={() => void copy()}>{ids.size ? 'Copy chosen as MIDI' : 'Copy as MIDI'}</button>
-      </div></section>
+      </div><p className="ae-note">For one voice at a time, without chords. Slides become the nearest single notes.</p></section>
       <section className="sm-panel"><h3>Harmony</h3><div className="sm-row">
         <label className="sm-field"><span>In the key</span><select className="select" aria-label="Harmony" value={steps} onChange={(e) => setSteps(Number(e.target.value))}>{HARMONIES.map(([n, v]) => <option key={v} value={v}>{n}</option>)}</select></label>
         <button type="button" className="btn" onClick={harmonise}>Make harmony</button>

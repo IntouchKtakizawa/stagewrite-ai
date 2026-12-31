@@ -36,7 +36,7 @@ const def = (id: string, name: string, min: number, max: number, usual: number, 
 const LEVEL = def('level', 'Level', -36, 18, 0, 'dB', 0.1), PITCH = def('pitch', 'Pitch', -24, 24, 0, 'st', 1), FINE = def('fine', 'Fine', -50, 50, 0, 'ct', 1), SPEED = def('speed', 'Speed', 25, 400, 100, '%', 0.1, 'log');
 const FORMANT = def('formants', 'Formants', -12, 12, 0, 'st', 0.1);
 const CHARACTERS: readonly [Character | 'mix', string, string][] = [
-  ['mix', 'Full mix', ''], ['voice', 'Voice', 'For one voice without a backing track. Consonants stay clearer, and with Keep formants on it still sounds like the same singer. Very high notes moved up keep less.'],
+  ['mix', 'Full mix', ''], ['voice', 'Voice', 'For one voice without a backing track. With Keep formants on, only what has a clear pitch is moved.'],
   ['drums', 'Drums', 'Cut at the markers and never stretched, so each hit stays as it was played. Long notes are cut short or repeated.'],
 ];
 /** More hits than this in view are drawn as ticks only. */
@@ -157,9 +157,9 @@ function ClipEditor({ clip: c }: { clip: AudioClip }) {
   const quantise = async () => {
     const put = await withHits();
     if (!put) return;
-    const fit = (now: Project) => { const x = put(now); return quantiseClip(x, c.id, seconds, heardHits(x), grid, strength / 100); };
-    const before = api.current(), after = fit(before);
-    if (after === put(before)) { toast('There is nothing to move in this recording.'); return; }
+    const align = (x: Project) => quantiseClip(x, c.id, seconds, heardHits(x), grid, strength / 100), fit = (now: Project) => align(put(now));
+    const before = api.current(), ready = put(before), after = align(ready);
+    if (after === ready) { toast('There is nothing to move in this recording.'); return; }
     const done = edit((now) => (now === before ? after : fit(now)));
     // Hits of a loop at another tempo land on the wrong lines, which looks like a fault of the fitting.
     const own = await heardTempo(c.asset), song = tempoOf(before).bpmAt(c.start);
@@ -173,10 +173,12 @@ function ClipEditor({ clip: c }: { clip: AudioClip }) {
     const put = await withHits();
     if (put) edit((now) => { const x = put(now); return heardHits(x).reduce((y, s) => addMarker(y, c.id, seconds, s), x); });
   };
+  /** Choosing Voice turns Keep formants on, so leaving it turns that off again unless it was set by hand. */
+  const plainFormants = (now: Project): Project => (c.character === 'voice' && c.formants === 0 ? { ...now, clips: now.clips.map((x) => { if (x.id !== c.id) return x; const { formants: _was, ...rest } = x; return rest; }) } : now);
   const choose = async (v: Character | 'mix') => {
-    if (v !== 'drums') { edit((now) => { const x = setCharacter(now, c.id, seconds, v === 'mix' ? undefined : v); return v === 'voice' && c.formants === undefined ? updateClips(x, [c.id], { formants: 0 }) : x; }); return; }
+    if (v !== 'drums') { edit((now) => { const x = setCharacter(now, c.id, seconds, v === 'mix' ? undefined : v); return v === 'voice' ? (c.formants === undefined ? updateClips(x, [c.id], { formants: 0 }) : x) : plainFormants(x); }); return; }
     const put = await withHits();
-    if (put) edit((now) => { const x = put(now); return setCharacter(x, c.id, seconds, 'drums', heardHits(x)); });
+    if (put) edit((now) => { const x = put(now); return plainFormants(setCharacter(x, c.id, seconds, 'drums', heardHits(x))); });
   };
   const keep = (formants: number | undefined, key?: string) => edit((now) => ({ ...now, clips: now.clips.map((x) => { if (x.id !== c.id) return x; const { formants: _was, ...rest } = x; return formants === undefined ? rest : { ...rest, formants }; }) }), key);
   const listen = async () => {
@@ -236,13 +238,14 @@ function ClipEditor({ clip: c }: { clip: AudioClip }) {
                   onDraft={(v) => setDraft(v === null ? null : { id: `w${i}`, at: v })} onMove={(v) => edit((now) => moveMarker(now, c.id, i, v * total), 'marker')} onRemove={() => { edit((now) => removeMarker(now, c.id, i)); setMarker(null); }} />
               )))}
               {editing && lines.length <= MANY && lines.map((h, i) => (
-                <WaveHandle key={h.index} at={at(`h${h.index}`, h.heard)} label={`Hit ${i + 1}`} kind="hit" seconds={total} place={place} selected={hit === i} onFocus={() => setHit(i)} tab={hit === i || (hit === null && !i)}
-                  onDraft={(v) => setDraft(v === null ? null : { id: `h${h.index}`, at: v })} onMove={(v) => edit((now) => moveHit(now, c.id, seconds, h.index, v * total), 'hit')} onRemove={() => { edit((now) => removeHit(now, c.id, h.index)); setHit(null); }} />
+                <WaveHandle key={i} at={at(`h${h.index}`, h.heard)} label={`Hit ${i + 1}`} kind="hit" seconds={total} place={place} selected={hit === i} onFocus={() => setHit(i)} tab={hit === i || (hit === null && !i)}
+                  onDraft={(v) => setDraft(v === null ? null : { id: `h${h.index}`, at: v })} onMove={(v) => edit((now) => moveHit(now, c.id, seconds, h.index, v * total), `hit${i}`)} onRemove={() => edit((now) => removeHit(now, c.id, h.index))} />
               ))}
               <Playhead clip={c} long={long} total={total} left={place.left} />
             </>}
           </WaveView>
         ) : <div className="ae-loading" role="status">Loading the sound…</div>}
+        {view === 'spectrum' && <p className="ae-under">Pitch goes upwards, in Hz. Darker is louder. It is a picture only: parts of it cannot be edited.</p>}
         <div className="sm-groups">
           <section className="sm-panel"><h3>Sound</h3><div className="sm-dials">
             <Dial def={LEVEL} value={Math.max(-36, db(c.gain))} onChange={(v, key) => patch({ gain: 10 ** (v / 20) }, key ?? 'gain')} />
@@ -257,6 +260,7 @@ function ClipEditor({ clip: c }: { clip: AudioClip }) {
               {c.formants !== undefined && <Dial def={FORMANT} value={c.formants} onChange={(v, key) => keep(v, key ?? 'formants')} />}
             </div>
             <p className="ae-note">{c.character === 'drums' && !isSliced(c) ? 'There are no markers to cut at yet, so it is stretched in short pieces.' : CHARACTERS.find(([v]) => v === (c.character ?? 'mix'))![2]}{!isSliced(c) && (c.stretch > 1.5 || c.stretch < 0.75) ? ' Stretching this far can be heard.' : ''}</p>
+            {c.formants !== undefined && <p className="ae-note">Keeping formants helps voices up to about A3. Compare higher ones with it off.</p>}
           </section>
           <section className="sm-panel"><h3>Tempo</h3>
             {bpm === null ? <div className="sm-row"><button type="button" className="btn" disabled={busy} onClick={() => void listen()}>Detect tempo and key</button><button type="button" className="btn ghost" onClick={() => setBpm(Math.round(songBpm))}>Type it</button></div> : <>
