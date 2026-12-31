@@ -508,6 +508,7 @@ class Engine {
     if (typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', this.onVisibility);
       document.removeEventListener('pointerdown', this.onContextState, true);
+      document.removeEventListener('pointerup', this.onContextState, true);
     }
     this.player?.silence();
     this.rest();
@@ -570,8 +571,9 @@ class Engine {
     this.playing = true;
     this.lookahead = document.hidden ? LOOKAHEAD_HIDDEN : LOOKAHEAD_VISIBLE;
     document.addEventListener('visibilitychange', this.onVisibility);
-    // iOS may only hand the audio back after a touch.
+    // iOS may only hand the audio back after a touch, and that counts when the finger is lifted.
     document.addEventListener('pointerdown', this.onContextState, true);
+    document.addEventListener('pointerup', this.onContextState, true);
     this.timer = window.setInterval(this.schedule, 25);
     this.chase(tick, t0);
     this.schedule();

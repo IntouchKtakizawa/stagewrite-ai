@@ -167,3 +167,37 @@ test('pads take several fingers, and a track of recordings offers one that can b
   expect(errors).toEqual([]);
   await context.close();
 });
+
+test('after a call the song goes on with the next touch, where it was', async ({ browser }) => {
+  const { page, context, errors } = await touchPage(browser, 'phone'), h = await hand(page);
+  // As on an iPhone: the audio is taken away, and handed back only while a lifted finger is dealt with.
+  await page.addInitScript(() => {
+    const w = window as unknown as { made: AudioContext[]; strict: boolean; ok: boolean }, Real = AudioContext;
+    w.made = []; w.strict = false; w.ok = false;
+    addEventListener('pointerup', () => { w.ok = true; setTimeout(() => { w.ok = false; }, 0); }, true);
+    window.AudioContext = class extends Real {
+      constructor(o?: AudioContextOptions) { super(o); w.made.push(this); }
+      override resume() { return w.strict && !w.ok ? Promise.reject(new DOMException('no touch', 'NotAllowedError')) : super.resume(); }
+    };
+  });
+  await open(page);
+  await page.getByRole('button', { name: 'Play', exact: true }).tap();
+  await expect(page.getByRole('button', { name: /^(Stop|Pause)/ }).first()).toBeVisible({ timeout: 15_000 });
+  await page.waitForTimeout(600);
+  const state = () => page.evaluate(() => { const c = (window as unknown as { made: AudioContext[] }).made.find((x) => x.currentTime > 0)!; return [c.state, c.currentTime] as const; });
+  await page.evaluate(async () => { const w = window as unknown as { made: AudioContext[]; strict: boolean }; w.strict = true; await w.made.find((x) => x.currentTime > 0)!.suspend(); });
+  await page.waitForTimeout(400);
+  const [was, at] = await state();
+  expect(was).toBe('suspended');
+  await expect(page.getByRole('button', { name: /^(Stop|Pause)/ }).first()).toBeVisible();
+  // Anywhere will do. This tab is open already.
+  const tab = (await page.getByRole('tab', { name: 'Play' }).boundingBox())!;
+  await h.press({ x: tab.x + tab.width / 2, y: tab.y + tab.height / 2 });
+  await page.waitForTimeout(100);
+  expect((await state())[0]).toBe('suspended');
+  await h.lift();
+  await expect.poll(async () => (await state())[0]).toBe('running');
+  await expect.poll(async () => (await state())[1]).toBeGreaterThan(at + 0.2);
+  expect(errors).toEqual([]);
+  await context.close();
+});

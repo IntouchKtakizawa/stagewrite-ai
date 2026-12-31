@@ -2,7 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { newClip } from '../../src/state/daw';
 import { emptyProject, emptySection, newTrack, type Project } from '../../src/state/project';
-import { hand, SIZES, touchPage } from './fingers';
+import { hand, SIZES, tooSmall, touchPage } from './fingers';
 import { seedJournal, storedSong } from './song';
 import { overflow } from './studio';
 
@@ -83,6 +83,8 @@ for (const size of ['phone', 'small', 'tablet', 'landscape'] as const) test(`a f
   await undo(page);
   await expect.poll(level).toBe(was);
   expect(await overflow(page)).toBe(0);
+  expect(await tooSmall(page, '.transport')).toEqual([]);
+  expect(await tooSmall(page, '.topbar')).toEqual([]);
   await page.screenshot({ path: test.info().outputPath('mixer.png') });
   expect(errors).toEqual([]);
   await context.close();

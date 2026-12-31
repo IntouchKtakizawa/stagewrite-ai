@@ -87,6 +87,14 @@ function spotAt(at: number): Spot | null {
   return (start.time - sec) / start.tempo.spt(start.tick) > EARLY ? null : { tick: start.tick, sec: start.time };
 }
 
+/** The clocks are read anew for every note, and may differ by a tick. The notes of a chord that is one touch begin together. */
+let pressed: { at: number; run: number; spot: Spot | null } | null = null;
+function spotOf(at: number): Spot | null {
+  const now = engine.playing ? run : -1;
+  if (pressed?.at !== at || pressed.run !== now) pressed = { at, run: now, spot: spotAt(at) };
+  return pressed.spot;
+}
+
 function write(trackId: string, fn: (p: Project) => Project): boolean {
   if (!host) return false;
   const { api, songId } = host, before = api.current(), going = last !== null && last === before;
@@ -146,7 +154,7 @@ export function press(pitch: number, vel = 100, at = performance.now(), hand = t
   const bend = steady(track) ? undefined : bendOf(track), release = engine.hold(track.instrument, pitch, vel / 127, 'preview', track.patch, bend);
   // Starting the song makes the channel anew, with its wheels at rest.
   if (bend !== undefined) for (const [control, value] of wheels) if (value !== restOf(control)) engine.wheel(control, value, bend);
-  held.set(pitch, { release, at, vel, trackId: track.id, spot: spotAt(at), run: engine.playing ? run : -1, recording: state.armed && engine.playing, hand, up: false });
+  held.set(pitch, { release, at, vel, trackId: track.id, spot: spotOf(at), run: engine.playing ? run : -1, recording: state.armed && engine.playing, hand, up: false });
   show();
 }
 
@@ -256,8 +264,10 @@ export function startLive(): () => void {
     liftAll();
   });
   const blur = () => liftAll(true);
-  addEventListener('blur', blur);
-  return () => { offMidi(); offEngine(); offState(); removeEventListener('blur', blur); liftAll(); };
+  // A phone does not say `blur` when a call comes in or another app is opened.
+  const hidden = () => { if (document.hidden) blur(); };
+  addEventListener('blur', blur); addEventListener('pagehide', blur); document.addEventListener('visibilitychange', hidden);
+  return () => { offMidi(); offEngine(); offState(); removeEventListener('blur', blur); removeEventListener('pagehide', blur); document.removeEventListener('visibilitychange', hidden); liftAll(); };
 }
 
 const plural = (n: number) => `${n} note${n === 1 ? '' : 's'}`;
