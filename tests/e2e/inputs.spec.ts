@@ -249,6 +249,8 @@ test('on a phone the recording settings open from the playback options', async (
   await armButton(page, 'Host').click();
   await expect(armButton(page, 'Host')).toHaveAttribute('aria-pressed', 'true');
   await page.setViewportSize({ width: 390, height: 844 });
+  // The bar is another one as soon as the screen is narrow.
+  await expect(page.locator('.transport-end button')).toHaveCount(1);
   await page.locator('.transport-end button').click();
   await page.getByRole('button', { name: /^Recording input: / }).click();
   await settings(page).getByRole('combobox', { name: 'Channels' }).selectOption('two');
