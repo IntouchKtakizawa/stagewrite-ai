@@ -144,6 +144,10 @@ test('a first visit begins in Simple with ways to begin, and each of them works'
   const empty = await start('Empty project');
   await expect(empty.locator('.arr')).toBeVisible();
   expect(await heads(empty)).toEqual([]);
+  // Nothing was done to it, so it was not kept. An empty song opens again, and not one with chords.
+  await empty.reload();
+  await expect(empty.locator('.arr')).toBeVisible();
+  expect(await heads(empty)).toEqual([]);
   await empty.context().close();
 
   const beat = await start('Make a beat');
@@ -249,4 +253,49 @@ for (const theme of ['light', 'dark'] as const) for (const level of ['simple', '
   for (const w of [1440, 1240, 1150, 1024, 820]) { await page.setViewportSize({ width: w, height: 900 }); expect(await overflow(page), `${w}`).toBe(0); }
   await page.setViewportSize({ width: 1440, height: 900 });
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${level}-${theme}.png` });
+});
+
+test('Simple shapes a sound with a few knobs, finishes the song with one choice, and exports three ways', async ({ page }) => {
+  await open(page, { ...addTrack(emptyProject(), { ...newTrack('piano', 'Keys'), id: 'keys' }), id: 'knobs' }, { level: 'simple', browser: 'effects' });
+  const inspector = page.locator('.pane-inspector'), strips = async () => (await storedSong<Project>(page)).strips;
+  await page.locator('.arr-head[aria-label="Keys"] .arr-head-name').click();
+  await page.locator('.pane-browser').getByRole('button', { name: /^Indie Clean/ }).first().click();
+  await expect.poll(async () => (await strips()).keys?.inserts.length ?? 0).toBeGreaterThan(1);
+  const knob = inspector.getByRole('list', { name: 'Sound of Keys' }).getByRole('slider').first();
+  await expect(knob).toBeVisible();
+  const was = await knob.getAttribute('aria-valuenow'), params = JSON.stringify((await strips()).keys.inserts);
+  await knob.focus(); await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowUp');
+  await expect(knob).not.toHaveAttribute('aria-valuenow', was!);
+  await expect.poll(async () => JSON.stringify((await strips()).keys.inserts)).not.toBe(params);
+  const finish = inspector.getByRole('combobox', { name: 'Finish of the song' });
+  await finish.selectOption({ label: 'Balanced Master' });
+  await expect.poll(async () => (await strips()).master?.inserts.length ?? 0).toBeGreaterThan(1);
+  await expect(finish).toHaveValue('balanced');
+  await page.getByRole('button', { name: 'Undo', exact: true }).first().click();
+  await expect(finish).toHaveValue('none');
+  await page.keyboard.press('ControlOrMeta+e');
+  await expect(page.getByRole('radiogroup', { name: 'Format' }).getByRole('radio')).toHaveCount(3);
+  await page.getByRole('dialog').getByRole('button', { name: 'Show them' }).click();
+  await expect(page.getByRole('radiogroup', { name: 'Format' }).getByRole('radio')).toHaveCount(9);
+});
+
+test('the key can be corrected in the transport without moving the music', async ({ page }) => {
+  await open(page, { ...rich(), id: 'key' }, { level: 'simple' });
+  const pitches = async () => { const s = await storedSong<Project>(page); return [s.tonic, s.sections[0].notes.keys.map((n) => n.pitch)]; };
+  await page.locator('.lcd-key').getByRole('button').first().click();
+  await page.getByRole('menuitem', { name: 'Change the key, not the music' }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'D Major' }).click();
+  await expect.poll(pitches).toEqual([2, [60, 67, 64]]);
+});
+
+test('Compose comes up while an effect is open', async ({ page }) => {
+  await open(page, rich(), { level: 'studio' });
+  await page.locator('.arr-head[aria-label="Keys"] .arr-head-name').click();
+  await page.keyboard.press('5');
+  await page.locator('.strip').filter({ hasText: 'Keys' }).first().locator('.slot-name').first().click();
+  await expect(page.locator('.fx-panel')).toBeVisible();
+  await find(page, 'compose');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.fx-panel')).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'Compose' })).toHaveAttribute('aria-selected', 'true');
 });

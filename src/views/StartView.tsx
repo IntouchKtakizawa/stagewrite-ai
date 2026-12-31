@@ -31,7 +31,7 @@ export function StartView() {
       begin(made({ ...p, playback: { ...p.playback, loop: true } }), () => { setUi({ trackId: 'drums' }); showEditor('drums'); });
     } },
     { id: 'chords', label: 'Chords played for me', about: 'A progression with chords, bass and drums', icon: <TrackIcon id="chords" size={26} />, run: () => begin(made(startBand(emptyProject())), () => showEditor('chords')) },
-    { id: 'empty', label: 'Empty project', about: 'Eight bars and nothing in them', icon: <TrackIcon id="folder" size={26} />, run: () => begin(emptyProject(), () => setUi({ pane: 'arrange' })) },
+    { id: 'empty', label: 'Empty project', about: 'Eight bars and nothing in them', icon: <TrackIcon id="folder" size={26} />, run: () => begin(emptyProject(), () => setUi({ pane: 'arrange', fresh: 'empty' })) },
     { id: 'import', label: 'Import', about: 'A song, MIDI, MusicXML or a backup', icon: <TrackIcon id="wave" size={26} />, run: () => openDialog('import') },
   ];
   return (
