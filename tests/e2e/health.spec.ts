@@ -31,6 +31,14 @@ async function add(page: Page, channel: string, effect: string) {
   await page.keyboard.press('Enter');
   await expect(page.locator('.fx-panel').getByRole('heading', { name: effect })).toBeVisible();
 }
+const command = async (page: Page, name: string) => {
+  // The page may be drawn a moment before it listens to keys.
+  await expect(async () => { await page.keyboard.press('ControlOrMeta+k'); await expect(page.getByLabel('Command', { exact: true })).toBeFocused({ timeout: 1000 }); }).toPass();
+  await page.keyboard.type(name);
+  await page.keyboard.press('Enter');
+};
+/** Contrast is judged once everything has faded in. */
+const seen = async (page: Page) => { await page.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished))); return axe(page); };
 const chip = (page: Page) => page.getByRole('button', { name: 'Playback is skipping. See what helps' });
 const panel = (page: Page) => page.getByRole('dialog', { name: 'Audio health' });
 const play = (page: Page) => page.getByRole('button', { name: 'Play', exact: true }).first();
@@ -49,10 +57,10 @@ test('says when playback skips, makes it lighter while it plays on, then freezes
   await skip(page);
   // The word itself has to be readable, before the panel covers it.
   await expect(chip(page)).toHaveText('Skipping');
-  expect(await axe(page)).toEqual([]);
+  expect(await seen(page)).toEqual([]);
   await chip(page).click();
   await expect(panel(page).getByText(/^Playback skipped \d+ times and lost about/)).toBeVisible();
-  expect(await axe(page)).toEqual([]);
+  expect(await seen(page)).toEqual([]);
   await panel(page).getByRole('button', { name: 'Make playback lighter' }).click();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sw4:quality')!))).toEqual({ detail: 'light', buffer: 'playback' });
   await expect(panel(page).getByText('Playback has not skipped.')).toBeVisible();
@@ -77,12 +85,13 @@ test('the panel shows the delay, the work and the speed of this device, and goes
   await open(page, 'dark');
   await page.evaluate(() => localStorage.setItem('sw4:quality', '{"detail":"light","buffer":"playback"}'));
   await page.reload();
-  await page.keyboard.press('ControlOrMeta+k'); await page.keyboard.type('Audio health'); await page.keyboard.press('Enter');
+  await expect(page.locator('.mixer')).toBeVisible();
+  await command(page, 'Audio health');
   await expect(panel(page).getByText('Skips in playback are counted while a song plays.')).toBeVisible();
   await expect(panel(page).getByRole('heading', { name: 'Where the work is, estimated' })).toBeVisible();
   await panel(page).getByRole('button', { name: 'Measure' }).click();
   await expect(panel(page).getByText(/^[\d.]+ times as fast as the song plays/)).toBeVisible({ timeout: 20_000 });
-  expect(await axe(page)).toEqual([]);
+  expect(await seen(page)).toEqual([]);
   await panel(page).getByRole('button', { name: 'Back to full detail and a short buffer' }).click();
   await expect(panel(page).getByRole('button', { name: 'Make playback lighter' })).toBeVisible();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sw4:quality')!))).toEqual({ detail: 'full', buffer: 'interactive' });
@@ -90,10 +99,29 @@ test('the panel shows the delay, the work and the speed of this device, and goes
 
 test('settings offer the output device and lead to audio health', async ({ page }) => {
   await open(page);
-  await page.keyboard.press('ControlOrMeta+k'); await page.keyboard.type('Settings'); await page.keyboard.press('Enter');
+  await command(page, 'Settings');
   const sheet = page.getByRole('dialog', { name: 'Settings' });
   await expect(sheet.getByRole('button', { name: 'Show devices' }).or(sheet.getByRole('combobox', { name: 'Output device' }))).toBeVisible();
-  expect(await axe(page)).toEqual([]);
+  expect(await seen(page)).toEqual([]);
   await sheet.getByRole('button', { name: 'Dropouts, delay and memory' }).click();
   await expect(panel(page)).toBeVisible();
+});
+
+test('the built app draws the waveform of a long file in a worker', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { answers: string[] }, Real = window.Worker;
+    w.answers = [];
+    window.Worker = class extends Real { constructor(url: string | URL, o?: WorkerOptions) { super(url, o); this.addEventListener('message', () => w.answers.push(String(url))); } };
+  });
+  await open(page);
+  const n = 8000 * 200, b = Buffer.alloc(44 + n * 2);
+  b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(8000, 24); b.writeUInt32LE(16000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(9000 * Math.sin(i * 0.2)), 44 + i * 2);
+  await page.keyboard.press('ControlOrMeta+i');
+  await page.getByLabel('File to import').setInputFiles({ name: 'long.wav', mimeType: 'audio/wav', buffer: b });
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await expect(page.locator('.arr-clip').first()).toBeVisible();
+  // One answer for each part of the file.
+  await expect.poll(() => page.evaluate(() => (window as unknown as { answers: string[] }).answers.filter((u) => u.includes('peaks')).length)).toBe(Math.ceil(n / (256 * 2048)));
 });

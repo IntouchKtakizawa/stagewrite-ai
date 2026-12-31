@@ -128,9 +128,9 @@ ${table(['Tracks', 'What is on them', 'Time, ms', 'Times real time'], sound.map(
 
 ## The interface
 
-The built app at 1440 by 900 with the mixer open, ${CLIPS} regions and two effects on every track. Frames are timed for two seconds while the song plays. A song holds at most 64 tracks, so the last row is not 100.
+The built app at 1440 by 900 with the mixer open, ${CLIPS} regions and two effects on every track. Frames are timed for two seconds while the song plays. A song holds at most 64 tracks, so the last row is not 100. The memory is that of the program itself. Decoded sound comes on top of it: 22 MB for a minute in stereo.
 
-${table(['Tracks', 'Regions in the song', 'Regions drawn', 'Open the song, ms', 'Frame, middle, ms', 'Frame, slowest 5%, ms', 'Memory of the page, MB'], looks.map((r) => [r.tracks, r.regions, r.drawn, r.load, r.mid.toFixed(1), r.slow.toFixed(1), r.heap.toFixed(0)]))}
+${table(['Tracks', 'Regions in the song', 'Regions drawn', 'Open the song, ms', 'Frame, middle, ms', 'Frame, slowest 5%, ms', 'JavaScript memory, MB'], looks.map((r) => [r.tracks, r.regions, r.drawn, r.load, r.mid.toFixed(1), r.slow.toFixed(1), r.heap.toFixed(0)]))}
 `;
   for (const r of looks) if (r.strips < r.tracks) throw new Error(`Only ${r.strips} of ${r.tracks} tracks came through.`);
   await mkdir('docs/studio-5', { recursive: true });

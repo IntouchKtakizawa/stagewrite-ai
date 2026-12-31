@@ -86,6 +86,29 @@ test('a song that is too big for memory plays from the disk, also after a jump, 
   expect(r.after).toBe(0); expect(r.streamed).toBe(0);
 });
 
+test('exports of a song that plays from the disk are whole, also when another song is opened meanwhile', async ({ page }) => {
+  const r = await inPage(page, async (T) => {
+    const { engine, buffers, rate } = T, { renderPcm } = await import(/* @vite-ignore */ '/src/audio/renderAudio.ts' as string);
+    const files: { id: string }[] = [];
+    for (let i = 0; i < 4; i++) files.push(await T.noise(60, i + 1));
+    const p = T.song(files.map((f, i) => T.clip({ trackId: `t${i}`, name: 'x', asset: f.id, start: 0, length: 60 }))), arr = T.arrange(p);
+    const render = () => renderPcm(arr, { ...T.opts(p), project: p, sampleRate: rate, bits: 24, tail: 0 }) as Promise<Float32Array[]>;
+    const want = (await render())[0], off = (x: Float32Array) => { let d = Math.abs(x.length - want.length); for (let i = 0; i < want.length; i++) d = Math.max(d, Math.abs(x[i] - want[i])); return d; };
+    T.releaseSong();
+    buffers.budget.bytes = 40 * 2 ** 20;
+    // Playing first is what puts the recordings on the disk.
+    const t = performance.now(); await engine.start(arr, T.opts(p), 0); const cut = performance.now() - t, { streamed } = buffers.memoryUse(); engine.stop();
+    const t2 = performance.now(); await engine.start(arr, T.opts(p), 0); const again = performance.now() - t2; engine.stop();
+    const small = off((await render())[0]);
+    T.releaseSong();
+    const going = render(); await T.wait(30); T.releaseSong();
+    return { streamed, cut, again, peak: want.reduce((m, x) => Math.max(m, Math.abs(x)), 0), small, switched: off((await going)[0]) };
+  });
+  console.log(JSON.stringify(r));
+  expect(r.streamed).toBe(3); expect(r.peak).toBeGreaterThan(0.5);
+  expect(r.small).toBeLessThan(1e-6); expect(r.switched).toBeLessThan(1e-6);
+});
+
 test('a song that fits is held in memory as before, and looped recordings always are', async ({ page }) => {
   const r = await inPage(page, async (T) => {
     const { buffers, rate } = T, a = await T.noise(50, 1), b = await T.noise(50, 2), use = (x: object[]) => buffers.loadShapes(x, rate).then((bad: string[]) => ({ bad, ...buffers.memoryUse() }));

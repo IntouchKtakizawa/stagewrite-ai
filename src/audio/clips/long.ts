@@ -6,8 +6,8 @@
 export const PIECE_SECONDS = 8;
 /** Bytes of pieces to hold on to, for all long recordings together. Enough for a loop on many tracks. */
 const HELD = 128 * 2 ** 20;
-/** Pieces of a song that nobody opened for this long are thrown away when room is needed or another is made. */
-const OLD_MS = 60 * 60 * 1000;
+/** Pieces that nobody used for this long are thrown away. */
+const OLD_MS = 24 * 60 * 60 * 1000;
 
 interface About { length: number; channels: number; used: number }
 export interface LongSound {
@@ -58,6 +58,11 @@ async function tidy(keep: ReadonlySet<string>) {
     const about = await run('readonly', (tx) => tx.objectStore('about').get(name) as IDBRequest<About | undefined>);
     if (!about || Date.now() - about.used > OLD_MS) await drop(name);
   }
+}
+
+/** The same when a song is opened, so that pieces do not take room from recordings for good. Makes no database where there is none. */
+export async function tidyLong() {
+  try { if ((await indexedDB.databases()).some((d) => d.name === 'stagewrite-pieces')) await tidy(new Set(sounds.keys())); } catch { /* another time */ }
 }
 
 // ---------- pieces in memory ----------

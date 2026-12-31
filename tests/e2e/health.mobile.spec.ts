@@ -1,5 +1,8 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { axe } from './studio';
+
+/** Contrast is judged once everything has faded in. */
+const seen = async (page: Page) => { await page.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished))); return axe(page); };
 
 test('a phone says that playback skips without pushing anything off the screen', async ({ page }) => {
   await page.addInitScript(() => {
@@ -23,5 +26,5 @@ test('a phone says that playback skips without pushing anything off the screen',
   await chip.click();
   await expect(page.getByRole('button', { name: 'Make playback lighter' })).toBeVisible();
   await page.screenshot({ path: 'test-results/health-phone-panel.png' });
-  expect(await axe(page)).toEqual([]);
+  expect(await seen(page)).toEqual([]);
 });
