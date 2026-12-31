@@ -2,8 +2,7 @@
 import { GENRES, MOODS, type GenreId, type ModeId, type MoodId } from '../../music/theory';
 import { clampPitch } from '../../music/notes';
 import { barTicks, beatTicks, GRID_VALUES, PPQ, STEP_TICKS, type TimeSignature } from '../../music/timing';
-import { transposeChord } from '../../music/theory';
-import { isGenreSound, playbackForGenre, updateSection, type Project } from '../../state/project';
+import { isGenreSound, playbackForGenre, type Project } from '../../state/project';
 
 /** Semitones from one key to another, the short way round: up five or down six at most. */
 export const nearestShift = (from: number, to: number) => { const up = (((to - from) % 12) + 12) % 12; return up > 6 ? up - 12 : up; };
@@ -21,11 +20,7 @@ export function setGenre(p: Project, genre: GenreId): Project {
   };
 }
 
-/** Move the chords and notes of one section. The key of the song stays. */
-export const transposeSection = (p: Project, index: number, semis: number): Project => updateSection(p, index, (s) => ({
-  ...s, chords: s.chords.map((c) => transposeChord(c, semis)),
-  notes: Object.fromEntries(Object.entries(s.notes).map(([k, list]) => [k, list.map((n) => ({ ...n, pitch: clampPitch(n.pitch + semis) }))])),
-}));
+export { transposeSection } from '../../state/keys';
 
 /** Move one track's notes, in every section. */
 export const transposeTrack = (p: Project, trackId: string, semis: number): Project => ({

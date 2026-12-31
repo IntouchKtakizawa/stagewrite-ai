@@ -76,7 +76,7 @@ export function ChordsEditor() {
     const done = api.update((now): Project => {
       const i = now.sections.findIndex((s) => s.id === section.id);
       if (i < 0) return now;
-      const q = { ...setMood(setGenre(now, genre), mood), tonic }, s = q.sections[i], sig = sectionSig(q, s), bars = Math.max(1, Math.ceil(sectionTicks(s, q.timeSig) / barTicks(sig)));
+      const q = { ...setMood(setGenre(now, genre), mood), tonic, sections: now.sections.map((x, k) => { const { key: _own, ...rest } = x; return k === i ? rest : x; }) }, s = q.sections[i], sig = sectionSig(q, s), bars = Math.max(1, Math.ceil(sectionTicks(s, q.timeSig) / barTicks(sig)));
       const made = writeChords(s.chords, { tonic, mode: q.mode, ts: sig, genre, complexity: colourOf(q), cadence: 'any', rhythm: 'medium', range: { start: 0, end: Infinity }, until: bars * barTicks(sig), seed });
       return updateSection(q, i, (x) => ({ ...x, bars, chords: made.chords.map((c): Chord => (c.id ? (c as Chord) : { ...c, id: uid() })) }));
     });

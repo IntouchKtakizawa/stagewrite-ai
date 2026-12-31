@@ -7,8 +7,9 @@ import { prettySymbol, Seg } from '../../components/ui';
 import type { InstrumentId } from '../../audio/presets';
 import { BPM_MAX, BPM_MIN, clampBpm, GENRES, MODES, MOODS, noteName, prefersFlats, type GenreId, type ModeId, type MoodId } from '../../music/theory';
 import { clampVel, MIN_NOTE_TICKS, moveNotes, type NoteEvent } from '../../music/notes';
-import { barTicks, gridTicks, TIME_SIGNATURES, tsLabel } from '../../music/timing';
-import { LIMITS, partNotes, sectionSig, sectionTicks, setPart, setSectionBars, setSectionRepeat, setSectionTimeSignature, setTimeSignature, transposeSong, updateSection, updateTrack, type Project, type Track } from '../../state/project';
+import { barTicks, gridTicks } from '../../music/timing';
+import { LIMITS, partNotes, sectionSig, sectionTicks, setPart, setSectionBars, setSectionRepeat, transposeSong, updateSection, updateTrack, type Project, type Track } from '../../state/project';
+import { SectionKeyFields, SectionMetre, SongMetre } from '../arrange/Metre';
 import { useSectionActions } from '../arrange/useSectionActions';
 import { DB_FLOOR, dbText, dbToGain, gainToDb, panText } from '../band/taper';
 import { pitchName } from '../pianoroll/names';
@@ -146,9 +147,8 @@ function SectionGroup() {
       <Row label="Bars"><NumberField label="Bars" value={bars} min={filled} max={LIMITS.bars} onChange={(v, g) => scrub(`${section.id}-${g}`, (now) => setSectionBars(now, at(now), v))} />
         {filled > 1 && <span className="insp-unit">{filled === bars ? 'filled by its music' : `${filled} have music`}</span>}</Row>
       <Row label="Repeats"><NumberField label="Repeats" value={section.repeat} min={1} max={LIMITS.repeat} format={(v) => (v === 1 ? 'Plays once' : `${v} times`)} onChange={(v, g) => scrub(`${section.id}-${g}`, (now) => setSectionRepeat(now, at(now), v))} /></Row>
-      <Row label="Metre"><select className="select" aria-label="Metre of this section" value={section.timeSig ? tsLabel(section.timeSig) : ''} title="Chords that fill whole bars keep filling them. Notes stay where they are"
-        onChange={(e) => { const ts = TIME_SIGNATURES.find((x) => tsLabel(x) === e.target.value) ?? null; api.update((now) => setSectionTimeSignature(now, at(now), ts)); }}>
-        <option value="">Same as the song, {tsLabel(p.timeSig)}</option>{section.timeSig && !TIME_SIGNATURES.some((x) => tsLabel(x) === tsLabel(section.timeSig!)) && <option>{tsLabel(section.timeSig)}</option>}{TIME_SIGNATURES.map((x) => <option key={tsLabel(x)}>{tsLabel(x)}</option>)}</select></Row>
+      <SectionMetre index={i} row={Row} />
+      <SectionKeyFields index={i} row={Row} />
       <Row label="Transpose"><Shift label="Move this section" disabled={empty ? 'This section is empty' : ''} onShift={(semis) => api.update((now) => transposeSection(now, at(now), semis))} /></Row>
       <div className="insp-acts">
         <button type="button" className="btn" disabled={i === 0} title={i === 0 ? 'This is the first section' : 'Move the section earlier'} onClick={() => act.move(i, i - 1)}>Earlier</button>
@@ -217,8 +217,7 @@ function SongGroup() {
       )}
       <Row label="Scale"><select className="select" aria-label="Scale" value={p.mode} onChange={(e) => api.update((now) => setMode(now, e.target.value as ModeId))}>{(Object.keys(MODES) as ModeId[]).map((m) => <option key={m} value={m}>{MODES[m].label}</option>)}</select></Row>
       <Row label="Tempo"><NumberField label="Tempo" value={p.bpm} min={BPM_MIN} max={BPM_MAX} format={(v) => `${v} BPM`} onChange={(v, g) => scrub(g, (now) => ({ ...now, bpm: clampBpm(v) }))} /></Row>
-      <Row label="Metre"><select className="select" aria-label="Metre" value={tsLabel(p.timeSig)} onChange={(e) => { const ts = TIME_SIGNATURES.find((x) => tsLabel(x) === e.target.value); if (ts) api.update((now) => setTimeSignature(now, ts)); }}>
-        {!TIME_SIGNATURES.some((x) => tsLabel(x) === tsLabel(p.timeSig)) && <option>{tsLabel(p.timeSig)}</option>}{TIME_SIGNATURES.map((x) => <option key={tsLabel(x)}>{tsLabel(x)}</option>)}</select></Row>
+      <SongMetre row={Row} />
       <Row label="Genre"><select className="select" aria-label="Genre" value={p.genre} onChange={(e) => genre(e.target.value as GenreId)}>{(Object.keys(GENRES) as GenreId[]).map((g) => <option key={g} value={g}>{GENRES[g].label}</option>)}</select></Row>
       <Row label="Mood"><select className="select" aria-label="Mood" value={p.mood} onChange={(e) => api.update((now) => setMood(now, e.target.value as MoodId))}>{(Object.keys(MOODS) as MoodId[]).map((m) => <option key={m} value={m}>{MOODS[m].label}, {MODES[MOODS[m].mode].label.toLowerCase()}</option>)}</select></Row>
       <p className="insp-note">Scale and mood name the notes the song uses. They do not move music that is already written. Genre shapes the band and the chords Compose writes.</p>

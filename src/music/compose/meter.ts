@@ -1,25 +1,7 @@
 // How a bar is felt: its groups of beats, and how strong each moment is.
-import { barTicks, beatTicks, isCompound, type TimeSignature } from '../timing';
+import { barTicks, groupsOf, groupStarts, type TimeSignature } from '../timing';
 
-/** Lengths of the felt beats in one bar, in ticks. 7/8 is 2+2+3 and 5/8 is 2+3. */
-export function groupsOf(ts: TimeSignature): number[] {
-  const u = beatTicks(ts);
-  if (isCompound(ts)) return Array.from({ length: ts.num / 3 }, () => u * 3);
-  if (ts.den <= 4) return Array.from({ length: ts.num }, () => u);
-  const size = ts.den === 8 ? 2 : 4;
-  if (ts.num <= size + 1) return ts.den === 16 && ts.num === 5 ? [u * 3, u * 2] : [u * ts.num];
-  const out = Array.from({ length: Math.floor(ts.num / size) }, () => u * size);
-  const left = ts.num % size;
-  if (left === 1) { if (size === 2) out[out.length - 1] += u; else out.splice(-1, 1, u * 3, u * 2); }
-  else if (left) out.push(u * left);
-  return out;
-}
-
-/** Start of each felt beat within the bar. */
-export function groupStarts(ts: TimeSignature): number[] {
-  let at = 0;
-  return groupsOf(ts).map((g) => { const s = at; at += g; return s; });
-}
+export { groupsOf, groupStarts };
 
 /** The felt beat where the bar divides in two, or null when it is a single beat. */
 export function middleOf(ts: TimeSignature): number | null {

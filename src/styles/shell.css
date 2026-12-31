@@ -121,6 +121,7 @@
 .playback-rows .seg button { flex: 1; }
 .playback-rows .prop { grid-template-columns: 72px minmax(0, 1fr); min-height: 48px; }
 .playback-rows .switch-row { min-height: 52px; border-top: 1px solid var(--line); }
+.playback-part { margin: 8px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: var(--t-sm); }
 .playback-note { font-size: var(--t-xs); padding: 0 0 8px 80px; }
 .stepper { display: flex; align-items: center; gap: 6px; }
 .stepper .num { width: 76px; text-align: center; }

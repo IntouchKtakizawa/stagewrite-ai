@@ -1,7 +1,7 @@
 // What is different between two versions of a song, in words a musician uses.
 import { chordSymbol, MODES, noteName, prefersFlats } from '../../music/theory';
 import { barsUntil } from '../../music/metre';
-import { tsLabel } from '../../music/timing';
+import { tsFullLabel } from '../../music/timing';
 import { layoutSong } from '../../audio/arrange';
 import { effectOf } from '../../audio/fx/registry';
 import type { AudioClip, Insert } from '../../state/daw';
@@ -129,7 +129,7 @@ export function describeChanges(a: Project, b: Project): string[] {
   if (a.name !== b.name) out.push(`Name "${b.name}" instead of "${a.name}"`);
   if (a.tonic !== b.tonic || a.mode !== b.mode) out.push(`Key ${keyLabelOf(b)} instead of ${keyLabelOf(a)}`);
   if (a.bpm !== b.bpm) out.push(`Tempo ${b.bpm} instead of ${a.bpm} BPM`);
-  if (tsLabel(a.timeSig) !== tsLabel(b.timeSig)) out.push(`Metre ${tsLabel(b.timeSig)} instead of ${tsLabel(a.timeSig)}`);
+  if (tsFullLabel(a.timeSig) !== tsFullLabel(b.timeSig)) out.push(`Metre ${tsFullLabel(b.timeSig)} instead of ${tsFullLabel(a.timeSig)}`);
   const bars = barsOf(b) - barsOf(a);
   if (bars) out.push(`${many(Math.abs(bars), 'bar')} ${bars > 0 ? 'longer' : 'shorter'}`);
   compareParts(a.sections, b.sections, 'section', out);
@@ -138,8 +138,10 @@ export function describeChanges(a: Project, b: Project): string[] {
   compareParts(a.tracks, b.tracks, 'track', out);
   const old = new Map(a.sections.map((s) => [s.id, s]));
   const reworked = b.sections.filter((s) => { const was = old.get(s.id); return was && chordText(was) !== chordText(s); });
-  const metre = (s: Section) => (s.timeSig ? tsLabel(s.timeSig) : ''), counted = b.sections.filter((s) => { const was = old.get(s.id); return was && metre(was) !== metre(s); });
+  const metre = (s: Section) => (s.timeSig ? tsFullLabel(s.timeSig) : ''), counted = b.sections.filter((s) => { const was = old.get(s.id); return was && metre(was) !== metre(s); });
   if (counted.length) out.push(`Metre changed in ${list(counted.map((s) => s.name))}`);
+  const home = (s: Section) => (s.key ? keyLabelOf(s.key) : ''), rekeyed = b.sections.filter((s) => { const was = old.get(s.id); return was && home(was) !== home(s); });
+  if (rekeyed.length) out.push(`Key changed in ${list(rekeyed.map((s) => s.name))}`);
   if (reworked.length) out.push(`Chords changed in ${list(reworked.map((s) => s.name))}`);
   const { added, removed } = noteChanges(a, b);
   if (added && removed) out.push(`${many(Math.max(added, removed), 'note')} changed${added !== removed ? `, ${many(Math.abs(added - removed), 'note')} ${added > removed ? 'more' : 'fewer'}` : ''}`);

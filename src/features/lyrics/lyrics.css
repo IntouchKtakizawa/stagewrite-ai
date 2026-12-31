@@ -46,3 +46,4 @@
   .ly-paper textarea { left: 28px; width: calc(100% - 28px); padding-left: 5px; }
   .ly-line i { width: 24px; }
 }
+.ly-own { font-size: var(--t-sm); color: var(--muted); }

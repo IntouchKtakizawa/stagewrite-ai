@@ -20,9 +20,9 @@ export const SystemView = memo(function SystemView({ top, scale, register, ...in
 });
 
 /** Everything on the line except its notes and chords, which are compared by identity. */
-const fingerprint = ({ system, bars, staves, fifths, tempo, narrow, width }: EngraveInput) => JSON.stringify([
-  system, bars.slice(system.from, system.to).map((b) => [b.number, b.ticks, b.first, b.last, b.repeat, b.name, b.harmony, b.ts.num, b.ts.den, b.signed]), bars.length === system.to,
-  staves.map((s) => [s.id, s.kind, s.clef, s.octave, s.name]), fifths, tempo, narrow, width,
+const fingerprint = ({ system, bars, staves, tempo, narrow, width }: EngraveInput) => JSON.stringify([
+  system, bars.slice(system.from, system.to).map((b) => [b.number, b.ticks, b.first, b.last, b.repeat, b.name, b.harmony, b.ts.num, b.ts.den, b.signed, b.fifths, b.caution, tempo && b.tempi]), bars.length === system.to,
+  staves.map((s) => [s.id, s.kind, s.clef, s.octave, s.name]), tempo, narrow, width,
 ]);
 
 /** The same array as long as its members are the same. */

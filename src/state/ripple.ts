@@ -153,3 +153,29 @@ export function withSections(p: Project, next: Project, source?: { id: string; o
 export const cutTime = (p: Project, from: number, to: number): Project => (to > from ? assemble(p, [{ from: p, at: 0, length: from }, { from: p, at: to, length: Infinity }]) : p);
 /** Make room at a place. */
 export const insertTime = (p: Project, at: number, length: number): Project => (length > 0 ? assemble(p, [{ from: p, at: 0, length: at }, { from: null, at: 0, length }, { from: p, at, length: Infinity }]) : p);
+
+/**
+ * `next` is `p` with the same sections, some of which have become longer or shorter. Everything after a section moves by
+ * the difference. Inside it things keep their distance from its start, as its notes do; what lay beyond its new end goes to
+ * that end. Recordings are only moved, never cut.
+ */
+export function resized(p: Project, next: Project): Project {
+  if (!placed(p)) return next;
+  const spans = (song: Project) => { let at = 0; return song.sections.flatMap((s) => Array.from({ length: s.repeat }, () => { const length = sectionTicks(s, song.timeSig), x = { at, end: at + length }; at += length; return x; })); };
+  const old = spans(p), now = spans(next);
+  if (old.length !== now.length || old.every((x, i) => x.at === now[i].at && x.end === now[i].end)) return next;
+  const by = now[now.length - 1].end - old[old.length - 1].end;
+  const within = (t: number, i: number) => (i < 0 ? t + by : Math.min(now[i].end, now[i].at + t - old[i].at));
+  const start = (t: number) => within(t, old.findIndex((x) => t < x.end));
+  /** An end that is the end of the section stays there. */
+  const end = (t: number) => { const i = old.findIndex((x) => t <= x.end); return i >= 0 && old[i].end === t ? now[i].end : within(t, i); };
+  // Of two at one place the later one counts, as it did before.
+  const settle = <T extends { tick: number }>(list: readonly T[]) => { const at = new Map<number, T>(); for (const x of [...list].sort((a, b) => a.tick - b.tick)) { const tick = start(x.tick); at.set(tick, tick === x.tick ? x : { ...x, tick }); } return [...at.values()].sort((a, b) => a.tick - b.tick); };
+  return {
+    ...next,
+    clips: p.clips.map((c) => { const at = start(c.start); return at === c.start ? c : { ...c, start: at }; }),
+    blocks: p.blocks.flatMap((b) => { const at = start(b.start), length = end(b.start + b.length) - at; return length <= 0 ? [] : at === b.start && length === b.length ? [b] : [{ ...b, start: at, length }]; }),
+    markers: settle(p.markers), tempo: settle(p.tempo),
+    automation: p.automation.map((l) => (l.points.length ? { ...l, points: settle(l.points) } : l)),
+  };
+}

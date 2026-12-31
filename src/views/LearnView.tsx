@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { chordFunction, chordSymbol, chordTension, MODES, noteName, romanNumeral, type ChordFunction } from '../music/theory';
 import { addSection, type Project, type ProjectApi } from '../state/project';
+import { namesIn } from '../state/keys';
 import { useStudio, type Studio, type ToastFn } from '../app/studio';
 import { useTransport } from '../app/transport';
 import { ChordDiagram } from '../components/Diagrams';
@@ -18,7 +19,9 @@ export function LearnView({ api, flats, diagram, onDiagram, toast, onGoWrite }: 
   const now = useTransport((s) => (s.pos && s.pos.chordIndex >= 0 ? `${s.pos.sectionIndex}:${s.pos.chordIndex}` : null));
   const song = useMemo(() => summarise(p, flats, spell), [p, flats, spell]);
   const section = p.sections[p.activeSection] ?? p.sections[0];
-  const ending = endingOf(section, p.tonic);
+  /** The chords of the open section are explained in its own key. The findings about the whole song use the key of the song. */
+  const home = namesIn(p, section, { flats, spell });
+  const ending = endingOf(section, home.key.tonic);
   const minorish = MODES[p.mode].minorish;
   const { detected, outside, extended } = song;
   const sameKey = !detected || (detected.tonic === p.tonic && MODES[detected.mode].minorish === minorish);
@@ -80,12 +83,12 @@ export function LearnView({ api, flats, diagram, onDiagram, toast, onGoWrite }: 
           {section.chords.length ? (
             <ol className="learn-chords">
               {section.chords.map((c, i) => {
-                const fn = chordFunction(c, p.tonic, p.mode);
+                const fn = chordFunction(c, home.key.tonic, home.key.mode);
                 return (
                   <li key={c.id} style={{ ['--fn' as string]: `var(--fn-${fn})` }} data-now={now === `${p.activeSection}:${i}`}>
-                    <button type="button" aria-label={`Hear ${chordSymbol(c, flats, spell)}`} title={`Hear ${chordSymbol(c, flats, spell)}`} onClick={() => auditionChord(c)}><ChordName symbol={chordSymbol(c, flats, spell)} /></button>
-                    <span className="learn-roman">{romanNumeral(c, p.tonic, p.mode)}</span>
-                    <p><b>{FUNCTIONS[fn]}.</b> {explain(c, section.chords[i + 1], p, flats, spell)}</p>
+                    <button type="button" aria-label={`Hear ${chordSymbol(c, home.flats, home.spell)}`} title={`Hear ${chordSymbol(c, home.flats, home.spell)}`} onClick={() => auditionChord(c)}><ChordName symbol={chordSymbol(c, home.flats, home.spell)} /></button>
+                    <span className="learn-roman">{romanNumeral(c, home.key.tonic, home.key.mode)}</span>
+                    <p><b>{FUNCTIONS[fn]}.</b> {explain(c, section.chords[i + 1], home.key, home.flats, home.spell)}</p>
                   </li>
                 );
               })}

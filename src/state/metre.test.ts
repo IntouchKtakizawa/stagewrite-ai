@@ -55,7 +55,9 @@ describe('where the bars are', () => {
     expect(snapToGrid(metres, AT3 + 1000, 'bar')).toBe(AT3 + SHORT);
     expect(snapToGrid(metres, AT6 + 500, 'pulse')).toBe(AT6 + 720);
     const cut = metresFrom([{ start: 0, ts: COMMON_TIME }, { start: BAR + 960, ts: THREE_FOUR }], COMMON_TIME);
-    expect(snapToGrid(cut, BAR + 959, 'bar')).toBe(BAR);
+    // The change is a line of the grid, also when it is nearer than the bar line before it.
+    expect(snapToGrid(cut, BAR + 959, 'bar')).toBe(BAR + 960);
+    expect(snapToGrid(cut, BAR + 400, 'bar')).toBe(BAR);
     expect(snapToGrid(cut, BAR + 959, 'pulse')).toBe(BAR + 960);
     // The bar that was cut short still has a number.
     expect(barAt(cut, BAR + 960).bar).toBe(2);

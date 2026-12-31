@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { setUi, useStudio } from '../../app/studio';
+import { useNames } from '../../app/names';
 import { useAudition } from '../../app/audition';
 import { useTransport } from '../../app/transport';
 import { IconLock } from '../../components/Icons';
@@ -18,7 +19,7 @@ type Gesture =
   | { kind: 'size'; id: string; beats: number; from: number; x: number; live: boolean };
 
 export function ChordLane({ selected, onEdit, onRemove }: { selected: string | null; onEdit: (fn: (chords: Chord[]) => Chord[], key?: string) => void; onRemove: (id: string) => void }) {
-  const { project: p, section, flats, spell, auditionChord } = useStudio();
+  const { project: p, section, auditionChord } = useStudio(), { key: home, flats, spell } = useNames();
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [g, setG] = useState<Gesture | null>(null);
@@ -113,16 +114,16 @@ export function ChordLane({ selected, onEdit, onRemove }: { selected: string | n
         <div className="chl-lane" role="group" aria-label={`Chords of ${section.name}`} data-owns-arrows
           style={{ backgroundSize: `${bar * ppt}px 100%, ${beat * ppt}px 100%` }}>
           {chords.map((c, i) => {
-            const w = c.beats * PPQ * ppt, fn = chordFunction(c, p.tonic, p.mode), fits = fitChordName(names[i], w, small), on = c.id === selected;
+            const w = c.beats * PPQ * ppt, fn = chordFunction(c, home.tonic, home.mode), fits = fitChordName(names[i], w, small), on = c.id === selected;
             return (
               <button key={c.id} type="button" data-chord={c.id} data-fn={fn} className={`chl-chord ${on ? 'selected' : ''} ${!auditioning && now === i ? 'now' : ''} ${g?.id === c.id && g.live ? 'held' : ''}`}
                 style={{ left: starts[i] * ppt, width: w }} aria-pressed={on} tabIndex={on || (at < 0 && i === 0) ? 0 : -1}
-                aria-label={`${names[i]}, ${romanNumeral(c, p.tonic, p.mode)}, ${FUNCTION_INFO[fn].label}, ${beatsLabel(c.beats, ts)}, bar ${Math.floor(starts[i] / bar) + 1}${c.locked ? ', locked' : ''}`}
+                aria-label={`${names[i]}, ${romanNumeral(c, home.tonic, home.mode)}, ${FUNCTION_INFO[fn].label}, ${beatsLabel(c.beats, ts)}, bar ${Math.floor(starts[i] / bar) + 1}${c.locked ? ', locked' : ''}`}
                 title={`${names[i]}, ${beatsLabel(c.beats, ts)}`}
                 onClick={() => choose(section.chords[i], true)} onKeyDown={(e) => key(e, c, i)}
                 onPointerDown={(e) => down(e, c, i)} onPointerMove={move} onPointerUp={() => up(true)} onPointerCancel={() => up(false)}>
                 <span className={`chl-name ${fits?.small ? 'small' : ''}`}>{fits ? <Sym symbol={fits.text} /> : '·'}</span>
-                {w > 44 && <span className="chl-roman">{romanNumeral(c, p.tonic, p.mode)}</span>}
+                {w > 44 && <span className="chl-roman">{romanNumeral(c, home.tonic, home.mode)}</span>}
                 {c.locked && <IconLock size={11} />}
                 <i className="chl-edge" data-edge aria-hidden />
               </button>

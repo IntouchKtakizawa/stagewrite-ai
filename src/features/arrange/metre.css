@@ -1,0 +1,2 @@
+.key-ask { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: var(--s-2) 0 var(--s-2) var(--s-3); border-left: 2px solid var(--accent); }
+.key-ask p { margin: 0; line-height: 1.4; }

@@ -1,6 +1,7 @@
 // The mixing desk and the band of voices on it. The engine owns one for live playback and audio
 // export makes one on an offline context, so both share every level, limit and habit.
 import type { RenderedNote } from './arrange';
+import type { Click } from '../music/metre';
 import { startClick, startDrum, startNote, type NoteSpec, type Voice } from './voices';
 import type { DrumVoice } from './presets';
 import { Desk, type Level } from './desk';
@@ -99,8 +100,8 @@ export class Player {
     this.add(startDrum(this.ctx, this.desk.voices('drums'), voice, time, vel, this.random()), 'drums', voice);
   }
 
-  click(time: number, accent: boolean) {
-    this.add(startClick(this.ctx, this.desk.voices('click'), time, accent), 'click');
+  click(time: number, level: Click) {
+    this.add(startClick(this.ctx, this.desk.voices('click'), time, level), 'click');
   }
 
   /**

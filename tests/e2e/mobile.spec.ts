@@ -49,8 +49,8 @@ test('playback options have a place on the phone', async ({ page }) => {
     await s.click();
     await expect(s).toHaveAttribute('aria-checked', was === 'true' ? 'false' : 'true');
   }
-  await sheet.getByRole('combobox', { name: 'Time' }).selectOption('3/4');
-  const key = sheet.getByRole('combobox', { name: 'Key' });
+  await sheet.getByRole('combobox', { name: 'Metre', exact: true }).selectOption('3/4');
+  const key = sheet.getByRole('combobox', { name: 'Key', exact: true });
   await key.selectOption('7');
   await expect(key).toHaveValue('7');
   await sheet.getByRole('button', { name: 'This section' }).click();
@@ -61,7 +61,7 @@ test('playback options have a place on the phone', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Playback options' })).toBeFocused();
   await page.reload();
   await page.getByRole('button', { name: 'Playback options' }).click();
-  await expect(sheet.getByRole('combobox', { name: 'Time' })).toHaveValue('3/4');
+  await expect(sheet.getByRole('combobox', { name: 'Metre', exact: true })).toHaveValue('3/4');
 });
 
 for (const theme of ['light', 'dark'] as const) test(`the playback sheet is legible in the ${theme} theme`, async ({ page }) => {

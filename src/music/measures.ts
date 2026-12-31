@@ -6,7 +6,7 @@
 // go to the grid that fits each beat best, and every voice fills its bar exactly.
 import type { Chord, ModeId } from './theory';
 import type { NoteEvent } from './notes';
-import { barTicks, PPQ, type TimeSignature } from './timing';
+import { barTicks, groupUnits, groupsLabel, PPQ, type TimeSignature } from './timing';
 import { keyAccidental, pitchOf, spellPitch, staffStep, type Spelled } from './spelling';
 
 /** Denominator of a note value: 1 is a whole note, 32 the shortest value written. */
@@ -51,17 +51,6 @@ export interface DisplayNote { id: string; pitch: number; vel: number; start: nu
 
 // ---------- metre ----------
 
-/** Units (eighths, sixteenths) in each beat group of an x/8 or x/16 bar. */
-export function pulseGroups(num: number): number[] {
-  if (num % 3 === 0) return Array<number>(num / 3).fill(3);
-  if (num <= 2) return [num];
-  if (num === 4 || num === 16) return Array<number>(num / 2).fill(2);
-  if (num === 7) return [2, 2, 3];
-  if (num === 10) return [3, 2, 3, 2];
-  const twos = num % 3 === 1 ? 2 : 1;
-  return [...Array<number>((num - twos * 2) / 3).fill(3), ...Array<number>(twos).fill(2)];
-}
-
 /** Beats in each larger group of an x/4 or x/2 bar. */
 function beatChunks(num: number): number[] {
   if (num % 4 !== 0 && num % 3 === 0) return Array<number>(num / 3).fill(3);
@@ -84,7 +73,7 @@ interface Metre {
 
 const metres = new Map<string, Metre>();
 function metreOf(ts: TimeSignature, len: number): Metre {
-  const key = `${ts.num}/${ts.den}/${len}`;
+  const key = `${ts.num}/${ts.den}/${ts.groups ? groupsLabel(ts.groups) : ''}/${len}`;
   const known = metres.get(key);
   if (known) return known;
   const strong = new Map<number, number>();
@@ -93,7 +82,7 @@ function metreOf(ts: TimeSignature, len: number): Metre {
   const groups: number[] = [];
   let at = 0;
   if (strict) {
-    pulseGroups(ts.num).forEach((n, i) => { strong.set(at, ts.num === 12 && i === 2 ? 1 : 2); groups.push(at); at += n * unit; });
+    groupUnits(ts).forEach((n) => { strong.set(at, ts.num === 12 && at === 6 * unit ? 1 : 2); groups.push(at); at += n * unit; });
   } else {
     for (const n of beatChunks(ts.num)) {
       strong.set(at, 1);

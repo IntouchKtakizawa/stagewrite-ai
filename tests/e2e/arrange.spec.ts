@@ -124,7 +124,7 @@ test.describe('arrangement', () => {
   test('sets exact repeats and length', async ({ page }) => {
     await open(page);
     await page.getByRole('button', { name: 'Intro menu' }).click();
-    await page.getByRole('menuitem', { name: /Repeats and length/ }).click();
+    await page.getByRole('menuitem', { name: /Length, metre and key/ }).click();
     await page.getByLabel('Shortest length in bars').click();
     await page.keyboard.type('6');
     await page.keyboard.press('Enter');

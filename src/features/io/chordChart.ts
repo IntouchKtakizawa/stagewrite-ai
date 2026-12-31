@@ -1,7 +1,8 @@
 // The song's chords as plain text, bar by bar, in the metre of each section.
 import { chordSymbol, MODES, noteName, romanNumeral, type Chord } from '../../music/theory';
-import { barTicks, PPQ, pulseTicks, sameTs, tsLabel, type TimeSignature } from '../../music/timing';
-import { sectionSig, sectionTicks, type Project } from '../../state/schema';
+import { barTicks, PPQ, pulseTicks, sameTs, tsFullLabel, type TimeSignature } from '../../music/timing';
+import { namesIn, sameKey } from '../../state/keys';
+import { sectionKey, sectionSig, sectionTicks, type Project } from '../../state/schema';
 
 const BARS_PER_LINE = 4;
 
@@ -38,16 +39,16 @@ export function chartBars(chords: readonly Pick<Chord, 'root' | 'quality' | 'bas
 
 /** With `key`, chords from outside the key are named as musicians write them. */
 export function chordChart(p: Project, flats: boolean, key?: Pick<Project, 'tonic' | 'mode'>): string {
-  const lines = [p.name, `${noteName(p.tonic, flats)} ${MODES[p.mode].label} · ${p.bpm} BPM · ${tsLabel(p.timeSig)}`, ''];
-  let last = p.timeSig;
+  const lines = [p.name, `${noteName(p.tonic, flats)} ${MODES[p.mode].label} · ${p.bpm} BPM · ${tsFullLabel(p.timeSig)}`, ''];
+  let last = p.timeSig, lastKey = sectionKey(p, undefined);
   for (const s of p.sections) {
-    const ts = sectionSig(p, s);
-    lines.push(`[${s.name}]${s.repeat > 1 ? ` x${s.repeat}` : ''}${sameTs(ts, last) ? '' : ` ${tsLabel(ts)}`}`);
-    last = ts;
-    const bars = chartBars(s.chords, sectionTicks(s, p.timeSig), ts, flats, key);
+    const ts = sectionSig(p, s), names = namesIn(p, s, { flats, spell: key }), now = names.key;
+    lines.push(`[${s.name}]${s.repeat > 1 ? ` x${s.repeat}` : ''}${sameTs(ts, last) ? '' : ` ${tsFullLabel(ts)}`}${sameKey(now, lastKey) ? '' : ` ${noteName(now.tonic, names.flats)} ${MODES[now.mode].label}`}`);
+    last = ts; lastKey = now;
+    const bars = chartBars(s.chords, sectionTicks(s, p.timeSig), ts, names.flats, names.spell);
     const width = Math.max(8, ...bars.map((b) => b.length));
     for (let i = 0; i < bars.length; i += BARS_PER_LINE) lines.push(`| ${bars.slice(i, i + BARS_PER_LINE).map((b) => b.padEnd(width)).join(' | ')} |`);
-    if (s.chords.length) lines.push(`  ${s.chords.map((c) => romanNumeral(c, p.tonic, p.mode)).join('  ')}`);
+    if (s.chords.length) lines.push(`  ${s.chords.map((c) => romanNumeral(c, now.tonic, now.mode)).join('  ')}`);
     lines.push('');
   }
   if (p.notes.trim()) lines.push('Notes', p.notes.trim(), '');

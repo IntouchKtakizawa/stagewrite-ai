@@ -5,6 +5,7 @@ import { MenuPopup } from '../../components/Menu';
 import { prettySymbol, useMediaQuery } from '../../components/ui';
 import { runCommand } from '../../app/commands';
 import { selectNotes, useNoteTrack, useStudio, useUi } from '../../app/studio';
+import { useNames } from '../../app/names';
 import { usePlayhead, useTransport } from '../../app/transport';
 import { chordSymbol } from '../../music/theory';
 import { barAt } from '../../music/metre';
@@ -41,7 +42,7 @@ const LISTED = 24;
 
 function Editor({ arrangement, track }: { arrangement: Arrangement; track: Track }) {
   const studio = useStudio();
-  const { project: p, section, flats, auditionChord } = studio;
+  const { project: p, section, auditionChord } = studio, { key, flats, spell } = useNames();
   const gridValue = useUi((s) => s.grid);
   const snap = useUi((s) => s.snap);
   const noteIds = useUi((s) => s.noteIds);
@@ -72,15 +73,15 @@ function Editor({ arrangement, track }: { arrangement: Arrangement; track: Track
   const ghosts = useMemo(() => (r.ghosts ? p.tracks.flatMap((t, colour) => (t.id !== track.id && section.notes[t.id]?.length ? [{ index: indexNotes(section.notes[t.id]), colour }] : [])) : []), [r.ghosts, p.tracks, section.notes, track.id]);
   const chords = useMemo(() => section.chords.reduce<Model['chords']>((list, c) => {
     const last = list.at(-1);
-    list.push({ start: last ? last.start + last.length : 0, length: c.beats * PPQ, label: prettySymbol(chordSymbol(c, flats, studio.spell)) });
+    list.push({ start: last ? last.start + last.length : 0, length: c.beats * PPQ, label: prettySymbol(chordSymbol(c, flats, spell)) });
     return list;
-  }, []), [section.chords, flats, studio.spell]);
+  }, []), [section.chords, flats, spell]);
   const loop = useMemo(() => {
     if (!loopRegion || scope !== 'song' || !p.playback.loop) return null;
     const seg = segments.find((s) => s.sectionIndex === sectionIndex && loopRegion.start < s.start + s.length && loopRegion.end > s.start);
     return seg ? { start: Math.max(0, loopRegion.start - seg.start), end: Math.min(seg.length, loopRegion.end - seg.start) } : null;
   }, [loopRegion, scope, p.playback.loop, segments, sectionIndex]);
-  const scale = useMemo(() => (r.scale ? { tonic: p.tonic, mode: p.mode } : null), [r.scale, p.tonic, p.mode]);
+  const scale = useMemo(() => (r.scale ? key : null), [r.scale, key]);
   const newLength = r.newLength === 'grid' ? null : gridTicks(r.newLength);
 
   const model: Model = {

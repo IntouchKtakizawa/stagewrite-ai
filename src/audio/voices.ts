@@ -1,6 +1,7 @@
 // How every sound is made. Works on any audio context, so live playback and audio export are the
 // same code and sound the same.
 import { isSampled, type DrumVoice, type InstrumentId, type SynthInstrument } from './presets';
+import type { Click } from '../music/metre';
 import { drumSample, sampleFor } from './samples';
 
 export interface NoteSpec {
@@ -347,13 +348,13 @@ export function startDrum(ctx: BaseAudioContext, dest: AudioNode, voice: DrumVoi
   return makeVoice(ctx, dest, src, [src], time, time + buffer.duration + 0.01, level);
 }
 
-export function startClick(ctx: BaseAudioContext, dest: AudioNode, time: number, accent: boolean): Voice {
+export function startClick(ctx: BaseAudioContext, dest: AudioNode, time: number, level: Click): Voice {
   const osc = ctx.createOscillator();
-  osc.frequency.value = accent ? 1760 : 1175;
+  osc.frequency.value = level === 'bar' ? 1760 : 1175;
   const env = ctx.createGain();
   env.gain.setValueAtTime(0, time);
   env.gain.linearRampToValueAtTime(1, time + 0.002);
   env.gain.setTargetAtTime(0, time + 0.002, 0.012);
   osc.connect(env);
-  return makeVoice(ctx, dest, env, [osc], time, time + 0.09, 0.8);
+  return makeVoice(ctx, dest, env, [osc], time, time + 0.09, level === 'small' ? 0.28 : 0.8);
 }
