@@ -1,5 +1,5 @@
 import { useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
-import { useStudio } from '../../app/studio';
+import { useShows, useStudio } from '../../app/studio';
 import { arm, disarm, useRecording } from '../../app/recording';
 import { MenuButton, MenuPopup } from '../../components/Menu';
 import { IconMore } from '../../components/Icons';
@@ -11,7 +11,9 @@ import { TrackIcon } from '../band/icons';
 import { hasChannelMeters, useMeter } from '../band/meters';
 import { howOf, useHold, type Chosen } from '../band/selection';
 import type { useChannelActions } from '../band/useChannelActions';
-import { useAutomation } from '../mixer/useAutomation';
+import { laneOf, stripOf } from '../../state/mixer';
+import { openInsert } from '../mixer/inserts';
+import { showLine, useAutomation } from '../mixer/useAutomation';
 
 interface Props {
   channel: Channel;
@@ -37,10 +39,17 @@ function HeaderFader({ channel: c, actions: a }: { channel: Channel; actions: Re
   return <Fader value={line.value ?? c.volume} reset={BAND_LEVELS[c.id] ?? 0.8} label={`${c.name} volume`} held={line.held} onPreview={(v) => { if (!line.move(v)) a.previewVolume(c.id, v); }} onCommit={(v, key) => { if (!line.tap(v)) a.setVolume(c.id, v, key); }} onLetGo={line.letGo} />;
 }
 
+/** What is done to the sound of a track with controls that the level hides. It is heard, so it is named, and leads there. */
+function HiddenBadge({ channel: c }: { channel: Channel }) {
+  const { project: p } = useStudio(), inserts = stripOf(p, c.id).inserts, line = laneOf(p, c.id, 'volume');
+  if (inserts.length) { const text = `${inserts.length} effect${inserts.length === 1 ? '' : 's'}`; return <button type="button" className="arr-head-badge" aria-label={`${c.name} has ${text}. Show them`} title="Heard, but shown only in Studio. Click to open" onClick={() => openInsert(c.id, inserts[0].id)}>{text}</button>; }
+  return line?.on ? <button type="button" className="arr-head-badge" aria-label={`The volume of ${c.name} is automated. Show the line`} title="A line moves this fader. Click to see it" onClick={() => showLine(p.id, c.id, 'volume')}>Automated</button> : null;
+}
+
 export const BAND_LEVELS: Record<string, number> = { chords: 0.8, bass: 0.75, drums: 0.7, click: 0.5 };
 
 export function TrackHeader({ channel: c, selected, compact, renaming, dragging, onRename, actions: a, chosen, folder, onDragStart }: Props) {
-  const { openDialog } = useStudio();
+  const { openDialog } = useStudio(), studio = useShows('studio');
   const [menu, setMenu] = useState<DOMRect | null>(null);
   const armed = useRecording((s) => s.armed === c.id), busy = useRecording((s) => s.status === 'recording' || s.status === 'saving');
   const picked = chosen.has(c.id), several = compact && chosen.ids.length > 0;
@@ -77,6 +86,7 @@ export function TrackHeader({ channel: c, selected, compact, renaming, dragging,
       {!compact && (
         <>
           {c.kind === 'audio' ? <button type="button" className="arr-head-sound" title="Recording input" onClick={() => openDialog('recording')}><TrackIcon id={c.icon} /><span>{c.sound}</span></button> : <MenuButton className="arr-head-sound" label={`${c.name} sound: ${c.sound}`} title={c.sound} items={a.soundItems(c.id)}><TrackIcon id={c.icon} /><span>{c.sound}</span></MenuButton>}
+          {!studio && <HiddenBadge channel={c} />}
           <HeaderFader channel={c} actions={a} />
           <MenuButton className="arr-head-more" label={`${c.name} menu`} title="More" items={items()}><IconMore size={16} /></MenuButton>
         </>

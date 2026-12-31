@@ -3,7 +3,8 @@
 // when the song stops or the loop turns, so that a pass is one step to undo however often the hand pauses.
 import { useSyncExternalStore } from 'react';
 import { getLayout } from '../../app/layout';
-import { setUi, useStudio, type ToastFn } from '../../app/studio';
+import { shows } from '../../app/levels';
+import { getUi, raiseLevel, setUi, useStudio, type ToastFn } from '../../app/studio';
 import type { MenuItem } from '../../components/Menu';
 import { laneValue } from '../../audio/automation';
 import { engine } from '../../audio/engine';
@@ -24,8 +25,8 @@ const keyOf = (channel: string, target: string) => `${channel} ${target}`;
 
 /** By song, and by song and channel where a channel differs. They last until the page is closed, so that no song is written over unasked. */
 let modes: Readonly<Record<string, Mode>> = {};
-/** The click is no part of the song, and has no lines. */
-export const modeOf = (song: string, channel: string): Mode => (channel === 'click' ? 'read' : modes[`${song}/${channel}`] ?? modes[song] ?? 'read');
+/** The click is no part of the song, and has no lines. With few controls nothing says that moves are kept, so none are. */
+export const modeOf = (song: string, channel: string): Mode => (channel === 'click' || !shows(getUi().level, 'studio') ? 'read' : modes[`${song}/${channel}`] ?? modes[song] ?? 'read');
 export function setMode(api: Api, channels: readonly string[] | 'all', mode: Mode) {
   const song = api.current().id;
   known = api;
@@ -44,6 +45,7 @@ export const MODES: readonly { id: Mode; name: string; about: string }[] = [
 export const modeItems = (api: Api, channels: readonly string[] | 'all', now: Mode | null): MenuItem[] => MODES.map((m) => ({ id: `mode-${m.id}`, label: `${m.name}: ${m.about}`, checked: now === m.id, run: () => setMode(api, channels, m.id) }));
 /** Bring the line of a control into view on the timeline. */
 export function showLine(song: string, channel: string, target: string) {
+  raiseLevel('studio', 'Automation');
   setArrange({ automation: true });
   chooseTarget(song, channel, target);
   if (getLayout() === 'phone') setUi({ pane: 'arrange' });

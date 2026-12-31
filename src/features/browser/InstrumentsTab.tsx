@@ -1,5 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { showEditor, setUi, useStudio, useUi } from '../../app/studio';
+import { showEditor, setUi, useEditor, useShows, useStudio, useUi } from '../../app/studio';
 import { IconChevron, IconPlus, IconSearch, IconStar, IconTrash, IconX } from '../../components/Icons';
 import { KINDS } from '../../audio/instruments/presets/kinds';
 import { LIMITS, updateTrack } from '../../state/project';
@@ -18,7 +18,7 @@ const ofKind = (list: readonly Entry[], c: string) => { const holds = KINDS.find
 /** Every instrument there is: to find, to hear and to put on a track. */
 export function InstrumentsTab() {
   const { api, project: p, toast } = useStudio();
-  const trackId = useUi((s) => s.trackId), editor = useUi((s) => s.editor);
+  const trackId = useUi((s) => s.trackId), editor = useEditor(), advanced = useShows('advanced');
   const track = chosenTrack(p, trackId);
   const own = useOwn(), marks = useMarks();
   const [query, setQuery] = useState('');
@@ -144,7 +144,7 @@ export function InstrumentsTab() {
         )}
       </div>
 
-      {track && track.kind !== 'audio' && track.patch && <TrackSound key={track.id} name={track.name} patch={track.patch} onChange={(patch, gesture) => api.update((now) => updateTrack(now, track.id, { patch }), { key: `patch-${track.id}-${gesture}` })} drums={track.kind === 'drum'} />}
+      {advanced && track && track.kind !== 'audio' && track.patch && <TrackSound key={track.id} name={track.name} patch={track.patch} onChange={(patch, gesture) => api.update((now) => updateTrack(now, track.id, { patch }), { key: `patch-${track.id}-${gesture}` })} drums={track.kind === 'drum'} />}
     </div>
   );
 }

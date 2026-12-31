@@ -1,6 +1,6 @@
 import { BASS_STYLES, COMP_STYLES, DRUM_PRESETS, fitDrums, instrumentLabel, INSTRUMENTS, TRACK_INSTRUMENT_IDS, type ChordInstrument, type InstrumentId } from '../../audio/presets';
 import type { MenuItem } from '../../components/Menu';
-import { setUi, showEditor, useStudio, useUi } from '../../app/studio';
+import { setUi, showEditor, useShows, useStudio, useUi } from '../../app/studio';
 import { runCommand } from '../../app/commands';
 import { arm, disarm, getRecording } from '../../app/recording';
 import { newAudioTrack } from '../../state/clips';
@@ -37,6 +37,7 @@ export function useSelectedChannel(): string | null {
 }
 
 /** Everything that can be done to a channel, shared by the track headers, the mixer and the menus. */
+const STUDIO_ITEMS = new Set(['mixer', 'folder', 'write', 'hide', 'copy-strip', 'paste-strip', 'pick']);
 export function useChannelActions() {
   const { api, project: p, toast, openDialog } = useStudio();
   const { update } = api;
@@ -302,6 +303,9 @@ export function useChannelActions() {
   /** Chords, bass and drums that play by themselves, with a progression to begin from when the song has none. */
   const addPlayers = () => { update(startBand); setUi({ trackId: 'chords' }); showEditor('chords'); };
   /** What a track can be added for. The menu and an empty song offer the same. */
+  const simple = !useShows('studio'), advanced = useShows('advanced');
+  /** With few controls, drums are the beat of the band. It needs no kit, and there is one of it. */
+  const addBeat = () => { if (!hasBand(api.current(), 'drums')) update((prev) => addBand(prev, 'drums')); setUi({ trackId: 'drums' }); showEditor('drums'); };
   const starts = (): Start[] => [
     { id: 'voice', label: 'Voice or microphone', about: 'Record what you sing, say or play', icon: 'voice', disabled: full, run: () => addInput('Voice', 'voice-clean') },
     { id: 'guitar', label: 'Guitar', about: 'Plug in, with a clean amplifier', icon: 'guitar', disabled: full, run: () => addInput('Guitar', 'guitar-indie-clean') },
@@ -310,7 +314,7 @@ export function useChannelActions() {
       { id: 'browse', label: 'Browse all instruments…', run: () => setUi({ browser: 'instruments' }) },
       ...instrumentItems().map((m, i) => (i ? m : { ...m, rule: true })),
     ] },
-    { id: 'drums', label: 'Drums', about: 'Build beats from steps and pads', icon: 'drums', disabled: full, run: () => void addKit() },
+    { id: 'drums', label: 'Drums', about: 'Build beats from steps and pads', icon: 'drums', disabled: full && !simple, run: () => { if (simple) addBeat(); else void addKit(); } },
     { id: 'audio-import', label: 'Audio from files…', about: 'Bring in recordings or loops', icon: 'wave', disabled: full, run: () => runCommand('clip.import') },
     ...(missing.length === BAND_CHANNELS.length ? [{ id: 'band', label: 'Chords, bass and drums, played for you', about: 'Begin with a chord progression', icon: 'chords' as const, run: addPlayers }] : []),
   ];
@@ -332,6 +336,10 @@ export function useChannelActions() {
 
   /** The channel's own menu. `compact` also lists what small screens have no room to show. */
   const menuItems = (id: string, startRename: () => void, compact = false): MenuItem[] => {
+    const all = everyItem(id, startRename, compact), frozen = isFrozen(p, id);
+    return all.filter((m) => (m.id === 'bounce' || m.id === 'freeze' ? advanced || (m.id === 'freeze' && frozen) : !simple || !STUDIO_ITEMS.has(m.id)));
+  };
+  const everyItem = (id: string, startRename: () => void, compact: boolean): MenuItem[] => {
     const sounds: MenuItem[] = compact ? soundItems(id).map((m, i) => ({ ...m, rule: i === 0 || m.rule })) : [];
     if (id === 'master') return channelItems(id);
     if (p.stacks.some((x) => x.id === id)) return stackItems(id, startRename);

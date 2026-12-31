@@ -2,7 +2,8 @@ import { PLUGIN } from '../../audio/plugins/catalogue';
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { IconPlus, IconSearch } from '../../components/Icons';
-import { findEffects, useFavourites } from './catalog';
+import { useShows } from '../../app/studio';
+import { effectsAt, findEffects, useFavourites } from './catalog';
 
 /** A searchable list of effects under a button. */
 export function EffectPicker({ label, full, onPick }: { label: string; /** Why nothing more fits. */ full?: string; onPick: (type: string) => void }) {
@@ -19,7 +20,7 @@ export function EffectPicker({ label, full, onPick }: { label: string; /** Why n
 
 function Popup({ label, anchor, opener, onClose, onPick }: { label: string; anchor: DOMRect; opener: HTMLElement; onClose: (refocus: boolean) => void; onPick: (type: string) => void }) {
   const [words, setWords] = useState('');
-  const shelves = findEffects(words, useFavourites());
+  const favourites = useFavourites(), shelves = effectsAt(findEffects(words, favourites), useShows('advanced'));
   const ref = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState<{ left: number; top: number } | null>(null);
   const latest = useRef(onClose);

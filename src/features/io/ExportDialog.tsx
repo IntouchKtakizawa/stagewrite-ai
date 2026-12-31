@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useStudio, useUi } from '../../app/studio';
+import { setUi, useShows, useStudio, useUi } from '../../app/studio';
 import { renderArrangement, type Arrangement } from '../../audio/arrange';
 import type { SoundType } from '../../audio/encode';
 import { lossyType, type Kbps, type LossyType } from '../../audio/encode/lossy';
@@ -23,14 +23,15 @@ import { allSongs, backupJson, slug, songJson } from './songFiles';
 import './io.css';
 
 type Format = 'wav' | 'stems' | 'midi' | 'musicxml' | 'chart' | 'link' | 'package' | 'song' | 'backup';
-const FORMATS: { id: Format; label: string; hint: string }[] = [
-  { id: 'wav', label: 'Audio', hint: 'WAV, FLAC, M4A' },
+/** `simple` marks what is offered when few controls are shown. */
+const FORMATS: { id: Format; label: string; hint: string; simple?: boolean }[] = [
+  { id: 'wav', label: 'Audio', hint: 'WAV, FLAC, M4A', simple: true },
   { id: 'stems', label: 'Stems', hint: 'Files in a ZIP' },
   { id: 'midi', label: 'MIDI', hint: '.mid' },
   { id: 'musicxml', label: 'Score', hint: 'MusicXML' },
   { id: 'chart', label: 'Chord chart', hint: 'Text' },
-  { id: 'link', label: 'Share link', hint: 'URL' },
-  { id: 'package', label: 'Package', hint: '.stagewrite' },
+  { id: 'link', label: 'Share link', hint: 'URL', simple: true },
+  { id: 'package', label: 'Package', hint: '.stagewrite', simple: true },
   { id: 'song', label: 'Song file', hint: '.json' },
   { id: 'backup', label: 'All songs', hint: 'Backup' },
 ];
@@ -58,7 +59,7 @@ type Loud = { peak: number; what: string } & ({ kind: 'mix'; mix: Mix } | { kind
 
 export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangement; onClose: () => void }) {
   const { project: p, flats, spell, toast } = useStudio();
-  const [format, setFormat] = useState<Format>('wav');
+  const [format, setFormat] = useState<Format>('wav'), studio = useShows('studio');
   const [rate, setRate] = useState<44100 | 48000>(48000);
   const [bits, setBits] = useState<BitDepth>(24);
   const [part, setPart] = useState<Part>('song');
@@ -270,13 +271,14 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
         <button type="button" className="btn" disabled={busy || !!loud || !!ready || !sound} onClick={() => { void attempt(share); }}>Share song</button>
       </div>
       <div className="io-formats" role="radiogroup" aria-label="Format">
-        {FORMATS.map((f) => (
+        {FORMATS.filter((f) => studio || f.simple || f.id === format).map((f) => (
           <label key={f.id}>
             <input type="radio" name="export-format" value={f.id} checked={format === f.id} disabled={busy} onChange={() => setFormat(f.id)} />
             <span>{f.label}</span><small>{f.hint}</small>
           </label>
         ))}
       </div>
+      {!studio && <p className="io-note">Stems, MIDI, a score, a chord chart and a backup of all songs are in Studio. <button type="button" className="io-inline" onClick={() => setUi({ level: 'studio' })}>Show them</button></p>}
 
       <fieldset className="io-options" disabled={busy || !!loud} aria-label="Options">
         {audio && (

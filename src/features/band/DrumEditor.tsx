@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { engine } from '../../audio/engine';
 import { BASS_STYLES, COMP_STYLES, DRUM_VOICES, fitDrums, INSTRUMENTS, type BassStyle, type ChordInstrument, type CompStyle, type DrumPattern, type DrumVoice } from '../../audio/presets';
-import { useStudio, useUi } from '../../app/studio';
+import { setUi, useShows, useStudio, useUi } from '../../app/studio';
 import { useTransport } from '../../app/transport';
 import { MenuButton, type MenuItem } from '../../components/Menu';
 import { NumberField } from '../../components/NumberField';
@@ -40,7 +40,15 @@ function PageDot({ from, to }: { from: number; to: number }) {
 export function DrumEditor() {
   const { track } = useStudio();
   const band = useUi((s) => isBand(s.trackId));
-  return track && playsPads(track) && !band ? <DrumStudio key={track.id} track={track} /> : <BandDrums />;
+  const studio = useShows('studio');
+  if (!track || !playsPads(track) || band) return <BandDrums />;
+  return studio ? <DrumStudio key={track.id} track={track} /> : (
+    <div className="band ds-none">
+      <h2>{track.name} is a drum kit with pads and patterns</h2>
+      <p>It plays as it is. Its patterns are changed in the drum studio, which belongs to Studio.</p>
+      <div><button type="button" className="btn" onClick={() => setUi({ level: 'studio' })}>Show the drum studio</button></div>
+    </div>
+  );
 }
 
 function BandDrums() {

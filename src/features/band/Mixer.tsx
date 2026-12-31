@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef } from 'react';
 import { engine } from '../../audio/engine';
 import { useLayout } from '../../app/layout';
-import { useStudio } from '../../app/studio';
+import { useShows, useStudio } from '../../app/studio';
 import { IconPlus, IconX } from '../../components/Icons';
 import { Seg } from '../../components/ui';
 import { channelPan } from '../../state/mixer';
@@ -48,7 +48,7 @@ export function Mixer({ recordArm }: MixerProps) {
   const { api, project: p } = useStudio();
   const actions = useChannelActions();
   const selectedId = useSelectedChannel();
-  const view = useView(), job = useBounceJob(), phone = useLayout() === 'phone';
+  const view = useView(), advanced = useShows('advanced'), page = advanced ? view.page : 'strips', job = useBounceJob(), phone = useLayout() === 'phone';
   const list = useRef<HTMLDivElement>(null);
   const pb = p.playback;
   const master: Channel = { id: 'master', name: 'Master', sound: p.master.style === 'classic' ? 'Classic' : 'Clean', colour: 'var(--text)', band: false, kind: 'bus', icon: 'wave', volume: p.master.volume, mute: false, solo: false };
@@ -71,12 +71,12 @@ export function Mixer({ recordArm }: MixerProps) {
   return (
     <div className="mixer">
       <div className="mix-bar">
-        <Seg label="Page of the mixer" value={view.page} options={[{ value: 'strips', label: 'Channels' }, { value: 'mastering', label: 'Mastering' }]} onChange={(page) => setView({ page })} />
-        {view.page === 'strips' && (
+        {advanced && <Seg label="Page of the mixer" value={page} options={[{ value: 'strips', label: 'Channels' }, { value: 'mastering', label: 'Mastering' }]} onChange={(to) => setView({ page: to })} />}
+        {page === 'strips' && (
           <>
             <Seg label="Width of the strips" value={view.turned.size ? '' : view.wide ? 'wide' : 'narrow'} options={[{ value: 'wide', label: 'Wide' }, { value: 'narrow', label: 'Narrow' }]} onChange={(w) => setAllWide(w === 'wide')} />
-            <button type="button" className="btn" disabled={actions.busesFull} title="Add a bus, which several channels can go through together" onClick={() => actions.createBus()}><IconPlus size={13} />Bus</button>
-            <button type="button" className="btn" disabled={!picked.length || actions.busesFull} title={picked.length ? 'Send the chosen channels through a new bus' : 'Choose channels first: hold Shift, Cmd or Ctrl and click their names'} onClick={() => actions.group(picked)}>Group{picked.length > 0 && ` ${picked.length}`}</button>
+            {advanced && <><button type="button" className="btn" disabled={actions.busesFull} title="Add a bus, which several channels can go through together" onClick={() => actions.createBus()}><IconPlus size={13} />Bus</button>
+            <button type="button" className="btn" disabled={!picked.length || actions.busesFull} title={picked.length ? 'Send the chosen channels through a new bus' : 'Choose channels first: hold Shift, Cmd or Ctrl and click their names'} onClick={() => actions.group(picked)}>Group{picked.length > 0 && ` ${picked.length}`}</button></>}
             {picked.length > 0 && <MenuButton className="btn" label="What to do with the chosen channels" title="Mute, colour, folder, duplicate, delete" items={actions.manyItems(picked)}>Actions</MenuButton>}
             {picked.length > 0 && <button type="button" className="btn ghost" onClick={chosen.clear}>Done</button>}
             <MenuButton className={`btn ${mode === 'read' ? '' : 'on'}`} label={`Automation of ${picked.length ? 'the chosen channels' : 'all channels'}: ${mode ?? 'different'}`} title="Keep the moves of faders and knobs while the song plays" items={modeItems(api, picked.length ? picked : 'all', mode)}>Automation{mode !== 'read' && `: ${mode ?? 'mixed'}`}</MenuButton>
@@ -88,7 +88,7 @@ export function Mixer({ recordArm }: MixerProps) {
         <Monitor />
       </div>
       <div className="mix-desk">
-        {view.page === 'mastering' ? <Suspense fallback={null}><Mastering /></Suspense> : <>
+        {page === 'mastering' ? <Suspense fallback={null}><Mastering /></Suspense> : <>
           <div className="mix-strips" ref={list}>
             {rows.map((c) => (c.kind === 'stack' ? <StackTab key={c.id} channel={c} actions={actions} chosen={chosen} /> : show(c)))}
             <div className="strip click" role="group" aria-label="Click">

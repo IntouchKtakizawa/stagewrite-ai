@@ -5,7 +5,7 @@ import { PLUGIN, pluginOf } from '../../audio/plugins/catalogue';
 import { knowsNoise } from '../../audio/fx/kernels/denoise';
 import { effectOf } from '../../audio/fx/registry';
 import { fillParams, formatParam, fromUnit, toUnit, type EffectBase, type ParamDef } from '../../audio/fx/types';
-import { useStudio, useUi } from '../../app/studio';
+import { useShows, useStudio, useUi } from '../../app/studio';
 import { IconMore, IconTrash, IconX } from '../../components/Icons';
 import type { Insert } from '../../state/daw';
 import { MenuButton, type MenuItem } from '../../components/Menu';
@@ -90,6 +90,7 @@ function Controls({ place: { insert, channel }, effect, failure }: { place: Inse
   // After an undo the values may be those of the other side, and then that is the side being heard.
   const slot = slots.get(insert.id) ?? { active: 'A' as const };
   const rest = slot.active === 'A' ? 'B' : 'A', other = slot[rest];
+  const advanced = useShows('advanced');
   const active = other && slot[slot.active] && same(saved, other) && !same(saved, slot[slot.active]!) ? rest : slot.active;
   const compare = (to: 'A' | 'B') => {
     if (to === active) return;
@@ -136,7 +137,7 @@ function Controls({ place: { insert, channel }, effect, failure }: { place: Inse
       )}
       <div className="fx-bar">
         <Switch checked={insert.on} label="On" onChange={(on) => api.update((q) => setInsertOn(q, insert.id, on))} />
-        <Seg label="Compare two settings" value={active} options={[{ value: 'A', label: 'A' }, { value: 'B', label: 'B' }]} onChange={compare} />
+        {advanced && <Seg label="Compare two settings" value={active} options={[{ value: 'A', label: 'A' }, { value: 'B', label: 'B' }]} onChange={compare} />}
         <MenuButton className="btn fx-presets" label={`Presets${chosen ? `: ${chosen}` : ''}`} items={presets}><span>{chosen ?? 'Presets'}</span></MenuButton>
         <MenuButton label="More about this effect" items={more}><IconMore size={16} /></MenuButton>
       </div>
@@ -145,7 +146,7 @@ function Controls({ place: { insert, channel }, effect, failure }: { place: Inse
         {shape && <EqDisplay insert={insert} channel={channel} params={values} shape={shape} selected={bands ? band : undefined} onSelect={bands ? setBand : undefined} held={heldBy} onPreview={onShow} onCommit={onCommit} />}
         {effect.id === 'denoise' && <Learn insert={insert} channel={channel} params={saved} />}
         {levels ? <LevelDisplay effect={effect} insert={insert} channel={channel} params={values} curve={levels} /> : effect.id === 'tune' ? <PitchDisplay insert={insert} channel={channel} /> : effect.meter && <FxMeter effect={effect} insert={insert} channel={channel} />}
-        {effect.sidechain && <Sidechain insert={insert} channel={channel} />}
+        {effect.sidechain && (advanced || insert.side) && <Sidechain insert={insert} channel={channel} />}
         {bands && <Seg label="Band" value={band} options={Array.from({ length: bands }, (_, i) => ({ value: i, label: i + 1 }))} onChange={setBand} />}
         {effect.id.startsWith(PLUGIN) && <PluginWindow insert={insert} channel={channel} name={effect.name} />}
         {groups.map((g) => (
