@@ -147,6 +147,61 @@ test('E: samples become a kit, the kit plays a beat, and the stems come out', as
   expect(errors).toEqual([]);
 });
 
+test('F: three takes, the best parts of two, put in tune, and mastered', async ({ browser }) => {
+  const { page, errors } = await studio(browser);
+  // A singer who is out of tune: every take has a pitch of its own, a little beside a note of C major.
+  await page.addInitScript(() => {
+    const open = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices), voices: [OscillatorNode, number][] = [];
+    // The microphone stays open between takes, so the singer changes notes and not the stream.
+    let pitch = 432;
+    (window as unknown as { __sing: (hz: number) => void }).__sing = (hz) => { pitch = hz; for (const [o, n] of voices) o.frequency.value = hz * n; };
+    navigator.mediaDevices.getUserMedia = async (c) => {
+      if (!c?.audio) return open(c);
+      const ctx = new AudioContext(), out = ctx.createMediaStreamDestination(), level = ctx.createGain();
+      level.gain.value = 0.25; level.connect(out);
+      for (const n of [1, 2, 3, 4]) { const o = ctx.createOscillator(), g = ctx.createGain(); g.gain.value = 1 / n; o.frequency.value = pitch * n; o.connect(g).connect(level); o.start(); voices.push([o, n]); }
+      return out.stream;
+    };
+  });
+  await page.reload();
+  await empty(page);
+  const clips = async () => (await song(page)).clips as unknown as { mute: boolean; start: number; take?: number }[];
+  for (const [i, hz] of [432, 338, 226].entries()) { const n = i + 1; await page.evaluate((x) => (window as unknown as { __sing: (hz: number) => void }).__sing(x), hz); await record(page, 3200); await expect.poll(async () => (await clips()).length).toBe(n); }
+  await page.getByRole('button', { name: 'Show 3 takes' }).click();
+  await expect(page.locator('.take-clip')).toHaveCount(3);
+  const swipe = async (take: number, from: number, to: number) => {
+    const r = (await page.locator('.take-clip').nth(take - 1).boundingBox())!, y = r.y + r.height / 2;
+    await page.mouse.move(r.x + r.width * from, y); await page.mouse.down();
+    await page.mouse.move(r.x + r.width * ((from + to) / 2), y, { steps: 4 }); await page.mouse.move(r.x + r.width * to, y, { steps: 4 }); await page.mouse.up();
+  };
+  const heard = async () => (await clips()).filter((c) => !c.mute).sort((a, b) => a.start - b.start).map((c) => c.take);
+  await swipe(1, 0.01, 0.5);
+  await swipe(2, 0.5, 0.99);
+  await expect.poll(async () => (await heard()).filter((t) => t !== 3)).toEqual([1, 2]);
+  const [name] = await heads(page), raw = await mixdown(page), whole = raw.length / 48000;
+  expect(whole).toBeGreaterThan(2.5);
+  const early = [0.4, 1.2] as const, late = [2, 2.8] as const;
+  expect(tone(raw, 432, ...early)).toBeGreaterThan(4 * tone(raw, 338, ...early));
+  expect(tone(raw, 338, ...late)).toBeGreaterThan(4 * tone(raw, 432, ...late));
+  await effect(page, name, 'Pitch correction');
+  const tuned = await mixdown(page);
+  expect(tone(tuned, 440, ...early)).toBeGreaterThan(4 * tone(tuned, 432, ...early));
+  expect(tone(tuned, 329.63, ...late)).toBeGreaterThan(4 * tone(tuned, 338, ...late));
+  await page.keyboard.press('Escape');
+  await page.locator('.mix-bar').getByText('Mastering').click();
+  const view = page.locator('.mastering');
+  await view.getByRole('button', { name: /Use this chain|Replace the chain/ }).click();
+  const master = async () => (await song(page)).strips.master?.inserts.map((i) => i.type) ?? [];
+  await expect.poll(async () => (await master()).length).toBeGreaterThan(1);
+  const done = await mixdown(page);
+  expect((await master()).at(-1)).toBe('limiter');
+  expect(apart(done, tuned)).toBeGreaterThan(0.01); expect(loud(done, 0.4, 2.8)).toBeGreaterThan(0.05);
+  expect(done.reduce((m, x) => Math.max(m, Math.abs(x)), 0)).toBeLessThanOrEqual(1);
+  // Every take is still there, whole.
+  expect((await clips()).length).toBeGreaterThanOrEqual(3);
+  expect(errors).toEqual([]);
+});
+
 test('G: the source of a sidechain is deleted, playback goes on, and undo joins them again', async ({ browser }) => {
   const { page, errors } = await studio(browser);
   await empty(page);
