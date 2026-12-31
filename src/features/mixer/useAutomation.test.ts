@@ -99,6 +99,23 @@ describe('moves while the song plays', () => {
     expect(steps).toBe(1); expect(song.automation.map((l) => l.channel).sort()).toEqual(['bass', 'chords']);
     expect(at(1400)).toBeCloseTo(was.bass / 2, 6); expect(at(1400, 'chords')).toBeCloseTo(was.chords / 2, 6);
   });
+  it('a hand that is still on when the song stops changes nothing more', () => {
+    vi.useFakeTimers();
+    setMode(api, ['bass'], 'touch'); play(); go(960); moveControl(api, 'bass', 'volume', 0.3); go(960); stop();
+    const { automation } = song;
+    fake.tick = 0;
+    expect(moveControl(api, 'bass', 'volume', 0.4)).toBe(true); expect(moveControl(api, 'bass', 'volume', 0.4, true)).toBe(true);
+    letGoOf('bass', 'volume'); vi.runAllTimers(); vi.useRealTimers();
+    expect(steps).toBe(1); expect(song.automation).toBe(automation);
+    // The next touch counts again.
+    fake.tick = 5000; moveControl(api, 'bass', 'volume', 0.9); letGoOf('bass', 'volume');
+    expect(at(5000)).toBe(0.9);
+  });
+  it('a hand that was there before the song began is kept', () => {
+    song = addLane(song, 'bass', 'volume'); setMode(api, ['bass'], 'touch');
+    moveControl(api, 'bass', 'volume', 0.3); play(); go(960); moveControl(api, 'bass', 'volume', 0.2); go(480); letGoOf('bass', 'volume'); go(960); stop();
+    expect(steps).toBe(1); expect(at(500)).toBeCloseTo(0.3, 6); expect(at(1300)).toBeCloseTo(0.2, 6);
+  });
   it('a key press counts as a short touch', () => {
     vi.useFakeTimers();
     setMode(api, ['bass'], 'touch'); play(); go(480); moveControl(api, 'bass', 'volume', 0.4, true); go(384); vi.advanceTimersByTime(401); go(480); stop();

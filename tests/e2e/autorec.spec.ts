@@ -133,3 +133,12 @@ test('a stretch is chosen, scaled, copied, cleared and pasted', async ({ page },
   expect(await axe(page)).toEqual([]); expect(await overflow(page)).toBeLessThanOrEqual(0);
   await page.screenshot({ path: info.outputPath('menu.png') });
 });
+
+test('the inspector says that a line moves the volume, and shows it', async ({ page }) => {
+  const fader = strip(page, 'Melody');
+  await choose(page, 'Touch'); await play(page); await page.waitForTimeout(400);
+  await drag(page, fader, 40, 100); await page.mouse.up(); await page.waitForTimeout(300); await play(page);
+  const shown = page.getByRole('button', { name: /dB, automated$/ });
+  await shown.click();
+  await expect(page.getByRole('slider', { name: /^Volume automation of Melody\./ })).toBeVisible();
+});

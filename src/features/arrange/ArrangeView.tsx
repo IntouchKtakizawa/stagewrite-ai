@@ -55,7 +55,7 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
   const tracks = useChannelActions();
   const selectedId = useSelectedChannel();
   const { zoom: mode, follow, tall, automation, targets, snap, relative, cross, tool } = useArrange();
-  const rowH = (phone ? 72 : coarse ? 60 : 46) + (tall ? 40 : automation && !coarse ? 18 : 0);
+  const rowH = (phone ? 72 : coarse ? 60 : 46) + (tall ? 40 : !automation || phone ? 0 : coarse ? 36 : 18);
   // Buses and the master have nothing on the timeline but their automation.
   const openTakes = useOpenTakes();
   const channels = useMemo(() => (automation ? [...listChannels(p).filter((c) => inView(p, c)), ...listBuses(p), masterChannel(p)] : withTakeRows(p, listRows(p), openTakes)), [p, automation, openTakes]);

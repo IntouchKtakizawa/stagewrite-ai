@@ -70,6 +70,8 @@ const strokes = new Map<string, Stroke>();
 let kept: Kept[] = [];
 /** The song as it stood when faders that go together were taken, so that their balance is not lost at either end. */
 const grabbed = new Map<string, Project>();
+/** Controls that were still held when the song stopped. Their pass is written, and the rest of the drag is not to change it. */
+const over = new Set<string>();
 /** A key or a click has no end of its own. This long after the last one, the hand counts as gone. */
 const TAP = 400;
 
@@ -134,6 +136,7 @@ let told = false;
  */
 export function moveControl(api: Api, channel: string, target: string, value: number, tap = false, say?: ToastFn): boolean {
   const p = api.current(), mode = modeOf(p.id, channel), automated = isAutomated(p, channel, target), key = keyOf(channel, target);
+  if (over.has(key) && !engine.playing) return true;
   if (!strokes.has(key) && !automated && (mode === 'read' || !engine.playing)) return false;
   if (!targetsOf(p, channel).some((t) => t.id === target)) return false;
   // Another song: what belongs to the last one has nowhere to go.
@@ -162,6 +165,7 @@ function follow(p: Project, channel: string, target: string, mode: Mode, by: str
 /** The hand is off a control, and off all that came with it. */
 export function letGoOf(channel: string, target: string) {
   const by = keyOf(channel, target);
+  over.delete(by);
   for (const s of [...strokes.values()]) if (s.by === by && s.phase === 'hand' && s.timer === undefined) release(s);
 }
 function release(s: Stroke) {
@@ -176,7 +180,7 @@ function release(s: Stroke) {
   }
   if (s.samples && s.mode !== 'touch') { s.phase = 'latched'; tell(); return; }
   if (s.samples) keep(s, engine.tick, true);
-  else if (!told && known) {
+  else if (!told && known && s.mode === 'read') {
     told = true;
     const api = known, { channel } = s;
     toast?.(`${channelName(api.current(), channel)} follows its automation again. In Read, moves are heard and not kept.`, { label: 'Keep moves', run: () => setMode(api, [channel], 'touch') });
@@ -220,7 +224,10 @@ function watch() {
     flush();
     for (const s of [...strokes.values()]) {
       // What is still in the hand goes on in the next round.
-      if (playing && s.phase === 'hand') { if (s.samples) s.samples = [{ tick: Math.round(tick), value: s.value }]; } else drop(s);
+      if (playing && s.phase === 'hand') { if (s.samples) s.samples = [{ tick: Math.round(tick), value: s.value }]; } else {
+        if (!playing && s.phase === 'hand' && s.timer === undefined) over.add(s.by);
+        drop(s);
+      }
     }
     // Once is enough: another pass must not wipe out what this one wrote.
     if (wrote.size && known) setMode(known, [...wrote], 'touch');
@@ -236,7 +243,12 @@ let ran = false;
 engine.subscribe((at) => {
   const { playing } = engine, now = playing && !at?.countIn;
   watch();
-  if (now && !ran) beginWriting();
+  if (now && !ran) {
+    over.clear();
+    // A hand that was on a control before the song began is kept from here.
+    for (const s of strokes.values()) if (s.phase === 'hand' && s.mode !== 'read' && !s.samples) { s.samples = []; put(s, s.value); }
+    beginWriting();
+  }
   ran = now;
   tell(); wake();
 });

@@ -76,7 +76,11 @@ function Controls({ place: { insert, channel }, effect, failure }: { place: Inse
   /** What automation has no part in. A control that is recorded, or gives way to the hand, is taken care of there. */
   const remaining = (patch: Record<string, number>, tap: boolean) => Object.fromEntries(Object.entries(patch).filter(([id, v]) => { const d = effect.params.find((x) => x.id === id); return !d || !moveControl(api, channel, `fx:${insert.id}:${id}`, toUnit(d, v), tap, toast); }));
   const some = (patch: Record<string, number>) => Object.keys(patch).length > 0;
-  const onShow = (patch: Record<string, number>) => { const left = remaining(patch, false); if (some(left)) show(left); };
+  const onShow = (patch: Record<string, number>) => {
+    // Nothing at all is what a drag that is broken off says.
+    if (!some(patch)) { effect.params.forEach((d) => letGoOf(channel, `fx:${insert.id}:${d.id}`)); show(patch); return; }
+    const left = remaining(patch, false); if (some(left)) show(left);
+  };
   const onCommit = (patch: Record<string, number>, key?: string) => { const left = remaining(patch, true); if (some(left)) commit(left, key); else setDraft(null); Object.keys(patch).forEach((id) => letGoOf(channel, `fx:${insert.id}:${id}`)); };
   const show = (patch: Record<string, number>) => { setDraft(patch); preview(setInsertParams(api.current(), insert.id, patch)); };
   const commit = (patch: Record<string, number>, key?: string) => { setDraft(null); const next = api.update((q) => setInsertParams(q, insert.id, patch), { key: key && `${key}-${insert.id}` }); preview(next); };
