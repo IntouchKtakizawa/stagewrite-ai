@@ -47,3 +47,21 @@
   .ly-line i { width: 24px; }
 }
 .ly-own { font-size: var(--t-sm); color: var(--muted); }
+.ly-loose { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); max-width: 680px; padding-bottom: var(--s-4); font-size: var(--t-sm); color: var(--muted); }
+
+/* Paper */
+.ly-print { display: none; }
+@media print {
+  html.ly-printing, html.ly-printing body { height: auto; overflow: visible; background: white; }
+  html.ly-printing:root:root { color-scheme: light; }
+  html.ly-printing body > :not(.ly-print) { display: none; }
+  html.ly-printing .ly-print { display: block; color: black; background: white; font-size: 11.5pt; line-height: 1.55; }
+  .ly-print :is(h1, h2, p) { margin: 0; color: black; }
+  .ly-print header { margin-bottom: 7mm; }
+  .ly-print h1 { font-size: 22pt; }
+  .ly-print h2 { font-size: 13pt; }
+  .ly-print section { margin-bottom: 6mm; }
+  .ly-print h2, .ly-print .ly-own, .ly-print .ly-chords { break-after: avoid; }
+  .ly-print .ly-chords { break-inside: avoid; }
+  .ly-print .ly-chords > span { border-color: #777; }
+}

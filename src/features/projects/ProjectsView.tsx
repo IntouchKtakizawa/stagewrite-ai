@@ -4,7 +4,7 @@ import { useCommands } from '../../app/commands';
 import { MenuButton, MenuPopup, type MenuItem } from '../../components/Menu';
 import { Dialog, Seg, useMediaQuery } from '../../components/ui';
 import { IconFolder, IconHistory, IconMore, IconPlus, IconSearch, IconStar, IconTrash, IconLibrary, IconX } from '../../components/Icons';
-import { getSong, loadFolders, loadLibrary, loadTrash, saveFolders, subscribeLibrary, unreadableCount, unreadableDump } from '../../state/library';
+import { damagedSongs, getSong, loadFolders, loadLibrary, loadTrash, saveFolders, subscribeLibrary, unreadableCount, unreadableDump } from '../../state/library';
 import { FORMAT, formatOf } from '../../state/format';
 import { emptyProject, isTouched, LIMITS, newProject, type Project } from '../../state/project';
 import { InlineName } from '../band/InlineName';
@@ -14,6 +14,7 @@ import { findIn, folderNames, songsIn, sortSongs, type FoundIn, type Place, type
 import { HistoryPanel } from './HistoryDialog';
 import { ConfirmDialog, NameDialog, type NameRequest, type Question } from './NameDialog';
 import { readOpened, readPrefs, writePrefs, type BrowserPrefs } from './prefs';
+import { takeBack, useLastStep } from './songUndo';
 import { ForVersion4 } from './ForVersion4';
 import { DRAG_TYPE, SongList, type ListHandle } from './SongList';
 import './projects.css';
@@ -34,6 +35,7 @@ export function ProjectsView() {
   const made = useSyncExternalStore(subscribeLibrary, loadFolders);
   const trash = useSyncExternalStore(subscribeLibrary, loadTrash);
   const unreadable = useSyncExternalStore(subscribeLibrary, unreadableCount);
+  const damaged = useSyncExternalStore(subscribeLibrary, damagedSongs);
   const phone = useMediaQuery('(max-width: 767px)');
   const rail = useMediaQuery('(min-width: 1000px)');
 
@@ -163,8 +165,12 @@ export function ProjectsView() {
     ];
   };
 
+  const last = useLastStep();
   const selectAll = () => { setPicked(new Set(shown.map((p) => p.id))); if (phone) setPicking(true); };
   useCommands([
+    // The open song is not on the screen here, so it is not what Undo changes.
+    { id: 'edit.undo', label: last ? `Undo: ${last.what}` : 'Undo', menu: 'Edit', group: 'undo', keys: ['Mod+Z'], enabled: !!last, why: 'nothing was done to songs here yet', run: () => { if (last) void takeBack(last); } },
+    { id: 'edit.redo', label: 'Redo', menu: 'Edit', group: 'undo', keys: ['Mod+Shift+Z', 'Mod+Y'], enabled: false, why: 'what is done to songs cannot be redone', run: () => {} },
     { id: 'projects.rename', label: 'Rename song', menu: 'Edit', group: 'songs', keys: ['F2'], hidden: true, enabled: chosen.length === 1 && !inTrash, run: () => rename(chosen[0].id) },
     { id: 'projects.delete', label: 'Delete selected songs', menu: 'Edit', group: 'songs', keys: ['Delete'], hidden: true, enabled: chosen.length > 0, run: () => remove(chosen) },
     { id: 'projects.all', label: 'Select all songs', menu: 'Edit', group: 'songs', keys: ['Mod+A'], hidden: true, enabled: shown.length > 0, run: selectAll },
@@ -243,7 +249,8 @@ export function ProjectsView() {
 
         {unreadable > 0 && (
           <div className="pj-strip" role="status">
-            <p>{songCount(unreadable)} could not be read. {unreadable === 1 ? 'It is' : 'They are'} still stored in this browser, untouched.</p>
+            <p>{songCount(unreadable)} could not be read{damaged.length ? `: ${damaged.map((s) => s.name).join(', ')}` : ''}. {unreadable === 1 ? 'It is' : 'They are'} still stored in this browser, untouched.</p>
+            {damaged.filter((s) => s.versions).map((s) => <button key={s.id} type="button" className="btn" onClick={() => setHistoryOf(s.id)}>{damaged.length === 1 ? 'Versions' : `Versions of ${s.name}`}</button>)}
             <button type="button" className="btn" onClick={() => { void exportUnreadable(); }}>Export {unreadable === 1 ? 'it' : 'them'}</button>
           </div>
         )}

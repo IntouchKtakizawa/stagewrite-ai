@@ -53,6 +53,8 @@ const unsaved = new Map<string, Project>();
 /** Ids of records this version cannot read, and how many such songs sit in version 2 storage. */
 const unreadable = new Set<string>();
 let unreadableV2 = 0;
+/** What is known about those songs. Replaced, never mutated. */
+let damaged: DamagedSong[] = [];
 let writeProblem: StorageProblem | null = null;
 let openId: string | null = null;
 /** The song as it was handed to the editor. */
@@ -72,6 +74,9 @@ export const loadFolders = (): string[] => folders;
 export const loadTrash = (): TrashedSong[] => trash;
 /** Records that this version cannot read. They are left on disk untouched. */
 export const unreadableCount = () => unreadable.size + unreadableV2;
+/** A stored song that cannot be read, by the name it had, with how many of its versions can. */
+export interface DamagedSong { id: string; name: string; versions: number }
+export const damagedSongs = (): DamagedSong[] => damaged;
 export const storageIsPersistent = () => db.persistent;
 /** Why songs are not reaching the disk, or null when they are. */
 export const storageProblem = (): StorageProblem | null => db.problem ?? writeProblem;
@@ -389,6 +394,7 @@ async function reread(ids: string[]) {
 const refresh = (ids: string[]) => queue(async () => {
   await reread(ids);
   await readShelves();
+  await describeDamaged();
   publish();
   for (const id of ids) {
     if (bases.get(id) === undefined || bases.get(id) === (revs.get(id) ?? 0)) continue;
@@ -398,6 +404,19 @@ const refresh = (ids: string[]) => queue(async () => {
   }
 });
 export const checkOpenSong = () => (openId && db.persistent ? refresh([openId]) : Promise.resolve());
+
+/** Look at the records that cannot be read for what can still be said about them. They are only ever read. */
+async function describeDamaged() {
+  if (!unreadable.size && !damaged.length) return;
+  const next: DamagedSong[] = [];
+  for (const id of unreadable) {
+    const raw = await db.get('songs', id).catch(() => undefined) as { name?: unknown } | undefined;
+    const versions = await listSnapshots(id).catch(() => []);
+    const name = typeof raw?.name === 'string' && raw.name.trim() ? raw.name.trim().slice(0, LIMITS.name) : versions[0]?.project.name;
+    next.push({ id, name: name ?? 'A song without a name', versions: versions.length });
+  }
+  damaged = next.sort((a, b) => a.name.localeCompare(b.name));
+}
 
 // ---------- deleting ----------
 
@@ -750,6 +769,7 @@ export async function initLibrary(): Promise<StartReport> {
   // Held until the page goes away, to tell other tabs that this one is alive.
   try { void navigator.locks.request(tabLock(tab), () => new Promise(() => {})).catch(() => {}); } catch { /* unsupported */ }
   listening = true;
+  await describeDamaged();
   if (missed.length) await refresh(missed).catch(() => {});
   publish();
   return report;

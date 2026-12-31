@@ -16,7 +16,7 @@ import type { Project } from '../../state/schema';
 import { songFrom, TEMPLATES } from '../../state/templates';
 import { planPackage, planSize, restorePackage, type RestorePlan } from '../projects/backup';
 import { storageProblem } from '../projects/storage';
-import { importAudioFiles, roomFor, sizeLabel } from './importAudioFiles';
+import { cutText, importAudioFiles, roomFor, sizeLabel } from './importAudioFiles';
 import { isMidiFile, joinMidi, openZip, plainSound, tempoInNames, tempoInSounds, type Bundle, type Sound } from './stems';
 import { IMPORT_ACCEPT, readImportFile, sortOf, type ImportResult } from './importFile';
 import { readPackage, relinked, storeAssets, type PackageContents } from './package';
@@ -173,13 +173,13 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
     const work = start(sounds[0].name);
     turn.current++;
     try {
-      const assets: AssetInfo[] = [], bad: string[] = [];
+      const assets: AssetInfo[] = [], bad: string[] = [], cut: string[] = [];
       for (const [i, s] of sounds.entries()) {
         if (work.signal.aborted) return;
         setState({ step: 'reading', name: s.name, share: i / sounds.length });
         try {
           const got = await importAudioFiles([await s.open(work.signal)], undefined, work.signal);
-          assets.push(...got.assets); bad.push(...got.failed.map((f) => `${f.name}: ${f.reason}`));
+          assets.push(...got.assets); bad.push(...got.failed.map((f) => `${f.name}: ${f.reason}`)); cut.push(...got.short.map(cutText));
         } catch (e) { if ((e as Error)?.name === 'AbortError') return; bad.push(`${s.name}: ${storageProblem(e)}`); }
       }
       // Cancelled, or the dialog was closed: what has been read stays, but no song is made of it.
@@ -200,6 +200,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
         left = assets.length - placed.ids.length;
         await keep([placed.project]);
       }
+      if (cut.length) toast(cut.join(' '), undefined, true);
       if (bad.length) toast(`Not imported: ${reasons}`);
       if (left) toast(`A song holds ${LIMITS.tracks} tracks, so ${many(left, 'file')} did not fit.`);
     } catch (e) { failed(sounds[0].name, e); }

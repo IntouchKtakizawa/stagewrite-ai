@@ -28,6 +28,8 @@ export function TopBar() {
   const commands = useAllCommands();
   const layout = useLayout();
   const find = (id: string) => commands.find((c) => c.id === id);
+  // Projects has an Undo of its own, for what is done to songs there.
+  const undo = find('edit.undo'), redo = find('edit.redo');
   const saved = { new: 'Not saved yet', saved: 'Saved', saving: 'Saving', failed: 'Not saved', conflict: 'Not saved' }[api.saveState];
   const why = { new: 'A new song is saved as soon as you change something', saved: 'Saved in this browser', saving: undefined, failed: 'This song could not be written to this browser\u2019s storage', conflict: 'This song was changed in another tab' }[api.saveState];
   return (
@@ -49,8 +51,8 @@ export function TopBar() {
       </nav>
       {layout === 'desk' && <LevelSwitch />}
       <div className="topbar-actions">
-        <button type="button" className="icon-btn" aria-label="Undo" title={tipOf(find('edit.undo'), 'Undo')} disabled={!api.canUndo} onClick={api.undo}><IconUndo size={18} /></button>
-        <button type="button" className="icon-btn" aria-label="Redo" title={tipOf(find('edit.redo'), 'Redo')} disabled={!api.canRedo} onClick={api.redo}><IconRedo size={18} /></button>
+        <button type="button" className="icon-btn" aria-label="Undo" title={tipOf(undo)} disabled={!undo || undo.enabled === false} onClick={undo?.run}><IconUndo size={18} /></button>
+        <button type="button" className="icon-btn" aria-label="Redo" title={tipOf(redo)} disabled={!redo || redo.enabled === false} onClick={redo?.run}><IconRedo size={18} /></button>
         {layout !== 'phone' && <button type="button" className="icon-btn" aria-label="Settings" title={tipOf(find('file.settings'), 'Settings')} onClick={() => find('file.settings')?.run()}><IconSettings size={18} /></button>}
         {layout !== 'phone' && mode === 'studio' && <button type="button" className="icon-btn" aria-label="Browser" aria-pressed={browser} title={tipOf(find('view.browser'), 'Sounds, instruments and effects')} onClick={toggleBrowser}><IconLibrary size={18} /></button>}
         {layout !== 'phone' && mode === 'studio' && <button type="button" className="icon-btn" data-inspector-toggle aria-label="Inspector" aria-pressed={inspectorOpen} title={tipOf(find('view.inspector'), 'Inspector')} onClick={toggleInspector}><IconPanel size={18} /></button>}

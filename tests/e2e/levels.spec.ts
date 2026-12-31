@@ -281,7 +281,7 @@ test('Simple shapes a sound with a few knobs, finishes the song with one choice,
   await expect(finish).toHaveValue('none');
   await page.keyboard.press('ControlOrMeta+e');
   await expect(page.getByRole('radiogroup', { name: 'Format' }).getByRole('radio')).toHaveCount(3);
-  await page.getByRole('dialog').getByRole('button', { name: 'Show them' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'More formats' }).click();
   await expect(page.getByRole('radiogroup', { name: 'Format' }).getByRole('radio')).toHaveCount(9);
 });
 

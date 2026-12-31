@@ -72,6 +72,18 @@ async function levelled(pcm: Float32Array<ArrayBuffer>[], rate: number, work: Wo
 }
 export const renderMix = async (p: Project, arr: Arrangement, s: AudioSettings, work: Work = {}): Promise<Mix> => levelled(await renderPcm(arr, optionsOf(p, s, work)), s.rate, work);
 
+/** Too quiet to hear after a song: 66 dB under full scale. */
+const SILENT = 0.0005;
+/** The mix without the silence that is left when nothing rings out for long. The music itself, `seconds` of it, is never cut. */
+export function withoutSilence(mix: Mix, rate: number, seconds: number): Mix {
+  const length = mix.pcm[0]?.length ?? 0;
+  let end = Math.min(length, Math.round(seconds * rate));
+  for (const c of mix.pcm) end = Math.max(end, c.findLastIndex((x) => Math.abs(x) > SILENT) + 1);
+  // A moment more, so that the end is never heard as a cut.
+  end = Math.min(length, end + Math.round(rate / 20));
+  return end < length ? { ...mix, pcm: mix.pcm.map((c) => c.slice(0, end)) } : mix;
+}
+
 const keyLabel = ({ tonic, mode }: SongKey) => `${noteName(tonic, prefersFlats(tonic, mode))} ${MODES[mode].label}`;
 
 /** What a file says about itself. A tempo or key only when there is one for all of it, and sections only when there are several. */
