@@ -88,13 +88,24 @@ export function covered(p: Project, ids: Ids, trackId?: string): { start: number
   return out;
 }
 
-/** Delete regions, and let what comes after them on the same track move up, with the automation of that track. */
+/** The part of some stretches that no other region of the track covers. */
+function uncovered(p: Project, ids: Ids, trackId: string): { start: number; end: number }[] {
+  let out = covered(p, ids, trackId);
+  for (const r of regionsOf(p)) {
+    if (r.trackId !== trackId || ids.has(r.id)) continue;
+    const from = r.start, to = Math.ceil(r.end);
+    out = out.flatMap((s) => (to <= s.start || from >= s.end ? [s] : [{ start: s.start, end: from }, { start: to, end: s.end }].filter((x) => x.end > x.start)));
+  }
+  return out;
+}
+
+/** Delete regions, and let what comes after them on the same track move up, with the automation of that track. Others that lie over them stay whole. */
 export function closeGap(p: Project, ids: Ids): Project {
-  let next = p;
+  let next = removeRegions(p, ids);
   for (const trackId of new Set(regionsOf(p).filter((r) => ids.has(r.id)).map((r) => r.trackId))) {
     // The track is taken out of the song on its own, so that nothing else moves.
     let own: Project = { ...next, clips: next.clips.filter((c) => c.trackId === trackId), blocks: next.blocks.filter((b) => b.trackId === trackId), automation: next.automation.filter((l) => l.channel === trackId), markers: [] };
-    for (const { start, end } of covered(p, ids, trackId).reverse()) { const cut = cutTime(own, start, end); if (cut === own) return p; own = cut; }
+    for (const { start, end } of uncovered(p, ids, trackId).reverse()) { const cut = cutTime(own, start, end); if (cut === own) return p; own = cut; }
     const lanes = new Map(own.automation.map((l) => [l.id, l]));
     next = { ...next, clips: [...next.clips.filter((c) => c.trackId !== trackId), ...own.clips], blocks: [...next.blocks.filter((b) => b.trackId !== trackId), ...own.blocks], automation: next.automation.map((l): AutomationLane => lanes.get(l.id) ?? l) };
   }
@@ -117,11 +128,11 @@ export function copyRegions(p: Project, ids: Ids): Board | null {
 }
 
 /**
- * Put copied regions at a tick, as far apart as they were. They go to `trackId` and the tracks below it when those
- * hold the same kind of thing, or else to the tracks they came from. Where those are gone, new ones are made.
+ * Put copied regions at a tick, as far apart as they were. They go to `trackId` and the tracks below it when that is
+ * another track and they hold the same kind of thing, or else to the tracks they came from. Where those are gone, new ones are made.
  */
 export function pasteRegions(p: Project, board: Board, tick: number, trackId: string | null = null): { project: Project; ids: string[] } {
-  const order = channelOrder(p), kinds = new Map(p.tracks.map((t) => [t.id, t.kind])), by = Math.max(0, Math.round(tick)) - board.from, base = trackId === null ? -1 : order.indexOf(trackId);
+  const order = channelOrder(p), kinds = new Map(p.tracks.map((t) => [t.id, t.kind])), by = Math.max(0, Math.round(tick)) - board.from, base = trackId === null || board.tracks.some((t) => t.track.id === trackId) ? -1 : order.indexOf(trackId);
   const rows = board.tracks.map(({ track, row }) => { const id = base < 0 ? undefined : order[base + row - board.tracks[0].row]; return id !== undefined && kinds.get(id) === track.kind ? id : null; });
   const tracks = [...p.tracks], to = new Map(board.tracks.map(({ track }, i): [string, string] => {
     const there = rows.every((r) => r !== null) ? rows[i]! : kinds.get(track.id) === track.kind ? track.id : null;
@@ -170,7 +181,10 @@ export function crossOverlaps(before: Project, after: Project): Project {
     if (a && same(old(o.a).fadeOut, o.seconds) && a.fadeOut === old(o.a).fadeOut) next.set(a.id, { ...a, fadeOut: 0 });
     if (b && same(old(o.b).fadeIn, o.seconds) && b.fadeIn === old(o.b).fadeIn) next.set(b.id, { ...b, fadeIn: 0 });
   }
+  const known = new Set(before.clips.map((c) => c.id));
   for (const [key, o] of now) {
+    // Copies that overlap each other sound as what they were copied from.
+    if (!known.has(o.a) && !known.has(o.b)) continue;
     if (was.has(key) && same(was.get(key)!.seconds, o.seconds)) continue;
     next.set(o.a, fitFades({ ...next.get(o.a)!, fadeOut: o.seconds })); next.set(o.b, fitFades({ ...next.get(o.b)!, fadeIn: o.seconds }));
   }

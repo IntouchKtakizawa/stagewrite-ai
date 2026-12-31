@@ -46,6 +46,11 @@ describe('copy and paste', () => {
     expect(q.clips.filter((c) => c.takes)).toHaveLength(1);
   });
   it('puts one track on the selected track', () => { const { project: q } = pasteRegions(p, copyRegions(p, ids('a'))!, 5 * BAR, 'w'); expect(at(q, 'w')).toEqual([[3, 4], [5, 6]]); });
+  it('goes back to its own tracks when one of them is selected', () => {
+    const three = song({ tracks: ['v', 'w', 'u'].map((id) => ({ ...newTrack('piano', id), id, kind: 'audio' as const })), clips: [clip('a', 0, 2), clip('b', 0, 2, { trackId: 'w' })] });
+    const { project: q } = pasteRegions(three, copyRegions(three, ids('a', 'b'))!, 4 * BAR, 'w');
+    expect([at(q), at(q, 'w'), at(q, 'u')]).toEqual([[[0, 1], [4, 5]], [[0, 1], [4, 5]], []]);
+  });
   it('brings tracks and patterns along into another song', () => {
     const other = { ...emptyProject(), bpm: 120 }, { project: q, ids: made } = pasteRegions(other, copyRegions(p, ids('a', 'c'))!, 0);
     expect(q.tracks.map((t) => [t.name, t.kind])).toEqual([['Voice', 'audio'], ['Kit', 'drum']]);
@@ -62,6 +67,11 @@ describe('closing the gap', () => {
     expect(q.clips.filter((c) => c.trackId === 'v').map((c) => [c.id, c.start / BAR]).sort()).toEqual([['b', 0], ['d', 2]]);
     expect(at(q, 'w')).toEqual([[4, 5]]); expect(q.markers).toEqual(p.markers);
     expect(covered(p, ids('a', 'b', 'd'))).toEqual([{ start: 0, end: 2 * BAR }, { start: 4 * BAR, end: 5 * BAR }]);
+  });
+  it('leaves a region whole that lies over the one that is deleted, and no sliver of odd lengths', () => {
+    const p = song({ clips: [clip('a', 0, 4), clip('b', 1.5, 4), clip('c', 4, 2)] }), q = closeGap(p, ids('a'));
+    expect(q.clips.map((c) => [c.id, c.start / BAR, c.length]).sort()).toEqual([['b', 0, 4], ['c', 2.5, 2]]);
+    for (const seconds of [1.2341, 1.2345, 1.2349]) expect(closeGap(song({ clips: [clip('a', 0, seconds), clip('c', 4, 2)] }), ids('a')).clips.map((c) => c.id)).toEqual(['c']);
   });
   it('takes the automation of the track along and leaves that of others', () => {
     const lane = (id: string, channel: string) => ({ id, channel, target: 'volume', on: true, points: [{ id: `${id}1`, tick: 0, value: 0.2, curve: 'hold' as const }, { id: `${id}2`, tick: 4 * BAR, value: 0.9, curve: 'hold' as const }] });
@@ -83,6 +93,10 @@ describe('crossfades where recordings overlap', () => {
   it('leave fades alone that were made by hand, and overlaps that were there before', () => {
     const own = song({ clips: [clip('a', 0, 4, { fadeOut: 0.3 }), clip('b', 4, 4)] }); expect(fades(move(own, BAR))[0]).toEqual([0, 0.3]);
     const old = song({ clips: [clip('a', 0, 4), clip('b', 1, 4), clip('c', 8, 1)] }), q = moveRegions(old, ids('c'), BAR); expect(crossOverlaps(old, q)).toBe(q);
+  });
+  it('leave the fades of copies as they were in what was copied', () => {
+    const own = song({ clips: [clip('a', 0, 4, { fadeOut: 0.3 }), clip('b', 1.5, 4, { fadeIn: 0.2 })] }), { project: q } = duplicateRegions(own, ids('a', 'b'), 8 * BAR);
+    expect(fades(crossOverlaps(own, q)).slice(2)).toEqual([[0, 0.3], [0.2, 0]]);
   });
   it('are not made for muted ones, for takes of each other, or for one inside another', () => {
     for (const more of [{ mute: true }, { takes: 'g' }, { length: 0.5 }]) { const s = song({ clips: [clip('a', 0, 4, { takes: 'takes' in more ? 'g' : null }), clip('b', 4, 4, more)] }); expect(fades(move(s, -2.5 * BAR))).toEqual([[0, 0], [0, 0]]); }

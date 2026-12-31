@@ -181,6 +181,12 @@ test('the keys of notes stay with the piano roll while it has the focus', async 
   await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.press('Delete');
   await expect.poll(async () => (await read(page)).sections[0].notes.p?.length ?? 0).toBe(0);
   expect(await all(page)).toEqual([[0, 2], [1], [1]]);
+  // With no note chosen the same keys still do not reach the region that is chosen above.
+  await region(page, 'a').click(); await page.locator('.arr-head[aria-label="Keys"]').click({ position: { x: 20, y: 12 } }); await page.getByRole('application').focus();
+  await expect(region(page, 'a')).toHaveAttribute('aria-selected', 'true');
+  for (const k of ['ControlOrMeta+x', 'ControlOrMeta+d', 'Shift+Backspace', 'Delete']) await page.keyboard.press(k);
+  await page.waitForTimeout(400);
+  expect(await all(page)).toEqual([[0, 2], [1], [1]]);
 });
 
 test.describe('with real sound', () => {
@@ -245,6 +251,10 @@ test.describe('with real sound', () => {
 test('with a finger: the Select tool chooses by tapping, and the bar has the actions', async ({ browser }) => {
   const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 820, height: 1100 } }), page = await context.newPage();
   await open(page, song(), { width: 820, height: 1100 });
+  // The controls in the corner keep clear of each other.
+  const corner = await Promise.all((await page.locator('.arr-corner button').all()).map(async (b) => (await b.boundingBox())!));
+  corner.forEach((a, i) => corner.slice(i + 1).forEach((b) => expect(a.x + a.width <= b.x + 0.5 || b.x + b.width <= a.x + 0.5 || a.y + a.height <= b.y + 0.5 || b.y + b.height <= a.y + 0.5).toBe(true)));
+  await page.screenshot({ path: test.info().outputPath('corner.png') });
   await snap(page, 'Drag selects with a rectangle');
   await region(page, 'a').tap(); await region(page, 'c').tap();
   await expect(chosen(page)).toHaveCount(2);

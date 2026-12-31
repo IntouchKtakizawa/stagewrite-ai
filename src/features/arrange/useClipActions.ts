@@ -8,7 +8,7 @@ import type { MenuItem } from '../../components/Menu';
 import { addClips, chooseTake, clipEnd, crossfade, placeAssets, reverseClip, slipClips, splitClips, stretchClips, trimEnd, trimStart, updateClips } from '../../state/clips';
 import { newClip } from '../../state/daw';
 import { closeGap, copyRegions, covered, crossOverlaps, duplicateRegions, moveRegions, pasteRegions, regionsOf, removeRegions, type Board } from '../../state/regions';
-import { cutSong, insertSong, type Timed } from '../../state/time';
+import { cutSong, insertSong, WHOLE_BARS, type Timed } from '../../state/time';
 import { tempoOf } from '../../music/tempo';
 import type { AssetInfo } from '../../state/assets';
 import { importAudioFiles } from '../io/importAudioFiles';
@@ -97,7 +97,7 @@ export function useClipActions() {
     api.update(() => after); chooseRegions(after, made.ids);
     return true;
   };
-  const remove = () => { api.update((prev) => removeRegions(prev, ids)); setUi({ clipIds: new Set() }); };
+  const remove = () => { const before = api.current(); api.update(() => settled(before, removeRegions(before, ids))); setUi({ clipIds: new Set() }); };
   /** Steps with the keys are counted from where they began, so a region that passes over another leaves it whole. */
   const steps = useRef<{ base: Project; out: Project; ids: string; by: number } | null>(null);
   const shift = (by: number) => {
@@ -135,11 +135,12 @@ export function useClipActions() {
   const without = (from: number, to: number) => { const t = engine.tick; if (t > from) engine.seek(t >= to ? t - (to - from) : from); };
   const cutTime = () => { if (range) timed(cutSong(api.current(), Math.round(range.start), Math.round(range.end)), () => { setUi({ loopRegion: null, clipIds: new Set() }); without(range.start, range.end); }); };
   const insertTime = () => { if (range) timed(insertSong(api.current(), Math.round(range.start), Math.round(range.end - range.start)), () => { if (engine.tick >= range.start && !engine.playing) engine.seek(range.start); }); };
-  const closeOne = () => { const before = api.current(), after = closeGap(before, ids); if (after === before) { toast(full); return; } api.update(() => after); setUi({ clipIds: new Set() }); };
+  const closeOne = () => { const before = api.current(), after = closeGap(before, ids); if (after === before) { toast(full); return; } api.update(() => settled(before, after)); setUi({ clipIds: new Set() }); };
   const closeAll = () => {
     const spans = covered(api.current(), ids).reverse();
-    let r: Timed = { project: api.current() };
+    let r: Timed = { project: removeRegions(api.current(), ids) };
     for (const { start, end } of spans) if ('project' in r) r = cutSong(r.project, start, end);
+    if ('why' in r && r.why === WHOLE_BARS) r = { why: 'Chords and notes go by whole bars, and these regions do not. Close the gap on their own track, or put their ends on bar lines.' };
     timed(r, () => { setUi({ clipIds: new Set(), loopRegion: null }); for (const { start, end } of spans) without(start, end); });
   };
   const marker = (dir: 1 | -1) => {
@@ -258,19 +259,20 @@ export function useClipActions() {
   const why = 'no recording is selected', none = 'no region is selected', noRange = 'no loop region is set', noMarks = 'the song has no markers';
   const commands: Command[] = [
     { id: 'clip.import', label: 'Import audio to the timeline…', menu: 'File', group: 'io', keys: ['Alt+I'], run: pick },
-    { id: 'region.cut', label: 'Cut regions', menu: 'Edit', group: 'region', keys: ['Mod+X'], enabled: any, why: none, run: cut },
-    { id: 'region.copy', label: 'Copy regions', menu: 'Edit', group: 'region', keys: ['Mod+C'], enabled: any, why: none, run: copy },
-    { id: 'region.paste', label: 'Paste regions at the playhead', menu: 'Edit', group: 'region', keys: ['Mod+V'], enabled: !!held, why: 'no region was copied', run: () => paste() },
-    { id: 'region.pasteplace', label: 'Paste regions where they were', menu: 'Edit', group: 'region', keys: ['Mod+Shift+V'], enabled: !!held, why: 'no region was copied', run: () => paste(true) },
-    { id: 'clip.duplicate', label: 'Duplicate regions', menu: 'Edit', group: 'region', keys: ['Alt+Shift+D', 'Mod+D'], enabled: any, why: none, run: duplicate },
+    { id: 'region.cut', label: 'Cut regions', timeline: true, menu: 'Edit', group: 'region', keys: ['Mod+X'], enabled: any, why: none, run: cut },
+    { id: 'region.copy', label: 'Copy regions', timeline: true, menu: 'Edit', group: 'region', keys: ['Mod+C'], enabled: any, why: none, run: copy },
+    { id: 'region.paste', label: 'Paste regions at the playhead', timeline: true, menu: 'Edit', group: 'region', keys: ['Mod+V'], enabled: !!held, why: 'no region was copied', run: () => paste() },
+    { id: 'region.pasteplace', label: 'Paste regions where they were', timeline: true, menu: 'Edit', group: 'region', keys: ['Mod+Shift+V'], enabled: !!held, why: 'no region was copied', run: () => paste(true) },
+    { id: 'clip.duplicate', label: 'Duplicate regions', menu: 'Edit', group: 'region', keys: ['Alt+Shift+D'], enabled: any, why: none, run: duplicate },
+    { id: 'region.duplicate', label: 'Duplicate regions on the timeline', timeline: true, menu: 'Edit', group: 'region', keys: ['Mod+D'], hidden: true, enabled: any, why: none, run: duplicate },
     { id: 'region.delete', label: 'Delete regions', menu: 'Edit', group: 'region', enabled: any, why: none, run: remove },
-    { id: 'region.all', label: 'Select all regions', menu: 'Edit', group: 'region', keys: ['Mod+A'], enabled: p.clips.length + p.blocks.length > 0, why: 'the timeline has no regions', run: () => choose(() => true, '') },
-    { id: 'region.after', label: 'Select regions from the playhead on', menu: 'Edit', group: 'region', keys: ['Alt+Shift+A'], hidden: true, run: () => choose((r) => r.start >= Math.round(engine.tick), 'No region begins after the playhead.') },
-    { id: 'region.range', label: 'Select regions in the loop region', menu: 'Edit', group: 'region', keys: ['Alt+Shift+S'], hidden: true, enabled: !!range, why: noRange, run: () => choose((r) => !!range && r.start < range.end && r.end > range.start, 'There is no region there.') },
-    { id: 'region.next', label: 'Select the next region of the track', menu: 'Edit', group: 'region', keys: ['Alt+Shift+W'], repeat: true, hidden: true, run: () => { walk(1); } },
-    { id: 'region.previous', label: 'Select the previous region of the track', menu: 'Edit', group: 'region', keys: ['Alt+Shift+Q'], repeat: true, hidden: true, run: () => { walk(-1); } },
-    { id: 'region.later', label: 'Move regions 10 ms later', menu: 'Edit', group: 'region', keys: ['Mod+Shift+ArrowRight'], repeat: true, hidden: true, enabled: any, why: none, run: () => nudgeFine(1) },
-    { id: 'region.earlier', label: 'Move regions 10 ms earlier', menu: 'Edit', group: 'region', keys: ['Mod+Shift+ArrowLeft'], repeat: true, hidden: true, enabled: any, why: none, run: () => nudgeFine(-1) },
+    { id: 'region.all', label: 'Select all regions', timeline: true, menu: 'Edit', group: 'region', keys: ['Mod+A'], enabled: p.clips.length + p.blocks.length > 0, why: 'the timeline has no regions', run: () => choose(() => true, '') },
+    { id: 'region.after', label: 'Select regions from the playhead on', timeline: true, menu: 'Edit', group: 'region', keys: ['Alt+Shift+A'], hidden: true, run: () => choose((r) => r.start >= Math.round(engine.tick), 'No region begins after the playhead.') },
+    { id: 'region.range', label: 'Select regions in the loop region', timeline: true, menu: 'Edit', group: 'region', keys: ['Alt+Shift+S'], hidden: true, enabled: !!range, why: noRange, run: () => choose((r) => !!range && r.start < range.end && r.end > range.start, 'There is no region there.') },
+    { id: 'region.next', label: 'Select the next region of the track', timeline: true, menu: 'Edit', group: 'region', keys: ['Alt+Shift+W'], repeat: true, hidden: true, run: () => { walk(1); } },
+    { id: 'region.previous', label: 'Select the previous region of the track', timeline: true, menu: 'Edit', group: 'region', keys: ['Alt+Shift+Q'], repeat: true, hidden: true, run: () => { walk(-1); } },
+    { id: 'region.later', label: 'Move regions 10 ms later', timeline: true, menu: 'Edit', group: 'region', keys: ['Mod+Shift+ArrowRight'], repeat: true, hidden: true, enabled: any, why: none, run: () => nudgeFine(1) },
+    { id: 'region.earlier', label: 'Move regions 10 ms earlier', timeline: true, menu: 'Edit', group: 'region', keys: ['Mod+Shift+ArrowLeft'], repeat: true, hidden: true, enabled: any, why: none, run: () => nudgeFine(-1) },
     { id: 'clip.split', label: 'Split recording at the playhead', menu: 'Edit', group: 'clip', keys: ['Alt+P'], enabled: some, why, run: split },
     { id: 'clip.join', label: 'Join recordings', menu: 'Edit', group: 'clip', keys: ['Alt+Shift+J'], enabled: joinable, why: 'choose several recordings on one track', run: () => void join() },
     { id: 'clip.reverse', label: 'Reverse recording', menu: 'Edit', group: 'clip', enabled: some, why, run: reverse },
@@ -279,8 +281,8 @@ export function useClipActions() {
     { id: 'clip.trimend', label: 'Trim the end of the recording to the playhead', menu: 'Edit', group: 'clip', keys: ['Alt+E'], hidden: true, enabled: some, why, run: () => trimTo(true) },
     { id: 'clip.sliplater', label: 'Slip the sound 10 ms later inside the region', menu: 'Edit', group: 'clip', keys: ['Alt+Shift+ArrowRight'], repeat: true, hidden: true, enabled: some, why, run: () => slip(1) },
     { id: 'clip.slipearlier', label: 'Slip the sound 10 ms earlier inside the region', menu: 'Edit', group: 'clip', keys: ['Alt+Shift+ArrowLeft'], repeat: true, hidden: true, enabled: some, why, run: () => slip(-1) },
-    { id: 'time.closetrack', label: 'Delete regions and close the gap on this track', menu: 'Edit', group: 'time', keys: ['Shift+Backspace'], enabled: any, why: none, run: closeOne },
-    { id: 'time.closeall', label: 'Delete the time of the regions on every track', menu: 'Edit', group: 'time', enabled: any, why: none, keys: ['Alt+Shift+G'], run: closeAll },
+    { id: 'time.closetrack', label: 'Delete regions and close the gap on this track', timeline: true, menu: 'Edit', group: 'time', keys: ['Shift+Backspace'], enabled: any, why: none, run: closeOne },
+    { id: 'time.closeall', label: 'Delete the time of the regions on every track', timeline: true, menu: 'Edit', group: 'time', enabled: any, why: none, keys: ['Alt+Shift+G'], run: closeAll },
     { id: 'time.cut', label: 'Cut the time of the loop region', menu: 'Edit', group: 'time', keys: ['Alt+Shift+X'], enabled: !!range, why: noRange, run: cutTime },
     { id: 'time.insert', label: 'Insert empty time at the loop region', menu: 'Edit', group: 'time', keys: ['Alt+Shift+I'], enabled: !!range, why: noRange, run: insertTime },
     { id: 'marks.next', label: 'Next marker', menu: 'Playback', group: 'marks', keys: ['Alt+W'], enabled: p.markers.length > 0, why: noMarks, run: () => marker(1) },

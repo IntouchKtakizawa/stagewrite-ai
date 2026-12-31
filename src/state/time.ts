@@ -9,7 +9,7 @@ import { LIMITS, sectionSig, sectionTicks, type ControlPoint, type Project, type
 
 /** A song after the edit, or why it cannot be done. */
 export type Timed = { project: Project } | { why: string };
-const WHOLE_BARS = 'Chords and notes go by whole bars. Put both ends of the loop region on bar lines and try again.';
+export const WHOLE_BARS = 'Chords and notes go by whole bars. Put both ends of the loop region on bar lines and try again.';
 const FULL = 'The song has no room for this.';
 
 /** What is left of a note that is cut in front is played only when it is longer than this. */
