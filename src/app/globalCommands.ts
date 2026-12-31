@@ -6,6 +6,7 @@ import { useCommands, type Command } from './commands';
 import { editTempo, focusOn } from './focusOn';
 import { EDITORS, LEVELS } from './levels';
 import { useRecordTarget } from './record';
+import { redoAloud, undoAloud } from './steps';
 import { cancelRecording, finishRecording, startRecording, useRecording } from './recording';
 import { setPlayScope, useTransport } from './transport';
 import { useLayout } from './layout';
@@ -60,17 +61,17 @@ export function useGlobalCommands({ studio, goToStart, newSong, newEmpty, theme,
 
   const commands: Command[] = [
     { id: 'file.new', label: 'New song', menu: 'File', group: 'new', keys: ['Alt+N'], run: newSong },
-    { id: 'file.empty', label: 'New empty project', menu: 'File', group: 'new', keys: ['Alt+Shift+N'], run: newEmpty },
+    { id: 'file.empty', label: 'New empty song', menu: 'File', group: 'new', keys: ['Alt+Shift+N'], run: newEmpty },
     { id: 'file.template', label: 'New from template…', menu: 'File', group: 'new', run: () => openDialog('new') },
-    { id: 'file.projects', label: 'Open project…', menu: 'File', group: 'new', keys: ['Mod+O'], run: () => setUi({ mode: 'projects' }) },
+    { id: 'file.projects', label: 'Open song…', menu: 'File', group: 'new', keys: ['Mod+O'], run: () => setUi({ mode: 'projects' }) },
     { id: 'file.import', label: 'Import…', menu: 'File', group: 'io', keys: ['Mod+I'], run: () => openDialog('import') },
     { id: 'file.export', label: 'Export…', menu: 'File', group: 'io', keys: ['Mod+E'], run: () => openDialog('export') },
     { id: 'file.sheet', label: 'Print words and chords…', menu: 'File', group: 'io', keys: ['Mod+P'], enabled: mode === 'studio' && (!!p.notes.trim() || p.sections.some((s) => s.chords.length)), why: mode === 'studio' ? 'there are no words or chords yet' : 'open the song first', run: () => { void import('../features/lyrics/printSheet').then((m) => m.printSheet(p, studio.flats, studio.spell)); } },
     { id: 'file.history', label: 'Version history…', menu: 'File', group: 'history', run: () => openDialog('history') },
     { id: 'file.settings', label: 'Settings…', menu: 'File', group: 'settings', keys: ['Mod+,'], run: () => openDialog('settings') },
 
-    { id: 'edit.undo', label: 'Undo', menu: 'Edit', group: 'undo', keys: ['Mod+Z'], enabled: api.canUndo, why: 'nothing to undo', repeat: true, run: api.undo },
-    { id: 'edit.redo', label: 'Redo', menu: 'Edit', group: 'undo', keys: ['Mod+Shift+Z', 'Mod+Y'], enabled: api.canRedo, why: 'nothing to redo', repeat: true, run: api.redo },
+    { id: 'edit.undo', label: 'Undo', menu: 'Edit', group: 'undo', keys: ['Mod+Z'], enabled: api.canUndo, why: 'nothing to undo', repeat: true, run: () => undoAloud(api) },
+    { id: 'edit.redo', label: 'Redo', menu: 'Edit', group: 'undo', keys: ['Mod+Shift+Z', 'Mod+Y'], enabled: api.canRedo, why: 'nothing to redo', repeat: true, run: () => redoAloud(api) },
 
     { id: 'song.section', label: 'Add section', menu: 'Song', group: 'section', keys: ['Alt+S'], enabled: here && moreSections, why: here ? fullSections : away, run: () => update(addSection) },
     { id: 'song.duplicate', label: 'Duplicate section', menu: 'Song', group: 'section', keys: ['Alt+D'], enabled: here && moreSections, why: here ? fullSections : away, run: () => update((prev) => duplicateSection(prev, prev.activeSection)) },

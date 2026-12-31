@@ -206,7 +206,7 @@ export function Lanes({ lines, arrangement, channels, rows, rowH, ppt, zoom, spa
                 const width = s.length * ppt;
                 return (
                   <Region key={`${s.sectionId}/${s.pass}`} id={`arr-${row}-${s.sectionIndex}-${s.pass}`} row={row} seg={s.start} section={s.sectionIndex} left={s.start * ppt} width={width} length={s.length} path={path} ghost={s.pass > 0} selected={selected}
-                    label={`${c.name}, ${section.name}${s.pass ? `, repeat ${s.pass + 1}` : ''}${c.band ? '' : `, ${notes?.length ?? 0} notes`}`} hint={!path && !lines && !c.band && !onPads.has(c.id) && selected && width > 190 ? `Double-${finger ? 'tap' : 'click'} to write notes` : undefined} />
+                    label={`${c.name}, ${section.name}${s.pass ? `, repeat ${s.pass + 1}` : ''}${c.band ? '' : `, ${notes?.length ?? 0} notes`}`} hint={!path && !lines && !c.band && !onPads.has(c.id) && selected && width > (finger ? 190 : 250) ? `Double-${finger ? 'tap' : 'click or press Enter'} to write notes` : undefined} />
                 );
               })}
             {lines && <div role="gridcell" className="arr-auto-cell"><AutomationLane key={lines.get(c.id)!.target.id} channel={c} target={lines.get(c.id)!.target.id} name={lines.get(c.id)!.target.name} ppt={ppt} span={span} grid={snapping} height={rowH - 1} /></div>}

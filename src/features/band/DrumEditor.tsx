@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { engine } from '../../audio/engine';
 import { BASS_STYLES, COMP_STYLES, DRUM_VOICES, fitDrums, INSTRUMENTS, type BassStyle, type ChordInstrument, type CompStyle, type DrumPattern, type DrumVoice } from '../../audio/presets';
+import { keepStep } from '../../app/commands';
 import { setUi, useShows, useStudio, useUi } from '../../app/studio';
 import { useTransport } from '../../app/transport';
 import { MenuButton, type MenuItem } from '../../components/Menu';
@@ -66,7 +67,8 @@ function BandDrums() {
   // The metre can change while a later page is open.
   const page = Math.min(pageAt, pages.length - 1);
   const { from, to } = paged ? pages[page] : { from: 0, to: steps };
-  const strong = new Set(groupStarts(ts).map((t) => t / STEP_TICKS)), info = stepInfo(ts).slice(from, to);
+  // The steps that are played louder, as in audio/arrange.ts.
+  const felt = ts.groups && ts.groups.length > 1 ? new Set(groupStarts(ts).map((t) => t / STEP_TICKS)) : null, strong = (step: number) => (felt ? felt.has(step) : step % 4 === 0), info = stepInfo(ts).slice(from, to);
 
   const set = (patch: Partial<PlaybackSettings>, key?: string) => api.update((prev) => updatePlayback(prev, patch), { key });
   const only = section.name.length > 16 ? 'Only this section' : `Only ${section.name}`;
@@ -192,7 +194,8 @@ function BandDrums() {
           </div>
         )}
         <div ref={grid} className="steps-grid" role="group" aria-label="Drum steps" data-owns-arrows style={{ '--n': to - from } as CSSProperties}
-          onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onKeyDown={onKey}>
+          onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onKeyDown={onKey} onKeyUp={keepStep} aria-describedby="steps-help">
+          <p id="steps-help" className="sr-only">Arrow keys move between the steps. Enter turns a step on or off, and Space plays the song.</p>
           {info.map((s) => s.first && <span key={`b${s.step}`} className="step-beat" style={{ gridColumn: s.step - from + 2, gridRow: 1 }} aria-hidden>{s.beat}</span>)}
           {ROWS.map((v, r) => (
             <div key={v} className="voice" style={{ gridRow: r + 2 }}>
@@ -202,8 +205,8 @@ function BandDrums() {
             </div>
           ))}
           {ROWS.map((v, r) => info.map((s) => (
-            <button key={`${v}${s.step}`} type="button" data-voice={v} data-step={s.step} aria-pressed={!!shown[v][s.step]} aria-label={`${VOICE_LABEL[v]}, step ${s.step + 1}`} tabIndex={tabStop.voice === v && tabStop.step === s.step ? 0 : -1}
-              className={`step ${s.beat % 2 ? '' : 'alt'} ${shown[v][s.step] ? 'on' : ''} ${strong.has(s.step) ? 'strong' : ''}`} style={{ gridColumn: s.step - from + 2, gridRow: r + 2 }}
+            <button key={`${v}${s.step}`} type="button" data-voice={v} data-step={s.step} aria-pressed={!!shown[v][s.step]} aria-label={`${VOICE_LABEL[v]}, step ${s.step + 1}`} tabIndex={tabStop.voice === v && tabStop.step === s.step ? 0 : -1} title={shown[v][s.step] ? (strong(s.step) ? 'Loud' : 'Quieter') : undefined}
+              className={`step ${s.beat % 2 ? '' : 'alt'} ${shown[v][s.step] ? 'on' : ''} ${strong(s.step) ? 'strong' : ''}`} style={{ gridColumn: s.step - from + 2, gridRow: r + 2 }}
               onFocus={() => setFocus({ voice: v, step: s.step })}
               // Pointer presses are handled by the grid; this is for the keyboard and screen readers.
               onClick={(e) => { if (e.detail === 0) setDrums(paint(beat, v, s.step, s.step, !beat[v][s.step])); }} />

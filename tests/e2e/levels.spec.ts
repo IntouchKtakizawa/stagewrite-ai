@@ -289,7 +289,7 @@ test('the key can be corrected in the transport without moving the music', async
   await open(page, { ...rich(), id: 'key' }, { level: 'simple' });
   const pitches = async () => { const s = await storedSong<Project>(page); return [s.tonic, s.sections[0].notes.keys.map((n) => n.pitch)]; };
   await page.locator('.lcd-key').getByRole('button').first().click();
-  await page.getByRole('menuitem', { name: 'Change the key, not the music' }).click();
+  await page.getByRole('menuitem', { name: 'Only change the key' }).click();
   await page.getByRole('menuitemcheckbox', { name: 'D Major' }).click();
   await expect.poll(pitches).toEqual([2, [60, 67, 64]]);
 });

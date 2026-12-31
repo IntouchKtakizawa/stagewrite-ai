@@ -13,8 +13,8 @@ Some keys work inside a control and are not listed: the arrow keys on knobs, fad
 | Command | Mac | Windows and Linux |
 | --- | --- | --- |
 | New song | `⌥N` | `Alt+N` |
-| New empty project | `⌥⇧N` | `Alt+Shift+N` |
-| Open project | `⌘O` | `Ctrl+O` |
+| New empty song | `⌥⇧N` | `Alt+Shift+N` |
+| Open song | `⌘O` | `Ctrl+O` |
 | Import | `⌘I` | `Ctrl+I` |
 | Export | `⌘E` | `Ctrl+E` |
 | Print words and chords | `⌘P` | `Ctrl+P` |

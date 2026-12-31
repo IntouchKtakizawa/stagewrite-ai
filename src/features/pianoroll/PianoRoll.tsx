@@ -184,7 +184,7 @@ function Editor({ arrangement, track }: { arrangement: Arrangement; track: Track
         <canvas className="pr-velocity" ref={velocity} aria-hidden data-surface="velocity" />
         <div className="pr-heads" aria-hidden><div className="pr-playhead" ref={playhead} data-playhead /></div>
         <div className="pr-tip" ref={tip} aria-hidden />
-        {!notes.length && <p className="pr-empty">{r.tool === 'draw' ? (finger ? 'Tap to add a note.' : 'Click to add a note, or drag for a longer one.') : finger ? 'No notes yet. Double-tap to add one, or use the pencil.' : `No notes yet. Double-click to add one, or ${keyNow('notes.draw', 'B') ? `press ${keyNow('notes.draw', 'B')}` : 'use the pencil'} to draw.`}</p>}
+        {!notes.length && <p className="pr-empty">{r.tool === 'draw' ? (finger ? 'Tap to add a note.' : 'Click to add a note, or drag for a longer one.') : finger ? 'No notes yet. Double-tap to add one, or use the pencil.' : `No notes yet. Double-click to add one, ${keyNow('notes.add', 'N') ? `press ${keyNow('notes.add', 'N')} to add one at the playhead, ` : ''}or ${keyNow('notes.draw', 'B') ? `press ${keyNow('notes.draw', 'B')}` : 'use the pencil'} to draw.`}</p>}
       </div>
       {laneOpen && <ControlLane key={`${section.id}/${track.id}`} section={section} track={track} scroll={scroll} sizer={sizer} content={content} length={length} bar={bar} beat={beat} grid={grid} snap={snap} />}
       <p id="pr-help" className="sr-only">Left and right arrows choose a note. With a note selected, arrows move it, Shift with left and right changes its length, and Alt with left and right goes to the next note. N adds a note at the playhead. While notes stay in the scale, up and down follow it.</p>

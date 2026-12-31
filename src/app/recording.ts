@@ -25,6 +25,7 @@ import { dropAudio, keepStorage, listAudio, storageRoom, writeAudio, type TakeIn
 import { addTrack, LIMITS, type Project, type ProjectApi, type Track } from '../state/project';
 import { isWaiting, lanesOf } from '../state/takes';
 
+import { announce } from './announce';
 import { audition } from './audition';
 import { keepAwake } from './awake';
 import { showTakes } from '../features/takes/rows';
@@ -569,12 +570,14 @@ function place(api: ProjectApi, r: Running, kept: readonly { part: Part; clips: 
   if (added) made = null;
   if (added && api.undoIfLatest(added.after)) api.update((x) => all(addTrack(x, added.track))); else api.update(all);
   setUi({ clipIds: heardOf(api.current(), there.map((k) => k.clips)), trackId: there[0].part.take.trackId });
+  const heard = Math.max(...there.map((k) => k.clips.find((c) => !c.mute)!.length));
+  announce(`Recording stopped. ${names(there)} kept, ${heard.toFixed(1)} seconds`);
   const again = there.find((k) => lanesOf(api.current(), api.current().clips.find((c) => c.id === k.clips[0].id)?.takes ?? null).length === 2)?.part.take.trackId;
   if (again) say('Both takes are kept. Drag across the parts that you want to hear.', { label: 'Show takes', run: () => { showTakes(again, true); } });
   const level = { label: 'Set the level', run: () => desk?.explain?.() }, lostMs = Math.round(Math.max(...there.map((k) => k.lost)) * 1000);
   if (lostMs > 2) say(`The browser could not keep up and lost ${lostMs} ms of sound. Close other tabs before the next take.`, undefined, true);
-  if (clipped.has('device')) say('The input was too loud and is distorted. Turn it down at the microphone or interface and record again.', level, true);
-  else if (clipped.has('gain')) say('The gain of the input made the recording too loud, so it is distorted. Turn the gain down and record again.', level, true);
+  if (clipped.has('device')) say('Too loud, so it is distorted. Turn the microphone or interface down and record again.', level, true);
+  else if (clipped.has('gain')) say('Too loud, so it is distorted. Turn the gain of the input down and record again.', level, true);
 }
 
 // ---------- what was just played ----------

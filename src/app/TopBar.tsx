@@ -51,8 +51,8 @@ export function TopBar() {
       </nav>
       {layout === 'desk' && <LevelSwitch />}
       <div className="topbar-actions">
-        <button type="button" className="icon-btn" aria-label="Undo" title={tipOf(undo)} disabled={!undo || undo.enabled === false} onClick={undo?.run}><IconUndo size={18} /></button>
-        <button type="button" className="icon-btn" aria-label="Redo" title={tipOf(redo)} disabled={!redo || redo.enabled === false} onClick={redo?.run}><IconRedo size={18} /></button>
+        <button type="button" className="icon-btn" aria-label="Undo" title={tipOf(undo, 'Undo')} disabled={!undo || undo.enabled === false} onClick={undo?.run}><IconUndo size={18} /></button>
+        <button type="button" className="icon-btn" aria-label="Redo" title={tipOf(redo, 'Redo')} disabled={!redo || redo.enabled === false} onClick={redo?.run}><IconRedo size={18} /></button>
         {layout !== 'phone' && <button type="button" className="icon-btn" aria-label="Settings" title={tipOf(find('file.settings'), 'Settings')} onClick={() => find('file.settings')?.run()}><IconSettings size={18} /></button>}
         {layout !== 'phone' && mode === 'studio' && <button type="button" className="icon-btn" aria-label="Browser" aria-pressed={browser} title={tipOf(find('view.browser'), 'Sounds, instruments and effects')} onClick={toggleBrowser}><IconLibrary size={18} /></button>}
         {layout !== 'phone' && mode === 'studio' && <button type="button" className="icon-btn" data-inspector-toggle aria-label="Inspector" aria-pressed={inspectorOpen} title={tipOf(find('view.inspector'), 'Inspector')} onClick={toggleInspector}><IconPanel size={18} /></button>}

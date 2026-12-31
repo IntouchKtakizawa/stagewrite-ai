@@ -26,8 +26,8 @@
 .voice-name:hover { background: var(--surface-2); }
 .voice-name:active { background: var(--surface-3); }
 .voice .icon-btn { width: 24px; height: 24px; opacity: 0.75; }
-.step { position: relative; min-width: 0; border-radius: 2px; background: var(--surface-2); touch-action: pan-y; transition: background var(--fast); }
-.step.alt { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.step { position: relative; min-width: 0; border-radius: 2px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--control-line); touch-action: pan-y; transition: background var(--fast); }
+.step.alt { background: var(--surface); }
 .step:hover { background: var(--surface-3); }
 .step.on { background: color-mix(in srgb, var(--text) 68%, var(--paper)); box-shadow: none; }
 .step.on.strong { background: var(--text); }

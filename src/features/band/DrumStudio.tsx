@@ -2,6 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type Ke
 import { engine } from '../../audio/engine';
 import { warmPatch } from '../../audio/instruments';
 import { KITS, kitPatch } from '../../audio/instruments/kits';
+import { keepStep } from '../../app/commands';
 import { useStudio } from '../../app/studio';
 import { getTransport, setPlayScope, useTransport } from '../../app/transport';
 import { MenuButton, MenuPopup, type MenuItem } from '../../components/Menu';
@@ -345,7 +346,8 @@ function Grid({ pattern, pads, padNote, keys, beats, bpm, press, edit, here, cho
   return (
     <div className="ds-scroll">
       <div ref={grid} className="ds-grid" role="group" aria-label="Steps" data-owns-arrows style={{ '--n': n } as CSSProperties}
-        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onKeyDown={onKey} onClick={onClick} onContextMenu={onMenu}>
+        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onKeyDown={onKey} onKeyUp={keepStep} aria-describedby="ds-help" onClick={onClick} onContextMenu={onMenu}>
+        <p id="ds-help" className="sr-only">Arrow keys move between the steps. Enter turns a step on or off, A makes it an accent, plus and minus change how loud it is, and Space plays the song.</p>
         <div className="ds-head" aria-hidden><span className="ds-hint">Shift-click for an accent</span>{beats.marks.map((m) => <span key={m.at} style={{ gridColumn: m.at + 2 }}>{m.label}</span>)}</div>
         {pads.map((x, i) => (
           <div key={x.note} className={`ds-lane ${x.note === padNote ? 'chosen' : ''} ${x.mute || (soloed && !x.solo) ? 'off' : ''}`}>
