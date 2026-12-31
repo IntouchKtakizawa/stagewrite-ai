@@ -92,7 +92,7 @@ export function keySignature(tonic: number, mode: ModeId): number {
   return fifths > 5 ? fifths - 12 : fifths;
 }
 
-export type MidiSong = Pick<Project, 'bpm' | 'timeSig' | 'tracks' | 'playback' | 'name'> & Partial<Pick<Project, 'tonic' | 'mode'>> & { sections?: readonly Pick<Section, 'name'>[] };
+export type MidiSong = Pick<Project, 'bpm' | 'timeSig' | 'tracks' | 'playback' | 'name'> & Partial<Pick<Project, 'tonic' | 'mode'>> & { sections?: readonly Pick<Section, 'name' | 'key'>[] };
 
 export interface MidiOptions {
   /** Include the chords, bass and drums the band plays. On unless switched off. */
@@ -120,7 +120,13 @@ export function buildMidi(arr: Arrangement, song: MidiSong, { band = true }: Mid
     ...writtenSignatures(arr.metres).map(({ tick, ts }): Ev => ({ tick: Math.round(tick), rank: RANK.meta, data: [0xff, 0x58, 0x04, ts.num, Math.log2(ts.den), Math.min(255, (pulseTicks(ts) / PPQ) * 24), 8] })),
   ];
   if (song.tonic !== undefined && song.mode) {
-    conductor.push({ tick: 0, rank: RANK.meta, data: [0xff, 0x59, 0x02, keySignature(song.tonic, song.mode) & 255, song.mode === 'minor' || song.mode === 'harmonic' ? 1 : 0] });
+    const own = { tonic: song.tonic, mode: song.mode };
+    let last = '';
+    for (const { start, key } of [{ start: 0, key: song.sections?.[arr.segments[0]?.sectionIndex]?.key ?? own }, ...arr.segments.map((s) => ({ start: s.start, key: song.sections?.[s.sectionIndex]?.key ?? own }))]) {
+      const data = [keySignature(key.tonic, key.mode) & 255, key.mode === 'minor' || key.mode === 'harmonic' ? 1 : 0];
+      if (data.join() !== last) conductor.push({ tick: Math.round(start), rank: RANK.meta, data: [0xff, 0x59, 0x02, ...data] });
+      last = data.join();
+    }
   }
   for (const seg of arr.segments) {
     const name = song.sections?.[seg.sectionIndex]?.name;
