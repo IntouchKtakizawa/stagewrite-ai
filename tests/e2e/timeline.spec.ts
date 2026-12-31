@@ -75,10 +75,10 @@ test('moving, trimming, duplicating and deleting each take one undo', async ({ p
 });
 
 test('recording from an input makes a clip on a new track', async ({ page }) => {
-  await page.getByRole('button', { name: 'Record', exact: true }).click();
+  await page.getByRole('button', { name: 'Record audio' }).click();
   await expect(page.locator('.arr-live')).toBeVisible();
   await page.waitForTimeout(3500);
-  await page.getByRole('button', { name: 'Record', exact: true }).click();
+  await page.getByRole('button', { name: 'Record audio' }).click();
   await expect(clips(page)).toHaveCount(1);
   await expect(page.locator('.arr-head[aria-label="Recording"]')).toBeVisible();
   await expect(page.locator('.arr-clip path')).toHaveCount(1);
