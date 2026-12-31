@@ -239,11 +239,11 @@ const plan = (c: Cut) => {
   return { head, loop, times, frames: head + loop * times + AFTER };
 };
 
-/** Bytes that are kept on the device, and bytes of memory while a song with it is open. */
-export function sizeOf(zones: readonly FontZone[]): { stored: number; memory: number } {
+/** Bytes that are kept on the device, and bytes of memory while a song with it is open and plays at `rate`. */
+export function sizeOf(zones: readonly FontZone[], rate = 48000): { stored: number; memory: number } {
   const all = new Map(zones.map((z) => [cutKey(z), z]));
   let stored = 0, memory = 0;
-  for (const z of all.values()) { const sides = z.right ? 2 : 1, { frames } = plan(z.cut); stored += 44 + frames * 2 * sides; memory += (frames * 48000 * 4 * sides) / z.cut.rate; }
+  for (const z of all.values()) { const sides = z.right ? 2 : 1, { frames } = plan(z.cut); stored += 44 + frames * 2 * sides; memory += (frames * rate * 4 * sides) / z.cut.rate; }
   return { stored, memory };
 }
 

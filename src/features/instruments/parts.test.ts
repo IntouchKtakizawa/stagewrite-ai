@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { commonName, loudFromName, octaveOff, partsFrom, rootFromName, spreadKeys, type Take } from './parts';
+import { addParts, commonName, loudFromName, octaveOff, partsFrom, rootFromName, spreadKeys, type Take } from './parts';
 
 describe('names of files', () => {
   it('say which note was played', () => {
@@ -36,6 +36,13 @@ describe('parts', () => {
     expect(z.map((x) => x.sound)).toEqual(['asset:soft', 'asset:middle', 'asset:hard']);
     for (let v = 0; v < 128; v++) expect(z.filter((x) => v >= x.soft && v <= x.loud)).toHaveLength(1);
     expect(z.every((x) => x.low === 0 && x.high === 127)).toBe(true);
+  });
+  it('that are added leave keys that were set by hand alone', () => {
+    const made = partsFrom([take('a', 48), take('b', 72)]), more = partsFrom([take('c', 60)]);
+    expect(addParts(made, more).map((x) => [x.root, x.low, x.high])).toEqual([[48, 0, 54], [72, 67, 127], [60, 55, 66]]);
+    const own = [{ ...made[0], high: 90 }, made[1]];
+    expect(addParts(own, more)).toEqual([...own, { ...more[0], low: 60, high: 60 }]);
+    expect(addParts([], more)).toEqual(more);
   });
   it('keep everything but their keys when they are spread again', () => {
     const z = { ...partsFrom([take('a', 40)])[0], tune: 0.5, soft: 10, params: { decay: 1 } };

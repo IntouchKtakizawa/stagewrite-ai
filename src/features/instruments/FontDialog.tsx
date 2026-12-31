@@ -4,7 +4,7 @@ import { FontError, openFont, readPreset, sizeOf, type FontPreset, type FontVoic
 import { Dialog } from '../../components/ui';
 import { pitchName } from '../pianoroll/names';
 import { stopTrying, tryEntry } from './load';
-import { endTry, homeOf, importFont, megabytes, MOST_MEMORY, tooLarge, tryFont } from './make';
+import { endTry, homeOf, importFont, megabytes, memoryOf, noRoom, tryFont } from './make';
 
 const why = (e: unknown) => (e instanceof FontError ? e.message : (e as { problem?: string } | null)?.problem === 'full' ? 'There is no room left on this device for these sounds.' : 'This SoundFont could not be read.');
 /** Presets shown at once. The search finds the others. */
@@ -35,7 +35,7 @@ function Chooser({ file, onClose }: { file: File; onClose: () => void }) {
     try {
       const voice = readPreset(font!, preset.index), problem = voice.zones.length ? null : 'This preset has no sound that can be used.';
       setChosen({ preset, voice, problem });
-      const large = problem ? null : await tooLarge(studio.api.current(), voice);
+      const large = problem ? null : await noRoom(studio.api.current(), memoryOf(voice));
       if (large) setChosen((c) => (c?.preset === preset ? { ...c, problem: large } : c));
     } catch (e) { setChosen({ preset, voice: null, problem: why(e) }); }
   };
@@ -57,7 +57,7 @@ function Chooser({ file, onClose }: { file: File; onClose: () => void }) {
   };
 
   if (!font) return <div className="dialog-body">{error ? <p role="alert" className="field-error">{error}</p> : <p role="status">Reading {file.name}…</p>}</div>;
-  const v = chosen?.voice, size = v && sizeOf(v.zones), keys = v?.zones.length ? [Math.min(...v.zones.map((z) => z.low)), Math.max(...v.zones.map((z) => z.high))] : null;
+  const v = chosen?.voice, size = v && { stored: sizeOf(v.zones).stored, memory: memoryOf(v) }, keys = v?.zones.length ? [Math.min(...v.zones.map((z) => z.low)), Math.max(...v.zones.map((z) => z.high))] : null;
   return (
     <>
       <div className="dialog-body font-choose">
@@ -82,7 +82,7 @@ function Chooser({ file, onClose }: { file: File; onClose: () => void }) {
       </div>
       <footer className="dialog-foot">
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
-        <button type="button" className="btn" disabled={!v?.zones.length || !size || size.memory > MOST_MEMORY || hearing || step !== null} onClick={() => { void hear(); }}>{hearing ? 'Loading…' : 'Hear it'}</button>
+        <button type="button" className="btn" disabled={!v?.zones.length || !!chosen?.problem || hearing || step !== null} onClick={() => { void hear(); }}>{hearing ? 'Loading…' : 'Hear it'}</button>
         <button type="button" className="btn primary" aria-describedby={`${id}about`} disabled={!v || !!chosen?.problem || step !== null} onClick={() => { void add(); }}>{step !== null ? 'Importing…' : 'Add to song'}</button>
       </footer>
     </>

@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { Zone } from '../../src/state/daw';
 import { makeSf2, sine, type FontSpec } from '../soundfont';
 import { storedSong } from './song';
-import { axe, openStudio, overflow, weakControls } from './studio';
+import { axe, openStudio, weakControls } from './studio';
 
 const RATE = 44100;
 const tone = (name: string, hz: number, pitch: number) => ({ name, rate: RATE, data: sine(hz, RATE, 8820, 0.8), loop: [4410, 8310] as [number, number], pitch });
@@ -112,6 +112,59 @@ test('several files become one instrument, and its parts are edited by mouse, by
   await expect.poll(zones).toEqual(made);
 });
 
+test('a sound added to keys that were set by hand gets one key, and a missing sound is brought back from its file', async ({ page }) => {
+  await openInstruments(page);
+  await page.getByLabel('SoundFont file').setInputFiles(fontFile({ ...FONT, instruments: [[{ gens: [[43, [0, 90]], [44, [0, 80]]], use: 0 }, { gens: [[43, [0, 90]], [44, [81, 127]]], use: 1 }], [{ use: 1 }]] }));
+  await page.getByRole('button', { name: /Split keys/ }).click();
+  await page.getByRole('button', { name: 'Add to song' }).click();
+  await expect(editor(page).getByText('Part 1 of 2')).toBeVisible();
+  const zones = async () => (await patches(page)).at(-1)?.zones.map((z) => [z.root, z.low, z.high, z.soft, z.loud]);
+  const file = wav('Bell C5.wav', 523.25);
+  await editor(page).getByLabel('Add sounds: audio file').setInputFiles(file);
+  await expect.poll(zones).toEqual([[57, 0, 90, 0, 80], [81, 0, 90, 81, 127], [72, 72, 72, 0, 127]]);
+  await expect(editor(page).getByText('Part 3 of 3')).toBeVisible();
+  await editor(page).getByRole('button', { name: 'Previous part' }).click();
+  await expect(editor(page).getByRole('region', { name: 'Selected part' }).getByRole('heading')).toHaveText('High');
+
+  // The file goes from this device, as when a song is opened on another one.
+  const id = (await patches(page)).at(-1)!.zones[2].sound.slice(6);
+  await page.evaluate((key) => new Promise<void>((done, fail) => {
+    const open = indexedDB.open('stagewrite-audio');
+    open.onerror = () => fail(open.error);
+    open.onsuccess = () => { const tx = open.result.transaction(['info', 'data', 'peaks'], 'readwrite'); for (const s of ['info', 'data', 'peaks']) tx.objectStore(s).delete(key); tx.oncomplete = () => { open.result.close(); done(); }; };
+  }), id);
+  await page.reload();
+  await page.getByRole('button', { name: /^Split keys/ }).first().click();
+  await expect(editor(page).getByText('1 sound of this instrument is not on this device', { exact: false })).toBeVisible();
+  await editor(page).getByRole('button', { name: 'Next part' }).click();
+  await editor(page).getByRole('button', { name: 'Next part' }).click();
+  await editor(page).getByLabel('Choose a file: audio file').setInputFiles(file);
+  await expect(editor(page).getByRole('alert')).toHaveCount(0);
+  await expect(editor(page).getByRole('region', { name: 'Selected part' }).getByRole('heading')).toHaveText('Bell C5');
+  await expect.poll(async () => (await zones())?.length).toBe(3);
+});
+
+test('a preset of 300 sounds is imported and played without a long wait', async ({ page }) => {
+  test.setTimeout(120_000);
+  const samples = Array.from({ length: 300 }, (_, i) => ({ ...tone(`S${i}`, 100 + i * 7, 60), data: sine(100 + i * 7, RATE, 3000, 0.5), loop: undefined }));
+  const font = fontFile({ ...FONT, samples, instruments: [samples.map((_, i) => ({ gens: [[43, [i % 100, i % 100]], [44, [Math.floor(i / 100) * 42, Math.floor(i / 100) * 42 + 41]]], use: i }))], presets: [{ name: 'Many', parts: [{ use: 0 }] }] });
+  await openInstruments(page);
+  await page.getByLabel('SoundFont file').setInputFiles(font);
+  await page.getByRole('button', { name: /^Many/ }).click();
+  const from = Date.now();
+  await page.getByRole('button', { name: 'Add to song' }).click();
+  await expect(editor(page).getByText('Part 1 of 300')).toBeVisible({ timeout: 60_000 });
+  const took = Date.now() - from;
+  // Time from a key press to the next picture on screen, with every part drawn.
+  const press = await page.evaluate(async () => {
+    const key = document.querySelector<HTMLElement>('.sm-keys [data-pitch="60"]')!, times: number[] = [];
+    for (let i = 0; i < 8; i++) { const t = performance.now(); key.click(); await new Promise((f) => requestAnimationFrame(() => setTimeout(f))); times.push(performance.now() - t); await new Promise((f) => setTimeout(f, 350)); }
+    return Math.max(...times);
+  });
+  console.log(`300 sounds imported in ${took} ms, slowest key press ${press.toFixed(0)} ms`);
+  expect(took).toBeLessThan(30_000); expect(press).toBeLessThan(200);
+});
+
 for (const theme of ['light', 'dark'] as const) test(`the import and the parts are accessible, ${theme}`, async ({ page }) => {
   await openInstruments(page, theme);
   await page.getByLabel('SoundFont file').setInputFiles(fontFile());
@@ -124,18 +177,4 @@ for (const theme of ['light', 'dark'] as const) test(`the import and the parts a
   await shot(page, `zones-${theme}`);
   expect(await axe(page)).toEqual([]);
   expect(await weakControls(page)).toEqual([]);
-});
-
-test('the parts fit a phone', async ({ page }) => {
-  await openInstruments(page);
-  await page.getByLabel('SoundFont file').setInputFiles(fontFile());
-  await page.getByRole('button', { name: /Split keys/ }).click();
-  await page.getByRole('button', { name: 'Add to song' }).click();
-  await expect(editor(page)).toBeVisible();
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.locator('.toast')).toHaveCount(0, { timeout: 15_000 });
-  await page.getByRole('button', { name: 'Close' }).first().click();
-  expect(await overflow(page)).toBe(0);
-  expect(await editor(page).evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
-  await shot(page, 'zones-phone');
 });

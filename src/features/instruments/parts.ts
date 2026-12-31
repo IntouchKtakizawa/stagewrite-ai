@@ -37,6 +37,12 @@ export function spreadKeys(zones: readonly Zone[]): Zone[] {
   return zones.map((z) => { const i = roots.indexOf(z.root); return { ...z, low: i ? Math.floor((roots[i - 1] + z.root) / 2) + 1 : 0, high: i < roots.length - 1 ? Math.floor((z.root + roots[i + 1]) / 2) : 127 }; });
 }
 
+/** New parts beside those that are there. When those share the keyboard by their root notes, all do so again. Keys that were set by hand are left alone, and a new part then has only its own key. */
+export function addParts(zones: readonly Zone[], more: readonly Zone[]): Zone[] {
+  const even = spreadKeys(zones).every((z, i) => z.low === zones[i].low && z.high === zones[i].high);
+  return zones.length ? (even ? spreadKeys([...zones, ...more]) : [...zones, ...more.map((z) => ({ ...z, low: z.root, high: z.root }))]) : [...more];
+}
+
 export interface Take { sound: SoundRef; name: string; root: number; loud: number | null }
 /** Parts from recordings: by key, and where one key has several, by loudness. */
 export function partsFrom(takes: readonly Take[]): Zone[] {

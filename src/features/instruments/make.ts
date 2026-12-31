@@ -7,7 +7,7 @@ import { engine } from '../../audio/engine';
 import { dropSounds, holdSound, refsOf } from '../../audio/instruments/sounds';
 import { cutKey, FontError, readCut, sizeOf, wav16, type FontVoice, type FontZone, type Piece16, type SoundFont } from '../../audio/soundfont/sf2';
 import { detectPitch, toNote } from '../../audio/tuner';
-import { audioKeys, deleteAssets, listAssets, listAudio, writeAudio, type AudioStore } from '../../state/assets';
+import { audioKeys, deleteAssets, listAssets, listAudio, writeAudio, type AssetInfo, type AudioStore } from '../../state/assets';
 import { parsePatch, type Patch, type SoundRef, type Zone, type ZonesPatch } from '../../state/daw';
 import type { Project } from '../../state/project';
 import { importSounds, refreshLibrary, type Imported } from '../sampler/library';
@@ -15,8 +15,8 @@ import { addPatchTrack } from '../sampler/make';
 import { parseOwn, saveOwn } from './library';
 import { commonName, loudFromName, octaveOff, partsFrom, rootFromName } from './parts';
 
-/** Most memory the sounds of all instruments of a song may take. Playback holds a little more than this, and what is over would be silent. */
-export const MOST_MEMORY = 320 * 2 ** 20;
+/** Most memory the sounds of all instruments of a song may take. Playback holds twice this, because an export at another rate has a copy of its own. What is over would be silent. */
+export const MOST_MEMORY = 190 * 2 ** 20;
 export const megabytes = (n: number) => (n < 1e5 ? 'under 0.1 MB' : `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} MB`);
 /** Loudness of the middle key, in dB below full, that brings a font to about the level of the built-in instruments. */
 const LEVEL = -23;
@@ -32,18 +32,15 @@ function loudness({ channels, rate }: Piece16): number {
   return 10 * Math.log10(Math.max(1e-9, ...four));
 }
 
-/** Memory that the recordings of the instruments in a song take. */
-export async function memoryOf(p: Pick<Project, 'tracks'>): Promise<number> {
-  const ids = new Set(p.tracks.flatMap((t) => (t.patch ? refsOf(t.patch) : [])).filter((r) => r.startsWith('asset:')).map((r) => r.slice(6)));
-  return ids.size ? (await listAssets()).filter((a) => ids.has(a.id)).reduce((n, a) => n + a.seconds * a.channels * 48000 * 4, 0) : 0;
+const inMemory = (list: readonly Pick<AssetInfo, 'seconds' | 'channels'>[]) => list.reduce((n, a) => n + a.seconds * a.channels * engine.ensure().sampleRate * 4, 0);
+/** Why sounds of this size cannot be used in this song, or null. `also` are recordings to count that the song does not use yet. */
+export async function noRoom(p: Pick<Project, 'tracks'>, own: number, also: readonly string[] = []): Promise<string | null> {
+  const here = new Set(p.tracks.flatMap((t) => (t.patch ? refsOf(t.patch) : []))), more = new Set(also.filter((id) => !here.has(`asset:${id}`)));
+  const infos = here.size || more.size ? await listAssets() : [], need = own + inMemory(infos.filter((a) => more.has(a.id))), used = inMemory(infos.filter((a) => here.has(`asset:${a.id}`)));
+  if (need > MOST_MEMORY) return `These sounds would need ${megabytes(need)} of memory. The instruments of a song can use up to ${megabytes(MOST_MEMORY)}.`;
+  return need && used + need > MOST_MEMORY ? `The instruments of this song already use ${megabytes(used)} of memory, and this needs ${megabytes(need)}. Together they can use ${megabytes(MOST_MEMORY)}.` : null;
 }
-/** Why a preset cannot be used in this song, or null. */
-export async function tooLarge(p: Pick<Project, 'tracks'>, voice: FontVoice): Promise<string | null> {
-  const own = sizeOf(voice.zones).memory;
-  if (own > MOST_MEMORY) return `This sound would need ${megabytes(own)} of memory. An instrument here can use up to ${megabytes(MOST_MEMORY)}.`;
-  const used = await memoryOf(p);
-  return used + own > MOST_MEMORY ? `The instruments of this song already use ${megabytes(used)} of memory, and this one needs ${megabytes(own)}. Together they can use ${megabytes(MOST_MEMORY)}.` : null;
-}
+export const memoryOf = (voice: FontVoice) => sizeOf(voice.zones, engine.ensure().sampleRate).memory;
 
 /** Read every sound a preset plays, hand each on, and put the parts together with what came back. */
 async function patchFrom(font: SoundFont, voice: FontVoice, name: string, keep: (p: Piece16, z: FontZone, n: number) => Promise<SoundRef>, onStep?: (share: number) => void, signal?: AbortSignal): Promise<ZonesPatch> {
@@ -91,7 +88,7 @@ async function sortInto(folder: string, ids: readonly string[]) {
 
 /** Store a preset of a SoundFont and put it on a new track. False when the song was closed meanwhile or is full. What was stored is taken away again when it is given up. */
 export async function importFont(studio: Studio, font: SoundFont, voice: FontVoice, name: string, onStep?: (share: number) => void, signal?: AbortSignal): Promise<boolean> {
-  const large = await tooLarge(studio.api.current(), voice);
+  const large = await noRoom(studio.api.current(), memoryOf(voice));
   if (large) throw new FontError(large);
   const song = studio.api.current().id, before = new Set(await audioKeys('info')), ids: string[] = [];
   let patch: ZonesPatch;
@@ -117,6 +114,21 @@ function place(studio: Studio, song: string, patch: ZonesPatch): boolean {
 
 // ---------- several recordings ----------
 
+/**
+ * The search for a pitch ends at 1.5 kHz, and finds a higher note one or more octaves too low. Then only every
+ * second, third or later overtone of what it found is there: returns which.
+ */
+function overtone(x: Float32Array, rate: number, hz: number): number {
+  const power: number[] = [];
+  for (let h = 1; h <= 12 && h * hz < rate * 0.45; h++) {
+    let re = 0, im = 0;
+    for (let i = 0; i < x.length; i++) { const w = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / x.length), a = (2 * Math.PI * hz * h * i) / rate; re += w * x[i] * Math.cos(a); im += w * x[i] * Math.sin(a); }
+    power.push(re * re + im * im);
+  }
+  const most = Math.max(...power), divide = (a: number, b: number): number => (b ? divide(b, a % b) : a);
+  return power.reduce((g, p, i) => (p > most * 1e-4 ? divide(g, i + 1) : g), 0) || 1;
+}
+
 /** The pitch of a recording as a key with a fraction, or null when it has none that is plain. */
 export function hearPitch(b: AudioBuffer): number | null {
   const x = toMono(Array.from({ length: b.numberOfChannels }, (_, c) => b.getChannelData(c)));
@@ -125,7 +137,7 @@ export function hearPitch(b: AudioBuffer): number | null {
   if (peak < 0.003) return null;
   while (Math.abs(x[start]) < peak * 0.3) start++;
   // The beginning of a note is often noise, so it is heard at three later places, and two have to agree.
-  const found = [0.08, 0.2, 0.35].flatMap((s) => { const at = start + Math.round(s * b.sampleRate), got = at + 8192 <= x.length ? detectPitch(x.subarray(at, at + 8192), b.sampleRate) : null; if (!got) return []; const n = toNote(got.freq); return [n.midi + n.cents / 100]; });
+  const found = [0.08, 0.2, 0.35].flatMap((s) => { const at = start + Math.round(s * b.sampleRate), got = at + 8192 <= x.length ? detectPitch(x.subarray(at, at + 8192), b.sampleRate) : null; if (!got) return []; const n = toNote(got.freq * overtone(x.subarray(at, at + 8192), b.sampleRate, got.freq)); return [n.midi + n.cents / 100]; });
   return found.find((a, i) => found.some((c, k) => k !== i && Math.abs(a - c) < 0.3)) ?? null;
 }
 
@@ -162,10 +174,13 @@ export const sayRoots = (m: Made): string => [
   m.imported.failed.length && `${count(m.imported.failed.length, 'file')} could not be read`,
 ].filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase());
 
+export const idsOf = (zones: readonly Zone[]) => zones.flatMap((z) => (z.sound.startsWith('asset:') ? [z.sound.slice(6)] : []));
 /** An instrument from several files on a new track. */
 export async function makeFromFiles(studio: Studio, files: readonly File[]): Promise<boolean> {
   const song = studio.api.current().id, m = await partsOfFiles(files);
   if (!m.zones.length) { studio.toast(m.imported.failed[0] ? `No instrument was made. ${m.imported.failed[0].why}` : 'No instrument was made.', undefined, true); return false; }
+  const large = await noRoom(studio.api.current(), 0, idsOf(m.zones));
+  if (large) { studio.toast(`No instrument was made. ${large} The files are with your sounds.`, undefined, true); return false; }
   const done = place(studio, song, { type: 'zones', name: m.name.slice(0, 60), zones: m.zones, params: {} });
   if (done) studio.toast(`Made ${m.name}. ${sayRoots(m)}.`);
   return done;

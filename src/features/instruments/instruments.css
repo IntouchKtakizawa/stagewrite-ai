@@ -87,11 +87,15 @@
 .zn-edge.soft { top: 100%; } .zn-edge.loud { bottom: 100%; }
 .zn-edge.soft::after, .zn-edge.loud::after { height: 4px; width: min(100%, 28px); }
 @media (pointer: coarse) {
-  .zn-map { margin-inline: 44px; margin-block: 30px; }
-  .zn-edge.low, .zn-edge.high { width: 44px; min-height: 44px; } .zn-edge.soft, .zn-edge.loud { height: 28px; min-width: 44px; }
+  .zn-map { margin: 46px; }
+  .zn-edge.low, .zn-edge.high { width: 44px; min-height: 44px; } .zn-edge.soft, .zn-edge.loud { height: 44px; min-width: 44px; }
 }
-.zn-part h3 { overflow-wrap: anywhere; }
+.zn-part h3 { overflow-wrap: anywhere; margin: 0; }
+.zn-which { display: flex; align-items: center; gap: var(--s-2); }
+.zn-which small { color: var(--muted); font-size: var(--t-sm); white-space: nowrap; }
+.zn-back { rotate: 180deg; }
 .zn-fields { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-2) var(--s-3); padding-bottom: var(--s-3); }
+.zn-fields .num { width: 100px; }
 .zn-acts { display: flex; flex: 1 1 280px; gap: var(--s-2); }
 .zn-acts .select { width: 170px; }
 .zn-acts .btn { flex: none; }

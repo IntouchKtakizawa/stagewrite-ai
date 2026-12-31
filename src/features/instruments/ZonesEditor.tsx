@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, 
 import { useStudio } from '../../app/studio';
 import { engine } from '../../audio/engine';
 import { loadPatches } from '../../audio/instruments';
+import { IconChevron } from '../../components/Icons';
 import { NumberField } from '../../components/NumberField';
 import { DAW_LIMITS, type Zone, type ZonesPatch } from '../../state/daw';
 import type { Track } from '../../state/project';
@@ -9,16 +10,16 @@ import { parsePitch } from '../inspector/song';
 import { pitchName } from '../pianoroll/names';
 import { Dial, Toggle } from '../sampler/Dial';
 import { Keyboard } from '../sampler/Keyboard';
-import { useLibrary } from '../sampler/library';
+import { importSounds, useLibrary } from '../sampler/library';
 import { hasTrack, sayImport, setPatch } from '../sampler/patch';
 import { FileButton, Head, MissingSound, SoundSelect } from '../sampler/shared';
 import { useNotes } from '../sampler/useNotes';
 import { useSoundDrop } from '../sampler/useSoundDrop';
 import { assetIn, useSnap, useWave } from '../sampler/useWave';
 import { WaveHandle, WaveView, type View } from '../sampler/WaveView';
-import { partsOfFiles, sayRoots } from './make';
+import { idsOf, noRoom, partsOfFiles, sayRoots } from './make';
 import { paramsOf, withParam } from './params';
-import { newZone, spreadKeys } from './parts';
+import { addParts, newZone, spreadKeys } from './parts';
 
 const decibels = (gain: number) => 20 * Math.log10(Math.max(1e-4, gain));
 const EDGES = [['low', 'Lowest key'], ['high', 'Highest key'], ['soft', 'Softest velocity'], ['loud', 'Loudest velocity']] as const;
@@ -36,8 +37,8 @@ export function ZonesEditor({ track, patch }: { track: Track; patch: ZonesPatch 
   const at = Math.min(picked, patch.zones.length - 1), zone = patch.zones[at] as Zone | undefined;
   const notes = useNotes(studio, track, patch, armed), files = useMemo(() => [...new Set(patch.zones.map((z) => z.sound))].join(' '), [patch.zones]), latest = useRef(patch);
   useEffect(() => { latest.current = patch; });
-  // Keys are played at once, so every sound is fetched when the editor opens.
-  useEffect(() => { let gone = false; loadPatches([latest.current], engine.ensure()).then((m) => { if (!gone) setMissing(m); }, () => { /* each part says so when it is opened */ }); return () => { gone = true; }; }, [files]);
+  // Keys are played at once, so every sound is fetched when the editor opens, and again when a missing one is back.
+  useEffect(() => { let gone = false; loadPatches([latest.current], engine.ensure()).then((m) => { if (!gone) setMissing(m); }, () => { /* each part says so when it is opened */ }); return () => { gone = true; }; }, [files, sounds]);
 
   const change = (f: (p: ZonesPatch) => ZonesPatch, key?: string) => setPatch(studio, track.id, (p) => (p.type === 'zones' ? f(p) : p), key);
   const set = (f: (z: Zone) => Zone, key?: string) => change((p) => ({ ...p, zones: p.zones.map((z, i) => (i === at ? f(z) : z)) }), key && `part-${at}-${key}`);
@@ -48,16 +49,22 @@ export function ZonesEditor({ track, patch }: { track: Track; patch: ZonesPatch 
       const m = await partsOfFiles(list);
       if (!m.zones.length) { sayImport(toast, m.imported); return; }
       if (!hasTrack(studio, track.id)) return;
+      const large = await noRoom(api.current(), 0, idsOf(m.zones));
+      if (large) { toast(`Nothing was added. ${large}`, undefined, true); return; }
       const first = latest.current.zones.length, room = DAW_LIMITS.zones - first;
       if (room < m.zones.length) toast(`An instrument holds up to ${DAW_LIMITS.zones} parts, so some were left out.`);
-      undoable(`Added ${m.zones.length} ${m.zones.length === 1 ? 'part' : 'parts'}. ${sayRoots(m)}.`, (p) => { const all = [...p.zones, ...m.zones.slice(0, room)]; return { ...p, zones: first ? spreadKeys(all) : all }; });
+      undoable(`Added ${m.zones.length} ${m.zones.length === 1 ? 'part' : 'parts'}. ${sayRoots(m)}.`, (p) => ({ ...p, zones: addParts(p.zones, m.zones.slice(0, room)) }));
       setPicked(first);
     } catch { toast('The sounds could not be added. There may be no room left on this device.', undefined, true); } finally { setBusy(false); }
   };
-  const addSound = (id: string) => { undoable('Added a part', (p) => ({ ...p, zones: spreadKeys([...p.zones, newZone(`asset:${id}`)]).slice(0, DAW_LIMITS.zones) })); setPicked(patch.zones.length); };
+  const addSound = (id: string) => { undoable('Added a part', (p) => ({ ...p, zones: addParts(p.zones, [newZone(`asset:${id}`)]).slice(0, DAW_LIMITS.zones) })); setPicked(patch.zones.length); };
   const { on: over, drop } = useSoundDrop((d) => { if (d.assetId) addSound(d.assetId); else if (d.files) void add(d.files); });
-  const nameOf = (z: Zone) => sounds.find((s) => `asset:${s.info.id}` === z.sound)?.info.name.replace(/\.[^.]*$/, '') ?? 'Missing sound';
+  const names = useMemo(() => new Map(sounds.map((s) => [`asset:${s.info.id}`, s.info.name.replace(/\.[^.]*$/, '')])), [sounds]);
+  const nameOf = (z: Zone) => names.get(z.sound) ?? 'Missing sound';
   const keys = (z: Zone) => (z.low === z.high ? pitchName(z.low, flats) : `${pitchName(z.low, flats)} to ${pitchName(z.high, flats)}`);
+  /** Another sound for the chosen part. The same file again brings back one that was missing. */
+  const replace = (id: string) => set((z) => (z.sound === `asset:${id}` ? z : { ...z, sound: `asset:${id}`, loopStart: 0, loopEnd: 0 }));
+  const replaceFile = async (list: File[]) => { const r = await importSounds(list.slice(0, 1)); sayImport(toast, r); const got = r.added[0] ?? r.known[0]; if (got && hasTrack(studio, track.id)) replace(got.id); };
   const hear = (z: Zone) => { const pitch = Math.min(z.high, Math.max(z.low, z.root)); notes.press(pitch, Math.max(1, Math.round((z.soft + z.loud) / 2))); setTimeout(() => notes.lift(pitch), 500); };
   const octave = (by: number) => undoable(`Moved all root notes ${by > 0 ? 'up' : 'down'} an octave`, (p) => ({ ...p, zones: p.zones.map((z) => ({ ...z, root: Math.min(127, Math.max(0, z.root + by)) })) }));
   const defs = paramsOf(patch);
@@ -80,7 +87,11 @@ export function ZonesEditor({ track, patch }: { track: Track; patch: ZonesPatch 
               <ZoneMap zones={patch.zones} at={at} lit={notes.lit} label={(z) => `${nameOf(z)}, ${keys(z)}`} edge={(v, e) => (e === 'low' || e === 'high' ? pitchName(v, flats) : String(v))} onPick={(i, play) => { setPicked(i); if (play) hear(patch.zones[i]); }} onEdge={(edge, to, key) => set((z) => withEdge(z, edge, to), key)} />
               <Keyboard key={track.id} notes={notes} root={zone.root} flats={flats} />
               <section className="sm-panel zn-part" aria-label="Selected part">
-                <h3>{nameOf(zone)}</h3>
+                <div className="zn-which">
+                  <button type="button" className="icon-btn" aria-label="Previous part" title="Previous part" disabled={at === 0} onClick={() => { setPicked(at - 1); hear(patch.zones[at - 1]); }}><IconChevron className="zn-back" size={15} /></button>
+                  <button type="button" className="icon-btn" aria-label="Next part" title="Next part" disabled={at === patch.zones.length - 1} onClick={() => { setPicked(at + 1); hear(patch.zones[at + 1]); }}><IconChevron size={15} /></button>
+                  <h3>{nameOf(zone)}</h3><small>Part {at + 1} of {patch.zones.length}</small>
+                </div>
                 <div className="zn-fields">
                   {([['low', 'From key'], ['high', 'To key'], ['root', 'Root note']] as const).map(([k, label]) => (
                     <span key={k} className="sm-field"><span>{label}</span><NumberField value={zone[k]} min={0} max={127} label={label} format={(v) => pitchName(v, flats)} parse={parsePitch} onChange={(v, key) => set((z) => (k === 'root' ? { ...z, root: v } : withEdge(z, k, v)), key)} /></span>
@@ -90,10 +101,10 @@ export function ZonesEditor({ track, patch }: { track: Track; patch: ZonesPatch 
                   <span className="sm-field"><span>Tune</span><NumberField value={zone.tune} min={-48} max={48} step={0.01} coarse={0.05} label="Tune in semitones" format={(v) => `${v.toFixed(2)} st`} onChange={(tune, key) => set((z) => ({ ...z, tune }), key)} /></span>
                   <span className="sm-field"><span>Level</span><NumberField value={Math.round(decibels(zone.gain) * 10) / 10} min={-60} max={18} step={0.1} coarse={0.5} label="Level in decibels" format={(v) => `${v.toFixed(1)} dB`} onChange={(v, key) => set((z) => ({ ...z, gain: 10 ** (v / 20) }), key)} /></span>
                   <span className="sm-field"><span>Pan</span><NumberField value={Math.round(zone.pan * 100)} min={-100} max={100} label="Pan" format={(v) => (v ? `${Math.abs(v)} ${v < 0 ? 'L' : 'R'}` : 'Centre')} onChange={(v, key) => set((z) => ({ ...z, pan: v / 100 }), key)} /></span>
-                  <span className="zn-acts"><SoundSelect label="Use another sound" onPick={(id) => set((z) => ({ ...z, sound: `asset:${id}`, loopStart: 0, loopEnd: 0 }))} />
+                  <span className="zn-acts"><SoundSelect label="Use another sound" onPick={replace} />
                     <button type="button" className="btn danger" onClick={() => undoable('Removed a part', (p) => ({ ...p, zones: p.zones.filter((_, i) => i !== at) }))}>Remove part</button></span>
                 </div>
-                <PartWave key={zone.sound} zone={zone} onLoop={(loopStart, loopEnd, key) => set((z) => ({ ...z, loopStart, loopEnd }), key)} onSound={(id) => set((z) => ({ ...z, sound: `asset:${id}`, loopStart: 0, loopEnd: 0 }))} onFiles={(f) => { void add(f); }} />
+                <PartWave key={`${zone.sound} ${names.has(zone.sound)}`} zone={zone} onLoop={(loopStart, loopEnd, key) => set((z) => ({ ...z, loopStart, loopEnd }), key)} onSound={replace} onFiles={(f) => { void replaceFile(f); }} />
               </section>
               <div className="sm-groups">
                 {[...new Set(defs.map((d) => d.group))].map((g) => (

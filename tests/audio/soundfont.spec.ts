@@ -92,9 +92,10 @@ test('recordings without a note in their name are placed by listening', async ({
     const made = await T.partsOfFiles([file(261.63, 'one.wav'), file(523.25, 'two.wav'), file(130.81, 'three.wav')]);
     // Named as makers do who call middle C C3.
     const other = await T.partsOfFiles([file(261.7, 'Horn C3.wav'), file(523.3, 'Horn C4.wav')]);
-    return { roots: made.zones.map((z: { root: number }) => z.root), heard: made.heard, other: other.zones.map((z: { root: number }) => z.root), moved: other.moved, name: other.name };
+    const high = await T.partsOfFiles([file(2093, 'x.wav'), file(3520, 'y.wav'), file(55, 'z.wav')]);
+    return { high: high.zones.map((z: { root: number }) => z.root), roots: made.zones.map((z: { root: number }) => z.root), heard: made.heard, other: other.zones.map((z: { root: number }) => z.root), moved: other.moved, name: other.name };
   });
-  expect(r).toEqual({ roots: [48, 60, 72], heard: 3, other: [60, 72], moved: 1, name: 'Horn' });
+  expect(r).toEqual({ high: [33, 96, 105], roots: [48, 60, 72], heard: 3, other: [60, 72], moved: 1, name: 'Horn' });
 });
 
 test('an import that is given up leaves nothing behind, and one that is too large is refused before it is read', async ({ page }) => {
