@@ -9,7 +9,7 @@
 .io-import .dialog-foot { align-items: center; }
 
 .io-side { border-right: 1px solid var(--line); }
-.io-side > .btn { margin: 0 8px 8px; }
+.io-side > .btn { margin: 0 8px 8px; padding: 0 8px; }
 .io-formats { padding: 8px; display: grid; align-content: start; gap: 1px; }
 .io-formats label { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: var(--ctl); padding: 0 8px; border-radius: var(--r-1); cursor: pointer; }
 .io-formats label:hover { background: var(--surface-2); }

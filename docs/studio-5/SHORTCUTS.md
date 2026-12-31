@@ -17,6 +17,7 @@ Some keys work inside a control and are not listed: the arrow keys on knobs, fad
 | Open project | `⌘O` | `Ctrl+O` |
 | Import | `⌘I` | `Ctrl+I` |
 | Export | `⌘E` | `Ctrl+E` |
+| Print words and chords | `⌘P` | `Ctrl+P` |
 | Settings | `⌘,` | `Ctrl+,` |
 | Undo | `⌘Z` | `Ctrl+Z` |
 | Redo | `⌘⇧Z` or `⌘Y` | `Ctrl+Shift+Z` or `Ctrl+Y` |

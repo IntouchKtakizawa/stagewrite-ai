@@ -1,6 +1,7 @@
 // What reviewers of the finished app found in export, print, lyrics and the song library.
 import { expect, test, type Page } from '@playwright/test';
 
+const shot = async (page: Page, name: string) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }); };
 const chords = (id: string) => [0, 9, 5, 7].map((root, i) => ({ id: `${id}-c${i}`, root, quality: root === 9 ? 'm' : '', beats: 4 }));
 /** A song as version 2 stored it, which any later version reads. */
 const song = (id: string, name: string, more: Record<string, unknown> = {}) => ({
@@ -49,6 +50,7 @@ for (const [width, height] of [[1440, 900], [1024, 768], [390, 844]]) {
       return [...el.querySelectorAll('.seg > *, .input, button')].filter((x) => x.scrollWidth > x.clientWidth + 1 || x.getBoundingClientRect().right > edge + 1).map((x) => x.textContent);
     });
     expect(out).toEqual([]);
+    await shot(page, `export-${width}`);
     expect((await page.getByLabel('Artist').boundingBox())!.width).toBeGreaterThan(180);
   });
 }
@@ -122,6 +124,7 @@ test('a damaged song is named, its last version opens as a copy, and its record 
   expect(before!.sections).toBe('gone');
   const strip = page.locator('.guard');
   await expect(strip).toContainText('"Big song" could not be opened');
+  await shot(page, 'damaged');
   // Refreshing does not make it go unsaid.
   await page.reload();
   await expect(strip).toContainText('"Big song" could not be opened');
@@ -131,6 +134,7 @@ test('a damaged song is named, its last version opens as a copy, and its record 
   await page.locator('.pj-strip').getByRole('button', { name: 'Versions' }).click();
   const versions = page.getByRole('dialog', { name: 'Version history' });
   await expect(versions.getByText('good one')).toBeVisible();
+  await shot(page, 'damaged-versions');
   await expect(versions.getByRole('button', { name: 'Restore', exact: true })).toHaveCount(0);
   await expect(versions.getByRole('button', { name: 'Save a version' })).toHaveCount(0);
   await page.keyboard.press('Escape');
@@ -159,6 +163,7 @@ test('words and chords print together, alone on the page', async ({ page }) => {
   await expect(sheet).toContainText('Morning on the water');
   await expect(sheet).toContainText('Am');
   await expect(page.locator('.app')).toBeHidden();
+  await shot(page, 'sheet');
   expect(await sheet.evaluate((el) => [getComputedStyle(el).color, getComputedStyle(el).backgroundColor])).toEqual(['rgb(0, 0, 0)', 'rgb(255, 255, 255)']);
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
   await expect(sheet).toHaveCount(0);
@@ -239,17 +244,19 @@ test('old messages about a song that is gone for good say so', async ({ page }) 
   await expect(page.getByText(/storage is full/)).toHaveCount(0);
 });
 
-test('a track deleted before a refresh is in a version', async ({ page }) => {
+test('what was deleted from a new song before a refresh is in its versions', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await start(page, [song('a', 'Alpha')], {}, CURRENT);
-  await command(page, 'New song');
-  await page.goto('/favicon.svg');
-  await start(page, [song('a', 'Alpha')], { fresh: 'chords', level: 'studio' }, { 'stagewrite3:current': 'none' });
+  await start(page, [], { fresh: 'chords', level: 'studio' });
   await command(page, 'Add section');
   await expect(page.locator('.doc-state')).toHaveText('Saved');
+  await command(page, 'Delete section');
+  await expect.poll(async () => ((await records(page))[0].sections as unknown[]).length).toBe(1);
+  await page.reload();
+  await expect(page.locator('.topbar')).toBeVisible();
   await command(page, 'Version history');
-  await expect(page.locator('.pj-versions li')).toHaveCount(1);
   await expect(page.locator('.pj-versions')).toContainText('As it began');
+  await expect(page.locator('.pj-versions li').first()).toContainText('Before something was deleted');
+  await expect(page.locator('.pj-versions li').first()).toContainText('added');
 });
 
 test('a sound file that was cut short says how much of it there is', async ({ page }) => {

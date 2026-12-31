@@ -63,4 +63,5 @@
   .ly-print section { margin-bottom: 6mm; }
   .ly-print h2, .ly-print .ly-own, .ly-print .ly-chords { break-after: avoid; }
   .ly-print .ly-chords { break-inside: avoid; }
+  .ly-print .ly-chords > span { border-color: #777; }
 }

@@ -21,8 +21,8 @@ export interface SheetProps { song: Project; flats: boolean; spell?: Pick<Projec
 export function Sheet({ song: p, flats, spell, paper }: SheetProps) {
   return (
     <article>
-      {partsOf(p.notes, p.sections).map(({ heading, section: s, lines }, i) => {
-        if (s && !lines.length && !s.chords.length) return null;
+      {partsOf(p.notes, p.sections).map(({ heading, section: s, lines, written }, i) => {
+        if (!written && !s!.chords.length) return null;
         const names = namesIn(p, s ?? undefined, { flats, spell }), bars = s ? chordBars(s, barTicks(sectionSig(p, s)), (c) => chordSymbol(c, names.flats, names.spell)) : [], own = s ? ownText(p, p.sections.indexOf(s), spell ? undefined : flats) : '';
         return (
           <section key={i}>

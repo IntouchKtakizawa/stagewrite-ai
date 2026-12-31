@@ -71,7 +71,7 @@ export function matchSections<T extends { name: string }>(list: readonly Block[]
 }
 
 /** A part of the song as it is read: its words, and the section whose chords belong to them. */
-export interface Part<T> extends Block { section: T | null }
+export interface Part<T> extends Block { section: T | null; /** False for a section that the text does not mention. */ written: boolean }
 /** All words in the order they were written, and the sections without words in between, where they are in the song. */
 export function partsOf<T extends { name: string }>(text: string, sections: readonly T[]): Part<T>[] {
   const list = blocks(text, sections), own = matchSections(list, sections);
@@ -79,11 +79,11 @@ export function partsOf<T extends { name: string }>(text: string, sections: read
   if (sections.length === 1 && list.length && !own.some(Boolean)) own[0] = sections[0];
   const said = new Set(own), out: Part<T>[] = [];
   let next = 0;
-  const upTo = (end: number) => { for (; next < end; next++) if (!said.has(sections[next])) out.push({ heading: sections[next].name, section: sections[next], lines: [] }); };
+  const upTo = (end: number) => { for (; next < end; next++) if (!said.has(sections[next])) out.push({ heading: sections[next].name, section: sections[next], lines: [], written: false }); };
   for (const [i, b] of list.entries()) {
     const section = own[i];
     if (section) upTo(sections.indexOf(section));
-    out.push({ ...b, section });
+    out.push({ ...b, section, written: true });
   }
   upTo(sections.length);
   return out;
