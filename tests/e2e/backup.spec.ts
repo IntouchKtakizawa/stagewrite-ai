@@ -112,3 +112,9 @@ test('without folders there is a reminder after two weeks, which a backup or a p
   await command(page, 'Settings');
   await expect(page.getByText('This browser cannot copy songs into a folder by itself')).toBeVisible();
 });
+
+test('a first visit to Projects says where songs are kept', async ({ page }) => {
+  await openStudio(page, { mode: 'projects' });
+  await expect(page.getByText('Songs are kept only in this browser, on this device.')).toBeVisible();
+  await expect(page.getByText('Save a backup now and then')).toHaveCount(0);
+});

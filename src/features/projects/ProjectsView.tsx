@@ -266,7 +266,8 @@ export function ProjectsView() {
                   : (
                     <>
                       <h2>No songs yet</h2>
-                      <p>A song is saved here as soon as you change something in it. You can also start from a template, or bring in a MIDI, MusicXML or backup file.</p>
+                      <p>A song is saved here as soon as you change something in it. You can also start from a template, or bring in a MIDI, MusicXML or backup file, or the stems of a song from another program.</p>
+                      <p>Songs are kept only in this browser, on this device. A backup keeps them safe elsewhere.</p>
                       <div><button type="button" className="btn" onClick={() => openDialog('new')}>New from template</button><button type="button" className="btn" onClick={() => openDialog('import')}>Import</button></div>
                     </>
                   )}
