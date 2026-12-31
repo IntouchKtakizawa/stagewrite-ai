@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assetsOf, newClip, parseDaw, wouldFeedBack, type ChannelStrip } from './daw';
+import { assetsOf, newClip, parseDaw, parsePatch, wouldFeedBack, type ChannelStrip, type PadsPatch } from './daw';
 import { decodeShare, encodeShare, parseProject, type Project } from './schema';
 import { addTrack, duplicateTrack, newProject, newTrack, removeTrack, restoreTrack, setChannelVolume } from './project';
 
@@ -43,6 +43,15 @@ describe('studio songs', () => {
     expect(q.clips).toEqual([]);
   });
   it('names every file it needs', () => expect([...assetsOf(studioSong())]).toEqual(['file1']));
+});
+
+describe('pads', () => {
+  it('keep being muted or soloed, and older pads are neither', () => {
+    const pad = (over: object) => (parsePatch({ type: 'pads', name: 'Kit', pads: [{ note: 36, name: 'Kick', sound: 'drum:studio-kick', ...over }] }) as PadsPatch).pads[0];
+    expect(pad({ mute: true, solo: true })).toMatchObject({ mute: true, solo: true });
+    expect(pad({})).toMatchObject({ mute: false, solo: false });
+    expect(pad({ mute: 'yes' }).mute).toBe(false);
+  });
 });
 
 describe('damaged studio data', () => {

@@ -48,7 +48,7 @@ export function useRollCommands({ studio, notes, selected, grid, snap, bar, beat
     if (!track || engine.playing) return;
     // Hearing a whole chord helps; hearing a whole verse at once does not.
     const first = list.filter((n) => selected.has(n.id));
-    for (const n of first.filter((x) => x.start === first[0].start).slice(0, 6)) void engine.preview(track.instrument, n.pitch, n.vel / 127);
+    for (const n of first.filter((x) => x.start === first[0].start).slice(0, 6)) void engine.preview(track.instrument, n.pitch, n.vel / 127, undefined, undefined, track.patch);
   };
   const pitchEdit = (what: string, fn: (n: NoteEvent[]) => NoteEvent[]) => {
     const next = fn(notes);
@@ -107,7 +107,7 @@ export function useRollCommands({ studio, notes, selected, grid, snap, bar, beat
     }
     roll.current?.revealNext();
     selectNotes([notes[i].id]);
-    if (track && !engine.playing) void engine.preview(track.instrument, notes[i].pitch, notes[i].vel / 127);
+    if (track && !engine.playing) void engine.preview(track.instrument, notes[i].pitch, notes[i].vel / 127, undefined, undefined, track.patch);
   };
 
   /** Keyboard step entry: add a note, then move on by its length, so N N N writes three notes in a row. */
@@ -121,7 +121,7 @@ export function useRollCommands({ studio, notes, selected, grid, snap, bar, beat
     const n = makeNote({ start: at, pitch, dur: Math.max(MIN_NOTE_TICKS, Math.min(newLength, length - at)), vel: like?.vel ?? 90 });
     edit((list) => placeNotes(list, [n]), { select: [n.id] });
     if (engine.playing) return;
-    void engine.preview(track.instrument, pitch, n.vel / 127);
+    void engine.preview(track.instrument, pitch, n.vel / 127, undefined, undefined, track.patch);
     const pass = activePass(segments, sectionIndex, engine.tick);
     if (pass && at + n.dur < pass.length) engine.seek(pass.start + at + n.dur);
   };
