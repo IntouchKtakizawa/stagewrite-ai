@@ -2,7 +2,8 @@
 // automation and delay compensation.
 import { expect, test, type Page } from '@playwright/test';
 
-test.beforeEach(async ({ page }) => { await page.goto('/'); await page.evaluate(setup); });
+// The app stops the engine when it opens its song, so wait until it has.
+test.beforeEach(async ({ page }) => { await page.goto('/'); await page.locator('.topbar').waitFor(); await page.waitForTimeout(300); await page.evaluate(setup); });
 
 /** Helpers that live in the page. Songs here have a clean master, so what goes in can be compared with what comes out. */
 async function setup() {

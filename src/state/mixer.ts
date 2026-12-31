@@ -4,8 +4,8 @@
 import { effectOf } from '../audio/fx/registry';
 import { fillParams, toUnit } from '../audio/fx/types';
 import { uid } from '../music/theory';
-import { DAW_LIMITS, EMPTY_STRIP, wouldFeedBack, type AutomationLane, type AutoPoint, type Bus, type ChannelStrip, type Curve, type Insert, type MasterStyle, type Send } from './daw';
-import { BAND_CHANNELS, channelVolume, isBand, updateTrack, type Project } from './project';
+import { DAW_LIMITS, EMPTY_STRIP, newClip, wouldFeedBack, type AutomationLane, type AutoPoint, type Bus, type ChannelStrip, type Curve, type Insert, type MasterStyle, type Send } from './daw';
+import { BAND_CHANNELS, channelVolume, isBand, LIMITS, newTrack, updateTrack, type Project, type Track } from './project';
 
 const MASTER = 'master';
 const BAND_NAMES: Record<string, string> = { chords: 'Chords', bass: 'Bass', drums: 'Drums', click: 'Click', master: 'Master' };
@@ -281,6 +281,49 @@ export const setCurve = (p: Project, laneId: string, ids: ReadonlySet<string>, c
 
 /** Drop lines that move something the song no longer has. */
 export const cleanLanes = (p: Project): Project => { const automation = dropLanes(p.automation, (l) => !targetExists(p, l.channel, l.target)); return automation === p.automation ? p : { ...p, automation }; };
+
+// ---------- turning a channel into a recording ----------
+
+/**
+ * True when the pan of a channel turns a stereo sound, and false for the built-in voices without effects,
+ * which are mono and follow another law (see `fit` in audio/desk.ts).
+ */
+export const pansStereo = (p: Project, id: string) => { const t = p.tracks.find((x) => x.id === id), s = stripOf(p, id); return s.inserts.length > 0 || s.sends.some((x) => x.pre) || (!!t && (t.kind !== 'instrument' || !!t.patch)); };
+
+/**
+ * The song to render to get what one channel plays, through its effects. Level, sends and output stay
+ * out of it, because the new track keeps those as live controls. So does pan, except for a mono channel,
+ * where the recording could not follow it exactly.
+ */
+export function bounceSong(p: Project, id: string): Project {
+  const baked = !pansStereo(p, id);
+  return {
+    ...p, buses: [], master: { style: 'clean', volume: 1 },
+    strips: { [id]: { ...stripOf(p, id), sends: [], output: MASTER } },
+    automation: p.automation.filter((l) => l.channel === id && (l.target.startsWith('fx:') || (baked && l.target === 'pan'))),
+    tracks: p.tracks.map((t) => ({ ...t, volume: 1, mute: false, solo: false, pan: t.id === id && baked ? t.pan : 0 })),
+  };
+}
+
+export interface Bounced { asset: string; /** Seconds of the song. */ seconds: number; /** Level that undoes what was taken off to keep the file from clipping. */ gain: number }
+
+/** Put the recording of a channel on a new audio track that takes over its level, sends and output, and mute the original. */
+export function placeBounce(p: Project, id: string, b: Bounced, trackId = freshId()): Project {
+  if (p.tracks.length >= LIMITS.tracks || (!isBand(id) && !p.tracks.some((t) => t.id === id))) return p;
+  const at = p.tracks.findIndex((t) => t.id === id), was = p.tracks[at], live = pansStereo(p, id), { mute, solo } = isBand(id) ? { mute: p.playback.mute[id], solo: p.playback.solo[id] } : was;
+  const track: Track = { ...newTrack('piano', `${channelName(p, id).slice(0, LIMITS.trackName - 10)} (bounced)`), id: trackId, kind: 'audio', volume: channelVolume(p, id), pan: live ? was?.pan ?? 0 : 0, clef: was?.clef ?? 'treble', colour: was?.colour ?? null, mute, solo };
+  const s = stripOf(p, id);
+  const lanes = p.automation.filter((l) => l.channel === id && (l.target === 'volume' || l.target.startsWith('send:') || (live && l.target === 'pan'))).slice(0, DAW_LIMITS.lanes - p.automation.length);
+  const tracks = [...p.tracks.slice(0, at + 1), track, ...p.tracks.slice(at + 1)];
+  return {
+    ...p,
+    tracks: tracks.map((t) => (t.id === id ? { ...t, mute: true, solo: false } : t)),
+    playback: isBand(id) ? { ...p.playback, mute: { ...p.playback.mute, [id]: true }, solo: { ...p.playback.solo, [id]: false } } : p.playback,
+    strips: s.sends.length || s.output !== MASTER ? { ...p.strips, [trackId]: { inserts: [], sends: s.sends, output: s.output } } : p.strips,
+    clips: [...p.clips, newClip({ trackId, name: track.name, asset: b.asset, start: 0, length: b.seconds, gain: b.gain })],
+    automation: [...p.automation, ...lanes.map((l) => ({ ...l, id: freshId(), channel: trackId, points: l.points.map((q) => ({ ...q, id: freshId() })) }))],
+  };
+}
 
 /** Every channel in the order the mixer shows them. */
 export const mixerOrder = (p: Project): string[] => [...BAND_CHANNELS, ...p.tracks.map((t) => t.id), ...p.buses.map((b) => b.id), MASTER];

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { newInsert } from '../audio/fx/registry';
 import { change, startHistory, undo } from './history';
 import {
-  addBus, addInserts, addLane, addPoint, addSend, cleanLanes, copyStrip, findInsert, groupChannels, isAutomated, loadInsertParams, moveBus, moveInsert, movePoints, newBus, pasteStrip, removeBus,
+  addBus, addInserts, bounceSong, placeBounce, addLane, addPoint, addSend, cleanLanes, copyStrip, findInsert, groupChannels, isAutomated, loadInsertParams, moveBus, moveInsert, movePoints, newBus, pasteStrip, removeBus,
   removeInsert, removeLane, removePoints, removeSend, replaceInserts, routeRefusal, setChannelPan, setCurve, setInsertAsset, setInsertOn, setInsertParams, setLaneOn, setMasterStyle, setOutput, setSend, stripOf, targetValue, updateBus,
 } from './mixer';
 import { DAW_LIMITS } from './daw';
@@ -175,6 +175,34 @@ describe('automation', () => {
     expect(cleanLanes({ ...p, strips: {} }).automation).toEqual([]);
     const inst = { ...p, automation: [{ ...p.automation[0], target: 'inst:cutoff' }] };
     expect(cleanLanes(inst)).toBe(inst);
+  });
+});
+
+describe('bouncing', () => {
+  const b = { asset: 'file', seconds: 8, gain: 1.5 };
+  it('renders the effects and leaves level, sends and output to the new track', () => {
+    let p = addSend(setOutput(addInserts(bus(bus(song(), 'a'), 'b'), 't1', [fx('eq3', 'e')]), 't1', 'a'), 't1', 'b', 0.3, true);
+    p = addLane(addLane(setChannelPan(p, 't1', 0.5), 't1', 'fx:e:low'), 't1', 'volume');
+    const r = bounceSong(p, 't1'), q = placeBounce(p, 't1', b, 'new');
+    expect([types(r, 't1'), stripOf(r, 't1').sends, stripOf(r, 't1').output, r.master, r.automation.map((l) => l.target)]).toEqual([['eq3'], [], 'master', { style: 'clean', volume: 1 }, ['fx:e:low']]);
+    expect(r.tracks[0].pan).toBe(0);
+    expect(q.tracks.map((t) => [t.id, t.kind, t.mute, t.pan])).toEqual([['t1', 'instrument', true, 0.5], ['new', 'audio', false, 0.5], ['t2', 'instrument', false, 0]]);
+    expect(stripOf(q, 'new')).toEqual({ inserts: [], sends: [{ bus: 'b', level: 0.3, pre: true }], output: 'a' });
+    expect(q.automation.filter((l) => l.channel === 'new').map((l) => l.target)).toEqual(['volume']);
+    expect(q.clips).toMatchObject([{ trackId: 'new', asset: 'file', start: 0, length: 8, gain: 1.5 }]);
+    survives(q);
+  });
+  it('prints the pan of a mono channel, which a recording could not follow', () => {
+    const p = addLane(setChannelPan(song(), 't1', -0.7), 't1', 'pan');
+    expect([bounceSong(p, 't1').tracks[0].pan, bounceSong(p, 't1').automation.length]).toEqual([-0.7, 1]);
+    const q = placeBounce(p, 't1', b, 'new');
+    expect([q.tracks[1].pan, q.automation.length]).toEqual([0, 1]);
+  });
+  it('works for the band and stops at the limit of tracks', () => {
+    const p = song(), q = placeBounce(p, 'drums', b, 'new');
+    expect([q.playback.mute.drums, q.tracks[0].id, q.tracks[0].volume]).toEqual([true, 'new', p.playback.mix.drums]);
+    const full = { ...p, tracks: Array.from({ length: 64 }, (_, i) => ({ ...p.tracks[0], id: `x${i}` })) };
+    expect([placeBounce(full, 'x1', b), placeBounce(p, 'gone', b)]).toEqual([full, p]);
   });
 });
 
