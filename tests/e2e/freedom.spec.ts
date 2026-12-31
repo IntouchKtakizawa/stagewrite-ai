@@ -1,5 +1,6 @@
 // Every channel can go, down to nothing, and nothing comes back until the user asks for it.
 import { expect, test, type Page } from '@playwright/test';
+import { openStudio } from './studio';
 
 const names = (page: Page) => page.locator('.arr-head').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
 const start = async (page: Page) => { await page.goto('/'); await expect(page.locator('.arr')).toBeVisible(); };
@@ -65,4 +66,21 @@ test('renames and moves a channel of the band', async ({ page }) => {
   await page.locator('.arr-head[aria-label="Low end"]').click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Move up' }).click();
   expect((await names(page)).indexOf('Low end')).toBe(at - 1);
+});
+
+test('a part the band plays becomes a track with notes to edit, and comes back with one undo', async ({ page }) => {
+  await openStudio(page, { mode: 'studio', editor: 'mixer', pane: 'editor' });
+  const names = () => page.locator('.arr-head').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+  const before = await names();
+  await page.getByRole('button', { name: 'Bass menu' }).click();
+  await page.getByRole('menuitem', { name: /^Turn into a track/ }).click();
+  await expect(page.locator('.pr-scroll')).toBeVisible();
+  expect(await names()).toEqual(before);
+  await page.getByRole('button', { name: 'Bass menu' }).click();
+  await expect(page.getByRole('menuitem', { name: /^Duplicate with notes/ })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: /^Turn into a track/ })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('ControlOrMeta+z');
+  await page.getByRole('button', { name: 'Bass menu' }).click();
+  await expect(page.getByRole('menuitem', { name: /^Turn into a track/ })).toBeVisible();
 });

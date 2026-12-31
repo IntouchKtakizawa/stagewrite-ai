@@ -9,7 +9,8 @@ import { stepsPerBar } from '../../music/timing';
 import {
   addBand, addTrack, BAND_CHANNELS, bandName, hasBand, isBand, LIMITS, newTrack, setLook, startBand, updatePlayback, updateTrack, type Project,
 } from '../../state/project';
-import { DAW_LIMITS } from '../../state/daw';
+import { DAW_LIMITS, type BandChannel } from '../../state/daw';
+import { writeOut } from '../../state/writeOut';
 import { freeze, holds, isFrozen, unfreeze } from '../../state/freeze';
 import { addBus, addInserts, busOf, channelName, copyStrip, groupChannels, moveBus, newBus, pasteStrip, placeBounce, removeInsert, setChannelPan, setOutput, updateBus } from '../../state/mixer';
 import {
@@ -87,6 +88,16 @@ export function useChannelActions() {
     if (wanted > 1) setView({ picked: new Set(made) });
     setUi({ trackId: made[0] });
   };
+  /** What the band plays, as notes to edit. It no longer follows the chords or the beat. */
+  const intoTrack = (part: BandChannel) => {
+    const done = writeOut(p, part);
+    if (!done) return;
+    update(() => done.project);
+    setUi({ trackId: done.id });
+    showEditor('piano');
+    toast(`${bandName(p, part)} is now a track with notes of its own. It no longer follows the ${part === 'drums' ? 'beat' : 'chords'}.`);
+  };
+
   /** Delete channels of the band, tracks and buses alike, as one step that can be undone. */
   const remove = (...ids: string[]) => {
     const before = api.current(), order = choosable(before), gone = order.filter((id) => ids.includes(id));
@@ -342,6 +353,7 @@ export function useChannelActions() {
         { id: 'rename', label: 'Rename', rule: true, run: startRename },
         ...stepItems([id]),
         folderItem([id]),
+        { id: 'write', label: 'Turn into a track', hint: full ? fullHint : 'Notes you can edit', disabled: full, run: () => intoTrack(id) },
         { id: 'hide', label: 'Hide', run: () => hide([id]) },
         ...sounds, ...comp, ...withIcon(id),
         { id: 'delete', label: 'Delete track', danger: true, rule: true, run: () => remove(id) },
