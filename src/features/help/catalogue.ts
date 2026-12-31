@@ -144,6 +144,7 @@ export const CATALOGUE: readonly Row[] = [
   ['song', 'takes.previous', 'Edit', 'Previous take', ['Alt+Shift+V']],
   ['song', 'view.panenext', 'View', 'Go to the next part of the window', ['F6']],
   ['song', 'view.paneprevious', 'View', 'Go to the previous part of the window', ['Shift+F6']],
+  ['song', 'view.snap', 'View', 'Snap to the grid', []],
   ['song', 'view.zoomin', 'View', 'Zoom arrangement in', ['Alt+X']],
   ['song', 'view.zoomout', 'View', 'Zoom arrangement out', ['Alt+C']],
   ['song', 'view.zoomfit', 'View', 'Fit song', ['Alt+Z']],
