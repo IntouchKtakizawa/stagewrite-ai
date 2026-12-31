@@ -34,7 +34,7 @@ const TONE: ParamDef = { id: 'lowpass', name: 'Tone', min: 20, max: 20000, def: 
 export function PadsEditor({ track, patch }: { track: Track; patch: PadsPatch }) {
   const studio = useStudio(), { toast, api } = studio;
   const root = useRef<HTMLDivElement>(null);
-  const [chosen, setChosen] = useState(PAD_BASE), [bankChosen, setBank] = useState(0), [always, setAlways] = useState(false), [armed, setArmed] = useState(false), [snap, setSnap] = useState(true);
+  const [chosen, setChosen] = useState(PAD_BASE), [bankChosen, setBank] = useState(0), [always, setAlways] = useState(false), [snap, setSnap] = useState(true);
   const [plan, setPlan] = useState<Slice[] | null>(null), [draft, setDraft] = useState<{ at: number; to: number } | null>(null), [saving, setSaving] = useState(false);
   const banks = banksOf(patch), bank = banks.includes(bankChosen) || bankChosen <= Math.max(...banks) + 1 ? bankChosen : 0;
   // The pad may have gone with an undo.
@@ -42,7 +42,7 @@ export function PadsEditor({ track, patch }: { track: Track; patch: PadsPatch })
   const pad = patch.pads.find((p) => p.note === selected) ?? null;
   const ref = pad?.sound ?? patch.pads[0]?.sound, assetId = assetIn(ref);
   const sound = useWave(assetId), { sound: known } = useFacts(assetId), snapTo = useSnap(sound.buffer, snap);
-  const notes = useNotes(studio, track, patch, armed);
+  const notes = useNotes(patch);
   const select = useCallback((note: number) => { setChosen(note); setBank(Math.floor((note - PAD_BASE) / 16)); }, []);
   usePadKeys(root, always, bank, notes, select);
 
@@ -119,7 +119,7 @@ export function PadsEditor({ track, patch }: { track: Track; patch: PadsPatch })
 
   return (
     <div ref={root} className="sm" tabIndex={-1} aria-label="Pads editor" role="region">
-      <Head track={track} patch={patch} assetId={assetId} armed={armed} onArm={setArmed}>
+      <Head track={track} patch={patch} assetId={assetId}>
         <button type="button" className={`sm-toggle ${always ? 'on' : ''}`} aria-pressed={always} title="Play the pads with 1 to 4, Q to R, A to F and Z to V wherever you are in the workspace. Without this they play while the sampler has the focus" onClick={() => setAlways(!always)}><IconPiano size={15} />Pad play</button>
       </Head>
       <div className="sm-body">

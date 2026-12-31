@@ -114,7 +114,7 @@ function Controls({ place: { insert, channel }, effect, failure }: { place: Inse
   const heldText = (d: ParamDef) => (heldBy(d.id) ? HELD : undefined);
   const control = (d: ParamDef) => (d.options
     ? <Choice key={d.id} def={d} value={saved[d.id]} held={heldText(d)} onChange={(v) => commit({ [d.id]: v })} />
-    : <ParamKnob key={d.id} def={d} value={saved[d.id]} held={heldText(d)} onPreview={(v) => show({ [d.id]: v })} onCommit={(v, key) => commit({ [d.id]: v }, key)} />);
+    : <ParamKnob key={d.id} def={d} value={saved[d.id]} held={heldText(d)} learn={`${channel}|fx:${insert.id}:${d.id}`} onPreview={(v) => show({ [d.id]: v })} onCommit={(v, key) => commit({ [d.id]: v }, key)} />);
   const shown = bands ? effect.params.filter((d) => !/\d$/.test(d.id) || d.id.endsWith(String(band + 1))) : effect.params.filter((d) => !d.hidden);
   const groups = [...new Set(shown.map((d) => (bands && /\d$/.test(d.id) ? `Band ${band + 1}` : d.group ?? '')))].map((name) => ({ name, defs: shown.filter((d) => (bands && /\d$/.test(d.id) ? `Band ${band + 1}` : d.group ?? '') === name) }));
   return (

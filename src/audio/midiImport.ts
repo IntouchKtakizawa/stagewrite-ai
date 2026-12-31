@@ -7,7 +7,8 @@ import { newProject, newTrack } from '../state/project';
 import type { TempoPoint } from '../music/tempo';
 import { DAW_LIMITS } from '../state/daw';
 import { sameKey } from '../state/keys';
-import { LIMITS, MAX_SONG_TICKS, type Project, type Section, type SongKey } from '../state/schema';
+import { CONTROL, LIMITS, MAX_SONG_TICKS, type ControlPoint, type Project, type Section, type SongKey } from '../state/schema';
+import { BEND_MAX, BEND_RANGE, movesIn, thinned } from './controls';
 import { DRUM_VOICES, instrumentForProgram, instrumentLabel, type DrumPattern, type DrumVoice, type InstrumentId } from './presets';
 import { parseMidi, type MidiFile, type MidiNote, type MidiPart } from './midiParse';
 
@@ -196,7 +197,7 @@ export function importMidi(bytes: Uint8Array, fileName = 'Imported song'): Impor
     warnings.push(`A song can hold ${LIMITS.tracks} tracks. Left out: ${list(lost.map((p, i) => p.name || `Track ${i + 1}`))} (${count(lost.reduce((n, p) => n + p.notes.length, 0), 'note')}).`);
   }
   const standIns = new Map<string, string>();
-  let programChanges = 0, bends = 0, pedal = false, otherControls = false;
+  let programChanges = 0, otherControls = false;
   const perTrack = new Map<number, number>();
   for (const p of kept) perTrack.set(p.track, (perTrack.get(p.track) ?? 0) + 1);
   const parts = kept.map((p, i) => {
@@ -206,9 +207,8 @@ export function importMidi(bytes: Uint8Array, fileName = 'Imported song'): Impor
     const first = p.notes[0].tick;
     const program = atOrBefore(programs, first)?.program;
     if (new Set(programs.filter((x) => x.tick >= first).map((x) => x.program).concat(program ?? [])).size > 1) programChanges++;
-    bends += p.pitchBends;
-    pedal ||= p.controls.some((c) => c.controller === 64 && c.value >= 64);
-    otherControls ||= p.controls.some((c) => c.controller === 1 || (c.tick > first && [7, 10, 11].includes(c.controller)));
+    otherControls ||= p.controls.some((c) => c.tick > first && (c.controller === 7 || c.controller === 10));
+    const bend = bendRange(controls);
     let instrument: InstrumentId;
     if (program === undefined) instrument = NAME_HINTS.find(([re]) => re.test(p.name))?.[1] ?? 'piano';
     else {
@@ -232,8 +232,9 @@ export function importMidi(bytes: Uint8Array, fileName = 'Imported song'): Impor
         volume: volume ? Math.round((volume / 127) * 100) / 100 : 0.8,
         pan: pan === undefined ? 0 : Math.round(Math.max(-1, (pan - 64) / 63) * 100) / 100,
         clef: mean < 57 ? 'bass' as const : 'treble' as const,
+        ...(bend === BEND_RANGE ? {} : { bend }),
       },
-      notes,
+      notes, moves: movesOf(controls, p, at),
     };
   });
 
@@ -260,6 +261,10 @@ export function importMidi(bytes: Uint8Array, fileName = 'Imported song'): Impor
     warnings.push(`One part can hold ${LIMITS.notesPerPart.toLocaleString('en-GB')} notes in a section. ${count(lost, 'note')} at the end did not fit.`);
   }
 
+  let still = 0;
+  for (const s of sections) for (const [id, points] of Object.entries(s.controls ?? {})) if (points.length > LIMITS.controls) { still++; s.controls![id] = points.slice(0, LIMITS.controls); }
+  if (still) warnings.push(`One part can hold ${LIMITS.controls.toLocaleString('en-GB')} movements of pedals and wheels in a section. The rest did not fit in ${count(still, 'part')}.`);
+
   // --- drums
   let pattern: DrumPattern | null = null;
   if (drums.length) {
@@ -285,8 +290,7 @@ export function importMidi(bytes: Uint8Array, fileName = 'Imported song'): Impor
   // --- everything else that has no home here
   if (standIns.size) warnings.push(`Closest sounds used: ${list([...standIns].map(([from, to]) => `${from} plays as ${to}`))}.`);
   if (programChanges) warnings.push(`${count(programChanges, 'track')} changed instrument part way through. The first instrument is used for the whole track.`);
-  if (pedal) warnings.push('Sustain pedal is not imported, so pedalled notes may sound shorter.');
-  if (bends || otherControls) warnings.push('Pitch bends, modulation and volume changes during the song are not imported.');
+  if (otherControls) warnings.push('Volume and pan changes during the song are not imported.');
   if (file.unclosed) warnings.push(`${count(file.unclosed, 'note')} had no end in the file and were held to the end of the track.`);
   if (file.missingTracks) warnings.push(`The file promises ${count(file.missingTracks, 'more track')} than it holds. It may be incomplete.`);
   if (!parts.length && !pattern) throw new Error('This MIDI file only holds drums that are not one repeating bar, so there is nothing StageWrite can import.');
@@ -315,6 +319,24 @@ export function importMidi(bytes: Uint8Array, fileName = 'Imported song'): Impor
   };
 }
 
+/** Semitones that the pitch wheel goes, where the file says so. */
+function bendRange(controls: MidiPart['controls']): number {
+  let high = 127, low = 127;
+  for (const c of controls) {
+    if (c.controller === 101) high = c.value;
+    else if (c.controller === 100) low = c.value;
+    else if (c.controller === 6 && !high && !low && c.value) return Math.min(BEND_MAX, c.value);
+  }
+  return BEND_RANGE;
+}
+
+/** Pedals and wheels of a part, in song ticks. */
+function movesOf(controls: MidiPart['controls'], p: MidiPart, at: (tick: number) => number): ControlPoint[] {
+  const kept = [CONTROL.sustain, CONTROL.modulation, CONTROL.expression].map((n) => controls.filter((c) => c.controller === n).map((c): ControlPoint => ({ tick: at(c.tick), control: n, value: c.value / 127 })));
+  const bends = p.bends.map((b): ControlPoint => ({ tick: at(b.tick), control: CONTROL.bend, value: b.value / 16384 })), pressure = p.pressure.map((b): ControlPoint => ({ tick: at(b.tick), control: CONTROL.pressure, value: b.value / 127 }));
+  return [...kept, bends, pressure].flatMap(thinned).sort((a, b) => a.tick - b.tick);
+}
+
 /** A new metre begins a new section, and a note cannot reach into it: what is held is played again there. Returns how many were divided. */
 function divideHeld(parts: { notes: NoteEvent[] }[], metres: Metres): number {
   let divided = 0;
@@ -333,7 +355,7 @@ function divideHeld(parts: { notes: NoteEvent[] }[], metres: Metres): number {
 }
 
 /** One section, or one for each change of metre, and each change of key and marker that sits on a bar line with nothing held across it. */
-function splitSections(file: MidiFile, parts: { track: { id: string }; notes: NoteEvent[] }[], metres: Metres, song: TimeSignature, total: number, at: (tick: number) => number, signed: { tick: number; key: SongKey }[]): { sections: Section[]; unusedMarkers: number; unusedKeys: number } {
+function splitSections(file: MidiFile, parts: { track: { id: string }; notes: NoteEvent[]; moves: ControlPoint[] }[], metres: Metres, song: TimeSignature, total: number, at: (tick: number) => number, signed: { tick: number; key: SongKey }[]): { sections: Section[]; unusedMarkers: number; unusedKeys: number } {
   const cuts: { start: number; name: string }[] = metres.slice(1).map((m) => ({ start: m.tick, name: '' }));
   let unusedMarkers = 0, unusedKeys = 0;
   // The furthest end of any note that begins before a tick tells whether something is held across it.
@@ -368,12 +390,14 @@ function splitSections(file: MidiFile, parts: { track: { id: string }; notes: No
   if (cuts.length > LIMITS.sections) { unusedMarkers += cuts.length - LIMITS.sections; cuts.length = LIMITS.sections; }
   const sections = cuts.map((c, i): Section => {
     const end = cuts[i + 1]?.start ?? total, { ts } = metreAt(metres, c.start), key = keys.findLast((k) => k.start <= c.start)?.key;
-    const notes: Record<string, NoteEvent[]> = {};
+    const notes: Record<string, NoteEvent[]> = {}, controls: Record<string, ControlPoint[]> = {};
     for (const p of parts) {
       const mine = p.notes.filter((n) => n.start >= c.start && (n.start < end || i === cuts.length - 1)).map((n) => ({ ...n, start: n.start - c.start }));
       if (mine.length) notes[p.track.id] = sortNotes(mine);
+      const moves = movesIn(p.moves, c.start, end);
+      if (moves.length) controls[p.track.id] = moves;
     }
-    return { id: uid(), name: (c.name || (metres.length > 1 || keys.length > 1 ? `Part ${i + 1}` : '')).slice(0, LIMITS.sectionName), ...(sameTs(ts, song) ? {} : { timeSig: ts }), ...(key && !sameKey(key, keys[0].key) ? { key } : {}), chords: [], repeat: 1, bars: Math.min(LIMITS.bars, Math.max(1, Math.round((end - c.start) / barTicks(ts)))), notes };
+    return { id: uid(), name: (c.name || (metres.length > 1 || keys.length > 1 ? `Part ${i + 1}` : '')).slice(0, LIMITS.sectionName), ...(sameTs(ts, song) ? {} : { timeSig: ts }), ...(key && !sameKey(key, keys[0].key) ? { key } : {}), chords: [], repeat: 1, bars: Math.min(LIMITS.bars, Math.max(1, Math.round((end - c.start) / barTicks(ts)))), notes, ...(Object.keys(controls).length ? { controls } : {}) };
   });
   return { sections, unusedMarkers, unusedKeys };
 }

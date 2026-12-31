@@ -33,9 +33,9 @@ const withEdge = (z: Zone, edge: Edge, to: number): Zone => {
 /** Several recordings over the keyboard: which one plays where, and how. */
 export function ZonesEditor({ track, patch }: { track: Track; patch: ZonesPatch }) {
   const studio = useStudio(), { toast, api, flats } = studio, { sounds } = useLibrary();
-  const [armed, setArmed] = useState(false), [picked, setPicked] = useState(0), [busy, setBusy] = useState(false), [missing, setMissing] = useState<readonly string[]>([]);
+  const [picked, setPicked] = useState(0), [busy, setBusy] = useState(false), [missing, setMissing] = useState<readonly string[]>([]);
   const at = Math.min(picked, patch.zones.length - 1), zone = patch.zones[at] as Zone | undefined;
-  const notes = useNotes(studio, track, patch, armed), files = useMemo(() => [...new Set(patch.zones.map((z) => z.sound))].join(' '), [patch.zones]), latest = useRef(patch);
+  const notes = useNotes(patch), files = useMemo(() => [...new Set(patch.zones.map((z) => z.sound))].join(' '), [patch.zones]), latest = useRef(patch);
   useEffect(() => { latest.current = patch; });
   // Keys are played at once, so every sound is fetched when the editor opens, and again when a missing one is back.
   useEffect(() => { let gone = false; loadPatches([latest.current], engine.ensure()).then((m) => { if (!gone) setMissing(m); }, () => { /* each part says so when it is opened */ }); return () => { gone = true; }; }, [files, sounds]);
@@ -71,7 +71,7 @@ export function ZonesEditor({ track, patch }: { track: Track; patch: ZonesPatch 
 
   return (
     <div className="sm" tabIndex={-1} aria-label="Instrument editor" role="region">
-      <Head track={track} patch={patch} assetId={null} armed={armed} onArm={setArmed} items={[
+      <Head track={track} patch={patch} assetId={null} items={[
         { id: 'spread', label: 'Spread parts over the keys', hint: 'From their root notes', rule: true, disabled: !zone, run: () => undoable('Spread the parts over the keys', (p) => ({ ...p, zones: spreadKeys(p.zones) })) },
         { id: 'up', label: 'All root notes an octave up', disabled: !zone, run: () => octave(12) }, { id: 'down', label: 'All root notes an octave down', disabled: !zone, run: () => octave(-12) },
       ]}>

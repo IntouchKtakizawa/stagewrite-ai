@@ -20,6 +20,7 @@ const NEWER: Record<string, (p: Project) => Project> = {
   grid: (p) => ({ ...p, patterns: [{ id: 'x', name: 'x', steps: 12, grid: 160, swing: 0, humanize: 0, lanes: [] }] }),
   roll: (p) => ({ ...p, patterns: [{ id: 'x', name: 'x', steps: 16, swing: 0, humanize: 0, lanes: [{ note: 36, steps: [{ at: 0, vel: 100, prob: 1, roll: 3 }] }] }] }),
   lead: (p) => ({ ...p, patterns: [{ id: 'x', name: 'x', steps: 16, swing: 0, humanize: 0, lanes: [] }], blocks: [{ id: 'b', trackId: 'keys', patternId: 'x', start: 0, length: 960, lead: 480 }] }),
+  bend: (p) => ({ ...p, tracks: [{ ...p.tracks[0], bend: 12 }] }),
   arp: (p) => ({ ...p, tracks: [{ ...p.tracks[0], arp: { order: 'up', rate: 240, octaves: 2, gate: 0.5 } }] }),
   zones: (p) => ({ ...p, tracks: [{ ...p.tracks[0], patch: { type: 'zones', name: 'z', params: {}, zones: [{ sound: 'asset:a', low: 0, high: 60, soft: 0, loud: 127, root: 50, tune: 0, gain: 1, pan: 0, loopStart: 0, loopEnd: 0, params: { decay: 2, choke: 1 } }] } }] }),
   groups: (p) => ({ ...p, timeSig: { num: 8, den: 8, groups: [3, 3, 2] } }), sectionGroups: section({ timeSig: { num: 5, den: 8, groups: [2, 3] } }),

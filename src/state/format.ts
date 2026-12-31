@@ -12,7 +12,7 @@ export const OLD_FORMAT = 4;
 
 type Song = Pick<Project, 'tracks' | 'sections' | 'timeSig'> & Omit<DawState, 'clips' | 'buses' | 'markers' | 'master' | 'freezes'>;
 
-const newInTrack = (t: Track) => !!t.arp || t.patch?.type === 'zones';
+const newInTrack = (t: Track) => !!t.arp || t.bend !== undefined || t.patch?.type === 'zones';
 const newInSection = (s: Section) => !!(s.key || s.drums || s.controls || s.colour !== undefined || s.timeSig?.groups);
 const plainTs = ({ groups: _g, ...ts }: TimeSignature): TimeSignature => ts;
 
@@ -35,6 +35,7 @@ export function newerParts(p: Song): string[] {
   add(p.sections.some((s) => !!s.key), 'key changes');
   add(p.sections.some((s) => !!s.drums), 'beats of single sections');
   add(p.sections.some((s) => !!s.controls), 'pedal, wheel and pitch bend');
+  add(p.tracks.some((t) => t.bend !== undefined), 'how far pitch bend goes');
   add(p.sections.some((s) => s.colour !== undefined), 'colours of sections');
   return out;
 }
@@ -64,7 +65,7 @@ export function forVersion4(p: Project): Project {
     automation: p.automation.map((l) => ({ ...l, points: l.points.map((q) => (q.curve === 'slow' || q.curve === 'fast' ? { ...q, curve: 'linear' as const } : q)) })),
     patterns: p.patterns.filter((x) => !x.grid).map((x) => ({ ...x, lanes: x.lanes.map((l) => ({ ...l, steps: l.steps.map(({ roll: _r, ...s }) => s) })) })),
     blocks: p.blocks.filter((b) => !p.patterns.find((x) => x.id === b.patternId)?.grid).map(({ lead: _l, ...b }) => b),
-    tracks: p.tracks.map(({ arp: _a, ...t }) => (t.patch?.type === 'zones' ? { ...t, patch: null } : t)),
+    tracks: p.tracks.map(({ arp: _a, bend: _b, ...t }) => (t.patch?.type === 'zones' ? { ...t, patch: null } : t)),
     sections: p.sections.map(({ key: _k, drums: _d, controls: _c, colour: _h, ...s }) => (s.timeSig ? { ...s, timeSig: plainTs(s.timeSig) } : s)),
   };
 }

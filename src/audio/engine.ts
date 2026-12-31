@@ -217,8 +217,10 @@ class Engine {
   }
 
   /** Start a note that sounds until the returned function is called, for playing live from a keyboard. */
-  hold(instrument: InstrumentId, pitch: number, vel = 0.8, channel = 'preview', patch: Patch | null = null): () => void {
+  hold(instrument: InstrumentId, pitch: number, vel = 0.8, channel = 'preview', patch: Patch | null = null, bend?: number): () => void {
     const ctx = this.ensure();
+    // Given how far it bends, the note follows the wheels of a keyboard: see `wheel`.
+    if (bend !== undefined) this.desk.performer(channel, bend);
     if (patch) {
       void loadPatches([patch], ctx);
       const voices = this.desk.patchNote(patch, { pitch, time: ctx.currentTime, dur: HOLD_SECONDS, vel }, channel);
@@ -228,6 +230,11 @@ class Engine {
     if (isSampled(instrument)) void loadSamples([nearestSamples(instrument, pitch)[0].path], ctx);
     const voice = this.desk.note({ instrument, pitch, time: ctx.currentTime, dur: HOLD_SECONDS, vel }, channel);
     return () => voice?.stop(ctx.currentTime, 0.14);
+  }
+
+  /** Move a wheel under what is played by hand. */
+  wheel(control: number, value: number, bend: number, channel = 'preview') {
+    if (this.ctx) this.desk.performer(channel, bend).set(control, value, this.ctx.currentTime);
   }
 
   subscribe(l: Listener) { this.listeners.add(l); return () => { this.listeners.delete(l); }; }
@@ -262,6 +269,8 @@ class Engine {
 
   /** How the song has run against the audio clock since playback started: every loop, jump and tempo change. */
   get journey(): readonly Anchor[] { return this.trail; }
+  /** Time of the audio clock whose sound was heard at a moment of the page clock, in milliseconds. */
+  heardAt(ms: number): number { return this.ctx ? this.heardTime() - (performance.now() - ms) / 1000 : 0; }
 
   /** Move the playhead. While playing, the music jumps there at once. */
   seek(tick: number) {
@@ -271,13 +280,14 @@ class Engine {
   }
 
   /** While nothing plays, automated controls stand where their lines are at the playhead. */
-  private rest() { if (this.ctx && this.player) this.player.desk.prime(this.restTick, this.ctx.currentTime); }
+  private rest() { if (this.ctx && this.player) this.player.prime(this.restTick, this.ctx.currentTime); }
 
   /** Drop everything that is sounding or due, and carry on from `tick`. */
   private jump(tick: number) {
     const time = this.ctx!.currentTime + START_DELAY;
     this.player!.silence();
     this.anchorAt(tick, time);
+    this.player!.prime(tick, time);
     this.chase(tick, time);
     this.schedule();
   }
@@ -308,6 +318,9 @@ class Engine {
     return a.time + a.tempo.between(a.tick, tick);
   }
 
+  /** What playback goes round at the moment, or null when it goes straight on. */
+  get round(): { start: number; end: number } | null { return this.opts ? this.boundary().loop : null; }
+
   /** The loop as it can be played now: a region that has fallen off the end of a shorter song is ignored. */
   private loop(): { start: number; end: number } | null {
     const l = this.opts.loop;
@@ -331,14 +344,15 @@ class Engine {
   update(opts: Partial<TransportOptions>, arr?: Arrangement) {
     const changed = !!arr && arr !== this.arr;
     const looping = this.playing && this.boundary().loop !== null;
+    const moves = changed && arr.moves !== this.arr.moves;
     const before = this.arr.clips, wasFrozen = this.arr.frozen ?? [];
     if (arr) this.arr = arr;
     if (opts.mix) this.setMix(opts.mix);
     if (!this.opts) { if (opts.desk && opts.bpm !== undefined) this.opts = opts as TransportOptions; return; }
-    const was = this.tempo, desk = opts.desk && opts.desk !== this.opts.desk ? opts.desk : null, lanes = desk && desk.lanes !== this.opts.desk?.lanes;
+    const was = this.tempo, desk = opts.desk && opts.desk !== this.opts.desk ? opts.desk : null, lanes = (desk && desk.lanes !== this.opts.desk?.lanes) || moves;
     this.opts = { ...this.opts, ...opts };
     const tempoChanged = !this.tempo.same(was);
-    if (this.player) this.player.patches = this.arr.patches ?? {};
+    if (this.player) { this.player.patches = this.arr.patches ?? {}; if (moves) this.player.setMoves(this.arr.moves); }
     if (desk) this.player?.desk.apply(desk);
     if (!this.playing || !this.ctx) { if (lanes) this.rest(); return; }
     if (tempoChanged) {
@@ -391,9 +405,9 @@ class Engine {
 
   /** After an edit of the automation: follow the new lines from here. */
   private refitLines() {
-    const now = this.ctx!.currentTime + 0.005, tick = this.tickAt(now), { desk } = this.player!;
-    desk.prime(Math.min(tick, this.cursor), now);
-    if (tick < this.cursor) desk.automate(tick, this.cursor, (t) => this.timeOf(t));
+    const now = this.ctx!.currentTime + 0.005, tick = this.tickAt(now), player = this.player!;
+    player.prime(Math.min(tick, this.cursor), now);
+    if (tick < this.cursor) player.automate(tick, this.cursor, (t) => this.timeOf(t));
   }
 
   /** After an edit: the end may have moved past the playhead, or to behind it. */
@@ -420,7 +434,7 @@ class Engine {
   private wrap(start: number, time: number) {
     this.anchor(start, time);
     this.cursor = start;
-    this.player!.desk.prime(start, time);
+    this.player!.prime(start, time);
     this.chase(start, Math.max(time, this.ctx!.currentTime));
   }
 
@@ -461,6 +475,7 @@ class Engine {
     if (this.last <= 0) return { started: false, failed: 0 };
     this.player!.prune(opts.mix);
     this.player!.patches = arr.patches ?? {};
+    this.player!.setMoves(arr.moves);
     // The levels go first: the desk connects an effect only to a channel it knows.
     this.setMix(opts.mix);
     if (opts.desk) this.player!.desk.apply(opts.desk);
@@ -492,7 +507,7 @@ class Engine {
     this.anchorAt(tick, t0);
     this.countInEnd = countIn ? t0 : 0;
     this.countInSpt = this.tempo.spt(tick);
-    this.player!.desk.prime(tick, Math.max(ctx.currentTime, t0 - 0.01));
+    this.player!.prime(tick, Math.max(ctx.currentTime, t0 - 0.01));
     this.playing = true;
     this.lookahead = document.hidden ? LOOKAHEAD_HIDDEN : LOOKAHEAD_VISIBLE;
     document.addEventListener('visibilitychange', this.onVisibility);
@@ -600,7 +615,7 @@ class Engine {
     this.anchor(tick, now);
     this.cursor = tick;
     this.player!.dropClips(new Set());
-    this.player!.desk.prime(tick, now);
+    this.player!.prime(tick, now);
     this.chase(tick, now);
   }
 
@@ -608,7 +623,7 @@ class Engine {
     const { notes, metres } = this.arr;
     const { humanize, metronome } = this.opts;
     const { tempo } = this;
-    this.player!.desk.automate(from, to, (t) => this.timeOf(t));
+    this.player!.automate(from, to, (t) => this.timeOf(t));
     this.scheduleClips(from, to, now, end);
     for (let i = firstAt(notes, from); i < notes.length && notes[i].tick < to; i++) {
       const n = notes[i];

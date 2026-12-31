@@ -10,6 +10,8 @@ import type { DeskSpec } from './mix';
 import { startClip } from './clips/play';
 import type { AudioClip, Patch } from '../state/daw';
 import { startPatch, type PatchNote } from './instruments';
+import { BEND_RANGE, type ControlLine, type Moves } from './controls';
+import { leadVoice, Performer } from './perform';
 
 export { buildMaster, MASTER_LATENCY, type ChannelMix } from './master';
 
@@ -33,6 +35,9 @@ export class Player {
   readonly out: AudioNode;
   /** Sounds of tracks that do not use a built-in instrument. */
   patches: Readonly<Record<string, Patch>> = {};
+  /** Pedals and wheels of the song, by channel, and how far each channel bends. */
+  private lines: Readonly<Record<string, readonly ControlLine[]>> = {};
+  private performers = new Map<string, Performer>();
   private mix: Record<string, ChannelMix> = {};
   private live = new Set<Live>();
   private clips = new Set<LiveClip>();
@@ -50,7 +55,38 @@ export class Player {
 
   setMix(mix: Record<string, ChannelMix>) { this.mix = { ...this.mix, ...mix }; this.desk.setMix(mix); }
   /** Forget channels of deleted tracks. Call while nothing is sounding. */
-  prune(keep: Record<string, ChannelMix>) { this.desk.prune(keep); this.mix = { ...keep }; }
+  prune(keep: Record<string, ChannelMix>) {
+    this.desk.prune(keep);
+    this.mix = { ...keep };
+    for (const [id, p] of this.performers) if (!(id in keep)) { p.dispose(); this.performers.delete(id); }
+  }
+
+  // ---------- pedals and wheels ----------
+
+  /** What moves a channel. Made when it is first needed: a channel without wheels has nothing in its path. */
+  performer(channel: string, range?: number): Performer {
+    let p = this.performers.get(channel);
+    if (!p) this.performers.set(channel, p = new Performer(this.ctx));
+    if (range !== undefined) p.setRange(range);
+    return p;
+  }
+  setMoves(moves?: Moves) {
+    // One that has nothing to follow any more is told so once, and then rests.
+    const gone = Object.keys(this.lines).filter((id) => !moves?.controls[id]);
+    this.lines = moves?.controls ?? {};
+    for (const id of Object.keys(this.lines)) this.performer(id, moves!.bends[id] ?? BEND_RANGE);
+    for (const id of gone) this.performers.get(id)?.prime([], 0, this.ctx.currentTime);
+  }
+  /** Put everything that lines move where it is at `tick`, from `time` on. */
+  prime(tick: number, time: number) {
+    this.desk.prime(tick, time);
+    for (const id of Object.keys(this.lines)) this.performers.get(id)?.prime(this.lines[id], tick, time);
+  }
+  /** Follow all lines from one place to the next. Stretches must be given in order and without gaps. */
+  automate(from: number, to: number, timeOf: (tick: number) => number) {
+    this.desk.automate(from, to, timeOf);
+    for (const id of Object.keys(this.lines)) this.performers.get(id)?.follow(this.lines[id], from, to, timeOf);
+  }
   level(id: string): Level { return this.desk.level(id); }
 
   private add(voice: Voice | null, channel: string, tag: Live['tag'] = null): Voice | null {
@@ -58,6 +94,8 @@ export class Player {
     const entry: Live = { voice, channel, tag };
     this.live.add(entry);
     voice.onended = () => { this.live.delete(entry); };
+    const lead = this.performers.get(channel);
+    if (lead) leadVoice(lead, voice);
     return voice;
   }
 
@@ -82,13 +120,15 @@ export class Player {
   /** Null when the instrument's sample has not loaded. */
   note(n: NoteSpec, channel: string): Voice | null {
     this.makeRoom(n.time);
-    return this.add(startNote(this.ctx, this.desk.voices(channel), n), channel);
+    const p = this.performers.get(channel), dest = this.desk.voices(channel);
+    return this.add(startNote(this.ctx, p?.into(dest) ?? dest, n), channel);
   }
 
   /** Play a note of a patch. More than one voice may answer: an instrument can have layers. */
   patchNote(patch: Patch, n: PatchNote, channel: string): Voice[] {
     this.makeRoom(n.time);
-    const voices = startPatch(this.ctx, this.desk.stereo(channel), patch, n);
+    const p = this.performers.get(channel), dest = this.desk.stereo(channel);
+    const voices = startPatch(this.ctx, p?.into(dest) ?? dest, patch, p ? { ...n, slack: p.slack } : n);
     for (const v of voices) this.add(v, channel);
     return voices;
   }

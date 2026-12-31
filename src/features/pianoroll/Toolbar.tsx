@@ -6,22 +6,28 @@ import { IconChevron, IconMagnet, IconMore, IconPencil, IconPointer, IconTrash }
 import { MenuButton, type MenuItem } from '../../components/Menu';
 import { GRID_VALUES, type GridValue } from '../../music/timing';
 import {
-  IconFit, IconFollow, IconGhosts, IconMidi, IconQuantise, IconRecord, IconRowsShorter, IconRowsTaller, IconScaleRows, IconVelocity, IconZoomIn, IconZoomOut,
+  IconBend, IconFit, IconFollow, IconGhosts, IconMidi, IconQuantise, IconRecord, IconRowsShorter, IconRowsTaller, IconScaleRows, IconVelocity, IconZoomIn, IconZoomOut,
 } from './icons';
 import { LengthSelect } from './LengthSelect';
-import { connectMidi, disconnectMidi, midiSupported, useMidi } from './midi';
+import { arm as setArmed, useLive } from '../perform/live';
+import { setLane, useLane } from '../perform/lane';
+import { askMidi, useRecordItems } from '../perform/recordItems';
+import { disconnectMidi, useMidi } from './midi';
 import { NoteOptions } from './NoteOptions';
 import { setRoll, useRoll } from './store';
 import { isItem, useCommandButtons } from './useCommandButtons';
 
-interface Props { count: number; cramped: boolean; armed: boolean; onArm: (on: boolean) => void }
+interface Props { count: number; cramped: boolean }
 
-export function Toolbar({ count, cramped, armed, onArm }: Props) {
+export function Toolbar({ count, cramped }: Props) {
   const { api, project: p, section, track, toast } = useStudio();
   const grid = useUi((s) => s.grid);
   const snap = useUi((s) => s.snap);
   const { tool, velocity } = useRoll();
   const midi = useMidi();
+  const armed = useLive((s) => s.armed);
+  const recordItems = useRecordItems();
+  const lane = useLane().open;
   const { item, button } = useCommandButtons();
   const bar = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
@@ -44,13 +50,8 @@ export function Toolbar({ count, cramped, armed, onArm }: Props) {
   const gridLabel = GRID_VALUES.find((g) => g.value === grid)!.label;
 
   const arm = async () => {
-    if (armed) { onArm(false); return; }
-    if (await connect()) onArm(true);
-  };
-  const connect = async () => {
-    if (await connectMidi()) return true;
-    toast('MIDI access was refused. Allow MIDI devices for this site in your browser settings, then try again.');
-    return false;
+    if (armed) { setArmed(false); return; }
+    if (await askMidi(toast)) setArmed(true);
   };
   /**
    * Clicking a switch leaves the keyboard with the grid. Otherwise the next press of Space would work the
@@ -63,7 +64,6 @@ export function Toolbar({ count, cramped, armed, onArm }: Props) {
     bar.current.parentElement?.querySelector<HTMLElement>('[role="application"]')?.focus({ preventScroll: true });
   };
   const midiTitle = midi.status === 'on' ? (midi.inputs.length ? `Playing from ${midi.inputs.join(', ')}. Click to disconnect` : 'Connected. Plug in a MIDI keyboard') : 'Play from a MIDI keyboard';
-  const canMidi = midiSupported();
 
   const places: MenuItem[] = [
     ...noteTracks(p).map((t) => ({ id: t.id, label: t.name, checked: t.id === track?.id, run: () => setUi({ trackId: t.id }) })),
@@ -71,11 +71,12 @@ export function Toolbar({ count, cramped, armed, onArm }: Props) {
   ];
   const more: MenuItem[] = [
     ...(room < 1 ? [item('edit.selectAll'), item('edit.cut'), item('edit.copy'), item('edit.paste'), item('edit.duplicate'), item('notes.legato', true), item('notes.split'), item('notes.octaveUp'), item('notes.octaveDown'), item('notes.scaleUp'), item('notes.scaleDown')] : []),
-    ...(room < 2 ? [item('view.scale', true), item('view.ghosts'), item('view.velocity'), item('roll.follow')] : []),
+    ...(room < 2 ? [item('view.scale', true), item('view.ghosts'), item('view.velocity'), { id: 'lane', label: 'Pedal and wheel lane', checked: lane, run: () => setLane({ open: !lane }) }, item('roll.follow')] : []),
     ...(room < 3 ? [item('view.zoomIn', true), item('view.zoomOut'), item('view.taller'), item('view.shorter'), item('view.fit')] : []),
-    ...(room < 1 && canMidi ? [
-      { id: 'midi', label: 'MIDI keyboard', checked: midi.status === 'on', rule: true, run: () => { if (midi.status === 'on') { onArm(false); disconnectMidi(); } else void connect(); } },
+    ...(room < 1 ? [
+      { id: 'midi', label: 'MIDI keyboard', checked: midi.status === 'on', rule: true, run: () => { if (midi.status === 'on') { setArmed(false); disconnectMidi(); } else void askMidi(toast); } },
       { id: 'arm', label: 'Record while playing', checked: armed, run: () => { void arm(); } },
+      ...recordItems,
     ] : []),
     item('notes.looseTime', true), item('notes.looseVelocity'), item('notes.louder'), item('notes.softer'), item('notes.loop'),
   ].filter(isItem);
@@ -105,10 +106,12 @@ export function Toolbar({ count, cramped, armed, onArm }: Props) {
       {room < 2 && button('edit.delete', () => <IconTrash size={18} />, 'select notes first')}
       {room > 1 && <><span className="pr-rule" />{button('view.scale', IconScaleRows)}{button('view.ghosts', IconGhosts)}
         <button type="button" className="icon-btn" aria-label="Velocity lane" aria-pressed={velocity} title={cramped && velocity ? 'Velocity lane: make the editor taller to see it' : 'Velocity lane'} onClick={() => setRoll({ velocity: !velocity })}><IconVelocity /></button>
+        <button type="button" className="icon-btn" aria-label="Pedal and wheel lane" aria-pressed={lane} title="Pedal and wheel lane" onClick={() => setLane({ open: !lane })}><IconBend /></button>
         {button('roll.follow', IconFollow)}</>}
-      {room > 0 && canMidi && <><span className="pr-rule" />
-        <button type="button" className="icon-btn" aria-label="MIDI keyboard" aria-pressed={midi.status === 'on'} title={midiTitle} disabled={midi.status === 'asking'} onClick={() => { if (midi.status === 'on') { onArm(false); disconnectMidi(); } else void connect(); }}><IconMidi /></button>
-        <button type="button" className="icon-btn pr-record" aria-label="Record" aria-pressed={armed} title={armed ? 'Recording is on: press play and play your MIDI keyboard' : 'Record from a MIDI keyboard while the song plays'} onClick={() => { void arm(); }}><IconRecord /></button></>}
+      {room > 0 && <><span className="pr-rule" />
+        <button type="button" className="icon-btn" aria-label="MIDI keyboard" aria-pressed={midi.status === 'on'} title={midiTitle} disabled={midi.status === 'asking'} onClick={() => { if (midi.status === 'on') { setArmed(false); disconnectMidi(); } else void askMidi(toast); }}><IconMidi /></button>
+        <button type="button" className="icon-btn pr-record" aria-label="Record" aria-pressed={armed} title={armed ? 'Recording is on: press play and play your MIDI keyboard' : 'Record from a MIDI keyboard while the song plays'} onClick={() => { void arm(); }}><IconRecord /></button>
+        <MenuButton items={recordItems} label="Recording options" className="icon-btn pr-caret"><IconChevron size={13} /></MenuButton></>}
       <span className="pr-space" />
       {room === 3 && <>{button('view.zoomOut', IconZoomOut)}{button('view.zoomIn', IconZoomIn)}{button('view.shorter', IconRowsShorter)}{button('view.taller', IconRowsTaller)}{button('view.fit', IconFit)}</>}
       <MenuButton items={more} label="More piano roll commands"><IconMore size={18} /></MenuButton>

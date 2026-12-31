@@ -33,7 +33,7 @@ export function Level({ id, name, value, reset, onPreview, onCommit }: { id: str
   const held = isAutomated(p, id, 'volume');
   return (
     <>
-      <div className="strip-level">
+      <div className="strip-level" data-learn={`${id}|volume`}>
         <div className="strip-scale" aria-hidden>{FADER_MARKS.map((db) => <span key={db} style={{ bottom: `${gainToPos(dbToGain(db)) * 100}%` }}>{-db}</span>)}</div>
         <Fader vertical value={value} reset={reset} label={`${name} volume`} held={held ? HELD : undefined} onPreview={onPreview} onCommit={onCommit} onShow={setDraft} />
         <StereoMeter id={id} />
@@ -105,7 +105,7 @@ export function Strip({ channel: c, pan, selected, actions: a, chosen, arm }: { 
       {sounds.length ? <MenuButton className="strip-sound" label={`${c.name} sound: ${c.sound}`} title={c.sound} items={sounds}><TrackIcon id={c.icon} size={13} /><span>{c.sound}</span></MenuButton> : <div className="strip-sound strip-note">{c.sound}</div>}
       {wide ? (master ? <Rack id={c.id} name={c.name} actions={a} /> : <div className="strip-rack"><InputRow id={c.id} name={c.name} /><Rack id={c.id} name={c.name} actions={a} /></div>)
         : <button type="button" className="strip-more" aria-label={`Show the effects and sends of ${c.name}`} title="Show the effects and sends" onClick={() => turnStrip(c.id)}>{extras ? `${extras} FX` : 'FX'}{(strip.trim || strip.invert) && ', In'}</button>}
-      <div className="strip-pan">
+      <div className="strip-pan" data-learn={pan === null ? undefined : `${c.id}|pan`}>
         {pan !== null && <PanKnob value={pan} label={`${c.name} pan`} held={panHeld ? HELD : undefined} onPreview={(v) => a.previewPan(c.id, v)} onCommit={(v, key) => a.setPan(c.id, v, key)} onShow={setPanDraft} />}
         {pan !== null && <small aria-hidden>{panHeld ? 'Auto' : panLabel(panDraft ?? pan)}</small>}
       </div>

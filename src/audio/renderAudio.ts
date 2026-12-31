@@ -127,10 +127,11 @@ export async function renderPcm(arr: Arrangement, o: RenderOptions): Promise<Flo
   const absent = heard.flatMap(([id, s]) => { if (s.inserts.length) player.desk.stereo(id); return s.inserts.filter((i) => i.on && !player.desk.node(id, i.id)); });
   if (absent.length && !broken) throw new Error(`This song uses ${absent.length === 1 ? 'an effect that is' : 'effects that are'} not available here (${[...new Set(absent.map((i) => effectOf(i.type)?.name ?? i.type))].join(', ')}), so the export would not sound like the song. Bypass or remove ${absent.length === 1 ? 'it' : 'them'} and try again.`);
   player.patches = patches;
+  player.setMoves(arr.moves);
   const skip = Math.round(player.desk.latency * o.sampleRate);
   player.out.connect(ctx.destination);
   const at0 = tempo.seconds(from), timeOf = (tick: number) => tempo.seconds(tick) - at0;
-  player.desk.prime(from, 0);
+  player.prime(from, 0);
   for (const c of clips) {
     const time = timeOf(c.start), into = Math.max(0, -time), buffer = sounds.get(c);
     if (buffer) player.clip(c, buffer, Math.max(0, time), into, seconds - Math.max(0, time));
@@ -139,7 +140,7 @@ export async function renderPcm(arr: Arrangement, o: RenderOptions): Promise<Flo
   let next = 0;
   const schedule = (until: number) => {
     const to = Math.min(end, tempo.after(from, until));
-    player.desk.automate(lined, to, timeOf);
+    player.automate(lined, to, timeOf);
     lined = to;
     while (next < notes.length && timeOf(notes[next].tick) < until) {
       const n = notes[next++], time = timeOf(n.tick);

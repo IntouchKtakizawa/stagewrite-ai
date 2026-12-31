@@ -3,8 +3,9 @@ import { tempoOf } from '../music/tempo';
 import type { ModeId } from '../music/theory';
 import { writtenSignatures } from '../music/metre';
 import { PPQ, pulseTicks } from '../music/timing';
-import { noteTracks, type Project, type Section } from '../state/schema';
+import { CONTROL, noteTracks, type Project, type Section } from '../state/schema';
 import type { Arrangement, RenderedNote } from './arrange';
+import { BEND_RANGE, type ControlLine } from './controls';
 import { mixLevels } from './mix';
 import { INSTRUMENT_INFO, instrumentLabel, type DrumVoice, type InstrumentId } from './presets';
 
@@ -73,7 +74,7 @@ function untangle(notes: readonly RenderedNote[]): { start: number; end: number;
   for (const n of notes) {
     const pitch = n.drum ? DRUM_NOTES[n.drum] : n.pitch;
     const start = Math.max(0, Math.round(n.tick));
-    const end = Math.max(start + 1, Math.round(n.tick + n.dur));
+    const end = Math.max(start + 1, Math.round(n.tick + (n.held ?? n.dur)));
     const vel = Math.min(127, Math.max(1, Math.round(n.vel * 127)));
     const before = held.get(pitch);
     if (before && before.start === start) { before.end = Math.max(before.end, end); before.vel = Math.max(before.vel, vel); continue; }
@@ -83,6 +84,24 @@ function untangle(notes: readonly RenderedNote[]): { start: number; end: number;
     out.push(x);
   }
   return out;
+}
+
+/** The events of pedals and wheels. How far the pitch wheel goes comes first, for those that it is not usual for. */
+function writeMoves(ch: number, lines: readonly ControlLine[], bend: number): Ev[] {
+  const ev: Ev[] = [], cc = (tick: number, control: number, value: number) => ev.push({ tick, rank: RANK.setup, data: [0xb0 | ch, control, value] });
+  if (bend !== BEND_RANGE && lines.some((l) => l.control === CONTROL.bend)) for (const [control, value] of [[101, 0], [100, 0], [6, bend], [38, 0], [101, 127], [100, 127]]) cc(0, control, value);
+  for (const { control, points } of lines) {
+    let last = -1;
+    for (const p of points) {
+      const tick = Math.round(p.tick), value = control === CONTROL.bend ? Math.min(16383, Math.round(p.value * 16384)) : Math.round(p.value * 127);
+      if (value === last) continue;
+      last = value;
+      if (control === CONTROL.bend) ev.push({ tick, rank: RANK.setup, data: [0xe0 | ch, value & 127, value >> 7] });
+      else if (control === CONTROL.pressure) ev.push({ tick, rank: RANK.setup, data: [0xd0 | ch, value] });
+      else cc(tick, control, value);
+    }
+  }
+  return ev;
 }
 
 const RELATIVE_MAJOR: Record<ModeId, number> = { major: 0, lydian: 7, mixolydian: 5, minor: 3, dorian: 10, phrygian: 8, harmonic: 3 };
@@ -154,6 +173,8 @@ export function buildMidi(arr: Arrangement, song: MidiSong, { band = true }: Mid
       { tick: 0, rank: RANK.setup, data: [0xb0 | ch, 7, Math.round(gain * 127)] },
       { tick: 0, rank: RANK.setup, data: [0xb0 | ch, 10, Math.min(127, Math.round(64 + pan * 64))] },
     );
+    const lines = arr.moves?.controls[part.id];
+    if (lines) ev.push(...writeMoves(ch, lines, arr.moves!.bends[part.id] ?? BEND_RANGE));
     for (const n of untangle(byChannel.get(part.id)!)) {
       ev.push({ tick: n.start, rank: RANK.on, data: [0x90 | ch, n.pitch, n.vel] }, { tick: n.end, rank: RANK.off, data: [0x80 | ch, n.pitch, 64] });
     }
