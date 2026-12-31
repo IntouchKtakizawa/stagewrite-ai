@@ -75,7 +75,7 @@ export function busesThatReact(p: Pick<Project, 'buses' | 'strips'>): string[] {
 }
 
 /** File names that are safe everywhere, in order and never the same twice. */
-export function stemNames(stems: readonly Stem[], song: string): string[] {
+export function stemNames(stems: readonly Pick<Stem, 'name'>[], song: string, extension = '.wav'): string[] {
   const digits = Math.max(2, String(stems.length).length);
-  return stems.map((s, i) => `${String(i + 1).padStart(digits, '0')} ${`${song} - ${s.name}`.normalize('NFKC').replace(/[^\p{L}\p{N} ()&+,'_-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 90)}.wav`);
+  return stems.map((s, i) => `${String(i + 1).padStart(digits, '0')} ${`${song} - ${s.name}`.normalize('NFKC').replace(/[^\p{L}\p{N} ()&+,'_-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 90)}${extension}`);
 }

@@ -58,7 +58,7 @@ export async function mixdown(page: Page) {
   const { data: b } = await exportAs(page, /Audio/, () => page.getByRole('button', { name: '32-bit float' }).click());
   expect([b.readUInt16LE(20), b.readUInt16LE(22), b.readUInt32LE(24), b.readUInt16LE(34)]).toEqual([3, 2, RATE, 32]);
   const at = b.indexOf('data') + 8;
-  return Float32Array.from({ length: Math.floor((b.length - at) / 8) }, (_, i) => b.readFloatLE(at + i * 8));
+  return Float32Array.from({ length: b.readUInt32LE(at - 4) / 8 }, (_, i) => b.readFloatLE(at + i * 8));
 }
 /** How much of one frequency there is between two times. */
 export function tone(y: Float32Array, hz: number, from = 0, to = y.length / RATE) {

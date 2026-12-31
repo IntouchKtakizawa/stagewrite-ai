@@ -188,8 +188,8 @@ export async function renderPcm(arr: Arrangement, o: RenderOptions): Promise<Flo
 export interface WavResult { blob: Blob; seconds: number; /** Highest sample before conversion, where 1 is full scale. */ peak: number; /** Samples above full scale, which 16 and 24 bits cut off. */ over: number }
 
 /** Peak of a finished render. Rejects sound that no file can hold. */
-export function measure(pcm: readonly Float32Array[]) {
-  const m = peakOf(pcm);
+export const measure = (pcm: readonly Float32Array[]) => valid(peakOf(pcm));
+export function valid<T extends { peak: number }>(m: T): T {
   if (!Number.isFinite(m.peak)) throw new Error('An effect produced sound that is not valid, so nothing was saved. Bypass the effects one by one to find it.');
   return m;
 }
