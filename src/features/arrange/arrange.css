@@ -83,8 +83,8 @@
 /* Mute removes, so it is drawn in ink; solo is what is live. */
 .ms.mute[aria-pressed='true'] { background: var(--text); color: var(--paper); box-shadow: none; }
 .ms.solo[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
-.arr-head-sound { grid-area: 2 / 2; justify-self: start; max-width: 100%; margin-left: -4px; padding: 0 4px; height: 18px; border-radius: var(--r-1); font-size: var(--t-xs); color: var(--muted); text-align: left; }
-.arr-head-sound span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arr-head-sound { display: inline-flex; align-items: center; gap: 4px; grid-area: 2 / 2; justify-self: start; max-width: 100%; margin-left: -4px; padding: 0 4px; height: 18px; border-radius: var(--r-1); font-size: var(--t-xs); color: var(--muted); text-align: left; }
+.arr-head-sound span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .arr-head-sound:hover, .arr-head-sound[aria-expanded='true'] { background: var(--surface-2); color: var(--text); }
 .arr-head .fader { grid-area: 2 / 3; }
 .arr-head-more { grid-area: 1 / 4 / 3 / 5; width: 22px; height: 28px; display: grid; place-items: center; border-radius: var(--r-1); color: var(--faint); }
@@ -203,3 +203,59 @@
 .arr-mark { position: absolute; top: 2px; bottom: 2px; padding: 0 7px 0 6px; font-size: var(--t-xs); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 0 var(--r-1) var(--r-1) 0; background: var(--surface-3); color: var(--text); touch-action: none; cursor: grab; }
 .arr-mark.tempo { background: none; box-shadow: inset 1px 0 var(--text), inset 0 0 0 1px var(--line-strong); font-family: var(--font-mono); }
 .arr-mark:hover { background: var(--line-strong); }
+
+/* Several tracks at once, folders and hidden tracks */
+.arr-head.picked .arr-head-colour, .arr-head.selected.picked { box-shadow: inset 2px 0 var(--accent); }
+.track-icon { flex: none; }
+.arr[data-compact] .arr-head-name .track-icon { margin-right: 5px; vertical-align: -2px; color: var(--muted); }
+.arr-head.inside { margin-left: 8px; }
+.arr-head.inside::before { content: ''; position: absolute; left: -8px; top: 0; bottom: -1px; width: 8px; background: color-mix(in srgb, var(--folder) 45%, var(--surface)); }
+.arr-head.stack { background: var(--surface-2); }
+.arr-head.stack.selected { background: var(--surface-3); }
+.arr-head.stack.target { box-shadow: inset 0 0 0 2px var(--accent); }
+.arr-head.stack { grid-template-columns: 5px 16px minmax(0, 1fr) 56px 24px; column-gap: 4px; }
+.arr-head.stack .arr-head-name, .arr-head.stack .inline-name { grid-area: 1 / 3; }
+.arr-head.stack .arr-ms { grid-area: 1 / 4; }
+.arr-head.stack .fader { grid-area: 2 / 4; }
+.arr-head.stack .arr-head-more { grid-area: 1 / 5 / 3 / 6; }
+.arr-fold { grid-area: 1 / 2; width: 18px; height: 20px; margin-left: -1px; display: grid; place-items: center; border-radius: var(--r-1); color: var(--muted); }
+.arr-fold:hover { background: var(--surface-3); color: var(--text); }
+.arr-fold svg { transition: rotate var(--fast); }
+.arr-fold[aria-expanded='true'] svg { rotate: 90deg; }
+.arr-head-count { grid-area: 2 / 3; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-xs); color: var(--muted); }
+.arr[data-compact] .arr-head.stack { grid-template: 1fr / 5px 44px minmax(0, 1fr) 60px; column-gap: 0; }
+.arr[data-compact] .arr-head.stack .arr-fold { grid-area: 1 / 2; width: 44px; height: 44px; margin: 0; }
+.arr[data-compact] .arr-head.stack .arr-head-name, .arr[data-compact] .arr-head.stack .inline-name { grid-area: 1 / 3; }
+.arr[data-compact] .arr-head.stack .arr-ms { grid-area: 1 / 4; }
+.arr[data-phone] .arr-head.stack { grid-template: 26px 44px / 4px 44px minmax(0, 1fr); }
+.arr[data-phone] .arr-head.stack .arr-head-name { grid-area: 1 / 2 / 2 / 4; }
+.arr[data-phone] .arr-head.stack .arr-fold { grid-area: 2 / 2; }
+/* Beside the arrow there is room for one button that a finger can hit. Solo is in the menu. */
+.arr[data-phone] .arr-head.stack .ms.solo { display: none; }
+.arr[data-phone] .arr-head.stack .arr-ms { grid-area: 2 / 3; }
+.arr[data-phone] .arr-head.inside { margin-left: 4px; }
+.arr[data-phone] .arr-head.inside::before { left: -4px; width: 4px; }
+.arr-track-drop.inside { left: 13px; }
+.arr-corner-start { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.arr-hidden { height: 24px; padding: 0 6px; border-radius: var(--r-2); font-size: var(--t-xs); color: var(--muted); white-space: nowrap; text-decoration: underline; text-underline-offset: 2px; }
+.arr-hidden:hover, .arr-hidden[aria-expanded='true'] { background: var(--surface-3); color: var(--text); }
+.arr[data-compact] .arr-hidden { height: 44px; }
+.arr-hidden.foot { position: absolute; left: 0; right: 0; bottom: 0; }
+.arr-stack-row { position: absolute; inset: 4px 0; }
+.arr-stack-row i { position: absolute; translate: 0 -50%; border-radius: 1px; background: color-mix(in srgb, var(--c) 62%, var(--paper)); border-block: 1px solid var(--paper); }
+.arr-lane.muted .arr-stack-row { opacity: 0.4; }
+.arr-chosen { position: absolute; left: calc(var(--arr-head) + 12px); bottom: 12px; z-index: 9; display: flex; align-items: center; gap: 6px; padding: 5px 6px 5px 12px; border-radius: var(--r-2); background: var(--surface); border: 1px solid var(--line-strong); box-shadow: var(--lift); font-size: var(--t-sm); font-weight: 550; white-space: nowrap; }
+.arr[data-phone] .arr-chosen { left: 8px; right: 8px; }
+.arr[data-phone] .arr-chosen > span { flex: 1; }
+
+/* An empty song asks what to begin with. */
+.arr-start { position: absolute; inset: calc(var(--arr-ruler) + var(--arr-marks, 0px) + var(--arr-lane) + 1px) 0 0; z-index: 7; overflow: auto; padding: 14px 18px; background: var(--surface); }
+.arr-start h2 { margin: 0 0 10px; font-size: var(--t-md); font-weight: 600; }
+.arr-start > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 6px; max-width: 1000px; }
+.arr-start-item { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 12px; text-align: left; border-radius: var(--r-2); border: 1px solid var(--line-strong); background: var(--paper); color: var(--text); }
+.arr-start-item:hover, .arr-start-item[aria-expanded='true'] { background: var(--surface-2); }
+.arr-start-item:disabled { opacity: 0.5; }
+.arr-start-item b, .arr-start-item small { display: block; }
+.arr-start-item b { font-weight: 600; }
+.arr-start-item small, .arr-start p { font-size: var(--t-xs); color: var(--muted); }
+.arr-start p { margin: 10px 0 0; }

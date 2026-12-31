@@ -16,7 +16,7 @@ export const BAND_CHANNELS: BandChannel[] = ['chords', 'bass', 'drums'];
 /** How a channel is shown. Nothing here changes the sound. Tracks keep their name and colour themselves. */
 export interface ChannelLook { name?: string; colour?: number; icon?: string; hidden?: boolean; /** The folder it is in. */ stack?: string }
 /** A folder of tracks on the timeline and in the mixer. */
-export interface TrackStack { id: string; name: string; colour: number; closed: boolean }
+export interface TrackStack { id: string; name: string; colour: number; closed: boolean; /** The bus its tracks go through, when they share one. */ bus?: string }
 
 // ---------- recordings on the timeline ----------
 
@@ -410,7 +410,7 @@ export function parseDaw(x: Record<string, unknown>): DawState {
     // Songs from before the band could be deleted have all of it.
     band: Array.isArray(x.band) ? BAND_CHANNELS.filter((b) => (x.band as unknown[]).includes(b)) : BAND_CHANNELS,
     order: [...new Set(listOf(x.order, 1000, safeId))],
-    stacks: unique(listOf(x.stacks, DAW_LIMITS.stacks, (s): TrackStack | null => (isObj(s) ? { id: id(s.id), name: str(s.name, 40, 'Folder'), colour: colour(s.colour) ?? 0, closed: bool(s.closed, false) } : null))),
+    stacks: unique(listOf(x.stacks, DAW_LIMITS.stacks, (s): TrackStack | null => (isObj(s) ? { id: id(s.id), name: str(s.name, 40, 'Folder'), colour: colour(s.colour) ?? 0, closed: bool(s.closed, false), ...(safeId(s.bus) ? { bus: safeId(s.bus)! } : {}) } : null))),
     memo: typeof x.memo === 'string' ? x.memo.slice(0, DAW_LIMITS.memo) : '',
     automation: unique(listOf(x.automation, DAW_LIMITS.lanes, (l): AutomationLane | null => {
       if (!isObj(l)) return null;
@@ -465,6 +465,7 @@ export function cleanDaw(d: DawState, tracks: readonly { id: string }[]): DawSta
   });
   return {
     ...d, buses, strips,
+    stacks: d.stacks.some((s) => s.bus && !busIds.has(s.bus)) ? d.stacks.map(({ bus, ...s }) => (bus && busIds.has(bus) ? { ...s, bus } : s)) : d.stacks,
     freezes: Object.fromEntries(Object.entries(d.freezes).filter(([id]) => trackIds.has(id) || d.band.some((b) => b === id))),
     order: d.order.filter((id) => trackIds.has(id) || d.band.some((b) => b === id)),
     looks: Object.fromEntries(Object.entries(d.looks).filter(([id]) => known.has(id)).map(([id, l]) => { const { stack, ...rest } = l; return [id, stack && !stacks.has(stack) ? rest : l]; })),

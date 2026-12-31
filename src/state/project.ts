@@ -353,6 +353,15 @@ export const addBand = (p: Project, id: BandChannel): Project => (hasBand(p, id)
   ...p, band: BAND_CHANNELS.filter((c) => c === id || p.band.includes(c)),
   playback: { ...p.playback, mute: { ...p.playback.mute, [id]: false }, ...(id === 'drums' ? { drumsOn: true } : id === 'bass' && p.playback.bass === 'off' ? { bass: 'root' as const } : {}) },
 });
+/** The whole band, with a progression to play in the open section when the song has no chords at all. */
+export function startBand(p: Project): Project {
+  const next = BAND_CHANNELS.reduce(addBand, p);
+  if (p.sections.some((s) => s.chords.length)) return next;
+  const chords = fitToBar(generateProgression({ tonic: p.tonic, mode: p.mode, genre: p.genre, complexity: p.complexity, length: p.length }), p.timeSig);
+  // Nothing else is there that the length was made for.
+  const bare = !p.clips.length && !p.blocks.length && !p.sections.some((s) => Object.values(s.notes).some((n) => n.length));
+  return updateSection(next, p.activeSection, (s) => ({ ...s, chords, bars: bare ? chords.length : s.bars }));
+}
 export const updatePlayback = (p: Project, patch: Partial<PlaybackSettings>): Project => ({ ...p, playback: { ...p.playback, ...patch } });
 
 /** Flip mute or solo on a band channel, a track or a bus. */

@@ -135,6 +135,7 @@ test.describe('arrangement', () => {
   test('adds, renames, moves, duplicates and deletes tracks', async ({ page }) => {
     await open(page);
     await page.getByRole('button', { name: 'Add track' }).click();
+    await page.getByRole('menuitem', { name: 'Instrument', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Ukulele' }).click();
     expect(await headers(page)).toEqual(['Chords', 'Bass', 'Drums', 'Lead', 'Pad', 'Ukulele']);
     await page.locator('[data-channel="t0"] .arr-head-name').dblclick();

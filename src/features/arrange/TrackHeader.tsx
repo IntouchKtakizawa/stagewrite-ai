@@ -1,5 +1,5 @@
 import { useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
-import { setUi, useStudio } from '../../app/studio';
+import { useStudio } from '../../app/studio';
 import { arm, disarm, useRecording } from '../../app/recording';
 import { MenuButton, MenuPopup } from '../../components/Menu';
 import { IconMore } from '../../components/Icons';
@@ -7,7 +7,9 @@ import { LIMITS } from '../../state/project';
 import type { Channel } from '../band/channels';
 import { Fader } from '../band/Fader';
 import { InlineName } from '../band/InlineName';
+import { TrackIcon } from '../band/icons';
 import { hasChannelMeters, useMeter } from '../band/meters';
+import { howOf, useHold, type Chosen } from '../band/selection';
 import type { useChannelActions } from '../band/useChannelActions';
 
 interface Props {
@@ -18,6 +20,9 @@ interface Props {
   dragging: boolean;
   onRename: (id: string | null) => void;
   actions: ReturnType<typeof useChannelActions>;
+  chosen: Chosen;
+  /** The colour of the folder it is in. */
+  folder?: string;
   onDragStart: (e: PointerEvent, id: string) => void;
 }
 
@@ -27,14 +32,17 @@ function HeaderMeter({ id }: { id: string }) {
 
 export const BAND_LEVELS: Record<string, number> = { chords: 0.8, bass: 0.75, drums: 0.7, click: 0.5 };
 
-export function TrackHeader({ channel: c, selected, compact, renaming, dragging, onRename, actions: a, onDragStart }: Props) {
+export function TrackHeader({ channel: c, selected, compact, renaming, dragging, onRename, actions: a, chosen, folder, onDragStart }: Props) {
   const { openDialog } = useStudio();
   const [menu, setMenu] = useState<DOMRect | null>(null);
   const armed = useRecording((s) => s.armed === c.id), busy = useRecording((s) => s.status === 'recording' || s.status === 'saving');
-  const select = () => setUi({ trackId: c.id });
+  const picked = chosen.has(c.id), several = compact && chosen.ids.length > 0;
+  const select = () => { if (!picked) chosen.choose(c.id, 'only'); };
+  const hold = useHold(() => chosen.choose(c.id, picked ? 'only' : 'toggle'));
   const startRename = () => onRename(c.id);
   const openMenu = (e: MouseEvent) => {
     e.preventDefault();
+    if (hold.byTouch(e)) return;
     select();
     // A context menu from the keyboard has no pointer position.
     const r = e.currentTarget.getBoundingClientRect();
@@ -43,15 +51,15 @@ export function TrackHeader({ channel: c, selected, compact, renaming, dragging,
   const items = () => a.menuItems(c.id, startRename, compact);
 
   return (
-    <div className={`arr-head ${selected ? 'selected' : ''} ${dragging ? 'dragging' : ''} ${c.mute ? 'muted' : ''}`} style={{ '--c': c.colour } as CSSProperties} role="group" aria-label={c.name} data-channel={c.id}
-      onContextMenu={openMenu} onPointerDown={(e) => { if (!(e.target as Element).closest('button:not(.arr-head-name), input, .fader')) onDragStart(e, c.id); }}>
+    <div className={`arr-head ${selected || picked ? 'selected' : ''} ${picked ? 'picked' : ''} ${folder ? 'inside' : ''} ${dragging ? 'dragging' : ''} ${c.mute ? 'muted' : ''}`} style={{ '--c': c.colour, ...(folder ? { '--folder': folder } : {}) } as CSSProperties} role="group" aria-label={c.name} data-channel={c.id}
+      {...hold.handlers} onContextMenu={openMenu} onPointerDown={(e) => { hold.handlers.onPointerDown(e); if (!(e.target as Element).closest('button:not(.arr-head-name), input, .fader')) onDragStart(e, c.id); }}>
       <i className="arr-head-colour" />
       {renaming
         ? <InlineName value={c.name} max={LIMITS.trackName} label="Track name" onDone={(name) => { if (name) a.rename(c.id, name); onRename(null); }} />
         : (
-          <button type="button" className="arr-head-name" aria-pressed={selected} aria-haspopup={compact ? 'menu' : undefined} title={compact ? c.name : `${c.name}${c.band ? ', follows the chords' : ''}. Double-click to rename, drag to reorder`}
-            onClick={(e) => { select(); if (compact) setMenu(e.currentTarget.getBoundingClientRect()); }} onDoubleClick={compact ? undefined : startRename}>
-            <span>{c.name}</span>{compact && <small>{c.sound}</small>}
+          <button type="button" className="arr-head-name" aria-pressed={several ? picked : selected || picked} aria-haspopup={compact && !several ? 'menu' : undefined} title={compact ? c.name : `${c.name}${c.band ? ', follows the chords' : ''}. Double-click to rename, drag to reorder. Shift, Cmd or Ctrl and a click choose several`}
+            onClick={(e) => { if (hold.skip()) return; const how = howOf(e); if (several || how !== 'only') { chosen.choose(c.id, several && how === 'only' ? 'toggle' : how); return; } chosen.choose(c.id, 'only'); if (compact) setMenu(e.currentTarget.getBoundingClientRect()); }} onDoubleClick={compact ? undefined : startRename}>
+            <span>{compact && <TrackIcon id={c.icon} size={13} />}{c.name}</span>{compact && <small>{c.sound}</small>}
           </button>
         )}
       <span className="arr-ms">
@@ -61,7 +69,7 @@ export function TrackHeader({ channel: c, selected, compact, renaming, dragging,
       </span>
       {!compact && (
         <>
-          {c.kind === 'audio' ? <button type="button" className="arr-head-sound" title="Recording input" onClick={() => openDialog('recording')}><span>{c.sound}</span></button> : <MenuButton className="arr-head-sound" label={`${c.name} sound: ${c.sound}`} title={c.sound} items={a.soundItems(c.id)}><span>{c.sound}</span></MenuButton>}
+          {c.kind === 'audio' ? <button type="button" className="arr-head-sound" title="Recording input" onClick={() => openDialog('recording')}><TrackIcon id={c.icon} /><span>{c.sound}</span></button> : <MenuButton className="arr-head-sound" label={`${c.name} sound: ${c.sound}`} title={c.sound} items={a.soundItems(c.id)}><TrackIcon id={c.icon} /><span>{c.sound}</span></MenuButton>}
           <Fader value={c.volume} reset={BAND_LEVELS[c.id] ?? 0.8} label={`${c.name} volume`} onPreview={(v) => a.previewVolume(c.id, v)} onCommit={(v, key) => a.setVolume(c.id, v, key)} />
           <MenuButton className="arr-head-more" label={`${c.name} menu`} title="More" items={items()}><IconMore size={16} /></MenuButton>
         </>

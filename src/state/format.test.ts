@@ -11,7 +11,8 @@ const section = (over: object) => (p: Project): Project => ({ ...p, sections: [{
 /** Every single thing version 5 added, on an otherwise plain song. */
 const NEWER: Record<string, (p: Project) => Project> = {
   band: (p) => ({ ...p, band: ['bass'] }), order: (p) => ({ ...p, order: ['keys', 'chords', 'bass', 'drums'] }),
-  looks: (p) => ({ ...p, looks: { keys: { hidden: true } } }), stacks: (p) => ({ ...p, stacks: [{ id: 'f', name: 'F', colour: 1, closed: false }] }), memo: (p) => ({ ...p, memo: 'x' }),
+  looks: (p) => ({ ...p, looks: { keys: { hidden: true } } }), stacks: (p) => ({ ...p, stacks: [{ id: 'f', name: 'F', colour: 1, closed: false }] }),
+  stackBus: (p) => ({ ...p, buses: [{ id: 'g', name: 'G', colour: 0, volume: 1, pan: 0, mute: false, solo: false }], stacks: [{ id: 'f', name: 'F', colour: 1, closed: true, bus: 'g' }] }), memo: (p) => ({ ...p, memo: 'x' }),
   glide: (p) => ({ ...p, tempo: [{ id: 't', tick: 960, bpm: 90, glide: true }] }),
   trim: (p) => ({ ...p, strips: { keys: { inserts: [], sends: [], output: 'master', trim: -6 } } }), invert: (p) => ({ ...p, strips: { keys: { inserts: [], sends: [], output: 'master', invert: true } } }),
   macros: (p) => ({ ...p, strips: { keys: { inserts: [{ id: 'i', type: 'reverb', on: true, params: { mix: 20 } }], sends: [], output: 'master', macros: [{ id: 'm', name: 'Space', value: 0.5, maps: [{ insert: 'i', param: 'mix', from: 0, to: 0.4 }] }] } } }),

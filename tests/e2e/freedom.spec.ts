@@ -50,7 +50,7 @@ test('an empty project has nothing in it, plays without errors, and takes a firs
   await page.waitForTimeout(400);
   await page.keyboard.press('Space');
   await page.getByRole('button', { name: /^Add/ }).first().click();
-  await page.getByRole('menuitem', { name: 'Drums, played for you' }).click();
+  await page.getByRole('menuitem', { name: 'Drums, played for you', exact: true }).click();
   expect(await names(page)).toEqual(['Drums']);
   expect(errors).toEqual([]);
 });
