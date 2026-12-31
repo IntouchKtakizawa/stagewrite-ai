@@ -1,6 +1,6 @@
 import type { MenuItem } from '../../components/Menu';
 import { useStudio } from '../../app/studio';
-import { keyLabel } from '../../app/commands';
+import { keyNow } from '../../app/commands';
 import { addSection, duplicateSection, LIMITS, moveSection, removeSection, restoreSection, setSectionRepeat, updateSection } from '../../state/project';
 
 /** Everything that can be done to a section, shared by its block, its menu and the commands. */
@@ -32,15 +32,15 @@ export function useSectionActions() {
     const s = p.sections[index];
     if (!s) return [];
     return [
-      { id: 'rename', label: 'Rename', hint: keyLabel('F2'), run: on.rename },
+      { id: 'rename', label: 'Rename', hint: keyNow('song.rename', 'F2'), run: on.rename },
       { id: 'length', label: 'Length, metre and key…', run: on.length },
-      { id: 'more', label: 'Repeat once more', disabled: s.repeat >= LIMITS.repeat, hint: s.repeat >= LIMITS.repeat ? `Limit of ${LIMITS.repeat}` : keyLabel('Alt+R'), rule: true, run: () => repeat(index, 1) },
-      { id: 'less', label: 'Repeat once less', disabled: s.repeat < 2, hint: s.repeat < 2 ? 'Plays once' : keyLabel('Alt+Shift+R'), run: () => repeat(index, -1) },
-      { id: 'loop', label: 'Loop this section', hint: keyLabel('Alt+L'), run: on.loop },
-      { id: 'left', label: 'Move earlier', disabled: index === 0, hint: index === 0 ? 'Already first' : keyLabel('Alt+ArrowLeft'), rule: true, run: () => move(index, index - 1) },
-      { id: 'right', label: 'Move later', disabled: index === p.sections.length - 1, hint: index === p.sections.length - 1 ? 'Already last' : keyLabel('Alt+ArrowRight'), run: () => move(index, index + 1) },
-      { id: 'duplicate', label: 'Duplicate', disabled: full, hint: full ? `Limit of ${LIMITS.sections}` : keyLabel('Alt+D'), run: () => duplicate(index) },
-      { id: 'delete', label: 'Delete section', danger: true, rule: true, hint: only ? 'Leaves an empty one' : keyLabel('Alt+Backspace'), run: () => remove(index) },
+      { id: 'more', label: 'Repeat once more', disabled: s.repeat >= LIMITS.repeat, hint: s.repeat >= LIMITS.repeat ? `Limit of ${LIMITS.repeat}` : keyNow('song.repeat', 'Alt+R'), rule: true, run: () => repeat(index, 1) },
+      { id: 'less', label: 'Repeat once less', disabled: s.repeat < 2, hint: s.repeat < 2 ? 'Plays once' : keyNow('song.repeatless', 'Alt+Shift+R'), run: () => repeat(index, -1) },
+      { id: 'loop', label: 'Loop this section', hint: keyNow('play.loopsection', 'Alt+L'), run: on.loop },
+      { id: 'left', label: 'Move earlier', disabled: index === 0, hint: index === 0 ? 'Already first' : keyNow('song.left', 'Alt+ArrowLeft'), rule: true, run: () => move(index, index - 1) },
+      { id: 'right', label: 'Move later', disabled: index === p.sections.length - 1, hint: index === p.sections.length - 1 ? 'Already last' : keyNow('song.right', 'Alt+ArrowRight'), run: () => move(index, index + 1) },
+      { id: 'duplicate', label: 'Duplicate', disabled: full, hint: full ? `Limit of ${LIMITS.sections}` : keyNow('song.duplicate', 'Alt+D'), run: () => duplicate(index) },
+      { id: 'delete', label: 'Delete section', danger: true, rule: true, hint: only ? 'Leaves an empty one' : keyNow('song.delete', 'Alt+Backspace'), run: () => remove(index) },
     ];
   };
   return { select, add, duplicate, remove, rename, move, repeat, menuItems, full, only };

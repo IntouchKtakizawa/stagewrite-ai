@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
-import { isMac, keyLabel, runCommand, useCommand } from '../../app/commands';
+import { isMac, runCommand, useCommand, withKey } from '../../app/commands';
 import { setUi, useShows, useStudio, useUi } from '../../app/studio';
 import { noteTracks } from '../../state/schema';
 import { IconChevron, IconMagnet, IconMore, IconPencil, IconPointer, IconTrash } from '../../components/Icons';
@@ -110,8 +110,8 @@ export function Toolbar({ cramped, chord, others, melodic }: Props) {
         <span className="pr-place-name">{track?.name}</span>{room > 1 && <span className="pr-place-section">{section.name}</span>}
       </MenuButton>
       <div className="seg pr-tools" role="group" aria-label="Tool">
-        <button type="button" aria-label="Select tool" title={`Select (${keyLabel('V')}): drag over notes to select, double-click to add or delete`} aria-pressed={tool === 'select'} onClick={() => setRoll({ tool: 'select' })}><IconPointer size={16} /></button>
-        <button type="button" aria-label="Draw tool" title={`Draw (${keyLabel('B')}): click or drag to add notes, right-drag to erase`} aria-pressed={tool === 'draw'} onClick={() => setRoll({ tool: 'draw' })}><IconPencil size={16} /></button>
+        <button type="button" aria-label="Select tool" title={`${withKey('Select', 'notes.select', 'V')}: drag over notes to select, double-click to add or delete`} aria-pressed={tool === 'select'} onClick={() => setRoll({ tool: 'select' })}><IconPointer size={16} /></button>
+        <button type="button" aria-label="Draw tool" title={`${withKey('Draw', 'notes.draw', 'B')}: click or drag to add notes, right-drag to erase`} aria-pressed={tool === 'draw'} onClick={() => setRoll({ tool: 'draw' })}><IconPencil size={16} /></button>
       </div>
       {room > 0 && <MenuButton items={adds} label="What the pencil adds" title={melodic && stamp !== 'note' ? 'The pencil adds chords' : 'What the pencil adds'} className={`icon-btn pr-caret ${melodic && stamp !== 'note' ? 'on' : ''}`}><IconChevron size={13} /></MenuButton>}
       {room > 0 && <span className="pr-rule" />}
@@ -121,7 +121,7 @@ export function Toolbar({ cramped, chord, others, melodic }: Props) {
       </select>
       {room === 3 && <div className="pr-length"><LengthSelect /></div>}
       {room > 0 && <div className="pr-split">
-        <button type="button" className={room > 1 ? 'btn ghost' : 'icon-btn'} aria-label="Quantise" title={`Quantise to ${groove ? grooves.find((g) => g.id === groove)?.name : gridLabel} (Q)`} disabled={quantiser?.enabled === false} onClick={() => runCommand('notes.quantise')}><IconQuantise />{room > 1 && 'Quantise'}</button>
+        <button type="button" className={room > 1 ? 'btn ghost' : 'icon-btn'} aria-label="Quantise" title={withKey(`Quantise to ${groove ? grooves.find((g) => g.id === groove)?.name : gridLabel}`, 'notes.quantise', 'Q')} disabled={quantiser?.enabled === false} onClick={() => runCommand('notes.quantise')}><IconQuantise />{room > 1 && 'Quantise'}</button>
         <button type="button" className="icon-btn pr-caret" aria-label="Quantise options" title="Quantise options" aria-haspopup="dialog" aria-expanded={panel?.id === 'quantise'} data-panel="quantise" onClick={() => open('quantise')}><IconChevron size={13} /></button>
       </div>}
       {room > 0 && studio && <span className="pr-anchor" data-panel="strum chop arpeggiate flam humanise chords arp"><MenuButton items={tools} label="Note tools" className={room > 1 ? 'btn ghost' : 'icon-btn'}><IconTools />{room > 1 && 'Tools'}</MenuButton></span>}

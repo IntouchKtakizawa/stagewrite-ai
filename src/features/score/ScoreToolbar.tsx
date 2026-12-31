@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { keyLabel } from '../../app/commands';
+import { keyNow, withKey } from '../../app/commands';
 import { useStudio } from '../../app/studio';
 import { IconArrowLeft, IconMore, IconPencil, IconTrash } from '../../components/Icons';
 import { MenuButton } from '../../components/Menu';
@@ -40,6 +40,9 @@ const VALUES: [NoteBase, string, string][] = [
 ];
 const ACCIDENTALS: [Accidental, string, string, string][] = [[-1, 'Flat', '\uE260', '-'], [0, 'Natural', '\uE261', '='], [1, 'Sharp', '\uE262', '+']];
 
+/** The command behind each button, by the key it comes with. */
+const COMMAND_OF: Readonly<Record<string, string>> = { 1: 'value.1', 2: 'value.2', 3: 'value.4', 4: 'value.8', 5: 'value.16', 6: 'value.32', '.': 'dot', 'Shift+T': 'triplet', '-': 'flat', '=': 'natural', '+': 'sharp', T: 'tie', 0: 'rest', Backspace: 'delete' };
+
 /** Keeps keyboard focus in the score, so typing notes goes on after a click up here. */
 const keepFocus = (e: { preventDefault: () => void }) => e.preventDefault();
 
@@ -50,14 +53,14 @@ export function ScoreToolbar({ input, shown, keepTriplet, accidental, some, chor
   const [asking, setAsking] = useState(false);
 
   const tool = (label: string, key: string | null, body: ReactNode, run: () => void, { pressed, blocked }: { pressed?: boolean; blocked?: string } = {}) => (
-    <button key={label} type="button" className="icon-btn score-tool" aria-label={label} title={blocked ? `${label}. ${blocked}` : key ? `${label} (${keyLabel(key)})` : label}
+    <button key={label} type="button" className="icon-btn score-tool" aria-label={label} title={blocked ? `${label}. ${blocked}` : key ? withKey(label, `score.${COMMAND_OF[key]}`, key) : label}
       aria-pressed={pressed} aria-disabled={blocked ? true : undefined} onPointerDown={keepFocus} onClick={() => { if (blocked) toast(blocked); else run(); }}>{body}</button>
   );
   const glyph = (char: string, cls = '') => <span className={`score-glyph ${cls}`} aria-hidden>{char}</span>;
   const pick = 'Select a note first.';
 
   const write = (
-    <button type="button" className="btn score-write" aria-pressed={input} title={`Write notes (${keyLabel('N')})`} onPointerDown={keepFocus} onClick={actions.toggleInput}>
+    <button type="button" className="btn score-write" aria-pressed={input} title={withKey('Write notes', 'score.input', 'N')} onPointerDown={keepFocus} onClick={actions.toggleInput}>
       <IconPencil size={16} />{input ? 'Stop writing' : 'Write notes'}
     </button>
   );
@@ -82,7 +85,7 @@ export function ScoreToolbar({ input, shown, keepTriplet, accidental, some, chor
       { id: 'large', label: 'Large staves', checked: prefs.size === 'large', run: () => setPrefs({ size: 'large' }) },
       { id: 'header', label: 'Print title', rule: true, checked: prefs.header, run: () => setPrefs({ header: !prefs.header }) },
       { id: 'composer', label: 'Composer…', run: () => setAsking(true) },
-      { id: 'print', label: 'Print score…', hint: keyLabel('Mod+P'), run: actions.print },
+      { id: 'print', label: 'Print score…', hint: keyNow('file.print', 'Mod+P'), run: actions.print },
     ]}><IconMore size={18} /></MenuButton>
   );
   const which = <Seg label="Staves" value={prefs.all ? 'all' : 'one'} options={[{ value: 'all', label: 'All tracks' }, { value: 'one', label: track && !phone ? track.name : 'One track' }]} onChange={(v) => setPrefs({ all: v === 'all' })} />;

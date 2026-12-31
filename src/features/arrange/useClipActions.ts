@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { comboOf, type Command } from '../../app/commands';
+import { keysFor } from '../../app/keys';
 import { getUi, setUi, showEditor, useStudio, useUi } from '../../app/studio';
 import type { Project } from '../../state/project';
 import { shapedSeconds } from '../../audio/clips/buffers';
@@ -273,7 +274,7 @@ export function useClipActions(takes?: Takes) {
   const key = (e: KeyboardEvent): boolean => {
     const combo = comboOf(e);
     if (any && (combo === 'Delete' || combo === 'Backspace')) { remove(); return true; }
-    const c = commands.find((x) => x.enabled !== false && x.keys?.includes(combo));
+    const c = commands.find((x) => x.enabled !== false && keysFor(x.id, x.keys)?.includes(combo));
     if (!c) return false;
     if (!e.repeat || c.repeat) c.run();
     return true;

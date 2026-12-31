@@ -110,3 +110,5 @@
   .ds-line { flex-wrap: wrap; padding-bottom: 12px; }
 }
 @media (pointer: coarse) { .ds-values-head .select { height: 44px; } .ds-values-head span { height: 14px; line-height: 14px; } }
+/* High contrast takes the colours away, so a step needs a line and a hit needs to be filled. */
+@media (forced-colors: active) { .ds-step { border-color: GrayText; } .ds-step.on::before { background: CanvasText; } .ds-step.accent::after { background: Highlight; } }

@@ -1,6 +1,6 @@
 import { useId, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { setUi, useStudio, useUi } from '../../app/studio';
-import { keyLabel, runCommand, useCommands } from '../../app/commands';
+import { keyNow, runCommand, useCommands, withKey } from '../../app/commands';
 import { IconCompose, IconCopy, IconLock, IconMore, IconPlus, IconTrash, IconUnlock } from '../../components/Icons';
 import { MenuButton, type MenuItem } from '../../components/Menu';
 import { GENRES, MOODS, parseChordList, uid, type Chord, type GenreId, type MoodId, type Quality } from '../../music/theory';
@@ -86,9 +86,9 @@ export function ChordsEditor() {
 
   const noCut = chord && !cut ? 'This chord is too short to split' : '';
   const more: MenuItem[] = [
-    { id: 'dup', label: 'Duplicate chord', hint: keyLabel('Mod+D'), disabled: !chord, run: duplicate },
-    { id: 'split', label: 'Split chord', hint: noCut || keyLabel('Shift+S'), disabled: !cut, run: divide },
-    { id: 'paste', label: chord ? 'Paste after' : 'Paste at the end', hint: copied.length ? keyLabel('Mod+V') : 'Nothing copied', disabled: !copied.length, run: paste },
+    { id: 'dup', label: 'Duplicate chord', hint: keyNow('edit.duplicate', 'Mod+D'), disabled: !chord, run: duplicate },
+    { id: 'split', label: 'Split chord', hint: noCut || keyNow('chord.split', 'Shift+S'), disabled: !cut, run: divide },
+    { id: 'paste', label: chord ? 'Paste after' : 'Paste at the end', hint: copied.length ? keyNow('edit.paste', 'Mod+V') : 'Nothing copied', disabled: !copied.length, run: paste },
     { id: 'lockall', label: 'Lock all chords', rule: true, disabled: !chords.length || locked === chords.length, run: () => edit((l) => l.map((c) => ({ ...c, locked: true }))) },
     { id: 'unlock', label: 'Unlock all chords', disabled: !locked, run: () => edit((l) => l.map((c) => ({ ...c, locked: false }))) },
     { id: 'surprise', label: 'New key, mood and progression', hint: locked ? `Keeps ${locked} locked` : undefined, rule: true, run: surprise },
@@ -125,11 +125,11 @@ export function ChordsEditor() {
           <button type="submit" className="btn" title={chord ? 'Add after the selected chord' : 'Add at the end'}><IconPlus size={14} />Add</button>
         </form>
         <span className="ch-rule" />
-        <button type="button" className="icon-btn" aria-label={chord?.locked ? 'Unlock chord' : 'Lock chord'} aria-pressed={!!chord?.locked} disabled={!chord} title={chord ? `Locked chords stay when new ones are written (${keyLabel('Alt+K')})` : 'Select a chord to lock it'} onClick={lock}>{chord?.locked ? <IconLock size={16} /> : <IconUnlock size={16} />}</button>
-        <button type="button" className="icon-btn" aria-label={chord ? 'Copy chord' : 'Copy all chords'} disabled={!chords.length} title={`${chord ? 'Copy chord' : 'Copy all chords'} (${keyLabel('Mod+C')})`} onClick={copy}><IconCopy size={16} /></button>
-        <button type="button" className="icon-btn" aria-label="Delete chord" disabled={!chord} title={chord ? `Delete chord (${keyLabel('Backspace')})` : 'Select a chord to delete it'} onClick={() => chord && remove(chord.id)}><IconTrash size={16} /></button>
+        <button type="button" className="icon-btn" aria-label={chord?.locked ? 'Unlock chord' : 'Lock chord'} aria-pressed={!!chord?.locked} disabled={!chord} title={chord ? withKey('Locked chords stay when new ones are written', 'chord.lock', 'Alt+K') : 'Select a chord to lock it'} onClick={lock}>{chord?.locked ? <IconLock size={16} /> : <IconUnlock size={16} />}</button>
+        <button type="button" className="icon-btn" aria-label={chord ? 'Copy chord' : 'Copy all chords'} disabled={!chords.length} title={withKey(chord ? 'Copy chord' : 'Copy all chords', 'edit.copy', 'Mod+C')} onClick={copy}><IconCopy size={16} /></button>
+        <button type="button" className="icon-btn" aria-label="Delete chord" disabled={!chord} title={chord ? withKey('Delete chord', 'edit.delete', 'Backspace') : 'Select a chord to delete it'} onClick={() => chord && remove(chord.id)}><IconTrash size={16} /></button>
         <MenuButton label="More chord actions" items={more}><IconMore size={16} /></MenuButton>
-        <button type="button" className="btn ch-ideas" title={`Write chords from music theory rules (${keyLabel('Alt+G')})`} onClick={ideas}><IconCompose size={14} />Write ideas</button>
+        <button type="button" className="btn ch-ideas" title={withKey('Write chords from music theory rules', 'chord.ideas', 'Alt+G')} onClick={ideas}><IconCompose size={14} />Write ideas</button>
       </div>
       {error && <p className="ch-error" id={`${id}-e`} role="alert">{error}</p>}
       {section.chords.length > 0 && !hasBand(p, 'chords') && <p className="ch-silent"><span>No track plays these chords.</span><button type="button" className="btn" onClick={() => { api.update((q) => addBand(q, 'chords')); setUi({ trackId: 'chords' }); }}>Play them</button></p>}

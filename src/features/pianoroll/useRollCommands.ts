@@ -7,7 +7,7 @@ import {
   deleteNotes, duplicateOffset, humanizeTiming, humanizeVelocity, inScale, legatoNotes, makeNote, MIN_NOTE_TICKS, moveInScale, moveNotes, noteSpan, PITCH_MAX, PITCH_MIN,
   placeNotes, quantizeNotes, scaleVelocity, snapDown, snapNear, splitNotes, type NoteEvent,
 } from '../../music/notes';
-import { PPQ, secondsToTicks } from '../../music/timing';
+import { PPQ, secondsToTicks, type GridValue } from '../../music/timing';
 import { activePass, locate } from './geometry';
 import type { Roll } from './controller';
 import { pasteNotes } from './gesture';
@@ -35,6 +35,10 @@ interface Args {
 
 /** How far humanising moves a note at most. About what separates a tight player from a machine. */
 const LOOSE_SECONDS = 0.012;
+
+/** The grid one step finer or coarser. Triplets stay triplets. */
+const GRIDS: readonly (readonly GridValue[])[] = [['1/1', '1/2', '1/4', '1/8', '1/16', '1/32'], ['1/4T', '1/8T', '1/16T']];
+const nextGrid = (now: GridValue, by: 1 | -1): GridValue | undefined => { const list = GRIDS.find((l) => l.includes(now))!; return list[list.indexOf(now) + by]; };
 
 const plural = (n: number) => `${n} note${n === 1 ? '' : 's'}`;
 
@@ -192,6 +196,7 @@ export function useRollCommands({ studio, notes, selected, grid, snap, bar, beat
     { id: 'notes.draw', label: 'Draw tool', menu: 'Notes', group: 'tool', keys: ['B'], checked: r.tool === 'draw', run: () => setRoll({ tool: 'draw' }) },
     { id: 'notes.add', label: 'Add note at playhead', menu: 'Notes', group: 'tool', keys: ['N'], enabled: !!track, repeat: true, run: addHere },
     { id: 'notes.quantise', label: 'Quantise', menu: 'Notes', group: 'time', keys: ['Q'], enabled: notes.length > 0, run: quantise },
+    ...([['finer', 'Finer grid', '>', 1], ['coarser', 'Coarser grid', '<', -1]] as const).map(([id, label, key, by]): Command => { const next = nextGrid(getUi().grid, by); return { id: `notes.${id}`, label, menu: 'Notes', group: 'time', keys: [key], enabled: !!next, why: 'the grid goes no further', run: () => { const to = nextGrid(getUi().grid, by); if (to) setUi({ grid: to }); } }; }),
     { id: 'notes.left', label: 'Nudge left', menu: 'Notes', group: 'time', keys: ['ArrowLeft'], enabled: some, repeat: true, run: () => nudge(-1) },
     { id: 'notes.right', label: 'Nudge right', menu: 'Notes', group: 'time', keys: ['ArrowRight'], enabled: some, repeat: true, run: () => nudge(1) },
     { id: 'notes.longer', label: 'Longer', menu: 'Notes', group: 'time', keys: ['Shift+ArrowRight'], enabled: some, repeat: true, run: () => stretch(1) },
