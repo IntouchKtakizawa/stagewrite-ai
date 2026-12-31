@@ -71,6 +71,9 @@ export function useRollCommands({ studio, notes, selected, grid, snap, bar, beat
     // An octave that does not fit would come out as some other interval, so it is not done at all.
     return !s || s.low + d < PITCH_MIN || s.high + d > PITCH_MAX ? list : moveNotes(list, selected, 0, d);
   });
+  const degree = (d: 1 | -1) => pitchEdit('pitch', (l) => moveInScale(l, selected, d, home.tonic, home.mode));
+  /** While notes stay in the scale, the arrow keys follow it, and the free key moves by semitones. */
+  const stay = melodic && r.stay;
   const nudge = (dir: 1 | -1) => edit((list) => {
     const s = chosen().map((n) => n.start), last = Math.max(...s);
     // Keys never push notes over the end; only drawing or dragging there makes a section longer.
@@ -194,21 +197,21 @@ export function useRollCommands({ studio, notes, selected, grid, snap, bar, beat
     { id: 'notes.shorter', label: 'Shorter', menu: 'Notes', group: 'time', keys: ['Shift+ArrowLeft'], enabled: some, repeat: true, run: () => stretch(-1) },
     { id: 'notes.legato', label: 'Legato', menu: 'Notes', group: 'time', keys: ['Shift+L'], enabled: selected.size > 1, run: () => edit((l) => legatoNotes(l, selected)) },
     { id: 'notes.split', label: 'Split at playhead', menu: 'Notes', group: 'time', keys: ['Shift+S'], enabled: some, run: split },
-    { id: 'notes.up', label: 'Up a semitone', menu: 'Notes', group: 'pitch', keys: ['ArrowUp'], enabled: some, repeat: true, run: () => shift(1) },
-    { id: 'notes.down', label: 'Down a semitone', menu: 'Notes', group: 'pitch', keys: ['ArrowDown'], enabled: some, repeat: true, run: () => shift(-1) },
+    { id: 'notes.up', label: stay ? 'Up a scale step' : 'Up a semitone', menu: 'Notes', group: 'pitch', keys: ['ArrowUp'], enabled: some, repeat: true, run: () => (stay ? degree(1) : shift(1)) },
+    { id: 'notes.down', label: stay ? 'Down a scale step' : 'Down a semitone', menu: 'Notes', group: 'pitch', keys: ['ArrowDown'], enabled: some, repeat: true, run: () => (stay ? degree(-1) : shift(-1)) },
     { id: 'notes.octaveUp', label: 'Up an octave', menu: 'Notes', group: 'pitch', keys: ['Shift+ArrowUp'], enabled: some, repeat: true, run: () => shift(12) },
     { id: 'notes.octaveDown', label: 'Down an octave', menu: 'Notes', group: 'pitch', keys: ['Shift+ArrowDown'], enabled: some, repeat: true, run: () => shift(-12) },
-    { id: 'notes.scaleUp', label: 'Up a scale step', menu: 'Notes', group: 'pitch', keys: ['Mod+ArrowUp'], enabled: some, repeat: true, run: () => pitchEdit('pitch', (l) => moveInScale(l, selected, 1, home.tonic, home.mode)) },
-    { id: 'notes.scaleDown', label: 'Down a scale step', menu: 'Notes', group: 'pitch', keys: ['Mod+ArrowDown'], enabled: some, repeat: true, run: () => pitchEdit('pitch', (l) => moveInScale(l, selected, -1, home.tonic, home.mode)) },
+    { id: 'notes.scaleUp', label: stay ? 'Up a semitone' : 'Up a scale step', menu: 'Notes', group: 'pitch', keys: ['Mod+ArrowUp'], enabled: some, repeat: true, run: () => (stay ? shift(1) : degree(1)) },
+    { id: 'notes.scaleDown', label: stay ? 'Down a semitone' : 'Down a scale step', menu: 'Notes', group: 'pitch', keys: ['Mod+ArrowDown'], enabled: some, repeat: true, run: () => (stay ? shift(-1) : degree(-1)) },
     { id: 'notes.stay', label: 'Stay in the scale', menu: 'Notes', group: 'pitch', checked: melodic && r.stay, enabled: melodic, why: 'the rows of this track are sounds', run: () => setRoll({ stay: !r.stay }) },
     { id: 'notes.toScale', label: some ? 'Move the selected notes into the scale' : 'Move all notes into the scale', menu: 'Notes', group: 'pitch', enabled: melodic && notes.length > 0, run: () => { const ids = target(); if (!edit((l) => toScale(l, ids, home))) toast('These notes are in the scale already.'); } },
     { id: 'notes.louder', label: 'Louder', menu: 'Notes', group: 'velocity', keys: ['Mod+Shift+ArrowUp'], enabled: some, repeat: true, run: () => edit((l) => scaleVelocity(l, selected, 5), { key: runKey('velocity') }) },
     { id: 'notes.softer', label: 'Softer', menu: 'Notes', group: 'velocity', keys: ['Mod+Shift+ArrowDown'], enabled: some, repeat: true, run: () => edit((l) => scaleVelocity(l, selected, -5), { key: runKey('velocity') }) },
     { id: 'notes.looseTime', label: 'Humanise timing', menu: 'Notes', group: 'velocity', enabled: some, run: () => edit((l) => humanizeTiming(l, selected, Math.round(secondsToTicks(LOOSE_SECONDS, p.bpm)), length)) },
     { id: 'notes.looseVelocity', label: 'Humanise velocity', menu: 'Notes', group: 'velocity', enabled: some, run: () => edit((l) => humanizeVelocity(l, selected, 9)) },
-    ...TOOLS.map((t): Command => ({ id: `notes.${t.id}`, label: `${t.label}…`, menu: 'Notes', group: 'tools', enabled: notes.length > 0 && (t.id !== 'arpeggiate' || melodic), why: notes.length ? 'pads start and end by themselves' : 'this part has no notes', run: () => openPanel(t.id) })),
+    ...TOOLS.map((t): Command => ({ id: `notes.${t.id}`, label: `${t.label}…`, menu: 'Notes', group: 'tools', enabled: notes.length > 0 && (t.id !== 'arpeggiate' || melodic), why: notes.length ? 'the rows of this track are sounds' : 'this part has no notes', run: () => openPanel(t.id) })),
     { id: 'notes.chords', label: 'Find chords…', menu: 'Notes', group: 'tools', enabled: melodic && notes.length > 0, why: notes.length ? 'the rows of this track are sounds' : 'this part has no notes', run: () => openPanel('chords') },
-    { id: 'notes.arp', label: 'Arpeggiator of the track…', menu: 'Notes', group: 'tools', checked: !!track?.arp, enabled: melodic, why: 'pads start and end by themselves', run: () => openPanel('arp') },
+    { id: 'notes.arp', label: 'Arpeggiator of the track…', menu: 'Notes', group: 'tools', checked: !!track?.arp, enabled: melodic, why: 'the rows of this track are sounds', run: () => openPanel('arp') },
     { id: 'notes.loop', label: 'Loop the selected notes', menu: 'Notes', group: 'loop', enabled: some, run: loopSelection },
 
     { id: 'view.zoomIn', label: 'Zoom in', menu: 'View', group: 'zoom', keys: ['=', '+'], repeat: true, run: () => roll.current?.zoom(1.25, 1) },

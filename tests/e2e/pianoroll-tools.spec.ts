@@ -127,6 +127,15 @@ test('notes stay in the scale while they are drawn and dragged, unless the free 
   await expect.poll(() => brief(page)).toEqual([[0, 65, 120]]);
   await drag(page, [60, 65], [60, 66], free);
   await expect.poll(() => brief(page)).toEqual([[0, 66, 120]]);
+  // The arrow keys follow the scale too.
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(() => brief(page)).toEqual([[0, 65, 120]]);
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(() => brief(page)).toEqual([[0, 64, 120]]);
+  await page.keyboard.press('ControlOrMeta+ArrowDown');
+  await expect.poll(() => brief(page)).toEqual([[0, 63, 120]]);
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ControlOrMeta+ArrowUp');
+  await expect.poll(() => brief(page)).toEqual([[0, 66, 120]]);
   // Sideways, a note from outside keeps its pitch.
   await drag(page, [60, 66], [540, 66]);
   await expect.poll(() => brief(page)).toEqual([[480, 66, 120]]);
@@ -139,6 +148,7 @@ test('notes stay in the scale while they are drawn and dragged, unless the free 
 test('the scale is that of the section', async ({ page }) => {
   await open(page, [], {}, { key: { tonic: 4, mode: 'major' } });
   await choose(page, 'Scale', 'Stay in the scale');
+  await expect(page.getByRole('button', { name: 'Scale', exact: true })).toHaveAttribute('title', 'Notes stay in E major');
   await page.keyboard.press('b');
   await click(page, 10, 60);
   await expect.poll(() => brief(page)).toEqual([[0, 59, 120]]);

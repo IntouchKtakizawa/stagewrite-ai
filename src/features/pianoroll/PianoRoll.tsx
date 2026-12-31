@@ -187,7 +187,7 @@ function Editor({ arrangement, track }: { arrangement: Arrangement; track: Track
         {!notes.length && <p className="pr-empty">{r.tool === 'draw' ? (finger ? 'Tap to add a note.' : 'Click to add a note, or drag for a longer one.') : finger ? 'No notes yet. Double-tap to add one, or use the pencil.' : 'No notes yet. Double-click to add one, or press B to draw.'}</p>}
       </div>
       {laneOpen && <ControlLane key={`${section.id}/${track.id}`} section={section} track={track} scroll={scroll} sizer={sizer} content={content} length={length} bar={bar} beat={beat} grid={grid} snap={snap} />}
-      <p id="pr-help" className="sr-only">Left and right arrows choose a note. With a note selected, arrows move it, Shift with left and right changes its length, and Alt with left and right goes to the next note. N adds a note at the playhead.</p>
+      <p id="pr-help" className="sr-only">Left and right arrows choose a note. With a note selected, arrows move it, Shift with left and right changes its length, and Alt with left and right goes to the next note. N adds a note at the playhead. While notes stay in the scale, up and down follow it.</p>
       <div className="sr-only" role="status" aria-live="polite">{said}</div>
       {chosen.length > 0 && (
         <ul className="sr-only" aria-label="Selected notes">
