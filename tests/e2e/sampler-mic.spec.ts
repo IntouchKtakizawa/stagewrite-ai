@@ -32,7 +32,8 @@ test('the microphone goes onto an empty pad, and never over a sound without a qu
   await expect(page.getByRole('dialog')).toContainText('takes its place on the pad');
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
   await expect(page.getByRole('button', { name: 'Stop recording' })).toHaveCount(0);
-  await record(page, 'Record pad 3');
+  // Longer than the first: two takes of the stand-in can be the same to the last sample, and are then one file.
+  await record(page, 'Record pad 3', 2600);
   await expect.poll(() => pads(page)).toEqual(['38 Microphone 2']);
   await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(() => pads(page)).toEqual(['38 Microphone 1']);
@@ -55,7 +56,6 @@ test('the microphone starts an instrument, and changes the sound of one', async 
   await page.getByRole('button', { name: 'Play over the keyboard' }).click();
   await expect(page.getByRole('region', { name: 'Sampler editor' })).toBeVisible();
   const first = (await patchOf(page))?.sound;
-  // Longer than the first: two takes of the stand-in can be the same to the last sample, and are then one file.
   await record(page, 'Record a new sound', 2600);
   await expect.poll(async () => { const s = (await patchOf(page))?.sound; return !!s && s !== first; }).toBe(true);
 });
