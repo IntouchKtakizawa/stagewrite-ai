@@ -20,6 +20,7 @@ import { finishRecording, startRecording, useRecording } from './recording';
 import { setPlayScope, usePlayhead, useTransport } from './transport';
 import { useStudio } from './studio';
 import { readLevel, watchLevel } from '../features/band/meters';
+import { AudioHealth } from './health/AudioHealth';
 import { MonitorReminder, useMonitoringNames } from '../features/meters/Monitoring';
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
@@ -228,6 +229,7 @@ export function TransportBar({ onStart }: { onStart: () => void }) {
 
       {phone ? (
         <div className="transport-end">
+          <AudioHealth small />
           <button type="button" className={`t-btn ${listening ? 'on' : ''}`} aria-label={`Playback options${listening && `, ${listening} is on`}`} title="Playback options" aria-haspopup="dialog" onClick={() => setSheet(true)}><IconInspector size={18} /></button>
           <PlaybackSheet open={sheet} onClose={() => setSheet(false)} />
         </div>
@@ -237,6 +239,7 @@ export function TransportBar({ onStart }: { onStart: () => void }) {
             <button type="button" aria-pressed={scope === 'song'} title="Play the whole song" onClick={() => setPlayScope('song')}>Song</button>
             <button type="button" aria-pressed={scope === 'section'} title={tip('play.section', 'Play only the open section')} onClick={() => setPlayScope('section')}>Section</button>
           </div>
+          <AudioHealth />
           <MonitorReminder />
           <Meter />
         </div>

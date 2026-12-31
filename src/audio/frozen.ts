@@ -24,7 +24,8 @@ export function thinArrangement(arr: Arrangement, freezes: Project['freezes']): 
 export const liveArrangement = (p: Written & Pick<Project, 'freezes'>) => thinArrangement(renderArrangement(p), p.freezes);
 
 type Paths = Pick<Project, 'tracks' | 'strips' | 'buses' | 'master' | 'automation' | 'freezes'>;
-const thin = <T extends Paths>(p: T): T => {
+/** The same for the effects and lines of a song. */
+export const thin = <T extends Paths>(p: T): T => {
   const ids = Object.keys(p.freezes);
   if (!ids.length) return p;
   return {

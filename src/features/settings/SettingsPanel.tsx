@@ -1,13 +1,15 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Prefs } from '../../app/Dialogs';
 import { setUi, useUi } from '../../app/studio';
-import { disarm, useRecording } from '../../app/recording';
-import { ALL_SAMPLE_PATHS, engine, SAMPLE_BASE } from '../../audio/engine';
-import { setQuality, useQuality, type Quality } from '../../audio/quality';
+import { useRecording } from '../../app/recording';
+import { changeQuality } from '../../app/health/fix';
+import { OutputDevice } from '../../app/health/OutputDevice';
+import { openHealth } from '../../app/health/store';
+import { ALL_SAMPLE_PATHS, SAMPLE_BASE } from '../../audio/engine';
+import { useQuality } from '../../audio/quality';
 import { Seg, Switch } from '../../components/ui';
 import { IconX } from '../../components/Icons';
 import type { GridValue } from '../../music/timing';
-import { stopPreview } from '../sampler/preview';
 import { MASTER_DEFAULT, setMaster, useMaster } from '../band/master';
 import { setMotion, useMotion } from './motion';
 import { Row } from './Row';
@@ -29,14 +31,6 @@ export function SettingsPanel({ prefs, onClose }: { prefs: Prefs; onClose: () =>
   const grid = useUi((s) => s.grid);
   const snap = useUi((s) => s.snap);
   const quality = useQuality(), busy = useRecording((r) => r.status === 'recording' || r.status === 'saving');
-  const requality = (patch: Partial<Quality>) => {
-    if (busy) return;
-    setQuality(patch);
-    // An open input belongs to the sound that is closed here, so it is let go of first.
-    disarm();
-    stopPreview();
-    engine.reopen();
-  };
 
   return (
     <>
@@ -54,9 +48,11 @@ export function SettingsPanel({ prefs, onClose }: { prefs: Prefs; onClose: () =>
         <Row label="Monitor level">
           <span className="set-volume"><input type="range" min={0} max={100} value={Math.round(master * 100)} aria-label="Monitor level, this device only" onChange={(e) => setMaster(Number(e.target.value) / 100)} onDoubleClick={() => setMaster(MASTER_DEFAULT)} /><span className="mono">{Math.round(master * 100)}%</span></span>
         </Row>
-        <Row label="Detail while playing"><Seg value={quality.detail} onChange={(detail) => requality({ detail })} label="Detail while playing" options={[{ value: 'full', label: 'Full' }, { value: 'light', label: 'Light' }]} /></Row>
-        <Row label="Sound buffer"><Seg value={quality.buffer} onChange={(buffer) => requality({ buffer })} label="Sound buffer" options={[{ value: 'interactive', label: 'Short' }, { value: 'balanced', label: 'Medium' }, { value: 'playback', label: 'Long' }]} /></Row>
+        <Row label="Output"><OutputDevice /></Row>
+        <Row label="Detail while playing"><Seg value={quality.detail} onChange={(detail) => changeQuality({ detail })} label="Detail while playing" options={[{ value: 'full', label: 'Full' }, { value: 'light', label: 'Light' }]} /></Row>
+        <Row label="Sound buffer"><Seg value={quality.buffer} onChange={(buffer) => changeQuality({ buffer })} label="Sound buffer" options={[{ value: 'interactive', label: 'Short' }, { value: 'balanced', label: 'Medium' }, { value: 'playback', label: 'Long' }]} /></Row>
         <p className="set-note">{busy ? 'These can be changed once the recording has ended.' : 'If playback crackles, choose Light or a longer buffer. Light plays distortion with less precision and fewer notes at once. A long buffer makes keys and monitoring answer later. Exports are always made in full.'}</p>
+        <Row label="Audio health"><button type="button" className="btn" onClick={() => { onClose(); setUi({ mode: 'studio' }); openHealth(); }}>Dropouts, delay and memory</button></Row>
         <OfflineSounds />
       </section>
       <section className="set-group">
