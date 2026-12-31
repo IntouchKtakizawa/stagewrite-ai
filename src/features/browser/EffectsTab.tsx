@@ -67,6 +67,7 @@ export function EffectsTab() {
           ))}
         </section>
       ))}
+      {above.length > 0 && <p className="fx-none"><button type="button" className="btn" onClick={() => raiseLevel('studio', above[0].name)}>{above.length === 1 ? `${above[0].name} is in Studio. Show it` : `${above[0].name} and ${above.length - 1} more ${above.length === 2 ? 'effect' : 'effects'} are in Studio. Show them`}</button></p>}
       {chains.length > 0 && (
         <section aria-label="Channel chains">
           <h2>{studio ? 'Channel chains' : 'Ready-made sounds'}</h2>
@@ -84,7 +85,6 @@ export function EffectsTab() {
         {naming ? <SaveAs label="Name of the channel preset" onDone={save} />
           : studio && <button type="button" className="btn fx-save" disabled={!strip.inserts.length} title={strip.inserts.length ? undefined : `${name} has no effects yet`} onClick={() => setNaming(true)}>Save the effects of {name}</button>}
       </section>}
-      {above.length > 0 && <p className="fx-none"><button type="button" className="btn" onClick={() => raiseLevel('studio', above[0].name)}>{above.length === 1 ? `${above[0].name} is in Studio. Show it` : `${above[0].name} and ${above.length - 1} more ${above.length === 2 ? 'effect' : 'effects'} are in Studio. Show them`}</button></p>}
       {!shelves.length && !chains.length && !own.length && !above.length && <p className="fx-none">Nothing matches "{words}".</p>}
     </div>
   );
