@@ -64,6 +64,7 @@ class Note {
   /** Sources that begin somewhere else than at their start. */
   from = new Map<AudioScheduledSourceNode, number>();
   gates: Built['gates'] = [];
+  bends: NonNullable<Built['bends']> = { detunes: [], speeds: [] };
   end = Infinity;
   private lfoOut: GainNode | null = null;
   readonly ctx: BaseAudioContext; readonly p: P; readonly n: PatchNote; readonly offset: number; readonly hz: number;
@@ -107,6 +108,7 @@ class Note {
   /** Vibrato, glide and pitch sweep for oscillators. */
   bend(detunes: AudioParam[]) {
     const { p, n: { time: t } } = this;
+    this.bends.detunes = detunes;
     this.sway(p.lfoPitch * 100, ...detunes);
     if (this.slide) {
       const c = this.constant(this.slide);
@@ -262,7 +264,8 @@ function writtenOut(k: Note, engine: 'string' | 'modal'): AudioNode | null {
   k.sway(p.lfoPitch * rate * 0.0594631, s.playbackRate);
   k.sources.push(s);
   k.from.set(s, k.offset * rate);
-  k.end = Math.min(k.end, n.time + seconds);
+  k.bends.speeds.push({ param: s.playbackRate, rate });
+  k.end = Math.min(k.end, n.time + seconds * (n.slack ?? 1));
   return s;
 }
 
@@ -327,7 +330,7 @@ export function startSynth(ctx: BaseAudioContext, dest: AudioNode, patch: SynthP
   const end = Number.isFinite(k.end) ? k.end : n.time + 86_400;
   const level = velocityGain(n.vel, p.velocity / 100) * 10 ** ((p.gain + preset.trim) / 20);
   const place = Math.min(1, Math.max(-1, p.pan + ((n.pitch - 60) / 40) * (p.spread / 100)));
-  const voice = makePatchVoice(ctx, dest, { tail, sources: k.sources, gates: [{ gain: gate.gain, release: p.release }, ...k.gates], end, begin: (s, t) => { const from = k.from.get(s); if (from === undefined) s.start(t); else (s as AudioBufferSourceNode).start(t, from); } },
+  const voice = makePatchVoice(ctx, dest, { tail, sources: k.sources, gates: [{ gain: gate.gain, release: p.release }, ...k.gates], end, bends: k.bends, begin: (s, t) => { const from = k.from.get(s); if (from === undefined) s.start(t); else (s as AudioBufferSourceNode).start(t, from); } },
     n.time, n.time + n.dur, level, place);
   admit(dest, voice, n.pitch, Math.round(p.voices));
   return [voice];

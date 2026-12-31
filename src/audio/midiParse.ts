@@ -12,7 +12,10 @@ export interface MidiPart {
   /** Programme changes, in time order. */
   programs: { tick: number; program: number }[];
   controls: { tick: number; controller: number; value: number }[];
-  pitchBends: number;
+  /** 0..16383, with 8192 in the middle. */
+  bends: { tick: number; value: number }[];
+  /** Channel pressure, 0..127. */
+  pressure: { tick: number; value: number }[];
 }
 
 export interface MidiFile {
@@ -131,7 +134,7 @@ function readTrack(r: Reader, index: number, file: MidiFile) {
   let tick = 0, status = 0, name = '';
   const part = (channel: number) => {
     let p = parts.get(channel);
-    if (!p) parts.set(channel, (p = { track: index, channel, name: '', notes: [], programs: [], controls: [], pitchBends: 0 }));
+    if (!p) parts.set(channel, (p = { track: index, channel, name: '', notes: [], programs: [], controls: [], bends: [], pressure: [] }));
     return p;
   };
   const close = (channel: number, pitch: number, end: number) => {
@@ -182,8 +185,8 @@ function readTrack(r: Reader, index: number, file: MidiFile) {
       case 0xa0: r.u8(); break;
       case 0xb0: part(channel).controls.push({ tick, controller: first, value: r.u8() & 127 }); break;
       case 0xc0: part(channel).programs.push({ tick, program: first }); break;
-      case 0xd0: break;
-      case 0xe0: { const v = (r.u8() & 127) * 128 + first; if (v !== 8192) part(channel).pitchBends++; break; }
+      case 0xd0: part(channel).pressure.push({ tick, value: first }); break;
+      case 0xe0: part(channel).bends.push({ tick, value: (r.u8() & 127) * 128 + first }); break;
     }
   }
   for (const key of [...held.keys()]) while (close(key >> 7, key & 127, Math.max(tick, 1))) file.unclosed++;

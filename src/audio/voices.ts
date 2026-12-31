@@ -2,6 +2,7 @@
 // same code and sound the same.
 import { isSampled, type DrumVoice, type InstrumentId, type SynthInstrument } from './presets';
 import { drumSample, sampleFor } from './samples';
+import type { Bendable } from './perform';
 
 export interface NoteSpec {
   instrument: InstrumentId;
@@ -14,6 +15,8 @@ export interface NoteSpec {
   vel: number;
   /** Seconds of the note that are already over, when playback starts in the middle of it. */
   offset?: number;
+  /** It may be bent. A recording then lasts up to this many times as long. */
+  slack?: number;
 }
 
 /** One sounding note. */
@@ -26,6 +29,8 @@ export interface Voice {
   /** Let go of the key at `at`: the sound ends as its own release says. Without it, a voice is faded out. */
   release?(at: number): void;
   onended: (() => void) | null;
+  /** What pitch bend and vibrato move. Drums have none. */
+  bends?: Bendable;
 }
 
 export const midiToHz = (m: number) => 440 * 2 ** ((m - 69) / 12);
@@ -92,6 +97,8 @@ type Build = (k: Kit) => { tail: AudioNode; end: number };
 /** Small helpers bound to one note. */
 class Kit {
   sources: AudioScheduledSourceNode[] = [];
+  /** Pitches of the oscillators that are heard. */
+  detunes: AudioParam[] = [];
   f: number;
   offset: number;
   ctx: BaseAudioContext; n: NoteSpec;
@@ -104,6 +111,7 @@ class Kit {
     o.frequency.value = this.safe(hz);
     o.detune.value = detune;
     this.sources.push(o);
+    this.detunes.push(o.detune);
     return o;
   }
   gain(v: number) { const g = this.ctx.createGain(); g.gain.value = v; return g; }
@@ -122,6 +130,8 @@ class Kit {
       g.gain.linearRampToValueAtTime(depth, this.n.time + delay * 2);
     }
     this.osc('sine', hz).connect(g);
+    // It is not heard itself, so a bend must not make it faster.
+    this.detunes.pop();
     targets.forEach((t) => g.connect(t));
   }
 }
@@ -313,7 +323,7 @@ export function startNote(ctx: BaseAudioContext, dest: AudioNode, n: NoteSpec): 
     const { level, build } = SYNTHS[instrument];
     const k = new Kit(ctx, n);
     const { tail, end } = build(k);
-    return makeVoice(ctx, dest, tail, k.sources, time, end, level * vel);
+    return Object.assign(makeVoice(ctx, dest, tail, k.sources, time, end, level * vel), { bends: { detunes: k.detunes, speeds: [] } });
   }
   const found = sampleFor(instrument, pitch, ctx);
   if (!found) return null;
@@ -334,7 +344,7 @@ export function startNote(ctx: BaseAudioContext, dest: AudioNode, n: NoteSpec): 
     head = src.connect(tone);
   }
   head.connect(env);
-  return makeVoice(ctx, dest, env, [src], time, end, vel * (SAMPLE_LEVEL[instrument] ?? 0.55), offset * rate);
+  return Object.assign(makeVoice(ctx, dest, env, [src], time, end, vel * (SAMPLE_LEVEL[instrument] ?? 0.55), offset * rate), { bends: { detunes: [], speeds: [{ param: src.playbackRate, rate }] } });
 }
 
 /** `pick` (0..1) chooses between recordings of the same drum. */

@@ -7,13 +7,16 @@ import { metresFrom, type Metres } from '../music/metre';
 import { barTicks, isCompound, PPQ, STEP_TICKS, stepsPerBar, type TimeSignature } from '../music/timing';
 import { BAND_CHANNELS, sectionSig, sectionTicks, type AudioClip, type Patch, type Project, type Section } from '../state/schema';
 import { arpeggiate } from './arpeggio';
+import { controlLines, pedalled, type Moves } from './controls';
 import { patternNotes } from './patterns';
 import { DRUM_VOICES, fitDrums, INSTRUMENTS, type ChordInstrument, type DrumPattern, type DrumVoice, type InstrumentId } from './presets';
 
 export interface RenderedNote {
   tick: number;
-  /** Ticks. */
+  /** Ticks that it sounds. */
   dur: number;
+  /** Ticks that its key was down, when the pedal makes it sound for longer. */
+  held?: number;
   pitch: number;
   /** 0..1 */
   vel: number;
@@ -41,6 +44,8 @@ export interface Arrangement {
   clips?: readonly AudioClip[];
   /** Sounds of tracks that do not use a built-in instrument. */
   patches?: Readonly<Record<string, Patch>>;
+  /** Pedals and wheels, by channel. */
+  moves?: Moves;
   /** Channels that are played from a recording of themselves. */
   frozen?: readonly string[];
 }
@@ -121,6 +126,17 @@ function sectionLength(s: Section, ts: TimeSignature): number {
   return ticks;
 }
 
+/** Swing bends time inside each eighth note, so band, drums, written notes and pedals all lean together. */
+function swung(t: number, start: number, bar: number, swing: number): number {
+  const late = swing * STEP_TICKS * 0.66;
+  if (!late) return t;
+  const cell = STEP_TICKS * 2;
+  // Counted from the bar, because a bar of 7/16 is not a whole number of eighths. The odd sixteenth at its end stays straight.
+  const inBar = (t - start) % bar, x = inBar % cell;
+  if (inBar - x + cell > bar) return t;
+  return Math.round(t - x + (x <= STEP_TICKS ? (x * (STEP_TICKS + late)) / STEP_TICKS : STEP_TICKS + late + ((x - STEP_TICKS) * (STEP_TICKS - late)) / STEP_TICKS));
+}
+
 type Band = Pick<Project, 'tracks' | 'playback' | 'timeSig' | 'band'>;
 
 function renderPass(p: Band, s: Section, seg: Segment, nextChord: Chord | undefined, carry: Carry): { notes: RenderedNote[]; out: Carry } {
@@ -131,16 +147,7 @@ function renderPass(p: Band, s: Section, seg: Segment, nextChord: Chord | undefi
   const pulse = isCompound(ts) ? 6 : 4;
   const notes: RenderedNote[] = [];
 
-  // Swing bends time inside each eighth note, so band, drums and written notes all lean together.
-  const late = pb.swing * STEP_TICKS * 0.66;
-  const warp = (t: number) => {
-    if (!late) return t;
-    const cell = STEP_TICKS * 2;
-    // Counted from the bar, because a bar of 7/16 is not a whole number of eighths. The odd sixteenth at its end stays straight.
-    const inBar = (t - seg.start) % bar, x = inBar % cell;
-    if (inBar - x + cell > bar) return t;
-    return Math.round(t - x + (x <= STEP_TICKS ? (x * (STEP_TICKS + late)) / STEP_TICKS : STEP_TICKS + late + ((x - STEP_TICKS) * (STEP_TICKS - late)) / STEP_TICKS));
-  };
+  const warp = (t: number) => swung(t, seg.start, bar, pb.swing);
   // The band goes on counting where a channel of it was deleted, so that the others stay as they are.
   const gone = new Set<string>(BAND_CHANNELS.filter((c) => !p.band.includes(c)));
   const push = (n: RenderedNote) => { if (gone.has(n.channel)) return; n.tick = warp(n.tick); notes.push(n); };
@@ -209,8 +216,10 @@ function renderPass(p: Band, s: Section, seg: Segment, nextChord: Chord | undefi
 
   for (const t of p.tracks) {
     if (t.kind === 'audio') continue;
-    for (const n of t.arp ? arpeggiate(s.notes[t.id] ?? [], t.arp, seg.length) : s.notes[t.id] ?? []) {
-      if (n.start < seg.length) push({ tick: seg.start + n.start, dur: Math.min(n.dur, seg.length - n.start), pitch: n.pitch, vel: n.vel / 127, channel: t.id, instrument: t.instrument });
+    const list = t.arp ? arpeggiate(s.notes[t.id] ?? [], t.arp, seg.length) : s.notes[t.id] ?? [], long = pedalled(list, s.controls?.[t.id], seg.length);
+    for (const n of list) {
+      const dur = Math.min(n.dur, seg.length - n.start), ring = long.get(n);
+      if (n.start < seg.length) push({ tick: seg.start + n.start, dur: ring ?? dur, ...(ring ? { held: dur } : {}), pitch: n.pitch, vel: n.vel / 127, channel: t.id, instrument: t.instrument });
     }
   }
 
@@ -275,11 +284,12 @@ export function renderArrangement(p: Written): Arrangement {
   let at = 0;
   for (const list of lists) for (const n of list) notes[at++] = n;
   if (patterns.length) { for (const n of patterns) notes[at++] = n; notes.sort((a, b) => a.tick - b.tick); }
-  const patched = p.tracks.filter((t) => t.patch);
+  const patched = p.tracks.filter((t) => t.patch), moves = controlLines(p.sections, layout.segments, p.tracks, [pb.swing, ...p.sections.map((s) => barTicks(sectionSig(p, s)))], (s, seg, t) => swung(t, seg.start, barTicks(sectionSig(p, s)), pb.swing));
   return {
     ...layout, notes,
     clips: (p.clips ?? []).filter((c) => !c.mute).sort((a, b) => a.start - b.start),
     patches: patched.length ? Object.fromEntries(patched.map((t) => [t.id, t.patch!])) : NO_PATCHES,
+    ...(moves ? { moves } : {}),
   };
 }
 

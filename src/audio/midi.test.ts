@@ -157,7 +157,7 @@ describe('importMidi', () => {
     ));
     expect([q.bpm, q.timeSig, q.playback.drumsOn]).toEqual([120, { num: 3, den: 4 } satisfies TimeSignature, false]);
     const all = warnings.join('\n');
-    for (const re of [/tempo changes/, /time signature changes/, /Trumpet plays as Synth lead/, /drums were not imported \(2 hits\)/, /pedal/i, /Pitch bends/]) expect(all).toMatch(re);
+    for (const re of [/tempo changes/, /time signature changes/, /Trumpet plays as Synth lead/, /drums were not imported \(2 hits\)/]) expect(all).toMatch(re);
   });
   it('lines the bars up after a pickup in another metre', () => {
     const { project: q } = importMidi(smf(0, 480, [

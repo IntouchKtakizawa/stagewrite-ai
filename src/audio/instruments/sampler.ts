@@ -96,10 +96,11 @@ export function startSampler(ctx: BaseAudioContext, dest: AudioNode, patch: Samp
   // The part that is played may stop in the middle of the sound, so its end is always faded for a moment.
   const edge = ctx.createGain();
   gate.connect(edge);
-  const end = n.time + seconds;
+  // Bent down it takes longer to get to its end, so how much of it is played says when it is over, not the clock.
+  const free = !loops && !!n.slack, end = n.time + seconds * (free ? n.slack! : 1);
   if (!loops) { edge.gain.setValueAtTime(1, Math.max(n.time, end - 0.003)); edge.gain.linearRampToValueAtTime(0, end); }
   if (p.sustain < 0.0005 && levelAt(shape, offset) < 1e-4 && offset > p.attack) return [];
-  const voice = makePatchVoice(ctx, dest, { tail: edge, sources: [src], gates: [{ gain: gate.gain, release: p.release }], end, oneShot, begin: (_s, t) => src.start(t, into) },
+  const voice = makePatchVoice(ctx, dest, { tail: edge, sources: [src], gates: [{ gain: gate.gain, release: p.release }], end, oneShot, begin: (_s, t) => { if (free) src.start(t, into, to - into); else src.start(t, into); }, bends: { detunes: [], speeds: [{ param: src.playbackRate, rate }] } },
     n.time, n.time + n.dur, velocityGain(n.vel, p.velocity) * 10 ** (p.gain / 20), p.pan);
   admit(dest, voice, n.pitch, Math.round(p.voices));
   return [voice];

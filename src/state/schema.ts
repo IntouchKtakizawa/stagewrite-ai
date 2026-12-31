@@ -75,6 +75,8 @@ export interface Track {
   solo: boolean;
   clef: 'treble' | 'bass';
   arp?: Arp;
+  /** Semitones that the pitch wheel bends to each side. Without it, two. */
+  bend?: number;
 }
 
 /** What a track has besides its name and level when nothing else is said. */
@@ -197,6 +199,7 @@ function parseTrack(x: unknown, i: number): Track | null {
     solo: bool(x.solo, false),
     clef: oneOf<'treble' | 'bass'>(x.clef, ['treble', 'bass'], isBassInstrument(instrument) ? 'bass' : 'treble'),
     ...(arp ? { arp } : {}),
+    ...(num(x.bend) === undefined || Math.round(num(x.bend)!) === 2 ? {} : { bend: Math.min(24, Math.max(1, Math.round(num(x.bend)!))) }),
   };
 }
 
