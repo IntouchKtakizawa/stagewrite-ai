@@ -14,6 +14,7 @@ import { findIn, folderNames, songsIn, sortSongs, type FoundIn, type Place, type
 import { HistoryPanel } from './HistoryDialog';
 import { ConfirmDialog, NameDialog, type NameRequest, type Question } from './NameDialog';
 import { readOpened, readPrefs, writePrefs, type BrowserPrefs } from './prefs';
+import { takeBack, useLastStep } from './songUndo';
 import { ForVersion4 } from './ForVersion4';
 import { DRAG_TYPE, SongList, type ListHandle } from './SongList';
 import './projects.css';
@@ -163,8 +164,12 @@ export function ProjectsView() {
     ];
   };
 
+  const last = useLastStep();
   const selectAll = () => { setPicked(new Set(shown.map((p) => p.id))); if (phone) setPicking(true); };
   useCommands([
+    // The open song is not on the screen here, so it is not what Undo changes.
+    { id: 'edit.undo', label: last ? `Undo: ${last.what}` : 'Undo', menu: 'Edit', group: 'undo', keys: ['Mod+Z'], enabled: !!last, why: 'nothing was done to songs here yet', run: () => { if (last) void takeBack(last); } },
+    { id: 'edit.redo', label: 'Redo', menu: 'Edit', group: 'undo', keys: ['Mod+Shift+Z', 'Mod+Y'], enabled: false, why: 'what is done to songs cannot be redone', run: () => {} },
     { id: 'projects.rename', label: 'Rename song', menu: 'Edit', group: 'songs', keys: ['F2'], hidden: true, enabled: chosen.length === 1 && !inTrash, run: () => rename(chosen[0].id) },
     { id: 'projects.delete', label: 'Delete selected songs', menu: 'Edit', group: 'songs', keys: ['Delete'], hidden: true, enabled: chosen.length > 0, run: () => remove(chosen) },
     { id: 'projects.all', label: 'Select all songs', menu: 'Edit', group: 'songs', keys: ['Mod+A'], hidden: true, enabled: shown.length > 0, run: selectAll },
