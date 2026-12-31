@@ -104,7 +104,7 @@ export function RecordingPanel() {
       {s.monitor !== 'off' && <p className="muted rec-note">Use headphones, or it will howl.{s.monitor === 'direct' ? ' The effects of the track are not heard, and what is recorded is the same.' : ''}</p>}
       {s.monitor === 'effects' && <Switch label="Low delay" desc="Leaves out effects that answer late, folders and the master, but only for what you hear of yourself" checked={s.lowDelay} onChange={(lowDelay) => setInput({ lowDelay })} />}
       {s.monitor !== 'off' && s.armed && <MonitorDelay key={`${s.armed} ${s.monitor} ${s.lowDelay}`} trackId={s.armed} />}
-      <Switch label="Record only inside the loop region" desc={loop ? 'Playback starts a bar earlier' : 'Drag along the ruler to set the region'} checked={s.punch} onChange={(punch) => setInput({ punch })} />
+      <Switch label="Record only inside the loop region" desc={loop ? 'Playback starts a bar earlier' : 'Drag along the strip above the bar numbers to set the region'} checked={s.punch} onChange={(punch) => setInput({ punch })} />
       <Switch label="Count-in" desc="A bar of clicks before the song starts, also when you only play it" checked={p.playback.countIn} onChange={(countIn) => api.update((prev) => ({ ...prev, playback: { ...prev.playback, countIn } }))} />
       <Switch label="Remember the last minute" desc="While a track is armed, in the memory of this page only. It is forgotten when you let go of the track" checked={s.remember} onChange={(remember) => setInput({ remember })} />
       {s.remember && <button type="button" className="btn rec-keep" disabled={!ready || busy} onClick={() => { void keepPast(); }}>Keep what was just played</button>}

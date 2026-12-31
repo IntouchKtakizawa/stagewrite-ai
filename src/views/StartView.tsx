@@ -23,7 +23,7 @@ export function StartView() {
   const made = (p: Project): Project => ({ ...p, updatedAt: Math.max(Date.now(), p.createdAt + 1) });
   const ways: Way[] = [
     { id: 'record', label: 'Record something', about: 'Your voice or an instrument, through the microphone', icon: <TrackIcon id="voice" size={26} />, run: () => {
-      const track = newAudioTrack('Recording');
+      const track = newAudioTrack('Audio');
       begin(made(addTrack(emptyProject(), track)), () => { setUi({ trackId: track.id }); showEditor('audio'); });
     } },
     { id: 'beat', label: 'Make a beat', about: 'A drum pattern to change step by step', icon: <TrackIcon id="drums" size={26} />, run: () => {

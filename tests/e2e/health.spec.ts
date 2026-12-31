@@ -73,7 +73,8 @@ test('says when playback skips, makes it lighter while it plays on, then freezes
   await chip(page).click();
   await panel(page).getByRole('button', { name: /^Freeze (Lead and Pad|Pad and Lead)$/ }).click();
   await expect.poll(async () => Object.keys((await storedSong<Song>(page)).freezes).sort(), { timeout: 30_000 }).toEqual(['t0', 't1']);
-  await expect(panel(page).getByText('Frozen', { exact: true })).toHaveCount(2);
+  await expect(panel(page).getByText(/^2 tracks are frozen: (Lead and Pad|Pad and Lead)$/)).toBeVisible();
+  await expect(panel(page).getByRole('button', { name: 'Unfreeze' })).toBeVisible();
   await expect(chip(page)).toHaveCount(0);
   await panel(page).getByRole('button', { name: 'Close' }).click();
   // Both in one step.
@@ -90,7 +91,7 @@ test('the panel shows the delay, the work and the speed of this device, and goes
   await expect(panel(page).getByText('Skips in playback are counted while a song plays.')).toBeVisible();
   await expect(panel(page).getByRole('heading', { name: 'Where the work is, estimated' })).toBeVisible();
   await panel(page).getByRole('button', { name: 'Measure' }).click();
-  await expect(panel(page).getByText(/^[\d.]+ times as fast as the song plays/)).toBeVisible({ timeout: 20_000 });
+  await expect(panel(page).getByText(/^([\d.]+ times as fast as|Slower than) the song plays/)).toBeVisible({ timeout: 20_000 });
   expect(await seen(page)).toEqual([]);
   await panel(page).getByRole('button', { name: 'Back to full detail and a short buffer' }).click();
   await expect(panel(page).getByRole('button', { name: 'Make playback lighter' })).toBeVisible();

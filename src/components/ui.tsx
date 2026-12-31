@@ -13,10 +13,11 @@ export function Seg<T extends string | number>({ value, options, onChange, label
 
 export function Switch({ checked, onChange, label, desc }: { checked: boolean; onChange: (v: boolean) => void; label: string; desc?: string }) {
   return (
-    <div className="switch-row">
-      <div><div className="t">{label}</div>{desc && <div className="d">{desc}</div>}</div>
+    // A label, so that a click on the words counts as well.
+    <label className="switch-row">
+      <span><span className="t">{label}</span>{desc && <span className="d">{desc}</span>}</span>
       <button type="button" role="switch" aria-checked={checked} aria-label={label} className="switch" onClick={() => onChange(!checked)} />
-    </div>
+    </label>
   );
 }
 

@@ -103,3 +103,76 @@ test('the playhead goes back with the loop', async ({ page }) => {
   expect(back.length).toBeGreaterThanOrEqual(2);
   for (const x of back) expect(Math.abs(x - start)).toBeLessThan(25);
 });
+
+const microphone = (page: Page) => page.addInitScript(() => {
+  navigator.mediaDevices.getUserMedia = async () => {
+    const ctx = new AudioContext(), osc = ctx.createOscillator(), out = ctx.createMediaStreamDestination();
+    osc.connect(out); osc.start();
+    return out.stream;
+  };
+});
+
+test('while punching in, only the loop region is drawn as being recorded', async ({ page }) => {
+  await microphone(page);
+  await open(page, {}, { editor: 'chords' });
+  // The region is set as the panel says: along the strip above the bar numbers.
+  const ruler = (await page.locator('.arr-ruler').boundingBox())!, bar = async (n: number) => (await page.locator('.arr-bar.numbered').filter({ hasText: new RegExp(`^${n}`) }).first().boundingBox())!.x;
+  const from = await bar(2), to = await bar(3);
+  await page.mouse.move(from + 1, ruler.y + 5); await page.mouse.down(); await page.mouse.move(to, ruler.y + 5, { steps: 6 }); await page.mouse.up();
+  await expect(page.getByTestId('loop-region')).toBeVisible();
+  await page.getByRole('menuitem', { name: 'Playback' }).click();
+  await page.getByRole('menuitem', { name: /^Recording input/ }).click();
+  const panel = page.getByRole('dialog', { name: 'Recording' }), only = panel.getByRole('switch', { name: 'Record only inside the loop region' });
+  // A click on the words is a click on the switch.
+  await expect(only).toHaveAttribute('aria-checked', 'false');
+  await panel.getByText('Record only inside the loop region').click();
+  await expect(only).toHaveAttribute('aria-checked', 'true');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Home');
+  await page.getByRole('button', { name: 'Record audio' }).first().click();
+  await expect(page.locator('.arr-live')).toBeAttached({ timeout: 15_000 });
+  const seen = await page.evaluate(() => new Promise<{ left: number; right: number; wide: number }[]>((done) => {
+    const all: { left: number; right: number; wide: number }[] = [], t0 = performance.now();
+    const look = () => { const r = document.querySelector('.arr-live')?.getBoundingClientRect(); if (r) all.push({ left: r.left, right: r.right, wide: r.width }); if (performance.now() - t0 < 5500) requestAnimationFrame(look); else done(all); };
+    look();
+  }));
+  const drawn = seen.filter((s) => s.wide > 1);
+  expect(drawn.length).toBeGreaterThan(3);
+  const region = (await page.getByTestId('loop-region').boundingBox())!;
+  expect(Math.min(...drawn.map((s) => s.left))).toBeGreaterThan(region.x - 3);
+  expect(Math.max(...drawn.map((s) => s.right))).toBeLessThan(region.x + region.width + 3);
+  // In the bar before it, nothing is drawn yet.
+  expect(seen.some((s) => s.wide < 1)).toBe(true);
+});
+
+test('Settings leads to the recording input, and sounds for a guitar are found by their amplifier', async ({ page }) => {
+  await open(page, {}, { level: 'simple', browser: 'effects' });
+  await page.keyboard.press('ControlOrMeta+,');
+  await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Recording input…' }).click();
+  await expect(page.getByRole('dialog', { name: 'Recording' }).getByRole('combobox', { name: 'Input', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByLabel('Search effects').first().fill('amp');
+  await expect(page.getByRole('region', { name: 'Channel chains' }).getByText('Indie Clean')).toBeVisible();
+});
+
+test('a track whose sound file is missing is not offered for freezing, and frozen ones can be let go of together', async ({ page }) => {
+  test.setTimeout(60_000);
+  await open(page, {
+    schemaVersion: 4, band: [], strips: Object.fromEntries(['t0', 't1', 't2'].map((id) => [id, { inserts: [{ id: `r${id}`, type: 'reverb', on: true, params: {} }, ...(id === 't0' ? [{ id: 'i', type: 'convolver', on: true, params: {}, asset: 'nowhere' }] : [])], sends: [], output: 'master' }])),
+  });
+  await page.evaluate(() => localStorage.setItem('sw4:quality', '{"detail":"light","buffer":"playback"}'));
+  await page.reload();
+  await expect(page.locator('.mixer')).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+,');
+  await page.getByRole('button', { name: 'Dropouts, delay and memory' }).click();
+  const panel = page.getByRole('dialog', { name: 'Audio health' });
+  await expect(panel.getByRole('listitem').filter({ hasText: /^Track 1\d+%File missing$/ })).toBeVisible();
+  const offer = panel.getByRole('button', { name: /^Freeze .*Track 2.*Track 3|^Freeze .*Track 3.*Track 2/ });
+  await expect(offer).toBeVisible();
+  await expect(offer).not.toHaveText(/Track 1( |,|$)/);
+  await offer.click();
+  await expect(panel.getByText(/^2 tracks are frozen: /)).toBeVisible({ timeout: 40_000 });
+  await panel.getByRole('button', { name: 'Unfreeze' }).click();
+  await expect(panel.getByText(/frozen: /)).toHaveCount(0);
+});

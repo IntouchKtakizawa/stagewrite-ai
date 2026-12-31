@@ -26,7 +26,7 @@ export function EffectsTab() {
   const studio = useShows('studio'), shelves = studio ? effectsAt(findEffects(words, favourites), advanced) : [], full = insertsFull(p, channel);
   const want = words.toLowerCase().split(/\s+/).filter(Boolean);
   const fits = (...text: string[]) => want.every((w) => text.join(' ').toLowerCase().includes(w));
-  const chains = CHAINS.filter((c) => fits(c.name, c.for, c.about, 'chain channel')), own = mine.filter((c) => fits(c.name, 'preset channel', ...c.inserts.map((i) => effectName(i.type))));
+  const chains = CHAINS.filter((c) => fits(c.name, c.for, c.about, 'chain channel', ...c.inserts.map((i) => effectName(i.type)))), own = mine.filter((c) => fits(c.name, 'preset channel', ...c.inserts.map((i) => effectName(i.type))));
 
   const add = (type: string) => {
     const inserts = fromRecipes([{ type }]);

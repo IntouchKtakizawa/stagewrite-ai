@@ -5,7 +5,7 @@ import type { Arrangement } from '../../audio/arrange';
 import { getPreset } from '../../audio/instruments/presets';
 import { mixLevels } from '../../audio/mix';
 import type { Quality } from '../../audio/quality';
-import type { Patch } from '../../state/daw';
+import { assetsOf, type Patch } from '../../state/daw';
 import { isFrozen } from '../../state/freeze';
 import { channelName, stripOf } from '../../state/mixer';
 import { BAND_CHANNELS, type Project } from '../../state/project';
@@ -21,10 +21,14 @@ const AT_ONCE = 4;
 
 const voiceCost = (patch: Patch | undefined | null) => (patch?.type === 'synth' ? VOICE[getPreset(patch.preset).engine] ?? VOICE.recorded : VOICE.recorded);
 
-export interface Work { id: string; name: string; /** Share of the work of all channels, 0..1. */ share: number; cost: number; frozen: boolean; /** Buses and the master cannot be frozen. */ freezable: boolean }
+export interface Work { id: string; name: string; /** Share of the work of all channels, 0..1. */ share: number; cost: number; frozen: boolean; /** Buses and the master cannot be frozen, nor a channel that plays nothing or lacks a file. */ freezable: boolean; /** A sound file of it is not on this device. */ lacks: boolean }
 
-/** Every channel that takes work, heaviest first. `arr` is the song as it is played now, without frozen notes. */
-export function workOf(p: Project, arr: Pick<Arrangement, 'notes' | 'total'>): Work[] {
+/** Whether a channel uses one of the files in `gone`. */
+const lacksFile = (p: Project, id: string, gone: ReadonlySet<string>) => gone.size > 0
+  && [...assetsOf({ clips: p.clips.filter((c) => c.trackId === id), strips: { [id]: stripOf(p, id) }, tracks: p.tracks.filter((t) => t.id === id) })].some((a) => gone.has(a));
+
+/** Every channel that takes work, heaviest first. `arr` is the song as it is played now, without frozen notes, `gone` the files that are not on this device. */
+export function workOf(p: Project, arr: Pick<Arrangement, 'notes' | 'total'>, gone: ReadonlySet<string> = new Set()): Work[] {
   const held = new Map<string, number>(), mix = mixLevels(p);
   for (const n of arr.notes) held.set(n.channel, (held.get(n.channel) ?? 0) + n.dur);
   const ids = [...BAND_CHANNELS.filter((id) => p.band.includes(id)), ...p.tracks.map((t) => t.id)], buses = [...p.buses.map((b) => b.id), 'master'];
@@ -33,7 +37,8 @@ export function workOf(p: Project, arr: Pick<Arrangement, 'notes' | 'total'>): W
     const effects = frozen ? 0 : stripOf(p, id).inserts.reduce((n, i) => n + (i.on ? EFFECT[i.type] ?? UNKNOWN : 0), 0);
     // Notes that sound at once, on average. A muted channel still runs its effects.
     const voices = frozen || !arr.total ? 0 : ((held.get(id) ?? 0) / arr.total) * voiceCost(patch);
-    return { id, name: id === 'master' ? 'Master' : channelName(p, id), cost: effects + voices, frozen, freezable: !buses.includes(id) && !frozen && !mix[id]?.silent };
+    const lacks = !frozen && lacksFile(p, id, gone), plays = held.has(id) || p.clips.some((c) => c.trackId === id);
+    return { id, name: id === 'master' ? 'Master' : channelName(p, id), cost: effects + voices, frozen, lacks, freezable: !buses.includes(id) && !frozen && !lacks && plays && !mix[id]?.silent };
   }).filter((w) => w.cost > 0 || w.frozen);
   const sum = all.reduce((n, w) => n + w.cost, 0) || 1;
   return all.map((w) => ({ ...w, share: w.cost / sum })).sort((a, b) => b.cost - a.cost);

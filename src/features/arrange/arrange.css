@@ -21,7 +21,7 @@
 /* Ruler */
 .arr-top { position: sticky; top: 0; z-index: 4; background: var(--surface); border-bottom: 1px solid var(--line-strong); display: grid; grid-template-rows: var(--arr-ruler) var(--arr-lane); min-width: 0; }
 .arr-ruler { position: relative; overflow: hidden; touch-action: none; cursor: default; user-select: none; -webkit-user-select: none; }
-.arr-loopstrip { position: absolute; inset: 0 0 auto; height: 44%; background: var(--surface-2); }
+.arr-loopstrip { position: absolute; inset: 0 0 auto; height: 44%; background: var(--surface-2); border-bottom: 1px solid var(--line); }
 .arr-bar { position: absolute; bottom: 0; height: 5px; border-left: 1px solid var(--line-strong); pointer-events: none; }
 .arr-bar.numbered { height: 56%; padding-left: 4px; font: 400 11px/14px var(--font-mono); color: var(--muted); }
 .arr[data-compact] .arr-bar.numbered { line-height: 24px; }

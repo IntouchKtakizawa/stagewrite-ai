@@ -53,6 +53,7 @@ input[type='range'] { width: 100%; height: var(--ctl); accent-color: var(--accen
 
 /* Switch */
 .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: calc(var(--ctl) + 6px); }
+.switch-row .t, .switch-row .d { display: block; }
 .switch-row .d { font-size: var(--t-xs); color: var(--muted); }
 /* The frame around the choices responds too, so each is a full 44px on touch screens. */
 .seg button { position: relative; }

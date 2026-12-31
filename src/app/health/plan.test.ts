@@ -8,11 +8,13 @@ import { addInserts } from '../../state/mixer';
 import { newProject, newTrack, type Project } from '../../state/project';
 import COSTS from './costs.json';
 import { planFor, workOf } from './plan';
+import { speedText } from './speed';
 
 const lightest = { detail: 'light', buffer: 'playback' } as const;
 const song = (): Project => {
   const p = newProject();
-  return ['a', 'b', 'c'].reduce((q, id, i) => addInserts(q, id, [['amp', 'reverb'], ['gain'], ['reverb']][i].map((t) => newInsert(t))), { ...p, tracks: ['a', 'b', 'c'].map((id) => ({ ...newTrack('piano', id), id })) });
+  const ids = ['a', 'b', 'c'], notes = Object.fromEntries(ids.map((id) => [id, [{ id: `n${id}`, pitch: 60, start: 0, dur: 240, vel: 90 }]]));
+  return ids.reduce((q, id, i) => addInserts(q, id, [['amp', 'reverb'], ['gain'], ['reverb']][i].map((t) => newInsert(t))), { ...p, sections: p.sections.map((s, i) => (i ? s : { ...s, notes })), tracks: ids.map((id) => ({ ...newTrack('piano', id), id })) });
 };
 const work = (p: Project) => workOf(p, liveArrangement(p));
 
@@ -43,6 +45,22 @@ describe('where the work is', () => {
     expect(planFor(w, lightest).freeze.map((x) => x.id)).not.toEqual(expect.arrayContaining(['a']));
     expect(planFor(w, lightest).freeze.some((x) => x.id === 'c' || x.id === 'master')).toBe(false);
   });
+});
+
+describe('what can be frozen', () => {
+  it('leaves out a track whose file is not on this device, and says so, and one that plays nothing', () => {
+    const p = song(), without = { ...p, sections: p.sections.map((s) => ({ ...s, notes: { ...s.notes, c: [] } })) };
+    const lost = addInserts(without, 'a', [{ ...newInsert('convolver'), asset: 'gone' }]);
+    const w = workOf(lost, liveArrangement(lost), new Set(['gone']));
+    expect(w.find((x) => x.id === 'a')).toMatchObject({ lacks: true, freezable: false });
+    expect(w.find((x) => x.id === 'c')).toMatchObject({ lacks: false, freezable: false });
+    expect(planFor(w, lightest).freeze.filter((x) => x.id === 'a' || x.id === 'c')).toEqual([]);
+    expect(workOf(lost, liveArrangement(lost)).find((x) => x.id === 'a')).toMatchObject({ lacks: false, freezable: true });
+  });
+});
+it('says plainly when the device is slower than the song', () => {
+  expect(speedText(0.97)).toMatch(/^Slower than the song/);
+  expect([1, 1.99, 2, 14.2].map(speedText)).toEqual(['1.0 times as fast as the song plays, which is tight', '1.9 times as fast as the song plays, which is tight', '2.0 times as fast as the song plays', '14 times as fast as the song plays']);
 });
 
 describe('what helps', () => {
