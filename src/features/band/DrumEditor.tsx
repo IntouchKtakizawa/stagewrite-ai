@@ -184,7 +184,7 @@ function BandDrums() {
       </div>
 
       {!own && !sameTs(here, ts) && <p className="band-note">{section.name} is in {tsLabel(here)}, and this pattern is in {tsLabel(ts)}. {played < steps ? `There, the first ${played} steps are played.` : played > steps ? `There, the pattern starts again after ${steps} steps to fill the bar.` : 'There, all of it is played.'} Choose “{only}” to give it a beat of its own in {tsLabel(here)}.</p>}
-      {p.gone?.includes('drums') && <p className="band-note">The Drums track was deleted, so this beat is not heard. <button type="button" className="btn" onClick={() => api.update((prev) => addBand(prev, 'drums'))}>Add drums</button></p>}
+      {p.gone?.includes('drums') && <p className="band-note">This song has no Drums track, so this beat is not heard. <button type="button" className="btn" onClick={() => api.update((prev) => addBand(prev, 'drums'))}>Add drums</button></p>}
       <div className={`steps-wrap ${playing ? '' : 'off'}`}>
         {paged && (
           <div className="seg step-pages" role="group" aria-label="Beats shown">

@@ -5,7 +5,7 @@ import { prettySymbol, Seg } from '../../../components/ui';
 import type { NoteEvent } from '../../../music/notes';
 import { chordSymbol } from '../../../music/theory';
 import { PPQ } from '../../../music/timing';
-import { sectionKey, updateSection, type Section } from '../../../state/project';
+import { sectionKey, updateSection, withChords, type Section } from '../../../state/project';
 import { chordsUnder } from './chords';
 import { Popover } from './Popover';
 
@@ -21,7 +21,7 @@ export function ChordsPanel({ anchor, section, notes, selected, length, bar, bea
   const halves = (bar / 2) % (PPQ / 4) === 0, step = per === 'bar' ? bar : per === 'half' ? bar / 2 : beat, key = sectionKey(p, section);
   const found = useMemo(() => chordsUnder(selected.size ? notes.filter((n) => selected.has(n.id)) : notes, { length, step, key }), [notes, selected, length, step, key.tonic, key.mode]); // eslint-disable-line react-hooks/exhaustive-deps
   const write = () => {
-    const after = api.update((q) => { const i = q.sections.findIndex((s) => s.id === section.id); return i < 0 ? q : updateSection(q, i, (s) => ({ ...s, chords: found })); });
+    const after = api.update((q) => { const i = q.sections.findIndex((s) => s.id === section.id); return i < 0 ? q : withChords(q, updateSection(q, i, (s) => ({ ...s, chords: found }))); });
     onClose(true);
     toast(`${section.name} now has ${found.length} chord${found.length === 1 ? '' : 's'} from these notes.`, { label: 'Undo', run: () => { api.undoIfLatest(after); } });
   };
