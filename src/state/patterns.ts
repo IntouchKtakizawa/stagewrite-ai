@@ -183,6 +183,24 @@ export function makeUnique<P extends Project>(p: P, id: string, copyId = uid() +
 }
 export const removeBlock = <P extends Project>(p: P, id: string): P => (p.blocks.some((b) => b.id === id) ? { ...p, blocks: p.blocks.filter((b) => b.id !== id) } : p);
 
+/** Put patterns on a track one after the other, as new ones of the song. Null when there is no room. */
+export function placeAll<P extends Project>(p: P, trackId: string, list: readonly Pattern[], start: number): P | null {
+  if (p.patterns.length + list.length > DAW_LIMITS.patterns || p.blocks.length + list.length > DAW_LIMITS.blocks) return null;
+  let at = start;
+  for (const x of list) { p = placePattern(addPattern(p, { ...x, name: freeName(p, x.name) }), trackId, x.id, at); at += patternTicks(x); }
+  return p;
+}
+const beatOf = ({ steps, grid, swing, humanize, lanes }: Pattern) => JSON.stringify([steps, grid ?? 0, swing, humanize, lanes.map((l) => [l.note, l.swing ?? 1, l.steps.map((s) => [s.at, s.vel, s.prob, stepExtras(s)])])]);
+/**
+ * The pads of a track were cut anew: patterns that still are what the cuts before gave become what the new
+ * ones give. Null when they were changed by hand, or there are none, and the song is left as it is.
+ */
+export function renewPatterns<P extends Project>(p: P, trackId: string, was: readonly Pattern[], next: readonly Pattern[]): P | null {
+  const ids = [...new Set(blocksOf(p, trackId).map((b) => b.patternId))], used = ids.flatMap((id) => p.patterns.filter((x) => x.id === id));
+  if (!used.length || used.length !== was.length || was.length !== next.length || used.some((x, i) => beatOf(x) !== beatOf(was[i]) || x.steps !== next[i].steps || x.grid !== next[i].grid)) return null;
+  return { ...p, patterns: p.patterns.map((x) => { const i = used.indexOf(x); return i < 0 ? x : { ...x, lanes: next[i].lanes }; }) };
+}
+
 // ---------- to ordinary notes ----------
 
 export interface Written<P> {

@@ -8,7 +8,7 @@ import { NumberField } from '../../components/NumberField';
 import { IconMore } from '../../components/Icons';
 import { useMediaQuery } from '../../components/ui';
 import { sameTs, stepsPerBar, tsLabel } from '../../music/timing';
-import { sectionSig } from '../../state/schema';
+import { playsPads, sectionSig } from '../../state/schema';
 import { isBand, updatePlayback, type PlaybackSettings } from '../../state/project';
 import { clearVoice, fillChoices, fillVoice, paint, shiftVoice, stepInfo, stepPages } from './steps';
 import { DrumStudio } from './DrumStudio';
@@ -39,7 +39,7 @@ function PageDot({ from, to }: { from: number; to: number }) {
 export function DrumEditor() {
   const { track } = useStudio();
   const band = useUi((s) => isBand(s.trackId));
-  return track?.kind === 'drum' && !band ? <DrumStudio key={track.id} track={track} /> : <BandDrums />;
+  return track && playsPads(track) && !band ? <DrumStudio key={track.id} track={track} /> : <BandDrums />;
 }
 
 function BandDrums() {

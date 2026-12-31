@@ -45,3 +45,22 @@ test('a step is heard at its own time, pitch, pan and as a roll', async ({ page 
   [0.25, 0.5, 0.75, 1].forEach((v, i) => expect(r.levels[i]).toBeCloseTo(v, 1));
   near(r.three, [0.5, 4 / 6, 5 / 6, 1]);
 });
+
+test('a loop that was cut into pads sounds as it did before', async ({ page }) => {
+  const r = await inPage(page, async (T) => {
+    // Hits beside the grid of sixteenths, in a loop of two seconds after a silence that keeps clear of the start of the export.
+    const at = [0, 0.262, 0.5, 0.731, 1, 1.24, 1.5, 1.777], len = 2 * 48000, x = new Float32Array(len);
+    at.forEach((s, k) => { for (let i = 0; i < 48000 * 0.12; i++) { const j = Math.round(s * 48000) + i; if (j < len) x[j] = 0.4 * Math.exp(-i / 1500) * Math.sin((2 * Math.PI * (200 + 90 * k) * i) / 48000); } });
+    const ref = await T.keep('loop', x), cut = at.map((s, i) => ({ start: s / 2, end: (at[i + 1] ?? 2) / 2 }));
+    const { patch } = T.slices.padsFromSlices(ref, 'Loop', cut), [p] = T.slices.chopPatterns('Loop', patch.pads, 2, 120, { num: 4, den: 4 });
+    const [y] = await T.out(patch.pads, p.lanes, { steps: p.steps }), [whole] = await T.out([{ note: 36, sound: ref }], [{ note: 36, steps: [{ at: 0, vel: 127, prob: 1 }] }]);
+    // A tick is a thousandth of a second here, so the waves do not cancel, but the loudness of every moment is the same.
+    let off = 0, all = 0;
+    for (let t = 0.5; t < 1.98; t += 0.04) { const a = T.rms(y, t, t + 0.04), b = T.rms(whole, t, t + 0.04); off = Math.max(off, Math.abs(a - b)); all = Math.max(all, b); }
+    return { off: off / all, all, got: T.onsets(y, 0.02, 0.05).filter((t: number) => t > 0.4), want: T.onsets(whole, 0.02, 0.05).filter((t: number) => t > 0.4) };
+  });
+  expect(r.all).toBeGreaterThan(0.05);
+  expect(r.got).toHaveLength(r.want.length);
+  r.got.forEach((t, i) => expect(Math.abs(t - r.want[i])).toBeLessThan(0.0015));
+  expect(r.off).toBeLessThan(0.1);
+});

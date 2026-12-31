@@ -9,17 +9,20 @@ import { NumberField } from '../../components/NumberField';
 import { IconCopy, IconMore, IconPlay, IconPlus, IconTrash } from '../../components/Icons';
 import { Seg } from '../../components/ui';
 import { layoutSong } from '../../audio/arrange';
+import { patternTicks, stepTicks } from '../../audio/patterns';
 import { barAt } from '../../music/metre';
 import { barTicks, STEP_TICKS, stepsPerBar } from '../../music/timing';
 import { DAW_LIMITS, PAD_DEFAULTS, type Pad, type PadsPatch, type Pattern, type PatternBlock, type Step } from '../../state/daw';
 import {
   ACCENT_VEL, addPattern, blockAt, blocksOf, chainPattern, clearLane, clearPattern, duplicatePattern, editPattern, fillLane, freeName, hitStep, isAccent, isEmpty, laneOf, newPattern, paintSteps, pastePattern, placePattern,
-  removeBlock, removePattern, renamePattern, resizePattern, setRounds, setStepChance, setStepVelocity, shiftLane, STEP_VEL, stepAt, toggleAccent, writeToNotes,
+  removePattern, renamePattern, resizePattern, setStepChance, setStepVelocity, shiftLane, STEP_VEL, stepAt, toggleAccent,
 } from '../../state/patterns';
 import { sectionSig, updateTrack, type Project, type Track } from '../../state/project';
 import { connectMidi, midiSupported, useMidi } from '../pianoroll/midi';
 import { InlineName } from './InlineName';
+import { openPattern, useOpenPattern } from './openPattern';
 import { PadPanel } from './PadPanel';
+import { useBlockActions } from './useBlockActions';
 import { PAD_KEYS, useDrumInput } from './useDrumInput';
 import '../instruments/instruments.css';
 import './band.css';
@@ -51,7 +54,7 @@ function Studio({ track, patch }: { track: Track; patch: PadsPatch }) {
   const blocks = useMemo(() => blocksOf(p, track.id), [p, track.id]);
   /** A pattern that is not in the song until something is written into it. */
   const [blank, setBlank] = useState(() => newPattern('Beat', Math.min(DAW_LIMITS.steps, perBar)));
-  const [chosen, setChosen] = useState<string | null>(null);
+  const chosen = useOpenPattern(track.id), setChosen = (id: string | null) => openPattern(track.id, id), actions = useBlockActions(), { write } = actions;
   const known = p.patterns.find((x) => x.id === chosen) ?? p.patterns.find((x) => x.id === (chosen === blank.id ? '' : blocks[0]?.patternId));
   const blankNamed = useMemo(() => ({ ...blank, name: freeName(p, 'Beat') }), [blank, p]);
   const pattern = known ?? blankNamed;
@@ -100,7 +103,7 @@ function Studio({ track, patch }: { track: Track; patch: PadsPatch }) {
 
   /** Go round in a block of this pattern, placing one first when there is none. */
   const loopPattern = () => {
-    const length = pattern.steps * STEP_TICKS;
+    const length = patternTicks(pattern);
     let block: PatternBlock | null = here(engine.tick) ?? blocks.find((b) => b.patternId === pattern.id) ?? null;
     if (!block) {
       const { start } = barAt(metres, engine.tick), taken = blockAt(p, track.id, start);
@@ -130,12 +133,6 @@ function Studio({ track, patch }: { track: Track; patch: PadsPatch }) {
     setChosen(pattern.id);
   };
   const chain = () => { api.update((now) => chainPattern(withPattern(now), track.id, pattern.id)); setChosen(pattern.id); };
-  const write = (list: readonly PatternBlock[]) => {
-    const w = writeToNotes(api.current(), new Set(list.map((b) => b.id)));
-    if (!w.count && w.lost) { toast('There is no section where this pattern plays, so there is nowhere to write its notes.'); return; }
-    api.update(() => w.project);
-    toast([`${w.count} ${w.count === 1 ? 'note' : 'notes'} written. Open the piano roll to edit them.`, w.repeats && 'A section repeats, so its notes now play in every round.', w.lost && `${w.lost} hits after the last section were left out.`].filter(Boolean).join(' '), { label: 'Undo', run: api.undo });
-  };
   const mine = blocks.filter((b) => b.patternId === pattern.id);
 
   const kit = KITS.find((k) => k.name === patch.name);
@@ -154,7 +151,7 @@ function Studio({ track, patch }: { track: Track; patch: PadsPatch }) {
     <div className="band ds">
       <div className="band-bar ds-bar" role="group" aria-label="Pattern">
         {naming
-          ? <InlineName value={pattern.name} max={60} label="Name of the pattern" onDone={(name) => { if (name) api.update((now) => renamePattern(now, pattern.id, name)); setNaming(false); }} />
+          ? <InlineName value={pattern.name} max={40} label="Name of the pattern" onDone={(name) => { if (name) api.update((now) => renamePattern(now, pattern.id, name)); setNaming(false); }} />
           : <select className="select ds-which" aria-label="Pattern" value={pattern.id} onChange={(e) => setChosen(e.target.value)}>{!known && <option value={pattern.id}>{pattern.name}</option>}{p.patterns.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>}
         <span className="ds-pair">
           <button type="button" className="icon-btn" aria-label="New pattern" title={full ? `A song holds ${DAW_LIMITS.patterns} patterns` : 'New pattern'} disabled={full} onClick={fresh}><IconPlus size={15} /></button>
@@ -192,17 +189,12 @@ function Studio({ track, patch }: { track: Track; patch: PadsPatch }) {
         {blocks.length ? (
           <ol>
             {blocks.map((b) => {
-              const of = p.patterns.find((x) => x.id === b.patternId), rounds = of ? b.length / (of.steps * STEP_TICKS) : 1, whole = Math.max(1, Math.ceil(rounds - 1e-6));
+              const of = p.patterns.find((x) => x.id === b.patternId), rounds = of ? b.length / patternTicks(of) : 1, whole = Math.max(1, Math.ceil(rounds - 1e-6));
               const line = barAt(metres, b.start), from = line.bar + 1 + (b.start - line.start) / barTicks(line.ts), name = of?.name ?? 'Pattern', at = Number.isInteger(from) ? String(from) : from.toFixed(1);
               return (
                 <li key={b.id} className={b.patternId === pattern.id ? 'here' : ''}>
                   <button type="button" className="ds-block" title={`${name}, from bar ${at}. Click to open it there`} onClick={() => { setChosen(b.patternId); engine.seek(b.start); }}><small>{at}</small>{name}{whole > 1 && <small>×{whole}</small>}</button>
-                  <MenuButton label={`${name} at bar ${at}, menu`} title="Repeat, write to notes or remove" items={[
-                    { id: 'more', label: 'One round more', run: () => { api.update((now) => setRounds(now, b.id, whole + 1)); } },
-                    { id: 'less', label: 'One round fewer', disabled: whole < 2, why: 'It plays once', run: () => { api.update((now) => setRounds(now, b.id, whole - 1)); } },
-                    { id: 'notes', label: 'Write to notes', rule: true, run: () => write([b]) },
-                    { id: 'remove', label: 'Take off the timeline', danger: true, rule: true, run: () => { api.update((now) => removeBlock(now, b.id)); } },
-                  ]}><IconMore size={14} /></MenuButton>
+                  <MenuButton label={`${name} at bar ${at}, menu`} title="Repeat, write to notes or remove" items={actions.items(b)}><IconMore size={14} /></MenuButton>
                 </li>
               );
             })}
@@ -343,7 +335,7 @@ function Grid({ pattern, pads, padNote, keys, beat, edit, here, choose, hear, ch
         ))}
         {!pads.length && <p className="inst-note">This kit has no pads. Add one, or choose another kit.</p>}
         {addPad && <div className="ds-lane"><button type="button" className="btn ghost ds-add" onClick={addPad}><IconPlus size={13} />Add pad</button></div>}
-        <Now n={n} here={here} />
+        <Now pattern={pattern} here={here} />
       </div>
       {chosen && <Values pattern={pattern} pad={chosen} mode={mode} setMode={setMode} edit={edit} beat={beat} />}
       {menu && <MenuPopup items={stepItems(menu.cell)} anchor={menu.anchor} label="Step" onClose={() => setMenu(null)} />}
@@ -369,12 +361,12 @@ const Cells = memo(function Cells({ note, name, steps, n, beat, stop, onFocus }:
 });
 
 /** The column that is sounding, on its own so that the grid is not drawn again on every step. */
-function Now({ n, here }: { n: number; here: (tick: number) => PatternBlock | null }) {
-  const step = useTransport((s) => {
+function Now({ pattern, here }: { pattern: Pattern; here: (tick: number) => PatternBlock | null }) {
+  const long = stepTicks(pattern), step = useTransport((s) => {
     if (!s.pos || s.pos.countIn) return -1;
     // The transport tells of a step just before or after it falls.
     const tick = engine.tick + STEP_TICKS / 8, b = here(tick);
-    return b ? Math.floor((tick - b.start) / STEP_TICKS) % n : -1;
+    return b ? Math.floor((tick - b.start + (b.lead ?? 0)) / long) % pattern.steps : -1;
   });
   return step < 0 ? null : <i className="ds-now" style={{ '--at': step } as CSSProperties} aria-hidden />;
 }

@@ -2,7 +2,8 @@
 import { useEffect, useRef } from 'react';
 import { engine } from '../../audio/engine';
 import { getTransport } from '../../app/transport';
-import { secondsToTicks, STEP_TICKS, ticksToSeconds } from '../../music/timing';
+import { patternTicks, stepTicks, swingOf } from '../../audio/patterns';
+import { secondsToTicks, ticksToSeconds } from '../../music/timing';
 import type { Pad, Pattern, PatternBlock } from '../../state/daw';
 import type { Track } from '../../state/project';
 import { ACCENT_VEL, nearestStep } from '../../state/patterns';
@@ -29,9 +30,9 @@ interface Input {
 }
 
 /** Which step a hit at a tick of the song belongs to, and how many ticks remain until that step is due (negative when it has passed). */
-export function placeHit(tick: number, block: PatternBlock, pattern: Pick<Pattern, 'steps' | 'swing'>): { step: number; ahead: number } {
-  const length = pattern.steps * STEP_TICKS, at = (((tick - block.start) % length) + length) % length, step = nearestStep(pattern, at);
-  const due = step * STEP_TICKS + (step % 2 ? pattern.swing * STEP_TICKS * 0.66 : 0);
+export function placeHit(tick: number, block: PatternBlock, pattern: Pick<Pattern, 'steps' | 'swing' | 'grid'>, share = 1): { step: number; ahead: number } {
+  const length = patternTicks(pattern), at = (((tick - block.start + (block.lead ?? 0)) % length) + length) % length, step = nearestStep(pattern, at, share);
+  const due = step * stepTicks(pattern) + swingOf(pattern, step, pattern.swing * share);
   return { step, ahead: step === 0 && at > length / 2 ? length - at : due - at };
 }
 
@@ -50,7 +51,7 @@ export function useDrumInput(input: Input) {
       // Just after a loop begins again, the key may have gone down before the block does.
       const tick = engine.tick - secondsToTicks(Math.max(0, performance.now() - at) / 1000, bpm), block = blockAt(engine.tick) ?? blockAt(tick);
       if (block) {
-        const { step, ahead } = placeHit(tick, block, pattern);
+        const { step, ahead } = placeHit(tick, block, pattern, pattern.lanes.find((l) => l.note === note)?.swing);
         // Written before its step is due, the hit would be played a second time at once.
         setTimeout(() => write(note, step, vel), ahead > 0 ? ticksToSeconds(ahead, bpm) * 1000 + 30 : 0);
       }

@@ -1,0 +1,125 @@
+import { expect, test, type Page } from '@playwright/test';
+import type { Project } from '../../src/state/schema';
+import { axe, openStudio, weakControls } from './studio';
+import { storedSong as stored } from './song';
+
+const NOTHING = { tracks: [], patterns: [], blocks: [], sections: [] } as unknown as Project;
+/** A song that was never touched is not stored yet, and reading it then would wait for ever. */
+const song = (page: Page) => Promise.race([stored<Project>(page).catch(() => NOTHING), new Promise<Project>((r) => { setTimeout(() => r(NOTHING), 700); })]);
+const drums = (page: Page) => page.locator('.ds');
+const step = (page: Page, pad: string, n: number) => drums(page).getByRole('button', { name: new RegExp(`^${pad}, step ${n}(,|$)`) });
+const item = (page: Page, name: string | RegExp) => page.getByRole('menuitem', { name }).or(page.getByRole('menuitemcheckbox', { name }));
+async function openKit(page: Page, theme?: 'light' | 'dark') {
+  await openStudio(page, { editor: 'drums' }, theme);
+  await page.keyboard.press('b');
+  await page.getByRole('tab', { name: 'Instruments' }).click();
+  await page.locator('.inst').getByRole('button', { name: 'Dry studio kit', exact: true }).click();
+  await page.locator('.inst').getByRole('button', { name: 'New track' }).click();
+  await expect(drums(page)).toBeVisible();
+}
+
+const RATE = 44100;
+/** Hits at these seconds. */
+function hitsWav(seconds: number, at: number[]): Buffer {
+  const n = Math.round(seconds * RATE), x = new Float32Array(n), out = Buffer.alloc(44 + n * 2);
+  at.forEach((s, k) => { for (let i = 0; i < RATE * 0.1; i++) { const j = Math.round(s * RATE) + i; if (j < n) x[j] += 0.8 * Math.exp(-i / 900) * Math.cos((2 * Math.PI * (120 + 70 * (k % 4)) * i) / RATE); } });
+  out.write('RIFF', 0); out.writeUInt32LE(36 + n * 2, 4); out.write('WAVEfmt ', 8); out.writeUInt32LE(16, 16); out.writeUInt16LE(1, 20); out.writeUInt16LE(1, 22);
+  out.writeUInt32LE(RATE, 24); out.writeUInt32LE(RATE * 2, 28); out.writeUInt16LE(2, 32); out.writeUInt16LE(16, 34); out.write('data', 36); out.writeUInt32LE(n * 2, 40);
+  x.forEach((v, i) => out.writeInt16LE(Math.round(Math.max(-1, Math.min(1, v)) * 32000), 44 + i * 2));
+  return out;
+}
+async function chop(page: Page, name: string, buffer: Buffer) {
+  await openStudio(page, { mode: 'studio', editor: 'sampler', pane: 'editor' });
+  await page.getByLabel('Choose a file: audio file').setInputFiles({ name, mimeType: 'audio/wav', buffer });
+  await page.getByRole('button', { name: 'Cut into pads' }).click();
+  await expect(page.getByRole('region', { name: 'Pads editor' })).toBeVisible();
+}
+
+test('cutting a loop writes the pattern that replays it, and the drum editor shows it', async ({ page }) => {
+  await chop(page, 'Break.wav', hitsWav(4, Array.from({ length: 16 }, (_, i) => i * 0.25)));
+  await expect.poll(async () => (await song(page)).patterns.length).toBe(1);
+  let s = await song(page);
+  const track = s.tracks.at(-1)!, hits = () => s.patterns[0].lanes.flatMap((l) => l.steps.map((x) => x.at * 120 + (x.shift ?? 0))).sort((a, b) => a - b);
+  // One hit for each pad, in the order of the pads, and evenly apart as in the loop.
+  expect(track.patch?.type === 'pads' && track.patch.pads.length).toBe(16);
+  expect(hits()).toHaveLength(16);
+  hits().forEach((t, i) => expect(Math.abs(t - i * 240)).toBeLessThan(15));
+  expect(s.blocks.map((b) => [b.trackId, b.start, b.length])).toEqual([[track.id, 0, 3840]]);
+  await expect(page.locator('.arr-block')).toHaveAccessibleName('Break, pattern of 32 steps, 1 rounds');
+
+  // Cut otherwise: the pattern follows.
+  await page.getByRole('combobox', { name: 'Cut', exact: true }).selectOption('parts');
+  await page.getByRole('combobox', { name: 'Parts' }).selectOption('8');
+  await page.getByRole('button', { name: 'Cut into 8' }).click();
+  await expect.poll(async () => (await song(page)).patterns[0].lanes.length).toBe(8);
+
+  // The same pattern in the drum editor.
+  await page.locator('.arr-block').dblclick();
+  await expect(step(page, 'Slice 2', 5)).toHaveAttribute('aria-pressed', 'true');
+  await expect(step(page, 'Slice 2', 6)).toHaveAttribute('aria-pressed', 'false');
+  await step(page, 'Slice 2', 6).click();
+  await expect.poll(async () => (await song(page)).patterns[0].lanes[1].steps.length).toBe(2);
+
+  // Now it was changed by hand, so another cut leaves it alone. A new one is written on request.
+  await page.getByRole('tab', { name: 'Sampler' }).or(page.getByRole('button', { name: 'Sampler', exact: true })).first().click();
+  await page.getByRole('combobox', { name: 'Cut', exact: true }).selectOption('parts');
+  await page.getByRole('combobox', { name: 'Parts' }).selectOption('4');
+  await page.getByRole('button', { name: 'Cut into 4' }).click();
+  await expect(page.getByText(/changed by hand, so it stays as it is/)).toBeVisible();
+  s = await song(page);
+  expect([s.patterns.length, s.patterns[0].lanes[1].steps.length]).toEqual([1, 2]);
+  await page.getByRole('button', { name: 'Write a pattern' }).click();
+  await expect.poll(async () => (await song(page)).patterns.map((x) => [x.name, x.lanes.length])).toEqual([['Break', 8], ['Break 2', 4]]);
+});
+
+test('one undo takes back a cut with its track and pattern', async ({ page }) => {
+  await chop(page, 'Break.wav', hitsWav(2, [0, 0.5, 1, 1.5]));
+  await expect.poll(async () => (await song(page)).blocks.length).toBe(1);
+  const tracks = (await song(page)).tracks.length;
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(async () => { const s = await song(page); return [s.tracks.length, s.patterns.length, s.blocks.length]; }).toEqual([tracks - 1, 0, 0]);
+});
+
+test('a single short hit stays whole', async ({ page }) => {
+  await chop(page, 'Clap.wav', hitsWav(0.3, [0]));
+  await expect.poll(async () => { const x = (await song(page)).tracks.at(-1)?.patch; return x?.type === 'pads' ? x.pads.length : 0; }).toBe(1);
+  expect((await song(page)).patterns).toEqual([]);
+});
+
+test('a built-in kit in the sampler says that there is nothing to cut', async ({ page }) => {
+  await openKit(page);
+  await page.getByRole('tab', { name: 'Sampler' }).or(page.getByRole('button', { name: 'Sampler', exact: true })).first().click();
+  await expect(page.getByText('plays a sound that is built in, so there is no recording to cut')).toBeVisible();
+  await expect(page.getByText('Loading the sound…')).toHaveCount(0);
+});
+
+test('a block is copied, duplicated, made unique and opened', async ({ page }) => {
+  await openKit(page);
+  await step(page, 'Kick', 1).click();
+  await drums(page).getByRole('button', { name: 'Place at playhead' }).click();
+  const blocks = async () => { const s = await song(page); return s.blocks.map((b) => [b.start, s.patterns.find((x) => x.id === b.patternId)!.name]); }, block = page.locator('.arr-block');
+  await expect(block).toHaveCount(1);
+  await block.first().click();
+  await page.keyboard.press('ControlOrMeta+d');
+  await expect.poll(blocks).toEqual([[0, 'Beat'], [1920, 'Beat']]);
+  await page.keyboard.press('ControlOrMeta+c');
+  await page.keyboard.press('Delete');
+  await expect.poll(blocks).toEqual([[0, 'Beat']]);
+  // The playhead is in the first bar, so what was there gives way.
+  await page.locator('.arr-lanes').focus();
+  await page.keyboard.press('ControlOrMeta+v');
+  await expect.poll(async () => (await song(page)).blocks.length).toBe(1);
+  await block.first().click({ button: 'right' });
+  await expect(item(page, /Make unique/)).toHaveAttribute('aria-disabled', 'true');
+  await item(page, 'Duplicate').click();
+  await expect.poll(blocks).toEqual([[0, 'Beat'], [1920, 'Beat']]);
+  await block.nth(1).click({ button: 'right' });
+  await item(page, /Make unique/).click();
+  await expect.poll(blocks).toEqual([[0, 'Beat'], [1920, 'Beat 2']]);
+  // The editor has gone on to the new pattern, and only that one changes.
+  await step(page, 'Snare', 5).click();
+  await expect.poll(async () => (await song(page)).patterns.map((x) => x.lanes.length)).toEqual([1, 2]);
+  await block.first().dblclick();
+  await expect(drums(page).getByLabel('Pattern', { exact: true }).locator('option:checked')).toHaveText('Beat');
+  await expect(step(page, 'Snare', 5)).toHaveAttribute('aria-pressed', 'false');
+});
