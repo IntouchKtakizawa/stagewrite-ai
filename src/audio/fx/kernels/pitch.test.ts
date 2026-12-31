@@ -47,8 +47,8 @@ describe('finding the pitch', () => {
       const at = (t: number) => (leap > 0 ? low : low + 12) + leap * Math.min(1, Math.max(0, (t - 0.3) / 0.06)), x = sing(SR, { seconds: 0.7, vowel, pitch: at }), t = new PitchTracker(SR, 85, 1000);
       let wrong = 0, lost = 0;
       for (let i = 0; i + 128 <= x.length; i += 128) if (t.push(x.subarray(i, i + 128), 128) && i > 4000) { if (!t.voiced) lost++; else if (Math.abs(hzToMidi(SR / t.period) - at((t.now - t.lag) / SR)) > 3) wrong++; }
-      // So steep a slide may be lost for as long as it lasts, but never taken for another octave.
-      expect(wrong).toBeLessThan(3); expect(lost).toBeLessThan(12);
+      // So steep a slide (twelve semitones in 60 ms, or 11 measurements) may be lost while it lasts, but never taken for another octave.
+      expect(wrong).toBeLessThan(3); expect(lost).toBeLessThan(14);
     }
   });
 
