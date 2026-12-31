@@ -19,10 +19,13 @@ function hold(key: string, b: AudioBuffer) {
 }
 
 export const holdSound = (ref: SoundRef, rate: number, b: AudioBuffer) => hold(keyOf(ref, rate), b);
+/** Let go of sounds that were only there to be tried. */
+export function dropSounds(start: string) { for (const k of held.keys()) if (k.slice(k.indexOf('|') + 1).startsWith(start)) held.delete(k); }
 
 /** Sounds a patch plays. */
 export function refsOf(patch: Patch): SoundRef[] {
   if (patch.type === 'sampler') return patch.sound ? [patch.sound] : [];
+  if (patch.type === 'zones') return [...new Set(patch.zones.map((z) => z.sound))];
   return patch.type === 'pads' ? [...new Set(patch.pads.map((p) => p.sound).filter(Boolean))] : [];
 }
 

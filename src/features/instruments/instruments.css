@@ -52,3 +52,45 @@
 .patch-foot { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 0 2px; border-top: 1px solid var(--line); }
 .inst-save { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
 .inst-save .input { flex: 1 1 100%; }
+
+/* Instruments from the user's files */
+.inst-own { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.inst-own .btn { min-width: 0; padding: 0 8px; }
+.font-choose { display: grid; gap: var(--s-2); }
+.font-name { display: grid; gap: 2px; margin: 0; overflow-wrap: anywhere; }
+.font-name small, .font-about { font-size: var(--t-sm); line-height: 1.45; color: var(--muted); }
+.font-about p { margin: 0 0 4px; }
+.font-about .field-error { color: var(--bad); }
+.font-list { max-height: min(300px, 38vh); overflow: auto; border: 1px solid var(--line-strong); border-radius: var(--r-1); }
+.font-list button { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; min-height: max(28px, var(--ctl)); padding: 2px 10px; text-align: left; }
+.font-list button:hover { background: var(--surface-2); }
+.font-list button[aria-pressed='true'] { background: var(--paper); box-shadow: inset 3px 0 var(--accent); font-weight: 600; }
+.font-list button:focus-visible { outline-offset: -2px; }
+.font-list small { flex: none; font: 400 var(--t-xs) var(--font-mono); color: var(--muted); }
+.font-choose progress { width: 100%; accent-color: var(--accent); }
+
+/* Parts of an instrument over the keyboard */
+.zn-map { position: relative; flex: none; height: 128px; margin: var(--s-3) var(--s-4); background: var(--surface); border: 1px solid var(--line-strong); }
+.zn-map > button { position: absolute; min-width: 0; min-height: 0; padding: 0; background: var(--surface-3); border: 1px solid var(--control-line); }
+.zn-map > button:hover { border-color: var(--text); }
+.zn-map > button.here { z-index: 1; background: var(--accent-soft); border: 2px solid var(--accent); }
+.zn-map > button:focus-visible { z-index: 2; }
+.zn-octave { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); pointer-events: none; }
+.zn-lit { position: absolute; z-index: 3; top: 0; bottom: 0; width: calc(100% / 128); min-width: 3px; background: var(--accent); pointer-events: none; }
+.zn-edges { position: absolute; z-index: 2; pointer-events: none; }
+.zn-edge { position: absolute; pointer-events: auto; touch-action: none; }
+.zn-edge::after { content: ''; position: absolute; inset: 0; margin: auto; background: var(--accent); border-radius: 2px; }
+.zn-edge.low, .zn-edge.high { top: 0; bottom: 0; width: 14px; cursor: ew-resize; }
+.zn-edge.low { right: 100%; } .zn-edge.high { left: 100%; }
+.zn-edge.low::after, .zn-edge.high::after { width: 4px; height: min(100%, 28px); }
+.zn-edge.soft, .zn-edge.loud { left: 0; right: 0; height: 10px; cursor: ns-resize; }
+.zn-edge.soft { top: 100%; } .zn-edge.loud { bottom: 100%; }
+.zn-edge.soft::after, .zn-edge.loud::after { height: 4px; width: min(100%, 28px); }
+@media (pointer: coarse) {
+  .zn-map { margin-inline: 44px; margin-block: 30px; }
+  .zn-edge.low, .zn-edge.high { width: 44px; min-height: 44px; } .zn-edge.soft, .zn-edge.loud { height: 28px; min-width: 44px; }
+}
+.zn-part h3 { overflow-wrap: anywhere; }
+.zn-fields { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-2) var(--s-3); padding-bottom: var(--s-3); }
+.zn-acts { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.zn-acts .select { max-width: 180px; }

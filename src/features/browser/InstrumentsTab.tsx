@@ -4,7 +4,10 @@ import { IconChevron, IconPlus, IconSearch, IconStar, IconTrash, IconX } from '.
 import { LIMITS, updateTrack } from '../../state/project';
 import { CATEGORIES, deleteOwn, FACTORY, loadOwn, markUsed, ownEntry, restoreOwn, search, toggleFavourite, useMarks, useOwn, type Entry } from '../instruments/library';
 import { chosenTrack, fits, loadEntry, stopTrying, tryEntry } from '../instruments/load';
+import { FontDialog } from '../instruments/FontDialog';
+import { makeFromFiles } from '../instruments/make';
 import { PatchPanel } from '../instruments/PatchPanel';
+import { AUDIO_ACCEPT } from '../sampler/library';
 
 const ALL = 'All instruments', FAVOURITES = 'Favourites', RECENT = 'Recently used', OWN = 'Your presets';
 
@@ -88,6 +91,7 @@ export function InstrumentsTab() {
           {[ALL, FAVOURITES, RECENT, OWN].map((c) => <option key={c} value={c}>{c} ({count(c)})</option>)}
           <optgroup label="Categories">{CATEGORIES.map((c) => <option key={c} value={c}>{c} ({count(c)})</option>)}</optgroup>
         </select>
+        <OwnInstrument />
       </div>
       <p className="sr-only" role="status">{words.trim() ? `${found.length} ${found.length === 1 ? 'instrument' : 'instruments'} found` : ''}</p>
 
@@ -140,12 +144,31 @@ export function InstrumentsTab() {
   );
 }
 
+/** Instruments from the user's own files. */
+function OwnInstrument() {
+  const studio = useStudio(), sounds = useRef<HTMLInputElement>(null), fonts = useRef<HTMLInputElement>(null);
+  const [font, setFont] = useState<File | null>(null), [busy, setBusy] = useState(false);
+  const make = async (files: File[]) => {
+    setBusy(true);
+    try { if (await makeFromFiles(studio, files)) showEditor('sampler'); } catch { studio.toast('The instrument could not be made. There may be no room left on this device.', undefined, true); } finally { setBusy(false); }
+  };
+  return (
+    <div className="inst-own">
+      <input ref={sounds} type="file" hidden multiple accept={AUDIO_ACCEPT} aria-label="Sounds for an instrument" onChange={(e) => { const files = [...e.target.files ?? []]; e.target.value = ''; if (files.length) void make(files); }} />
+      <input ref={fonts} type="file" hidden aria-label="SoundFont file" onChange={(e) => { const [f] = e.target.files ?? []; if (f) setFont(f); e.target.value = ''; }} />
+      <button type="button" className="btn" disabled={busy} title="Choose several recordings of one instrument. The notes are read from the file names" onClick={() => sounds.current?.click()}>{busy ? 'Reading…' : 'From sounds…'}</button>
+      <button type="button" className="btn" disabled={busy} title="Import an instrument from an .sf2 file" onClick={() => fonts.current?.click()}>SoundFont…</button>
+      <FontDialog file={font} onClose={() => setFont(null)} />
+    </div>
+  );
+}
+
 function TrackSound({ name, patch, onChange, drums }: { name: string; patch: NonNullable<Entry['patch']>; onChange: Parameters<typeof PatchPanel>[0]['onChange']; drums: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <section className="inst-track" aria-label={`Sound of ${name}`}>
       <h2><button type="button" aria-expanded={open} onClick={() => setOpen(!open)}><IconChevron size={13} /><span>{name}</span><small>{patch.name}</small></button></h2>
-      {open && <div className="inst-panel"><PatchPanel patch={patch} onChange={onChange} />{drums && <button type="button" className="btn" onClick={() => showEditor('drums')}>Open the drum studio</button>}</div>}
+      {open && <div className="inst-panel"><PatchPanel patch={patch} onChange={onChange} />{drums && <button type="button" className="btn" onClick={() => showEditor('drums')}>Open the drum studio</button>}{patch.type === 'zones' && <button type="button" className="btn" onClick={() => showEditor('sampler')}>Edit its parts</button>}</div>}
     </section>
   );
 }

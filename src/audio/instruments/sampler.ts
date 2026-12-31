@@ -46,8 +46,16 @@ export function filterIfNeeded(ctx: BaseAudioContext, from: AudioNode, type: 'lo
 }
 
 export function startSampler(ctx: BaseAudioContext, dest: AudioNode, patch: SamplerPatch, n: PatchNote): Voice[] {
+  const voice = samplerVoice(ctx, dest, patch, n);
+  if (!voice) return [];
+  admit(dest, voice, n.pitch, Math.round(fillParams(SAMPLER_PARAMS, patch.params).voices));
+  return [voice];
+}
+
+/** One voice that has not been counted yet. Null when there is nothing to hear. */
+export function samplerVoice(ctx: BaseAudioContext, dest: AudioNode, patch: SamplerPatch, n: PatchNote): Voice | null {
   const original = readySound(patch.sound, ctx.sampleRate);
-  if (!original) return [];
+  if (!original) return null;
   const p = fillParams(SAMPLER_PARAMS, patch.params);
   const back = p.reverse >= 0.5, looped = p.loop >= 0.5, oneShot = p.oneShot >= 0.5 && !looped;
   let buffer = back ? reversed(original) : original;
@@ -70,7 +78,7 @@ export function startSampler(ctx: BaseAudioContext, dest: AudioNode, patch: Samp
   const loops = loopTo > loopFrom;
   const rate = 2 ** ((n.pitch - p.root + p.tune) / 12), offset = n.offset ?? 0;
   let into = from + offset * rate;
-  if (loops) { if (into >= loopTo) into = loopFrom + ((into - loopFrom) % (loopTo - loopFrom)); } else if (into >= to - 0.001) return [];
+  if (loops) { if (into >= loopTo) into = loopFrom + ((into - loopFrom) % (loopTo - loopFrom)); } else if (into >= to - 0.001) return null;
 
   const src = ctx.createBufferSource();
   src.buffer = buffer;
@@ -98,9 +106,7 @@ export function startSampler(ctx: BaseAudioContext, dest: AudioNode, patch: Samp
   gate.connect(edge);
   const end = n.time + seconds;
   if (!loops) { edge.gain.setValueAtTime(1, Math.max(n.time, end - 0.003)); edge.gain.linearRampToValueAtTime(0, end); }
-  if (p.sustain < 0.0005 && levelAt(shape, offset) < 1e-4 && offset > p.attack) return [];
-  const voice = makePatchVoice(ctx, dest, { tail: edge, sources: [src], gates: [{ gain: gate.gain, release: p.release }], end, oneShot, begin: (_s, t) => src.start(t, into) },
+  if (p.sustain < 0.0005 && levelAt(shape, offset) < 1e-4 && offset > p.attack) return null;
+  return makePatchVoice(ctx, dest, { tail: edge, sources: [src], gates: [{ gain: gate.gain, release: p.release }], end, oneShot, begin: (_s, t) => src.start(t, into) },
     n.time, n.time + n.dur, velocityGain(n.vel, p.velocity) * 10 ** (p.gain / 20), p.pan);
-  admit(dest, voice, n.pitch, Math.round(p.voices));
-  return [voice];
 }
