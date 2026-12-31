@@ -60,7 +60,7 @@
 .param-name { max-width: 100%; font-size: var(--t-xs); line-height: 1.25; text-align: center; color: var(--muted); }
 .param { align-content: end; }
 .param .knob { width: 42px; height: 42px; }
-.param .knob .value { stroke: var(--accent); }
+
 .param-value { min-height: max(20px, calc(var(--ctl) - 10px)); padding: 0 6px; font: 400 var(--t-xs)/1.2 var(--font-mono); border-radius: var(--r-1); white-space: nowrap; }
 .param-value:hover:not(:disabled) { background: var(--surface-3); }
 .param-type { width: 70px; height: max(20px, calc(var(--ctl) - 10px)); padding: 0 4px; border: 0; border-radius: var(--r-1); background: var(--paper); color: var(--text); box-shadow: 0 0 0 1.5px var(--accent); font: 400 var(--t-xs)/1 var(--font-mono); text-align: center; user-select: text; -webkit-user-select: text; }

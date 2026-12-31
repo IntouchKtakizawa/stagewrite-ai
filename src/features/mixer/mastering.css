@@ -1,0 +1,28 @@
+/* The mastering page of the mixer: four columns that become one on a phone. */
+.mastering { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); align-content: start; background: var(--paper); }
+.mastering > section { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 10px; padding: 14px 16px 18px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.mastering h2 { margin: 0; font: 600 var(--t-lg)/1.2 var(--font-display); }
+.mastering p { margin: 0; font-size: var(--t-sm); line-height: 1.45; color: var(--muted); }
+.mastering .btn { justify-self: start; max-width: 100%; height: auto; min-height: var(--ctl); white-space: normal; text-align: left; }
+.mastering .rack { grid-area: auto; overflow: visible; }
+.mastering th small { font-size: var(--t-xs); opacity: 0.85; }
+.mastering .slot { background: var(--surface); }
+.ms-steps { margin: 0; padding: 0; list-style: none; counter-reset: step; border-top: 1px solid var(--line); }
+.ms-steps li { display: grid; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: var(--t-sm); }
+.ms-steps strong { font-weight: 600; }
+.ms-steps span { color: var(--muted); }
+.ms-run { display: flex; align-items: center; gap: 10px; }
+.ms-run progress { flex: 1; min-width: 0; height: 6px; appearance: none; border: 0; border-radius: 3px; overflow: hidden; background: var(--surface-3); }
+.ms-run progress::-webkit-progress-bar { background: var(--surface-3); }
+.ms-run progress::-webkit-progress-value { background: var(--accent); }
+.ms-run progress::-moz-progress-bar { background: var(--accent); }
+.mastering table { border-collapse: collapse; width: 100%; font-size: var(--t-sm); }
+.mastering th { padding: 4px 0; font-weight: 400; text-align: left; color: var(--muted); }
+.mastering thead th { font-size: var(--t-xs); }
+.mastering thead th + th, .mastering td { text-align: right; padding-left: 8px; }
+.mastering td { font: 400 var(--t-xs)/1.4 var(--font-mono); white-space: nowrap; }
+.mastering tbody tr { border-top: 1px solid var(--line); }
+.mastering tbody tr:first-child td { font-size: var(--t-md); }
+.mastering table[data-stale] { opacity: 0.6; }
+.mastering p.ms-stale { color: var(--warn); }
+.mastering p.ms-bad { color: var(--bad); }
