@@ -1,6 +1,6 @@
 // One description of every channel, so the arrangement and the mixer always agree.
 import { BASS_STYLES, DRUM_PRESETS, instrumentLabel } from '../../audio/presets';
-import { BAND_CHANNELS, type Project, type Track } from '../../state/project';
+import { BAND_CHANNELS, channelVolume, type Project, type Track } from '../../state/project';
 
 export interface Channel {
   id: string;
@@ -37,4 +37,6 @@ export const listChannels = (p: Project): Channel[] => [
 ];
 
 /** The buses, which only the mixer shows. */
+/** The whole mix, for places that list it with the rest. */
+export const masterChannel = (p: Project): Channel => ({ id: 'master', name: 'Master', sound: 'Mix', colour: 'var(--accent)', band: false, kind: 'bus', volume: channelVolume(p, 'master'), mute: false, solo: false });
 export const listBuses = (p: Project): Channel[] => p.buses.map((b) => ({ id: b.id, name: b.name, sound: 'Bus', colour: trackColour(b.colour), band: false, kind: 'bus' as const, volume: b.volume, mute: b.mute, solo: b.solo }));

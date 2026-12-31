@@ -1,0 +1,120 @@
+import { useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
+import { useStudio } from '../../app/studio';
+import { laneValue } from '../../audio/automation';
+import { engine } from '../../audio/engine';
+import { MenuPopup, type MenuItem } from '../../components/Menu';
+import type { Curve } from '../../state/daw';
+import { addLane, addPoint, laneOf, movePoints, removePoints, setCurve, targetValue } from '../../state/mixer';
+import { uid } from '../../music/theory';
+import type { Channel } from '../band/channels';
+import { heightOf, linePath, valueAt, valueText } from './automation';
+import type { Span } from './layout';
+
+const PAD = 7, CURVES: [Curve, string][] = [['linear', 'Straight to the next point'], ['smooth', 'Smooth to the next point'], ['hold', 'Hold until the next point']];
+interface Drag { ids: ReadonlySet<string>; x: number; y: number; ticks: number; value: number; moved: boolean; /** The point under the pointer, which snaps. */ lead: string; only: string | null }
+
+/** The line of one control over a track. A press on it adds a point, a drag moves the chosen ones. */
+export function AutomationLane({ channel: c, target, name, ppt, span, unit, height }: { channel: Channel; target: string; name: string; ppt: number; span: Span; unit: number; height: number }) {
+  const { api, project: p } = useStudio();
+  const lane = laneOf(p, c.id, target), stands = targetValue(p, c.id, target);
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set()), [menu, setMenu] = useState<DOMRect | null>(null), [drag, setDrag] = useState<Drag | null>(null);
+  const box = useRef<HTMLDivElement>(null), live = useRef<Drag | null>(null);
+  const show = (d: Drag | null) => { live.current = d; setDrag(d); };
+  const inner = height - 2 * PAD;
+  // While dragging, the song stays as it is and the line is drawn as it will be.
+  const shown = useMemo(() => (lane && drag?.moved ? laneOf(movePoints(p, lane.id, drag.ids, drag.ticks, drag.value), c.id, target) ?? lane : lane), [p, lane, drag, c.id, target]);
+  const path = useMemo(() => (shown?.points.length ? linePath(shown, target, ppt, span, height, PAD) : ''), [shown, target, ppt, span, height]);
+  const y = (v: number) => PAD + (1 - heightOf(target, v)) * inner;
+  const place = (e: { clientX: number; clientY: number }) => { const r = box.current!.getBoundingClientRect(); return { tick: Math.max(0, (e.clientX - r.left) / ppt), height: 1 - (e.clientY - r.top - PAD) / inner }; };
+  const snap = (tick: number, free: boolean) => (free ? Math.round(tick) : Math.round(tick / unit) * unit);
+
+  const down = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.button) return;
+    e.stopPropagation();
+    const hit = (e.target as Element).closest<SVGElement>('[data-point]')?.dataset.point, free = e.metaKey || e.ctrlKey;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    if (hit) {
+      const next = e.shiftKey ? new Set(chosen) : chosen.has(hit) ? chosen : new Set([hit]);
+      if (e.shiftKey) { if (chosen.has(hit)) (next as Set<string>).delete(hit); else (next as Set<string>).add(hit); }
+      setChosen(next);
+      if (next.has(hit)) show({ ids: next, x: e.clientX, y: e.clientY, ticks: 0, value: 0, moved: false, lead: hit, only: !e.shiftKey && next.size > 1 ? hit : null });
+      return;
+    }
+    if (e.shiftKey) return;
+    const at = place(e), tick = snap(at.tick, free), id = uid() + uid(), value = valueAt(target, at.height);
+    const after = api.update((prev) => {
+      const on = addLane(prev, c.id, target), l = laneOf(on, c.id, target);
+      if (!l) return prev;
+      // A new line starts level, so only what is after the new point changes.
+      return addPoint(on, l.id, tick, value, 'linear', id);
+    });
+    const made = laneOf(after ?? api.current(), c.id, target)?.points.find((q) => q.tick === tick);
+    if (!made) return;
+    setChosen(new Set([made.id]));
+    show({ ids: new Set([made.id]), x: e.clientX, y: e.clientY, ticks: 0, value: 0, moved: false, lead: made.id, only: null });
+  };
+  const move = (e: PointerEvent) => {
+    const d = live.current, l = laneOf(api.current(), c.id, target), lead = l?.points.find((q) => q.id === d?.lead);
+    if (!d || !lead) return;
+    const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    if (!d.moved && Math.hypot(dx, dy) < 3) return;
+    const ticks = snap(lead.tick + dx / ppt, e.metaKey || e.ctrlKey) - lead.tick;
+    show({ ...d, moved: true, ticks: e.shiftKey && Math.abs(dy) > Math.abs(dx) ? 0 : ticks, value: valueAt(target, heightOf(target, lead.value) - dy / inner) - lead.value });
+  };
+  const up = () => {
+    const d = live.current;
+    show(null);
+    if (!d || !lane) return;
+    if (d.moved) api.update((prev) => movePoints(prev, lane.id, d.ids, d.ticks, d.value)); else if (d.only) setChosen(new Set([d.only]));
+  };
+
+  const points = lane?.points ?? [], first = points.find((q) => chosen.has(q.id));
+  const remove = () => { if (lane) api.update((prev) => removePoints(prev, lane.id, chosen)); setChosen(new Set()); };
+  const key = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && live.current) { e.preventDefault(); e.stopPropagation(); show(null); return; }
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key], rise = { ArrowUp: 1, ArrowDown: -1 }[e.key];
+    if (by === undefined && rise === undefined && !['Delete', 'Backspace', 'Enter'].includes(e.key)) return;
+    e.preventDefault(); e.stopPropagation();
+    if (e.key === 'Enter') {
+      const tick = Math.round(engine.tick);
+      const after = api.update((prev) => { const on = addLane(prev, c.id, target), l = laneOf(on, c.id, target); return l ? addPoint(on, l.id, tick, l.points.length ? laneValue(l, tick) : stands) : prev; });
+      const made = laneOf(after ?? api.current(), c.id, target)?.points.find((q) => q.tick === tick);
+      if (made) setChosen(new Set([made.id]));
+      return;
+    }
+    if (!lane) return;
+    if (e.key === 'Delete' || e.key === 'Backspace') { if (first) remove(); return; }
+    if (by !== undefined && e.shiftKey) { if (first) api.update((prev) => movePoints(prev, lane.id, chosen, by * unit, 0), { key: `auto-${lane.id}` }); return; }
+    if (by !== undefined) { const i = first ? points.indexOf(first) + by : by > 0 ? 0 : points.length - 1, q = points[Math.max(0, Math.min(points.length - 1, i))]; if (q) setChosen(new Set([q.id])); return; }
+    if (first) { const step = valueAt(target, heightOf(target, first.value) + rise! * (e.shiftKey ? 0.1 : 0.02)) - first.value; api.update((prev) => movePoints(prev, lane.id, chosen, 0, step), { key: `auto-${lane.id}` }); }
+  };
+  const context = (e: MouseEvent) => {
+    const hit = (e.target as Element).closest<SVGElement>('[data-point]')?.dataset.point;
+    e.preventDefault(); e.stopPropagation();
+    if (hit && !chosen.has(hit)) setChosen(new Set([hit]));
+    if (hit || first) { const r = box.current!.getBoundingClientRect(); setMenu(e.clientX ? new DOMRect(e.clientX, e.clientY, 0, 0) : new DOMRect(r.left + (first?.tick ?? 0) * ppt, r.top + 20, 0, 0)); }
+  };
+  const items: MenuItem[] = [
+    ...CURVES.map(([id, label]) => ({ id, label, checked: first?.curve === id, run: () => { if (lane) api.update((prev) => setCurve(prev, lane.id, chosen, id)); } })),
+    { id: 'delete', label: chosen.size > 1 ? `Delete ${chosen.size} points` : 'Delete point', danger: true, rule: true, run: remove },
+  ];
+  const now = first?.value ?? stands, text = valueText(p, c.id, target, now);
+  return (<>
+    <div ref={box} className={`arr-auto ${lane && !lane.on ? 'off' : ''}`} tabIndex={0} role="slider" aria-orientation="vertical" data-owns-arrows style={{ '--c': c.colour } as CSSProperties}
+      aria-label={`${name} automation of ${c.name}. Enter adds a point at the playhead, left and right choose points, up and down change the value`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(heightOf(target, now) * 100)}
+      aria-valuetext={first ? `${text}, point ${points.indexOf(first) + 1} of ${points.length}` : `${text}, ${points.length ? `${points.length} points` : 'no automation'}`}
+      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => show(null)} onKeyDown={key} onContextMenu={context} onClick={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => e.stopPropagation()}>
+      <svg width="100%" height={height} aria-hidden>
+        {path ? <path className="line" d={path} /> : <line className="line rest" x1={span.start * ppt} x2={span.end * ppt} y1={y(stands)} y2={y(stands)} />}
+        {shown?.points.filter((q) => q.tick >= span.start && q.tick <= span.end).map((q) => (
+          <g key={q.id} data-point={q.id} className={`point ${chosen.has(q.id) ? 'chosen' : ''}`}><circle className="reach" cx={q.tick * ppt} cy={y(q.value)} r={11} /><circle cx={q.tick * ppt} cy={y(q.value)} r={4} /></g>
+        ))}
+      </svg>
+      {drag && (() => { const q = shown?.points.find((x) => x.id === drag.lead); return q && <output className="arr-auto-value" style={{ left: q.tick * ppt, top: y(q.value) }}>{valueText(p, c.id, target, q.value)}</output>; })()}
+    </div>
+    {/* Beside the lane, or presses in the menu would reach it. */}
+    {menu && <MenuPopup items={items} anchor={menu} label="Point" onClose={() => { setMenu(null); box.current?.focus(); }} />}
+  </>);
+}

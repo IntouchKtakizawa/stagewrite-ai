@@ -8,6 +8,8 @@ import { isBand, updatePlayback } from '../../state/project';
 import { tempoOf } from '../../music/tempo';
 import type { Channel } from '../band/channels';
 import { moveBlock, removeBlock } from '../../state/patterns';
+import type { Target } from './automation';
+import { AutomationLane } from './AutomationLane';
 import { PatternRow } from './PatternRow';
 import { ClipRow } from './ClipRow';
 import { LiveClip } from './LiveClip';
@@ -60,9 +62,9 @@ function ChordRow({ arrangement, span, ppt, active, selected }: { arrangement: A
   );
 }
 
-interface Props { arrangement: Arrangement; channels: Channel[]; rows: readonly number[]; rowH: number; ppt: number; zoom: number; span: Span; width: number; active: number; selectedId: string | null; edges: readonly number[]; clipActions: ReturnType<typeof useClipActions>; onClipMenu: (anchor: DOMRect, takes: boolean) => void; onSelect: (section: number) => void }
+interface Props { /** The control whose line is shown on each channel, or null to edit regions. */ lines: ReadonlyMap<string, { target: Target }> | null; arrangement: Arrangement; channels: Channel[]; rows: readonly number[]; rowH: number; ppt: number; zoom: number; span: Span; width: number; active: number; selectedId: string | null; edges: readonly number[]; clipActions: ReturnType<typeof useClipActions>; onClipMenu: (anchor: DOMRect, takes: boolean) => void; onSelect: (section: number) => void }
 
-export function Lanes({ arrangement, channels, rows, rowH, ppt, zoom, span, width, active, selectedId, edges, clipActions, onClipMenu, onSelect }: Props) {
+export function Lanes({ lines, arrangement, channels, rows, rowH, ppt, zoom, span, width, active, selectedId, edges, clipActions, onClipMenu, onSelect }: Props) {
   const finger = useMediaQuery('(pointer: coarse)');
   const { api, project: p } = useStudio();
   const band = useMemo(() => bandNotes(arrangement), [arrangement]);
@@ -154,8 +156,8 @@ export function Lanes({ arrangement, channels, rows, rowH, ppt, zoom, span, widt
         const drumsOff = c.id === 'drums' && !pb.drumsOn, bassOff = c.id === 'bass' && pb.bass === 'off';
         const range = c.band ? band.bassRange : trackRange(p.sections, c.id);
         return (
-          <div key={c.id} role="row" aria-rowindex={row + 1} aria-label={c.name} data-row={row} className={`arr-lane ${c.id === selectedId ? 'selected' : ''} ${c.mute ? 'muted' : ''}`} style={{ top: row * rowH, height: rowH, '--c': c.colour } as CSSProperties}>
-            {c.kind === 'audio' ? <><ClipRow clips={drag.clips.filter((x) => x.trackId === c.id)} tempo={tempo} ppt={ppt} span={span} selected={clipIds} /><LiveClip trackId={c.id} ppt={ppt} /></>
+          <div key={c.id} role="row" aria-rowindex={row + 1} aria-label={c.name} data-row={row} className={`arr-lane ${lines ? 'automated' : ''} ${c.id === selectedId ? 'selected' : ''} ${c.mute ? 'muted' : ''}`} style={{ top: row * rowH, height: rowH, '--c': c.colour } as CSSProperties}>
+            {c.kind === 'bus' ? null : c.kind === 'audio' ? <><ClipRow clips={drag.clips.filter((x) => x.trackId === c.id)} tempo={tempo} ppt={ppt} span={span} selected={clipIds} /><LiveClip trackId={c.id} ppt={ppt} /></>
               : c.id === 'chords' ? <ChordRow arrangement={arrangement} span={span} ppt={ppt} active={active} selected={c.id === selectedId} />
               : drumsOff ? off(c.id, 'Drums are off', { drumsOn: true })
               : bassOff ? off(c.id, 'Bass is off', { bass: 'root' })
@@ -168,9 +170,10 @@ export function Lanes({ arrangement, channels, rows, rowH, ppt, zoom, span, widt
                 const width = s.length * ppt;
                 return (
                   <Region key={`${s.sectionId}/${s.pass}`} id={`arr-${row}-${s.sectionIndex}-${s.pass}`} row={row} seg={s.start} section={s.sectionIndex} left={s.start * ppt} width={width} length={s.length} path={path} ghost={s.pass > 0} selected={selected}
-                    label={`${c.name}, ${section.name}${s.pass ? `, repeat ${s.pass + 1}` : ''}${c.band ? '' : `, ${notes?.length ?? 0} notes`}`} hint={!path && !c.band && c.kind !== 'drum' && selected && width > 190 ? `Double-${finger ? 'tap' : 'click'} to write notes` : undefined} />
+                    label={`${c.name}, ${section.name}${s.pass ? `, repeat ${s.pass + 1}` : ''}${c.band ? '' : `, ${notes?.length ?? 0} notes`}`} hint={!path && !lines && !c.band && c.kind !== 'drum' && selected && width > 190 ? `Double-${finger ? 'tap' : 'click'} to write notes` : undefined} />
                 );
               })}
+            {lines && <div role="gridcell" className="arr-auto-cell"><AutomationLane key={lines.get(c.id)!.target.id} channel={c} target={lines.get(c.id)!.target.id} name={lines.get(c.id)!.target.name} ppt={ppt} span={span} unit={unit} height={rowH - 1} /></div>}
             {c.kind === 'drum' && <PatternRow trackId={c.id} ppt={ppt} unit={unit} span={span} selected={block?.id ?? null} onSelect={(id) => { setBlock(id); setUi({ trackId: c.id, clipIds: new Set() }); }} />}
           </div>
         );

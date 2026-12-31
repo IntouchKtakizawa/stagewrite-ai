@@ -5,12 +5,14 @@ import { useCommands } from '../../app/commands';
 import { setUi, showEditor, useStudio, useUi } from '../../app/studio';
 import { setPlayScope, usePlayhead, useTransport } from '../../app/transport';
 import { MenuButton, MenuPopup } from '../../components/Menu';
-import { IconFollow, IconMinus, IconMore, IconPlus } from '../../components/Icons';
+import { IconAutomation, IconFollow, IconMinus, IconMore, IconPlus } from '../../components/Icons';
 import { useMediaQuery } from '../../components/ui';
 import { barTicks } from '../../music/timing';
 import { LIMITS, moveTrack, updatePlayback } from '../../state/project';
-import { listChannels } from '../band/channels';
+import { listBuses, listChannels, masterChannel } from '../band/channels';
 import { useChannelActions, useSelectedChannel } from '../band/useChannelActions';
+import { firstTarget, targetsOf } from './automation';
+import { AutomationHead } from './AutomationHead';
 import { Lanes } from './Lanes';
 import { clampLoop, clampZoom, fitZoom, openingZoom, sectionBlocks, segmentsOf, zoomScroll, type Span } from './layout';
 import { Ruler } from './Ruler';
@@ -34,14 +36,19 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
   const phone = useMediaQuery('(max-width: 767px)');
   const coarse = useMediaQuery('(pointer: coarse)');
   const compact = phone || coarse;
-  const rowH = phone ? 72 : coarse ? 60 : 46;
   const headW = phone ? 92 : 208;
 
-  const channels = useMemo(() => listChannels(p), [p]);
   const sections = useSectionActions();
   const tracks = useChannelActions();
   const selectedId = useSelectedChannel();
-  const { zoom: mode, follow } = useArrange();
+  const { zoom: mode, follow, tall, automation, targets } = useArrange();
+  const rowH = (phone ? 72 : coarse ? 60 : 46) + (tall ? 40 : automation && !coarse ? 18 : 0);
+  // Buses and the master have nothing on the timeline but their automation.
+  const channels = useMemo(() => (automation ? [...listChannels(p), ...listBuses(p), masterChannel(p)] : listChannels(p)), [p, automation]);
+  const lines = useMemo(() => (automation ? new Map(channels.map((c) => {
+    const all = targetsOf(p, c.id), chosen = targets[`${p.id}/${c.id}`];
+    return [c.id, { all, target: all.find((t) => t.id === chosen) ?? all.find((t) => t.id === firstTarget(p, c.id)) ?? all[0] }] as const;
+  })) : null), [p, channels, automation, targets]);
   const loopRegion = useUi((s) => s.loopRegion);
   const playing = useTransport((s) => s.status === 'playing');
   const { total, segments, timeSig: ts } = arrangement;
@@ -237,6 +244,8 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
     { id: 'view.zoomin', label: 'Zoom arrangement in', menu: 'View', group: 'zoom', keys: ['Alt+X'], repeat: true, run: () => zoomBy(1.35) },
     { id: 'view.zoomout', label: 'Zoom arrangement out', menu: 'View', group: 'zoom', keys: ['Alt+C'], repeat: true, run: () => zoomBy(1 / 1.35) },
     { id: 'view.zoomfit', label: 'Fit song', menu: 'View', group: 'zoom', keys: ['Alt+Z'], checked: mode === 'fit', run: () => setArrange({ zoom: 'fit' }) },
+    { id: 'view.automation', label: 'Show automation', menu: 'View', group: 'tracks', keys: ['Alt+A'], checked: automation, run: () => setArrange({ automation: !automation }) },
+    { id: 'view.tall', label: 'Taller tracks', menu: 'View', group: 'tracks', keys: ['Alt+H'], checked: tall, run: () => setArrange({ tall: !tall }) },
     { id: 'view.follow', label: 'Follow the playhead', menu: 'View', group: 'zoom', keys: ['Alt+F'], checked: follow, run: () => setArrange({ follow: !follow }) },
   ]);
 
@@ -253,6 +262,8 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
                   { id: 'in', label: 'Zoom in', run: () => zoomBy(1.6) }, { id: 'out', label: 'Zoom out', run: () => zoomBy(1 / 1.6) },
                   { id: 'fit', label: 'Fit song', checked: mode === 'fit', run: () => setArrange({ zoom: 'fit' }) },
                   { id: 'follow', label: 'Follow the playhead', checked: follow, run: () => setArrange({ follow: !follow }), rule: true },
+                  { id: 'automation', label: 'Show automation', checked: automation, run: () => setArrange({ automation: !automation }) },
+                  { id: 'tall', label: 'Taller tracks', checked: tall, run: () => setArrange({ tall: !tall }) },
                   { id: 'loop', label: 'Loop this section', run: () => loopSection(active) },
                   { id: 'clear', label: 'Clear loop region', disabled: !loop, hint: loop ? undefined : 'No loop set', run: () => setUi({ loopRegion: null }) },
                 ]}><IconMore size={18} /></MenuButton>
@@ -260,6 +271,7 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
             ) : (
               <>
                 {addButton}
+                <button type="button" className="icon-btn automation" aria-pressed={automation} aria-label="Show automation" title="Show automation" onClick={() => setArrange({ automation: !automation })}><IconAutomation size={15} /></button>
                 <button type="button" className="icon-btn" aria-pressed={follow} aria-label="Follow the playhead" title="Follow the playhead" onClick={() => setArrange({ follow: !follow })}><IconFollow size={15} /></button>
                 <span className="arr-zoom" role="group" aria-label="Zoom">
                   <button type="button" className="icon-btn" aria-label="Zoom out" title="Zoom out" onClick={() => zoomBy(1 / 1.35)}><IconMinus size={13} /></button>
@@ -276,12 +288,12 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
               renaming={renamingSection} onRename={setRenamingSection} onLength={setLengthOf} onLoop={loopSection} onOpen={(i) => { sections.select(i); showEditor('chords'); }} />
           </div>
           <div className="arr-heads" ref={heads} style={{ height }} onPointerMove={onTrackMove} onPointerUp={onTrackUp} onPointerCancel={() => { trackDrag.current = null; setTrackDrop(null); }}>
-            {channels.map((c) => (
+            {channels.map((c) => (lines ? <AutomationHead key={c.id} channel={c} selected={c.id === selectedId} target={lines.get(c.id)!.target.id} targets={lines.get(c.id)!.all} /> : (
               <TrackHeader key={c.id} channel={c} selected={c.id === selectedId} compact={compact} renaming={renamingTrack === c.id} dragging={trackDrop?.id === c.id} onRename={setRenamingTrack} actions={tracks} onDragStart={onTrackDown} />
-            ))}
+            )))}
             {trackDrop && trackDrop.from !== trackDrop.to && <i className="arr-track-drop" style={{ top: (first + trackDrop.to + (trackDrop.to > trackDrop.from ? 1 : 0)) * rowH }} />}
           </div>
-          <Lanes arrangement={arrangement} channels={channels} rows={rows} rowH={rowH} ppt={ppt} zoom={zoom} span={span} width={width} active={active} selectedId={selectedId} edges={edges} clipActions={clips} onClipMenu={(anchor, takes) => setClipMenu({ anchor, takes })} onSelect={sections.select} />
+          <Lanes lines={lines} arrangement={arrangement} channels={channels} rows={rows} rowH={rowH} ppt={ppt} zoom={zoom} span={span} width={width} active={active} selectedId={selectedId} edges={edges} clipActions={clips} onClipMenu={(anchor, takes) => setClipMenu({ anchor, takes })} onSelect={sections.select} />
           <div className="arr-playhead" ref={head} aria-hidden data-testid="playhead" />
           {loop && pb.loop && [loop.start, loop.end].map((t, i) => <i key={i} className="arr-loop-line" style={{ left: headW + t * ppt, height }} />)}
         </div>

@@ -211,7 +211,7 @@ export async function startRecording(): Promise<void> {
   input.keep();
   const started = await desk.begin(from, { trackId, from: punch?.start ?? from, to: punch?.end ?? Infinity, loop: !punch }).catch(() => false);
   if (run !== r) return;
-  if (!started) { await discard(r); return; }
+  if (!started) { await discard(r); toast('Recording did not start, and nothing was recorded. Press Record to try again.', undefined, true); return; }
   // Good enough for drawing. A device that has just started does not know its delay yet, so placing asks again.
   r.latency = roundTrip();
   r.limit = window.setTimeout(() => { toast(`Recording stopped after ${MAX_SECONDS / 60} minutes, the longest this browser can hold.`, undefined, true); void stopRecording(); }, MAX_SECONDS * 1000);
