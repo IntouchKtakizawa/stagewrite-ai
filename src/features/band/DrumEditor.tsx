@@ -9,7 +9,8 @@ import { IconMore } from '../../components/Icons';
 import { Seg, useMediaQuery } from '../../components/ui';
 import { groupStarts, sameTs, STEP_TICKS, stepsPerBar, tsLabel } from '../../music/timing';
 import { playsPads, sectionSig, type Section } from '../../state/schema';
-import { isBand, updatePlayback, type PlaybackSettings } from '../../state/project';
+import { hasBand, isBand, updatePlayback, type PlaybackSettings } from '../../state/project';
+import { useChannelActions } from './useChannelActions';
 import { clearVoice, fillChoices, fillVoice, paint, shiftVoice, stepInfo, stepPages } from './steps';
 import { DrumStudio } from './DrumStudio';
 import { beatsFor, sameBeat } from './metreBeats';
@@ -52,7 +53,7 @@ export function DrumEditor() {
 }
 
 function BandDrums() {
-  const { api, project: p, section, toast } = useStudio();
+  const { api, project: p, section, toast } = useStudio(), studio = useShows('studio'), { intoTrack, full } = useChannelActions();
   const pb = p.playback;
   /** The beat of the open section, when it has one of its own. */
   const own = section.drums;
@@ -177,6 +178,7 @@ function BandDrums() {
         </label>
         <span className="band-field">Swing<NumberField label="Swing" value={Math.round(pb.swing * 100)} min={0} max={100} format={(v) => `${v}%`} onChange={(v, key) => set({ swing: v / 100 }, key)} /></span>
         {!phone && <><span className="band-sep" aria-hidden />{accompaniment}</>}
+        {studio && hasBand(p, 'drums') && !full && <button type="button" className="btn" title="Turns the beat into patterns on a track, with rolls, chance and timing for every step" onClick={() => intoTrack('drums')}>Open in the step editor</button>}
       </div>
 
       {!own && !sameTs(here, ts) && <p className="band-note">{section.name} is in {tsLabel(here)}, and this pattern is in {tsLabel(ts)}. {played < steps ? `There, the first ${played} steps are played.` : played > steps ? `There, the pattern starts again after ${steps} steps to fill the bar.` : 'There, all of it is played.'} Choose “{only}” to give it a beat of its own in {tsLabel(here)}.</p>}

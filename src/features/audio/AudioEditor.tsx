@@ -211,7 +211,7 @@ function ClipEditor({ clip: c }: { clip: AudioClip }) {
     <div className="sm ae" role="region" aria-label="Audio editor" tabIndex={-1}>
       <header className="sm-head">
         <h2 className="ae-name">{c.name}</h2>
-        <span className="sm-facts"><span>{c.length.toFixed(2)} s</span>{file.info && <span>{file.info.channels === 1 ? 'Mono' : 'Stereo'}, {(file.info.sampleRate / 1000).toFixed(1)} kHz</span>}{known?.key && <span>{keyName(known.key, flats)}{known.key.estimated ? ' (estimate)' : ''}</span>}</span>
+        <span className="sm-facts"><span>{c.length.toFixed(2)} s</span>{file.info && <span>{file.info.channels === 1 ? 'Mono' : 'Stereo'}, {(file.info.sampleRate / 1000).toFixed(1)} kHz</span>}{known && <span>{known.key ? `${keyName(known.key, flats)}${known.key.estimated ? ' (estimate)' : ''}` : 'No clear key'}</span>}</span>
         {advanced && <Seg label="View" value={view} options={[{ value: 'sound', label: 'Sound' }, { value: 'notes', label: 'Notes' }, { value: 'spectrum', label: 'Spectrum' }]} onChange={(v) => { lastView = v; setView(v); }} />}
         <span role="status" className="ae-status">{sound.working || busy || spectrum.working ? 'Working…' : spectrum.failed ? 'The spectrum could not be worked out.' : ''}</span>
         <span className="sm-gap" />

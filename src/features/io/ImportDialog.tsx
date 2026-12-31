@@ -3,12 +3,14 @@ import { setUi, useStudio } from '../../app/studio';
 import { layoutSong } from '../../audio/arrange';
 import { trackSound } from '../band/channels';
 import { NumberField } from '../../components/NumberField';
-import { Seg } from '../../components/ui';
+import { Seg, Switch } from '../../components/ui';
 import { IconFile } from '../../components/Icons';
 import { BPM_MAX, BPM_MIN, clampBpm, MODES, noteName, prefersFlats } from '../../music/theory';
 import { metresLabel } from '../../music/metre';
 import { barsOf } from '../projects/diff';
-import { plainName, placeAssets } from '../../state/clips';
+import { plainName, placeAssets, stretchClips } from '../../state/clips';
+import { speedForTempo } from '../../state/clipTiming';
+import { tempoOf } from '../../music/tempo';
 import type { AssetInfo } from '../../state/assets';
 import { addSnapshot, upsertSongs } from '../../state/library';
 import { LIMITS } from '../../state/schema';
@@ -38,6 +40,8 @@ const canDrag = matchMedia('(hover: hover)').matches;
 
 const noteCount = (p: Project, trackId: string) => p.sections.reduce((n, s) => n + (s.notes[trackId]?.length ?? 0), 0);
 const clipCount = (p: Project, trackId: string) => p.clips.filter((c) => c.trackId === trackId).length;
+/** Bars of 4/4 that hold this many seconds. The last moment of a file cut a little too long does not ask for a bar. */
+const barsFor = (seconds: number, bpm: number) => Math.min(LIMITS.bars, Math.max(1, Math.ceil((seconds * bpm) / 240 - 0.02)));
 const many = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 interface Stems extends Bundle { name: string; /** Of the new song. */ title: string }
@@ -45,7 +49,7 @@ const listed = (names: string[]) => (names.length > 4 ? `${names.slice(0, 4).joi
 /** Everything chosen as one song made elsewhere. Null when it is something else: a score, a package, a single MIDI file. */
 async function gather(chosen: File[], sorts: Awaited<ReturnType<typeof sortOf>>[]): Promise<Stems | null> {
   const first = chosen.find((_, i) => sorts[i] === 'song') ?? chosen[0];
-  const out: Stems = { name: chosen.length === 1 ? chosen[0].name : many(chosen.length, 'file'), title: plainName(first.name), sounds: [], midi: [], others: [] };
+  const out: Stems = { name: chosen.length === 1 ? chosen[0].name : many(chosen.length, 'file'), title: chosen.length > 1 && !sorts.includes('song') ? 'Untitled song' : plainName(first.name), sounds: [], midi: [], others: [] };
   if (chosen.length === 1 && isMidiFile(chosen[0])) return null;
   for (const [i, file] of chosen.entries()) {
     if (sorts[i] === 'audio') { out.sounds.push(plainSound(file)); continue; }
@@ -64,6 +68,9 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
   const [over, setOver] = useState(false);
   const [into, setInto] = useState<'new' | 'here'>('new');
   const [tempo, setTempo] = useState<{ bpm: number; from: TempoFrom }>({ bpm: 120, from: 'unknown' });
+  const [fit, setFit] = useState(false);
+  /** The recordings have a tempo of their own, which is not that of the open song. */
+  const songBpm = tempoOf(project).bpmAt(0), fits = (tempo.from === 'names' || tempo.from === 'sound') && Math.abs(tempo.bpm - songBpm) >= 0.5;
   const input = useRef<HTMLInputElement>(null);
   const job = useRef<AbortController | null>(null);
   /** Only the latest file counts when several are chosen quickly. */
@@ -144,9 +151,9 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
   };
 
   /** Keep new songs and show them. */
-  const keep = async (ready: Project[]) => {
+  const keep = async (ready: Project[], said = `Imported "${ready[0]?.name}"`) => {
     const kept = await upsertSongs(ready);
-    if (ready.length === 1) { api.switchTo(ready[0]); setUi({ mode: 'studio', pane: 'arrange' }); toast(`Imported "${ready[0].name}"`); }
+    if (ready.length === 1) { api.switchTo(ready[0]); setUi({ mode: 'studio', pane: 'arrange' }); toast(said); }
     else { setUi({ mode: 'projects' }); toast(`Imported ${ready.length} songs`); }
     if (!kept) toast('Imported, but it could not be saved: device storage is full or blocked.');
     onClose();
@@ -189,7 +196,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
       let left = 0;
       if (into === 'here') {
         await addSnapshot(api.current(), 'Before importing');
-        api.update((p) => { const r = placeAssets(p, assets, 0, null); left = assets.length - r.ids.length; return r.project; });
+        api.update((p) => { const r = placeAssets(p, assets, 0, null); left = assets.length - r.ids.length; return fits && fit ? stretchClips(r.project, r.ids, speedForTempo(p, { start: 0 }, tempo.bpm)) : r.project; });
         setUi({ mode: 'studio', pane: 'arrange' });
         toast(`${many(assets.length - left, 'track')} added, starting at bar 1`);
         onClose();
@@ -198,7 +205,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
         const base: Project = song ? { ...withFreshIds(song.songs, api.current())[0], name: title, createdAt: now, updatedAt: now + 1 } : { ...blank, tracks: [], strips: {} };
         const placed = placeAssets({ ...base, bpm: tempo.bpm }, assets, 0, null);
         left = assets.length - placed.ids.length;
-        await keep([placed.project]);
+        await keep([song ? placed.project : { ...placed.project, sections: placed.project.sections.map((s) => ({ ...s, bars: barsFor(Math.max(...assets.map((a) => a.seconds)), tempo.bpm) })) }], placed.ids.length > 1 ? `Imported ${many(placed.ids.length, 'file')}` : undefined);
       }
       if (bad.length) toast(`Not imported: ${reasons}`);
       if (left) toast(`A song holds ${LIMITS.tracks} tracks, so ${many(left, 'file')} did not fit.`);
@@ -258,6 +265,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
             <span className="muted" role="status">{TEMPO_WORDS[tempo.from]}</span>
           </div></div>
         )}
+        {into === 'here' && fits && <Switch checked={fit} onChange={setFit} label={`Fit to ${+songBpm.toFixed(1)} BPM`} desc={`${tempo.from === 'sound' ? 'Sounds like' : 'The names say'} ${tempo.bpm} BPM. The pitch stays the same`} />}
         <p className="muted">{into === 'new' ? 'The recordings keep their own speed, whatever the tempo.' : `Added to "${project.name}", whose tempo stays as it is.`} Every file gets a track of its own and starts at bar 1. The files are copied into this browser, so the originals may move.</p>
         {full && <p className="io-note">A song holds {LIMITS.tracks} tracks, so not all of them will fit.</p>}
         {short && <p className="io-note" role="alert">{short}</p>}

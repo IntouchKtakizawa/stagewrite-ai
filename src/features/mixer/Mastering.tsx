@@ -6,7 +6,7 @@ import { useTransport } from '../../app/transport';
 import { setUi, useStudio, useUi } from '../../app/studio';
 import { Seg, Switch } from '../../components/ui';
 import { isAutomated, replaceInserts, setInsertParams, setMasterStyle, stripOf } from '../../state/mixer';
-import type { Project } from '../../state/project';
+import { setChannelVolume, type Project } from '../../state/project';
 import { useMaster } from '../band/master';
 import { hearReference, useReference } from '../meters/reference';
 import { useChannelActions } from '../band/useChannelActions';
@@ -50,6 +50,8 @@ export function Mastering() {
   const gain = limiter?.params.gain ?? range?.def ?? 0, missing = mine && !stale && Number.isFinite(mine.after.integrated) ? preset.target - mine.after.integrated : 0;
   // Only as far as the control goes, so the button never promises more than it does.
   const step = limiter && range && !isAutomated(p, 'master', `fx:${limiter.id}:gain`) ? Math.round((Math.min(range.max, Math.max(range.min, gain + missing)) - gain) * 10) / 10 : 0;
+  // What is left when the limiter has done all it can. The fader comes after it, so it lowers the song by what it says.
+  const lower = !stale && missing <= -0.5 && Math.abs(step) < 0.5 && !isAutomated(p, 'master', 'volume') ? -missing : 0;
   const raise = () => { if (limiter) api.update((q) => setInsertParams(q, limiter.id, { gain: Math.round((gain + step) * 10) / 10 })); };
 
   return (
@@ -92,8 +94,10 @@ export function Mastering() {
                 <tbody>{mine.parts.map((s, i) => <tr key={i}><th scope="row">{s.name}</th><td>{number(s.loudness)}</td></tr>)}</tbody>
               </table>
             )}
-            {mine.after.truePeak > -0.5 && <p className="ms-stale">The true peak is close to full level. Streaming services may distort it when they convert the song; a ceiling of −1 dB is safer.</p>}
+            {mine.after.truePeak > 0 ? <p className="ms-stale">The true peak is {number(mine.after.truePeak)} dB above full level. A 16- or 24-bit file cannot hold that: the peaks would be cut off, which can be heard as distortion.</p>
+            : mine.after.truePeak > -0.5 && <p className="ms-stale">The true peak is close to full level. Streaming services may distort it when they convert the song; a ceiling of −1 dB is safer.</p>}
             {Math.abs(step) >= 0.5 && <button type="button" className="btn" title="Changes the input gain of the limiter by what is missing. Measure again afterwards." onClick={raise}>{step > 0 ? 'Raise' : 'Lower'} the limiter by {Math.abs(step).toFixed(1)} dB towards {String(preset.target).replace('-', '−')} LUFS</button>}
+            {lower > 0 && <button type="button" className="btn" title="Measure again afterwards." onClick={() => api.update((q) => setChannelVolume(q, 'master', q.master.volume * 10 ** (-lower / 20)))}>Turn the master fader down by {lower.toFixed(1)} dB towards {String(preset.target).replace('-', '−')} LUFS</button>}
           </>
         )}
       </section>

@@ -327,7 +327,7 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
                   : `Added together they are the mix before the master's effects.${stems.some((s) => s.inside) ? ' Buses inside other buses are in a folder of their own; leave those out.' : ''}`}</Fact>}
             </dl>
             {format === 'wav' && typeof aim === 'number' && (reach && reach.missing > 0.1
-              ? <p className="io-note">{reach.missing.toFixed(1)} LU short of the target: the peaks are at the ceiling of {CEILING.toString().replace('-', '−')} dB. A limiter on the master, in the mixer under Mastering, makes room for more.</p>
+              ? <p className="io-note">{reach.missing.toFixed(1)} LU short of the target: the peaks are at the ceiling of {CEILING.toString().replace('-', '−')} dB. {p.strips.master?.inserts.some((i) => i.type === 'limiter' && i.on) ? 'Raise the limiter on the master' : 'A limiter on the master'}, in the mixer under Mastering, {p.strips.master?.inserts.some((i) => i.type === 'limiter' && i.on) ? 'to make' : 'makes'} room for more.</p>
               : <p className="io-hint">Only the level is changed, never past a true peak of {CEILING.toString().replace('-', '−')} dB.</p>)}
           </>
         )}

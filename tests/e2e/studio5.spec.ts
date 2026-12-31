@@ -208,7 +208,7 @@ test('G: the source of a sidechain is deleted, playback goes on, and undo joins 
   await bring(page, [file('Pad.wav', wav(4, (t) => 0.3 * sine(500, t))), file('Kick.wav', wav(4, (t) => (t % 0.5 < 0.2 ? 0.8 * sine(60, t) : 0)))]);
   await expect.poll(async () => (await song(page)).clips.length).toBe(2);
   await effect(page, 'Pad', 'Compressor');
-  await page.getByRole('combobox', { name: /Moved by/ }).selectOption({ label: 'Kick' });
+  await page.getByRole('combobox', { name: /moved by/i }).selectOption({ label: 'Kick' });
   const side = async () => { const s = await song(page), pad = s.tracks.find((t) => t.name === 'Pad'); return (s.strips?.[pad?.id ?? '']?.inserts[0] as { side?: string } | undefined)?.side; };
   await expect.poll(side).toBeTruthy();
   const pumped = await mixdown(page), was = await side();

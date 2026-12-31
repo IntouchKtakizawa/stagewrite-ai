@@ -392,5 +392,5 @@ export function useChannelActions() {
     ];
   };
 
-  return { createBus, busesFull, group, starts, fold, link, folder, place, manyItems, hiddenItems, setAll, hide, show, channelItems, recolour, copy, paste, bounce, add, addAudio, full, duplicate, remove, rename, move, toggle, previewVolume, setVolume, previewPan, setPan, soundItems, addItems, menuItems };
+  return { intoTrack, createBus, busesFull, group, starts, fold, link, folder, place, manyItems, hiddenItems, setAll, hide, show, channelItems, recolour, copy, paste, bounce, add, addAudio, full, duplicate, remove, rename, move, toggle, previewVolume, setVolume, previewPan, setPan, soundItems, addItems, menuItems };
 }

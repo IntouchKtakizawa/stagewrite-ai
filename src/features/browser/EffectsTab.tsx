@@ -9,7 +9,7 @@ import { useSelectedChannel } from '../band/useChannelActions';
 import { CHAINS } from '../mixer/chains';
 import { effectsAt, findEffects, toggleFavourite, useFavourites } from '../mixer/catalog';
 import { SaveAs } from '../mixer/EffectPanel';
-import { DRAG_RECIPES, effectName, fromRecipes, openInsert, type Recipe } from '../mixer/inserts';
+import { DRAG_RECIPES, effectName, freshEffect, fromRecipes, openInsert, type Recipe } from '../mixer/inserts';
 import { dropChannelPreset, saveChannelPreset, usePresets } from '../mixer/presets';
 import '../mixer/mixer.css';
 import './effects.css';
@@ -29,7 +29,7 @@ export function EffectsTab() {
   const chains = CHAINS.filter((c) => fits(c.name, c.for, c.about, 'chain channel')), own = mine.filter((c) => fits(c.name, 'preset channel', ...c.inserts.map((i) => effectName(i.type))));
 
   const add = (type: string) => {
-    const inserts = fromRecipes([{ type }]);
+    const inserts = freshEffect(api.current(), channel, type);
     api.update((q) => addInserts(q, channel, inserts));
     openInsert(channel, inserts[0].id);
     toast(`Added ${effectName(type)} to ${name}`);
