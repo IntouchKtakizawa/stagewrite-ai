@@ -39,6 +39,13 @@ function useMeterValue(channel: string, insert: Insert, show: (value: number, ti
 
 // ---------- equaliser ----------
 
+interface Tap { node: AnalyserNode; bins: Float32Array<ArrayBuffer>; from?: FxNode }
+/** Take the analyser off the effect. The channel may have done so already, and then the browser throws. */
+function release(tap: Tap) {
+  try { tap.from?.output.disconnect(tap.node); } catch { /* it was taken off already */ }
+  tap.from = undefined;
+}
+
 const W = 264, H = 132;
 const LINES = [50, 100, 200, 500, 1000, 2000, 5000, 10000];
 const short = (hz: number) => (hz >= 1000 ? `${hz / 1000}k` : String(hz));
@@ -52,7 +59,7 @@ export function EqDisplay({ insert, channel, params: p, shape, selected, onSelec
   const drag = useRef<{ i: number; patch: Record<string, number> | null } | null>(null);
   const rate = engine.ctx?.sampleRate ?? 48000, handles = shape.handles(p);
   const y = (db: number) => H / 2 - (db / shape.range) * (H / 2);
-  const analyser = useRef<{ node: AnalyserNode; bins: Float32Array<ArrayBuffer>; from?: FxNode } | null>(null);
+  const analyser = useRef<Tap | null>(null);
 
   useFrames(channel, insert.id, (fx) => {
     const c = canvas.current, ctx = engine.ctx;
@@ -62,7 +69,7 @@ export function EqDisplay({ insert, channel, params: p, shape, selected, onSelec
     if (!fx) return;
     if (analyser.current?.node.context !== ctx) { const node = ctx.createAnalyser(); node.fftSize = 4096; node.smoothingTimeConstant = 0.82; analyser.current = { node, bins: new Float32Array(node.frequencyBinCount) }; }
     const a = analyser.current;
-    if (a.from !== fx) { a.from?.output.disconnect(a.node); a.from = fx; }
+    if (a.from !== fx) { release(a); a.from = fx; }
     // Reordering the channel takes everything off the output, so this is said again. Twice is once.
     fx.output.connect(a.node);
     if (!engine.playing) return;
@@ -80,7 +87,7 @@ export function EqDisplay({ insert, channel, params: p, shape, selected, onSelec
     g.lineTo(w, h); g.closePath();
     g.fillStyle = getComputedStyle(c).color; g.fill();
   });
-  useEffect(() => () => { const a = analyser.current; if (a?.from) try { a.from.output.disconnect(a.node); } catch { /* it was taken off already */ } analyser.current = null; }, []);
+  useEffect(() => () => { if (analyser.current) release(analyser.current); analyser.current = null; }, []);
 
   const path = Array.from({ length: W / 2 + 1 }, (_, k) => { const x = k * 2; return `${k ? 'L' : 'M'}${x} ${y(shape.response(p, Math.min(rate / 2 - 1, xToHz(x / W)), rate)).toFixed(1)}`; }).join('');
   const isOn = (h: Handle) => !h.on || p[h.on] >= 0.5;

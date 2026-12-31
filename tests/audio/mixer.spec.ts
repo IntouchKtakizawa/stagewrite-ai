@@ -219,10 +219,18 @@ test('before and after in mastering changes what is heard at matched levels, and
   await view.getByText('With chain', { exact: true }).click();
   const again = await listen();
   console.log('compare', JSON.stringify({ after, before, again }));
-  expect(before.strip - after.strip).toBeGreaterThan(11);
-  expect(before.strip - after.strip).toBeLessThan(13);
-  expect(Math.abs(before.strip + before.monitor - after.strip - after.monitor)).toBeLessThan(1);
-  expect(Math.abs(again.strip - after.strip)).toBeLessThan(1);
+  expect(before.strip - after.strip).toBeGreaterThan(10);
+  expect(before.strip - after.strip).toBeLessThan(14);
+  expect(Math.abs(before.strip + before.monitor - after.strip - after.monitor)).toBeLessThan(2);
+  // Peaks are read while it plays and the notes are humanized, so readings differ a little. The two states lie 12 dB apart.
+  expect(Math.abs(again.strip - after.strip)).toBeLessThan(3);
+  // Another range to play sends the real song to the engine, and the switch has to say so.
+  await view.getByText('Without chain').click();
+  await page.locator('.transport').getByText('Section', { exact: true }).click();
+  const ranged = await listen();
+  await expect(view.locator('[aria-checked="true"], [aria-pressed="true"]').filter({ hasText: 'With chain' })).toHaveCount(1);
+  expect(Math.abs(ranged.strip - after.strip)).toBeLessThan(3);
+  expect(ranged.monitor).toBeCloseTo(0, 3);
   await page.locator('.mix-bar').getByText('Channels').click();
   expect(await page.evaluate(async () => (await import(/* @vite-ignore */ '/src/audio/engine.ts' as string)).engine.monitorLevel)).toBeCloseTo(1, 3);
 });

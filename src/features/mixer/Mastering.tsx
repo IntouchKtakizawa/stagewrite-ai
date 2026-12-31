@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { effectOf } from '../../audio/fx/registry';
 import { engine } from '../../audio/engine';
+import { audition, useAudition } from '../../app/audition';
+import { useTransport } from '../../app/transport';
 import { setUi, useStudio, useUi } from '../../app/studio';
 import { Seg, Switch } from '../../components/ui';
-import { findInsert, replaceInserts, setInsertParams, setMasterStyle, stripOf } from '../../state/mixer';
+import { isAutomated, replaceInserts, setInsertParams, setMasterStyle, stripOf } from '../../state/mixer';
 import type { Project } from '../../state/project';
 import { useMaster } from '../band/master';
 import { useChannelActions } from '../band/useChannelActions';
@@ -43,8 +45,11 @@ export function Mastering() {
   };
 
   // Raising the limiter by what is missing gets close; a limiter that works harder gives a little less.
-  const limiter = [...strip.inserts].reverse().find((i) => i.type === 'limiter' && i.on), missing = mine && !stale ? preset.target - mine.after.integrated : 0;
-  const raise = () => { if (limiter) api.update((q) => setInsertParams(q, limiter.id, { gain: Math.round(((findInsert(q, limiter.id)?.insert.params.gain ?? 0) + missing) * 10) / 10 })); };
+  const limiter = [...strip.inserts].reverse().find((i) => i.type === 'limiter' && i.on), range = effectOf('limiter')?.params.find((d) => d.id === 'gain');
+  const gain = limiter?.params.gain ?? range?.def ?? 0, missing = mine && !stale && Number.isFinite(mine.after.integrated) ? preset.target - mine.after.integrated : 0;
+  // Only as far as the control goes, so the button never promises more than it does.
+  const step = limiter && range && !isAutomated(p, 'master', `fx:${limiter.id}:gain`) ? Math.round((Math.min(range.max, Math.max(range.min, gain + missing)) - gain) * 10) / 10 : 0;
+  const raise = () => { if (limiter) api.update((q) => setInsertParams(q, limiter.id, { gain: Math.round((gain + step) * 10) / 10 })); };
 
   return (
     <div className="mastering">
@@ -81,7 +86,7 @@ export function Mastering() {
               <tbody>{READINGS.map((r) => <tr key={r.label}><th scope="row" title={r.about}>{r.label} <small>{r.unit}</small></th>{mine.before && <td>{r.read(mine.before)}</td>}<td>{r.read(mine.after)}</td></tr>)}</tbody>
             </table>
             {mine.after.truePeak > -0.5 && <p className="ms-stale">The true peak is close to full level. Streaming services may distort it when they convert the song; a ceiling of −1 dB is safer.</p>}
-            {limiter && !stale && Math.abs(missing) > 0.5 && Number.isFinite(missing) && <button type="button" className="btn" title="Changes the input gain of the limiter by what is missing. Measure again afterwards." onClick={raise}>{missing > 0 ? 'Raise' : 'Lower'} the limiter by {Math.abs(missing).toFixed(1)} dB towards {String(preset.target).replace('-', '−')} LUFS</button>}
+            {Math.abs(step) >= 0.5 && <button type="button" className="btn" title="Changes the input gain of the limiter by what is missing. Measure again afterwards." onClick={raise}>{step > 0 ? 'Raise' : 'Lower'} the limiter by {Math.abs(step).toFixed(1)} dB towards {String(preset.target).replace('-', '−')} LUFS</button>}
           </>
         )}
       </section>
@@ -94,17 +99,19 @@ export function Mastering() {
 /** Hear the song without its master effects. Only what this device plays changes, never the song. */
 function Compare({ song, live, before, after }: { song: Project; live: boolean; before: Loudness | null; after: Loudness | null }) {
   const { api } = useStudio();
-  const level = useMaster(), region = useUi((s) => s.loopRegion);
+  const level = useMaster(), region = useUi((s) => s.loopRegion), scope = useTransport((s) => s.scope), auditioning = useAudition((a) => a !== null);
   const [match, setMatch] = useState(true);
-  // Any edit, or a new loop, puts the real song back, and then this no longer holds.
-  const [bare, setBare] = useState<{ song: Project; region: typeof region } | null>(null);
-  const without = live && bare?.song === song && bare.region === region;
+  // Any edit, another loop or an audition puts the real song back, and then this no longer holds.
+  const [bare, setBare] = useState<{ song: Project; region: typeof region; scope: typeof scope } | null>(null);
+  const without = live && bare?.song === song && bare.region === region && bare.scope === scope && !auditioning;
+  useEffect(() => audition.subscribe(() => { if (audition.get()) setBare(null); }), []);
   const canMatch = !!before && !!after, on = match && canMatch;
   const trim = !on ? 1 : without ? matchTrim(before.integrated, after.integrated) : matchTrim(after.integrated, before.integrated);
 
   useEffect(() => {
     if (!without) return;
-    const hear = () => preview(withoutMaster(song)), restore = () => preview(api.current());
+    // An audition has a desk of its own, which must be left alone.
+    const hear = () => { if (!audition.get()) preview(withoutMaster(song)); }, restore = () => { if (!audition.get()) preview(api.current()); };
     hear();
     // Pressing Play hands the engine the real song again.
     let was = engine.playing;
@@ -116,7 +123,7 @@ function Compare({ song, live, before, after }: { song: Project; live: boolean; 
   return (
     <section aria-labelledby="ms-compare">
       <h2 id="ms-compare">Before and after</h2>
-      {live ? <Seg label="Hear the song" value={without ? 'before' : 'after'} options={[{ value: 'before', label: 'Without chain' }, { value: 'after', label: 'With chain' }]} onChange={(v) => setBare(v === 'before' ? { song, region } : null)} />
+      {live ? <Seg label="Hear the song" value={without ? 'before' : 'after'} options={[{ value: 'before', label: 'Without chain' }, { value: 'after', label: 'With chain' }]} onChange={(v) => setBare(v === 'before' ? { song, region, scope } : null)} />
         : <p>There is nothing to compare until an effect on the master is switched on.</p>}
       {canMatch && <Switch label="Match the levels" checked={match} onChange={setMatch} />}
       {live && <p>{canMatch

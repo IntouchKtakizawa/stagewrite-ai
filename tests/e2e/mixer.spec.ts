@@ -120,6 +120,23 @@ test('the equaliser is drawn by dragging its curve, and two settings can be comp
   await expect(high).toHaveAttribute('aria-valuenow', String(lifted));
 });
 
+test('the spectrum goes on when the effect moves to another channel during playback', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await open(page);
+  await add(page, 'Lead', 'Three-band EQ');
+  await page.locator('.t-btn.play').click();
+  const painted = () => panel(page).locator('canvas').evaluate((c: HTMLCanvasElement) => c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data.some((v) => v > 0));
+  await expect.poll(painted).toBe(true);
+  await panel(page).getByRole('button', { name: 'More about this effect' }).click();
+  await page.getByRole('menuitem', { name: 'Move to channel' }).click();
+  await page.getByRole('menuitem', { name: 'Master', exact: true }).click();
+  await expect(slots(page, 'Master')).toHaveText(['Three-band EQ']);
+  await expect(panel(page)).toContainText('Master');
+  await expect.poll(painted).toBe(true);
+  expect(errors).toEqual([]);
+});
+
 test('keeps presets of an effect and of a channel, and adds from the browser', async ({ page }) => {
   await open(page, { browser: 'effects' });
   await strip(page, 'Lead').locator('.strip-name').click();
