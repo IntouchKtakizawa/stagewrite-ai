@@ -4,7 +4,7 @@ import { engine } from '../../audio/engine';
 import { MenuPopup } from '../../components/Menu';
 import { prettySymbol, useMediaQuery } from '../../components/ui';
 import { runCommand } from '../../app/commands';
-import { selectNotes, useStudio, useUi } from '../../app/studio';
+import { selectNotes, useNoteTrack, useStudio, useUi } from '../../app/studio';
 import { usePlayhead, useTransport } from '../../app/transport';
 import { chordSymbol } from '../../music/theory';
 import { barTicks, beatTicks, gridTicks, PPQ } from '../../music/timing';
@@ -22,11 +22,11 @@ import { setLoop, useRollCommands } from './useRollCommands';
 import './pianoroll.css';
 
 export function PianoRoll({ arrangement }: { arrangement: Arrangement }) {
-  const { track } = useStudio();
+  const { project: p } = useStudio(), track = useNoteTrack();
   if (!track) {
     return (
       <div className="pr-none">
-        <p>This song has no tracks. The piano roll writes notes on a track.</p>
+        <p>{p.tracks.length ? 'This track holds recordings. The piano roll writes notes on an instrument track.' : 'This song has no tracks. The piano roll writes notes on a track.'}</p>
         <button type="button" className="btn primary" onClick={() => runCommand('song.track')}>Add track</button>
       </div>
     );

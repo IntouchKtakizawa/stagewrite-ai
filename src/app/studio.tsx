@@ -44,6 +44,12 @@ export function useStudio(): Studio {
   return s;
 }
 
+/** The selected track when it holds notes. Recordings have no notes to write, engrave or compose on. */
+export function useNoteTrack(): Track | null {
+  const { track } = useStudio();
+  return track?.kind === 'audio' ? null : track;
+}
+
 // ---------- workspace state: small, outside React, readable from anywhere ----------
 
 export interface UiState {

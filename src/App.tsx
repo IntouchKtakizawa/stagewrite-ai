@@ -3,7 +3,7 @@ import { decodeShare, isTouched, newProject, useProject, type Project } from './
 import { getSong, upsertSong, writeJournal, type StartReport } from './state/library';
 import { engine, type LoadResult, type TransportOptions } from './audio/engine';
 import { renderArrangement } from './audio/arrange';
-import { connectRecorder, disarm, getRecording, stopRecording } from './app/recording';
+import { connectRecorder, disarm, getRecording, recoverTake, stopRecording, strandedTakes } from './app/recording';
 import type { AudioClip } from './state/daw';
 import { withoutUnder } from './state/recording';
 import { deskOf, mixLevels } from './audio/mix';
@@ -173,6 +173,18 @@ export default function App({ report }: { report: StartReport }) {
       } catch { toast('Audio could not start on this device.'); setTransportStatus('stopped'); return false; }
     },
   }), [api, toast, reportLoad]);
+  // A crash or a closed tab may have cut off a recording. What reached the disk can still be had.
+  useEffect(() => {
+    void strandedTakes().then((takes) => {
+      if (!takes.length) return;
+      toast(takes.length === 1 ? `The recording "${takes[0].name}" was cut off when StageWrite closed.` : `${takes.length} recordings were cut off when StageWrite closed.`, { label: 'Recover', run: () => {
+        void Promise.all(takes.map(recoverTake)).then(
+          (ids) => { const n = ids.filter(Boolean).length; toast(n ? 'Recovered. You will find it under Sounds in the browser.' : 'Nothing had been written of it yet.'); },
+          () => toast('It could not be recovered. It is kept, so you can try again.'),
+        );
+      } }, true);
+    }).catch(() => { /* asked again next time */ });
+  }, [toast]);
   const goToStart = useCallback(() => {
     const seg = arrRef.current.segments.find((s) => s.sectionIndex === api.current().activeSection);
     engine.seek(getTransport().scope === 'section' && seg ? seg.start : 0);

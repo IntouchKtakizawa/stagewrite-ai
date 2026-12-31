@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { engine } from '../audio/engine';
 import { BPM_MAX, BPM_MIN, chordSymbol, clampBpm, MODES, noteName } from '../music/theory';
-import { barBeat, pulsesPerBar, ticksToSeconds, TIME_SIGNATURES, tsLabel } from '../music/timing';
+import { tempoOf } from '../music/tempo';
+import { barBeat, pulsesPerBar, TIME_SIGNATURES, tsLabel } from '../music/timing';
 import { ChordName, prettySymbol, Seg, Sheet, Switch } from '../components/ui';
 import { MenuButton, type MenuItem } from '../components/Menu';
 import { NumberField } from '../components/NumberField';
@@ -17,14 +18,15 @@ import { useStudio } from './studio';
 const clock = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
 
 /** Position display, written straight to the DOM on every frame. */
-function Counter({ bpm }: { bpm: number }) {
+function Counter() {
   const { project: p } = useStudio();
+  const tempo = useMemo(() => tempoOf({ bpm: p.bpm, tempo: p.tempo }), [p.bpm, p.tempo]);
   const bars = useRef<HTMLSpanElement>(null);
   const time = useRef<HTMLSpanElement>(null);
   usePlayhead((tick) => {
     const b = barBeat(tick, p.timeSig);
     if (bars.current) bars.current.textContent = `${String(b.bar).padStart(3, ' ')}.${b.beat}.${b.sixteenth}`;
-    if (time.current) time.current.textContent = clock(ticksToSeconds(tick, bpm));
+    if (time.current) time.current.textContent = clock(tempo.seconds(tick));
   });
   return (
     <div className="lcd-cell lcd-position" title="Bar, beat, sixteenth">
@@ -174,7 +176,7 @@ export function TransportBar({ onStart }: { onStart: () => void }) {
       </div>
 
       <div className="lcd">
-        <Counter bpm={p.bpm} />
+        <Counter />
         <NowChord />
         <div className="lcd-cell lcd-tempo">
           <NumberField className="lcd-big" label="Tempo" value={p.bpm} min={BPM_MIN} max={BPM_MAX} onChange={setTempo} />

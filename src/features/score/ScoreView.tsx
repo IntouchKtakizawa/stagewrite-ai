@@ -2,7 +2,7 @@ import { prefersCalm } from '../../app/motion';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { useCommands } from '../../app/commands';
-import { setUi, useStudio, useUi } from '../../app/studio';
+import { setUi, useNoteTrack, useStudio, useUi } from '../../app/studio';
 import { useTransport, usePlayhead } from '../../app/transport';
 import { segmentAt, type Arrangement } from '../../audio/arrange';
 import { engine } from '../../audio/engine';
@@ -31,7 +31,7 @@ const NO_WRITTEN: DisplayNote[] = [];
 interface Place { system: SystemLayout; drawn: DrawnSystem; staff: ScoreStaff; staffIndex: number; bar: number; x: number; y: number }
 
 export function ScoreView({ arrangement }: { arrangement: Arrangement }) {
-  const { api, project: p, section, track, flats, toast } = useStudio();
+  const { api, project: p, section, flats, toast } = useStudio(), track = useNoteTrack();
   const prefs = usePrefs();
   const noteIds = useUi((s) => s.noteIds);
   const [ready, setReady] = useState<'loading' | 'ready' | 'failed'>('loading');

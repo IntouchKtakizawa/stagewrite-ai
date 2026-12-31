@@ -4,11 +4,12 @@ import { mixLevels } from '../../audio/mix';
 import { instrumentLabel, isBassInstrument, type InstrumentId } from '../../audio/presets';
 import { IconPlay, IconPlus, IconRedo, IconStar, IconStop, IconX } from '../../components/Icons';
 import { NumberField } from '../../components/NumberField';
-import { selectNotes, setUi, useStudio, useUi } from '../../app/studio';
+import { selectNotes, setUi, useNoteTrack, useStudio, useUi } from '../../app/studio';
 import { audition, useAudition } from '../../app/audition';
 import { chordSymbol, MODES, noteName } from '../../music/theory';
 import { barTicks, tsLabel } from '../../music/timing';
 import { ceilBar, floorBar } from '../../music/compose/meter';
+import { noteTracks } from '../../state/schema';
 import { LIMITS, newTrack, partNotes, sectionTicks, type Project } from '../../state/project';
 import { InstrumentOptions } from '../inspector/InstrumentOptions';
 import { IdeaPreview } from './IdeaPreview';
@@ -90,7 +91,7 @@ async function hear(p: Project, c: Candidate, how: 'replace' | 'add', muteBand: 
 }
 
 export function ComposePanel() {
-  const { api, project: p, section, track, flats, toast } = useStudio();
+  const { api, project: p, section, flats, toast } = useStudio(), track = useNoteTrack();
   const { settings: s, candidates } = useTable(p.id);
   const noteIds = useUi((u) => u.noteIds);
   const loopRegion = useUi((u) => u.loopRegion);
@@ -121,7 +122,7 @@ export function ComposePanel() {
   // ---------- which track ----------
   const harmony = kind === 'harmony';
   const making = kind !== 'chords' && !variation && (where !== 'selection' || harmony) && (!track || (harmony ? s.harmonyTo === 'new' : s.newInstrument !== null));
-  const other = harmony && s.harmonyTo !== 'same' && s.harmonyTo !== 'new' ? p.tracks.find((t) => t.id === s.harmonyTo && t.id !== track?.id) : undefined;
+  const other = harmony && s.harmonyTo !== 'same' && s.harmonyTo !== 'new' ? p.tracks.find((t) => t.id === s.harmonyTo && t.id !== track?.id && t.kind !== 'audio') : undefined;
   const wantBass = kind === 'bass';
   const instrument: InstrumentId = s.newInstrument ?? (wantBass ? 'bass' : track && harmony ? track.instrument : 'piano');
   const target = making ? null : other ?? track;
@@ -192,11 +193,11 @@ export function ComposePanel() {
         {variation && <div className="cmp-row"><span>Notes</span><span className="cmp-fact">{picked && track ? `${chosen.length} selected on ${track.name}, ${barsLabel(picked, p)}` : 'None selected'}</span></div>}
         {kind === 'chords' && where === 'section' && <Row label="Bars"><NumberField className="cmp-num" label="Bars to write" value={bars} min={1} max={64} onChange={(v) => set({ bars: v })} /></Row>}
         {kind === 'chords' && <Pick label="Fit to" value={fit ?? ''} onChange={(v) => setOptions(p.id, { fit: v || null })} options={[{ value: '', label: melodies.length ? 'No melody' : 'No melody here' }, ...melodies.map((t) => ({ value: t.id, label: `Notes of ${t.name}` }))]} />}
-        {harmony && track && <Pick label="Melody" value={track.id} onChange={(v) => setUi({ trackId: v, noteIds: new Set() })} options={p.tracks.map((t) => ({ value: t.id, label: t.name }))} />}
+        {harmony && track && <Pick label="Melody" value={track.id} onChange={(v) => setUi({ trackId: v, noteIds: new Set() })} options={noteTracks(p).map((t) => ({ value: t.id, label: t.name }))} />}
         {harmony && <Pick label="Write on" value={making ? 'new' : other ? other.id : 'same'} onChange={(v) => set({ harmonyTo: v, newInstrument: null })} options={[{ value: 'same', label: 'The same track' }, ...p.tracks.filter((t) => t.id !== track?.id).map((t) => ({ value: t.id, label: t.name })), { value: 'new', label: 'A new track' }]} />}
         {kind !== 'chords' && !variation && !harmony && where !== 'selection' && (
           <Pick label="Write on" value={making ? '' : track?.id ?? ''} onChange={(v) => (v ? (setUi({ trackId: v, noteIds: new Set() }), set({ newInstrument: null })) : set({ newInstrument: wantBass ? 'bass' : 'piano' }))}
-            options={[...p.tracks.map((t) => ({ value: t.id, label: t.name })), { value: '', label: 'A new track' }]} />
+            options={[...noteTracks(p).map((t) => ({ value: t.id, label: t.name })), { value: '', label: 'A new track' }]} />
         )}
         {making && (
           <Row label="Instrument"><select className="select" value={instrument} onChange={(e) => set({ newInstrument: e.target.value as InstrumentId })}>
