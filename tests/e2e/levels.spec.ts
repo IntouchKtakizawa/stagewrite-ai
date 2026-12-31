@@ -250,7 +250,7 @@ for (const theme of ['light', 'dark'] as const) for (const level of ['simple', '
   await page.locator('.arr-head[aria-label="Keys"] .arr-head-name').click();
   expect(await axe(page)).toEqual([]);
   expect(await weakControls(page)).toEqual([]);
-  for (const w of [1440, 1240, 1150, 1024, 820]) { await page.setViewportSize({ width: w, height: 900 }); expect(await overflow(page), `${w}`).toBe(0); }
+  for (const w of [1440, 1240, 1150, 1024, 820]) { await page.setViewportSize({ width: w, height: 900 }); await expect.poll(() => overflow(page), { message: `${w}` }).toBe(0); }
   await page.setViewportSize({ width: 1440, height: 900 });
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${level}-${theme}.png` });
 });

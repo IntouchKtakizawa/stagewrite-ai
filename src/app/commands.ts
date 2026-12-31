@@ -40,15 +40,17 @@ export const EditorPlaceContext = createContext<EditorPlace | null>(null);
 let working: EditorPlace = 'main';
 export function workIn(place: EditorPlace) { if (place !== working) { working = place; rebuild(); } }
 
-const groups = new Map<symbol, { commands: Command[]; base: boolean; place: EditorPlace | null }>();
+/** `app`: what works anywhere. It leads every menu, and gives way to the timeline (`true`), which gives way to an editor. */
+type Base = boolean | 'app';
+const groups = new Map<symbol, { commands: Command[]; base: Base; place: EditorPlace | null }>();
 let all: Command[] = [];
 const listeners = new Set<() => void>();
 const rebuild = () => {
   // The open editor wins over the commands of the app itself, in whichever order they were registered:
   // an editor that is ready before the first picture registers first. After that, later wins.
   const byId = new Map<string, Command>();
-  const rank = (g: { base: boolean; place: EditorPlace | null }) => (g.base ? 0 : g.place && g.place !== working ? 1 : 2);
-  for (const r of [0, 1, 2]) for (const g of groups.values()) if (rank(g) === r) for (const c of g.commands) { byId.delete(c.id); byId.set(c.id, c); }
+  const rank = (g: { base: Base; place: EditorPlace | null }) => (g.base === 'app' ? 0 : g.base ? 1 : g.place && g.place !== working ? 2 : 3);
+  for (const r of [0, 1, 2, 3]) for (const g of groups.values()) if (rank(g) === r) for (const c of g.commands) { byId.delete(c.id); byId.set(c.id, c); }
   all = [...byId.values()];
   listeners.forEach((l) => l());
 };
@@ -70,7 +72,7 @@ export const tipOf = (c: Command | undefined, name = c?.label ?? ''): string =>
  * is only rebuilt when something visible (label, state, keys) changes. `base` is for the commands of
  * the app itself, which give way to an open editor that uses the same keys.
  */
-export function useCommands(commands: Command[], base = false) {
+export function useCommands(commands: Command[], base: Base = false) {
   const latest = useRef(commands);
   useEffect(() => { latest.current = commands; });
   const shape = JSON.stringify(commands.map(({ run: _run, ...c }) => c));

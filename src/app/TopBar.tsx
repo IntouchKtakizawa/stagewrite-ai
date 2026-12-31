@@ -4,7 +4,8 @@ import { MENUS, tipOf, useAllCommands, type Command } from './commands';
 import { useLayout } from './layout';
 import { LEVELS, levelName, type Level } from './levels';
 import { LevelSwitch } from './LevelSwitch';
-import { MenuBar, menuItems } from './MenuBar';
+import { MenuBar } from './MenuBar';
+import { menuItems } from './menus';
 import { setUi, toggleBrowser, toggleInspector, useLevel, useStudio, useUi, type Mode } from './studio';
 
 const MODES: { id: Mode; label: string }[] = [

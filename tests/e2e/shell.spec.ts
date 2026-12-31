@@ -185,7 +185,7 @@ test('landmarks, headings and names', async ({ page }) => {
   await expect(page.getByRole('banner')).toHaveCount(1);
   await expect(page.getByRole('main')).toHaveCount(1);
   await expect(page.getByRole('navigation', { name: 'Workspace' })).toBeVisible();
-  for (const place of ['Studio', 'Learn', 'Tuner', 'Projects']) {
+  for (const place of ['Song', 'Learn', 'Tuner', 'Projects']) {
     await page.locator('.modes').getByRole('button', { name: place }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
   }

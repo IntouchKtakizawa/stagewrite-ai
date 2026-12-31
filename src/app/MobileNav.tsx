@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useState } from 'react';
 import { IconArrange, IconInspector, IconLibrary, IconMixer, IconPencil } from '../components/Icons';
 import { editorOf, groupOf, shows } from './levels';
 import { setUi, useEditor, useLevel, useUi, type EditorId } from './studio';
@@ -10,10 +10,10 @@ export function MobileNav() {
   const editor = useEditor(), level = useLevel();
   const studio = mode === 'studio', group = groupOf(editor);
   // Each button goes back to the editor that was last open behind it.
-  const last = useRef<Record<'write' | 'band', EditorId | null>>({ write: null, band: null });
+  const [last, setLast] = useState<Record<'write' | 'band', EditorId | null>>({ write: null, band: null });
   const open = (to: 'write' | 'band') => {
-    last.current[group] = editor;
-    const kept = last.current[to], home: EditorId = to === 'write' ? 'chords' : shows(level, 'studio') ? 'mixer' : 'drums';
+    setLast({ ...last, [group]: editor });
+    const kept = last[to], home: EditorId = to === 'write' ? 'chords' : shows(level, 'studio') ? 'mixer' : 'drums';
     setUi({ mode: 'studio', pane: 'editor', ...(group !== to && { editor: kept && shows(level, editorOf(kept).level) ? kept : home }) });
   };
   const items = [

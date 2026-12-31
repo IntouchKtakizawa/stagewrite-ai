@@ -45,7 +45,7 @@ export function useGlobalCommands({ studio, goToStart, newSong, newEmpty, theme,
   const recording = useRecording((s) => s.status === 'recording');
   const pb = p.playback;
   // The song is only on the screen in its own page. Changing it from another one would happen out of sight.
-  const here = mode === 'studio', away = 'open the song first', silent = mode === 'tune' || mode === 'start', why = mode === 'tune' ? 'the tuner is open' : 'choose how to begin first';
+  const here = mode !== 'start', away = 'choose how to begin first', silent = mode === 'tune' || mode === 'start', why = mode === 'tune' ? 'the tuner is open' : 'choose how to begin first';
   const flip = (k: 'loop' | 'metronome' | 'countIn' | 'humanize') => update((prev) => ({ ...prev, playback: { ...prev.playback, [k]: !prev.playback[k] } }));
   const moreSections = p.sections.length < LIMITS.sections;
   const fullSections = `a song can have ${LIMITS.sections} sections`;
@@ -84,7 +84,7 @@ export function useGlobalCommands({ studio, goToStart, newSong, newEmpty, theme,
     { id: 'play.humanize', label: 'Humanise the band', menu: 'Playback', group: 'options', checked: pb.humanize, run: () => flip('humanize') },
 
     ...EDITORS.map(({ id, label }, i): Command => ({ id: `view.${id}`, label, menu: 'View', group: 'editor', keys: [String(i + 1)], checked: mode === 'studio' && (editor === id || side === id), run: () => showEditor(id) })),
-    { id: 'view.side', label: side ? 'Close the second editor' : 'Two editors side by side', menu: 'View', group: 'panels', keys: ['Shift+D'], enabled: desk, why: 'it needs a wider window', checked: here && !!side, run: () => setUi({ mode: 'studio', side: side ? null : editor === 'mixer' ? 'piano' : 'mixer' }) },
+    { id: 'view.side', label: side ? 'Close the second editor' : 'Two editors side by side', menu: 'View', group: 'panels', keys: ['Shift+D'], enabled: desk, why: 'it needs a wider window', checked: mode === 'studio' && !!side, run: () => setUi({ mode: 'studio', side: side ? null : editor === 'mixer' ? 'piano' : 'mixer' }) },
     { id: 'view.inspector', label: 'Inspector', menu: 'View', group: 'panels', keys: ['I'], checked: mode === 'studio' && (phone ? pane === 'inspector' : inspectorOpen), run: toggleInspector },
     { id: 'view.browser', label: 'Sounds, instruments and effects', menu: 'View', group: 'panels', keys: ['B'], checked: mode === 'studio' && browser !== null, run: toggleBrowser },
     ...LEVELS.map((l): Command => ({ id: `level.${l.id}`, label: `${l.label} controls`, menu: 'View', group: 'level', checked: level === l.id, run: () => setUi({ level: l.id }) })),
@@ -102,5 +102,5 @@ export function useGlobalCommands({ studio, goToStart, newSong, newEmpty, theme,
     { id: 'help.shortcuts', label: 'Keyboard shortcuts', menu: 'Help', keys: ['?'], run: () => openDialog('shortcuts') },
     { id: 'help.update', label: 'Update StageWrite', menu: 'Help', group: 'update', hidden: !installUpdate, enabled: !!installUpdate, run: () => installUpdate?.() },
   ];
-  useCommands(commands, true);
+  useCommands(commands, 'app');
 }
