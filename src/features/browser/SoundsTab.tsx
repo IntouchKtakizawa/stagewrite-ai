@@ -69,13 +69,13 @@ export function SoundsTab() {
   };
   const rename = ({ info }: Sound) => setAsk({ title: 'Rename sound', label: 'Name', value: info.name, max: 120, action: 'Rename', run: (name) => say(renameAsset(info.id, name), 'The sound could not be renamed.') });
   const remove = async ({ info }: Sound) => {
-    const { uses, complete } = await findUsage([info.id], [api.current()]), used = uses.get(info.id) ?? [];
+    const { uses, complete } = await findUsage([info.id], [api.current()], api.states()), used = uses.get(info.id) ?? [];
     if (used.length || !complete) { setInUse({ name: info.name, lines: describeUses(used), complete }); return; }
     setQuestion({
       title: 'Delete sound', text: `Delete “${info.name}”? No song uses it. This frees ${size(info.size)} and cannot be undone.`, action: 'Delete', danger: true,
       run: () => {
         if (preview.id === info.id) stopPreview();
-        deleteSound(info.id, api.current()).then((r) => { if (r.done) toast(`Deleted “${info.name}”`); else setInUse({ name: info.name, lines: describeUses(r.uses.get(info.id) ?? []), complete: r.complete }); }, () => toast('The sound could not be deleted.'));
+        deleteSound(info.id, api.current(), api.states()).then((r) => { if (r.done) toast(`Deleted “${info.name}”`); else setInUse({ name: info.name, lines: describeUses(r.uses.get(info.id) ?? []), complete: r.complete }); }, () => toast('The sound could not be deleted.'));
       },
     });
   };
@@ -169,7 +169,7 @@ const KEYS = (['major', 'minor'] as const).flatMap((mode) => Array.from({ length
 function Details({ sound: { info, meta }, folders, onNewFolder }: { sound: Sound; folders: string[]; onNewFolder: () => void }) {
   const { api, toast, flats } = useStudio(), { busy } = useFacts(info.id), tempo = tempoOfSound(meta), key = keyOfSound(meta), heard = meta.heard?.tempo;
   const [uses, setUses] = useState<string[] | null>(null);
-  useEffect(() => { let gone = false; void findUsage([info.id], [api.current()]).then((u) => { if (!gone) setUses([...describeUses(u.uses.get(info.id) ?? []), ...(u.complete ? [] : ['Not every song could be checked'])]); }); return () => { gone = true; }; }, [info.id, api]);
+  useEffect(() => { let gone = false; void findUsage([info.id], [api.current()], api.states()).then((u) => { if (!gone) setUses([...describeUses(u.uses.get(info.id) ?? []), ...(u.complete ? [] : ['Not every song could be checked'])]); }); return () => { gone = true; }; }, [info.id, api]);
   const change = (c: Parameters<typeof changeSound>[1]) => { changeSound(info.id, c).catch(() => toast('This could not be saved. There may be no room left on this device.')); };
   const [bpm, setBpm] = useRested(tempo?.bpm ?? 0, (v) => change(() => ({ bpm: v })));
   const others = [...new Set([...(meta.bpm !== null && heard ? [heard.bpm] : []), ...(heard?.alternatives ?? [])])].filter((b) => b !== tempo?.bpm);

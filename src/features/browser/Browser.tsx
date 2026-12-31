@@ -12,8 +12,8 @@ export function Browser() {
   const tab = useUi((s) => s.browser) ?? 'sounds';
   return (
     <div className="browser">
-      <div className="browser-tabs" role="tablist" aria-label="Browser">
-        {TABS.map((t) => <button key={t.id} type="button" role="tab" id={`browser-${t.id}`} aria-selected={tab === t.id} aria-controls="browser-panel" onClick={() => setUi({ browser: t.id })}>{t.label}</button>)}
+      <div className="browser-tabs">
+        <div role="tablist" aria-label="Browser">{TABS.map((t) => <button key={t.id} type="button" role="tab" id={`browser-${t.id}`} aria-selected={tab === t.id} aria-controls="browser-panel" onClick={() => setUi({ browser: t.id })}>{t.label}</button>)}</div>
         <button type="button" className="icon-btn" aria-label="Close the browser" title="Close" onClick={() => setUi({ browser: null })}><IconX size={15} /></button>
       </div>
       <div className="browser-body" role="tabpanel" id="browser-panel" aria-labelledby={`browser-${tab}`}>

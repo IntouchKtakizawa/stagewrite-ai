@@ -50,6 +50,12 @@ describe('where a sound is used', () => {
     store.set('stagewrite3:journal:x:tab', JSON.stringify({ project: p }));
     expect((await usage.findUsage([id(1), id(2)], [song('Open', id(2)), p])).uses).toEqual(new Map([[id(2), [{ place: 'song', name: 'Open' }]], [id(1), [{ place: 'song', name: 'Open' }]]]));
   });
+  it('counts what Undo can bring back', async () => {
+    const { usage: { findUsage, describeUses } } = await start(), id = 'f'.repeat(32), state = { name: 'Undone', clips: [], strips: {}, tracks: [{ patch: { type: 'sampler', sound: `asset:${id}` } as never }] };
+    const { uses } = await findUsage([id], [], [state]);
+    expect(uses.get(id)).toEqual([{ place: 'undo', name: 'Undone' }]);
+    expect(describeUses(uses.get(id)!)).toEqual(['What Undo can bring back in “Undone”']);
+  });
   it('finds it in records this version cannot read, even half written', async () => {
     const { usage, db } = await start();
     await (await db.openDb()).put('songs', 'future', { format: 99, stuff: { deep: [{ ref: `asset:${id(1)}` }], byId: { [id(2)]: 1 } } });

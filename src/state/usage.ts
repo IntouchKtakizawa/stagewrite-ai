@@ -2,10 +2,11 @@
 // the library, earlier versions, deleted songs, templates, work that has not been saved yet, and the user's instruments.
 // The records are searched as they are stored, not as songs, so one that this version cannot read still keeps its sounds.
 import { listAudio } from './assets';
+import { assetsOf, type DawState, type Patch } from './daw';
 import { openDb, type Db } from './db';
 import { loadLibrary, loadTrash, storageProblem } from './library';
 
-export type UsePlace = 'song' | 'version' | 'trash' | 'template' | 'unsaved' | 'instrument';
+export type UsePlace = 'song' | 'version' | 'trash' | 'template' | 'unsaved' | 'instrument' | 'undo';
 export interface Use { place: UsePlace; name: string }
 export interface Usage {
   uses: Map<string, Use[]>;
@@ -35,8 +36,8 @@ async function songs(): Promise<Db> {
   return db;
 }
 
-/** `open` is the song as it is on screen, which may be newer than anything that is stored. */
-export async function findUsage(ids: Iterable<string>, open: readonly { name: string }[] = []): Promise<Usage> {
+/** `open` is the song as it is on screen, which may be newer than anything that is stored. `undo` is every state of it that Undo and Redo can bring back. */
+export async function findUsage(ids: Iterable<string>, open: readonly { name: string }[] = [], undo: readonly (Pick<DawState, 'clips' | 'strips'> & { name: string; tracks: readonly { patch: Patch | null }[] })[] = []): Promise<Usage> {
   const wanted = new Set(ids), uses = new Map<string, Use[]>();
   let complete = true;
   const note = (value: unknown, place: UsePlace, name: string) => {
@@ -47,6 +48,7 @@ export async function findUsage(ids: Iterable<string>, open: readonly { name: st
     }
   };
   open.forEach((p) => note(p, 'song', p.name));
+  for (const p of undo) { const held = assetsOf(p); note([...wanted].filter((id) => held.has(id)), 'undo', p.name); }
   loadLibrary().forEach((p) => note(p, 'song', p.name));
   loadTrash().forEach((t) => note(t, 'trash', t.project.name));
 
@@ -78,10 +80,10 @@ export async function findUsage(ids: Iterable<string>, open: readonly { name: st
 }
 
 const WORDS: Record<UsePlace, (names: string) => string> = {
-  song: (n) => n, version: (n) => `an earlier version of ${n}`, trash: (n) => `${n}, in Recently deleted`, template: (n) => `the template ${n}`, unsaved: (n) => `unsaved work in ${n}`, instrument: (n) => `the instrument ${n}`,
+  song: (n) => n, version: (n) => `an earlier version of ${n}`, trash: (n) => `${n}, in Recently deleted`, template: (n) => `the template ${n}`, unsaved: (n) => `unsaved work in ${n}`, instrument: (n) => `the instrument ${n}`, undo: (n) => `what Undo can bring back in ${n}`,
 };
 /** Where a sound is used, for people: one line each. */
 export const describeUses = (list: readonly Use[]): string[] => [...list]
-  // An earlier version of a song that uses the sound anyway says nothing new.
-  .filter((u) => u.place !== 'version' || !list.some((v) => v.place === 'song' && v.name === u.name))
+  // An earlier version or state of a song that uses the sound anyway says nothing new.
+  .filter((u) => (u.place !== 'version' && u.place !== 'undo') || !list.some((v) => v.place === 'song' && v.name === u.name))
   .map((u) => WORDS[u.place](`“${u.name}”`)).map((s) => s.charAt(0).toUpperCase() + s.slice(1));

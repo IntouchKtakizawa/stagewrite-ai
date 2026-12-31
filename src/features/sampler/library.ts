@@ -8,6 +8,7 @@ import { forgetAsset, importAudio, loadAsset } from '../../audio/clips/buffers';
 import { uid } from '../../music/theory';
 import { deleteAssets, dropAudio, getAsset, listAssets, listAudio, onAssets, readAudio, writeAudio, type AssetInfo } from '../../state/assets';
 import { parsePatch, type Patch } from '../../state/daw';
+import type { Project } from '../../state/project';
 import { findUsage, type Use } from '../../state/usage';
 
 export const CATEGORIES = ['Beats', 'Loops', 'Vocals', 'Drums', 'Instruments', 'Sound Effects', 'Atmospheres', 'One-Shots', 'User Recordings'] as const;
@@ -148,8 +149,8 @@ export async function importSounds(files: readonly File[], meta: Partial<SoundMe
 
 export type Deletion = { done: true } | { done: false; uses: Map<string, Use[]>; complete: boolean };
 /** Looks once more for uses at the last moment, and deletes nothing when there are any or when it cannot be sure. */
-export async function deleteSound(id: string, open: { name: string }): Promise<Deletion> {
-  const { uses, complete } = await findUsage([id], [open]);
+export async function deleteSound(id: string, open: Project, undo: readonly Project[]): Promise<Deletion> {
+  const { uses, complete } = await findUsage([id], [open], undo);
   if (uses.size || !complete) return { done: false, uses, complete };
   await inTurn(async () => { await dropAudio([['sounds', `sound:${id}`]]); await deleteAssets([id]); });
   forgetAsset(id);

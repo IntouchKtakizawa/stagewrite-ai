@@ -242,7 +242,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.locator('.toast')).toHaveCount(0, { timeout: 15_000 });
     await shot(page, `pads-${theme}`);
     // Left out: the tabs of the browser belong to the shell, and hold a close button and, in the dark theme, a chosen tab that is too dark.
-    expect(await axe(page, ['.browser-tabs'])).toEqual([]);
+    expect(await axe(page)).toEqual([]);
     expect(await weakControls(page)).toEqual([]);
     await page.getByRole('button', { name: 'Actions for Dusty beat.wav' }).click();
     await page.getByRole('menuitem', { name: 'Open in sampler' }).click();
@@ -251,7 +251,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.locator('.toast')).toHaveCount(0, { timeout: 15_000 });
     await shot(page, `keys-${theme}`);
     // Left out: the tabs of the browser belong to the shell, and hold a close button and, in the dark theme, a chosen tab that is too dark.
-    expect(await axe(page, ['.browser-tabs'])).toEqual([]);
+    expect(await axe(page)).toEqual([]);
     expect(await weakControls(page)).toEqual([]);
     expect(await overflow(page)).toBe(0);
   });
