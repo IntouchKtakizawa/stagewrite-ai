@@ -230,7 +230,6 @@ function parsePan(text: string): number | null {
 function SongGroup() {
   const { api, project: p, flats, toast } = useStudio();
   const scrub = useScrub(api);
-  const studio = useShows('studio');
   const [asked, setAsked] = useState<{ tonic: number; song: string } | null>(null);
   const holdsMusic = p.sections.some((s) => s.chords.length || Object.values(s.notes).some((n) => n.length));
   const to = asked && asked.song === p.id && asked.tonic !== p.tonic ? asked.tonic : null;
@@ -257,7 +256,7 @@ function SongGroup() {
       <Row label="Scale"><select className="select" aria-label="Scale" value={p.mode} onChange={(e) => api.update((now) => setMode(now, e.target.value as ModeId))}>{(Object.keys(MODES) as ModeId[]).map((m) => <option key={m} value={m}>{MODES[m].label}</option>)}</select></Row>
       <Row label="Tempo"><NumberField label="Tempo" value={p.bpm} min={BPM_MIN} max={BPM_MAX} format={(v) => `${v} BPM`} onChange={(v, g) => scrub(g, (now) => ({ ...now, bpm: clampBpm(v) }))} /></Row>
       <SongMetre row={Row} />
-      {!studio && <Row label="Finish"><FinishRow /></Row>}
+      <Row label="Finish"><FinishRow /></Row>
       <Row label="Genre"><select className="select" aria-label="Genre" value={p.genre} onChange={(e) => genre(e.target.value as GenreId)}>{(Object.keys(GENRES) as GenreId[]).map((g) => <option key={g} value={g}>{GENRES[g].label}</option>)}</select></Row>
       <Row label="Mood"><select className="select" aria-label="Mood" value={p.mood} onChange={(e) => api.update((now) => setMood(now, e.target.value as MoodId))}>{(Object.keys(MOODS) as MoodId[]).map((m) => <option key={m} value={m}>{MOODS[m].label}, {MODES[MOODS[m].mode].label.toLowerCase()}</option>)}</select></Row>
       <p className="insp-note">Scale and mood name the notes the song uses. They do not move music that is already written. Genre shapes the band and the chords Compose writes.</p>

@@ -19,6 +19,7 @@ Songs stay in the browser they were made in. Nothing is uploaded.
 - project notes
 - gradual tempo changes
 - input level and polarity of channels
+- the pan of chords, bass and drums
 - macro knobs
 - effects that are new in version 5
 - bent automation curves

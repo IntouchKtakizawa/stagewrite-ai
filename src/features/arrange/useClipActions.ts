@@ -50,6 +50,8 @@ interface Timeline { takes: Takes; grid: Grid; selectedId: string | null; nothin
 export function useClipActions(on?: Timeline) {
   const takes = on?.takes;
   const { api, project: p, toast, flats } = useStudio();
+  /** Said beside what belongs to a higher level, as the command search does. */
+  const above = useShows('studio') ? undefined : 'Studio';
   const ids = useRegions(p), edits = useRegionEdits(), blocks = useBlockActions(), range = useUi((s) => s.loopRegion);
   const trackId = useUi((s) => s.trackId), studio = useShows('studio');
   const [busy, setBusy] = useState<string | null>(null);
@@ -233,8 +235,8 @@ export function useClipActions(on?: Timeline) {
       { id: 'join', label: 'Join to one recording', disabled: !joinable, why: 'Choose several side by side on one track', run: () => void join() },
       { id: 'reverse', label: 'Reverse', checked: !!one?.reverse, run: reverse },
       { id: 'normalise', label: 'Normalise to −1 dB', run: normalise },
-      { id: 'sampler', label: 'Open in sampler', disabled: !one, rule: true, run: () => openInSampler(one!.asset) },
-      { id: 'chop', label: 'Chop sample', disabled: !one, run: () => chopSample(one!.asset) },
+      { id: 'sampler', label: 'Open in sampler', disabled: !one, rule: true, hint: above, run: () => openInSampler(one!.asset) },
+      { id: 'chop', label: 'Chop sample', disabled: !one, hint: above, run: () => chopSample(one!.asset) },
       { id: 'detect', label: 'Detect tempo and key', disabled: !one, run: () => void detect() },
       { id: 'match', label: 'Match the tempo of the song', run: () => void match() },
       { id: 'export', label: 'Export region as WAV', disabled: !one, run: () => void exportClip() },

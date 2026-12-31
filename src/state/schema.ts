@@ -12,7 +12,7 @@ import {
 import { barTicks, COMMON_TIME, PPQ, stepsPerBar, type TimeSignature } from '../music/timing';
 import { clampPitch, clampVel, MIN_NOTE_TICKS, sortNotes, type NoteEvent } from '../music/notes';
 import { bool, isObj, listOf, num, oneOf, str, unit, within } from './parse';
-import { cleanDaw, emptyDaw, parseDaw, parsePatch, type BandChannel, type DawState, type Patch } from './daw';
+import { BAND_CHANNELS, cleanDaw, emptyDaw, parseDaw, parsePatch, type BandChannel, type DawState, type Patch } from './daw';
 import { formatOf, FORMAT } from './format';
 
 export * from './daw';
@@ -100,6 +100,8 @@ export interface PlaybackSettings {
   countIn: boolean;
   loop: boolean;
   mix: { chords: number; bass: number; drums: number; click: number };
+  /** -1 (left) .. 1 (right). A channel that is not here is in the middle. */
+  pan?: Partial<Record<BandChannel, number>>;
   mute: Record<BandChannel, boolean>;
   solo: Record<BandChannel, boolean>;
 }
@@ -273,6 +275,7 @@ export function playbackForGenre(genre: GenreId, base?: Partial<PlaybackSettings
     countIn: base?.countIn ?? false,
     loop: base?.loop ?? true,
     mix: base?.mix ? { ...base.mix } : { chords: 0.8, bass: 0.75, drums: 0.7, click: 0.5 },
+    ...(base?.pan ? { pan: { ...base.pan } } : {}),
     mute: base?.mute ? { ...base.mute } : { chords: false, bass: false, drums: false },
     solo: base?.solo ? { ...base.solo } : { chords: false, bass: false, drums: false },
   };
@@ -299,6 +302,7 @@ function parsePlayback(x: unknown, genre: GenreId, ts: TimeSignature): PlaybackS
   if (!isObj(x)) return d;
   const mix = isObj(x.mix) ? x.mix : {};
   const flags = (v: unknown) => { const o = isObj(v) ? v : {}; return { chords: o.chords === true, bass: o.bass === true, drums: o.drums === true }; };
+  const sides = isObj(x.pan) ? x.pan : {}, pan = Object.fromEntries(BAND_CHANNELS.map((c) => [c, within(sides[c], -1, 1, 0)] as const).filter(([, v]) => v !== 0));
   const preset = typeof x.drumPreset === 'string' && (x.drumPreset === 'custom' || Object.hasOwn(DRUM_PRESETS, x.drumPreset)) ? x.drumPreset : d.drumPreset;
   return {
     instrument: oneOf<ChordInstrument>(x.instrument, INSTRUMENTS, d.instrument),
@@ -313,6 +317,7 @@ function parsePlayback(x: unknown, genre: GenreId, ts: TimeSignature): PlaybackS
     countIn: bool(x.countIn, d.countIn),
     loop: bool(x.loop, d.loop),
     mix: { chords: unit(mix.chords, d.mix.chords), bass: unit(mix.bass, d.mix.bass), drums: unit(mix.drums, d.mix.drums), click: unit(mix.click, d.mix.click) },
+    ...(Object.keys(pan).length ? { pan } : {}),
     mute: flags(x.mute),
     solo: flags(x.solo),
   };

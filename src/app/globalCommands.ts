@@ -3,22 +3,30 @@ import { layoutSong } from '../audio/arrange';
 import { barAt, nextBar, tickOfBar } from '../music/metre';
 import { addSection, addTrack, duplicateSection, LIMITS, newTrack, transposeSong } from '../state/project';
 import { useCommands, type Command } from './commands';
+import { editTempo, focusOn } from './focusOn';
 import { EDITORS, LEVELS } from './levels';
 import { useRecordTarget } from './record';
 import { cancelRecording, finishRecording, startRecording, useRecording } from './recording';
 import { setPlayScope, useTransport } from './transport';
 import { useLayout } from './layout';
 import { setView } from '../features/mixer/view';
+import { wantEffects } from '../features/browser/wanted';
 import { setUi, showEditor, toggleBrowser, toggleInspector, useEditor, useLevel, useSide, useUi, type Studio, type ThemePref } from './studio';
 
 interface Args { studio: Studio; goToStart: () => void; newSong: () => void; newEmpty: () => void; theme: ThemePref; dark: boolean; setTheme: (t: ThemePref) => void; update: (() => void) | null }
 
 const browse = (tab: 'sounds' | 'instruments' | 'effects') => () => setUi({ mode: 'studio', browser: tab });
-const FIND: { id: string; label: string; menu: Command['menu']; run: () => void }[] = [
+const EFFECT = 'Add an effect to the track', SOUNDS = 'Ready-made sounds for the track';
+/** The effects, already looking for what was typed. */
+const browseEffects = (label: string) => (typed: string) => { wantEffects(typed, label); setUi({ mode: 'studio', browser: 'effects' }); };
+const inSong = (open: () => void) => () => { setUi({ mode: 'studio' }); open(); };
+const FIND: { id: string; label: string; menu: Command['menu']; run: () => void; search?: (typed: string) => void }[] = [
   { id: 'sounds', label: 'Browse sounds and recordings', menu: 'View', run: browse('sounds') },
   { id: 'instruments', label: 'Browse instruments and kits', menu: 'View', run: browse('instruments') },
-  { id: 'chains', label: 'Ready-made sounds for the track', menu: 'View', run: browse('effects') },
-  { id: 'effects', label: 'Add an effect to the track', menu: 'View', run: browse('effects') },
+  { id: 'effects', label: EFFECT, menu: 'View', run: () => browseEffects(EFFECT)(''), search: browseEffects(EFFECT) },
+  { id: 'chains', label: SOUNDS, menu: 'View', run: () => browseEffects(SOUNDS)(''), search: browseEffects(SOUNDS) },
+  { id: 'tempo', label: 'Tempo of the song…', menu: 'Song', run: inSong(editTempo) },
+  { id: 'finish', label: 'Finish of the song…', menu: 'Song', run: () => { setUi({ mode: 'studio', inspectorOpen: true, inspector: 'details', pane: 'inspector', insertId: null }); focusOn('select[aria-label="Finish of the song"]'); } },
   { id: 'plugins', label: 'Browse plugins', menu: 'View', run: browse('effects') },
   { id: 'patch', label: 'Synthesiser of the track', menu: 'View', run: browse('instruments') },
   { id: 'notes', label: 'Quantise, humanise and shape notes', menu: 'Notes', run: () => showEditor('piano') },
@@ -96,7 +104,8 @@ export function useGlobalCommands({ studio, goToStart, newSong, newEmpty, theme,
     { id: 'view.system', label: 'Match the system theme', menu: 'View', group: 'theme', checked: theme === 'system', run: () => setTheme(theme === 'system' ? (dark ? 'dark' : 'light') : 'system') },
 
     // What has its home inside an editor or a panel, so that the search can lead there.
-    ...FIND.map((f): Command => ({ id: `find.${f.id}`, label: f.label, menu: f.menu, hidden: true, run: f.run })),
+    { id: 'find.save', label: 'Save a version (songs save by themselves)…', menu: 'File', hidden: true, run: () => openDialog('history') },
+    ...FIND.map((f): Command => ({ id: `find.${f.id}`, label: f.label, menu: f.menu, hidden: true, run: f.run, search: f.search })),
 
     { id: 'help.palette', label: 'Find a command…', menu: 'Help', keys: ['Mod+K'], run: () => openDialog('palette') },
     { id: 'help.shortcuts', label: 'Keyboard shortcuts', menu: 'Help', keys: ['?'], run: () => openDialog('shortcuts') },

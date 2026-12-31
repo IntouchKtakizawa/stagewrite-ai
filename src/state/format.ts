@@ -10,7 +10,7 @@ export const FORMAT = 5;
 /** The oldest one that is still written. */
 export const OLD_FORMAT = 4;
 
-type Song = Pick<Project, 'tracks' | 'sections' | 'timeSig'> & Omit<DawState, 'buses' | 'markers' | 'master' | 'freezes'>;
+type Song = Pick<Project, 'tracks' | 'sections' | 'timeSig' | 'playback'> & Omit<DawState, 'buses' | 'markers' | 'master' | 'freezes'>;
 
 /** Effects and synth sounds that version 4 does not have. It passes the sound by, or plays a plain synth instead. */
 export const NEW_EFFECTS: ReadonlySet<string> = new Set(['graphiceq', 'dynamiceq', 'denoise']);
@@ -35,6 +35,7 @@ export function newerParts(p: Song): string[] {
   add(p.order.length > 0, 'the order of the channels');
   add(Object.keys(p.looks).length > 0 || p.stacks.length > 0, 'folders, icons and hidden tracks');
   add(!!p.memo, 'project notes');
+  add(!!p.playback.pan, 'the pan of chords, bass and drums');
   add(p.tempo.some((t) => t.glide), 'gradual tempo changes');
   add(Object.values(p.strips).some((s) => !!s.trim || !!s.invert), 'input level and polarity of channels');
   add(Object.values(p.strips).some((s) => !!s.macros?.length), 'macro knobs');
@@ -62,7 +63,7 @@ export function newerParts(p: Song): string[] {
 
 /** The number a song is saved with. Runs after every edit, so it stops at the first thing it finds. */
 export function formatOf(p: Song): number {
-  const newer = p.band.length < 3 || !!p.timeSig.groups || p.order.length > 0 || p.stacks.length > 0 || !!p.memo || p.tracks.some(newInTrack) || p.sections.some(newInSection)
+  const newer = p.band.length < 3 || !!p.timeSig.groups || p.order.length > 0 || p.stacks.length > 0 || !!p.memo || !!p.playback.pan || p.tracks.some(newInTrack) || p.sections.some(newInSection)
     || p.blocks.some((b) => !!b.lead) || Object.keys(p.looks).length > 0 || p.tempo.some((t) => t.glide) || Object.values(p.strips).some((s) => !!s.trim || !!s.invert || !!s.macros?.length || s.inserts.some((i) => NEW_EFFECTS.has(i.type)))
     || p.automation.some((l) => l.points.some((q) => q.curve === 'slow' || q.curve === 'fast')) || p.patterns.some((x) => !!x.grid || x.lanes.some((l) => l.steps.some((s) => !!s.roll)) || movedSteps(x)) || p.clips.some((c) => comped(c) || shapedNew(c));
   return newer ? FORMAT : OLD_FORMAT;
@@ -75,12 +76,12 @@ export const stamped = <T extends Project>(p: T): T => { const v = formatOf(p); 
  * deleted come back muted, because version 4 always has them.
  */
 export function forVersion4({ gone: _taken, ...p }: Project): Project {
-  const muted = { ...p.playback.mute };
+  const { pan: _pan, ...playback } = p.playback, muted = { ...playback.mute };
   for (const c of ['chords', 'bass', 'drums'] as const) if (!p.band.includes(c)) muted[c] = true;
   const gone = Object.values(p.strips).flatMap((s) => s.inserts.filter((i) => NEW_EFFECTS.has(i.type)).map((i) => `fx:${i.id}:`));
   return {
     ...p, schemaVersion: OLD_FORMAT, timeSig: plainTs(p.timeSig), band: ['chords', 'bass', 'drums'], order: [], looks: {}, stacks: [], memo: '',
-    playback: { ...p.playback, mute: muted },
+    playback: { ...playback, mute: muted },
     tempo: p.tempo.map(({ glide: _g, ...t }) => t),
     strips: Object.fromEntries(Object.entries(p.strips).map(([k, { trim: _t, invert: _i, macros: _m, ...s }]) => [k, s.inserts.some((i) => NEW_EFFECTS.has(i.type)) ? { ...s, inserts: s.inserts.filter((i) => !NEW_EFFECTS.has(i.type)) } : s])),
     automation: p.automation.filter((l) => !gone.some((g) => l.target.startsWith(g))).map((l) => ({ ...l, points: l.points.map((q) => (q.curve === 'slow' || q.curve === 'fast' ? { ...q, curve: 'linear' as const } : q)) })),

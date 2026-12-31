@@ -139,7 +139,9 @@ const listeners = new Set<() => void>();
 export const getUi = () => ui;
 let tell: ToastFn | null = null;
 /** Where a change of level is announced. The workspace connects it once it can show messages. */
-export const connectLevels = (toast: ToastFn) => { tell = toast; };
+export const connectLevels = (toast: ToastFn, untoast?: (msg: string) => void) => { tell = toast; untell = untoast ?? null; };
+/** What was said last. It is no longer true once another level is chosen. */
+let told = '', untell: ((msg: string) => void) | null = null;
 /** The level these changes need to be seen, and what they open. */
 function needs(patch: Partial<UiState>): { level: Level; what: string } | null {
   if (patch.editor) { const e = editorOf(patch.editor); return { level: e.level, what: e.label === 'Mixer' || e.label === 'Score' || e.label === 'Sampler' ? `The ${e.label.toLowerCase()}` : e.label }; }
@@ -148,7 +150,8 @@ function needs(patch: Partial<UiState>): { level: Level; what: string } | null {
 }
 function announce(what: string, level: Level, back: UiState) {
   const { mode, editor, pane, inspectorOpen } = back;
-  tell?.(`${what} belongs to ${levelName(level)}, so more controls are showing now.`, { label: 'Go back', run: () => setUi({ level: back.level, mode, editor, pane, inspectorOpen }) });
+  told = `${what} belongs to ${levelName(level)}, so more controls are showing now.`;
+  tell?.(told, { label: 'Go back', run: () => setUi({ level: back.level, mode, editor, pane, inspectorOpen }) });
 }
 /** Show at least `level`, for something that belongs to it, and say so with a way back. The song is not touched. */
 export function raiseLevel(level: Level, what: string) {
@@ -171,6 +174,7 @@ export function setUi(patch: Partial<UiState>) {
   if (getLayout() !== 'tablet') docked = next.inspectorOpen;
   if (next.browser) lastBrowser = next.browser;
   ui = next;
+  if (patch.level && patch.level !== back.level && told) { untell?.(told); told = ''; }
   if (raised || PERSISTED.some((k) => k in patch)) keep();
   listeners.forEach((l) => l());
   if (raised) announce(raised.what, raised.level, back);

@@ -1,10 +1,11 @@
+import { fitOf, near, typed, wordsOf } from './words';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { addTrack, emptyProject, newProject, newTrack } from '../state/project';
-import { addBus, addInserts } from '../state/mixer';
+import { addBus, addInserts, masterReset } from '../state/mixer';
 import { newInsert } from '../audio/fx/registry';
 import type { Command } from './commands';
 import { findCommands } from './find';
-import { hiddenUse, listed } from './hidden';
+import { hiddenUse, listed, silenceIn } from './hidden';
 import { EDITORS, levelOfCommand, shows, WORDS } from './levels';
 
 const KEY = 'sw3:workspace';
@@ -82,11 +83,44 @@ describe('what a song uses out of sight', () => {
   });
 });
 
+describe('what keeps a song from being heard', () => {
+  const p = newProject(), room = { id: 'room', name: 'Room', colour: 1, volume: 1, pan: 0, mute: false, solo: false };
+  const fed = (bus: object, by: 'send' | 'output') => ({ ...p, buses: [{ ...room, ...bus }], strips: { chords: { inserts: [], sends: by === 'send' ? [{ bus: 'room', level: 0.5, pre: false }] : [], output: by === 'send' ? 'master' : 'room' } } });
+  it.each([['send', { mute: true }], ['output', { mute: true }], ['send', { volume: 0 }], ['output', { volume: 0 }]] as const)('a bus fed by a %s with %o', (by, bus) => {
+    const song = fed(bus, by), found = silenceIn(song, 'simple')!;
+    expect(found.text).toContain('Room');
+    expect(found.fix(song).buses).toEqual([room]);
+    expect(silenceIn(found.fix(song), 'simple')).toBeNull();
+    expect(silenceIn(song, 'studio')).toBeNull();
+  });
+  it('says nothing of a bus that nothing goes through', () => { expect(silenceIn({ ...p, buses: [{ ...room, mute: true }] }, 'simple')).toBeNull(); });
+  it('gives the master its own level back', () => { const low = { ...p, master: { ...p.master, volume: 0 } }; expect(silenceIn(low, 'simple')!.fix(low).master.volume).toBe(masterReset(low)); });
+});
+
 describe('finding commands', () => {
   const c = (id: string, label: string, more: Partial<Command> = {}): Command => ({ id, label, menu: 'View', run: () => {}, words: WORDS[id], level: levelOfCommand(id), ...more });
   const all = [c('find.effects', 'Add an effect to the track'), c('view.mixer', 'Mixer'), c('find.master', 'Mastering'), c('edit.undo', 'Undo', { enabled: false, why: 'nothing to undo' }), c('song.undoable', 'Undo everything')];
   it.each([['reverb', 'find.effects'], ['mixer', 'view.mixer'], ['lufs', 'find.master'], ['mast', 'find.master']])('%s', (q, id) => { expect(findCommands(all, q)[0].id).toBe(id); });
   it('puts what cannot be used now last, and does not leave it out', () => { expect(findCommands(all, 'undo').map((x) => x.id)).toEqual(['song.undoable', 'edit.undo']); });
+  it.each([
+    ['save', 'find.save'], ['tempo', 'find.tempo'], ['bpm', 'find.tempo'], ['rename track', 'song.trackrename'], ['snap', 'view.snap'], ['dark mode', 'view.theme'], ['time signature', 'song.length'],
+    ['delete', 'edit.delete'], ['delete track', 'song.trackdelete'], ['tempoo', 'find.tempo'], ['mastring', 'find.master'],
+  ])('%s, in Simple', (q, id) => {
+    const more = [...all, c('find.save', 'Save a version (songs save by themselves)…'), c('find.tempo', 'Tempo of the song…'), c('song.tempo', 'Change tempo at the playhead…'), c('song.trackrename', 'Rename track: Drums'), c('song.trackdelete', 'Delete track: Drums'), c('song.freeze', 'Freeze track: Drums'),
+      c('song.delete', 'Delete section'), c('edit.delete', 'Delete'), c('view.snap', 'Snap to the grid'), c('view.theme', 'Theme'), c('song.length', 'Length, metre and key…')];
+    expect(findCommands(more, q, 'simple')[0]?.id).toBe(id);
+  });
+  it('leaves out what only has the letters somewhere in a word', () => {
+    const some = [c('a', 'Lyrics'), c('b', 'Play'), c('d', 'Display settings')];
+    expect(findCommands(some, 'play').map((x) => x.id)).toEqual(['b']);
+    expect(findCommands(some, 'splay').map((x) => x.id)).toEqual(['d']);
+  });
+  it('reads British, American and hyphenated spelling as one, and forgives one slip', () => {
+    expect([...'normalise,normalize,normaliz'.split(',')].map((w) => fitOf(typed(w)[0], wordsOf('Normalise')))).toEqual(['start', 'start', 'start']);
+    expect(['colour', 'color', 'colou'].map((w) => fitOf(typed(w)[0], wordsOf('Colour of the track')))).toEqual(['start', 'start', 'start']);
+    expect(['autotune', 'auto-tune', 'tune'].map((w) => fitOf(typed(w)[0], wordsOf('Auto-tune')))).toEqual(['start', 'start', 'start']);
+    expect([near('reverb', 'revreb'), near('reverb', 'reverbb'), near('reverb', 'reveb'), near('reverb', 'rebound')]).toEqual([true, true, true, false]);
+  });
   it('knows no words for nothing', () => { expect(findCommands(all, 'xyzzy')).toEqual([]); });
 });
 

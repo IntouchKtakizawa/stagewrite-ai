@@ -234,7 +234,7 @@ export default function App({ report }: { report: StartReport }) {
   }, [api]);
   useEffect(() => () => { audition.stop(); engine.stop(); }, []);
   useEffect(() => { if (mode !== 'tune') return; if (getRecording().status === 'recording') void stopRecording(); else if (engine.playing) engine.stop(); }, [mode]);
-  useEffect(() => connectLevels(toast), [toast]);
+  useEffect(() => connectLevels(toast, untoast), [toast, untoast]);
   useEffect(installShortcuts, []);
   useEffect(installEscape, []);
 

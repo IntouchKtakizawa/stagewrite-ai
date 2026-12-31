@@ -10,7 +10,7 @@ type Parts = Pick<Project, 'tracks' | 'playback'> & Partial<Pick<Project, 'buses
  * feed a soloed bus.
  */
 export function mixLevels(p: Parts): Record<string, ChannelMix> {
-  const { mix, mute, solo } = p.playback;
+  const { mix, mute, solo, pan = {} } = p.playback;
   const { buses = [], strips = {}, automation = [] } = p;
   const soloed = new Set([...p.tracks.filter((t) => t.solo).map((t) => t.id), ...BAND_CHANNELS.filter((c) => solo[c]), ...buses.filter((b) => b.solo).map((b) => b.id)]);
   const busIds = new Set(buses.map((b) => b.id));
@@ -38,7 +38,7 @@ export function mixLevels(p: Parts): Record<string, ChannelMix> {
     return out;
   };
   const all: Record<string, ChannelMix> = {
-    ...Object.fromEntries(BAND_CHANNELS.map((c) => [c, channel(c, mix[c], 0, mute[c])])),
+    ...Object.fromEntries(BAND_CHANNELS.map((c) => [c, channel(c, mix[c], pan[c] ?? 0, mute[c])])),
     click: { gain: mix.click, pan: 0 },
     preview: { gain: 0.8, pan: 0 },
     ...Object.fromEntries(p.tracks.map((t) => [t.id, channel(t.id, t.volume, t.pan, t.mute)])),
