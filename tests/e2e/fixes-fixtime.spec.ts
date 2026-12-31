@@ -189,3 +189,15 @@ test('a first recording and the track it made are one step', async ({ page }) =>
   await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(async () => { const s = await song(page); return [s.clips.length, s.tracks.some((t) => t.name === 'Recording')]; }).toEqual([0, false]);
 });
+
+test('without a microphone the message says so and leads to the input, and who starts by recording is counted in', async ({ page }) => {
+  await page.addInitScript(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('none', 'NotFoundError')); });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Record something' }).click();
+  await expect.poll(async () => (await whole(page)).playback.countIn).toBe(true);
+  await page.getByRole('button', { name: 'Record audio on Recording' }).click();
+  const message = page.locator('.toast').filter({ hasText: 'No microphone was found. Connect one and try again.' });
+  await expect(message).toBeVisible();
+  await message.getByRole('button', { name: 'Choose input' }).click();
+  await expect(page.getByRole('dialog', { name: 'Recording', exact: true })).toBeVisible();
+});
