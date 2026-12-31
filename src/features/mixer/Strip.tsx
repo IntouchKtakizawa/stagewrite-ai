@@ -52,7 +52,7 @@ export function Strip({ channel: c, pan, selected, actions: a, arm }: { channel:
   const [menu, setMenu] = useState<DOMRect | null>(null);
   const [panDraft, setPanDraft] = useState<number | null>(null);
   const strip = stripOf(p, c.id), extras = strip.inserts.length + strip.sends.length, panHeld = isAutomated(p, c.id, 'pan');
-  const fixed = c.band || master;
+  const fixed = master;
   const select = (e: MouseEvent) => { if (!master && (e.shiftKey || e.metaKey || e.ctrlKey)) pick(c.id); else setUi({ trackId: c.id }); };
   const context = (e: MouseEvent) => {
     e.preventDefault();

@@ -1,6 +1,6 @@
 // Reads automation lines. The desk turns the result into ramps on the audio clock, a stretch at a time.
 import { PPQ } from '../music/timing';
-import type { AutomationLane, AutoPoint } from '../state/daw';
+import type { AutomationLane, AutoPoint, Curve } from '../state/daw';
 
 const ease = (x: number) => x * x * (3 - 2 * x);
 
@@ -11,6 +11,9 @@ function before(points: readonly AutoPoint[], tick: number): number {
   return lo - 1;
 }
 
+/** How far a line has come when it is `x` of the way to its next point. */
+const bend = (curve: Curve, x: number) => (curve === 'smooth' ? ease(x) : curve === 'slow' ? x * x * x : curve === 'fast' ? 1 - (1 - x) ** 3 : x);
+
 /** Value of the line at a place, 0..1. Level before the first point and after the last. */
 export function laneValue(l: Pick<AutomationLane, 'points'>, tick: number): number {
   const { points } = l, i = before(points, tick);
@@ -18,7 +21,7 @@ export function laneValue(l: Pick<AutomationLane, 'points'>, tick: number): numb
   const a = points[i], b = points[i + 1];
   if (!b || a.curve === 'hold') return a.value;
   const x = (tick - a.tick) / (b.tick - a.tick);
-  return a.value + (b.value - a.value) * (a.curve === 'smooth' ? ease(x) : x);
+  return a.value + (b.value - a.value) * bend(a.curve, x);
 }
 
 export interface Ramp { tick: number; value: number; /** Jump there instead of moving in a straight line. */ jump: boolean }
@@ -36,7 +39,7 @@ export function laneRamps(l: Pick<AutomationLane, 'points'>, from: number, to: n
   let at = from;
   for (let i = before(points, from); at < to; i++) {
     const a = points[i], b = points[i + 1], end = Math.min(to, b?.tick ?? to);
-    if (a && b && a.curve !== 'hold' && a.value !== b.value && (bent || a.curve === 'smooth')) for (let t = Math.floor(at / GRID + 1) * GRID; t < end; t += GRID) out.push({ tick: t, value: laneValue(l, t), jump: false });
+    if (a && b && a.curve !== 'hold' && a.value !== b.value && (bent || a.curve !== 'linear')) for (let t = Math.floor(at / GRID + 1) * GRID; t < end; t += GRID) out.push({ tick: t, value: laneValue(l, t), jump: false });
     if (b && end === b.tick) {
       const held = !a || a.curve === 'hold';
       // The value just before the point, then the point itself, so a step stays a step.

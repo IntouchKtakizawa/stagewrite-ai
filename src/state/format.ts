@@ -1,0 +1,66 @@
+// Which format a song is saved in. A song only gets the number of a newer format when it holds something
+// that an older StageWrite would lose, so most songs go on opening in version 4, and a copy without the
+// new parts can be made for the rest.
+import type { DawState } from './daw';
+import type { Project, Section, Track } from './schema';
+
+/** The newest format. */
+export const FORMAT = 5;
+/** The oldest one that is still written. */
+export const OLD_FORMAT = 4;
+
+type Song = Pick<Project, 'tracks' | 'sections'> & Omit<DawState, 'clips' | 'buses' | 'markers' | 'master' | 'freezes'>;
+
+const newInTrack = (t: Track) => !!t.arp || t.patch?.type === 'zones';
+const newInSection = (s: Section) => !!(s.key || s.drums || s.controls || s.colour !== undefined);
+
+/** What in a song version 4 would lose, in words for the user. */
+export function newerParts(p: Song): string[] {
+  const out: string[] = [], add = (is: boolean, what: string) => { if (is) out.push(what); };
+  add(p.band.length < 3, 'that chords, bass or drums were deleted');
+  add(p.order.length > 0, 'the order of the channels');
+  add(Object.keys(p.looks).length > 0 || p.stacks.length > 0, 'folders, icons and hidden tracks');
+  add(!!p.memo, 'project notes');
+  add(p.tempo.some((t) => t.glide), 'gradual tempo changes');
+  add(Object.values(p.strips).some((s) => !!s.trim || !!s.invert), 'input level and polarity of channels');
+  add(p.automation.some((l) => l.points.some((q) => q.curve === 'slow' || q.curve === 'fast')), 'bent automation curves');
+  add(p.patterns.some((x) => !!x.grid || x.lanes.some((l) => l.steps.some((s) => !!s.roll))), 'rolls and triplets in drum patterns');
+  add(p.blocks.some((b) => !!b.lead), 'drum blocks that begin in the middle of their pattern');
+  add(p.tracks.some((t) => !!t.arp), 'arpeggiators');
+  add(p.tracks.some((t) => t.patch?.type === 'zones'), 'instruments made of several recordings');
+  add(p.sections.some((s) => !!s.key), 'key changes');
+  add(p.sections.some((s) => !!s.drums), 'beats of single sections');
+  add(p.sections.some((s) => !!s.controls), 'pedal, wheel and pitch bend');
+  add(p.sections.some((s) => s.colour !== undefined), 'colours of sections');
+  return out;
+}
+
+/** The number a song is saved with. Runs after every edit, so it stops at the first thing it finds. */
+export function formatOf(p: Song): number {
+  const newer = p.band.length < 3 || p.order.length > 0 || p.stacks.length > 0 || !!p.memo || p.tracks.some(newInTrack) || p.sections.some(newInSection)
+    || p.blocks.some((b) => !!b.lead) || Object.keys(p.looks).length > 0 || p.tempo.some((t) => t.glide) || Object.values(p.strips).some((s) => !!s.trim || !!s.invert)
+    || p.automation.some((l) => l.points.some((q) => q.curve === 'slow' || q.curve === 'fast')) || p.patterns.some((x) => !!x.grid || x.lanes.some((l) => l.steps.some((s) => !!s.roll)));
+  return newer ? FORMAT : OLD_FORMAT;
+}
+/** The same song with the right number on it. The same object when it was right already. */
+export const stamped = <T extends Project>(p: T): T => { const v = formatOf(p); return p.schemaVersion === v ? p : { ...p, schemaVersion: v }; };
+
+/**
+ * A copy that version 4 opens. What it has no place for is left out, and channels of the band that were
+ * deleted come back muted, because version 4 always has them.
+ */
+export function forVersion4(p: Project): Project {
+  const muted = { ...p.playback.mute };
+  for (const c of ['chords', 'bass', 'drums'] as const) if (!p.band.includes(c)) muted[c] = true;
+  return {
+    ...p, schemaVersion: OLD_FORMAT, band: ['chords', 'bass', 'drums'], order: [], looks: {}, stacks: [], memo: '',
+    playback: { ...p.playback, mute: muted },
+    tempo: p.tempo.map(({ glide: _g, ...t }) => t),
+    strips: Object.fromEntries(Object.entries(p.strips).map(([k, { trim: _t, invert: _i, ...s }]) => [k, s])),
+    automation: p.automation.map((l) => ({ ...l, points: l.points.map((q) => (q.curve === 'slow' || q.curve === 'fast' ? { ...q, curve: 'linear' as const } : q)) })),
+    patterns: p.patterns.filter((x) => !x.grid).map((x) => ({ ...x, lanes: x.lanes.map((l) => ({ ...l, steps: l.steps.map(({ roll: _r, ...s }) => s) })) })),
+    blocks: p.blocks.filter((b) => !p.patterns.find((x) => x.id === b.patternId)?.grid).map(({ lead: _l, ...b }) => b),
+    tracks: p.tracks.map(({ arp: _a, ...t }) => (t.patch?.type === 'zones' ? { ...t, patch: null } : t)),
+    sections: p.sections.map(({ key: _k, drums: _d, controls: _c, colour: _h, ...s }) => s),
+  };
+}

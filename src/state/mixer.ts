@@ -5,11 +5,10 @@ import { effectOf } from '../audio/fx/registry';
 import { fillParams, toUnit } from '../audio/fx/types';
 import { uid } from '../music/theory';
 import { keysOf } from '../audio/mix';
-import { DAW_LIMITS, EMPTY_STRIP, newClip, wouldFeedBack, type AutomationLane, type AutoPoint, type Bus, type ChannelStrip, type Curve, type Insert, type MasterStyle, type Send } from './daw';
-import { BAND_CHANNELS, channelVolume, isBand, LIMITS, newTrack, updateTrack, type Project, type Track } from './project';
+import { DAW_LIMITS, EMPTY_STRIP, newClip, TRIM_RANGE, wouldFeedBack, type AutomationLane, type AutoPoint, type Bus, type ChannelStrip, type Curve, type Insert, type MasterStyle, type Send } from './daw';
+import { bandName, channelOrder, channelVolume, hasBand, isBand, LIMITS, newTrack, updateTrack, type Project, type Track } from './project';
 
 const MASTER = 'master';
-const BAND_NAMES: Record<string, string> = { chords: 'Chords', bass: 'Bass', drums: 'Drums', click: 'Click', master: 'Master' };
 const freshId = () => uid() + uid();
 const unit = (v: number) => Math.min(1, Math.max(0, v));
 const within = (i: number, max: number) => Math.min(max, Math.max(0, Math.round(i)));
@@ -18,8 +17,8 @@ const within = (i: number, max: number) => Math.min(max, Math.max(0, Math.round(
 
 export const busOf = (p: Pick<Project, 'buses'>, id: string): Bus | undefined => p.buses.find((b) => b.id === id);
 /** Channels that may have effects: the band, tracks, buses and the master. */
-export const hasStrip = (p: Project, id: string) => id === MASTER || isBand(id) || p.tracks.some((t) => t.id === id) || !!busOf(p, id);
-export const channelName = (p: Project, id: string): string => BAND_NAMES[id] ?? p.tracks.find((t) => t.id === id)?.name ?? busOf(p, id)?.name ?? 'Channel';
+export const hasStrip = (p: Project, id: string) => id === MASTER || hasBand(p, id) || p.tracks.some((t) => t.id === id) || !!busOf(p, id);
+export const channelName = (p: Project, id: string): string => (isBand(id) ? bandName(p, id) : id === 'click' ? 'Click' : id === MASTER ? 'Master' : null) ?? p.tracks.find((t) => t.id === id)?.name ?? busOf(p, id)?.name ?? 'Channel';
 export const stripOf = (p: Pick<Project, 'strips'>, id: string): ChannelStrip => p.strips[id] ?? EMPTY_STRIP;
 
 const setStrip = (p: Project, id: string, patch: Partial<ChannelStrip>): Project => ({ ...p, strips: { ...p.strips, [id]: { ...stripOf(p, id), ...patch } } });
@@ -354,7 +353,7 @@ export interface Bounced { asset: string; /** Seconds of the song. */ seconds: n
 
 /** Put the recording of a channel on a new audio track that takes over its level, sends and output, and mute the original. */
 export function placeBounce(p: Project, id: string, b: Bounced, trackId = freshId()): Project {
-  if (p.tracks.length >= LIMITS.tracks || (!isBand(id) && !p.tracks.some((t) => t.id === id))) return p;
+  if (p.tracks.length >= LIMITS.tracks || (!hasBand(p, id) && !p.tracks.some((t) => t.id === id))) return p;
   const at = p.tracks.findIndex((t) => t.id === id), was = p.tracks[at], live = pansStereo(p, id), { mute, solo } = isBand(id) ? { mute: p.playback.mute[id], solo: p.playback.solo[id] } : was;
   const track: Track = { ...newTrack('piano', `${channelName(p, id).slice(0, LIMITS.trackName - 10)} (bounced)`), id: trackId, kind: 'audio', volume: channelVolume(p, id), pan: live ? was?.pan ?? 0 : 0, clef: was?.clef ?? 'treble', colour: was?.colour ?? null, mute, solo };
   const s = stripOf(p, id);
@@ -371,4 +370,10 @@ export function placeBounce(p: Project, id: string, b: Bounced, trackId = freshI
 }
 
 /** Every channel in the order the mixer shows them. */
-export const mixerOrder = (p: Project): string[] => [...BAND_CHANNELS, ...p.tracks.map((t) => t.id), ...p.buses.map((b) => b.id), MASTER];
+/** Decibels before the first effect, and whether the wave is turned upside down there. */
+export function setInput(p: Project, id: string, patch: { trim?: number; invert?: boolean }): Project {
+  const { trim, invert, ...rest } = { ...stripOf(p, id), ...patch }, db = Math.min(TRIM_RANGE, Math.max(-TRIM_RANGE, trim ?? 0));
+  return { ...p, strips: { ...p.strips, [id]: { ...rest, ...(db ? { trim: db } : {}), ...(invert ? { invert } : {}) } } };
+}
+
+export const mixerOrder = (p: Project): string[] => [...channelOrder(p), ...p.buses.map((b) => b.id), MASTER];

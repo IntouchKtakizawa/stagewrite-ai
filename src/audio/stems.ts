@@ -1,6 +1,7 @@
 // The parts of a mix as separate recordings that start together, last equally long and add up to it.
 import { EMPTY_STRIP, type ChannelStrip } from '../state/daw';
-import { BAND_CHANNELS, type Project } from '../state/schema';
+import type { Project } from '../state/schema';
+import { bandName } from '../state/project';
 import type { Arrangement } from './arrange';
 import { effectOf } from './fx/registry';
 import type { ChannelMix } from './master';
@@ -19,7 +20,6 @@ export interface Stem {
   inside: string | null;
 }
 
-const BAND_NAMES = { chords: 'Chords', bass: 'Bass', drums: 'Drums' };
 const quiet = (m: ChannelMix | undefined): ChannelMix => ({ gain: 0, pan: m?.pan ?? 0, silent: true });
 
 /**
@@ -28,7 +28,7 @@ const quiet = (m: ChannelMix | undefined): ChannelMix => ({ gain: 0, pan: m?.pan
  */
 export function stemsOf(p: Project, arr: Pick<Arrangement, 'notes' | 'clips'>, kind: StemKind, effects = true): Stem[] {
   const whole = mixLevels(p), sounding = new Set<string>([...arr.notes.map((n) => n.channel), ...(arr.clips ?? []).map((c) => c.trackId)]);
-  const sources = [...BAND_CHANNELS.map((id) => ({ id: id as string, name: BAND_NAMES[id] })), ...p.tracks]
+  const sources = [...p.band.map((id) => ({ id: id as string, name: bandName(p, id) })), ...p.tracks]
     .filter((c) => sounding.has(c.id) && !whole[c.id]?.silent);
   const busIds = new Set(p.buses.map((b) => b.id));
   const strip = (id: string): ChannelStrip => p.strips[id] ?? EMPTY_STRIP;

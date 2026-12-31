@@ -15,11 +15,13 @@ export function useSectionActions() {
   const duplicate = (index: number) => update((prev) => duplicateSection(prev, index));
   const remove = (index: number) => {
     const song = api.current(), removed = song.sections[index];
-    if (!removed || api.current().sections.length < 2) return;
+    if (!removed) return;
     update((prev) => removeSection(prev, index));
+    // The last section leaves an empty one in its place, which goes again when the user takes this back.
+    const filler = song.sections.length === 1 ? api.current().sections[0] : null;
     toast(`Deleted ${removed.name}`, { label: 'Undo', run: () => {
       if (api.current().id !== song.id) { toast(`${removed.name} was in "${song.name}", which is not open now.`); return; }
-      update((prev) => restoreSection(prev, index, removed));
+      update((prev) => { const back = restoreSection(prev, index, removed, song), at = back.sections.findIndex((s) => s === filler); return at < 0 ? back : removeSection(back, at); });
     } });
   };
   const rename = (index: number, name: string) => update((prev) => updateSection(prev, index, (s) => ({ ...s, name: name.slice(0, LIMITS.sectionName) })));
@@ -38,7 +40,7 @@ export function useSectionActions() {
       { id: 'left', label: 'Move earlier', disabled: index === 0, hint: index === 0 ? 'Already first' : keyLabel('Alt+ArrowLeft'), rule: true, run: () => move(index, index - 1) },
       { id: 'right', label: 'Move later', disabled: index === p.sections.length - 1, hint: index === p.sections.length - 1 ? 'Already last' : keyLabel('Alt+ArrowRight'), run: () => move(index, index + 1) },
       { id: 'duplicate', label: 'Duplicate', disabled: full, hint: full ? `Limit of ${LIMITS.sections}` : keyLabel('Alt+D'), run: () => duplicate(index) },
-      { id: 'delete', label: 'Delete section', danger: true, rule: true, disabled: only, hint: only ? 'A song needs one section' : keyLabel('Alt+Backspace'), run: () => remove(index) },
+      { id: 'delete', label: 'Delete section', danger: true, rule: true, hint: only ? 'Leaves an empty one' : keyLabel('Alt+Backspace'), run: () => remove(index) },
     ];
   };
   return { select, add, duplicate, remove, rename, move, repeat, menuItems, full, only };

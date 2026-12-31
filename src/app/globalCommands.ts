@@ -8,12 +8,12 @@ import { setPlayScope, useTransport } from './transport';
 import { useLayout } from './layout';
 import { setUi, showEditor, toggleInspector, useUi, type EditorId, type Studio, type ThemePref } from './studio';
 
-interface Args { studio: Studio; goToStart: () => void; newSong: () => void; theme: ThemePref; dark: boolean; setTheme: (t: ThemePref) => void; update: (() => void) | null }
+interface Args { studio: Studio; goToStart: () => void; newSong: () => void; newEmpty: () => void; theme: ThemePref; dark: boolean; setTheme: (t: ThemePref) => void; update: (() => void) | null }
 
 const EDITOR_NAMES: [EditorId, string][] = [['chords', 'Chords'], ['piano', 'Piano roll'], ['score', 'Score'], ['drums', 'Drums'], ['mixer', 'Mixer'], ['lyrics', 'Lyrics'], ['audio', 'Audio'], ['sampler', 'Sampler']];
 
 /** Commands that work anywhere. Editors add their own while they are open. */
-export function useGlobalCommands({ studio, goToStart, newSong, theme, dark, setTheme, update: installUpdate }: Args) {
+export function useGlobalCommands({ studio, goToStart, newSong, newEmpty, theme, dark, setTheme, update: installUpdate }: Args) {
   const { api, project: p, openDialog, togglePlay } = studio;
   const { update } = api;
   const mode = useUi((s) => s.mode);
@@ -32,6 +32,7 @@ export function useGlobalCommands({ studio, goToStart, newSong, theme, dark, set
 
   const commands: Command[] = [
     { id: 'file.new', label: 'New song', menu: 'File', group: 'new', keys: ['Alt+N'], run: newSong },
+    { id: 'file.empty', label: 'New empty project', menu: 'File', group: 'new', keys: ['Alt+Shift+N'], run: newEmpty },
     { id: 'file.template', label: 'New from template…', menu: 'File', group: 'new', run: () => openDialog('new') },
     { id: 'file.projects', label: 'Open project…', menu: 'File', group: 'new', keys: ['Mod+O'], run: () => setUi({ mode: 'projects' }) },
     { id: 'file.import', label: 'Import…', menu: 'File', group: 'io', keys: ['Mod+I'], run: () => openDialog('import') },

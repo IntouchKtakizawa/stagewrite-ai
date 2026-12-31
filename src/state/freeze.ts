@@ -4,7 +4,7 @@
 import { keysOf } from '../audio/mix';
 import type { Freeze } from './daw';
 import { pansStereo, stripOf } from './mixer';
-import { channelVolume, isBand, type Project } from './project';
+import { channelVolume, hasBand, isBand, type Project } from './project';
 import { sectionSig, sectionTicks } from './schema';
 
 const NONE: Record<string, Freeze> = {};
@@ -22,8 +22,8 @@ export const withoutFreezes = (p: Project): Project => (Object.keys(p.freezes).l
 function played(p: Project, id: string): unknown[] {
   const t = p.tracks.find((x) => x.id === id), pb = p.playback, blocks = p.blocks.filter((b) => b.trackId === id);
   return [
-    stripOf(p, id).inserts, t?.kind, t?.instrument, t?.patch, blocks.length ? p.patterns : null, ...blocks, '|', ...p.clips.filter((c) => c.trackId === id), '|',
-    ...(isBand(id) ? [...p.sections.map((s) => s.chords), pb.instrument, pb.comp, pb.bass, pb.drumsOn, pb.drums, pb.drumPreset, pb.humanize] : p.sections.map((s) => (s.notes[id]?.length ? s.notes[id] : null))),
+    stripOf(p, id).inserts, stripOf(p, id).trim, stripOf(p, id).invert, t?.kind, t?.instrument, t?.patch, blocks.length ? p.patterns : null, ...blocks, '|', ...p.clips.filter((c) => c.trackId === id), '|',
+    ...(isBand(id) ? [...p.sections.map((s) => s.chords), pb.instrument, pb.comp, pb.bass, pb.drumsOn, pb.drums, pb.drumPreset, pb.humanize, ...p.sections.map((s) => s.drums)] : [t?.arp, ...p.sections.map((s) => (s.notes[id]?.length ? s.notes[id] : null)), ...p.sections.map((s) => s.controls?.[id])]),
   ];
 }
 /** Everything a freeze of this channel depends on. */
@@ -44,7 +44,7 @@ function basis(p: Project, id: string): unknown[] {
 }
 /** Whether a freeze made of `then` is still true of `now`. */
 export function holds(then: Project, now: Project, id: string): boolean {
-  if (!isBand(id) && !now.tracks.some((t) => t.id === id)) return false;
+  if (!hasBand(now, id) && !now.tracks.some((t) => t.id === id)) return false;
   const a = basis(then, id), b = basis(now, id);
   return a.length === b.length && a.every((x, i) => Object.is(x, b[i]));
 }

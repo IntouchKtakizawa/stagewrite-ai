@@ -1,12 +1,22 @@
 // The studio half of a song: recordings on the timeline, the signal path, automation, tempo changes
 // and drum patterns. Everything here is plain data that is checked on the way in, like the rest of
 // the song. Sound itself is never in here, only the ids of files in the asset store (state/assets.ts).
-import { uid } from '../music/theory';
-import { BPM_MAX, BPM_MIN } from '../music/theory';
+import { BPM_MAX, BPM_MIN, uid } from '../music/theory';
 import type { TempoPoint } from '../music/tempo';
 import { bool, isObj, listOf, num, oneOf, safeId, str, unique, unit, within } from './parse';
 
 export type { TempoPoint } from '../music/tempo';
+
+// ---------- channels ----------
+
+/** Channels played by the band: they follow the chords instead of holding notes. A song has any of them, or none. */
+export type BandChannel = 'chords' | 'bass' | 'drums';
+export const BAND_CHANNELS: BandChannel[] = ['chords', 'bass', 'drums'];
+
+/** How a channel is shown. Nothing here changes the sound. Tracks keep their name and colour themselves. */
+export interface ChannelLook { name?: string; colour?: number; icon?: string; hidden?: boolean; /** The folder it is in. */ stack?: string }
+/** A folder of tracks on the timeline and in the mixer. */
+export interface TrackStack { id: string; name: string; colour: number; closed: boolean }
 
 // ---------- recordings on the timeline ----------
 
@@ -102,7 +112,12 @@ export interface ChannelStrip {
   sends: Send[];
   /** 'master' or a bus id. */
   output: string;
+  /** Decibels before the first effect. None is 0. */
+  trim?: number;
+  /** Turns the wave upside down before the first effect. */
+  invert?: boolean;
 }
+export const TRIM_RANGE = 24;
 export const EMPTY_STRIP: ChannelStrip = { inserts: [], sends: [], output: 'master' };
 
 /** A channel that is fed by other channels: a group, or the return of an effect that is sent to. */
@@ -152,21 +167,38 @@ export interface SynthPatch { type: 'synth'; preset: string; name: string; param
 export interface SamplesPatch { type: 'samples'; set: string; name: string; params: Record<string, number> }
 export interface SamplerPatch { type: 'sampler'; name: string; sound: SoundRef; params: Record<string, number> }
 export interface PadsPatch { type: 'pads'; name: string; pads: Pad[] }
-export type Patch = SynthPatch | SamplesPatch | SamplerPatch | PadsPatch;
+/** Part of the keyboard, or of the loudness, that one recording plays. */
+export interface Zone {
+  sound: SoundRef;
+  /** Lowest and highest key and velocity, all included. */
+  low: number; high: number; soft: number; loud: number;
+  /** Key at which the recording sounds as it was made. */
+  root: number;
+  /** Semitones, with fractions. */
+  tune: number;
+  gain: number;
+  pan: number;
+  /** Seconds between which a held note goes round. Equal means it does not. */
+  loopStart: number; loopEnd: number;
+}
+/** Several recordings across the keyboard: made by hand, or read from a SoundFont. */
+export interface ZonesPatch { type: 'zones'; name: string; zones: Zone[]; params: Record<string, number> }
+export type Patch = SynthPatch | SamplesPatch | SamplerPatch | PadsPatch | ZonesPatch;
 
 // ---------- drum patterns ----------
 
-export interface Step { at: number; vel: number; /** Chance of being played, 0..1. */ prob: number }
+export interface Step { at: number; vel: number; /** Chance of being played, 0..1. */ prob: number; /** Times it is struck within its length, 1 when missing. */ roll?: number }
 export interface PatternLane { note: number; steps: Step[] }
-/** `steps` sixteenths long. */
-export interface Pattern { id: string; name: string; steps: number; swing: number; humanize: number; lanes: PatternLane[] }
+/** `steps` sixteenths long, unless `grid` gives another length in ticks for one step, as triplets need. */
+export interface Pattern { id: string; name: string; steps: number; grid?: number; swing: number; humanize: number; lanes: PatternLane[] }
 /** A pattern on the timeline, repeated for as long as the block lasts. */
-export interface PatternBlock { id: string; trackId: string; patternId: string; start: number; length: number }
+export interface PatternBlock { id: string; trackId: string; patternId: string; start: number; length: number; /** Ticks of the pattern that are skipped at its beginning. */ lead?: number }
 
 // ---------- automation, tempo and markers ----------
 
-/** The line from this point to the next: straight, eased at both ends, or a step. */
-export type Curve = 'linear' | 'smooth' | 'hold';
+/** The line from this point to the next: straight, eased at both ends, a step, or bent so that it sets off slowly or fast. */
+export type Curve = 'linear' | 'smooth' | 'hold' | 'slow' | 'fast';
+export const CURVES: readonly Curve[] = ['linear', 'smooth', 'hold', 'slow', 'fast'];
 export interface AutoPoint { id: string; tick: number; /** 0..1 across the range of the target. */ value: number; curve: Curve }
 /** `target` is volume, pan, `fx:<insert id>:<param>`, `send:<bus id>` or `inst:<param>`. */
 export interface AutomationLane { id: string; channel: string; target: string; on: boolean; points: AutoPoint[] }
@@ -186,6 +218,14 @@ export interface DawState {
   blocks: PatternBlock[];
   /** Channels that play a recording of themselves, to save work. Only while playing: exports use the originals. */
   freezes: Record<string, Freeze>;
+  /** Which channels of the band the song has. One that was deleted stays away until the user asks for it. */
+  band: BandChannel[];
+  /** Channels and tracks from top to bottom. Empty is the band and then the tracks; ask `channelOrder`. */
+  order: string[];
+  looks: Record<string, ChannelLook>;
+  stacks: TrackStack[];
+  /** Notes about the song that are not lyrics. */
+  memo: string;
 }
 
 export interface Freeze {
@@ -194,11 +234,11 @@ export interface Freeze {
   seconds: number;
 }
 
-export const DAW_LIMITS = { clips: 4000, buses: 24, inserts: 16, sends: 8, lanes: 200, points: 5000, tempo: 500, markers: 200, patterns: 128, blocks: 2000, pads: 128, steps: 64, params: 128, warp: 2000, tune: 4000 };
+export const DAW_LIMITS = { clips: 4000, buses: 24, inserts: 16, sends: 8, lanes: 200, points: 5000, tempo: 500, markers: 200, patterns: 128, blocks: 2000, pads: 128, steps: 64, params: 128, warp: 2000, tune: 4000, zones: 1024, stacks: 32, memo: 20000 };
 
 /** What a song without any studio work has. */
 export const emptyDaw = (style: MasterStyle = 'classic'): DawState => ({
-  tempo: [], markers: [], clips: [], buses: [], strips: {}, automation: [], master: { style, volume: style === 'classic' ? 0.9 : 1 }, patterns: [], blocks: [], freezes: {},
+  tempo: [], markers: [], clips: [], buses: [], strips: {}, automation: [], master: { style, volume: style === 'classic' ? 0.9 : 1 }, patterns: [], blocks: [], freezes: {}, band: BAND_CHANNELS, order: [], looks: {}, stacks: [], memo: '',
 });
 
 const MAX_TICK = 1e9;
@@ -258,6 +298,7 @@ export function parseStrip(x: unknown): ChannelStrip | null {
     inserts: unique(listOf(x.inserts, DAW_LIMITS.inserts, parseInsert)),
     sends: listOf(x.sends, DAW_LIMITS.sends, (s) => { const bus = isObj(s) ? safeId(s.bus) : null; return bus ? { bus, level: unit((s as { level?: unknown }).level, 0.5), pre: bool((s as { pre?: unknown }).pre, false) } : null; }),
     output: safeId(x.output) ?? 'master',
+    ...(num(x.trim) ? { trim: within(x.trim, -TRIM_RANGE, TRIM_RANGE, 0) } : {}), ...(x.invert === true ? { invert: true } : {}),
   };
 }
 
@@ -274,6 +315,18 @@ export function parsePad(x: unknown): Pad | null {
   };
 }
 
+function parseZone(x: unknown): Zone | null {
+  if (!isObj(x)) return null;
+  const sound = str(x.sound, 200, '');
+  if (!sound) return null;
+  const key = (v: unknown, fallback: number) => Math.round(within(v, 0, 127, fallback));
+  const low = key(x.low, 0), high = key(x.high, 127), soft = key(x.soft, 0), loud = key(x.loud, 127), loopStart = within(x.loopStart, 0, 36_000, 0);
+  return {
+    sound, low: Math.min(low, high), high: Math.max(low, high), soft: Math.min(soft, loud), loud: Math.max(soft, loud), root: key(x.root, 60), tune: within(x.tune, -48, 48, 0),
+    gain: within(x.gain, 0, 8, 1), pan: within(x.pan, -1, 1, 0), loopStart, loopEnd: Math.max(loopStart, within(x.loopEnd, 0, 36_000, 0)),
+  };
+}
+
 export function parsePatch(x: unknown): Patch | null {
   if (!isObj(x)) return null;
   const name = str(x.name, 60, 'Sound');
@@ -282,9 +335,14 @@ export function parsePatch(x: unknown): Patch | null {
     case 'samples': { const set = safeId(x.set); return set ? { type: 'samples', name, set, params: parseParams(x.params) } : null; }
     case 'sampler': return { type: 'sampler', name, sound: str(x.sound, 200, ''), params: parseParams(x.params) };
     case 'pads': { const seen = new Set<number>(); return { type: 'pads', name, pads: listOf(x.pads, DAW_LIMITS.pads, parsePad).filter((p) => !seen.has(p.note) && !!seen.add(p.note)) }; }
+    case 'zones': return { type: 'zones', name, zones: listOf(x.zones, DAW_LIMITS.zones, parseZone), params: parseParams(x.params) };
     default: return null;
   }
 }
+
+const rolled = (n: number | undefined) => { const roll = Math.min(8, Math.round(n ?? 1)); return roll > 1 ? { roll } : {}; };
+/** Ticks a step may last. */
+const GRIDS = [40, 60, 80, 120, 160, 240, 320, 480];
 
 function parsePattern(x: unknown): Pattern | null {
   if (!isObj(x)) return null;
@@ -297,10 +355,21 @@ function parsePattern(x: unknown): Pattern | null {
       const at = isObj(s) ? num(s.at) : undefined;
       if (at === undefined || at < 0 || at >= steps || seen.has(Math.round(at))) return null;
       seen.add(Math.round(at));
-      return { at: Math.round(at), vel: Math.round(within((s as { vel?: unknown }).vel, 1, 127, 100)), prob: unit((s as { prob?: unknown }).prob, 1) };
+      return { at: Math.round(at), vel: Math.round(within((s as { vel?: unknown }).vel, 1, 127, 100)), prob: unit((s as { prob?: unknown }).prob, 1), ...rolled(num((s as { roll?: unknown }).roll)) };
     }).sort((a, b) => a.at - b.at) };
   });
-  return { id: id(x.id), name: str(x.name, 40, 'Pattern'), steps, swing: unit(x.swing, 0), humanize: unit(x.humanize, 0), lanes };
+  return { id: id(x.id), name: str(x.name, 40, 'Pattern'), steps, ...(num(x.grid) !== 120 && GRIDS.includes(num(x.grid) ?? 0) ? { grid: num(x.grid) } : {}), swing: unit(x.swing, 0), humanize: unit(x.humanize, 0), lanes };
+}
+
+function parseLook(x: unknown): ChannelLook | null {
+  if (!isObj(x)) return null;
+  const out: ChannelLook = {}, name = str(x.name, 40, ''), hue = colour(x.colour), icon = safeId(x.icon), stack = safeId(x.stack);
+  if (name) out.name = name;
+  if (hue !== null) out.colour = hue;
+  if (icon) out.icon = icon;
+  if (x.hidden === true) out.hidden = true;
+  if (stack) out.stack = stack;
+  return Object.keys(out).length ? out : null;
 }
 
 /** Read the studio half of an untrusted song. Links between the parts are checked by `cleanDaw`. */
@@ -312,26 +381,33 @@ export function parseDaw(x: Record<string, unknown>): DawState {
     const asset = isObj(v) ? safeId(v.asset) : null, seconds = isObj(v) ? num(v.seconds) : undefined;
     if (safeId(k) && asset && seconds !== undefined && seconds > 0 && seconds < 86400) freezes[k] = { asset, seconds };
   }
+  const looks: Record<string, ChannelLook> = {};
+  if (isObj(x.looks)) for (const [k, v] of Object.entries(x.looks)) { const l = safeId(k) ? parseLook(v) : null; if (l) looks[k] = l; }
   const m = isObj(x.master) ? x.master : {};
   const style = oneOf<MasterStyle>(m.style, ['classic', 'clean'], 'classic');
   return {
-    tempo: unique(listOf(x.tempo, DAW_LIMITS.tempo, (t): TempoPoint | null => { const at = isObj(t) ? tick(t.tick) : null; return at ? { id: id((t as { id?: unknown }).id), tick: at, bpm: within((t as { bpm?: unknown }).bpm, BPM_MIN, BPM_MAX, 120) } : null; })).sort((a, b) => a.tick - b.tick),
+    tempo: unique(listOf(x.tempo, DAW_LIMITS.tempo, (t): TempoPoint | null => { const at = isObj(t) ? tick(t.tick) : null; return at ? { id: id((t as { id?: unknown }).id), tick: at, bpm: within((t as { bpm?: unknown }).bpm, BPM_MIN, BPM_MAX, 120), ...((t as { glide?: unknown }).glide === true ? { glide: true } : {}) } : null; })).sort((a, b) => a.tick - b.tick),
     markers: unique(listOf(x.markers, DAW_LIMITS.markers, (t): Marker | null => { const at = isObj(t) ? tick(t.tick) : null; return at !== null ? { id: id((t as { id?: unknown }).id), tick: at, name: str((t as { name?: unknown }).name, 40, 'Marker') } : null; })).sort((a, b) => a.tick - b.tick),
     clips: unique(listOf(x.clips, DAW_LIMITS.clips, parseClip)),
     buses: unique(listOf(x.buses, DAW_LIMITS.buses, (b): Bus | null => (isObj(b) ? { id: id(b.id), name: str(b.name, 40, 'Bus'), colour: colour(b.colour) ?? 0, volume: unit(b.volume, 0.8), pan: within(b.pan, -1, 1, 0), mute: bool(b.mute, false), solo: bool(b.solo, false) } : null))),
-    strips, freezes,
+    strips, freezes, looks,
+    // Songs from before the band could be deleted have all of it.
+    band: Array.isArray(x.band) ? BAND_CHANNELS.filter((b) => (x.band as unknown[]).includes(b)) : BAND_CHANNELS,
+    order: [...new Set(listOf(x.order, 1000, safeId))],
+    stacks: unique(listOf(x.stacks, DAW_LIMITS.stacks, (s): TrackStack | null => (isObj(s) ? { id: id(s.id), name: str(s.name, 40, 'Folder'), colour: colour(s.colour) ?? 0, closed: bool(s.closed, false) } : null))),
+    memo: typeof x.memo === 'string' ? x.memo.slice(0, DAW_LIMITS.memo) : '',
     automation: unique(listOf(x.automation, DAW_LIMITS.lanes, (l): AutomationLane | null => {
       if (!isObj(l)) return null;
       const channel = safeId(l.channel), target = str(l.target, 200, '');
       if (!channel || !target) return null;
-      return { id: id(l.id), channel, target, on: bool(l.on, true), points: unique(listOf(l.points, DAW_LIMITS.points, (q): AutoPoint | null => { const at = isObj(q) ? tick(q.tick) : null; return at === null ? null : { id: id((q as { id?: unknown }).id), tick: at, value: unit((q as { value?: unknown }).value, 0.5), curve: oneOf<Curve>((q as { curve?: unknown }).curve, ['linear', 'smooth', 'hold'], 'linear') }; })).sort((a, b) => a.tick - b.tick) };
+      return { id: id(l.id), channel, target, on: bool(l.on, true), points: unique(listOf(l.points, DAW_LIMITS.points, (q): AutoPoint | null => { const at = isObj(q) ? tick(q.tick) : null; return at === null ? null : { id: id((q as { id?: unknown }).id), tick: at, value: unit((q as { value?: unknown }).value, 0.5), curve: oneOf<Curve>((q as { curve?: unknown }).curve, CURVES, 'linear') }; })).sort((a, b) => a.tick - b.tick) };
     })),
     master: { style, volume: unit(m.volume, style === 'classic' ? 0.9 : 1) },
     patterns: unique(listOf(x.patterns, DAW_LIMITS.patterns, parsePattern)),
     blocks: unique(listOf(x.blocks, DAW_LIMITS.blocks, (b): PatternBlock | null => {
       if (!isObj(b)) return null;
-      const trackId = safeId(b.trackId), patternId = safeId(b.patternId), start = tick(b.start), length = tick(b.length);
-      return trackId && patternId && start !== null && length ? { id: id(b.id), trackId, patternId, start, length } : null;
+      const trackId = safeId(b.trackId), patternId = safeId(b.patternId), start = tick(b.start), length = tick(b.length), lead = tick(b.lead);
+      return trackId && patternId && start !== null && length ? { id: id(b.id), trackId, patternId, start, length, ...(lead ? { lead } : {}) } : null;
     })),
   };
 }
@@ -356,9 +432,9 @@ export function wouldFeedBack(strips: Record<string, ChannelStrip>, from: string
 export function cleanDaw(d: DawState, tracks: readonly { id: string }[]): DawState {
   const trackIds = new Set(tracks.map((t) => t.id)), patternIds = new Set(d.patterns.map((p) => p.id));
   const buses = d.buses.filter((b) => !trackIds.has(b.id)), busIds = new Set(buses.map((b) => b.id));
-  const known = new Set(['chords', 'bass', 'drums', 'click', 'master', ...trackIds, ...busIds]);
+  const known = new Set([...d.band, 'click', 'master', ...trackIds, ...busIds]), stacks = new Set(d.stacks.map((s) => s.id));
   const strips: Record<string, ChannelStrip> = {};
-  for (const [id, s] of Object.entries(d.strips)) if (known.has(id)) strips[id] = { inserts: s.inserts.map(({ side: _side, ...i }) => i), output: 'master', sends: [] };
+  for (const [id, s] of Object.entries(d.strips)) if (known.has(id)) strips[id] = { ...s, inserts: s.inserts.map(({ side: _side, ...i }) => i), output: 'master', sends: [] };
   // Connections go back in one at a time, so a file with a loop in it loses only the last link of the loop.
   for (const id of Object.keys(strips)) {
     const s = d.strips[id];
@@ -373,7 +449,9 @@ export function cleanDaw(d: DawState, tracks: readonly { id: string }[]): DawSta
   });
   return {
     ...d, buses, strips,
-    freezes: Object.fromEntries(Object.entries(d.freezes).filter(([id]) => trackIds.has(id) || id === 'chords' || id === 'bass' || id === 'drums')),
+    freezes: Object.fromEntries(Object.entries(d.freezes).filter(([id]) => trackIds.has(id) || d.band.some((b) => b === id))),
+    order: d.order.filter((id) => trackIds.has(id) || d.band.some((b) => b === id)),
+    looks: Object.fromEntries(Object.entries(d.looks).filter(([id]) => known.has(id)).map(([id, l]) => { const { stack, ...rest } = l; return [id, stack && !stacks.has(stack) ? rest : l]; })),
     clips: d.clips.filter((c) => trackIds.has(c.trackId)),
     blocks: d.blocks.filter((b) => trackIds.has(b.trackId) && patternIds.has(b.patternId)),
     automation: d.automation.filter((l) => known.has(l.channel)),
@@ -384,7 +462,7 @@ export function cleanDaw(d: DawState, tracks: readonly { id: string }[]): DawSta
 export function assetsOf(p: Pick<DawState, 'clips' | 'strips'> & Partial<Pick<DawState, 'freezes'>> & { tracks: readonly { patch: Patch | null }[] }): Set<string> {
   const out = new Set(p.clips.map((c) => c.asset));
   const ref = (s: SoundRef) => { if (s.startsWith('asset:')) out.add(s.slice(6)); };
-  for (const { patch } of p.tracks) if (patch?.type === 'sampler') ref(patch.sound); else if (patch?.type === 'pads') patch.pads.forEach((x) => ref(x.sound));
+  for (const { patch } of p.tracks) if (patch?.type === 'sampler') ref(patch.sound); else if (patch?.type === 'pads') patch.pads.forEach((x) => ref(x.sound)); else if (patch?.type === 'zones') patch.zones.forEach((x) => ref(x.sound));
   for (const s of Object.values(p.strips)) for (const i of s.inserts) if (i.asset) out.add(i.asset);
   for (const f of Object.values(p.freezes ?? {})) out.add(f.asset);
   return out;

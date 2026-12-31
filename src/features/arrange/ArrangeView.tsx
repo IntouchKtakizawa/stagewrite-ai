@@ -11,7 +11,7 @@ import { tempoOf } from '../../music/tempo';
 import { uid } from '../../music/theory';
 import { placeMarker, placeTempo } from '../../state/marks';
 import { barTicks } from '../../music/timing';
-import { LIMITS, moveTrack, updatePlayback } from '../../state/project';
+import { LIMITS, moveChannels, updatePlayback } from '../../state/project';
 import { listBuses, listChannels, masterChannel } from '../band/channels';
 import { useChannelActions, useSelectedChannel } from '../band/useChannelActions';
 import { firstTarget, targetsOf } from './automation';
@@ -202,8 +202,7 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
 
   const heads = useRef<HTMLDivElement>(null);
   const trackDrag = useRef<{ id: string; y: number; pointer: number; moved: boolean } | null>(null);
-  const [trackDrop, setTrackDrop] = useState<{ id: string; from: number; to: number } | null>(null);
-  const first = channels.findIndex((c) => !c.band);
+  const [trackDrop, setTrackDrop] = useState<{ id: string; from: number; /** The gap it goes to, counting from the top. */ to: number } | null>(null);
   const onTrackDown = (e: PointerEvent, id: string) => {
     if (e.button || e.pointerType === 'touch') return;
     trackDrag.current = { id, y: e.clientY, pointer: e.pointerId, moved: false };
@@ -213,13 +212,11 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
     if (d && !e.buttons) { trackDrag.current = null; return; }
     if (!d || (!d.moved && Math.abs(e.clientY - d.y) < 6)) return;
     if (!d.moved) { d.moved = true; heads.current!.setPointerCapture(d.pointer); }
-    const from = p.tracks.findIndex((t) => t.id === d.id);
-    const slot = Math.round((e.clientY - heads.current!.getBoundingClientRect().top) / rowH) - first;
-    const edge = Math.min(p.tracks.length, Math.max(0, slot));
-    setTrackDrop({ id: d.id, from, to: edge > from ? edge - 1 : edge });
+    const slot = Math.round((e.clientY - heads.current!.getBoundingClientRect().top) / rowH);
+    setTrackDrop({ id: d.id, from: channels.findIndex((c) => c.id === d.id), to: Math.min(channels.length, Math.max(0, slot)) });
   };
   const onTrackUp = () => {
-    if (trackDrop) { api.update((prev) => moveTrack(prev, trackDrop.from, trackDrop.to)); setUi({ trackId: trackDrop.id }); }
+    if (trackDrop) { api.update((prev) => moveChannels(prev, new Set([trackDrop.id]), trackDrop.to)); setUi({ trackId: trackDrop.id }); }
     trackDrag.current = null;
     setTrackDrop(null);
   };
@@ -253,9 +250,10 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
     { id: 'song.repeatless', label: 'Repeat section once less', menu: 'Song', group: 'section', keys: ['Alt+Shift+R'], enabled: section.repeat > 1, run: () => sections.repeat(active, -1) },
     { id: 'song.left', label: 'Move section earlier', menu: 'Song', group: 'section', keys: ['Alt+ArrowLeft'], enabled: active > 0, run: () => sections.move(active, active - 1) },
     { id: 'song.right', label: 'Move section later', menu: 'Song', group: 'section', keys: ['Alt+ArrowRight'], enabled: active < lastSection, run: () => sections.move(active, active + 1) },
-    { id: 'song.delete', label: 'Delete section', menu: 'Song', group: 'section', keys: ['Alt+Backspace'], enabled: !sections.only, run: () => sections.remove(active) },
+    { id: 'song.delete', label: 'Delete section', menu: 'Song', group: 'section', keys: ['Alt+Backspace'], run: () => sections.remove(active) },
     { id: 'song.mute', label: `Mute ${channel?.name ?? 'track'}`, menu: 'Song', group: 'track', keys: ['Alt+M'], enabled: !!channel, checked: !!channel?.mute, run: () => { if (channel) tracks.toggle(channel.id, 'mute'); } },
     { id: 'song.solo', label: `Solo ${channel?.name ?? 'track'}`, menu: 'Song', group: 'track', keys: ['Alt+O'], enabled: !!channel, checked: !!channel?.solo, run: () => { if (channel) tracks.toggle(channel.id, 'solo'); } },
+    { id: 'song.trackdelete', label: `Delete ${channel?.name ?? 'track'}`, menu: 'Song', group: 'track', keys: ['Alt+Shift+Backspace'], enabled: !!channel, run: () => { if (channel) tracks.remove(channel.id); } },
     { id: 'song.marker', label: 'Add marker at the playhead', menu: 'Song', group: 'marks', keys: ['Alt+J'], run: addMark },
     { id: 'song.tempo', label: 'Change tempo at the playhead…', menu: 'Song', group: 'marks', keys: ['Alt+B'], run: addTempo },
     { id: 'play.loopsection', label: 'Loop this section', menu: 'Playback', group: 'loop', keys: ['Alt+L'], run: () => loopSection(active) },
@@ -312,7 +310,7 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
             {channels.map((c) => (lines ? <AutomationHead key={c.id} channel={c} selected={c.id === selectedId} target={lines.get(c.id)!.target.id} targets={lines.get(c.id)!.all} /> : (
               <TrackHeader key={c.id} channel={c} selected={c.id === selectedId} compact={compact} renaming={renamingTrack === c.id} dragging={trackDrop?.id === c.id} onRename={setRenamingTrack} actions={tracks} onDragStart={onTrackDown} />
             )))}
-            {trackDrop && trackDrop.from !== trackDrop.to && <i className="arr-track-drop" style={{ top: (first + trackDrop.to + (trackDrop.to > trackDrop.from ? 1 : 0)) * rowH }} />}
+            {trackDrop && trackDrop.to !== trackDrop.from && trackDrop.to !== trackDrop.from + 1 && <i className="arr-track-drop" style={{ top: trackDrop.to * rowH }} />}
           </div>
           <Lanes lines={lines} arrangement={arrangement} channels={channels} rows={rows} rowH={rowH} ppt={ppt} zoom={zoom} span={span} width={width} snapping={grid} active={active} selectedId={selectedId} edges={edges} clipActions={clips} onClipMenu={(anchor, takes) => setClipMenu({ anchor, takes })} onSelect={sections.select} />
           <div className="arr-playhead" ref={head} aria-hidden data-testid="playhead" />

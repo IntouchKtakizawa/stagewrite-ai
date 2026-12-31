@@ -30,7 +30,7 @@ export function parseOwn(x: unknown): OwnPreset | null {
   if (!patch || typeof o.id !== 'string' || typeof o.name !== 'string' || !o.name.trim()) return null;
   return { id: o.id, name: o.name.slice(0, 60), created: Number(o.created) || 0, patch, home: Number.isFinite(o.home) ? Math.min(127, Math.max(0, Number(o.home))) : 60 };
 }
-export const ownEntry = (o: OwnPreset): Entry => ({ id: `own-${o.id}`, name: o.name, category: 'Your presets', tags: ['yours', { synth: 'synth', sampler: 'sampler', pads: 'drum kit', samples: 'recordings' }[o.patch.type]], patch: o.patch, instrument: 'piano', home: o.home, drums: o.patch.type === 'pads', own: true });
+export const ownEntry = (o: OwnPreset): Entry => ({ id: `own-${o.id}`, name: o.name, category: 'Your presets', tags: ['yours', { synth: 'synth', sampler: 'sampler', pads: 'drum kit', samples: 'recordings', zones: 'recordings' }[o.patch.type]], patch: o.patch, instrument: 'piano', home: o.home, drums: o.patch.type === 'pads', own: true });
 
 export interface OwnState { status: 'loading' | 'ready' | 'failed'; list: readonly OwnPreset[] }
 let own: OwnState = { status: 'loading', list: [] };

@@ -17,7 +17,7 @@ export const renameMark = (p: Project, id: string, name: string): Project => ({ 
 export function placeTempo(p: Project, tick: number, bpm: number, id = uid() + uid()): Project {
   const v = Math.min(BPM_MAX, Math.max(BPM_MIN, bpm)), t = at(tick);
   if (!t) return { ...p, bpm: v, tempo: p.tempo.filter((x) => x.id !== id) };
-  return p.tempo.length >= DAW_LIMITS.tempo && !p.tempo.some((x) => x.id === id) ? p : { ...p, tempo: place(p.tempo, { id, tick: t, bpm: v }) };
+  return p.tempo.length >= DAW_LIMITS.tempo && !p.tempo.some((x) => x.id === id) ? p : { ...p, tempo: place(p.tempo, { ...p.tempo.find((x) => x.id === id), id, tick: t, bpm: v }) };
 }
 /** Move a marker or a change of tempo. The latter cannot reach the start, where the tempo of the song stands. */
 export function moveMark(p: Project, id: string, tick: number): Project {

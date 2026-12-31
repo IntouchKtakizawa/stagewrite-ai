@@ -32,7 +32,7 @@ export function TrackHeader({ channel: c, selected, compact, renaming, dragging,
   const [menu, setMenu] = useState<DOMRect | null>(null);
   const armed = useRecording((s) => s.armed === c.id), busy = useRecording((s) => s.status === 'recording' || s.status === 'saving');
   const select = () => setUi({ trackId: c.id });
-  const startRename = () => { if (!c.band) onRename(c.id); };
+  const startRename = () => onRename(c.id);
   const openMenu = (e: MouseEvent) => {
     e.preventDefault();
     select();
@@ -44,12 +44,12 @@ export function TrackHeader({ channel: c, selected, compact, renaming, dragging,
 
   return (
     <div className={`arr-head ${selected ? 'selected' : ''} ${dragging ? 'dragging' : ''} ${c.mute ? 'muted' : ''}`} style={{ '--c': c.colour } as CSSProperties} role="group" aria-label={c.name} data-channel={c.id}
-      onContextMenu={openMenu} onPointerDown={(e) => { if (!c.band && !(e.target as Element).closest('button:not(.arr-head-name), input, .fader')) onDragStart(e, c.id); }}>
+      onContextMenu={openMenu} onPointerDown={(e) => { if (!(e.target as Element).closest('button:not(.arr-head-name), input, .fader')) onDragStart(e, c.id); }}>
       <i className="arr-head-colour" />
       {renaming
         ? <InlineName value={c.name} max={LIMITS.trackName} label="Track name" onDone={(name) => { if (name) a.rename(c.id, name); onRename(null); }} />
         : (
-          <button type="button" className="arr-head-name" aria-pressed={selected} aria-haspopup={compact ? 'menu' : undefined} title={compact ? c.name : c.band ? `${c.name}: follows the chords` : `${c.name}. Double-click to rename, drag to reorder`}
+          <button type="button" className="arr-head-name" aria-pressed={selected} aria-haspopup={compact ? 'menu' : undefined} title={compact ? c.name : `${c.name}${c.band ? ', follows the chords' : ''}. Double-click to rename, drag to reorder`}
             onClick={(e) => { select(); if (compact) setMenu(e.currentTarget.getBoundingClientRect()); }} onDoubleClick={compact ? undefined : startRename}>
             <span>{c.name}</span>{compact && <small>{c.sound}</small>}
           </button>

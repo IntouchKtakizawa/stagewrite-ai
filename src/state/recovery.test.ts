@@ -13,7 +13,7 @@ const store = new Map<string, string>();
 const page = async () => { vi.resetModules(); const lib = await import('./library'); return { lib, report: await lib.initLibrary() }; };
 const disk = async () => (await import('./db')).openDb();
 
-/** A song that uses everything version 4 added. */
+/** A song that uses everything versions 4 and 5 added. */
 const studio = (over: Partial<Project> = {}): Project => {
   const v = { ...newTrack('piano', 'Voice'), id: 'voice', kind: 'audio' as const }, k = { ...newTrack('piano', 'Keys'), id: 'keys' };
   return parseProject({
@@ -23,7 +23,8 @@ const studio = (over: Partial<Project> = {}): Project => {
     strips: { voice: { inserts: [newInsert('compressor', { ratio: 3 })], sends: [{ bus: 'verb', level: 0.4, pre: false }], output: 'master' }, verb: { inserts: [newInsert('reverb')], sends: [], output: 'master' } },
     automation: [{ id: 'l', channel: 'voice', target: 'volume', on: true, points: [{ id: 'p', tick: 0, value: 0.2, curve: 'linear' }, { id: 'q', tick: 960, value: 0.9, curve: 'linear' }] }],
     patterns: [{ id: 'pat', name: 'Riff', steps: 16, swing: 0, humanize: 0, lanes: [] }], blocks: [{ id: 'b', patternId: 'pat', trackId: 'keys', start: 0, length: 3840 }], freezes: { keys: { asset: 'frozen', seconds: 4 } },
-    tempo: [{ id: 't', tick: 1920, bpm: 90 }], markers: [{ id: 'm', tick: 1920, name: 'Drop' }], master: { style: 'clean', volume: 0.95 }, ...over,
+    tempo: [{ id: 't', tick: 1920, bpm: 90 }], markers: [{ id: 'm', tick: 1920, name: 'Drop' }], master: { style: 'clean', volume: 0.95 },
+    band: ['chords', 'bass'], order: ['voice', 'chords', 'keys', 'bass'], looks: { voice: { icon: 'mic', stack: 'f' }, keys: { hidden: true } }, stacks: [{ id: 'f', name: 'Vocals', colour: 2, closed: true }], memo: 'Louder in the end', ...over,
   })!;
 };
 const parts = (p: Project | undefined) => p && Object.fromEntries(STUDIO_KEYS.map((k) => [k, p[k]]));
@@ -71,10 +72,10 @@ it('is whole in a template and in a copy', async () => {
   expect(parts((await (await page()).lib.listUserTemplates())[0].project)).toEqual(parts(p));
   expect(parts(lib.asCopy(p, 'copy'))).toEqual(parts(p));
 });
-it('two songs that differ only in what version 4 added are not taken for the same', async () => {
+it('two songs that differ only in what versions 4 and 5 added are not taken for the same', async () => {
   const { lib } = await page(), p = studio();
   expect(lib.sameSong(p, structuredClone(p))).toBe(true);
-  for (const k of STUDIO_KEYS) expect(lib.sameSong(p, { ...p, [k]: studio({ [k]: k === 'strips' ? {} : k === 'master' ? { style: 'classic', volume: 0.9 } : k === 'freezes' ? {} : [] })[k] }), k).toBe(false);
+  for (const k of STUDIO_KEYS) expect(lib.sameSong(p, { ...p, [k]: studio({ [k]: k === 'strips' ? {} : k === 'master' ? { style: 'classic', volume: 0.9 } : k === 'freezes' || k === 'looks' ? {} : k === 'memo' ? '' : [] })[k] }), k).toBe(false);
 });
 
 it('a song from version 3 is read, and opening it changes nothing on the disk', async () => {

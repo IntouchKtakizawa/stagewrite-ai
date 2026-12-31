@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { assetsPersist } from './state/assets';
-import { BAND_CHANNELS, decodeShare, isTouched, newProject, useProject, type Project } from './state/project';
+import { BAND_CHANNELS, decodeShare, emptyProject, isTouched, newProject, useProject, type Project } from './state/project';
 import { getSong, upsertSong, writeJournal, type StartReport } from './state/library';
 import { engine, type LoadResult, type TransportOptions } from './audio/engine';
 import { renderArrangement } from './audio/arrange';
@@ -112,8 +112,8 @@ export default function App({ report }: { report: StartReport }) {
 
   // ---------- transport ----------
   // Names, lyrics and the open section do not change the sound, so they do not re-render it.
-  const { sections, tracks, playback, timeSig, bpm, tempo, clips, blocks, patterns, freezes } = p;
-  const arrangement = useMemo(() => liveArrangement({ sections, tracks, playback, timeSig, bpm, tempo, clips, blocks, patterns, freezes } as Project), [sections, tracks, playback, timeSig, bpm, tempo, clips, blocks, patterns, freezes]);
+  const { sections, tracks, playback, timeSig, bpm, tempo, clips, blocks, patterns, freezes, band } = p;
+  const arrangement = useMemo(() => liveArrangement({ sections, tracks, playback, timeSig, bpm, tempo, clips, blocks, patterns, freezes, band, tonic: p.tonic, mode: p.mode }), [sections, tracks, playback, timeSig, bpm, tempo, clips, blocks, patterns, freezes, band, p.tonic, p.mode]);
   const { strips, buses, master, automation } = p;
   const desk = useMemo(() => liveDesk({ tracks, strips, buses, master, automation, freezes }), [tracks, strips, buses, master, automation, freezes]);
   const arrRef = useRef(arrangement);
@@ -245,7 +245,8 @@ export default function App({ report }: { report: StartReport }) {
   }), [api, p, section, track, flats, spell, diagram, toast, togglePlay, auditionChord]);
 
   const newSong = useCallback(() => { switchTo(newProject()); setUi({ mode: 'studio' }); }, [switchTo]);
-  useGlobalCommands({ studio, goToStart, newSong, theme, dark, setTheme, update: installUpdate });
+  const newEmpty = useCallback(() => { switchTo(emptyProject()); setUi({ mode: 'studio', trackId: null }); }, [switchTo]);
+  useGlobalCommands({ studio, goToStart, newSong, newEmpty, theme, dark, setTheme, update: installUpdate });
 
   return (
     <StudioContext.Provider value={studio}>

@@ -8,6 +8,7 @@ export function paramsOf(patch: Patch): readonly ParamDef[] {
     case 'synth': return synthParams(patch);
     case 'sampler': return SAMPLER_PARAMS;
     case 'samples': return SAMPLER_PARAMS.filter((d) => ['Envelope', 'Filter', 'Output'].includes(d.group ?? ''));
+    case 'zones': return SAMPLER_PARAMS.filter((d) => ['Envelope', 'Filter', 'Output'].includes(d.group ?? '') || d.id === 'tune' || d.id === 'glide');
     case 'pads': return [];
   }
 }

@@ -11,7 +11,7 @@ import type { Channel } from '../band/channels';
 import { heightOf, linePath, valueAt, valueText } from './automation';
 import type { Grid, Span } from './layout';
 
-const PAD = 7, CURVES: [Curve, string][] = [['linear', 'Straight to the next point'], ['smooth', 'Smooth to the next point'], ['hold', 'Hold until the next point']];
+const PAD = 7, CURVES: [Curve, string][] = [['linear', 'Straight to the next point'], ['smooth', 'Smooth to the next point'], ['slow', 'Slow at first, then fast'], ['fast', 'Fast at first, then slow'], ['hold', 'Hold until the next point']];
 interface Drag { ids: ReadonlySet<string>; x: number; y: number; ticks: number; value: number; moved: boolean; /** The point under the pointer, which snaps. */ lead: string; only: string | null; /** A point that is only added when the pointer is let go. */ fresh?: { id: string; tick: number; value: number } }
 
 /** The line of one control over a track. A press on it adds a point, a drag moves the chosen ones. */

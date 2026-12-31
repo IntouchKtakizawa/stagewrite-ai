@@ -5,7 +5,8 @@ import { QUALITIES, type Chord } from '../music/theory';
 import { tempoOf } from '../music/tempo';
 import { metresFrom, type Metres } from '../music/metre';
 import { barTicks, isCompound, PPQ, STEP_TICKS, stepsPerBar, type TimeSignature } from '../music/timing';
-import { sectionSig, sectionTicks, type AudioClip, type Patch, type Project, type Section } from '../state/schema';
+import { BAND_CHANNELS, sectionSig, sectionTicks, type AudioClip, type Patch, type Project, type Section } from '../state/schema';
+import { arpeggiate } from './arpeggio';
 import { patternNotes } from './patterns';
 import { DRUM_VOICES, fitDrums, INSTRUMENTS, type ChordInstrument, type DrumPattern, type DrumVoice, type InstrumentId } from './presets';
 
@@ -61,7 +62,7 @@ export function voicingFor(chord: Chord, instrument: ChordInstrument, prev?: num
 }
 
 /** Where every section and chord falls on the song's timeline. Cheap; use it for drawing. */
-export function layoutSong(p: Project): Pick<Arrangement, 'segments' | 'chords' | 'total' | 'timeSig' | 'metres'> {
+export function layoutSong(p: Written): Pick<Arrangement, 'segments' | 'chords' | 'total' | 'timeSig' | 'metres'> {
   const segments: Segment[] = [];
   const chords: ChordSpan[] = [];
   let at = 0;
@@ -120,7 +121,7 @@ function sectionLength(s: Section, ts: TimeSignature): number {
   return ticks;
 }
 
-type Band = Pick<Project, 'tracks' | 'playback' | 'timeSig'>;
+type Band = Pick<Project, 'tracks' | 'playback' | 'timeSig' | 'band'>;
 
 function renderPass(p: Band, s: Section, seg: Segment, nextChord: Chord | undefined, carry: Carry): { notes: RenderedNote[]; out: Carry } {
   const ts = sectionSig(p, s);
@@ -140,7 +141,9 @@ function renderPass(p: Band, s: Section, seg: Segment, nextChord: Chord | undefi
     if (inBar - x + cell > bar) return t;
     return Math.round(t - x + (x <= STEP_TICKS ? (x * (STEP_TICKS + late)) / STEP_TICKS : STEP_TICKS + late + ((x - STEP_TICKS) * (STEP_TICKS - late)) / STEP_TICKS));
   };
-  const push = (n: RenderedNote) => { n.tick = warp(n.tick); notes.push(n); };
+  // The band goes on counting where a channel of it was deleted, so that the others stay as they are.
+  const gone = new Set<string>(BAND_CHANNELS.filter((c) => !p.band.includes(c)));
+  const push = (n: RenderedNote) => { if (gone.has(n.channel)) return; n.tick = warp(n.tick); notes.push(n); };
 
   const { kind } = INSTRUMENTS[pb.instrument];
   const keys = kind !== 'guitar' && kind !== 'ukulele';
@@ -206,7 +209,7 @@ function renderPass(p: Band, s: Section, seg: Segment, nextChord: Chord | undefi
 
   for (const t of p.tracks) {
     if (t.kind === 'audio') continue;
-    for (const n of s.notes[t.id] ?? []) {
+    for (const n of t.arp ? arpeggiate(s.notes[t.id] ?? [], t.arp, seg.length) : s.notes[t.id] ?? []) {
       if (n.start < seg.length) push({ tick: seg.start + n.start, dur: Math.min(n.dur, seg.length - n.start), pitch: n.pitch, vel: n.vel / 127, channel: t.id, instrument: t.instrument });
     }
   }
@@ -214,8 +217,8 @@ function renderPass(p: Band, s: Section, seg: Segment, nextChord: Chord | undefi
   if (pb.drumsOn) {
     const drum = (at: number, voice: DrumVoice | 'crash', vel: number) => push({ tick: seg.start + at, dur: STEP_TICKS / 2, pitch: 0, vel, channel: 'drums', instrument: 'drums', drum: voice });
     const segSteps = seg.length / STEP_TICKS;
-    // The song has one drum pattern, in its own metre. A section in another one plays as much of it as fits, or goes round it again.
-    const kit = pb.drums.kick.length === steps ? pb.drums : fitDrums(pb.drums, steps);
+    // A section without a beat of its own plays that of the song, which is in the metre of the song. In another metre it plays as much of it as fits, or goes round it again.
+    const beat = s.drums ?? pb.drums, kit = beat.kick.length === steps ? beat : fitDrums(beat, steps);
     drum(0, 'crash', 0.8);
     for (let at = 0; at < segSteps; at++) {
       const step = at % steps;
@@ -232,16 +235,19 @@ function renderPass(p: Band, s: Section, seg: Segment, nextChord: Chord | undefi
   return { notes, out: { voicing: prev, arp } };
 }
 
+/** The parts of a song that decide its notes. A caller that keeps a memo gives exactly these, so that a new one cannot be forgotten. */
+export type Written = Pick<Project, 'sections' | 'tracks' | 'playback' | 'timeSig' | 'bpm' | 'tempo' | 'clips' | 'blocks' | 'patterns' | 'band' | 'tonic' | 'mode'>;
+
 /**
  * Every note of the song. Passes that have not changed since the last call are reused, so an edit
  * costs about as much as the section it is in.
  */
-export function renderArrangement(p: Project): Arrangement {
+export function renderArrangement(p: Written): Arrangement {
   const layout = layoutSong(p);
   const pb = p.playback;
   // Everything outside the section that shapes its sound. Levels, pan, names and mutes are mixing, not notes.
   const shared = JSON.stringify([
-    p.timeSig.num, p.timeSig.den, pb.instrument, pb.comp, pb.bass, pb.swing, pb.drumsOn, p.tracks.map((t) => [t.id, t.instrument]),
+    p.timeSig.num, p.timeSig.den, pb.instrument, pb.comp, pb.bass, pb.swing, pb.drumsOn, p.band, p.tracks.map((t) => [t.id, t.instrument, t.arp]),
   ]);
   const next = new Map<Section, Pass[]>();
   const nextRoots = followingChords(p.sections, layout.segments);

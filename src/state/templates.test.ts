@@ -54,8 +54,8 @@ describe('forms', () => {
     expect([bars(find('jazz')), bars(find('lead')), bars(find('hymn')), bars(find('waltz'))]).toEqual([32, 32, 8, 64]);
     expect(find('songwriter').timeSig).toEqual({ num: 6, den: 8 });
   });
-  it('make a sound, except for the blank one', () => {
-    for (const [name, p, t] of built) expect(renderArrangement(p).notes.length > 0, name).toBe(t.id !== 'blank' && t.kind !== 'audio');
+  it('make a sound, except for the ones without notes', () => {
+    for (const [name, p, t] of built) expect(renderArrangement(p).notes.length > 0, name).toBe(t.id !== 'blank' && t.id !== 'empty' && t.kind !== 'audio');
   });
 });
 

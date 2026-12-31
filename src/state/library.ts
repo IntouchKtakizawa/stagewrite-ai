@@ -10,6 +10,7 @@
 //
 // Songs from version 2 are copied, never moved: the old keys stay exactly as they were.
 import { memoryDb, openDb, StorageError, type Change, type Db, type StorageProblem } from './db';
+import { FORMAT, OLD_FORMAT, stamped } from './format';
 import { LIMITS, parseProject, type Project } from './schema';
 import { uid } from '../music/theory';
 
@@ -103,9 +104,11 @@ const noteProblem = (p: StorageProblem | null) => { if (writeProblem !== p) { wr
 // ---------- records ----------
 
 type Stored = Record<string, unknown> | undefined;
+const formatIn = (x: unknown) => { const v = (x as Stored)?.schemaVersion; return typeof v === 'number' ? v : 0; };
+export const OLDER_LABEL = 'The last version that StageWrite 4 can open';
 const revOf = (x: unknown) => { const r = (x as Stored)?.rev; return typeof r === 'number' ? r : 0; };
 const writerOf = (x: unknown) => { const b = (x as Stored)?.by; return typeof b === 'string' ? b : undefined; };
-const record = (p: Project, rev: number) => ({ ...p, rev, by: tab });
+const record = (p: Project, rev: number) => ({ ...stamped(p), rev, by: tab });
 
 /** True when nothing but the open section differs. Cheap: songs are immutable, so parts are compared by identity. */
 export const sameWork = (a: Project, b: Project): boolean =>
@@ -141,12 +144,12 @@ type Verdict = 'saved' | 'conflict' | 'deleted' | 'unreadable';
  */
 async function writeSongs(items: { song: Project; expected: number; viewOnly?: boolean }[], more: Change[] = []): Promise<Map<string, Verdict>> {
   const verdicts = new Map<string, Verdict>();
-  const written = new Map<string, number>();
+  const written = new Map<string, number>(), older = new Map<string, unknown>();
   await db.change([...items.map(({ song, expected, viewOnly }): Change => ({
     store: 'songs', key: song.id, decide: (cur) => {
       const rev = revOf(cur);
       const keep = (v: Verdict) => { verdicts.set(song.id, v); return undefined; };
-      const put = (next: number) => { verdicts.set(song.id, 'saved'); written.set(song.id, next); return record(song, next); };
+      const put = (next: number) => { verdicts.set(song.id, 'saved'); written.set(song.id, next); if (cur !== undefined && formatIn(cur) <= OLD_FORMAT) older.set(song.id, cur); return record(song, next); };
       if (cur === undefined) return expected ? keep('deleted') : put(1);
       if (rev !== expected || !revs.has(song.id)) {
         const there = parseProject(cur);
@@ -156,6 +159,11 @@ async function writeSongs(items: { song: Project; expected: number; viewOnly?: b
       }
       return put(viewOnly ? rev : rev + 1);
     },
+  })),
+  // The song as it was just before it first needed the new format, which an older StageWrite could not open.
+  ...items.filter(({ song }) => stamped(song).schemaVersion === FORMAT).map(({ song }): Change => ({
+    store: 'snapshots', key: `${song.id}:named:${'0'.repeat(15)}:format-${OLD_FORMAT}`,
+    decide: () => (older.has(song.id) ? { songId: song.id, at: Date.now(), label: OLDER_LABEL, kind: 'named', project: older.get(song.id) } : undefined),
   })), ...more]);
   for (const { song } of items) {
     const rev = written.get(song.id);
@@ -524,7 +532,7 @@ const NO_BASE = -1;
 
 /** Synchronous copy of unsaved work. False when it did not fit. */
 export function writeJournal(p: Project, closing = false): boolean {
-  const j: Journal = { project: p, tab, base: db.persistent ? bases.get(p.id) ?? revs.get(p.id) ?? 0 : NO_BASE, closing };
+  const j: Journal = { project: stamped(p), tab, base: db.persistent ? bases.get(p.id) ?? revs.get(p.id) ?? 0 : NO_BASE, closing };
   const ok = safeSet(journalKey(p.id), JSON.stringify(j));
   if (ok) journaled.set(p.id, p);
   return ok;
@@ -797,7 +805,7 @@ export async function addSnapshot(project: Project, label: string, kind: Snapsho
     const at = Date.now();
     const full = kind === 'auto' ? autos.slice(0, Math.max(0, autos.length + 1 - AUTO_PER_SONG)) : [];
     await db.change([
-      { store: 'snapshots', key: snapshotKey(songId, kind, at), decide: () => ({ songId, at, label, kind, project }) },
+      { store: 'snapshots', key: snapshotKey(songId, kind, at), decide: () => ({ songId, at, label, kind, project: stamped(project) }) },
       ...full.map((key): Change => ({ store: 'snapshots', key, decide: () => null })),
     ]);
     return db.persistent;

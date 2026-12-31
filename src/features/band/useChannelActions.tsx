@@ -6,7 +6,7 @@ import { newAudioTrack } from '../../state/clips';
 import { uid } from '../../music/theory';
 import { stepsPerBar } from '../../music/timing';
 import {
-  addTrack, duplicateTrack, isBand, LIMITS, moveTrack, newTrack, removeTrack, restoreTrack, setChannelVolume, toggleChannel, updatePlayback, updateTrack,
+  addBand, addTrack, BAND_CHANNELS, bandName, channelOrder, duplicateTrack, hasBand, isBand, LIMITS, moveChannels, newTrack, removeChannels, restoreChannels, setChannelVolume, setLook, toggleChannel, updatePlayback, updateTrack,
 } from '../../state/project';
 import { DAW_LIMITS } from '../../state/daw';
 import { freeze, holds, isFrozen, unfreeze } from '../../state/freeze';
@@ -22,7 +22,7 @@ const COLOURS = ['Pine', 'Blue', 'Ochre', 'Violet', 'Rose', 'Moss', 'Lagoon', 'C
 export function useSelectedChannel(): string | null {
   const { track, project } = useStudio();
   const id = useUi((s) => s.trackId);
-  return isBand(id) || id === 'master' || (id && busOf(project, id)) ? id : track?.id ?? null;
+  return hasBand(project, id) || id === 'master' || (id && busOf(project, id)) ? id : track?.id ?? null;
 }
 
 /** Everything that can be done to a channel, shared by the track headers, the mixer and the menus. */
@@ -56,22 +56,23 @@ export function useChannelActions() {
     if (!update((prev) => duplicateTrack(prev, id, copy)).tracks.some((t) => t.id === copy)) { toast('The song has no room for a copy of this track.'); return; }
     setUi({ trackId: copy });
   };
-  const remove = (id: string) => {
-    const before = api.current();
-    const at = before.tracks.findIndex((t) => t.id === id);
-    if (at < 0) return;
-    const next = before.tracks[at + 1] ?? before.tracks[at - 1];
-    update((prev) => removeTrack(prev, id));
-    setUi({ trackId: next?.id ?? null });
-    toast(`Deleted ${before.tracks[at].name}`, { label: 'Undo', run: () => {
-      if (api.current().id !== before.id) { toast(`${before.tracks[at].name} was in "${before.name}", which is not open now.`); return; }
-      update((prev) => restoreTrack(prev, before, id));
-      setUi({ trackId: id });
+  /** Delete channels of the band and tracks alike, as one step that can be undone. */
+  const remove = (...ids: string[]) => {
+    const before = api.current(), order = channelOrder(before), gone = order.filter((id) => ids.includes(id));
+    if (!gone.length) return;
+    const what = gone.length === 1 ? channelName(before, gone[0]) : `${gone.length} tracks`, last = order.indexOf(gone[gone.length - 1]);
+    const next = order.slice(last + 1).find((id) => !gone.includes(id)) ?? order.filter((id) => !gone.includes(id)).at(-1);
+    update((prev) => removeChannels(prev, gone));
+    setUi({ trackId: next ?? null });
+    toast(`Deleted ${what}`, { label: 'Undo', run: () => {
+      if (api.current().id !== before.id) { toast(`${what} belonged to "${before.name}", which is not open now.`); return; }
+      update((prev) => restoreChannels(prev, before, gone));
+      setUi({ trackId: gone[0] });
     } });
   };
-  const rename = (id: string, name: string) => update((prev) => (busOf(prev, id) ? updateBus(prev, id, { name }) : updateTrack(prev, id, { name: name.slice(0, LIMITS.trackName) })));
-  const recolour = (id: string, colour: number) => update((prev) => (busOf(prev, id) ? updateBus(prev, id, { colour }) : updateTrack(prev, id, { colour })));
-  const move = (id: string, by: number) => update((prev) => { if (busOf(prev, id)) return moveBus(prev, id, by); const i = prev.tracks.findIndex((t) => t.id === id); return moveTrack(prev, i, i + by); });
+  const rename = (id: string, name: string) => update((prev) => (isBand(id) ? setLook(prev, id, { name: name.trim().slice(0, LIMITS.trackName) }) : busOf(prev, id) ? updateBus(prev, id, { name }) : updateTrack(prev, id, { name: name.slice(0, LIMITS.trackName) })));
+  const recolour = (id: string, colour: number) => update((prev) => (isBand(id) ? setLook(prev, id, { colour }) : busOf(prev, id) ? updateBus(prev, id, { colour }) : updateTrack(prev, id, { colour })));
+  const move = (id: string, by: number) => update((prev) => { if (busOf(prev, id)) return moveBus(prev, id, by); const at = channelOrder(prev).indexOf(id); return at < 0 || at + by < 0 ? prev : moveChannels(prev, new Set([id]), by > 0 ? at + by + 1 : at + by); });
   const toggle = (id: string, what: 'mute' | 'solo') => update((prev) => toggleChannel(prev, id, what));
   /** Hear a level while its fader is still moving, without rebuilding the song. */
   const previewVolume = (id: string, v: number) => preview(setChannelVolume(api.current(), id, v));
@@ -140,10 +141,10 @@ export function useChannelActions() {
     } catch (e) { toast(`${name} could not be frozen. ${e instanceof Error ? e.message : ''}`.trim(), undefined, true); }
   };
   const channelItems = (id: string): MenuItem[] => {
-    const picked = getView().picked.has(id), colour = busOf(p, id)?.colour ?? p.tracks.find((t) => t.id === id)?.colour ?? null;
+    const picked = getView().picked.has(id), colour = busOf(p, id)?.colour ?? p.tracks.find((t) => t.id === id)?.colour ?? p.looks[id]?.colour ?? null;
     return [
-      ...(isBand(id) || id === 'master' ? [] : [{ id: 'colour', label: 'Colour', rule: true, items: COLOURS.map((label, i): MenuItem => ({ id: `c${i}`, label, checked: colour === i, icon: <i className="swatch" style={{ background: `var(--track-${i})` }} />, run: () => recolour(id, i) })) }]),
-      { id: 'copy-strip', label: 'Copy channel settings', rule: isBand(id) || id === 'master', run: () => copy(id) },
+      ...(id === 'master' ? [] : [{ id: 'colour', label: 'Colour', rule: true, items: COLOURS.map((label, i): MenuItem => ({ id: `c${i}`, label, checked: colour === i, icon: <i className="swatch" style={{ background: `var(--track-${i})` }} />, run: () => recolour(id, i) })) }]),
+      { id: 'copy-strip', label: 'Copy channel settings', rule: id === 'master', run: () => copy(id) },
       { id: 'paste-strip', label: copied ? `Paste settings of ${copied.from}` : 'Paste channel settings', disabled: !copied, why: 'nothing is copied yet', run: () => paste(id) },
       ...(id === 'master' ? [] : [{ id: 'pick', label: picked ? 'Take out of the group selection' : 'Pick for a group', run: () => { pick(id); showEditor('mixer'); } }]),
       ...(id === 'master' || busOf(p, id) ? [] : [{ id: 'bounce', label: 'Bounce to a new audio track', disabled: full || !!bouncing, why: bouncing ? 'another bounce is running' : fullHint, run: () => void bounce(id) }]),
@@ -176,6 +177,7 @@ export function useChannelActions() {
   const addItems = (): MenuItem[] => [
     { id: 'audio', label: 'Audio track', disabled: full, hint: fullHint, run: addAudio },
     { id: 'audio-import', label: 'Audio from files…', disabled: full, hint: fullHint, run: () => runCommand('clip.import') },
+    ...BAND_CHANNELS.filter((c) => !hasBand(p, c)).map((c, i): MenuItem => ({ id: `band-${c}`, label: `${bandName(p, c)}, played for you`, rule: i === 0, run: () => { update((prev) => addBand(prev, c)); setUi({ trackId: c }); } })),
     ...instrumentItems().map((m, i) => (i ? m : { ...m, rule: true })),
   ];
   const instrumentItems = (): MenuItem[] => TRACK_INSTRUMENT_IDS.map((i) => ({ id: i, label: instrumentLabel(i), disabled: full, hint: fullHint, run: () => add(i) }));
@@ -194,22 +196,27 @@ export function useChannelActions() {
         { id: 'delete', label: 'Remove bus', hint: users ? `Used by ${users}` : undefined, danger: true, rule: true, run: () => deleteBus(id) },
       ];
     }
+    const at = channelOrder(p).indexOf(id), count = channelOrder(p).length;
     if (isBand(id)) {
       const comp: MenuItem[] = id === 'chords' ? COMP_STYLES.map((c, i) => ({ id: `comp-${c.value}`, label: `${c.label} rhythm`, rule: i === 0, checked: p.playback.comp === c.value, run: () => update((prev) => updatePlayback(prev, { comp: c.value })) })) : [];
       return [
         { id: 'edit', label: id === 'drums' ? 'Edit the beat' : 'Edit the chords', run: () => showEditor(id === 'drums' ? 'drums' : 'chords') },
         { id: 'mixer', label: 'Show in the mixer', run: () => { setUi({ trackId: id }); showEditor('mixer'); } },
+        { id: 'rename', label: 'Rename', rule: true, run: startRename },
+        { id: 'up', label: 'Move up', disabled: at <= 0, hint: at <= 0 ? 'Already first' : undefined, run: () => move(id, -1) },
+        { id: 'down', label: 'Move down', disabled: at === count - 1, hint: at === count - 1 ? 'Already last' : undefined, run: () => move(id, 1) },
         ...sounds, ...comp, ...channelItems(id),
+        { id: 'delete', label: 'Delete track', danger: true, rule: true, run: () => remove(id) },
       ];
     }
-    const at = p.tracks.findIndex((t) => t.id === id), audio = p.tracks[at]?.kind === 'audio';
+    const audio = p.tracks.find((t) => t.id === id)?.kind === 'audio';
     return [
       audio ? { id: 'audio', label: 'Open in the audio editor', run: () => { setUi({ trackId: id }); showEditor('audio'); } } : { id: 'piano', label: 'Open in the piano roll', run: () => { setUi({ trackId: id }); showEditor('piano'); } },
       { id: 'mixer', label: 'Show in the mixer', run: () => { setUi({ trackId: id }); showEditor('mixer'); } },
       { id: 'rename', label: 'Rename', rule: true, run: startRename },
       { id: 'duplicate', label: audio ? 'Duplicate with recordings' : 'Duplicate with notes', disabled: full, hint: fullHint, run: () => duplicate(id) },
       { id: 'up', label: 'Move up', disabled: at <= 0, hint: at <= 0 ? 'Already first' : undefined, run: () => move(id, -1) },
-      { id: 'down', label: 'Move down', disabled: at === p.tracks.length - 1, hint: at === p.tracks.length - 1 ? 'Already last' : undefined, run: () => move(id, 1) },
+      { id: 'down', label: 'Move down', disabled: at === count - 1, hint: at === count - 1 ? 'Already last' : undefined, run: () => move(id, 1) },
       ...sounds, ...channelItems(id),
       { id: 'delete', label: 'Delete track', danger: true, rule: true, run: () => remove(id) },
     ];

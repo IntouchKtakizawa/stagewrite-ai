@@ -24,6 +24,8 @@ interface Channel {
   /** Where the built-in voices go in. */
   entry: AudioNode;
   input: GainNode;
+  /** What `input` was last set to: the trim of the channel, below zero when it is turned upside down. */
+  level?: number;
   fx: Map<string, FxNode>;
   /** Order the effects are connected in now, or '' when they are not. */
   chain: string;
@@ -165,6 +167,12 @@ export class Desk {
   private fit(c: Channel) {
     const { ctx } = this, s = this.strip(c.id), held = this.held.get(c.id) ?? NOTHING;
     const stereo = c.id !== MASTER && (s.inserts.length > 0 || s.sends.some((x) => x.pre) || this.spec.stereo.includes(c.id) || this.spec.buses.some((b) => b.id === c.id));
+    const level = (s.invert ? -1 : 1) * 10 ** ((s.trim ?? 0) / 20);
+    if (level !== c.level) {
+      // Turned while it sounds, it glides there. A new channel begins at it.
+      if (c.level === undefined) c.input.gain.value = level; else c.input.gain.setTargetAtTime(level, ctx.currentTime, 0.015);
+      c.level = level;
+    }
     if (stereo !== c.stereo) {
       c.stereo = stereo;
       c.input.channelCountMode = stereo ? 'explicit' : 'max';

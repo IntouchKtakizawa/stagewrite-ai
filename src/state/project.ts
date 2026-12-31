@@ -4,8 +4,10 @@ import { generateProgression, GENRES, transposeChord, uid, type Chord } from '..
 import { clampPitch, type NoteEvent } from '../music/notes';
 import { barQuarters, COMMON_TIME, sameTs, stepsPerBar, type TimeSignature } from '../music/timing';
 import { fitDrums, instrumentLabel, isBassInstrument, type InstrumentId } from '../audio/presets';
+import { formatOf, OLD_FORMAT, stamped } from './format';
 import { thawChanged } from './freeze';
-import { BAND_CHANNELS, cleanDaw, emptyDaw, LIMITS, TRACK_BASE, playbackForGenre, SCHEMA_VERSION, sectionSig, type BandChannel, type PlaybackSettings, type Project, type Section, type Track } from './schema';
+import { withSections } from './ripple';
+import { BAND_CHANNELS, cleanDaw, emptyDaw, LIMITS, TRACK_BASE, playbackForGenre, sectionSig, type BandChannel, type ChannelLook, type PlaybackSettings, type Project, type Section, type Track } from './schema';
 import {
   acceptOverwrite, acceptRemote, addSnapshot, checkOpenSong, getCurrentId, getSong, isUnsaved, journalWaiting, keepChangesBeside, onRemoteChange,
   openInEditor, readSong, sameSong, sameWork, saveOpen, setCurrentId, writeJournal,
@@ -30,7 +32,7 @@ export function newProject(): Project {
   const now = Date.now();
   return {
     ...emptyDaw(),
-    schemaVersion: SCHEMA_VERSION,
+    schemaVersion: OLD_FORMAT,
     id: uid(),
     name: 'Untitled song',
     tonic, mode: 'major', genre, mood: 'happy', complexity: 'standard', length: 4, bpm: GENRES[genre].bpm,
@@ -45,6 +47,12 @@ export function newProject(): Project {
     createdAt: now,
     updatedAt: now,
   };
+}
+
+/** A song with nothing in it: no tracks, no band and no chords, only room for some bars. */
+export function emptyProject(): Project {
+  const p: Project = { ...newProject(), ...emptyDaw('clean'), band: [], tracks: [], sections: [emptySection('Section 1', 8)] };
+  return { ...p, playback: { ...p.playback, loop: false }, schemaVersion: formatOf(p) };
 }
 
 /** A song is worth keeping once the user has changed anything in it. */
@@ -63,6 +71,8 @@ export function addSection(p: Project): Project {
   if (p.sections.length >= LIMITS.sections) return p;
   const used = new Set(p.sections.map((s) => s.name));
   const name = SECTION_NAMES.find((n) => !used.has(n)) ?? `Part ${p.sections.length + 1}`;
+  // Someone who writes without chords, or took them out, gets room and no chords.
+  if (!p.sections.some((s) => s.chords.length)) return { ...p, sections: [...p.sections, emptySection(`Section ${p.sections.length + 1}`, p.sections[p.activeSection]?.bars ?? 8)], activeSection: p.sections.length };
   const chords = fitToBar(generateProgression({ tonic: p.tonic, mode: p.mode, genre: p.genre, complexity: p.complexity, length: p.length }), p.timeSig);
   return { ...p, sections: [...p.sections, { id: uid(), name, chords, repeat: 1, bars: p.length, notes: {} }], activeSection: p.sections.length };
 }
@@ -86,11 +96,11 @@ export const restoreChord = (p: Project, sectionId: string, index: number, chord
     : s)),
 });
 
-/** Put a removed section back at its old position and make it active. */
-export const restoreSection = (p: Project, index: number, section: Section): Project => {
+/** Put a removed section back at its old position and make it active, with what lay over it in `from`. */
+export const restoreSection = (p: Project, index: number, section: Section, from?: Project): Project => {
   if (p.sections.some((s) => s.id === section.id)) return p;
   const at = Math.min(index, p.sections.length);
-  return { ...p, sections: [...p.sections.slice(0, at), section, ...p.sections.slice(at)], activeSection: at };
+  return withSections(p, { ...p, sections: [...p.sections.slice(0, at), section, ...p.sections.slice(at)], activeSection: at }, from && { id: section.id, of: section.id, song: from });
 };
 
 // ---------- tracks, notes and song-wide edits ----------
@@ -107,9 +117,9 @@ export const removeTrack = (p: Project, id: string): Project => ({
   ...withoutChannel(p, id),
   tracks: p.tracks.filter((t) => t.id !== id),
   sections: p.sections.map((s) => {
-    if (!s.notes[id]) return s;
-    const { [id]: _removed, ...notes } = s.notes;
-    return { ...s, notes };
+    if (!s.notes[id] && !s.controls?.[id]) return s;
+    const { [id]: _removed, ...notes } = s.notes, { controls, ...rest } = s, { [id]: _moves, ...others } = controls ?? {};
+    return { ...rest, notes, ...(Object.keys(others).length ? { controls: others } : {}) };
   }),
 });
 
@@ -121,6 +131,7 @@ export function withoutChannel(p: Project, id: string) {
     clips: p.clips.some((c) => c.trackId === id) ? p.clips.filter((c) => c.trackId !== id) : p.clips,
     blocks: p.blocks.some((b) => b.trackId === id) ? p.blocks.filter((b) => b.trackId !== id) : p.blocks,
     automation: p.automation.some((l) => l.channel === id) ? p.automation.filter((l) => l.channel !== id) : p.automation,
+    looks: id in p.looks ? Object.fromEntries(Object.entries(p.looks).filter(([k]) => k !== id)) : p.looks,
   };
 }
 
@@ -144,7 +155,9 @@ export function duplicateSection(p: Project, index: number): Project {
     ...s, id: uid(), chords: s.chords.map((c) => ({ ...c, id: uid() })),
     notes: Object.fromEntries(Object.entries(s.notes).map(([k, v]) => [k, v.map((n) => ({ ...n, id: uid() }))])),
   };
-  return { ...p, sections: [...p.sections.slice(0, index + 1), copy, ...p.sections.slice(index + 1)], activeSection: index + 1 };
+  // Everything that was recorded or drawn over the section is copied along.
+  const next = { ...p, sections: [...p.sections.slice(0, index + 1), copy, ...p.sections.slice(index + 1)], activeSection: index + 1 };
+  return withSections(p, next, { id: copy.id, of: s.id });
 }
 
 export function moveSection(p: Project, from: number, to: number): Project {
@@ -152,7 +165,7 @@ export function moveSection(p: Project, from: number, to: number): Project {
   const active = p.sections[p.activeSection]?.id;
   const sections = [...p.sections];
   sections.splice(to, 0, ...sections.splice(from, 1));
-  return { ...p, sections, activeSection: Math.max(0, sections.findIndex((s) => s.id === active)) };
+  return withSections(p, { ...p, sections, activeSection: Math.max(0, sections.findIndex((s) => s.id === active)) });
 }
 
 /** Move the whole song: key, chords and written notes together. */
@@ -188,11 +201,12 @@ export function setTimeSignature(p: Project, ts: TimeSignature): Project {
   };
 }
 
-/** Remove a section. The last one stays, because a song always has one. */
+/** Remove a section. In place of the last one comes an empty one of the same length, because a song always has one: recordings stay then. */
 export function removeSection(p: Project, index: number): Project {
-  if (p.sections.length < 2 || !p.sections[index]) return p;
+  if (!p.sections[index]) return p;
+  if (p.sections.length === 1) return { ...p, sections: [emptySection('Section 1', p.sections[0].bars)], activeSection: 0 };
   const active = p.activeSection > index || p.activeSection === p.sections.length - 1 ? p.activeSection - 1 : p.activeSection;
-  return { ...p, sections: p.sections.filter((_, i) => i !== index), activeSection: Math.max(0, active) };
+  return withSections(p, { ...p, sections: p.sections.filter((_, i) => i !== index), activeSection: Math.max(0, active) });
 }
 
 const whole = (v: number, max: number) => Math.min(max, Math.max(1, Math.round(v)));
@@ -207,6 +221,7 @@ export const setSectionBars = (p: Project, index: number, bars: number): Project
 
 export function moveTrack(p: Project, from: number, to: number): Project {
   if (from === to || !p.tracks[from] || to < 0 || to >= p.tracks.length) return p;
+  if (p.order.length) { const all = channelOrder(p), id = p.tracks[from].id, at = all.indexOf(p.tracks[to].id); return moveChannels(p, new Set([id]), from < to ? at + 1 : at); }
   const tracks = [...p.tracks];
   tracks.splice(to, 0, ...tracks.splice(from, 1));
   return { ...p, tracks };
@@ -221,8 +236,11 @@ export function duplicateTrack(p: Project, id: string, copyId = uid()): Project 
   if (copied.clips.length > DAW_LIMITS.clips || copied.blocks.length > DAW_LIMITS.blocks || copied.automation.length > DAW_LIMITS.lanes) return p;
   const copy: Track = { ...p.tracks[at], id: copyId, name: `${p.tracks[at].name.slice(0, LIMITS.trackName - 5)} copy`, solo: false };
   return {
-    ...p, ...copied, tracks: [...p.tracks.slice(0, at + 1), copy, ...p.tracks.slice(at + 1)],
-    sections: p.sections.map((s) => (s.notes[id]?.length ? { ...s, notes: { ...s.notes, [copyId]: s.notes[id].map((n) => ({ ...n, id: uid() })) } } : s)),
+    ...p, ...copied, order: orderAfter(p, id, copyId), tracks: [...p.tracks.slice(0, at + 1), copy, ...p.tracks.slice(at + 1)],
+    sections: p.sections.map((s) => (s.notes[id]?.length || s.controls?.[id] ? {
+      ...s, ...(s.notes[id]?.length ? { notes: { ...s.notes, [copyId]: s.notes[id].map((n) => ({ ...n, id: uid() })) } } : {}), ...(s.controls?.[id] ? { controls: { ...s.controls, [copyId]: s.controls[id] } } : {}),
+    } : s)),
+    looks: p.looks[id] ? { ...p.looks, [copyId]: p.looks[id] } : p.looks,
   };
 }
 
@@ -246,24 +264,95 @@ function copyChannel(p: Project, id: string, copyId: string) {
 export function restoreTrack(p: Project, from: Project, id: string): Project {
   const at = from.tracks.findIndex((t) => t.id === id);
   if (at < 0 || p.tracks.some((t) => t.id === id) || p.tracks.length >= LIMITS.tracks) return p;
-  const notes = new Map(from.sections.map((s) => [s.id, s.notes[id]]));
+  const notes = new Map(from.sections.map((s) => [s.id, s.notes[id]])), controls = new Map(from.sections.map((s) => [s.id, s.controls?.[id]]));
   const tracks = [...p.tracks.slice(0, at), from.tracks[at], ...p.tracks.slice(at)];
+  return {
+    ...p, ...rejoined(p, from, id, tracks, p.band), tracks,
+    sections: p.sections.map((s) => { const n = notes.get(s.id), c = controls.get(s.id); return n?.length || c ? { ...s, ...(n?.length ? { notes: { ...s.notes, [id]: n } } : {}), ...(c ? { controls: { ...s.controls, [id]: c } } : {}) } : s; }),
+  };
+}
+
+/** The studio parts of a song with those that `id` had in `from`. */
+function rejoined(p: Project, from: Project, id: string, tracks: readonly { id: string }[], band: BandChannel[]) {
   // Buses and patterns may have gone since, so the connections are checked again.
-  const daw = cleanDaw({
-    ...p,
+  const { strips, clips, blocks, automation } = cleanDaw({
+    ...p, band,
     strips: from.strips[id] ? { ...p.strips, [id]: from.strips[id] } : p.strips,
     clips: [...p.clips, ...from.clips.filter((c) => c.trackId === id)],
     blocks: [...p.blocks, ...from.blocks.filter((b) => b.trackId === id)],
     automation: [...p.automation, ...from.automation.filter((l) => l.channel === id)],
     // An effect may be waiting for another deleted channel, which can still come back too.
   }, [...tracks, ...Object.values(p.strips).flatMap((s) => s.inserts.flatMap((i) => (i.side && !p.buses.some((b) => b.id === i.side) ? [{ id: i.side }] : [])))]);
-  return {
-    ...p, strips: daw.strips, clips: daw.clips, blocks: daw.blocks, automation: daw.automation, tracks: [...p.tracks.slice(0, at), from.tracks[at], ...p.tracks.slice(at)],
-    sections: p.sections.map((s) => { const n = notes.get(s.id); return n?.length ? { ...s, notes: { ...s.notes, [id]: n } } : s; }),
-  };
+  return { strips, clips, blocks, automation };
 }
 
 export const isBand = (id: string | null): id is BandChannel => BAND_CHANNELS.some((c) => c === id);
+/** Whether the song has this channel of the band. */
+export const hasBand = (p: Pick<Project, 'band'>, id: string | null): id is BandChannel => p.band.some((c) => c === id);
+
+const BAND_NAMES: Record<BandChannel, string> = { chords: 'Chords', bass: 'Bass', drums: 'Drums' };
+export const bandName = (p: { looks?: Project['looks'] }, id: BandChannel): string => p.looks?.[id]?.name ?? BAND_NAMES[id];
+
+/** Every channel of the band and every track, from top to bottom. */
+export function channelOrder(p: Pick<Project, 'band' | 'tracks' | 'order'>): string[] {
+  const there = [...BAND_CHANNELS.filter((c) => p.band.includes(c)), ...p.tracks.map((t) => t.id)];
+  if (!p.order.length) return there;
+  const all = new Set<string>(there), placed = new Set(p.order);
+  return [...p.order.filter((id) => all.has(id)), ...there.filter((id) => !placed.has(id))];
+}
+/** Put the channels in this order. Tracks take the same order everywhere else: in the score, the mixer and files. */
+export function setChannelOrder(p: Project, ids: readonly string[]): Project {
+  const was = channelOrder(p), next = [...new Set([...ids.filter((id) => was.includes(id)), ...was])];
+  if (next.every((id, i) => id === was[i])) return p;
+  const at = new Map(next.map((id, i) => [id, i]));
+  const tracks = [...p.tracks].sort((a, b) => at.get(a.id)! - at.get(b.id)!);
+  const usual = channelOrder({ band: p.band, tracks, order: [] });
+  return { ...p, tracks: tracks.every((t, i) => t === p.tracks[i]) ? p.tracks : tracks, order: usual.every((id, i) => id === next[i]) ? [] : next };
+}
+/** Move channels together to a place, which counts the channels before any are taken out. */
+export function moveChannels(p: Project, ids: ReadonlySet<string>, to: number): Project {
+  const now = channelOrder(p);
+  return setChannelOrder(p, [...now.slice(0, to).filter((id) => !ids.has(id)), ...now.filter((id) => ids.has(id)), ...now.slice(to).filter((id) => !ids.has(id))]);
+}
+/** The place in the order right after a channel, for a track that was made from it. */
+const orderAfter = (p: Project, id: string, fresh: string): string[] => (p.order.length ? channelOrder(p).flatMap((x) => (x === id ? [x, fresh] : [x])) : p.order);
+
+export const setLook = (p: Project, id: string, patch: ChannelLook): Project => {
+  const next = Object.fromEntries(Object.entries({ ...p.looks[id], ...patch }).filter(([, v]) => v !== undefined && v !== false && v !== '')), { [id]: _was, ...rest } = p.looks;
+  return { ...p, looks: Object.keys(next).length ? { ...rest, [id]: next } : rest };
+};
+
+/** Take out channels of any kind with everything on them. What their sound moved in other channels rests until they come back. */
+export function removeChannels(p: Project, ids: Iterable<string>): Project {
+  let next = p;
+  for (const id of ids) {
+    if (next.tracks.some((t) => t.id === id)) next = removeTrack(next, id);
+    else if (hasBand(next, id)) {
+      const { [id]: _gone, ...freezes } = next.freezes;
+      next = { ...next, ...withoutChannel(next, id), freezes: id in next.freezes ? freezes : next.freezes, band: next.band.filter((c) => c !== id), playback: { ...next.playback, solo: { ...next.playback.solo, [id]: false } } };
+    }
+  }
+  return next;
+}
+/** Put channels back as they were in `from`, into a song that may have changed since. */
+export function restoreChannels(p: Project, from: Project, ids: Iterable<string>): Project {
+  let next = p;
+  for (const id of ids) {
+    if (!hasBand(from, id)) { next = restoreTrack(next, from, id); if (from.looks[id] && next.tracks.some((t) => t.id === id)) next = setLook(next, id, from.looks[id]); continue; }
+    if (hasBand(next, id)) continue;
+    const band = BAND_CHANNELS.filter((c) => c === id || next.band.includes(c));
+    next = {
+      ...next, band, playback: { ...next.playback, solo: { ...next.playback.solo, [id]: from.playback.solo[id] } },
+      ...rejoined(next, from, id, [...next.tracks], band), looks: from.looks[id] ? { ...next.looks, [id]: from.looks[id] } : next.looks,
+    };
+  }
+  return next;
+}
+/** Give the song a channel of the band that it does not have, as a new song has it. */
+export const addBand = (p: Project, id: BandChannel): Project => (hasBand(p, id) ? p : {
+  ...p, band: BAND_CHANNELS.filter((c) => c === id || p.band.includes(c)),
+  playback: { ...p.playback, mute: { ...p.playback.mute, [id]: false }, ...(id === 'drums' ? { drumsOn: true } : id === 'bass' && p.playback.bass === 'off' ? { bass: 'root' as const } : {}) },
+});
 export const updatePlayback = (p: Project, patch: Partial<PlaybackSettings>): Project => ({ ...p, playback: { ...p.playback, ...patch } });
 
 /** Flip mute or solo on a band channel, a track or a bus. */
@@ -423,7 +512,7 @@ export function useProject() {
     if (changed === prev.present) return changed;
     // Looking at another section is not an edit: it does not date the song or count as unsaved work.
     const view = opts.record === false && sameWork(prev.present, changed);
-    const next = view ? { ...changed, updatedAt: prev.present.updatedAt } : { ...changed, updatedAt: Math.max(Date.now(), prev.present.createdAt + 1) };
+    const next = view ? { ...changed, updatedAt: prev.present.updatedAt } : { ...changed, schemaVersion: formatOf(changed), updatedAt: Math.max(Date.now(), prev.present.createdAt + 1) };
     if (!view && !conflictRef.current) setSaveState('saving');
     commit(change(prev, next, opts, Date.now()));
     return next;
@@ -454,7 +543,7 @@ export function useProject() {
     const next = fn(ref.current);
     if (next === ref.current) return;
     if (!conflictRef.current) setSaveState('saving');
-    commit({ ...next, present: { ...next.present, updatedAt: Date.now() } });
+    commit({ ...next, present: { ...stamped(next.present), updatedAt: Date.now() } });
   }, [commit]);
   const undo = useCallback(() => step(undoStep), [step]);
   const redo = useCallback(() => step(redoStep), [step]);

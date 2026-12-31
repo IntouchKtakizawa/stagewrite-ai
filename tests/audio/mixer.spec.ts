@@ -360,3 +360,27 @@ test('an effect that had nothing to do for long still follows the channel that m
   // The other channel began after nine seconds of silence, and one second later the slow attack is over.
   expect(level).toBeLessThan(-20);
 });
+
+test('the input of a channel is turned up, down and over before its effects', async ({ page }) => {
+  const r = await inPage(page, async (T) => {
+    const { m } = T, a = await T.sound('tone', 4, T.tone(440, 0.1));
+    const clip = (trackId: string) => T.clip({ trackId, name: 'x', asset: a.id, start: 0, length: 4 });
+    const one = { ...T.song(), clips: [clip('t1')] }, two = { ...T.song(), clips: [clip('t1'), clip('t2')] };
+    // Two levels that a limiter both holds at -6 dB: only a level after it would be heard.
+    const held = m.addInserts(one, 't1', [T.fx('limiter', { ceiling: -6 })]);
+    const [plain] = await T.render(one), [over] = await T.render(m.setInput(one, 't1', { invert: true }));
+    let same = 0;
+    for (let i = 0; i < plain.length; i++) same = Math.max(same, Math.abs(plain[i] + over[i]));
+    return {
+      base: await T.level(one), up: await T.level(m.setInput(one, 't1', { trim: 6 })), down: await T.level(m.setInput(one, 't1', { trim: -12 })),
+      held: await T.level(m.setInput(held, 't1', { trim: 16 })), pushed: await T.level(m.setInput(held, 't1', { trim: 20 })),
+      sum: await T.level(two), gone: await T.level(m.setInput(two, 't2', { invert: true })), same,
+      cleared: JSON.stringify(m.setInput(m.setInput(one, 't1', { trim: 6, invert: true }), 't1', { trim: 0, invert: false }).strips.t1),
+    };
+  });
+  console.log(JSON.stringify(r));
+  near(r.up - r.base, 6); near(r.down - r.base, -12);
+  near(r.pushed - r.held, 0);
+  near(r.sum - r.base, 6.02); expect(r.gone).toBeLessThan(-120); expect(r.same).toBeLessThan(1e-6);
+  expect(r.cleared).toBe('{"inserts":[],"sends":[],"output":"master"}');
+});

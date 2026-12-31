@@ -12,13 +12,14 @@ function chance(...parts: (string | number)[]): number {
 }
 
 /** Notes of one round of a pattern, from its own start. */
-export function stepsOf(p: Pattern, round: number, seed: string): { tick: number; pitch: number; vel: number }[] {
-  const out: { tick: number; pitch: number; vel: number }[] = [];
+export function stepsOf(p: Pattern, round: number, seed: string): { tick: number; dur: number; pitch: number; vel: number }[] {
+  const out: { tick: number; dur: number; pitch: number; vel: number }[] = [];
   for (const lane of p.lanes) for (const s of lane.steps) {
     if (s.prob < 1 && chance(seed, round, lane.note, s.at) >= s.prob) continue;
-    const swing = s.at % 2 ? p.swing * STEP_TICKS * 0.66 : 0;
+    const step = p.grid ?? STEP_TICKS, swing = s.at % 2 && step === STEP_TICKS ? p.swing * STEP_TICKS * 0.66 : 0;
     const loose = p.humanize * (chance(seed, round, lane.note, s.at, 'time') - 0.5);
-    out.push({ tick: Math.max(0, Math.round((s.at * STEP_TICKS) + swing + loose * STEP_TICKS * 0.3)), pitch: lane.note, vel: Math.min(1, Math.max(0.01, (s.vel / 127) * (1 + p.humanize * (chance(seed, round, lane.note, s.at, 'level') - 0.5) * 0.5))) });
+    const strikes = s.roll ?? 1, start = Math.max(0, Math.round(s.at * step + swing + loose * step * 0.3));
+    for (let k = 0; k < strikes; k++) out.push({ tick: start + Math.round((k * step) / strikes), dur: Math.round(step / strikes), pitch: lane.note, vel: Math.min(1, Math.max(0.01, (s.vel / 127) * (1 + p.humanize * (chance(seed, round, lane.note, s.at, 'level') - 0.5) * 0.5))) });
   }
   return out;
 }
@@ -28,10 +29,10 @@ export function patternNotes(p: Pick<Project, 'blocks' | 'patterns' | 'tracks'>)
   for (const b of p.blocks) {
     const pattern = patterns.get(b.patternId), track = tracks.get(b.trackId);
     if (!pattern || !track || track.kind === 'audio') continue;
-    const length = pattern.steps * STEP_TICKS;
-    for (let round = 0; round * length < b.length; round++) for (const s of stepsOf(pattern, round, b.id)) {
-      const at = round * length + s.tick;
-      if (at < b.length) out.push({ tick: b.start + at, dur: Math.min(STEP_TICKS, b.length - at), pitch: s.pitch, vel: s.vel, channel: track.id, instrument: track.instrument });
+    const step = pattern.grid ?? STEP_TICKS, length = pattern.steps * step, lead = b.lead ?? 0;
+    for (let round = 0; round * length < b.length + lead; round++) for (const s of stepsOf(pattern, round, b.id)) {
+      const at = round * length + s.tick - lead;
+      if (at >= 0 && at < b.length) out.push({ tick: b.start + at, dur: Math.min(s.dur, b.length - at), pitch: s.pitch, vel: s.vel, channel: track.id, instrument: track.instrument });
     }
   }
   return out;

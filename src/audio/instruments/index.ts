@@ -1,4 +1,5 @@
 // Sounds of tracks that have a patch: synthesisers, samplers, pads and drum kits.
+import { startZones } from './zones';
 import type { Patch, SynthPatch } from '../../state/daw';
 import type { Voice } from '../voices';
 import { startPad } from './pads';
@@ -61,6 +62,7 @@ export function startPatch(ctx: BaseAudioContext, dest: AudioNode, patch: Patch,
     case 'sampler': return startSampler(ctx, dest, patch, n);
     case 'pads': return startPad(ctx, dest, patch, n);
     case 'samples': return startSet(ctx, dest, patch, n);
+    case 'zones': return startZones(ctx, dest, patch, n);
   }
 }
 

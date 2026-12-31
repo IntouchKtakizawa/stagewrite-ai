@@ -106,7 +106,7 @@ test.describe('arrangement', () => {
     await expect(undo(page)).toBeDisabled();
   });
 
-  test('deletes a section with undo, and keeps the last one', async ({ page }) => {
+  test('deletes a section with undo, and leaves an empty one in place of the last', async ({ page }) => {
     await open(page, { sections: 2 });
     await page.locator('[data-section="1"] .arr-section-name').click();
     await page.keyboard.press('Alt+Backspace');
@@ -115,10 +115,10 @@ test.describe('arrangement', () => {
     expect(await sectionNames(page)).toEqual(['Intro', 'Verse']);
     await page.keyboard.press('Alt+Backspace');
     await expect(page.locator('.arr-section')).toHaveCount(1);
-    await page.getByRole('button', { name: 'Intro menu' }).click();
-    await expect(page.getByRole('menuitem', { name: /Delete section/ })).toBeDisabled();
-    await expect(page.getByRole('menuitem', { name: /A song needs one section/ })).toBeVisible();
-    await page.keyboard.press('Escape');
+    await page.keyboard.press('Alt+Backspace');
+    expect(await sectionNames(page)).toEqual(['Section 1']);
+    await page.locator('.toast button').last().click();
+    expect(await sectionNames(page)).toEqual(['Intro']);
   });
 
   test('sets exact repeats and length', async ({ page }) => {

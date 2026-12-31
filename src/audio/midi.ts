@@ -1,4 +1,5 @@
 // Standard MIDI File (format 1) writer. Reading is in midiParse.ts.
+import { tempoOf } from '../music/tempo';
 import type { ModeId } from '../music/theory';
 import { PPQ, pulseTicks } from '../music/timing';
 import { noteTracks, type Project, type Section } from '../state/schema';
@@ -99,7 +100,6 @@ export interface MidiOptions {
 
 /** Write what is played: the band parts and every written track, muted or not. */
 export function buildMidi(arr: Arrangement, song: MidiSong, { band = true }: MidiOptions = {}): Uint8Array<ArrayBuffer> {
-  const tempo = Math.round(60_000_000 / song.bpm);
   const total = Math.round(arr.total);
   const byChannel = new Map<string, RenderedNote[]>();
   for (const n of arr.notes) { const l = byChannel.get(n.channel); if (l) l.push(n); else byChannel.set(n.channel, [n]); }
@@ -115,7 +115,7 @@ export function buildMidi(arr: Arrangement, song: MidiSong, { band = true }: Mid
 
   const conductor: Ev[] = [
     { tick: 0, rank: RANK.meta, data: text(0x03, song.name) },
-    { tick: 0, rank: RANK.meta, data: [0xff, 0x51, 0x03, (tempo >> 16) & 255, (tempo >> 8) & 255, tempo & 255] },
+    ...tempoOf(song).steps.map(({ tick, bpm }): Ev => { const t = Math.round(60_000_000 / bpm); return { tick: Math.round(tick), rank: RANK.meta, data: [0xff, 0x51, 0x03, (t >> 16) & 255, (t >> 8) & 255, t & 255] }; }),
     ...arr.metres.map(({ tick, ts }): Ev => ({ tick: Math.round(tick), rank: RANK.meta, data: [0xff, 0x58, 0x04, ts.num, Math.log2(ts.den), Math.min(255, (pulseTicks(ts) / PPQ) * 24), 8] })),
   ];
   if (song.tonic !== undefined && song.mode) {

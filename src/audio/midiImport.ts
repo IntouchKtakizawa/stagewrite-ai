@@ -289,7 +289,8 @@ export function importMidi(bytes: Uint8Array, fileName = 'Imported song'): Impor
   return {
     warnings,
     project: {
-      ...base, name: title.slice(0, LIMITS.name), bpm, timeSig: ts, tonic: key.tonic, mode: key.mode, mood: key.mode === 'minor' ? 'sad' : 'happy',
+      // Only what the file holds: its beat goes to the drums, and there are no chords or bass that it did not bring.
+      ...base, band: pattern ? ['drums'] : [], name: title.slice(0, LIMITS.name), bpm, timeSig: ts, tonic: key.tonic, mode: key.mode, mood: key.mode === 'minor' ? 'sad' : 'happy',
       tracks: parts.map((p) => p.track), sections, activeSection: 0, notes: lyricText(file).slice(0, LIMITS.notes),
       playback: {
         ...playback, swing: 0, drumsOn: !!pattern, drumPreset: pattern ? 'custom' : playback.drumPreset,
