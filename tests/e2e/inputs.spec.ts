@@ -142,7 +142,7 @@ test('the delay is remembered for each input, and for the sound buffer it was me
   await page.getByRole('group', { name: 'Sound buffer' }).getByRole('button', { name: 'Long' }).click();
   await expect(page.locator('[data-output-delay]')).toHaveText(/ms$/);
   await page.getByRole('button', { name: 'Close settings' }).click();
-  await armButton(page, 'Lead vocal').click();
+  // The track is armed again by itself after the sound was opened anew.
   await page.getByRole('button', { name: /^Recording input: / }).click();
   await expect(delay).toHaveValue('');
   await expect(settings(page)).toContainText('measured with another output, sample rate or sound buffer');

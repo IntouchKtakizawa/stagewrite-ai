@@ -162,7 +162,7 @@ function recall() {
 let through: string | null = null;
 export function playThrough(name: string | null) {
   through = name && plainName(name);
-  void listDevices().then(recall);
+  void listDevices().then(() => { if (input) recall(); else set({ delay: null, stale: false }); });
 }
 export function setDelay(ms: number | null) {
   const r = routeOf();
