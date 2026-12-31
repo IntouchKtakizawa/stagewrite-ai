@@ -22,6 +22,8 @@ function cue(over: Partial<Project> = {}): Project {
 }
 async function open(page: Page, p: Project) {
   await page.setViewportSize({ width: 1440, height: 900 });
+  // A plain download can be read here, the system's file dialog cannot.
+  await page.addInitScript(() => { Reflect.deleteProperty(window, 'showSaveFilePicker'); });
   await page.addInitScript((s) => { localStorage.setItem('stagewrite3:journal', s); localStorage.setItem('stagewrite3:current', 'cue'); localStorage.setItem('sw3:workspace', JSON.stringify({ mode: 'studio', split: 0.45, editor: 'score', inspectorOpen: true })); }, seedJournal(p));
   await page.goto('/');
   await expect(page.locator('.arr-section-name').first()).toBeVisible({ timeout: 30_000 });
