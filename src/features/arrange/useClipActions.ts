@@ -16,10 +16,9 @@ import { cutClip } from '../../audio/clips/cut';
 import { loadBuffer } from '../../audio/clips/buffers';
 import { download } from '../../audio/midi';
 import { encodeWav } from '../../audio/wav';
-import { getAsset } from '../../state/assets';
 import { speedForTempo } from '../../state/clipTiming';
 import { analyseAsset, chopSample, openInSampler } from '../sampler/actions';
-import { touchSound } from '../sampler/library';
+import { placeFromBrowser } from '../sampler/place';
 import { keyName } from '../sampler/patch';
 
 export const AUDIO_TYPES = 'audio/*,.wav,.mp3,.flac,.aif,.aiff,.m4a,.aac,.ogg,.oga,.opus';
@@ -49,7 +48,7 @@ export function useClipActions(takes?: Takes) {
 
   /** A sound from My Sounds. */
   const placeSound = (id: string, tick: number, to: string | null) => {
-    void getAsset(id).then((info) => { if (info) { placeStored([info], tick, to); void touchSound(id); } else toast('This sound is not on this device any more.'); });
+    void placeFromBrowser({ api, toast }, id, tick, to);
   };
   const place = async (files: readonly File[], tick: number, to: string | null) => {
     const song = p.id;

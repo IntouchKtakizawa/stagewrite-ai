@@ -197,6 +197,8 @@ test('My Sounds sorts, corrects, recognises copies and never deletes what a song
   await page.getByRole('button', { name: 'Show all' }).click();
 
   const menu = async (name: string, item: string) => { await page.getByRole('button', { name: `Actions for ${name}` }).click(); await page.getByRole('menuitem', { name: item }).click(); };
+  // As it is, so that the song uses this very file and not a copy in its own tempo.
+  await page.getByRole('switch', { name: 'In time with the song' }).click();
   await menu('Beat one.wav', 'Add to timeline');
   await expect.poll(async () => (await kept<{ clips: unknown[] }>(page)).clips.length).toBe(1);
   await menu('Beat one.wav', 'Delete…');

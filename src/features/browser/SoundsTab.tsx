@@ -1,19 +1,21 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { setUi, useStudio } from '../../app/studio';
+import { useStudio } from '../../app/studio';
 import { engine } from '../../audio/engine';
 import { IconFolder, IconMore, IconPlay, IconSearch, IconStar, IconStop, IconX } from '../../components/Icons';
 import { MenuButton, type MenuItem } from '../../components/Menu';
 import { NumberField } from '../../components/NumberField';
-import { Dialog } from '../../components/ui';
+import { Dialog, Switch } from '../../components/ui';
 import { onAssets, renameAsset, storageRoom, type Room } from '../../state/assets';
-import { placeAssets } from '../../state/clips';
 import { describeUses, findUsage } from '../../state/usage';
 import { chopSample, openInSampler } from '../sampler/actions';
-import { addFolder, CATEGORIES, changeSound, deleteSound, importSounds, keyOfSound, renameFolder, SOUND_DRAG, tempoOfSound, touchSound, useLibrary, type Category, type Sound } from '../sampler/library';
+import { addFolder, CATEGORIES, changeSound, deleteSound, importSounds, keyOfSound, renameFolder, saidOf, SOUND_DRAG, tempoOfSound, touchSound, useLibrary, type Category, type Sound } from '../sampler/library';
 import { keyName, sayImport, useFacts, useRested } from '../sampler/patch';
-import { playPreview, setPreviewLevel, stopPreview, usePreview } from '../sampler/preview';
+import { hearSound } from '../sampler/inTime';
+import { placeFromBrowser } from '../sampler/place';
+import { setInTime, setPreviewLevel, stopPreview, usePreview } from '../sampler/preview';
 import { FileButton } from '../sampler/shared';
 import { useSoundDrop } from '../sampler/useSoundDrop';
+import { pitchName } from '../pianoroll/names';
 import { ConfirmDialog, NameDialog, type NameRequest, type Question } from '../projects/NameDialog';
 import './sounds.css';
 
@@ -57,16 +59,9 @@ export function SoundsTab() {
   const play = (s: Sound) => {
     setActive(s.info.id);
     if (preview.id === s.info.id) { stopPreview(); return; }
-    void playPreview(s.info.id).then((ok) => { if (ok) void touchSound(s.info.id); else toast(`“${s.info.name}” cannot be played. The file may be damaged.`); });
+    void hearSound(s.info.id, () => api.current()).then((ok) => { if (ok) void touchSound(s.info.id); else toast(`“${s.info.name}” cannot be played. The file may be damaged.`); });
   };
-  const toTimeline = ({ info }: Sound) => {
-    const onto = studio.track?.kind === 'audio' ? studio.track.id : null, made = placeAssets(api.current(), [info], engine.tick, onto);
-    if (!made.ids.length) { toast('The song has no room for another track or recording.'); return; }
-    const after = api.update((p) => (p === api.current() ? made.project : placeAssets(p, [info], engine.tick, onto).project));
-    setUi({ clipIds: new Set(made.ids), trackId: made.trackIds[0] });
-    void touchSound(info.id);
-    toast(`Added “${info.name}” to the timeline`, { label: 'Undo', run: () => { api.undoIfLatest(after); } });
-  };
+  const toTimeline = ({ info }: Sound) => { void placeFromBrowser(studio, info.id, engine.tick, studio.track?.kind === 'audio' ? studio.track.id : null); };
   const rename = ({ info }: Sound) => setAsk({ title: 'Rename sound', label: 'Name', value: info.name, max: 120, action: 'Rename', run: (name) => say(renameAsset(info.id, name), 'The sound could not be renamed.') });
   const remove = async ({ info }: Sound) => {
     const { uses, complete } = await findUsage([info.id], [api.current()], api.states()), used = uses.get(info.id) ?? [];
@@ -146,7 +141,7 @@ export function SoundsTab() {
               })}
             </ul>
           )}
-      <Foot count={sounds.length} bytes={sounds.reduce((n, s) => n + s.info.size, 0)} level={preview.level} />
+      <Foot count={sounds.length} bytes={sounds.reduce((n, s) => n + s.info.size, 0)} level={preview.level} inTime={preview.inTime} />
       <NameDialog request={ask} onClose={() => setAsk(null)} />
       <ConfirmDialog question={question} onClose={() => setQuestion(null)} />
       <Dialog open={!!inUse} onClose={() => setInUse(null)} title={inUse?.lines.length ? 'This sound is in use' : 'This sound was not deleted'}>
@@ -163,6 +158,9 @@ export function SoundsTab() {
     </div>
   );
 }
+
+/** What a file says about its sound, in a line. */
+const fileLine = ({ root, loop, cues, bpm }: ReturnType<typeof saidOf>, flats: boolean) => [bpm && `${bpm} BPM`, root !== undefined && `root note ${pitchName(Math.floor(root), flats)}`, loop && 'a loop', cues && (cues.length === 1 ? '1 marker' : `${cues.length} markers`)].filter(Boolean).join(', ');
 
 const KEYS = (['major', 'minor'] as const).flatMap((mode) => Array.from({ length: 12 }, (_, tonic) => ({ tonic, mode })));
 
@@ -188,6 +186,10 @@ function Details({ sound: { info, meta }, folders, onNewFolder }: { sound: Sound
         <select className="select" aria-label="Key of the sound" disabled={busy} value={key ? `${key.tonic} ${key.mode}` : ''} onChange={(e) => { const k = KEYS.find((x) => `${x.tonic} ${x.mode}` === e.target.value) ?? null; change(() => ({ key: k })); }}><option value="">{meta.heard?.key ? 'Use the estimate' : 'Not known'}</option>{KEYS.map((k) => <option key={`${k.tonic} ${k.mode}`} value={`${k.tonic} ${k.mode}`}>{keyName(k, flats)}</option>)}</select>
         {!busy && key?.estimated && <small>Estimated{(meta.heard?.key?.confidence ?? 1) < 0.5 ? ', not sure' : ''}. Change it if it is wrong.</small>}
       </span></div>
+      {meta.said && fileLine(meta.said, flats) && <div className="snd-prop"><span>In the file</span><span>
+        <span className="snd-said">{fileLine(meta.said, flats)}</span>
+        <small>{meta.ignored ? 'Not used.' : 'Used for the tempo, the sampler and the cuts.'}<button type="button" onClick={() => change((m) => ({ ignored: !m.ignored }))}>{meta.ignored ? 'Use it' : 'Ignore it'}</button></small>
+      </span></div>}
       <p className="mono">{[clock(info.seconds), `${(info.sampleRate / 1000).toFixed(1)} kHz`, info.channels === 1 ? 'Mono' : info.channels === 2 ? 'Stereo' : `${info.channels} channels`, size(info.size)].join(', ')}</p>
       <p>Added {new Date(info.created).toLocaleDateString(undefined, { dateStyle: 'medium' })}. {uses === null ? 'Looking for songs that use it…' : uses.length ? 'Used in:' : 'No song uses it.'}</p>
       {!!uses?.length && <ul className="snd-uses">{uses.map((u) => <li key={u}>{u}</li>)}</ul>}
@@ -195,12 +197,13 @@ function Details({ sound: { info, meta }, folders, onNewFolder }: { sound: Sound
   );
 }
 
-function Foot({ count, bytes, level }: { count: number; bytes: number; level: number }) {
+function Foot({ count, bytes, level, inTime }: { count: number; bytes: number; level: number; inTime: boolean }) {
   const [room, setRoom] = useState<Room | null>(null);
   useEffect(() => { let gone = false; const read = () => { void storageRoom().then((r) => { if (!gone) setRoom(r); }); }; read(); const off = onAssets(read); return () => { gone = true; off(); }; }, []);
   const left = room ? Math.max(0, room.quota - room.used) : 0;
   return (
     <footer className="snd-foot">
+      <Switch label="In time with the song" checked={inTime} onChange={setInTime} />
       <label><span>Preview level</span><input type="range" min={0} max={100} value={Math.round(level * 100)} aria-valuetext={`${Math.round(level * 100)} percent`} data-owns-arrows onChange={(e) => setPreviewLevel(Number(e.target.value) / 100)} /></label>
       <p>{count === 1 ? '1 sound' : `${count} sounds`}, {count ? size(bytes) : '0 kB'}{room && <>. About {size(left)} left</>}</p>
       {room && left < 2e8 && <p className="field-error">This device is nearly out of room for sounds.</p>}

@@ -32,6 +32,7 @@
 .snd-details .select, .snd-details .input { width: 100%; min-width: 0; }
 .snd-prop { align-items: start; }
 .snd-prop > span:first-child { padding-top: 6px; }
+.snd-said { display: block; padding-top: 6px; }
 .snd-prop .num { width: 72px; }
 .snd-prop small { display: block; margin-top: 3px; font-size: var(--t-xs); color: var(--muted); }
 .snd-prop small button { margin-left: 6px; min-height: 24px; min-width: 24px; text-decoration: underline; text-underline-offset: 2px; color: var(--text); }
@@ -41,4 +42,6 @@
 .snd-none { flex: 1; padding: var(--s-5) var(--s-4); display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); font-size: var(--t-md); }
 .snd-foot { padding: var(--s-2) var(--s-3); border-top: 1px solid var(--line); font-size: var(--t-xs); color: var(--muted); display: flex; flex-direction: column; gap: 2px; }
 .snd-foot label { display: flex; align-items: center; gap: var(--s-2); }
-.snd-foot input { flex: 1; min-width: 0; accent-color: var(--text); }
+.snd-foot .switch-row { padding: 0 0 var(--s-1); border: 0; color: var(--text); }
+.snd-foot .switch-row .t { font-size: var(--t-sm); font-weight: 400; }
+.snd-foot input[type=range] { flex: 1; min-width: 0; accent-color: var(--text); }
