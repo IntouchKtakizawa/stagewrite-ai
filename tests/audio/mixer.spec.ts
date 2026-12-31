@@ -174,3 +174,55 @@ test('everything can be changed while the song plays on', async ({ page }) => {
   // Never a hole: nothing went under the quietest setting by more than the moment of a change.
   expect(r.lowest).toBeGreaterThan(-30);
 });
+
+test('before and after in mastering changes what is heard at matched levels, and gives everything back', async ({ page }) => {
+  test.setTimeout(120000);
+  const project = {
+    schemaVersion: 3, id: 'ab', name: 'Compare', tonic: 0, mode: 'major', genre: 'pop', mood: 'happy', complexity: 'standard', length: 4, bpm: 240, timeSig: { num: 4, den: 4 },
+    tracks: [{ id: 't0', name: 'Lead', instrument: 'piano', volume: 0.8, pan: 0, mute: false, solo: false, clef: 'treble' }], playback: { loop: true },
+    sections: [{ id: 's0', name: 'Verse', repeat: 1, bars: 4, chords: [], notes: { t0: Array.from({ length: 16 }, (_, i) => ({ id: `n${i}`, pitch: 60, start: i * 480, dur: 480, vel: 90 })) } }],
+    activeSection: 0, notes: '', folder: '', favourite: false, createdAt: 1, updatedAt: Date.now(),
+  };
+  await page.evaluate((p) => {
+    localStorage.clear();
+    localStorage.setItem('stagewrite3:journal', JSON.stringify({ project: p, closing: true }));
+    localStorage.setItem('stagewrite3:current', 'ab');
+    localStorage.setItem('sw3:workspace', JSON.stringify({ mode: 'studio', editor: 'mixer', inspectorOpen: true, split: 0.4 }));
+  }, project);
+  // The song that is open is saved on the way out; the seed has to come after that.
+  const seed = await page.evaluate(() => ({ ...localStorage }));
+  await page.addInitScript((s) => { if (sessionStorage.getItem('ab')) return; sessionStorage.setItem('ab', '1'); localStorage.clear(); for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v as string); }, seed);
+  await page.reload();
+  await page.locator('.strip.master').getByRole('button', { name: 'Add an effect to Master' }).click();
+  await page.getByRole('textbox', { name: 'Search effects' }).or(page.getByRole('searchbox', { name: 'Search effects' })).last().fill('gain');
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: /^Gain: .*Type a value/ }).click();
+  await page.keyboard.type('-12');
+  await page.keyboard.press('Enter');
+  await page.locator('.mix-bar').getByText('Mastering').click();
+  const view = page.locator('.mastering');
+  await view.getByText('Clean', { exact: true }).click();
+  await view.getByRole('button', { name: 'Measure the song' }).click();
+  await view.getByRole('button', { name: 'Measure again' }).waitFor({ timeout: 60000 });
+  await page.locator('.t-btn.play').click();
+  /** Loudness of the last strip of the desk and of what this device plays, in dB. */
+  const listen = async () => page.evaluate(async () => {
+    const { engine } = await import(/* @vite-ignore */ '/src/audio/engine.ts' as string);
+    await new Promise((ok) => { setTimeout(ok, 700); });
+    let top = 0;
+    for (const end = performance.now() + 2500; performance.now() < end;) { top = Math.max(top, engine.levels('master').peak); await new Promise((ok) => { setTimeout(ok, 15); }); }
+    return { strip: 20 * Math.log10(top), monitor: 20 * Math.log10(engine.monitorLevel) };
+  });
+  const after = await listen();
+  await view.getByText('Without chain').click();
+  const before = await listen();
+  await view.getByText('With chain', { exact: true }).click();
+  const again = await listen();
+  console.log('compare', JSON.stringify({ after, before, again }));
+  expect(before.strip - after.strip).toBeGreaterThan(11);
+  expect(before.strip - after.strip).toBeLessThan(13);
+  expect(Math.abs(before.strip + before.monitor - after.strip - after.monitor)).toBeLessThan(1);
+  expect(Math.abs(again.strip - after.strip)).toBeLessThan(1);
+  await page.locator('.mix-bar').getByText('Channels').click();
+  expect(await page.evaluate(async () => (await import(/* @vite-ignore */ '/src/audio/engine.ts' as string)).engine.monitorLevel)).toBeCloseTo(1, 3);
+});
