@@ -107,3 +107,4 @@
   .ds-side { border-left: 0; border-top: 1px solid var(--line); }
   .ds-line { flex-wrap: wrap; padding-bottom: 12px; }
 }
+@media (pointer: coarse) { .ds-values-head .select { height: 44px; } .ds-values-head span { height: 14px; line-height: 14px; } }

@@ -177,13 +177,19 @@ test('steps become triplets, and a lane keeps out of the swing', async ({ page }
 test('listening to a pattern leaves the loop as it was', async ({ page }) => {
   await openKit(page);
   await step(page, 'Kick', 1).click();
-  const loop = async () => (await song(page)).playback.loop, before = await loop();
+  const loop = async () => (await song(page)).playback.loop, region = page.locator('.arr-loop');
+  await page.getByRole('button', { name: 'Loop', exact: true }).click();
+  await expect.poll(loop).toBe(false);
   await drums(page).getByRole('button', { name: 'Loop it' }).click();
   await expect(drums(page).locator('.ds-now')).toBeVisible({ timeout: 15_000 });
-  await expect(page.locator('.loop-region, .ruler-loop, [class*="loop"][class*="region"]').first().or(page.locator('.arr-lanes'))).toBeVisible();
-  expect(await loop()).toBe(true);
+  await expect(region).toHaveCount(1);
+  // The button shows the song as it is. The saved copy follows a moment later.
+  expect(await page.getByRole('button', { name: 'Loop', exact: true }).getAttribute('aria-pressed')).toBe('true');
+  await expect.poll(loop).toBe(true);
+  await expect(region).toHaveCount(1);
   await page.keyboard.press('Space');
-  await expect.poll(loop).toBe(before);
+  await expect.poll(loop).toBe(false);
+  await expect(region).toHaveCount(0);
   // Undo takes back the placing, not the loop.
   await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(async () => (await song(page)).blocks.length).toBe(0);
@@ -225,4 +231,41 @@ for (const theme of ['light', 'dark'] as const) test(`the step values are access
   await page.screenshot({ path: info.outputPath(`steps-${theme}.png`) });
   expect(await axe(page, ['.browser-tabs'])).toEqual([]);
   expect(await weakControls(page, '.ds-grid')).toEqual([]);
+});
+
+test('a section has a beat of its own, in its own metre', async ({ page }) => {
+  await openStudio(page, { editor: 'drums', inspectorOpen: true });
+  const cells = page.locator('.steps-grid'), cell = (voice: string, n: number) => cells.getByRole('button', { name: `${voice}, step ${n}`, exact: true });
+  await page.getByLabel('Metre of this section', { exact: true }).selectOption('6/8');
+  await expect(page.getByText(/There, the first 12 steps are played/)).toBeVisible();
+  await page.getByRole('button', { name: 'Only Verse' }).click();
+  await expect(cell('Kick', 12)).toHaveCount(1);
+  await expect(cell('Kick', 13)).toHaveCount(0);
+  const rock = (await song(page)).playback.drums;
+  await page.getByLabel('Beat', { exact: true }).selectOption({ label: 'Plain 6/8' });
+  await expect(cell('Kick', 1)).toHaveAttribute('aria-pressed', 'true');
+  await expect(cell('Snare', 7)).toHaveAttribute('aria-pressed', 'true');
+  await cell('Snare', 12).click();
+  await expect.poll(async () => (await song(page)).sections[0].drums?.snare.flatMap((x, i) => (x ? [i] : []))).toEqual([6, 11]);
+  await expect(page.getByLabel('Beat', { exact: true })).toHaveValue('custom');
+  // The beat of the song is as it was.
+  expect((await song(page)).playback.drums).toEqual(rock);
+  await page.getByRole('button', { name: 'Song beat' }).click();
+  await expect.poll(async () => (await song(page)).sections[0].drums).toBeUndefined();
+  await expect(cell('Kick', 13)).toHaveCount(1);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(async () => (await song(page)).sections[0].drums?.snare.length).toBe(12);
+  expect(await axe(page)).toEqual([]);
+});
+
+test('patterns are as long as a bar of the open section', async ({ page }) => {
+  await openKit(page);
+  await page.getByLabel('Metre of this section', { exact: true }).selectOption('7/8');
+  await expect(step(page, 'Kick', 14)).toHaveCount(1);
+  await expect(step(page, 'Kick', 15)).toHaveCount(0);
+  await drums(page).getByRole('button', { name: 'Kick menu', exact: true }).click();
+  await item(page, 'Every beat').click();
+  await expect.poll(async () => { const x = (await song(page)).patterns[0]; return x && [x.steps, x.lanes[0].steps.map((s) => s.at)]; }).toEqual([14, [0, 4, 8]]);
+  await drums(page).getByRole('button', { name: '2 bars', exact: true }).click();
+  await expect.poll(async () => (await song(page)).patterns[0].steps).toBe(28);
 });
