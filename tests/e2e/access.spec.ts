@@ -44,7 +44,7 @@ for (const theme of ['light', 'dark'] as const) test.describe(`${theme} theme`, 
   test('every page and every editor at every level', async ({ page }) => {
     await openStudio(page, { mode: 'studio', editor: 'audio', level: 'advanced', inspectorOpen: false }, theme);
     await bring(page);
-    for (const mode of ['start', 'projects', 'learn', 'tune'] as const) { await go(page, { mode }); await check(page, mode); }
+    for (const mode of ['start', 'projects', 'learn', 'tune'] as const) { await go(page, { mode }); await expect.poll(() => page.locator(`.app[data-mode=${mode}] main`).innerText().then((t) => t.length), mode).toBeGreaterThan(40); await check(page, mode); }
     for (const level of ['simple', 'studio', 'advanced'] as const) for (const editor of Object.keys(EDITORS)) {
       if (level === 'simple' && ['score', 'mixer', 'sampler'].includes(editor)) continue;
       await go(page, { mode: 'studio', level, editor, inspectorOpen: false });
@@ -58,7 +58,7 @@ for (const theme of ['light', 'dark'] as const) test.describe(`${theme} theme`, 
   test('every panel, dialog and menu', async ({ page }) => {
     await openStudio(page, { mode: 'studio', editor: 'chords', level: 'advanced', inspectorOpen: true }, theme);
     for (const tab of ['Details', 'Compose']) { await page.getByRole('complementary', { name: 'Inspector' }).getByRole('tab', { name: tab }).click(); await check(page, tab); }
-    for (const browser of ['sounds', 'instruments', 'effects']) { await go(page, { browser }); await check(page, `browser, ${browser}`); }
+    for (const browser of ['sounds', 'instruments', 'effects']) { await go(page, { browser }); await expect(page.locator(`#browser-${browser}`)).toHaveAttribute('aria-selected', 'true'); await check(page, `browser, ${browser}`); }
     await go(page, { browser: null });
     for (const name of ['Export', 'Import', 'New from template', 'Version history', 'Settings', 'Recording input', 'Keyboard shortcuts']) {
       await command(page, name);
@@ -69,6 +69,10 @@ for (const theme of ['light', 'dark'] as const) test.describe(`${theme} theme`, 
     }
     await page.keyboard.press('ControlOrMeta+k');
     await check(page, 'search');
+    // The line under the field is what shows the focus, so it has to stand out.
+    const line = await page.locator('.palette-input').evaluate((el) => { const lit = getComputedStyle(el).borderBottomColor; el.blur(); return [lit, getComputedStyle(el).borderBottomColor, getComputedStyle(el).borderBottomWidth]; });
+    expect(line[0]).not.toBe(line[1]); expect(parseFloat(line[2])).toBeGreaterThan(0);
+    await page.locator('.palette-input').focus();
     await page.keyboard.press('Escape');
     for (const menu of ['File', 'Edit', 'Song', 'Notes', 'Playback', 'View', 'Help']) {
       await page.getByRole('menubar').getByRole('menuitem', { name: menu }).click();
@@ -79,7 +83,7 @@ for (const theme of ['light', 'dark'] as const) test.describe(`${theme} theme`, 
     await expect(page.getByRole('dialog', { name: 'Audio health' })).toBeVisible();
     await check(page, 'audio health');
     await page.keyboard.press('Escape');
-    for (const name of ['Step by step', 'How to: Mix with levels', 'Mastering', 'Loudness and spectrum', 'Show automation']) { await command(page, name); await check(page, name); }
+    for (const [name, there] of [['Step by step', '.help-topics'], ['How to: Mix with levels', '.help-steps'], ['Mastering', '.mastering'], ['Loudness and spectrum', '.meters'], ['Show automation', '.arr-auto-target']]) { await command(page, name); await expect(page.locator(there).first(), name).toBeVisible(); await check(page, name); }
   });
 });
 

@@ -4,7 +4,7 @@ import type { Row } from './sheet';
 export const CATALOGUE: readonly Row[] = [
   ['app', 'help.steps', 'Help', 'Step by step', []],
   ['app', 'help.voice', 'Help', 'How to: Record a voice or an instrument', []],
-  ['app', 'help.beat', 'Help', 'How to: Sing or play over a finished beat', []],
+  ['app', 'help.remix', 'Help', 'How to: Bring other parts into time with the song', []],
   ['app', 'help.melody', 'Help', 'How to: Write a melody with notes', []],
   ['app', 'help.chords', 'Help', 'How to: Make a chord progression', []],
   ['app', 'help.drums', 'Help', 'How to: Make a drum beat', []],

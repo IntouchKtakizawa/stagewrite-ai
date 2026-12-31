@@ -22,7 +22,7 @@ export async function show(step: Step): Promise<Element | null> {
   const { go, at } = step;
   if (at && at !== '.stage' && getUi().mode !== 'studio') setUi({ mode: 'studio' });
   // A phone shows one part of the workspace at a time.
-  if (at?.startsWith('.arr') && getLayout() === 'phone') setUi({ pane: 'arrange' });
+  if (at && /^\.(arr|take)|automation/.test(at) && getLayout() === 'phone') setUi({ pane: 'arrange' });
   if (go) { if (!(await until(() => getCommand(go)))) return null; runCommand(go); }
   if (!at) return null;
   const el = await until(() => visible(at));

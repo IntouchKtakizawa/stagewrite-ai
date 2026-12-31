@@ -7,17 +7,16 @@ export interface Topic { id: string; label: string; words: string; editors: read
 
 const RECORD = '.transport .rec', TRACKS = '.arr-corner, .arr-heads', LANES = '.arr-lanes';
 export const TOPICS: readonly Topic[] = [
-  { id: 'voice', label: 'Record a voice or an instrument', words: 'microphone sing guitar vocals take', editors: ['audio'], steps: [
+  { id: 'voice', label: 'Record a voice or an instrument', words: 'microphone sing guitar vocals take beat instrumental backing track karaoke cover', editors: ['audio'], steps: [
+    { text: 'To sing over a finished beat, import it first. Wear headphones, so that the microphone does not hear it.', go: 'file.import' },
     { text: 'Choose the microphone or interface, and look at its level.', go: 'play.input' },
-    { text: 'Put the playhead where you want to begin. {play.start} goes to the start.', go: 'play.start', at: LANES },
-    { text: 'Press Record or {play.record}. Press it again to stop.', at: RECORD },
-    { text: 'The recording is a region on its track. Choose it to trim, fade or tune it below.', go: 'view.audio', at: '.editor-body' },
+    { text: 'Put the playhead where you want to begin, and press Record or {play.record}. Press it again to stop.', at: RECORD },
+    { text: 'The recording is a region on its track. Choose it, then trim, fade or tune it in Audio.', at: '.arr-clip' },
   ] },
-  { id: 'beat', label: 'Sing or play over a finished beat', words: 'instrumental backing track import karaoke cover', editors: ['audio'], steps: [
-    { text: 'Import the beat as sound, onto a track of its own.', go: 'file.import' },
-    { text: 'Wear headphones, so that the microphone does not hear the beat.' },
-    { text: 'Press Record or {play.record}. The beat plays, and your voice gets another track.', at: RECORD },
-    { text: 'Balance the two with the faders of the mixer.', go: 'view.mixer', at: '.editor-body' },
+  { id: 'remix', label: 'Bring other parts into time with the song', words: 'remix stems loop stretch tempo match bpm warp', editors: ['audio'], steps: [
+    { text: 'Import the parts, several at once if you like. Each gets a track of its own.', go: 'file.import' },
+    { text: 'Open the menu of a region and choose Match the tempo of the song. Its pitch stays as it is.', at: '.arr-clip' },
+    { text: 'To set the tempo of a part by hand, choose it and look under Tempo in Audio.', go: 'view.audio', at: '.editor-body' },
   ] },
   { id: 'melody', label: 'Write a melody with notes', words: 'midi piano roll draw instrument part quantise', editors: ['piano', 'score'], steps: [
     { text: 'Add a track for an instrument with {song.track}.', at: TRACKS },
@@ -38,19 +37,20 @@ export const TOPICS: readonly Topic[] = [
   ] },
   { id: 'sampler', label: 'Make a kit out of a recording', words: 'sample chop slice pads mpc', editors: ['sampler'], steps: [
     { text: 'Open the sampler and choose a sound file, or a sound you recorded.', go: 'view.sampler', at: '.editor-body' },
-    { text: 'Cut it into pads, by its hits or into equal parts.', go: 'view.sampler', at: '.editor-body' },
-    { text: 'Play the pads with 1 to 4, Q to R, A to F and Z to V. With Record of the sampler on, what you play is written down.', go: 'view.sampler', at: '.editor-body' },
+    { text: 'Cut it into pads, by its hits or into equal parts.', go: 'view.sampler', at: '.sm-chop, .sm-start' },
+    { text: 'Play the pads with 1 to 4, Q to R, A to F and Z to V. With Record of the sampler on, what you play is written down.', go: 'view.sampler', at: '.sm-pads' },
+    { text: 'The menu there keeps it as an instrument, for other songs too.', go: 'view.sampler', at: '[aria-label="Instrument menu"]' },
   ] },
   { id: 'takes', label: 'Keep the best of several takes', words: 'comping loop recording retake punch', editors: [], steps: [
     { text: 'Loop the section with {play.loopsection}.', go: 'play.loopsection', at: LANES },
     { text: 'Press Record or {play.record}, and go round as often as you like. Every pass is a take of its own.', at: RECORD },
-    { text: 'Choose the recording, then show its takes with the number on it or in the View menu.', at: LANES },
-    { text: 'Drag over the best part of each take. {takes.next} goes to the next take. No take is deleted.', at: LANES },
+    { text: 'Choose the recording, then show its takes with the number on it.', at: '.arr-clip-takes' },
+    { text: 'Drag over the best part of each take. {takes.next} goes to the next take. No take is deleted.', at: '.take-clip' },
   ] },
   { id: 'mix', label: 'Mix with levels and effects', words: 'fader pan eq reverb compressor balance automation', editors: ['mixer'], steps: [
     { text: 'Start with the faders alone, until every part can be heard.', go: 'view.mixer', at: '.editor-body' },
     { text: 'Choose a track, then a ready-made sound for it or a single effect.', go: 'find.effects', at: '.browser' },
-    { text: 'Show automation with {view.automation}, and draw a level that changes with the song.', at: LANES },
+    { text: 'Show automation with {view.automation}, and draw a level that changes with the song.', at: '[aria-label="Show automation"], [aria-label="Hide automation"], .arr-lanes' },
   ] },
   { id: 'master', label: 'Finish and export a song', words: 'mastering loudness wav mp3 flac stems release', editors: [], steps: [
     { text: 'Open Mastering, choose a starting point and use its chain.', go: 'find.master', at: '.mastering' },

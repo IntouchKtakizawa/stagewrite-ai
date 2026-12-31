@@ -28,7 +28,7 @@ On a phone, one of these fills the screen at a time, and the bar at the bottom c
 ## Help in the app
 
 - `Ctrl+K`, or `Cmd+K` on a Mac, finds any command by its name or by other words for it.
-- **Help, Step by step** opens the ten guides below beside your work. Each step has a button that shows the place it is about.
+- **Help, Step by step** opens the ten guides below beside your work. A button beside a step shows the place it is about. The same command brings you back to the step from there.
 - `?` lists every key.
 
 ## Keys of your own
@@ -50,17 +50,16 @@ The keys are those of Windows and Linux. On a Mac, `Ctrl` is `Cmd` and `Alt` is 
 
 ### Record a voice or an instrument
 
-1. Choose the microphone or interface, and look at its level.
-2. Put the playhead where you want to begin. `↵` goes to the start.
-3. Press Record or `R`. Press it again to stop.
-4. The recording is a region on its track. Choose it to trim, fade or tune it below.
+1. To sing over a finished beat, import it first. Wear headphones, so that the microphone does not hear it.
+2. Choose the microphone or interface, and look at its level.
+3. Put the playhead where you want to begin, and press Record or `R`. Press it again to stop.
+4. The recording is a region on its track. Choose it, then trim, fade or tune it in Audio.
 
-### Sing or play over a finished beat
+### Bring other parts into time with the song
 
-1. Import the beat as sound, onto a track of its own.
-2. Wear headphones, so that the microphone does not hear the beat.
-3. Press Record or `R`. The beat plays, and your voice gets another track.
-4. Balance the two with the faders of the mixer.
+1. Import the parts, several at once if you like. Each gets a track of its own.
+2. Open the menu of a region and choose Match the tempo of the song. Its pitch stays as it is.
+3. To set the tempo of a part by hand, choose it and look under Tempo in Audio.
 
 ### Write a melody with notes
 
@@ -87,12 +86,13 @@ The keys are those of Windows and Linux. On a Mac, `Ctrl` is `Cmd` and `Alt` is 
 1. Open the sampler and choose a sound file, or a sound you recorded.
 2. Cut it into pads, by its hits or into equal parts.
 3. Play the pads with 1 to 4, Q to R, A to F and Z to V. With Record of the sampler on, what you play is written down.
+4. The menu there keeps it as an instrument, for other songs too.
 
 ### Keep the best of several takes
 
 1. Loop the section with `Alt+L`.
 2. Press Record or `R`, and go round as often as you like. Every pass is a take of its own.
-3. Choose the recording, then show its takes with the number on it or in the View menu.
+3. Choose the recording, then show its takes with the number on it.
 4. Drag over the best part of each take. `Alt+V` goes to the next take. No take is deleted.
 
 ### Mix with levels and effects
@@ -118,7 +118,7 @@ The keys are those of Windows and Linux. On a Mac, `Ctrl` is `Cmd` and `Alt` is 
 
 ## Working without a mouse
 
-- `Tab` moves between the controls. Every group of tabs, every list and the timeline is one stop, and the arrow keys move inside it.
+- `Tab` moves between the controls. A group of tabs is one stop, and so is the timeline, and the arrow keys move inside it.
 - On the timeline, the arrow keys choose a track and a section, and `Enter` opens the editor.
 - The menus open with `Enter`, `Space` or the arrow keys, and close with `Esc`.
 - The edge between two panels can be moved with the arrow keys while it has the focus.
