@@ -18,7 +18,8 @@ export const isAccent = (s: Step) => s.vel >= 115;
 
 export const newPattern = (name: string, steps = 16, lanes: PatternLane[] = []): Pattern => ({ id: uid() + uid(), name, steps, swing: 0, humanize: 0, lanes });
 const byPlace = (a: Step, b: Step) => a.at - b.at;
-export const laneOf = (p: Pattern, note: number): readonly Step[] => p.lanes.find((l) => l.note === note)?.steps ?? [];
+const NONE: readonly Step[] = [];
+export const laneOf = (p: Pattern, note: number): readonly Step[] => p.lanes.find((l) => l.note === note)?.steps ?? NONE;
 export const stepAt = (p: Pattern, note: number, at: number): Step | undefined => laneOf(p, note).find((s) => s.at === at);
 export const isEmpty = (p: Pattern) => !p.lanes.some((l) => l.steps.length);
 
@@ -123,6 +124,11 @@ export function placePattern<P extends Project>(p: P, trackId: string, patternId
 /** Put a pattern after the last block of the track. */
 export const chainPattern = <P extends Project>(p: P, trackId: string, patternId: string, rounds = 1, id?: string): P =>
   placePattern(p, trackId, patternId, Math.max(0, ...blocksOf(p, trackId).map((b) => b.start + b.length)), rounds, id);
+/** Play a block for another number of rounds. What it reaches into gives way. */
+export function setRounds<P extends Project>(p: P, id: string, rounds: number): P {
+  const b = p.blocks.find((x) => x.id === id);
+  return b && rounds >= 1 ? placePattern(removeBlock(p, id), b.trackId, b.patternId, b.start, rounds, id) : p;
+}
 export const removeBlock = <P extends Project>(p: P, id: string): P => (p.blocks.some((b) => b.id === id) ? { ...p, blocks: p.blocks.filter((b) => b.id !== id) } : p);
 
 // ---------- to ordinary notes ----------

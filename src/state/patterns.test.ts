@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { renderArrangement } from '../audio/arrange';
 import { STEP_TICKS } from '../music/timing';
 import { addTrack, emptySection, newProject, newTrack, updatePlayback, type Project } from './project';
-import { addPattern, blockAt, blocksOf, chainPattern, clearLane, duplicatePattern, editPattern, fillLane, freeName, hitStep, laneOf, nearestStep, newPattern, paintSteps, pastePattern, placePattern, removePattern, renamePattern, resizePattern, setStepChance, setStepVelocity, shiftLane, stepAt, toggleAccent, isAccent, writeToNotes } from './patterns';
+import { addPattern, blockAt, blocksOf, chainPattern, clearLane, setRounds, duplicatePattern, editPattern, fillLane, freeName, hitStep, laneOf, nearestStep, newPattern, paintSteps, pastePattern, placePattern, removePattern, renamePattern, resizePattern, setStepChance, setStepVelocity, shiftLane, stepAt, toggleAccent, isAccent, writeToNotes } from './patterns';
 import { parseProject } from './schema';
 
 const places = (p: ReturnType<typeof newPattern>, note: number) => laneOf(p, note).map((s) => s.at);
@@ -88,6 +88,8 @@ describe('patterns of a song', () => {
     expect(blocksOf(q, 'd').map((b) => [b.id, b.start, b.length])).toEqual([['one', 1920, 1920], ['three', 3840, 3840]]);
     expect(blockAt(q, 'd', 3839)?.id).toBe('one');
     expect(blockAt(q, 'd', 100)).toBeUndefined();
+    expect(blocksOf(setRounds(p, 'one', 3), 'd').map((b) => [b.id, b.length])).toEqual([['one', 5760]]);
+    expect(setRounds(p, 'one', 0)).toBe(p);
     expect(placePattern(p, 'nobody', 'x', 0)).toBe(p);
     expect(parseProject(JSON.parse(JSON.stringify(q)))!.blocks).toEqual(q.blocks);
   });
