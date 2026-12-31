@@ -1,3 +1,4 @@
+import { PLUGIN } from '../../audio/plugins/catalogue';
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { IconPlus, IconSearch } from '../../components/Icons';
@@ -58,7 +59,7 @@ function Popup({ label, anchor, opener, onClose, onPick }: { label: string; anch
         {shelves.map((s) => (
           <section key={s.title} aria-label={s.title}>
             <h3>{s.title}</h3>
-            {s.effects.map((e) => <button key={e.id} type="button" className="fx-item" onClick={() => onPick(e.id)}><strong>{e.name}</strong><small>{e.about}</small></button>)}
+            {s.effects.map((e) => <button key={e.id} type="button" className="fx-item" onClick={() => onPick(e.id)}><strong>{e.name}{e.id.startsWith(PLUGIN) && <em>Plugin</em>}</strong><small>{e.about}</small></button>)}
           </section>
         ))}
         {!shelves.length && <p className="fx-none">No effect matches "{words}".</p>}

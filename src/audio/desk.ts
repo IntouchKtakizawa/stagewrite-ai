@@ -11,6 +11,7 @@ import type { AutomationLane, ChannelStrip, Insert } from '../state/daw';
 import { EMPTY_STRIP } from '../state/daw';
 import { laneRamps, laneValue } from './automation';
 import { effectOf } from './fx/registry';
+import type { Driven } from './plugins/drive';
 import { fxReady, makeFx, prepareFx, type FxNode } from './fx/host';
 import { fromUnit } from './fx/types';
 import type { DeskSpec } from './mix';
@@ -291,7 +292,7 @@ export class Desk {
   // ---------- automation ----------
 
   /** The parameter a line moves, and how its 0..1 is turned into the parameter's own values. */
-  private target(l: AutomationLane): { param: AudioParam; value: (v: number) => number; bent: boolean } | null {
+  private target(l: AutomationLane): { param: Driven; value: (v: number) => number; bent: boolean } | null {
     if (l.target === 'volume') return { param: this.channel(l.channel).line.gain, value: (v) => v, bent: false };
     const c = this.channel(l.channel);
     if (l.target === 'pan') return l.channel === MASTER ? null : { param: c.pan.pan, value: (v) => v * 2 - 1, bent: false };
@@ -314,6 +315,9 @@ export class Desk {
       if (t) for (const r of laneRamps(l, from, to, t.bent)) { const v = t.value(r.value), at = Math.max(0, timeOf(r.tick)); if (r.jump) t.param.setValueAtTime(v, at); else t.param.linearRampToValueAtTime(v, at); }
     }
   }
+
+  /** Resolves once the audio thread has everything that hosted plugins were told. */
+  async settle() { await Promise.all([...this.channels.values()].flatMap((c) => [...c.fx.values()].map((n) => n.settle?.()))); }
 
   dispose() { for (const c of this.channels.values()) for (const n of c.fx.values()) n.dispose(); }
 }

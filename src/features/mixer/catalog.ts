@@ -1,6 +1,6 @@
 // The effects as somebody looks for them: by category, by what they are called or do, and favourites first.
 import { useSyncExternalStore } from 'react';
-import { EFFECTS } from '../../audio/fx/registry';
+import { ALL_EFFECTS } from '../../audio/fx/registry';
 import type { EffectBase, FxCategory } from '../../audio/fx/types';
 
 export const CATEGORIES: readonly FxCategory[] = ['EQ and filters', 'Dynamics', 'Reverb and delay', 'Modulation', 'Saturation', 'Pitch and voice', 'Guitar and bass', 'Utility', 'Metering'];
@@ -13,7 +13,7 @@ const ALSO: Partial<Record<FxCategory, string>> = {
 
 export interface Shelf { title: string; effects: EffectBase[] }
 /** Every word must be found somewhere. Without words, everything, with the favourites on top. */
-export function findEffects(words: string, favourites: ReadonlySet<string>, list: readonly EffectBase[] = EFFECTS): Shelf[] {
+export function findEffects(words: string, favourites: ReadonlySet<string>, list: readonly EffectBase[] = ALL_EFFECTS): Shelf[] {
   const want = words.toLowerCase().split(/\s+/).filter(Boolean);
   const hit = (e: EffectBase) => { const text = `${e.name} ${e.category} ${e.about} ${ALSO[e.category] ?? ''}`.toLowerCase(); return want.every((w) => text.includes(w)); };
   const starts = (e: EffectBase) => (want.length && e.name.toLowerCase().startsWith(want[0]) ? 0 : 1);

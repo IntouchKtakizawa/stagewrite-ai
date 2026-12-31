@@ -106,6 +106,8 @@ export const setInsertParams = (p: Project, insertId: string, patch: Readonly<Re
   return Object.keys(next).length === Object.keys(i.params).length && Object.entries(next).every(([k, v]) => i.params[k] === v) ? i : { ...i, params: next };
 });
 /** Give an effect all the values of a preset, with defaults for what the preset does not mention. */
+/** Keep what a hosted plugin says it is set to. */
+export const setInsertState = (p: Project, insertId: string, params: Readonly<Record<string, number>>, state: unknown) => editInsert(p, insertId, (i) => ({ ...i, params: { ...i.params, ...params }, state }));
 export const loadInsertParams = (p: Project, insertId: string, params: Readonly<Record<string, number>>) => editInsert(p, insertId, (i) => ({ ...i, params: fillParams(effectOf(i.type)?.params ?? [], params) }));
 export const setInsertAsset = (p: Project, insertId: string, asset: string | undefined) => editInsert(p, insertId, ({ asset: _was, ...i }) => (asset ? { ...i, asset } : i));
 

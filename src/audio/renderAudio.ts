@@ -152,21 +152,24 @@ export async function renderPcm(arr: Arrangement, o: RenderOptions): Promise<Flo
     }
   };
 
+  const windowed = typeof ctx.suspend === 'function';
+  schedule(windowed ? WINDOW * 1.5 : seconds);
+  await player.desk.settle();
   const buffer = await new Promise<AudioBuffer>((resolve, reject) => {
     // Without a next window the render simply stays suspended and is thrown away.
     o.signal?.addEventListener('abort', () => reject(aborted()), { once: true });
-    if (typeof ctx.suspend === 'function') {
-      schedule(WINDOW * 1.5);
+    if (windowed) {
       for (let at = WINDOW; at < seconds; at += WINDOW) {
-        void ctx.suspend(at).then(() => {
+        void ctx.suspend(at).then(async () => {
           if (o.signal?.aborted) return;
           // Half a window of overlap, so a note is always in place before its time.
           schedule(at + WINDOW * 1.5);
+          await player.desk.settle();
           o.onProgress?.((at / (seconds + tail)) * 0.9);
           return ctx.resume();
         }).catch(reject);
       }
-    } else schedule(seconds);
+    }
     ctx.startRendering().then(resolve, reject);
   });
   if (o.signal?.aborted) throw aborted();

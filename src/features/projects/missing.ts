@@ -15,11 +15,6 @@ export interface MissingEffect { type: string; name: string; where: string[] }
 export interface Missing { files: MissingFile[]; effects: MissingEffect[] }
 export const NOTHING_MISSING: Missing = { files: [], effects: [] };
 
-/** Hosted plugins are not in the registry of effects. Whoever adds a host with `addFxHost` says here which types are there now. */
-const hosts = new Set<(type: string) => boolean>();
-export const addEffectCheck = (has: (type: string) => boolean) => { hosts.add(has); return () => { hosts.delete(has); }; };
-const hostsEffect = (type: string) => [...hosts].some((has) => has(type));
-
 const REF = 'asset:';
 const channelName = (p: Project, id: string) => p.tracks.find((t) => t.id === id)?.name ?? p.buses.find((b) => b.id === id)?.name ?? ({ chords: 'Chords', bass: 'Bass', drums: 'Drums', master: 'Master' } as Record<string, string>)[id] ?? 'a channel';
 const soundsOf = (patch: Patch | null | undefined) => (patch?.type === 'sampler' ? [{ sound: patch.sound, name: patch.name }] : patch?.type === 'pads' ? patch.pads : []);
@@ -36,7 +31,7 @@ export function usesOf(p: Project, id: string): { name: string; where: string[] 
 /** Effects of a song that this version or device does not have. */
 export function missingEffects(p: Project): MissingEffect[] {
   const out = new Map<string, MissingEffect>();
-  for (const [channel, s] of Object.entries(p.strips)) for (const i of s.inserts) if (!effectOf(i.type) && !hostsEffect(i.type)) {
+  for (const [channel, s] of Object.entries(p.strips)) for (const i of s.inserts) if (!effectOf(i.type)) {
     const known = out.get(i.type) ?? { type: i.type, name: nameOfPlugin(i), where: [] };
     const at = channelName(p, channel);
     if (!known.where.includes(at)) known.where.push(at);

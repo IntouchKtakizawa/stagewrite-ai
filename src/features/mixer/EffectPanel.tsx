@@ -1,11 +1,15 @@
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { engine } from '../../audio/engine';
+import type { FxNode } from '../../audio/fx/host';
+import { PLUGIN, pluginOf } from '../../audio/plugins/catalogue';
 import { effectOf } from '../../audio/fx/registry';
 import { fillParams, formatParam, type EffectBase, type ParamDef } from '../../audio/fx/types';
 import { useStudio } from '../../app/studio';
 import { IconMore, IconTrash, IconX } from '../../components/Icons';
+import type { Insert } from '../../state/daw';
 import { MenuButton, type MenuItem } from '../../components/Menu';
 import { Seg, Switch } from '../../components/ui';
-import { channelName, findInsert, insertsFull, isAutomated, laneOf, loadInsertParams, mixerOrder, moveInsert, removeInsert, removeLane, setInsertOn, setInsertParams, setLaneOn, type InsertPlace } from '../../state/mixer';
+import { channelName, findInsert, insertsFull, isAutomated, laneOf, loadInsertParams, mixerOrder, moveInsert, removeInsert, removeLane, setInsertOn, setInsertParams, setInsertState, setLaneOn, type InsertPlace } from '../../state/mixer';
 import { listBuses, listChannels } from '../band/channels';
 import { eqShape } from './curves';
 import { CompressorDisplay, EqDisplay, FxMeter, PitchDisplay } from './displays';
@@ -117,6 +121,7 @@ function Controls({ place: { insert, channel }, effect, failure }: { place: Inse
         {shape && <EqDisplay insert={insert} channel={channel} params={values} shape={shape} selected={eight ? band : undefined} onSelect={eight ? setBand : undefined} held={heldBy} onPreview={show} onCommit={commit} />}
         {effect.id === 'compressor' ? <CompressorDisplay effect={effect} insert={insert} channel={channel} params={values} /> : effect.id === 'tune' ? <PitchDisplay insert={insert} channel={channel} /> : effect.meter && <FxMeter effect={effect} insert={insert} channel={channel} />}
         {eight && <Seg label="Band" value={band} options={Array.from({ length: 8 }, (_, i) => ({ value: i, label: i + 1 }))} onChange={setBand} />}
+        {effect.id.startsWith(PLUGIN) && <PluginWindow insert={insert} channel={channel} name={effect.name} />}
         {groups.map((g) => (
           <fieldset key={g.name} className="fx-group">
             {g.name && <legend>{g.name}</legend>}
@@ -124,8 +129,43 @@ function Controls({ place: { insert, channel }, effect, failure }: { place: Inse
           </fieldset>
         ))}
       </div>
-      <p className="fx-about">{effect.about}{lines.length > 0 && ` Automated: ${lines.map((d) => d.name).join(', ')}.`}</p>
+      <p className="fx-about">{effect.about}{pluginOf(effect.id) && ` Plugin ${pluginOf(effect.id)!.plugin.version} by ${pluginOf(effect.id)!.plugin.vendor}, ${pluginOf(effect.id)!.plugin.licence} licence.`}{lines.length > 0 && ` Automated: ${lines.map((d) => d.name).join(', ')}.`}</p>
     </>
+  );
+}
+
+/** The window that a hosted plugin draws itself. What is changed in it is kept in the song when the pointer or key is let go. */
+function PluginWindow({ insert, channel, name }: { insert: Insert; channel: string; name: string }) {
+  const { api } = useStudio(), box = useRef<HTMLDivElement>(null), node = useRef<FxNode | undefined>(undefined);
+  const [state, setState] = useState<'waiting' | 'open' | 'none'>('waiting'), id = insert.id;
+  useEffect(() => {
+    let gone = false, timer: ReturnType<typeof setTimeout>;
+    // The plugin runs once the sound does, and is made anew when the sound is.
+    const look = async () => {
+      const at = engine.effectNode(channel, id);
+      if (at !== node.current) {
+        node.current = at;
+        const view = await at?.plugin?.open().catch(() => null);
+        if (gone) { at?.plugin?.close(); return; }
+        box.current?.replaceChildren(...(view ? [view] : []));
+        setState(view ? 'open' : at ? 'none' : 'waiting');
+      }
+      timer = setTimeout(() => void look(), 250);
+    };
+    void look();
+    return () => { gone = true; clearTimeout(timer); node.current?.plugin?.close(); node.current = undefined; };
+  }, [channel, id]);
+  const keep = async () => {
+    const now = await node.current?.plugin?.read().catch(() => null);
+    if (!now) return;
+    const params = Object.fromEntries(Object.entries(now.params).filter(([k]) => !now.held.includes(k)));
+    api.update((p) => { const i = findInsert(p, id)?.insert; return !i || Object.entries(params).every(([k, v]) => i.params[k] === v) && JSON.stringify(i.state ?? null) === JSON.stringify(now.state ?? null) ? p : setInsertState(p, id, params, now.state); }, { key: `plugin-${id}` });
+  };
+  return (
+    <div className="fx-plugin">
+      <div ref={box} role="group" aria-label={`Window of ${name}`} onPointerUp={() => void keep()} onKeyUp={() => void keep()} />
+      {state === 'waiting' && <p className="muted">The plugin draws its own window here once the song has played.</p>}
+    </div>
   );
 }
 

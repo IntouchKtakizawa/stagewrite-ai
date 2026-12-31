@@ -5,6 +5,8 @@ import { loadAsset } from '../clips/buffers';
 import { KERNELS } from './kernels';
 import { NATIVE, type NativeEffect } from './native';
 import { fillParams, type KernelEffect } from './types';
+import { PLUGIN } from '../plugins/catalogue';
+import type { Driven } from '../plugins/drive';
 import workletUrl from './worklet.ts?worker&url';
 
 export interface FxNode {
@@ -14,15 +16,18 @@ export interface FxNode {
   latency: number;
   /** Apply the values, except for parameters in `held`, which automation is moving. */
   apply(i: Insert, held: ReadonlySet<string>): void;
-  param(id: string): AudioParam | null;
+  param(id: string): Driven | null;
+  /** Resolves once everything asked of it so far has reached the audio thread. An export waits for it. */
+  settle?(): Promise<void>;
+  /** The window of a hosted plugin, and what the plugin holds now. */
+  plugin?: { open(): Promise<Element | null>; close(): void; read(): Promise<{ params: Record<string, number>; state: unknown; /** Moved by automation, so not to be kept. */ held: string[] }> };
   /** Readings of the effect's meter, about thirty a second. */
   watch(fn: (value: number) => void): () => void;
   dispose(): void;
 }
-/** Makes nodes for effects from elsewhere, such as hosted plugins. Null when it does not know the type or is not ready. */
-export type FxHost = (ctx: BaseAudioContext, i: Insert, failed: (message: string) => void) => FxNode | null;
-const hosts: { prefix: string; host: FxHost; prepare?: (ctx: BaseAudioContext, inserts: readonly Insert[]) => Promise<void> }[] = [];
-export const addFxHost = (prefix: string, host: FxHost, prepare?: (ctx: BaseAudioContext, inserts: readonly Insert[]) => Promise<void>) => { hosts.push({ prefix, host, prepare }); };
+// Plugins are loaded only when a song has one, so a song without them pays nothing.
+const isPlugin = (i: Insert) => i.type.startsWith(PLUGIN);
+let plugins: typeof import('../plugins/host') | null = null;
 
 const kernels = new Map<string, KernelEffect>(KERNELS.map((k) => [k.id, k]));
 const natives = new Map<string, NativeEffect>(NATIVE.map((k) => [k.id, k]));
@@ -69,10 +74,11 @@ export async function prepareFx(ctx: BaseAudioContext, inserts: readonly Insert[
     jobs.push(p);
   }
   if (inserts.some(fileOf)) jobs.push(loadFiles(ctx, inserts));
-  for (const h of hosts) { const mine = inserts.filter((i) => i.type.startsWith(h.prefix)); if (mine.length && h.prepare) jobs.push(h.prepare(ctx, mine)); }
+  const hosted = inserts.filter(isPlugin);
+  if (hosted.length) jobs.push(import('../plugins/host').then((m) => { plugins = m; return m.preparePlugins(ctx, hosted); }));
   await Promise.all(jobs);
 }
-export const fxReady = (ctx: BaseAudioContext, inserts: readonly Insert[]) => (loaded.has(ctx) || !inserts.some((i) => kernels.has(i.type))) && inserts.every((i) => { const id = fileOf(i); return id === undefined || fileAt(ctx, id) !== undefined; });
+export const fxReady = (ctx: BaseAudioContext, inserts: readonly Insert[]) => (!inserts.some(isPlugin) || (!!plugins && plugins.pluginsReady(ctx, inserts))) && (loaded.has(ctx) || !inserts.some((i) => kernels.has(i.type))) && inserts.every((i) => { const id = fileOf(i); return id === undefined || fileAt(ctx, id) !== undefined; });
 
 /**
  * Null for an effect this version does not have, or while what it needs is loading; the sound then goes
@@ -89,7 +95,7 @@ export function makeFx(ctx: BaseAudioContext, i: Insert, failed: (message: strin
     if (typeof file === 'string') { if (i.on) throw new Error(`${n.name}: ${file}`); return null; }
     return nativeNode(ctx, n, i, file);
   }
-  return hosts.find((h) => i.type.startsWith(h.prefix))?.host(ctx, i, failed) ?? null;
+  return isPlugin(i) ? plugins?.pluginNode(ctx, i, failed) ?? null : null;
 }
 
 function kernelNode(ctx: BaseAudioContext, fx: KernelEffect, i: Insert, failed: (message: string) => void): FxNode {

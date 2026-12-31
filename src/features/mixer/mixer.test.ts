@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { effectOf, EFFECTS } from '../../audio/fx/registry';
+import { effectOf, ALL_EFFECTS } from '../../audio/fx/registry';
 import type { ParamDef } from '../../audio/fx/types';
 import { measure } from './bs1770';
 import { findEffects } from './catalog';
@@ -56,7 +56,7 @@ describe('finding effects', () => {
   it('shows all, favourites first', () => {
     const shelves = findEffects('', new Set(['gain']));
     expect(shelves[0]).toMatchObject({ title: 'Favourites', effects: [{ id: 'gain' }] });
-    expect(new Set(shelves.slice(1).flatMap((s) => s.effects.map((e) => e.id))).size).toBe(EFFECTS.length);
+    expect(new Set(shelves.slice(1).flatMap((s) => s.effects.map((e) => e.id))).size).toBe(ALL_EFFECTS.length);
   });
 });
 
