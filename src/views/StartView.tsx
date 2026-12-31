@@ -24,7 +24,9 @@ export function StartView() {
   const ways: Way[] = [
     { id: 'record', label: 'Record something', about: 'Your voice or an instrument, through the microphone', icon: <TrackIcon id="voice" size={26} />, run: () => {
       const track = newAudioTrack('Recording');
-      begin(made(addTrack(emptyProject(), track)), () => { setUi({ trackId: track.id }); showEditor('audio'); });
+      const p = addTrack(emptyProject(), track);
+      // Whoever records alone gets a bar to come in on.
+      begin(made({ ...p, playback: { ...p.playback, countIn: true } }), () => { setUi({ trackId: track.id }); showEditor('audio'); });
     } },
     { id: 'beat', label: 'Make a beat', about: 'A drum pattern to change step by step', icon: <TrackIcon id="drums" size={26} />, run: () => {
       const p = addBand(emptyProject(), 'drums');

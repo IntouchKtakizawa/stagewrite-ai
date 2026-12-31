@@ -19,7 +19,7 @@ async function record(page: Page, ms: number, count: number) {
 }
 /** Three takes of the same thing, one after the other. Nothing is moved between them. */
 async function three(page: Page) {
-  for (const [i, ms] of [3400, 2600, 3000].entries()) await record(page, ms, i + 1);
+  for (const [i, ms] of [2600, 2800, 3300].entries()) await record(page, ms, i + 1);
   await page.getByRole('button', { name: 'Show 3 takes' }).click();
   await expect(page.locator('.take-clip')).toHaveCount(3);
 }
@@ -73,9 +73,10 @@ test('singing it again makes takes, and parts of them are chosen, split, joined 
   await page.keyboard.press('Alt+p');
   await expect(page.locator('.arr-clip')).toHaveCount(2);
   await page.keyboard.press('Alt+v');
-  await expect.poll(async () => heard(page)).toEqual([3, 1]);
+  // Where the older take ends sooner, the later one goes on.
+  await expect.poll(async () => (await heard(page)).slice(0, 2)).toEqual([3, 1]);
   await page.keyboard.press('Alt+Shift+v');
-  await expect.poll(async () => heard(page)).toEqual([3, 3]);
+  await expect.poll(async () => (await heard(page)).slice(0, 2)).toEqual([3, 3]);
   expect(errors).toEqual([]);
 });
 
@@ -124,7 +125,7 @@ test('a tap plays one take and changes nothing, and the menus put the takes toge
   await expect(page.locator('.take-clip')).toHaveCount(3);
 });
 
-test('deleting what is heard brings back another take, and a moved phrase keeps its takes', async ({ page }) => {
+test('deleting what is heard takes its takes along, and a moved phrase keeps its takes', async ({ page }) => {
   await openStudio(page, { mode: 'studio', editor: 'mixer', pane: 'editor' });
   await three(page);
   await page.locator('.arr-clip').click();
@@ -133,16 +134,18 @@ test('deleting what is heard brings back another take, and a moved phrase keeps 
   // All three at the same new place.
   await expect.poll(async () => { const at = (await clips(page)).map((c) => c.start); return at[0] > 300 && new Set(at).size; }).toBe(1);
   await page.keyboard.press('Delete');
-  await expect.poll(async () => (await clips(page)).map((c) => c.mute)).toEqual([true, false]);
+  await expect.poll(async () => (await clips(page)).length).toBe(0);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(async () => (await clips(page)).map((c) => c.mute)).toEqual([true, true, false]);
   // Cut and pasted, the phrase has all of its takes, and one of them is heard.
   await page.locator('.arr-clip').click();
   await page.keyboard.press('ControlOrMeta+x');
   await expect.poll(async () => (await clips(page)).length).toBe(0);
   await page.keyboard.press('ControlOrMeta+v');
-  await expect.poll(async () => { const now = await clips(page); return [now.map((c) => c.mute), new Set(now.map((c) => c.takes)).size, now.every((c) => c.takes)]; }).toEqual([[true, false], 1, true]);
+  await expect.poll(async () => { const now = await clips(page); return [now.map((c) => c.mute), new Set(now.map((c) => c.takes)).size, now.every((c) => c.takes)]; }).toEqual([[true, true, false], 1, true]);
   // A copy is what is heard, and nothing else.
   await page.keyboard.press('ControlOrMeta+d');
-  await expect.poll(async () => (await clips(page)).map((c) => [c.mute, !!c.takes])).toEqual([[true, true], [false, true], [false, false]]);
+  await expect.poll(async () => (await clips(page)).map((c) => [c.mute, !!c.takes])).toEqual([[true, true], [true, true], [false, true], [false, false]]);
 });
 
 test('the head of a take stands for the passage at the playhead', async ({ page }) => {
@@ -187,7 +190,7 @@ test('takes are chosen with a finger, and the rows still scroll up and down', as
   const context = await browser.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true, permissions: ['microphone'] }), page = await context.newPage();
   await openStudio(page, { mode: 'studio', pane: 'arrange' });
   await expect(page.locator('.arr-lanes')).toBeVisible();
-  for (const [i, ms] of [3000, 2600].entries()) await record(page, ms, i + 1);
+  for (const [i, ms] of [2600, 3000].entries()) await record(page, ms, i + 1);
   await page.getByRole('button', { name: 'Show 2 takes' }).tap();
   await expect(page.locator('.take-clip')).toHaveCount(2);
   expect(await page.locator('.take-clip').first().evaluate((el) => getComputedStyle(el).touchAction)).toBe('pan-y');

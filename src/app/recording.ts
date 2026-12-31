@@ -22,10 +22,12 @@ import { newAudioTrack } from '../state/clips';
 import type { AudioClip } from '../state/daw';
 import { addRecording, clipsFrom, withoutUnder, type Leg } from '../state/recording';
 import { dropAudio, keepStorage, listAudio, storageRoom, writeAudio, type TakeInfo } from '../state/assets';
-import { addTrack, LIMITS, type Project, type ProjectApi } from '../state/project';
+import { addTrack, LIMITS, type Project, type ProjectApi, type Track } from '../state/project';
+import { isWaiting, lanesOf } from '../state/takes';
 
 import { audition } from './audition';
 import { keepAwake } from './awake';
+import { showTakes } from '../features/takes/rows';
 import { trackToRecord } from './recordTarget';
 import { getUi, setUi, type ToastFn } from './studio';
 
@@ -115,7 +117,7 @@ export interface Desk {
   /** The recording is over and the song plays on as it is now. */
   leave: () => void;
   halt: () => void;
-  /** Show how to allow the microphone. */
+  /** Open the settings of recording, with the input, its level and how to allow the microphone. */
   explain?: () => void;
 }
 export interface Taking { trackIds: readonly string[]; from: number; to: number; loop: boolean }
@@ -224,7 +226,7 @@ async function open(arms: readonly Lane[], make?: () => void): Promise<boolean> 
     warnWireless();
     return true;
   } catch (e) {
-    if (mine === opening) set({ status: 'idle', arms: [], error: inputProblem(e), refused: refusal(e), wanted: arms.find((a) => inSong(a.id))?.id ?? null });
+    if (mine === opening) set({ status: 'idle', arms: [], error: inputProblem(e, state.device !== null), refused: refusal(e), wanted: arms.find((a) => inSong(a.id))?.id ?? null });
     return false;
   }
 }
@@ -323,7 +325,7 @@ export async function arm(trackId: string, { add = false, quiet = false }: { add
   return false;
 }
 /** Nothing is said when it was the user who let go of the track meanwhile. */
-const sayWhy = () => { if (state.error) say(state.error, state.refused ? { label: 'How to allow it', run: () => desk?.explain?.() } : undefined, true); };
+const sayWhy = () => { if (state.error) say(state.error, { label: state.refused ? 'How to allow it' : 'Choose input', run: () => desk?.explain?.() }, true); };
 /** Let go of the input, for one track or for all. */
 export function disarm(trackId?: string) {
   if (state.status === 'recording' || state.status === 'saving') return;
@@ -402,6 +404,9 @@ function hold(take: string): () => void {
   return () => free();
 }
 
+/** The track that was added to record on. Together with its first recording it is one step. */
+let made: { track: Track; after: Project } | null = null;
+
 /** Arm the audio track that is chosen or was prepared, or a new one. False when that failed. */
 export async function openMicrophone(): Promise<boolean> {
   if (!desk) return false;
@@ -412,7 +417,7 @@ export async function openMicrophone(): Promise<boolean> {
   let name = 'Recording';
   for (let n = 2; names.has(name); n++) name = `Recording ${n}`;
   const t = newAudioTrack(name);
-  return open([pickOf(t.id)], () => { api.update((prev) => addTrack(prev, t)); setUi({ trackId: t.id }); });
+  return open([pickOf(t.id)], () => { made = { track: t, after: api.update((prev) => addTrack(prev, t)) }; setUi({ trackId: t.id }); });
 }
 
 /** Start recording on the armed tracks, on the audio track that is chosen or was prepared, or on a new one. */
@@ -513,7 +518,7 @@ export async function stopRecording(playOn = false): Promise<void> {
   run = null;
   set({ status: 'saving' });
   r.latency = roundTrip();
-  const legs = [...engine.journey], until = engine.ctx!.currentTime - engine.outputLatency, reach = r.punch || r.live ? 0 : engine.round?.end ?? Infinity;
+  const legs = [...engine.journey], until = engine.ctx!.currentTime - engine.outputLatency, exact = !!(r.punch || r.live);
   // What was there before is heard again from here on.
   if (playOn && r.live) desk.join({ ...r.live, to: Math.min(r.live.to, Math.max(r.live.from + 1, engine.tick)) }); else desk.halt();
   // What was sung just before the button was pressed is still on its way in.
@@ -540,7 +545,7 @@ export async function stopRecording(playOn = false): Promise<void> {
     }
   }
   if (empty.length === r.parts.length) say('No sound arrived from the input.', undefined, true);
-  if (kept.length) try { place(api, r, kept, reach, clipped); } catch { say('The recording is stored in My Sounds, but it could not be placed.', undefined, true); }
+  if (kept.length) try { place(api, r, kept, exact, clipped); } catch { say('The recording is stored in My Sounds, but it could not be placed.', undefined, true); }
   livePeaks.clear();
   await clear(r, r.parts.filter((x) => !failed.includes(x)));
   set({ status: 'ready' });
@@ -548,22 +553,28 @@ export async function stopRecording(playOn = false): Promise<void> {
   if (playOn && engine.playing) desk.leave(); else if (!engine.playing && api.current().id === r.song) engine.seek(r.at);
   if (gone) { gone = false; await lost(); } else followSong(api.current());
 }
+/** What is heard of new recordings: themselves, or the parts of them where they were joined with older takes. */
+const heardOf = (p: Project, made: readonly AudioClip[][]) => new Set(made.flatMap((clips) => { const c = clips.find((x) => !x.mute)!, now = p.clips.find((x) => x.id === c.id); return (now?.takes ? p.clips.find((x) => x.takes === now.takes && !isWaiting(x) && x.asset === c.asset && x.start === c.start)?.id : null) ?? c.id; }));
 /** Put what was recorded on its tracks, as one step. */
-function place(api: ProjectApi, r: Running, kept: readonly { part: Part; clips: AudioClip[]; lost: number }[], reach: number, clipped: ReadonlySet<'device' | 'gain' | null>) {
+function place(api: ProjectApi, r: Running, kept: readonly { part: Part; clips: AudioClip[]; lost: number }[], exact: boolean, clipped: ReadonlySet<'device' | 'gain' | null>) {
   const p = api.current(), names = (of: typeof kept) => listed(of.map((k) => k.part.take.name));
   const homeless = kept.filter((k) => p.id !== r.song || !p.tracks.some((t) => t.id === k.part.take.trackId)), home = kept.filter((k) => !homeless.includes(k)), there = home.filter((k) => k.clips.length);
   if (homeless.length) say(`${names(homeless)} ${homeless.length > 1 ? 'are' : 'is'} stored in My Sounds. ${homeless.length > 1 ? 'Their tracks are' : 'Its track is'} not in the open song.`, undefined, true);
   if (home.length && !there.length) { say(r.punch ? 'Nothing was recorded: playback did not reach the loop region.' : 'The recording was too short to keep.'); return; }
   if (!there.length) return;
   // All or none, so that what belongs together is not torn apart.
-  const all = (x: Project) => { let next = x; for (const k of there) { const more = addRecording(next, k.clips, reach); if (more === next) return x; next = more; } return next; };
+  const all = (x: Project) => { let next = x; for (const k of there) { const more = addRecording(next, k.clips, exact); if (more === next) return x; next = more; } return next; };
   if (all(p) === p) { say(`${names(there)} ${there.length > 1 ? 'are' : 'is'} stored in My Sounds. The song holds no more regions.`, undefined, true); return; }
-  api.update(all);
-  setUi({ clipIds: new Set(there.map((k) => k.clips.find((c) => !c.mute)!.id)), trackId: there[0].part.take.trackId });
-  const lostMs = Math.round(Math.max(...there.map((k) => k.lost)) * 1000);
+  const added = made && there.some((k) => k.part.take.trackId === made!.track.id) ? made : null;
+  if (added) made = null;
+  if (added && api.undoIfLatest(added.after)) api.update((x) => all(addTrack(x, added.track))); else api.update(all);
+  setUi({ clipIds: heardOf(api.current(), there.map((k) => k.clips)), trackId: there[0].part.take.trackId });
+  const again = there.find((k) => lanesOf(api.current(), api.current().clips.find((c) => c.id === k.clips[0].id)?.takes ?? null).length === 2)?.part.take.trackId;
+  if (again) say('Both takes are kept. Drag across the parts that you want to hear.', { label: 'Show takes', run: () => { showTakes(again, true); } });
+  const level = { label: 'Set the level', run: () => desk?.explain?.() }, lostMs = Math.round(Math.max(...there.map((k) => k.lost)) * 1000);
   if (lostMs > 2) say(`The browser could not keep up and lost ${lostMs} ms of sound. Close other tabs before the next take.`, undefined, true);
-  if (clipped.has('device')) say('The input was too loud and is distorted. Turn it down at the microphone or interface and record again.', undefined, true);
-  else if (clipped.has('gain')) say('The gain of the input made the recording too loud, so it is distorted. Turn the gain down and record again.', undefined, true);
+  if (clipped.has('device')) say('The input was too loud and is distorted. Turn it down at the microphone or interface and record again.', level, true);
+  else if (clipped.has('gain')) say('The gain of the input made the recording too loud, so it is distorted. Turn the gain down and record again.', level, true);
 }
 
 // ---------- what was just played ----------
@@ -601,7 +612,7 @@ export async function keepPast(): Promise<void> {
     else {
       api.update(all);
       const heard = there.map((c) => c.find((x) => !x.mute)!);
-      setUi({ clipIds: new Set(heard.map((c) => c.id)), trackId: heard[0].trackId });
+      setUi({ clipIds: heardOf(api.current(), there), trackId: heard[0].trackId });
       say(`Kept ${Math.round(Math.max(...heard.map((c) => c.length)))} seconds.`);
     }
   } catch (e) { say(`It could not be kept. ${e instanceof Error ? e.message : ''}`, undefined, true); }

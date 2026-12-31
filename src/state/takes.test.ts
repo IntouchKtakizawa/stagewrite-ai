@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { chooseTake, clipEnd, removeClips, slipClips } from './clips';
+import { chooseTake, clipEnd, slipClips } from './clips';
 import { newClip, type AudioClip } from './daw';
 import { formatOf, OLD_FORMAT, stamped } from './format';
 import { duplicateSection, duplicateTrack, newProject, newTrack } from './project';
 import { addRecording } from './recording';
-import { duplicateRegions, moveRegions } from './regions';
+import { clearRegions, duplicateRegions, moveRegions } from './regions';
 import { cutTime, insertTime } from './ripple';
 import { parseProject, type Project } from './schema';
 import { addFlat, choosePart, dragEnd, dragStart, dropTake, heardAt, isPiece, JOINT, keepHeard, lanesOf, splitTakes, swapTake } from './takes';
@@ -127,12 +127,11 @@ describe('editing a passage with takes', () => {
     expect(copy.project.clips.at(-1)).toMatchObject({ takes: null, asset: 'a' });
     expect(isPiece(copy.project.clips.at(-1)!)).toBe(false);
   });
-  it('lets the latest other take be heard when the chosen one is deleted', () => {
-    const p = removeClips(three(), ['c']);
-    expect(p.clips.map((c) => [c.id, c.mute])).toEqual([['a', true], ['b', false]]);
-    const comp = choosePart(three(), 'a', 2 * S, 4 * S), less = removeClips(comp, [pieces(comp)[1].id]);
+  it('lets no other take be heard when what is heard is deleted', () => {
+    expect(clearRegions(three(), new Set(['c'])).clips).toEqual([]);
+    const comp = choosePart(three(), 'a', 2 * S, 4 * S), less = clearRegions(comp, new Set([pieces(comp)[1].id]));
     expect(heard(less)).toEqual([['c', 0, 2.008], ['c', 4, 8]]);
-    expect(heard(removeClips(comp, pieces(comp).map((c) => c.id)))).toEqual([['c', 0, 8]]);
+    expect(clearRegions(comp, new Set(pieces(comp).map((c) => c.id))).clips).toEqual([]);
   });
   it('keeps only what is heard, drops one take, and takes in a flat recording', () => {
     const p = choosePart(three(), 'a', 2 * S, 4 * S), kept = keepHeard(p, 'g');
@@ -169,8 +168,8 @@ describe('editing a passage with takes', () => {
 
 describe('recording over what is there', () => {
   const fresh = (o: Partial<AudioClip>) => [clip({ id: 'n', ...o })];
-  it('hears only the new take when the same thing is sung again, shorter or longer', () => {
-    for (const length of [3, 12]) {
+  it('hears only the new take when the same thing is sung again, as long or longer', () => {
+    for (const length of [7.7, 12]) {
       const p = addRecording(song(clip({ id: 'a' })), fresh({ start: 40, length }));
       expect(heard(p).map((h) => h[0])).toEqual(['n']);
       expect(lanesOf(p, p.clips[0].takes)).toHaveLength(2);
@@ -178,11 +177,20 @@ describe('recording over what is there', () => {
       expect(formatOf(p)).toBe(OLD_FORMAT);
     }
   });
+  it('keeps the older take after the end of a shorter one that begins at the same place', () => {
+    const p = addRecording(song(clip({ id: 'a' })), fresh({ start: 40, length: 2 })), end = 2 + 40 / S;
+    expect(heard(p).map((h) => h[0])).toEqual(['n', 'a']);
+    expect(heard(p)[1][1]).toBeCloseTo(end, 1);
+    expect(heard(p)[1][2]).toBeCloseTo(8, 2);
+    sound(p);
+    expect(heard(chooseTake(p, 'a'))).toEqual([['a', 0, 8]]);
+    expect(heard(addRecording(song(clip({ id: 'a' })), fresh({ length: 1 })))).toEqual([['n', 0, 1], ['a', 1, 8]]);
+  });
   it('leaves what comes after the loop when the rounds of a loop are recorded at its start', () => {
     const rounds = [clip({ id: 'm', length: 2, takes: 'r', mute: true }), clip({ id: 'n', length: 2, takes: 'r' })];
-    expect(heard(addRecording(song(clip({ id: 'a' })), rounds, 2 * S))).toEqual([['n', 0, 2], ['a', 2, 8]]);
+    expect(heard(addRecording(song(clip({ id: 'a' })), rounds))).toEqual([['n', 0, 2], ['a', 2, 8]]);
     // An older take of the same loop is replaced whole, though this one was stopped a little early.
-    expect(heard(addRecording(song(clip({ id: 'a', length: 2 })), [clip({ id: 'n', length: 1.7 })], 2 * S))).toEqual([['n', 0, 1.7]]);
+    expect(heard(addRecording(song(clip({ id: 'a', length: 2 })), [clip({ id: 'n', length: 1.7 })]))).toEqual([['n', 0, 1.7]]);
   });
   it('leaves the next recording alone when it reaches into it', () => {
     const p = song(clip({ id: 'a', length: 2 }), clip({ id: 'b', start: 3 * S, length: 5 }));
@@ -191,18 +199,19 @@ describe('recording over what is there', () => {
   it('makes one take of each recording, however often it is done', () => {
     let p = song();
     for (const [i, length] of [5, 3, 8.5, 6.84, 6.83].entries()) p = addRecording(p, [clip({ id: `r${i}`, length })]);
-    expect(p.clips.map((c) => [c.id, c.mute])).toEqual([['r0', true], ['r1', true], ['r2', true], ['r3', true], ['r4', false]]);
+    expect(lanesOf(p, p.clips[0].takes).map((c) => c.id)).toEqual(['r0', 'r1', 'r2', 'r3', 'r4']);
+    expect(heard(p).map((h) => h[0])).toEqual(['r4', 'r2']);
     expect(new Set(p.clips.map((c) => c.takes)).size).toBe(1);
   });
   it('replaces only its own part when it is punched in, also into parts of takes', () => {
-    const p = addRecording(three(), fresh({ start: 3 * S, length: 2 }), 0);
+    const p = addRecording(three(), fresh({ start: 3 * S, length: 2 }), true);
     expect(heard(p)).toEqual([['c', 0, 3], ['n', 3, 5], ['c', 5, 8]]);
     sound(p);
-    const q = addRecording(p, [clip({ id: 'm', start: 4 * S, length: 2 })], 0);
+    const q = addRecording(p, [clip({ id: 'm', start: 4 * S, length: 2 })], true);
     expect(heard(q)).toEqual([['c', 0, 3], ['n', 3, 4], ['m', 4, 6], ['c', 6, 8]]);
     expect(lanesOf(q, 'g').map((c) => c.take)).toEqual([1, 2, 3, 4, 5]);
     sound(q);
-    expect(heard(addRecording(song(clip({ id: 'a' })), fresh({ start: 0, length: 2 }), 0))).toEqual([['n', 0, 2], ['a', 2, 8]]);
+    expect(heard(addRecording(song(clip({ id: 'a' })), fresh({ start: 0, length: 2 }), true))).toEqual([['n', 0, 2], ['a', 2, 8]]);
   });
   it('joins two passages that it reaches over', () => {
     const p = song(clip({ id: 'a', length: 3, takes: 'g', mute: true }), clip({ id: 'b', length: 3, takes: 'g' }), clip({ id: 'd', start: 4 * S, length: 3 }));

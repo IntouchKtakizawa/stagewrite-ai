@@ -212,7 +212,7 @@ export function TransportBar({ onStart }: { onStart: () => void }) {
         </button>
         {simple ? (
           <button type="button" className={`t-btn rec big ${target.recording ? 'on' : ''}`} aria-pressed={target.recording} disabled={target.busy} aria-label={`Record ${target.kind === 'notes' ? 'notes' : 'audio'} on ${target.name}`} title={tip('play.record', target.recording ? 'Stop recording' : `Record ${target.kind === 'notes' ? 'what you play on a MIDI keyboard' : 'from the microphone'} on ${target.name}`)} onClick={target.toggle}>
-            <IconRecord size={18} />{!phone && <span><b>{target.recording ? 'Stop' : 'Record'}</b><small>{target.name}</small></span>}
+            <IconRecord size={18} />{!phone && <span><b>{target.recording ? 'Stop' : 'Record'}</b><small>on {target.name}</small></span>}
           </button>
         ) : <button type="button" className={`t-btn rec ${recording ? 'on' : ''}`} aria-pressed={recording} disabled={record === 'opening' || record === 'saving'} aria-label="Record audio" title={tip('play.record', recording ? 'Stop recording' : 'Record')} onClick={() => { void (recording ? finishRecording() : startRecording()); }}><IconRecord size={18} /></button>}
         {/* A phone has room for four buttons. Loop is in its playback options. */}

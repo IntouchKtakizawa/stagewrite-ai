@@ -59,7 +59,8 @@ export function emptyProject(): Project {
 /** A song is worth keeping once the user has changed anything in it. */
 export const isTouched = (p: Project) => p.updatedAt !== p.createdAt;
 
-export const updateSection = (p: Project, idx: number, fn: (s: Section) => Section): Project => ({
+/** Change one section. When that makes it longer or shorter, what lies on the timeline after it moves along. */
+export const updateSection = (p: Project, idx: number, fn: (s: Section) => Section): Project => resized(p, {
   ...p,
   sections: p.sections.map((s, i) => (i === idx ? fn(s) : s)),
 });
@@ -148,12 +149,19 @@ export const editPart = (p: Project, sectionIndex: number, trackId: string, fn: 
   return next === notes ? p : setPart(p, sectionIndex, trackId, next);
 };
 
+/** The name with the next number that is free: Verse 2 after Verse. */
+function nextName(name: string, sections: readonly Section[]): string {
+  const base = name.replace(/ \d{1,3}$/, ''), taken = new Set(sections.map((s) => s.name));
+  let n = 2;
+  while (taken.has(`${base.slice(0, LIMITS.sectionName - 4)} ${n}`)) n++;
+  return `${base.slice(0, LIMITS.sectionName - 4)} ${n}`;
+}
 /** Copy a section with fresh ids, right after the original. */
 export function duplicateSection(p: Project, index: number): Project {
   const s = p.sections[index];
   if (!s || p.sections.length >= LIMITS.sections) return p;
   const copy: Section = {
-    ...s, id: uid(), chords: s.chords.map((c) => ({ ...c, id: uid() })),
+    ...s, id: uid(), name: nextName(s.name, p.sections), chords: s.chords.map((c) => ({ ...c, id: uid() })),
     notes: Object.fromEntries(Object.entries(s.notes).map(([k, v]) => [k, v.map((n) => ({ ...n, id: uid() }))])),
   };
   // Everything that was recorded or drawn over the section is copied along.
@@ -190,7 +198,7 @@ export function setSectionTimeSignature(p: Project, index: number, ts: TimeSigna
   const s = p.sections[index];
   if (!s || (ts ? !!s.timeSig && identical(s.timeSig, ts) : !s.timeSig)) return p;
   const { timeSig: _was, ...rest } = s, from = sectionSig(p, s), to = ts ?? p.timeSig;
-  return resized(p, updateSection(p, index, () => ({ ...rest, ...(ts ? { timeSig: ts } : {}), chords: sameTs(from, to) ? s.chords : refitChords(s.chords, from, to) })));
+  return updateSection(p, index, () => ({ ...rest, ...(ts ? { timeSig: ts } : {}), chords: sameTs(from, to) ? s.chords : refitChords(s.chords, from, to) }));
 }
 const identical = (a: TimeSignature, b: TimeSignature) => sameTs(a, b) && !a.groups === !b.groups;
 

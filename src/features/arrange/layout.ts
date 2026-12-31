@@ -122,3 +122,6 @@ export function fitChordName(symbol: string, width: number, smallOnly = false): 
   }
   return null;
 }
+
+/** What a section plays goes where its section goes. */
+export const follows = (name: string) => `${name} follows the section. Duplicate the section to copy it.`;

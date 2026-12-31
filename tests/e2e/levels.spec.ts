@@ -191,7 +191,8 @@ test('the big button records onto the track that is waiting for it', async ({ br
     await expect(button).toContainText('Record');
     await button.click();
     await expect(page.locator('.arr-live')).toBeVisible();
-    await page.waitForTimeout(1500);
+    // A bar is counted in first.
+    await page.waitForTimeout(4000);
     await button.click();
     await expect(page.locator('.arr-live')).toHaveCount(0);
     await expect.poll(async () => { const s = await storedSong<Project>(page); return [s.tracks.map((t) => t.name), s.clips.map((c) => c.trackId === s.tracks[0].id)]; }).toEqual([['Recording'], [true]]);

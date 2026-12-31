@@ -24,12 +24,6 @@ export const fitFades = (c: AudioClip): AudioClip => {
 
 export const updateClips = (p: Project, ids: Ids, patch: Partial<Omit<AudioClip, 'id'>>): Project => mapClips(p, ids, (c) => fitFades({ ...c, ...patch }));
 export const addClips = (p: Project, clips: readonly AudioClip[]): Project => (p.clips.length + clips.length > DAW_LIMITS.clips ? p : { ...p, clips: [...p.clips, ...clips] });
-/** When what is heard of a passage goes, its latest other take is heard instead of silence. */
-export const removeClips = (p: Project, ids: Ids): Project => {
-  const clips = p.clips.filter((c) => !has(ids, c.id)), gone = new Set(p.clips.flatMap((c) => (c.takes && !c.mute && has(ids, c.id) ? [c.takes] : [])));
-  if (clips.length === p.clips.length) return p;
-  return [...gone].reduce((x, takes) => { const left = x.clips.filter((c) => c.takes === takes); return left.some((c) => c.piece || !c.mute) || !left.length ? x : chooseTake(x, left[left.length - 1].id); }, { ...p, clips });
-};
 /** These clips, with the takes that wait behind them and the parts beside them. */
 export const withTakes = (p: Pick<Project, 'clips'>, ids: Ids): string[] => {
   const groups = new Set(p.clips.flatMap((c) => (c.takes && has(ids, c.id) ? [c.takes] : [])));

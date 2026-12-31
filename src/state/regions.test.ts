@@ -7,7 +7,7 @@ import { stamped } from './format';
 import { cutTime, insertTime } from './ripple';
 import { parseProject } from './schema';
 import { choosePart, isPiece, isWaiting, lanesOf } from './takes';
-import { canJoin, clearRegions, closeGap, copyRegions, covered, crossOverlaps, duplicateRegions, joinRegions, moveRegions, pasteRegions, regionsOf, removeRegions } from './regions';
+import { canJoin, clearRegions, closeGap, copyRegions, covered, crossOverlaps, duplicateRegions, joinRegions, moveRegions, pasteRegions, regionsOf } from './regions';
 
 // At 120 a bar is two seconds.
 const BAR = barTicks(COMMON_TIME);
@@ -33,7 +33,7 @@ describe('moving and copying together', () => {
     expect([at(q), at(q, 'w'), at(q, 'k')]).toEqual([[[1, 2], [4, 5]], [[3, 4], [6, 7]], [[2, 4], [5, 7]]]);
     expect(made).toHaveLength(3); expect(new Set(regionsOf(q).map((r) => r.id)).size).toBe(6);
   });
-  it('removes both kinds', () => expect(regionsOf(removeRegions(p, ids('a', 'c'))).map((r) => r.id)).toEqual(['b']));
+  it('removes both kinds', () => expect(regionsOf(clearRegions(p, ids('a', 'c'))).map((r) => r.id)).toEqual(['b']));
   it('lets a block that is covered go on after the one that was put there, where its pattern was', () => {
     const q = moveRegions(song({ blocks: [block('long', 0, 5), block('short', 8, 1)] }), ids('short'), -7 * BAR);
     expect([...q.blocks].sort((a, b) => a.start - b.start).map((b) => [b.start / BAR, b.length / BAR, (b.lead ?? 0) / BAR])).toEqual([[0, 1, 0], [1, 1, 0], [2, 3, 0]]);
@@ -151,10 +151,10 @@ describe('passages with takes', () => {
     const over = moveRegions(comp, ids('next'), -2.5 * BAR); expect(fade(crossOverlaps(comp, over))).toEqual(fade(comp));
     expect(crossOverlaps(comp, moveRegions(comp, ids(part(0)), BAR / 2)).clips.filter(isPiece).map((c) => c.fadeOut)).toEqual(parts(comp).map((c) => c.fadeOut));
   });
-  it('let another take be heard when what is heard is deleted, and leave the other parts when one is', () => {
-    expect(heard(removeRegions(plain, ids('main')))).toEqual([['other', 2, 6], ['next', 7, 8]]);
-    expect(heard(removeRegions(comp, everyPart))[0][0]).toBe('main');
-    const q = removeRegions(comp, ids(part(1))); expect(heard(q).map((h) => [h[0], h[1]])).toEqual([['main', 2], ['main', 5], ['next', 7]]); expect(clipEnd(q, parts(q)[0]) / BAR).toBeCloseTo(3, 1);
+  it('go with all of their takes, and leave the other parts when one part goes', () => {
+    expect(heard(clearRegions(plain, ids('main')))).toEqual([['next', 7, 8]]);
+    expect(clearRegions(comp, everyPart).clips.map((c) => c.id)).toEqual(['next']);
+    const q = clearRegions(comp, ids(part(1))); expect(heard(q).map((h) => [h[0], h[1]])).toEqual([['main', 2], ['main', 5], ['next', 7]]); expect(clipEnd(q, parts(q)[0]) / BAR).toBeCloseTo(3, 1);
     expect(lanesOf(q, 'g')).toHaveLength(3);
   });
   it('are copied as what is heard, behind all of the passage', () => {
