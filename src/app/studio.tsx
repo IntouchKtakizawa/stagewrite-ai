@@ -74,6 +74,8 @@ export interface UiState {
   browser: BrowserTab | null;
   /** Selected recordings on the timeline. The first one is open in the audio editor. */
   clipIds: ReadonlySet<string>;
+  /** Selected drum blocks on the timeline. Choosing recordings lets go of them, unless both are set together. */
+  blockIds: ReadonlySet<string>;
   /** The effect whose controls are open, by the id of its insert. */
   insertId: string | null;
 }
@@ -83,7 +85,7 @@ const PERSISTED = ['mode', 'editor', 'pane', 'inspector', 'inspectorOpen', 'spli
 const NONE: ReadonlySet<string> = new Set();
 const DEFAULTS: UiState = {
   mode: 'studio', editor: 'chords', pane: 'editor', inspector: 'details', inspectorOpen: true, split: 0.36,
-  grid: '1/16', snap: true, trackId: null, noteIds: NONE, chordId: null, loopRegion: null, browser: null, clipIds: NONE, insertId: null,
+  grid: '1/16', snap: true, trackId: null, noteIds: NONE, chordId: null, loopRegion: null, browser: null, clipIds: NONE, blockIds: NONE, insertId: null,
 };
 const ALLOWED: Partial<Record<keyof UiState, readonly unknown[]>> = {
   mode: ['projects', 'studio', 'learn', 'tune'], editor: ['chords', 'piano', 'score', 'drums', 'mixer', 'lyrics', 'audio', 'sampler'],
@@ -115,6 +117,7 @@ export function setUi(patch: Partial<UiState>) {
   const next = { ...ui, ...patch };
   // Notes belong to one track and section, so choosing another track drops the note selection.
   if (patch.trackId !== undefined && patch.trackId !== ui.trackId && !patch.noteIds) next.noteIds = NONE;
+  if (patch.clipIds && !patch.blockIds) next.blockIds = NONE;
   if (getLayout() !== 'tablet') docked = next.inspectorOpen;
   ui = next;
   if (PERSISTED.some((k) => k in patch)) {
