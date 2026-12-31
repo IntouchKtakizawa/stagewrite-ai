@@ -21,6 +21,7 @@ describe('where Record goes', () => {
   it('goes to the vocal and not to the beat, before and after the beat was brought in', () => {
     const p = TEMPLATES.map((t) => t.build()).find((x) => x.name === 'Record over a beat')!;
     expect([goes(p), goes(withTake(p, 'Beat'))]).toEqual(['Vocal', 'Vocal']);
+    expect(goes(withTake(withTake(p, 'Beat'), 'Vocal'))).toBe('Vocal');
     expect(goes(p, named(p, 'Beat'))).toBe('Beat');
   });
   it('makes another take on the track that was chosen, and never over one that nobody chose', () => {

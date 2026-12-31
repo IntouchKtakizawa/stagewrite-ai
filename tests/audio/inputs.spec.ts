@@ -218,3 +218,17 @@ test('what was just played can be kept, in its place in the song or at the playh
   expect(free.start).toBe(3840);
   expect(free.length).toBeGreaterThan(1);
 });
+
+test('a track that is deleted while two are recorded stays deleted, and its sound is kept', async ({ page }) => {
+  const r = await inPage(page, async (R) => {
+    R.plug(0.5, 0.2); await R.rec.arm('vox'); await R.rec.arm('guitar', { add: true });
+    await R.rec.startRecording(); await R.wait(1200);
+    R.change((p: { tracks: { id: string }[] }) => ({ ...p, tracks: p.tracks.filter((t) => t.id !== 'guitar') }));
+    await R.wait(400); await R.rec.stopRecording();
+    const { arms, status } = R.rec.getRecording(), list = await R.assets.listAssets();
+    return { status, arms: arms.map((a: { id: string }) => a.id), tracks: R.song().tracks.map((t: { id: string }) => t.id), clips: R.song().clips.map((c: { trackId: string }) => c.trackId), kept: list.length, left: (await R.assets.audioKeys('chunks')).length, toasts: R.toasts };
+  });
+  console.log(JSON.stringify(r));
+  expect(r).toMatchObject({ status: 'ready', arms: ['vox'], tracks: ['vox'], clips: ['vox'], kept: 2, left: 0 });
+  expect((r.toasts as string[]).join(' ')).toContain('My Sounds');
+});

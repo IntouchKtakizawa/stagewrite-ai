@@ -228,3 +228,72 @@ for (const [width, height] of [[1280, 800], [1100, 800], [1024, 768], [768, 1024
     expect(await beyond()).toBe(before);
   });
 }
+
+test.describe('on a touch screen', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 1440, height: 900 } });
+  test('two armed tracks leave the transport as high as it was', async ({ page }) => {
+    await template(page, 'Podcast');
+    await page.setViewportSize({ width: 1180, height: 820 });
+    expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
+    const height = () => page.locator('.transport').evaluate((e) => e.getBoundingClientRect().height), before = await height();
+    await armButton(page, 'Host').click();
+    await armButton(page, 'Guest').click({ modifiers: ['Shift'] });
+    await expect(page.locator('.transport-end .in-clip')).toHaveCount(2);
+    expect(await height()).toBe(before);
+    await page.screenshot({ path: test.info().outputPath('touch.png') });
+  });
+});
+
+test('on a phone the recording settings open from the playback options', async ({ page }) => {
+  await template(page, 'Podcast');
+  await armButton(page, 'Host').click();
+  await expect(armButton(page, 'Host')).toHaveAttribute('aria-pressed', 'true');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('.transport-end button').click();
+  await page.getByRole('button', { name: /^Recording input: / }).click();
+  await settings(page).getByRole('combobox', { name: 'Channels' }).selectOption('two');
+  await expect(settings(page).getByRole('combobox', { name: 'Channels' })).toHaveValue('two');
+  await page.screenshot({ path: test.info().outputPath('phone.png') });
+});
+
+test('the settings that the live version stored are taken over', async ({ page }) => {
+  await page.addInitScript(() => { if (!sessionStorage.seeded) { sessionStorage.seeded = 1; localStorage.setItem('sw4:input', JSON.stringify({ device: null, channels: 'two', gain: 0.5, monitor: true, punch: true, delay: 17 })); } });
+  await template(page, 'Vocal recording');
+  await armButton(page, 'Lead vocal').click();
+  await page.getByRole('button', { name: /^Recording input: / }).click();
+  const d = settings(page);
+  await expect(d.getByRole('combobox', { name: 'Channels' })).toHaveValue('two');
+  await expect(d.locator('.rec-gain output')).toHaveText('-6.0 dB');
+  await expect(d.getByRole('group', { name: 'Hear the input' }).getByRole('button', { name: 'With effects' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(d.getByRole('spinbutton', { name: 'Input delay in milliseconds' })).toHaveValue('17');
+  await expect(d.getByRole('switch', { name: /inside the loop region/ })).toHaveAttribute('aria-checked', 'true');
+});
+
+test('a silent input and processing that stayed on are said, an unplugged one is offered again, and the count-in is at hand', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { mic: MediaStreamTrack }, get = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia = async (c) => {
+      const s = await get(c), t = s.getAudioTracks()[0], real = t.getSettings.bind(t);
+      t.getSettings = () => ({ ...real(), echoCancellation: true });
+      w.mic = t;
+      return s;
+    };
+  });
+  const happens = (what: string) => page.evaluate((e) => (window as unknown as { mic: MediaStreamTrack }).mic.dispatchEvent(new Event(e)), what);
+  await template(page, 'Vocal recording');
+  await armButton(page, 'Lead vocal').click();
+  await page.getByRole('button', { name: /^Recording input: / }).click();
+  await expect(settings(page).locator('.rec-warn')).toContainText('The browser keeps echo cancellation on');
+  await happens('mute');
+  await expect(settings(page)).toContainText('The input is silent.');
+  await happens('unmute');
+  await expect(settings(page)).not.toContainText('The input is silent.');
+  await settings(page).getByRole('switch', { name: 'Count-in' }).click();
+  await expect.poll(async () => ((await song(page)) as unknown as { playback: { countIn: boolean } }).playback.countIn).toBe(true);
+  await page.keyboard.press('Escape');
+  await happens('ended');
+  await expect(armButton(page, 'Lead vocal')).toHaveAttribute('aria-pressed', 'false');
+  await page.evaluate(() => navigator.mediaDevices.dispatchEvent(new Event('devicechange')));
+  await page.getByRole('button', { name: 'Arm again' }).click();
+  await expect(armButton(page, 'Lead vocal')).toHaveAttribute('aria-pressed', 'true');
+});

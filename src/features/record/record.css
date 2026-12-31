@@ -25,7 +25,7 @@
 .in-armed .in-device:hover { background: none; text-decoration: underline; }
 .in-levels { display: grid; width: 90px; }
 .in-levels .in-clip { height: 18px; }
-@media (pointer: coarse) { .in-clip, .in-levels .in-clip { width: 44px; height: 44px; } }
+@media (pointer: coarse) { .in-clip { width: 44px; height: 44px; } .in-levels .in-clip { width: 44px; height: 22px; } }
 /* Where the bar has no room for both, the input is watched while a track is armed, and the master meter is in the mixer.
    On a tablet held upright the level is at the edge of the armed track, and the settings are in the menu. */
 @media (max-width: 1240px) { .in-armed ~ .meter { display: none; } .in-armed .in-device { max-width: 112px; } }
