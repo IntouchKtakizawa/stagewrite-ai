@@ -195,3 +195,29 @@ test('an effect comes back by itself when its missing file arrives', async ({ pa
   });
   expect(r).toEqual({ refused: true, before: false, after: true });
 });
+
+test('effects rest while a track is silent, and come back as if they had not', async ({ page }) => {
+  const r = await inPage(page, async (E) => {
+    const { rate } = E, gap = 24, one = E.material(1), at = gap * rate, len = at + 2 * rate;
+    /** A second of sound, a long silence, and the same second again. */
+    const twice = one.map((x: Float32Array) => { const y = new Float32Array(len); y.set(x.subarray(0, rate)); y.set(x.subarray(0, rate), at); return y; });
+    const steady = one.map((x: Float32Array) => { const y = new Float32Array(len); for (let i = 0; i < len; i++) y[i] = x[i % rate]; return y; });
+    const rows: { id: string; before: number; after: number; first: number; saved: number }[] = [];
+    for (const e of E.registry.EFFECTS) {
+      const a = await E.through([E.fx(e.id)], twice), b = e.id === 'reverb' ? await E.through([E.fx(e.id)], steady) : null, y = a.out[0];
+      let first = 0; while (first < rate && Math.abs(y[at + first]) < 1e-4) first++;
+      rows.push({ id: e.id, before: E.db(E.rms(y, 0, 1)), after: E.db(E.rms(y, gap, gap + 1)), first, saved: b ? a.ms / b.ms : 0 });
+    }
+    // Echoes two seconds apart that hardly fades must not be cut off by the rest.
+    const long = await E.through([E.fx('delay', { left: 2000, right: 2000, feedback: 95, mix: 100 })], twice);
+    const echoes: number[] = []; for (let t = 2; t < 22; t += 2) echoes.push(E.db(E.rms(long.out[0], t, t + 1)));
+    return { rows, echoes, errors: long.errors };
+  });
+  console.log(r.rows.map((x) => `${x.id} ${x.before.toFixed(1)}/${x.after.toFixed(1)} ${x.first}`).join(', '));
+  // These sweep slowly, and are elsewhere in their sweep after the silence, with a rest or without one.
+  const sweeps = ['chorus', 'flanger', 'phaser', 'doubler'];
+  for (const x of r.rows) { expect.soft(Math.abs(x.after - x.before), x.id).toBeLessThan(sweeps.includes(x.id) ? 12 : 1); expect.soft(x.first, x.id).toBeLessThan(2400); }
+  expect(r.rows.find((x) => x.id === 'reverb')!.saved).toBeLessThan(0.65);
+  console.log('cost against steady sound', r.rows.find((x) => x.id === 'reverb')!.saved.toFixed(2), 'echoes', r.echoes.map((x) => x.toFixed(1)).join(' '));
+  for (let i = 1; i < r.echoes.length; i++) expect(r.echoes[i] - r.echoes[i - 1]).toBeGreaterThan(-4);
+});

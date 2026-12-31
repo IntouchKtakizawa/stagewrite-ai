@@ -23,7 +23,7 @@ function grow(p, tracks, clips, effects) {
   out.id = `bench${tracks}`; out.name = `Bench ${tracks}`; out.tracks = []; out.clips = []; out.strips = {};
   for (let t = 0; t < tracks; t++) {
     const id = `t${t}`;
-    out.tracks.push({ ...t0, id, name: `Track ${t + 1}`, volume: 0.3 });
+    out.tracks.push({ ...t0, id, name: `Track ${t + 1}`, volume: 1 / tracks });
     for (let c = 0; c < clips; c++) out.clips.push({ ...c0, id: `c${t}_${c}`, trackId: id, start: c * bar, length: 1.9 });
     out.strips[id] = { inserts: FX.slice(0, effects).map((type, i) => ({ id: `i${t}_${i}`, type, on: true, params: {} })), sends: [], output: 'master' };
   }
@@ -37,6 +37,7 @@ try {
     const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage(), cdp = await page.context().newCDPSession(page);
     await page.addInitScript(() => { delete window.showSaveFilePicker; localStorage.setItem('sw3:workspace', JSON.stringify({ mode: 'studio', editor: 'mixer', pane: 'editor' })); });
     for (let i = 0; ; i++) try { await page.goto(`http://localhost:${PORT}/`); break; } catch (e) { if (i > 20) throw e; await new Promise((r) => setTimeout(r, 200)); }
+    await page.getByTestId('arrange-scroll').waitFor();
     const choose = async (file) => { await page.keyboard.press('ControlOrMeta+i'); await page.getByLabel('File to import').setInputFiles(file); };
     const save = async (kind, set) => {
       await page.keyboard.press('ControlOrMeta+e'); await page.getByRole('radio', { name: kind }).check(); await set?.();
@@ -47,8 +48,8 @@ try {
     await choose({ name: 'tone.wav', mimeType: 'audio/wav', buffer: wav(2) });
     await page.getByRole('button', { name: 'Import', exact: true }).click();
     await page.locator('.arr-clip').first().waitFor();
-    const base = JSON.parse((await save(/Song file/)).data.toString()), song = grow(base.project ?? base.song ?? base, tracks, clips, effects);
-    await choose({ name: 'bench.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(base.project ? { ...base, project: song } : base.song ? { ...base, song } : song)) });
+    const base = JSON.parse((await save(/Song file/)).data.toString()), song = grow(base.projects[0], tracks, clips, effects);
+    await choose({ name: 'bench.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...base, projects: [song] })) });
     await page.getByRole('button', { name: 'Import', exact: true }).click();
     await page.getByText(`Bench ${tracks}`).first().waitFor();
     const quick = await save(/Audio/), seconds = (quick.data.length - 44) / (RATE * 2 * 3);

@@ -9,6 +9,13 @@ declare function registerProcessor(name: string, processor: unknown): void;
 declare class AudioWorkletProcessor { readonly port: MessagePort; constructor(options?: unknown); }
 
 const BLOCK = 128;
+/**
+ * An effect rests when nothing has gone in and nothing has come out for this long, which is longer than any
+ * echo can be away. Tracks that are silent for a part of a song then cost next to nothing.
+ */
+const REST_BLOCKS = Math.round((8 * sampleRate) / BLOCK);
+/** -140 dB. */
+const NOTHING = 1e-7;
 /** About thirty readings a second. */
 const METER_BLOCKS = Math.round(sampleRate / BLOCK / 30);
 
@@ -28,6 +35,7 @@ function processorFor(fx: KernelEffect) {
     private watched = false;
     private blocks = 0;
     private broken = false;
+    private quiet = 0;
     private closed = false;
     constructor(options?: unknown) {
       super(options);
@@ -42,12 +50,21 @@ function processorFor(fx: KernelEffect) {
       const target = this.broken ? 0 : parameters.on[0] >= 0.5 ? 1 : 0;
       if (this.wet < 0) this.wet = target;
       const { values } = this;
-      for (const d of fx.params) values[d.id] = parameters[d.id][0];
+      let moved = false;
+      for (const d of fx.params) { const v = parameters[d.id][0]; if (v !== values[d.id]) { values[d.id] = v; moved = true; } }
+      let heard = moved;
+      for (let i = 0; i < n && !heard; i++) heard = inL[i] !== 0 || inR[i] !== 0;
+      if (heard) this.quiet = 0;
+      const resting = this.quiet >= REST_BLOCKS;
       // Kept running while bypassed: its tail and its detectors are right when it comes back.
-      if (!this.broken) {
+      if (resting) { this.wetL.fill(0); this.wetR.fill(0); } else if (!this.broken) {
         try { this.kernel.process(inL, inR, this.wetL, this.wetR, n, values); } catch (e) { this.fail(String(e)); }
         // One bad number would stay in every filter after this one for good.
         if (!Number.isFinite(this.wetL[n - 1] + this.wetR[n - 1])) this.restart();
+      }
+      if (!resting) {
+        this.quiet++;
+        for (let i = 0; i < n; i++) if (Math.abs(this.wetL[i]) > NOTHING || Math.abs(this.wetR[i]) > NOTHING) { this.quiet = 0; break; }
       }
       const step = 1 / (0.01 * sampleRate);
       for (let i = 0; i < n; i++) {
