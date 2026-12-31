@@ -1,12 +1,14 @@
 // A table of metres against every place that has to know where the bars are. Each song has a part in the first metre,
 // one in the second that is played twice, a part whose chords stop in the middle of a bar, and one more in the same metre.
-import { describe, expect, it } from 'vitest';
+import { DOMParser } from 'linkedom';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { layoutSong, renderArrangement } from '../audio/arrange';
 import { buildMidi } from '../audio/midi';
 import { importMidi } from '../audio/midiImport';
 import { chartBars } from '../features/io/chordChart';
 import { gridAt, rulerMarks } from '../features/arrange/layout';
-import { scoreBars } from '../features/score/model';
+import { scoreBars, slashTicks } from '../features/score/model';
+import { exportMusicXml, importMusicXmlDetailed } from '../features/score/musicxml';
 import { barAt, barsUntil, positionAt, snapToGrid, tickOfBar } from '../music/metre';
 import { makeNote } from '../music/notes';
 import { barTicks, groupsLabel, groupStarts, groupUnits, PPQ, sameTs, tsLabel, type TimeSignature } from '../music/timing';
@@ -41,6 +43,8 @@ function lines(p: Project): number[] {
   return out;
 }
 
+beforeAll(() => { (globalThis as { DOMParser?: unknown }).DOMParser = DOMParser; });
+
 describe.each(TABLE)('%s', (_name, a, b) => {
   const p = mixed(a, b), { metres, total, segments } = layoutSong(p), at = lines(p);
   it('has its bar lines in one place for the counter, the ruler, the grid and the bar export', () => {
@@ -67,6 +71,19 @@ describe.each(TABLE)('%s', (_name, a, b) => {
     const back = layoutSong(q);
     expect(back.total).toBe(total);
     expect(lines(q)).toEqual(at);
+  });
+  it('has the same bars after a trip through MusicXML', () => {
+    const { project: q, warnings } = importMusicXmlDetailed(exportMusicXml(p));
+    expect(warnings).toEqual([]);
+    expect(layoutSong(q).total).toBe(total);
+    expect(lines(q)).toEqual(at);
+    expect(q.sections.map((s) => sameTs(sectionSig(q, s), sectionSig(p, p.sections[q.sections.indexOf(s)])))).toEqual([true, true, true, true]);
+  });
+  it('has its slashes on the felt beats and says a new metre before it comes', () => {
+    const bars = scoreBars(p.sections, p.timeSig, 0);
+    for (const x of bars) expect(slashTicks(x)).toEqual(groupStarts(x.ts).filter((t) => t < x.ticks));
+    const change = a.num !== b.num || a.den !== b.den;
+    expect(bars.filter((x) => x.caution).map((x) => x.number)).toEqual(change ? [2] : []);
   });
   it('fills the bar with its felt beats', () => {
     for (const ts of [a, b]) {
