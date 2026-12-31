@@ -270,8 +270,8 @@ test('I: one song made at all three levels, and nothing is lost on the way up or
   const made = await state(), before = await mixdown(page);
   expect(tone(before, 330)).toBeGreaterThan(0.01);
   // Browsers do not add channels in the same order each time, so two mixes at one level differ by a few last bits too.
-  // A compressor and a delay hand that on, so a hundred thousandth, 100 dB below full level, counts as the same.
-  const same = 1e-5;
+  // A compressor and a delay hand that on, up to 1.1e-5 was measured. Less than 5e-5, 86 dB below full level, counts as the same.
+  const same = 5e-5;
   expect(apart(before, await mixdown(page)), 'two mixes at one level').toBeLessThan(same);
 
   // Down to Simple, a reload there, and up again.
