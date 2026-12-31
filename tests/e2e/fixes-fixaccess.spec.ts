@@ -61,7 +61,8 @@ test('a recording is announced when it begins, and again with its length when it
   const [begun] = await heard(page), track = await page.locator('.arr-head').first().getAttribute('aria-label');
   expect(begun).toBe(`Recording on ${track}`);
   await expect(page.locator('.t-btn.rec')).toHaveAttribute('aria-pressed', 'true');
-  await page.waitForTimeout(1500);
+  // The bar of the count-in comes first.
+  await expect(page.locator('.lcd-position')).toContainText('1.4.', { timeout: 15_000 });
   await page.keyboard.press('r');
   await expect.poll(() => heard(page), { timeout: 15_000 }).toHaveLength(2);
   const kept = /^Recording stopped\. (.+) 1 kept, (\d+\.\d) seconds$/.exec((await heard(page))[1])!;

@@ -576,8 +576,8 @@ function place(api: ProjectApi, r: Running, kept: readonly { part: Part; clips: 
   if (again) say('Both takes are kept. Drag across the parts that you want to hear.', { label: 'Show takes', run: () => { showTakes(again, true); } });
   const level = { label: 'Set the level', run: () => desk?.explain?.() }, lostMs = Math.round(Math.max(...there.map((k) => k.lost)) * 1000);
   if (lostMs > 2) say(`The browser could not keep up and lost ${lostMs} ms of sound. Close other tabs before the next take.`, undefined, true);
-  if (clipped.has('device')) say('Too loud, so it is distorted. Turn the microphone or interface down and record again.', level, true);
-  else if (clipped.has('gain')) say('Too loud, so it is distorted. Turn the gain of the input down and record again.', level, true);
+  if (clipped.has('device')) say('Too loud, so it is distorted. Turn the microphone or interface down and record again.', level);
+  else if (clipped.has('gain')) say('Too loud, so it is distorted. Turn the gain of the input down and record again.', level);
 }
 
 // ---------- what was just played ----------

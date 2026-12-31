@@ -210,6 +210,7 @@ export function Lanes({ lines, arrangement, channels, rows, rowH, ppt, zoom, spa
                 );
               })}
             {lines && <div role="gridcell" className="arr-auto-cell"><AutomationLane key={lines.get(c.id)!.target.id} channel={c} target={lines.get(c.id)!.target.id} name={lines.get(c.id)!.target.name} ppt={ppt} span={span} grid={snapping} height={rowH - 1} /></div>}
+            {!lines && !onPads.has(c.id) && (c.kind === 'bus' || (c.kind === 'audio' && !c.take && !drag.clips.some((x) => x.trackId === c.id))) && <span role="gridcell" className="sr-only">Empty</span>}
             {onPads.has(c.id) && <PatternRow blocks={drag.blocks.filter((b) => b.trackId === c.id)} ppt={ppt} span={span} selected={blockIds} onSelect={(id) => { chooseRegions(p, [id]); setUi({ trackId: c.id }); }} />}
           </div>
         );

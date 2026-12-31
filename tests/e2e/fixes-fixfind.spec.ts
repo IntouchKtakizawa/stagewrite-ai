@@ -195,6 +195,7 @@ test('the menu of a recording marks what belongs to Studio', async ({ page }) =>
   await open(page, base('clip'));
   await bring(page, file('Take.wav', wav(1, (t) => 0.4 * sine(220, t))));
   await page.locator('.arr-clip').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'More', exact: true }).click();
   for (const name of [/^Open in sampler/, /^Chop sample/]) await expect(page.getByRole('menuitem', { name })).toContainText('Studio');
 });
 

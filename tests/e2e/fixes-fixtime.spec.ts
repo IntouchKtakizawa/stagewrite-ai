@@ -199,7 +199,7 @@ test('without a microphone the message says so and leads to the input, and who s
   await page.goto('/');
   await page.getByRole('button', { name: 'Record something' }).click();
   await expect.poll(async () => (await whole(page)).playback.countIn).toBe(true);
-  await page.getByRole('button', { name: 'Record audio on Recording' }).click();
+  await page.getByRole('button', { name: 'Record audio on Audio' }).click();
   const message = page.locator('.toast').filter({ hasText: 'No microphone was found. Connect one and try again.' });
   await expect(message).toBeVisible();
   await message.getByRole('button', { name: 'Choose input' }).click();
