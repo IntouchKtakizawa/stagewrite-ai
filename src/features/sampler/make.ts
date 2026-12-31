@@ -26,10 +26,19 @@ export function addPatchTrack({ api, toast }: Pick<Studio, 'api' | 'toast'>, nam
 
 const MISSING = 'This sound is no longer on this device.';
 
+/** Opening and cutting a long sound takes a while, and another song may be open by then. */
+function stillOpen({ api, toast }: Studio, songId: string): boolean {
+  if (api.current().id === songId) return true;
+  toast('Another song was opened, so no track was added.');
+  return false;
+}
+
 export async function makeSamplerTrack(studio: Studio, assetId: string): Promise<boolean> {
+  const song = studio.api.current().id;
   const info = await getAsset(assetId);
   if (!info) { studio.toast(MISSING); return false; }
   const name = plainName(info.name);
+  if (!stillOpen(studio, song)) return false;
   void touchSound(assetId);
   return addPatchTrack(studio, name, newSampler(`asset:${assetId}`, name));
 }
@@ -43,7 +52,8 @@ export async function chopToPads(assetId: string) {
 }
 
 export async function makePadsTrack(studio: Studio, assetId: string): Promise<boolean> {
-  const made = await chopToPads(assetId);
+  const song = studio.api.current().id, made = await chopToPads(assetId);
+  if (!stillOpen(studio, song)) return false;
   if (!made) { studio.toast(MISSING); return false; }
   void touchSound(assetId);
   const done = addPatchTrack(studio, made.patch.name, made.patch);

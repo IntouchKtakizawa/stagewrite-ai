@@ -12,7 +12,7 @@ import { Keyboard } from './Keyboard';
 import { importSounds, touchSound } from './library';
 import { LEAST } from './make';
 import { panName, paramDef, SAMPLER_PARAMS, withParams } from './params';
-import { sayImport, setPatch } from './patch';
+import { hasTrack, sayImport, setPatch } from './patch';
 import { Head, MissingSound } from './shared';
 import { useNotes } from './useNotes';
 import { useSoundDrop } from './useSoundDrop';
@@ -31,6 +31,7 @@ export function KeysEditor({ track, patch }: { track: Track; patch: SamplerPatch
   const set = (change: Record<string, number>, key?: string) => setPatch(studio, track.id, (x) => (x.type === 'sampler' ? withParams(x, change, least) : x), key);
 
   const change = (id: string) => {
+    if (!hasTrack(studio, track.id)) return;
     const after = setPatch(studio, track.id, (x) => (x.type === 'sampler' ? withParams({ ...x, sound: `asset:${id}` }, { start: 0, end: 1, loopStart: 0, loopEnd: 1 }) : x));
     void touchSound(id);
     toast('Changed the sound of this instrument', { label: 'Undo', run: () => { api.undoIfLatest(after); } });

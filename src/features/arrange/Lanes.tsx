@@ -1,4 +1,4 @@
-import { memo, useMemo, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
+import { memo, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import type { Arrangement, ChordSpan } from '../../audio/arrange';
 import { setUi, showEditor, useStudio, useUi } from '../../app/studio';
 import { useTransport } from '../../app/transport';
@@ -83,7 +83,10 @@ export function Lanes({ lines, arrangement, channels, rows, rowH, ppt, zoom, spa
   }, [span, p.timeSig, zoom, ppt, height]);
 
   const open = (id: string) => showEditor(channels.find((c) => c.id === id)?.kind === 'audio' ? 'audio' : id === 'drums' || channels.find((c) => c.id === id)?.kind === 'drum' ? 'drums' : isBand(id) ? 'chords' : 'piano');
+  // Dragging captures the pointer, so the click that ends it lands on the lanes and not on the clip.
+  const dragged = useRef(false);
   const onClick = (e: MouseEvent) => {
+    if (dragged.current) { dragged.current = false; return; }
     const t = e.target as HTMLElement;
     // The press already chose the clip.
     if (t.closest('[data-clip]')) { if (t.closest('[data-grip="takes"]')) onClipMenu(t.getBoundingClientRect(), true); return; }
@@ -149,7 +152,7 @@ export function Lanes({ lines, arrangement, channels, rows, rowH, ppt, zoom, spa
   return (
     <div className="arr-lanes" role="grid" aria-label="Regions. Arrow keys choose a track and a section, Enter opens the editor" aria-rowcount={channels.length} tabIndex={0} data-owns-arrows
       aria-activedescendant={clipIds.size ? `clip-${[...clipIds][0]}` : block ? `block-${block.id}` : selectedRow >= 0 ? `arr-${selectedRow}-${active}-0` : undefined} style={{ height, width }} onClick={onClick} onDoubleClick={onDouble} onContextMenu={onMenu} onKeyDown={onKey}
-      onPointerDown={(e: PointerEvent) => { drag.onPointerDown(e); }} onPointerMove={drag.onPointerMove} onPointerUp={drag.onPointerUp} onPointerCancel={drag.cancel}>
+      onPointerDown={(e: PointerEvent) => { dragged.current = false; drag.onPointerDown(e); }} onPointerMove={drag.onPointerMove} onPointerUp={() => { dragged.current = drag.onPointerUp(); }} onPointerCancel={drag.cancel}>
       <svg className="arr-grid" width={width} height={height} aria-hidden><path className="beats" d={grid.beats} /><path className="bars" d={grid.bars} /></svg>
       {rows.map((row) => {
         const c = channels[row];

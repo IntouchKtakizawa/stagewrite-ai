@@ -76,5 +76,7 @@ describe('where a sound is used', () => {
     vi.stubGlobal('indexedDB', undefined);
     const { usage } = await start();
     expect((await usage.findUsage([id(1)])).complete).toBe(false);
+    // An empty answer would make every recording look unused, and "Delete all" would take them.
+    await expect((await import('./library')).storedTexts()).rejects.toThrow(/cannot be opened/);
   });
 });

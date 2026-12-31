@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { assetsPersist } from './state/assets';
 import { decodeShare, isTouched, newProject, useProject, type Project } from './state/project';
 import { getSong, upsertSong, writeJournal, type StartReport } from './state/library';
 import { engine, type LoadResult, type TransportOptions } from './audio/engine';
 import { renderArrangement } from './audio/arrange';
-import { connectRecorder, disarm, getRecording, recoverTake, stopRecording, strandedTakes } from './app/recording';
+import { connectRecorder, disarm, getRecording, recoverTake, stopRecording, strandedTakes, useRecording } from './app/recording';
 import type { AudioClip } from './state/daw';
 import { withoutUnder } from './state/recording';
 import { deskOf, mixLevels } from './audio/mix';
@@ -14,7 +15,7 @@ import { TransportBar } from './app/TransportBar';
 import { Workspace } from './app/Workspace';
 import { MobileNav } from './app/MobileNav';
 import { useGlobalCommands } from './app/globalCommands';
-import { installShortcuts } from './app/commands';
+import { installEscape, installShortcuts } from './app/commands';
 import { audition, useAudition } from './app/audition';
 import { getTransport, setTransportStatus, useTransport } from './app/transport';
 import { setUi, showEditor, StudioContext, useUi, type DialogId, type Spelling, type Studio, type ThemePref } from './app/studio';
@@ -130,10 +131,13 @@ export default function App({ report }: { report: StartReport }) {
   useEffect(() => { optRef.current = options; audition.stop(); }, [options, arrangement]);
   /** While recording: which recordings of the song stay silent, because they are being replaced. */
   const replacing = useRef<((song: Project) => AudioClip[]) | null>(null);
+  /** Whether that recording goes round the loop. Punching in goes straight through. */
+  const looping = useRef(false);
   useEffect(() => {
     if (auditioning) return;
     const clips = getRecording().status === 'recording' ? replacing.current?.(p) : undefined;
-    engine.update(options(), clips ? { ...arrangement, clips } : arrangement);
+    const o = options();
+    engine.update(clips ? { ...o, open: true, loop: looping.current ? o.loop : null } : o, clips ? { ...arrangement, clips } : arrangement);
   }, [options, arrangement, auditioning, p]);
 
   // Decide from refs, not render state, so rapid taps can never leave audio running behind a "Play" button.
@@ -165,6 +169,7 @@ export default function App({ report }: { report: StartReport }) {
       setTransportStatus('loading');
       try {
         const opts = optRef.current(), song = api.current();
+        looping.current = r.loop;
         replacing.current = (x) => withoutUnder(x, r.trackId, r.from, r.to).filter((c) => !c.mute).sort((a, b) => a.start - b.start);
         const res = await engine.start({ ...renderArrangement(song), clips: replacing.current(song) }, { ...opts, open: true, loop: r.loop ? opts.loop : null }, from);
         reportLoad(res);
@@ -185,6 +190,11 @@ export default function App({ report }: { report: StartReport }) {
       } }, true);
     }).catch(() => { /* asked again next time */ });
   }, [toast]);
+  // The input belongs to a track: when that is gone, so is the reason to listen.
+  const armed = useRecording((r) => (r.status === 'ready' || r.status === 'opening' ? r.armed : null));
+  useEffect(() => { if (armed && !api.current().tracks.some((t) => t.id === armed)) disarm(); }, [api, armed, p.id, p.tracks]);
+  // Without a database, sounds are gone when the page closes, and nothing else would say so.
+  useEffect(() => { void assetsPersist().then((ok) => { if (!ok) toast('Sounds cannot be stored on this device right now. Recordings and imports are lost when this page closes, unless you export the song as a package.', undefined, true); }); }, [toast]);
   const goToStart = useCallback(() => {
     const seg = arrRef.current.segments.find((s) => s.sectionIndex === api.current().activeSection);
     engine.seek(getTransport().scope === 'section' && seg ? seg.start : 0);
@@ -192,6 +202,7 @@ export default function App({ report }: { report: StartReport }) {
   useEffect(() => () => { audition.stop(); engine.stop(); }, []);
   useEffect(() => { if (mode !== 'tune') return; if (getRecording().status === 'recording') void stopRecording(); else if (engine.playing) engine.stop(); }, [mode]);
   useEffect(installShortcuts, []);
+  useEffect(installEscape, []);
 
   const watching = useRef(false);
   useEffect(() => {

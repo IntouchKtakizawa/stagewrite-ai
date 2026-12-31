@@ -16,7 +16,7 @@ import { changeSound, importSounds, tempoOfSound, touchSound, useLibrary } from 
 import { chopToPads, LEAST } from './make';
 import { PadGrid } from './PadGrid';
 import { panName } from './params';
-import { sayImport, setPatch, useFacts } from './patch';
+import { hasTrack, sayImport, setPatch, useFacts } from './patch';
 import { FileButton, Head, MissingSound, SoundSelect } from './shared';
 import { useNotes } from './useNotes';
 import { usePadKeys } from './usePadKeys';
@@ -71,6 +71,7 @@ export function PadsEditor({ track, patch }: { track: Track; patch: PadsPatch })
   const chopOther = async (id: string) => {
     const made = await chopToPads(id).catch(() => null);
     if (!made) { toast('This sound cannot be played.'); return; }
+    if (!hasTrack(studio, track.id)) return;
     const after = edit(() => made.patch);
     void touchSound(id);
     setChosen(PAD_BASE); setBank(0);

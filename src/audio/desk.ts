@@ -7,6 +7,7 @@
 //
 // Effects may answer late (see `latency`). Every connection is held back until it lines up with the
 // latest one that ends in the same place, so parallel paths never smear.
+import { pluginOf } from './plugins/catalogue';
 import type { AutomationLane, ChannelStrip, Insert } from '../state/daw';
 import { EMPTY_STRIP } from '../state/daw';
 import { laneRamps, laneValue } from './automation';
@@ -100,6 +101,8 @@ export class Desk {
     } else if (old.master.volume !== spec.master.volume || old.lanes !== spec.lanes) this.tail.input.gain.setTargetAtTime(this.masterLevel, this.ctx.currentTime, 0.015);
     for (const b of spec.buses) this.channel(b.id);
     for (const c of this.channels.values()) this.fit(c);
+    // How late a plugin is, is only known once it is there.
+    if (Object.values(spec.strips).some((s) => s.inserts.some((i) => pluginOf(i.type)))) { this.measure(); for (const c of this.channels.values()) this.fit(c); }
   }
   private get masterLevel() { return this.held.get(MASTER)?.has('volume') ? 1 : this.spec.master.volume; }
 
@@ -108,7 +111,7 @@ export class Desk {
   /** Work out how late every channel is, from the sources to the master. */
   private measure() {
     const { strips, buses } = this.spec, rate = this.ctx.sampleRate;
-    const own = (id: string) => (strips[id]?.inserts ?? []).reduce((n, i) => { const e = effectOf(i.type); return n + (this.failed.has(i.id) ? 0 : e?.latency ? Math.round(e.latency(rate)) / rate : this.channels.get(id)?.fx.get(i.id)?.latency ?? 0); }, 0);
+    const own = (id: string) => (strips[id]?.inserts ?? []).reduce((n, i) => { const e = effectOf(i.type); return n + (this.failed.has(i.id) ? 0 : e?.latency ? Math.round(e.latency(rate)) / rate : this.node(id, i.id)?.latency ?? 0); }, 0);
     this.lateness = new Map();
     this.arrival = new Map();
     const busIds = new Set(buses.map((b) => b.id)), ids = Object.keys(strips).filter((id) => id !== MASTER);

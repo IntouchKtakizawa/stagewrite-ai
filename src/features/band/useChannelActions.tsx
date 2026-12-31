@@ -52,7 +52,7 @@ export function useChannelActions() {
   };
   const duplicate = (id: string) => {
     const copy = uid();
-    update((prev) => duplicateTrack(prev, id, copy));
+    if (!update((prev) => duplicateTrack(prev, id, copy)).tracks.some((t) => t.id === copy)) { toast('The song has no room for a copy of this track.'); return; }
     setUi({ trackId: copy });
   };
   const remove = (id: string) => {

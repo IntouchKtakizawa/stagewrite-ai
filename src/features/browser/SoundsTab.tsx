@@ -75,7 +75,7 @@ export function SoundsTab() {
       title: 'Delete sound', text: `Delete “${info.name}”? No song uses it. This frees ${size(info.size)} and cannot be undone.`, action: 'Delete', danger: true,
       run: () => {
         if (preview.id === info.id) stopPreview();
-        deleteSound(info.id, api.current(), api.states()).then((r) => { if (r.done) toast(`Deleted “${info.name}”`); else setInUse({ name: info.name, lines: describeUses(r.uses.get(info.id) ?? []), complete: r.complete }); }, () => toast('The sound could not be deleted.'));
+        deleteSound(info.id, api.current(), api.states()).then((r) => { if (r.done) toast(`Deleted “${info.name}”`); else setInUse({ name: info.name, lines: describeUses(r.uses.get(info.id) ?? []), complete: r.complete }); }, (e: unknown) => toast(e instanceof Error && e.message.startsWith('StageWrite') ? e.message : 'The sound could not be deleted.'));
       },
     });
   };

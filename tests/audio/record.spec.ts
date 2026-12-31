@@ -124,3 +124,56 @@ test('a discarded recording leaves nothing behind', async ({ page }) => {
   });
   expect(r).toEqual({ clips: 0, left: 0, status: 'ready', playing: false });
 });
+
+test('stopping before playback has begun records nothing, and does not use the place of what played before', async ({ page }) => {
+  const r = await inPage(page, async (R) => {
+    await R.rec.arm('vox'); await R.rec.startRecording(); await R.wait(1500); await R.rec.stopRecording();
+    const before = JSON.stringify(R.vox());
+    const starting = R.rec.startRecording();
+    while (R.rec.getRecording().status !== 'recording') await R.wait(0);
+    await R.rec.stopRecording(); await starting;
+    return { same: JSON.stringify(R.vox()) === before, left: (await R.assets.audioKeys('chunks')).length + (await R.assets.audioKeys('takes')).length, status: R.rec.getRecording().status, playing: R.engine.playing };
+  });
+  expect(r).toEqual({ same: true, left: 0, status: 'ready', playing: false });
+});
+
+test('recording waits for the measuring of the delay, which would take its sound away', async ({ page }) => {
+  const r = await inPage(page, async (R) => {
+    await R.rec.arm('vox');
+    const measuring = R.rec.measureInput();
+    await R.rec.startRecording();
+    const during = R.rec.getRecording().status;
+    await measuring;
+    await R.rec.startRecording(); await R.wait(1500); await R.rec.stopRecording();
+    return { during, clips: R.vox().length };
+  });
+  expect(r).toEqual({ during: 'ready', clips: 1 });
+});
+
+test('a recording that cannot be saved can be had again, to its last moment', async ({ page }) => {
+  const r = await inPage(page, async (R) => {
+    await R.rec.arm('vox'); await R.rec.startRecording(); await R.wait(2700);
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (this: IDBObjectStore, ...a: [unknown, IDBValidKey?]) { if (this.name === 'data') throw new DOMException('full', 'QuotaExceededError'); return put.apply(this, a); };
+    await R.rec.stopRecording();
+    IDBObjectStore.prototype.put = put;
+    const said = R.toasts.at(-1), clips = R.vox().length, [t] = await R.rec.strandedTakes(), id = t && await R.rec.recoverTake(t);
+    return { said, clips, seconds: id ? (await R.assets.getAsset(id)).seconds : 0 };
+  });
+  console.log(JSON.stringify(r));
+  expect(r.said).toMatch(/could not be saved.*offered again/);
+  expect(r.clips).toBe(0);
+  expect(r.seconds).toBeGreaterThan(2.6);
+});
+
+test('importing a file again repairs a damaged one', async ({ page }) => {
+  const r = await inPage(page, async (R) => {
+    const good = new Uint8Array(1000).map((_, i) => i % 251).buffer, about = { name: 'x', mime: 'audio/wav', kind: 'import', seconds: 1, sampleRate: 48000, channels: 1 };
+    const { id } = await R.assets.putAsset(good, about), bad = new Uint8Array(good.slice(0)); bad[500] ^= 255;
+    await R.assets.writeAudio([['data', id, bad.buffer]]);
+    const damaged = await R.assets.damagedAssets([id]);
+    await R.assets.putAsset(good, about);
+    return { damaged: damaged.length, after: (await R.assets.damagedAssets([id])).length };
+  });
+  expect(r).toEqual({ damaged: 1, after: 0 });
+});

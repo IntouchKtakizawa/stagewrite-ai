@@ -40,13 +40,15 @@ let opening: Promise<IDBDatabase | null> | null = null;
 function open(): Promise<IDBDatabase | null> {
   opening ??= new Promise<IDBDatabase | null>((ok) => {
     let req: IDBOpenDBRequest;
-    const timer = setTimeout(() => ok(null), OPEN_TIMEOUT_MS);
+    let late = false;
+    const timer = setTimeout(() => { late = true; ok(null); }, OPEN_TIMEOUT_MS);
     try { req = indexedDB.open(DB_NAME, 1); } catch { clearTimeout(timer); ok(null); return; }
     req.onupgradeneeded = () => { for (const s of STORES) if (!req.result.objectStoreNames.contains(s)) req.result.createObjectStore(s); };
     req.onerror = () => { clearTimeout(timer); ok(null); };
     req.onsuccess = () => {
       clearTimeout(timer);
       const db = req.result;
+      if (late) { db.close(); return; }
       db.onversionchange = () => { db.close(); opening = null; };
       db.onclose = () => { opening = null; };
       ok(db);
@@ -99,15 +101,15 @@ export const assetsChanged = () => changed.forEach((fn) => fn());
 /** Store a file. When the same contents are already there, the stored entry is returned unchanged. */
 export async function putAsset(bytes: ArrayBuffer, about: Omit<AssetInfo, 'id' | 'size' | 'created'>, peaks?: Peaks): Promise<AssetInfo> {
   const id = await contentId(bytes);
-  const [known, data] = await Promise.all([getAsset(id), hasData(id)]);
-  if (known && data) return known;
+  const [known, stored] = await Promise.all([getAsset(id), assetBytes(id)]);
+  // The stored bytes are looked at too: importing a file again is how a damaged one is repaired.
+  if (known && stored && stored.byteLength === bytes.byteLength && (await contentId(stored)) === id) return known;
   const info: AssetInfo = known ?? { ...about, id, size: bytes.byteLength, created: Date.now() };
   await writeAudio([['info', id, info], ['data', id, bytes], ...(peaks ? [['peaks', id, peaks] as [AudioStore, string, unknown]] : [])]);
   assetsChanged();
   return info;
 }
 
-const hasData = async (id: string) => (await audioKeys('data', id)).includes(id);
 export const getAsset = (id: string) => readAudio<AssetInfo>('info', id);
 export const assetBytes = (id: string) => readAudio<ArrayBuffer>('data', id);
 export const listAssets = () => listAudio<AssetInfo>('info');

@@ -828,6 +828,7 @@ export async function otherTabsOpen(): Promise<boolean | null> {
  * Rejects when any of it cannot be read, because a gap would look like nothing being there.
  */
 export async function storedTexts(): Promise<string[]> {
+  if (!db.persistent) throw new Error('The song database cannot be opened.');
   const out: string[] = [];
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i);

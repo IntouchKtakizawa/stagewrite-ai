@@ -20,6 +20,7 @@
 
 ### Changed
 
+- Escape lets go of anything that is being dragged and leaves it as it was.
 - The content security policy allows WebAssembly (`'wasm-unsafe-eval'`), which stretching sound needs. It does not allow scripts from text.
 
 ## 3.0.0

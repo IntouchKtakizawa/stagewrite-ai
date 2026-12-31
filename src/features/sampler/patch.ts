@@ -5,6 +5,9 @@ import type { Patch } from '../../state/daw';
 import { updateTrack } from '../../state/project';
 import { listenTo, useLibrary, type Imported, type MusicalKey, type Sound } from './library';
 
+/** Whether the track is still in the open song. It may be gone after something slow. */
+export const hasTrack = (studio: Studio, trackId: string) => studio.api.current().tracks.some((t) => t.id === trackId);
+
 /** Change the patch of a track in the newest version of the song. `key` joins changes that follow each other into one step of undo. */
 export function setPatch(studio: Studio, trackId: string, change: (p: Patch) => Patch, key?: string) {
   return studio.api.update((p) => { const t = p.tracks.find((x) => x.id === trackId); if (!t?.patch) return p; const next = change(t.patch); return next === t.patch ? p : updateTrack(p, trackId, { patch: next }); }, key ? { key } : undefined);

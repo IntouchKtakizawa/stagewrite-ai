@@ -8,6 +8,7 @@ import { forgetAsset, importAudio, loadAsset } from '../../audio/clips/buffers';
 import { uid } from '../../music/theory';
 import { deleteAssets, dropAudio, getAsset, listAssets, listAudio, onAssets, readAudio, writeAudio, type AssetInfo } from '../../state/assets';
 import { parsePatch, type Patch } from '../../state/daw';
+import { otherTabsOpen } from '../../state/library';
 import type { Project } from '../../state/project';
 import { findUsage, type Use } from '../../state/usage';
 
@@ -151,6 +152,8 @@ export type Deletion = { done: true } | { done: false; uses: Map<string, Use[]>;
 /** Looks once more for uses at the last moment, and deletes nothing when there are any or when it cannot be sure. */
 export async function deleteSound(id: string, open: Project, undo: readonly Project[]): Promise<Deletion> {
   const { uses, complete } = await findUsage([id], [open], undo);
+  // Another tab may have taken the sound out of a song and can still bring it back with Undo.
+  if (await otherTabsOpen()) throw new Error('StageWrite is open in another tab, which may need this sound. Close it first.');
   if (uses.size || !complete) return { done: false, uses, complete };
   await inTurn(async () => { await dropAudio([['sounds', `sound:${id}`]]); await deleteAssets([id]); });
   forgetAsset(id);

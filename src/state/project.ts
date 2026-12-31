@@ -1,3 +1,4 @@
+import { DAW_LIMITS } from './daw';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { generateProgression, GENRES, transposeChord, uid, type Chord } from '../music/theory';
 import { clampPitch, type NoteEvent } from '../music/notes';
@@ -203,9 +204,12 @@ export function moveTrack(p: Project, from: number, to: number): Project {
 export function duplicateTrack(p: Project, id: string, copyId = uid()): Project {
   const at = p.tracks.findIndex((t) => t.id === id);
   if (at < 0 || p.tracks.length >= LIMITS.tracks) return p;
+  const copied = copyChannel(p, id, copyId);
+  // What is over a limit would be cut off when the song is opened next.
+  if (copied.clips.length > DAW_LIMITS.clips || copied.blocks.length > DAW_LIMITS.blocks || copied.automation.length > DAW_LIMITS.lanes) return p;
   const copy: Track = { ...p.tracks[at], id: copyId, name: `${p.tracks[at].name.slice(0, LIMITS.trackName - 5)} copy`, solo: false };
   return {
-    ...p, ...copyChannel(p, id, copyId), tracks: [...p.tracks.slice(0, at + 1), copy, ...p.tracks.slice(at + 1)],
+    ...p, ...copied, tracks: [...p.tracks.slice(0, at + 1), copy, ...p.tracks.slice(at + 1)],
     sections: p.sections.map((s) => (s.notes[id]?.length ? { ...s, notes: { ...s.notes, [copyId]: s.notes[id].map((n) => ({ ...n, id: uid() })) } } : s)),
   };
 }

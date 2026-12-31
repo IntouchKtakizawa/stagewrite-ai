@@ -2,7 +2,7 @@
 import type { TempoMap } from '../music/tempo';
 import { uid } from '../music/theory';
 import { clipEnd, splitClips } from './clips';
-import { MIN_CLIP_SECONDS, newClip, type AudioClip } from './daw';
+import { DAW_LIMITS, MIN_CLIP_SECONDS, newClip, type AudioClip } from './daw';
 import type { Project } from './project';
 
 /** From `time` of the audio clock on, the song ran from `tick`. */
@@ -65,7 +65,7 @@ export function clipsFrom(r: Recorded): AudioClip[] {
 
 const legTicks = (r: Recorded, c: AudioClip) => r.legs[0].tempo.after(c.start, c.length) - c.start;
 
-/** Add new recordings. What was there on the track before stays as another take, silent under the new one. */
+/** Add new recordings, unless the song has no room for them. What was there on the track before stays as another take, silent under the new one. */
 export function addRecording(p: Project, clips: readonly AudioClip[]): Project {
   if (!clips.length) return p;
   const { trackId } = clips[0], start = Math.min(...clips.map((c) => c.start)), end = Math.max(...clips.map((c) => clipEnd(p, c)));
@@ -74,6 +74,7 @@ export function addRecording(p: Project, clips: readonly AudioClip[]): Project {
   if (under(p).length) for (const at of [start, end]) next = splitClips(next, under(next).map((c) => c.id), at).project;
   const covered = new Set(under(next).filter((c) => c.start >= start - 2 && clipEnd(next, c) <= end + 2).map((c) => c.id));
   const takes = covered.size ? clips[0].takes ?? uid() + uid() : clips[0].takes;
+  if (next.clips.length + clips.length > DAW_LIMITS.clips) return p;
   return { ...next, clips: [...next.clips.map((c) => (covered.has(c.id) ? { ...c, mute: true, takes } : c)), ...clips.map((c) => ({ ...c, takes }))] };
 }
 

@@ -142,7 +142,7 @@ export function useClipActions() {
   const why = 'no recording is selected';
   const commands: Command[] = [
     { id: 'clip.import', label: 'Import audio to the timeline…', menu: 'File', group: 'io', keys: ['Alt+I'], run: pick },
-    { id: 'clip.split', label: 'Split recording at the playhead', menu: 'Edit', group: 'clip', keys: ['Alt+K'], enabled: some, why, run: split },
+    { id: 'clip.split', label: 'Split recording at the playhead', menu: 'Edit', group: 'clip', keys: ['Alt+P'], enabled: some, why, run: split },
     { id: 'clip.duplicate', label: 'Duplicate recording', menu: 'Edit', group: 'clip', keys: ['Alt+Shift+D'], enabled: some, why, run: duplicate },
     { id: 'clip.reverse', label: 'Reverse recording', menu: 'Edit', group: 'clip', enabled: some, why, run: reverse },
     { id: 'clip.normalise', label: 'Normalise recording', menu: 'Edit', group: 'clip', enabled: some, why, run: normalise },

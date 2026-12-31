@@ -1,7 +1,8 @@
-import { useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
+import { useCallback, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import { useStudio } from '../../app/studio';
 import { laneValue } from '../../audio/automation';
 import { engine } from '../../audio/engine';
+import type { Project } from '../../state/schema';
 import { MenuPopup, type MenuItem } from '../../components/Menu';
 import type { Curve } from '../../state/daw';
 import { addLane, addPoint, laneOf, movePoints, removePoints, setCurve, targetValue } from '../../state/mixer';
@@ -11,7 +12,7 @@ import { heightOf, linePath, valueAt, valueText } from './automation';
 import type { Span } from './layout';
 
 const PAD = 7, CURVES: [Curve, string][] = [['linear', 'Straight to the next point'], ['smooth', 'Smooth to the next point'], ['hold', 'Hold until the next point']];
-interface Drag { ids: ReadonlySet<string>; x: number; y: number; ticks: number; value: number; moved: boolean; /** The point under the pointer, which snaps. */ lead: string; only: string | null }
+interface Drag { ids: ReadonlySet<string>; x: number; y: number; ticks: number; value: number; moved: boolean; /** The point under the pointer, which snaps. */ lead: string; only: string | null; /** A point that is only added when the pointer is let go. */ fresh?: { id: string; tick: number; value: number } }
 
 /** The line of one control over a track. A press on it adds a point, a drag moves the chosen ones. */
 export function AutomationLane({ channel: c, target, name, ppt, span, unit, height }: { channel: Channel; target: string; name: string; ppt: number; span: Span; unit: number; height: number }) {
@@ -22,7 +23,19 @@ export function AutomationLane({ channel: c, target, name, ppt, span, unit, heig
   const show = (d: Drag | null) => { live.current = d; setDrag(d); };
   const inner = height - 2 * PAD;
   // While dragging, the song stays as it is and the line is drawn as it will be.
-  const shown = useMemo(() => (lane && drag?.moved ? laneOf(movePoints(p, lane.id, drag.ids, drag.ticks, drag.value), c.id, target) ?? lane : lane), [p, lane, drag, c.id, target]);
+  const dragged = useCallback((song: Project, d: Drag): Project => {
+    let next = song;
+    if (d.fresh) {
+      next = addLane(song, c.id, target);
+      const l = laneOf(next, c.id, target);
+      if (!l) return song;
+      // A new line starts level, so only what is after the new point changes.
+      next = addPoint(next, l.id, d.fresh.tick, d.fresh.value, 'linear', d.fresh.id);
+    }
+    const l = laneOf(next, c.id, target);
+    return l && d.moved ? movePoints(next, l.id, d.ids, d.ticks, d.value) : next;
+  }, [c.id, target]);
+  const shown = useMemo(() => (drag && (drag.moved || drag.fresh) ? laneOf(dragged(p, drag), c.id, target) ?? lane : lane), [p, lane, drag, dragged, c.id, target]);
   const path = useMemo(() => (shown?.points.length ? linePath(shown, target, ppt, span, height, PAD) : ''), [shown, target, ppt, span, height]);
   const y = (v: number) => PAD + (1 - heightOf(target, v)) * inner;
   const place = (e: { clientX: number; clientY: number }) => { const r = box.current!.getBoundingClientRect(); return { tick: Math.max(0, (e.clientX - r.left) / ppt), height: 1 - (e.clientY - r.top - PAD) / inner }; };
@@ -42,20 +55,14 @@ export function AutomationLane({ channel: c, target, name, ppt, span, unit, heig
     }
     if (e.shiftKey) return;
     const at = place(e), tick = snap(at.tick, free), id = uid() + uid(), value = valueAt(target, at.height);
-    const after = api.update((prev) => {
-      const on = addLane(prev, c.id, target), l = laneOf(on, c.id, target);
-      if (!l) return prev;
-      // A new line starts level, so only what is after the new point changes.
-      return addPoint(on, l.id, tick, value, 'linear', id);
-    });
-    const made = laneOf(after ?? api.current(), c.id, target)?.points.find((q) => q.tick === tick);
-    if (!made) return;
-    setChosen(new Set([made.id]));
-    show({ ids: new Set([made.id]), x: e.clientX, y: e.clientY, ticks: 0, value: 0, moved: false, lead: made.id, only: null });
+    const d: Drag = { ids: new Set(), x: e.clientX, y: e.clientY, ticks: 0, value: 0, moved: false, lead: '', only: null, fresh: { id, tick, value } };
+    const made = laneOf(dragged(api.current(), d), c.id, target)?.points.find((q) => q.tick === tick);
+    if (made) show({ ...d, ids: new Set([made.id]), lead: made.id });
   };
   const move = (e: PointerEvent) => {
-    const d = live.current, l = laneOf(api.current(), c.id, target), lead = l?.points.find((q) => q.id === d?.lead);
-    if (!d || !lead) return;
+    const d = live.current, l = d && laneOf(dragged(api.current(), { ...d, moved: false }), c.id, target), lead = l?.points.find((q) => q.id === d?.lead);
+    // A finger that moves scrolls the song. Only points themselves can be dragged with it.
+    if (!d || !lead || (d.fresh && e.pointerType === 'touch')) return;
     const dx = e.clientX - d.x, dy = e.clientY - d.y;
     if (!d.moved && Math.hypot(dx, dy) < 3) return;
     const ticks = snap(lead.tick + dx / ppt, e.metaKey || e.ctrlKey) - lead.tick;
@@ -64,8 +71,9 @@ export function AutomationLane({ channel: c, target, name, ppt, span, unit, heig
   const up = () => {
     const d = live.current;
     show(null);
-    if (!d || !lane) return;
-    if (d.moved) api.update((prev) => movePoints(prev, lane.id, d.ids, d.ticks, d.value)); else if (d.only) setChosen(new Set([d.only]));
+    if (!d) return;
+    if (d.fresh) setChosen(d.ids);
+    if (d.moved || d.fresh) api.update((prev) => dragged(prev, d)); else if (d.only) setChosen(new Set([d.only]));
   };
 
   const points = lane?.points ?? [], first = points.find((q) => chosen.has(q.id));

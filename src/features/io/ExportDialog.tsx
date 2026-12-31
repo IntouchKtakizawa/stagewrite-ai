@@ -176,7 +176,11 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
       case 'package': return finish(await saveWork(`${name}.stagewrite`, FILE_KINDS.package, () => work((w) => packSong(p, w).then((r) => r.blob))), 'Package');
       case 'song': return finish(await saveFile(songJson(p), `${name}.json`, FILE_KINDS.json), 'Song file');
       case 'backup':
-        if (songsWithSound && withSound) return finish(await saveWork(backupName().replace('.json', '.stagewrite'), FILE_KINDS.package, () => work(async (w) => (await packLibrary((await fullBackup(p)).json, w)).blob)), 'Backup');
+        if (songsWithSound && withSound) {
+          let missing = 0;
+          const outcome = await saveWork(backupName().replace('.json', '.stagewrite'), FILE_KINDS.package, () => work(async (w) => { const r = await packLibrary((await fullBackup(p)).json, w); missing = r.missing.length; return r.blob; }));
+          return finish(outcome, 'Backup', missing ? `, without ${missing} sound file${missing === 1 ? '' : 's'} that ${missing === 1 ? 'is' : 'are'} not on this device` : '');
+        }
         return finish(await saveFile(backupJson(songs), backupName(), FILE_KINDS.json), 'Backup');
     }
   };

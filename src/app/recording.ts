@@ -83,6 +83,10 @@ async function listDevices() {
 }
 if (typeof navigator !== 'undefined') navigator.mediaDevices?.addEventListener?.('devicechange', () => { if (state.status !== 'idle') void listDevices(); });
 
+/** The input went away while a recording was being saved. */
+let gone = false;
+/** The delay of the input is being measured, which listens to the same input. */
+let measuring = false;
 let opening = 0;
 async function open(): Promise<boolean> {
   const mine = ++opening;
@@ -106,6 +110,7 @@ const route = () => input?.monitor(state.monitor && state.armed ? engine.channel
 
 async function lost() {
   const was = state.status;
+  if (was === 'saving') { gone = true; return; }
   if (was === 'recording') { desk?.toast('The input was disconnected. What was recorded until then is kept.', undefined, true); await stopRecording(); }
   disarm();
   set({ error: 'The input was disconnected.' });
@@ -125,7 +130,7 @@ export function disarm() {
 }
 export function setInput(patch: Partial<Saved>) {
   const device = (patch.device !== undefined && patch.device !== state.device) || (patch.channels !== undefined && patch.channels !== state.channels);
-  if (device && (state.status === 'recording' || state.status === 'saving')) return;
+  if (device && (measuring || state.status === 'recording' || state.status === 'saving')) return;
   // A measured delay belongs to the device it was measured on.
   set({ ...patch, ...(patch.device !== undefined && patch.device !== state.device && patch.delay === undefined ? { delay: null } : {}) });
   try { const { device: d, channels, gain, monitor, punch, delay } = state; localStorage.setItem(KEY, JSON.stringify({ device: d, channels, gain, monitor, punch, delay } satisfies Saved)); } catch { /* kept until the page closes */ }
@@ -137,7 +142,7 @@ export function setInput(patch: Partial<Saved>) {
 // ---------- one recording ----------
 
 const MAX_SECONDS = 45 * 60;
-interface Running { take: TakeInfo; name: string; punch: { start: number; end: number } | null; latency: number; chunk: number; pending: CaptureBlock[]; writes: Promise<void>; full: boolean; unlock: () => void; limit: number }
+interface Running { take: TakeInfo; name: string; punch: { start: number; end: number } | null; latency: number; chunk: number; pending: CaptureBlock[]; writes: Promise<void>; full: boolean; begun: boolean; unlock: () => void; limit: number }
 let run: Running | null = null;
 /** Peaks of the recording so far, for drawing it while it grows. `time` is on the audio clock, as heard. */
 export const livePeaks: { time: number; peak: number }[] = [];
@@ -155,10 +160,12 @@ function persist(r: Running) {
   const b = joinBlocks(r.pending, r.take.sampleRate);
   r.pending = [];
   const row: Chunk = { frame: Math.round(b.from * r.take.sampleRate), channels: b.channels }, key = chunkKey(r.take.id, r.chunk++);
-  r.writes = r.writes.then(() => writeAudio([['chunks', key, row]])).catch(() => {
-    if (!r.full) desk?.toast('The disk is full. This recording goes on in memory only: stop soon, and make room.', undefined, true);
-    r.full = true;
-  });
+  r.writes = r.writes.then(() => writeAudio([['chunks', key, row]])).catch(() => spill(r));
+}
+/** Nothing more of this recording reaches the disk. */
+function spill(r: Running) {
+  if (!r.full) desk?.toast('The disk is full or cannot be written to. This recording goes on in memory only: stop soon, and make room.', undefined, true);
+  r.full = true;
 }
 
 const lockName = (take: string) => `sw4-take-${take}`;
@@ -173,6 +180,7 @@ function hold(take: string): () => void {
 export async function startRecording(): Promise<void> {
   if (!desk || state.status === 'recording' || state.status === 'saving' || state.status === 'opening') return;
   const { api, toast } = desk;
+  if (measuring) { toast('The delay is being measured. Record when it is done.'); return; }
   if (engine.playing) desk.halt();
   let p = api.current();
   let trackId = p.tracks.find((t) => t.id === state.armed && t.kind === 'audio')?.id ?? p.tracks.find((t) => t.id === getUi().trackId && t.kind === 'audio')?.id;
@@ -196,7 +204,7 @@ export async function startRecording(): Promise<void> {
   // Punching in needs a run-up.
   const at = engine.tick, from = punch && at >= punch.start ? Math.max(0, punch.start - bar) : at;
   const take: TakeInfo = { id: uid() + uid(), name: takeName(p, trackId), sampleRate: input.ctx.sampleRate, channels: state.channels === 'stereo' ? 2 : 1, started: Date.now(), songId: p.id, trackId, start: from, skip: 0 };
-  const r: Running = { take, name: take.name, punch, latency: 0, chunk: 0, pending: [], writes: Promise.resolve(), full: false, unlock: hold(take.id), limit: 0 };
+  const r: Running = { take, name: take.name, punch, latency: 0, chunk: 0, pending: [], writes: Promise.resolve(), full: false, begun: false, unlock: hold(take.id), limit: 0 };
   run = r;
   livePeaks.length = 0;
   let since = 0;
@@ -206,11 +214,12 @@ export async function startRecording(): Promise<void> {
     since += b.channels[0].length;
     if (since >= take.sampleRate) { since = 0; persist(r); }
   };
-  r.writes = writeAudio([['takes', take.id, take]]).catch(() => { r.full = true; });
+  r.writes = writeAudio([['takes', take.id, take]]).catch(() => spill(r));
   set({ status: 'recording', error: null });
   input.keep();
   const started = await desk.begin(from, { trackId, from: punch?.start ?? from, to: punch?.end ?? Infinity, loop: !punch }).catch(() => false);
   if (run !== r) return;
+  if (started) r.begun = true;
   if (!started) { await discard(r); toast('Recording did not start, and nothing was recorded. Press Record to try again.', undefined, true); return; }
   // Good enough for drawing. A device that has just started does not know its delay yet, so placing asks again.
   r.latency = roundTrip();
@@ -240,11 +249,18 @@ export async function cancelRecording(): Promise<void> {
 
 const wav = async (c: Captured) => (await encodeWav(c.channels, c.sampleRate, 24)).arrayBuffer();
 
+async function saveAsFile(pcm: Captured, name: string) {
+  const { FILE_KINDS, saveFile } = await import('../features/io/saveFile');
+  await saveFile(new Blob([await wav(pcm)], { type: 'audio/wav' }), `${name}.wav`, FILE_KINDS.wav);
+}
+
 /** Stop, store the file and put it on the timeline. One undo takes it off again; the file stays. */
 export async function stopRecording(): Promise<void> {
   const r = run;
   if (!r || !desk || !input || state.status !== 'recording') return;
   const { api, toast } = desk;
+  // Stopped while sounds were still loading: nothing has played, and there is no place in the song for it.
+  if (!r.begun) { desk.halt(); await discard(r); toast('Recording had not started yet, and nothing was recorded.'); return; }
   run = null;
   set({ status: 'saving' });
   r.latency = roundTrip();
@@ -265,6 +281,7 @@ export async function stopRecording(): Promise<void> {
     const p = api.current();
     if (p.id !== r.take.songId || !p.tracks.some((t) => t.id === r.take.trackId)) toast(`${r.name} is stored in My Sounds. Its track is not in the open song.`, undefined, true);
     else if (!clips.length) toast(r.punch ? 'Nothing was recorded: playback did not reach the loop region.' : 'The recording was too short to keep.');
+    else if (addRecording(p, clips) === p) toast(`${r.name} is stored in My Sounds. The song holds no more regions.`, undefined, true);
     else {
       api.update((prev) => addRecording(prev, clips));
       setUi({ clipIds: new Set([clips.find((c) => !c.mute)!.id]), trackId: r.take.trackId });
@@ -272,11 +289,19 @@ export async function stopRecording(): Promise<void> {
       else if (clipped) toast('The input was too loud and is distorted. Turn it down and record again.', undefined, true);
     }
   } catch (e) {
-    toast(kept ? 'The recording is stored in My Sounds, but it could not be placed.' : `The recording could not be saved. ${e instanceof Error ? e.message : ''} It will be offered again when StageWrite is opened next.`, undefined, true);
+    const why = e instanceof Error ? e.message : '';
+    // The last second is written now. What came after the disk was full is only in memory: a file is the way out.
+    persist(r);
+    await r.writes;
+    if (kept) toast('The recording is stored in My Sounds, but it could not be placed.', undefined, true);
+    else if (!pcm.channels.length) toast(why, undefined, true);
+    else toast(`The recording could not be saved. ${why} ${r.full ? 'It is only in memory: save it as a file before you close this page.' : 'It will be offered again when StageWrite is opened next.'}`,
+      { label: 'Save as file', run: () => { void saveAsFile(pcm, r.name).catch(() => toast('The file could not be written.', undefined, true)); } }, true);
   }
   livePeaks.length = 0;
   if (kept || !pcm.channels.length) await clear(r); else { clearTimeout(r.limit); await r.writes; r.unlock(); }
   set({ status: 'ready' });
+  if (gone) { gone = false; disarm(); set({ error: 'The input was disconnected.' }); }
 }
 
 // ---------- after a crash ----------
@@ -300,16 +325,18 @@ export async function recoverTake(t: TakeInfo): Promise<string | null> {
 /** Measure how late the input is by listening for clicks. Returns milliseconds, or null when they were not heard.
     `to` replaces the speakers in tests. */
 export async function measureInput(to?: AudioNode): Promise<number | null> {
-  if (!input || state.status !== 'ready' || !engine.ctx) return null;
+  if (!input || measuring || state.status !== 'ready' || !engine.ctx) return null;
   if (engine.playing) desk?.halt();
   const monitored = state.monitor;
   // Hearing the clicks a second time through the monitor would confuse the measurement.
   input.monitor(null);
+  measuring = true;
   try {
     const total = await measureDelay(input, to);
+    measuring = false;
     if (total === null) return null;
     const ctx = engine.ctx, ms = Math.round((total - (ctx.outputLatency || ctx.baseLatency || 0)) * 10000) / 10;
     setInput({ delay: ms });
     return ms;
-  } finally { if (monitored) route(); }
+  } finally { measuring = false; if (monitored) route(); }
 }
