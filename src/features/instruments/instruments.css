@@ -92,5 +92,6 @@
 }
 .zn-part h3 { overflow-wrap: anywhere; }
 .zn-fields { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-2) var(--s-3); padding-bottom: var(--s-3); }
-.zn-acts { display: flex; flex-wrap: wrap; gap: var(--s-2); }
-.zn-acts .select { max-width: 180px; }
+.zn-acts { display: flex; flex: 1 1 280px; gap: var(--s-2); }
+.zn-acts .select { width: 170px; }
+.zn-acts .btn { flex: none; }
