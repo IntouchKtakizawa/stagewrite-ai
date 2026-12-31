@@ -21,7 +21,14 @@ export const hasStrip = (p: Project, id: string) => id === MASTER || hasBand(p, 
 export const channelName = (p: Project, id: string): string => (isBand(id) ? bandName(p, id) : id === 'click' ? 'Click' : id === MASTER ? 'Master' : null) ?? p.tracks.find((t) => t.id === id)?.name ?? busOf(p, id)?.name ?? 'Channel';
 export const stripOf = (p: Pick<Project, 'strips'>, id: string): ChannelStrip => p.strips[id] ?? EMPTY_STRIP;
 
-const setStrip = (p: Project, id: string, patch: Partial<ChannelStrip>): Project => ({ ...p, strips: { ...p.strips, [id]: { ...stripOf(p, id), ...patch } } });
+/** A macro lets go of effects that are not on the channel any more, and goes with the last of them. */
+function pruned(s: ChannelStrip): ChannelStrip {
+  const here = new Set(s.inserts.map((i) => i.id));
+  if (!s.macros || s.macros.every((m) => m.maps.every((x) => here.has(x.insert)))) return s;
+  const { macros, ...rest } = s, left = macros.map((m) => ({ ...m, maps: m.maps.filter((x) => here.has(x.insert)) })).filter((m) => m.maps.length);
+  return left.length ? { ...rest, macros: left } : rest;
+}
+const setStrip = (p: Project, id: string, patch: Partial<ChannelStrip>): Project => ({ ...p, strips: { ...p.strips, [id]: pruned({ ...stripOf(p, id), ...patch }) } });
 const dropLanes = (lanes: AutomationLane[], gone: (l: AutomationLane) => boolean) => (lanes.some(gone) ? lanes.filter((l) => !gone(l)) : lanes);
 
 /** Pan of a track or a bus, -1..1. Band channels have none. */
@@ -198,7 +205,8 @@ export function restoreBus(p: Project, before: Project, id: string): Project {
   let next: Project = { ...p, buses: [...p.buses.slice(0, at), before.buses[at], ...p.buses.slice(at)] };
   const own = before.strips[id];
   if (own) {
-    next = setStrip(next, id, { inserts: own.inserts.map(({ side: _side, ...i }) => i) });
+    const { sends: _sends, output: _output, ...rest } = own;
+    next = setStrip(next, id, { ...rest, inserts: own.inserts.map(({ side: _side, ...i }) => i) });
     next = setOutput(next, id, own.output);
     for (const s of own.sends) next = addSend(next, id, s.bus, s.level, s.pre);
   }
@@ -241,10 +249,12 @@ export function freshInserts(inserts: readonly Insert[], lanes: readonly Automat
 export function pasteStrip(p: Project, id: string, copy: StripCopy): Project {
   if (!hasStrip(p, id)) return p;
   const fresh = freshInserts(copy.strip.inserts.slice(0, DAW_LIMITS.inserts), copy.lanes, id);
+  // The new effects are in the order of the old ones, which is how a macro finds the ones it moves.
+  const order = copy.strip.inserts.map((i) => i.id), macros = copy.strip.macros?.map((m) => ({ ...m, id: freshId(), maps: m.maps.flatMap((x) => { const i = fresh.inserts[order.indexOf(x.insert)]; return i ? [{ ...x, insert: i.id }] : []; }) })).filter((m) => m.maps.length);
   const old = new Set(stripOf(p, id).inserts.map((i) => i.id));
   const wanted = new Set(copy.strip.sends.map((s) => s.bus));
   const kept = p.automation.filter((l) => l.channel !== id || !(old.has(l.target.split(':')[1]) || (l.target.startsWith('send:') && !wanted.has(l.target.slice(5)))));
-  let next: Project = { ...p, strips: { ...p.strips, [id]: { inserts: fresh.inserts.map(({ side: _side, ...i }) => i), sends: [], output: MASTER } } };
+  let next: Project = { ...p, strips: { ...p.strips, [id]: { inserts: fresh.inserts.map(({ side: _side, ...i }) => i), sends: [], output: MASTER, ...(macros?.length ? { macros } : {}) } } };
   if (id !== MASTER) {
     next = setOutput(next, id, copy.strip.output);
     for (const s of copy.strip.sends) next = addSend(next, id, s.bus, s.level, s.pre);

@@ -253,7 +253,7 @@ function copyChannel(p: Project, id: string, copyId: string) {
   const take = (t: string | null) => { if (!t) return t; if (!takes.has(t)) takes.set(t, uid() + uid()); return takes.get(t)!; };
   const target = (t: string) => { const [kind, insert, param] = t.split(':'); return kind === 'fx' && fresh.has(insert) ? `fx:${fresh.get(insert)}:${param}` : t; };
   return {
-    strips: strip ? { ...p.strips, [copyId]: { ...strip, inserts: strip.inserts.map((i) => ({ ...i, id: fresh.get(i.id)! })) } } : p.strips,
+    strips: strip ? { ...p.strips, [copyId]: { ...strip, inserts: strip.inserts.map((i) => ({ ...i, id: fresh.get(i.id)! })), ...(strip.macros && { macros: strip.macros.map((m) => ({ ...m, id: uid() + uid(), maps: m.maps.flatMap((x) => (fresh.has(x.insert) ? [{ ...x, insert: fresh.get(x.insert)! }] : [])) })) }) } } : p.strips,
     clips: [...p.clips, ...p.clips.filter((c) => c.trackId === id).map((c) => ({ ...c, id: uid() + uid(), trackId: copyId, takes: take(c.takes) }))],
     blocks: [...p.blocks, ...p.blocks.filter((b) => b.trackId === id).map((b) => ({ ...b, id: uid() + uid(), trackId: copyId }))],
     automation: [...p.automation, ...p.automation.filter((l) => l.channel === id).map((l) => ({ ...l, id: uid() + uid(), channel: copyId, target: target(l.target), points: l.points.map((q) => ({ ...q, id: uid() + uid() })) }))],

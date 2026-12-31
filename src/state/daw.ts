@@ -104,6 +104,11 @@ export interface Insert {
   state?: unknown;
 }
 
+/** One control that a macro moves, between two places on the way of its knob, 0..1. `from` may be above `to`. */
+export interface MacroMap { insert: string; param: string; from: number; to: number }
+/** A knob of a channel that moves several controls of its effects at once. `value` is 0..1. See state/macros.ts. */
+export interface Macro { id: string; name: string; value: number; maps: MacroMap[] }
+
 export interface Send { bus: string; level: number; pre: boolean }
 
 /** What a channel does to its sound besides level and pan. Channels without an entry do nothing. */
@@ -116,6 +121,8 @@ export interface ChannelStrip {
   trim?: number;
   /** Turns the wave upside down before the first effect. */
   invert?: boolean;
+  /** None when missing. They write into `inserts` and make no sound of their own. */
+  macros?: Macro[];
 }
 export const TRIM_RANGE = 24;
 export const EMPTY_STRIP: ChannelStrip = { inserts: [], sends: [], output: 'master' };
@@ -234,7 +241,7 @@ export interface Freeze {
   seconds: number;
 }
 
-export const DAW_LIMITS = { clips: 4000, buses: 24, inserts: 16, sends: 8, lanes: 200, points: 5000, tempo: 500, markers: 200, patterns: 128, blocks: 2000, pads: 128, steps: 64, params: 128, warp: 2000, tune: 4000, zones: 1024, stacks: 32, memo: 20000 };
+export const DAW_LIMITS = { clips: 4000, buses: 24, inserts: 16, sends: 8, lanes: 200, points: 5000, tempo: 500, markers: 200, patterns: 128, blocks: 2000, pads: 128, steps: 64, params: 128, warp: 2000, tune: 4000, zones: 1024, stacks: 32, macros: 8, macroMaps: 16, memo: 20000 };
 
 /** What a song without any studio work has. */
 export const emptyDaw = (style: MasterStyle = 'classic'): DawState => ({
@@ -294,11 +301,17 @@ export function parseInsert(x: unknown): Insert | null {
 
 export function parseStrip(x: unknown): ChannelStrip | null {
   if (!isObj(x)) return null;
+  const inserts = unique(listOf(x.inserts, DAW_LIMITS.inserts, parseInsert)), here = new Set(inserts.map((i) => i.id));
+  const macros = unique(listOf(x.macros, DAW_LIMITS.macros, (m) => {
+    if (!isObj(m)) return null;
+    const maps = listOf(m.maps, DAW_LIMITS.macroMaps, (t): MacroMap | null => { const insert = isObj(t) ? safeId(t.insert) : null, param = isObj(t) ? safeId(t.param) : null; return isObj(t) && insert && param && here.has(insert) ? { insert, param, from: unit(t.from, 0), to: unit(t.to, 1) } : null; });
+    return maps.length ? { id: id(m.id), name: str(m.name, 40, 'Macro'), value: unit(m.value, 0), maps } : null;
+  }));
   return {
-    inserts: unique(listOf(x.inserts, DAW_LIMITS.inserts, parseInsert)),
+    inserts,
     sends: listOf(x.sends, DAW_LIMITS.sends, (s) => { const bus = isObj(s) ? safeId(s.bus) : null; return bus ? { bus, level: unit((s as { level?: unknown }).level, 0.5), pre: bool((s as { pre?: unknown }).pre, false) } : null; }),
     output: safeId(x.output) ?? 'master',
-    ...(num(x.trim) ? { trim: within(x.trim, -TRIM_RANGE, TRIM_RANGE, 0) } : {}), ...(x.invert === true ? { invert: true } : {}),
+    ...(num(x.trim) ? { trim: within(x.trim, -TRIM_RANGE, TRIM_RANGE, 0) } : {}), ...(x.invert === true ? { invert: true } : {}), ...(macros.length ? { macros } : {}),
   };
 }
 

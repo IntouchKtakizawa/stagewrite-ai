@@ -1,15 +1,19 @@
 import { useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react';
 import { effectOf } from '../../audio/fx/registry';
+import type { ParamDef } from '../../audio/fx/types';
 import { useStudio, useUi } from '../../app/studio';
-import { IconPlus } from '../../components/Icons';
+import { IconMore, IconPlus } from '../../components/Icons';
 import { MenuButton, MenuPopup, type MenuItem } from '../../components/Menu';
-import { DAW_LIMITS, type Insert, type Send } from '../../state/daw';
+import { macrosOf, mappedParam, removeMacro, renameMacro, turnMacro } from '../../state/macros';
+import { DAW_LIMITS, type Insert, type Macro, type Send } from '../../state/daw';
 import { addInserts, addSend, channelName, insertsFull, isAutomated, mixerOrder, moveInsert, removeInsert, removeSend, routeRefusal, setInsertOn, setOutput, setSend, stripOf } from '../../state/mixer';
 import { Fader } from '../band/Fader';
 import { dbLabel } from '../band/taper';
 import type { useChannelActions } from '../band/useChannelActions';
+import { SaveAs } from './EffectPanel';
 import { EffectPicker } from './EffectPicker';
 import { DRAG_INSERT, DRAG_RECIPES, effectName, fromRecipes, openInsert, preview, readRecipes, useFailure } from './inserts';
+import { ParamKnob } from './ParamKnob';
 
 type Actions = ReturnType<typeof useChannelActions>;
 const HELD = 'A line of automation moves this. Turn the line off to set it by hand.';
@@ -18,7 +22,7 @@ const accepts = (e: DragEvent) => e.dataTransfer.types.includes(DRAG_INSERT) || 
 /** Effects, sends and output of a channel, from top to bottom as the sound goes through them. */
 export function Rack({ id, name, actions }: { id: string; name: string; actions: Actions }) {
   const { api, project: p, toast } = useStudio();
-  const strip = stripOf(p, id), master = id === 'master';
+  const strip = stripOf(p, id), macros = macrosOf(p, id), master = id === 'master';
   const list = useRef<HTMLOListElement>(null);
   const [gap, setGap] = useState<number | null>(null);
   const [said, setSaid] = useState('');
@@ -55,6 +59,7 @@ export function Rack({ id, name, actions }: { id: string; name: string; actions:
         {strip.inserts.map((i, n) => <Slot key={i.id} insert={i} index={n} count={strip.inserts.length} channel={id} gap={gap === n ? 'above' : gap === n + 1 && n === strip.inserts.length - 1 ? 'below' : ''} onShift={(by) => shift(i, n, by)} />)}
       </ol>
       <EffectPicker label={`Add an effect to ${name}`} full={insertsFull(p, id) ? `A channel holds up to ${DAW_LIMITS.inserts} effects` : undefined} onPick={add} />
+      {macros.length > 0 && <ul className="macros" aria-label={`Macros of ${name}`}>{macros.map((m) => <MacroKnob key={m.id} macro={m} channel={id} />)}</ul>}
       {!master && (
         <>
           {sends.length > 0 && <ul className="sends" aria-label={`Sends of ${name}`}>{sends.map((s) => <SendRow key={s.bus} send={s} channel={id} name={name} />)}</ul>}
@@ -101,6 +106,25 @@ function Slot({ insert: i, index, count, channel, gap, onShift }: { insert: Inse
       <button type="button" className="slot-on" aria-pressed={i.on} aria-label={`${name} on`} title={i.on ? 'Bypass' : 'Turn on'} onClick={() => api.update((q) => setInsertOn(q, i.id, !i.on))}><i /></button>
       <button type="button" className="slot-name" aria-current={open || undefined} title={trouble || `${name}. Drag to reorder, Del to remove`} onClick={() => openInsert(channel, i.id)} onKeyDown={key}>{name}{trouble && <span className="sr-only">. {trouble}</span>}</button>
       {menu && <MenuPopup items={items} anchor={menu} label={`${name} menu`} onClose={() => setMenu(null)} />}
+    </li>
+  );
+}
+
+/** One knob for several controls. Its menu names them and leads to their effects, where the ranges are set. */
+function MacroKnob({ macro: m, channel }: { macro: Macro; channel: string }) {
+  const { api, project: p } = useStudio();
+  const [naming, setNaming] = useState(false);
+  const def: ParamDef = { id: `macro-${m.id}`, name: m.name, min: 0, max: 100, def: 50, unit: '%' };
+  const moves = m.maps.flatMap((x) => { const t = mappedParam(p, channel, x); return t ? [{ id: `${x.insert}:${x.param}`, label: `${effectName(t.insert.type)}, ${t.def.name}`, run: () => openInsert(channel, x.insert) }] : []; });
+  return (
+    <li className="macro">
+      {naming ? <SaveAs label="Name of the macro" onDone={(name) => { setNaming(false); if (name) api.update((q) => renameMacro(q, channel, m.id, name)); }} />
+        : <ParamKnob def={def} value={m.value * 100} onPreview={(v) => preview(turnMacro(api.current(), channel, m.id, v / 100))} onCommit={(v, key) => preview(api.update((q) => turnMacro(q, channel, m.id, v / 100), { key }))} />}
+      <MenuButton className="macro-more" label={`More about the macro ${m.name}`} title={`Moves ${moves.map((x) => x.label).join('; ')}`} items={[
+        { id: 'moves', label: 'What it moves', items: moves },
+        { id: 'name', label: 'Rename', run: () => setNaming(true) },
+        { id: 'remove', label: 'Remove macro', danger: true, rule: true, run: () => api.update((q) => removeMacro(q, channel, m.id)) },
+      ]}><IconMore size={12} /></MenuButton>
     </li>
   );
 }

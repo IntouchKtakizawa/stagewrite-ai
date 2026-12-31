@@ -23,6 +23,7 @@ export function newerParts(p: Song): string[] {
   add(!!p.memo, 'project notes');
   add(p.tempo.some((t) => t.glide), 'gradual tempo changes');
   add(Object.values(p.strips).some((s) => !!s.trim || !!s.invert), 'input level and polarity of channels');
+  add(Object.values(p.strips).some((s) => !!s.macros?.length), 'macro knobs');
   add(p.automation.some((l) => l.points.some((q) => q.curve === 'slow' || q.curve === 'fast')), 'bent automation curves');
   add(p.patterns.some((x) => !!x.grid || x.lanes.some((l) => l.steps.some((s) => !!s.roll))), 'rolls and triplets in drum patterns');
   add(p.blocks.some((b) => !!b.lead), 'drum blocks that begin in the middle of their pattern');
@@ -38,7 +39,7 @@ export function newerParts(p: Song): string[] {
 /** The number a song is saved with. Runs after every edit, so it stops at the first thing it finds. */
 export function formatOf(p: Song): number {
   const newer = p.band.length < 3 || p.order.length > 0 || p.stacks.length > 0 || !!p.memo || p.tracks.some(newInTrack) || p.sections.some(newInSection)
-    || p.blocks.some((b) => !!b.lead) || Object.keys(p.looks).length > 0 || p.tempo.some((t) => t.glide) || Object.values(p.strips).some((s) => !!s.trim || !!s.invert)
+    || p.blocks.some((b) => !!b.lead) || Object.keys(p.looks).length > 0 || p.tempo.some((t) => t.glide) || Object.values(p.strips).some((s) => !!s.trim || !!s.invert || !!s.macros?.length)
     || p.automation.some((l) => l.points.some((q) => q.curve === 'slow' || q.curve === 'fast')) || p.patterns.some((x) => !!x.grid || x.lanes.some((l) => l.steps.some((s) => !!s.roll)));
   return newer ? FORMAT : OLD_FORMAT;
 }
@@ -56,7 +57,7 @@ export function forVersion4(p: Project): Project {
     ...p, schemaVersion: OLD_FORMAT, band: ['chords', 'bass', 'drums'], order: [], looks: {}, stacks: [], memo: '',
     playback: { ...p.playback, mute: muted },
     tempo: p.tempo.map(({ glide: _g, ...t }) => t),
-    strips: Object.fromEntries(Object.entries(p.strips).map(([k, { trim: _t, invert: _i, ...s }]) => [k, s])),
+    strips: Object.fromEntries(Object.entries(p.strips).map(([k, { trim: _t, invert: _i, macros: _m, ...s }]) => [k, s])),
     automation: p.automation.map((l) => ({ ...l, points: l.points.map((q) => (q.curve === 'slow' || q.curve === 'fast' ? { ...q, curve: 'linear' as const } : q)) })),
     patterns: p.patterns.filter((x) => !x.grid).map((x) => ({ ...x, lanes: x.lanes.map((l) => ({ ...l, steps: l.steps.map(({ roll: _r, ...s }) => s) })) })),
     blocks: p.blocks.filter((b) => !p.patterns.find((x) => x.id === b.patternId)?.grid).map(({ lead: _l, ...b }) => b),

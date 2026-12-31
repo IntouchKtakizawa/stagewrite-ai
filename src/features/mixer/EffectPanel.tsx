@@ -2,17 +2,22 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { engine } from '../../audio/engine';
 import type { FxNode } from '../../audio/fx/host';
 import { PLUGIN, pluginOf } from '../../audio/plugins/catalogue';
+import { knowsNoise } from '../../audio/fx/kernels/denoise';
 import { effectOf } from '../../audio/fx/registry';
-import { fillParams, formatParam, type EffectBase, type ParamDef } from '../../audio/fx/types';
-import { useStudio } from '../../app/studio';
+import { fillParams, formatParam, fromUnit, toUnit, type EffectBase, type ParamDef } from '../../audio/fx/types';
+import { useStudio, useUi } from '../../app/studio';
 import { IconMore, IconTrash, IconX } from '../../components/Icons';
 import type { Insert } from '../../state/daw';
 import { MenuButton, type MenuItem } from '../../components/Menu';
 import { Seg, Switch } from '../../components/ui';
 import { channelName, findInsert, hasStrip, insertsFull, isAutomated, keyRefusal, laneOf, loadInsertParams, mixerOrder, moveInsert, removeInsert, removeLane, setInsertKey, setInsertOn, setInsertParams, setInsertState, setLaneOn, type InsertPlace } from '../../state/mixer';
+import { tempoOf } from '../../music/tempo';
+import { macrosOf, mapParam, mapRefusal, setRange, unmap } from '../../state/macros';
+import { isBand } from '../../state/project';
 import { listBuses, listChannels } from '../band/channels';
-import { eqShape } from './curves';
-import { CompressorDisplay, EqDisplay, FxMeter, PitchDisplay } from './displays';
+import { eqShape, levelCurve } from './curves';
+import { clock } from '../projects/facts';
+import { EqDisplay, FxMeter, LevelDisplay, NoiseDisplay, PitchDisplay } from './displays';
 import { closeInsert, effectName, openInsert, preview, retryEffects, useFailure } from './inserts';
 import { ParamKnob } from './ParamKnob';
 import { dropFxPreset, saveFxPreset, usePresets } from './presets';
@@ -20,6 +25,11 @@ import './mixer.css';
 import './effect.css';
 
 const HELD = 'A line of automation moves this. Turn the line off to set it by hand.';
+/** The settings to load, with what the effect has learned from the sound, unless they bring something learned of their own. */
+const withLearned = (e: EffectBase, params: Record<string, number>, now: Record<string, number>) => {
+  const learned = e.params.filter((d) => d.hidden);
+  return learned.some((d) => (params[d.id] ?? d.def) !== d.def) ? params : { ...params, ...Object.fromEntries(learned.map((d) => [d.id, now[d.id]])) };
+};
 const same = (a: Record<string, number>, b: Record<string, number>) => Object.keys(a).every((k) => a[k] === b[k]);
 
 /** The two settings that are compared, by effect. They last until the page is closed. */
@@ -56,6 +66,7 @@ function Controls({ place: { insert, channel }, effect, failure }: { place: Inse
   const own = usePresets().effects[insert.type] ?? [];
   const [draft, setDraft] = useState<Record<string, number> | null>(null);
   const [naming, setNaming] = useState(false);
+  const [mapping, setMapping] = useState(false);
   const [band, setBand] = useState(0);
   const [, redraw] = useState(0);
   const saved = fillParams(effect.params, insert.params), values = { ...saved, ...draft };
@@ -73,20 +84,24 @@ function Controls({ place: { insert, channel }, effect, failure }: { place: Inse
     if (to === active) return;
     const next = { ...slot, [active]: saved, active: to };
     next[to] ??= saved;
+    // A noise that was learned after the other side was left belongs to both.
+    next[to] = withLearned(effect, next[to]!, saved);
     slots.set(insert.id, next);
     if (same(next[to]!, saved)) redraw((n) => n + 1); else api.update((q) => loadInsertParams(q, insert.id, next[to]!));
   };
 
-  const load = (name: string, params: Record<string, number>) => { api.update((q) => loadInsertParams(q, insert.id, params)); toast(`Loaded ${name}`); };
+  const load = (name: string, params: Record<string, number>) => { api.update((q) => loadInsertParams(q, insert.id, withLearned(effect, params, saved))); toast(`Loaded ${name}`); };
+  const chosenIs = (params: Record<string, number>) => same(fillParams(effect.params, withLearned(effect, params, saved)), saved);
   const presets: MenuItem[] = [
     { id: 'default', label: 'Default settings', run: () => load('the default settings', {}) },
-    ...(effect.presets ?? []).map((x, i): MenuItem => ({ id: `b${i}`, label: x.name, rule: i === 0, checked: same(fillParams(effect.params, x.params), saved), run: () => load(x.name, x.params) })),
-    ...own.map((x, i): MenuItem => ({ id: `u${i}`, label: x.name, hint: 'yours', rule: i === 0, checked: same(fillParams(effect.params, x.params), saved), run: () => load(x.name, x.params) })),
+    ...(effect.presets ?? []).map((x, i): MenuItem => ({ id: `b${i}`, label: x.name, rule: i === 0, checked: chosenIs(x.params), run: () => load(x.name, x.params) })),
+    ...own.map((x, i): MenuItem => ({ id: `u${i}`, label: x.name, hint: 'yours', rule: i === 0, checked: chosenIs(x.params), run: () => load(x.name, x.params) })),
     { id: 'save', label: 'Save these settings', rule: true, run: () => setNaming(true) },
     ...(own.length ? [{ id: 'drop', label: 'Delete a preset', items: own.map((x, i): MenuItem => ({ id: `d${i}`, label: x.name, danger: true, run: () => { dropFxPreset(insert.type, x.name); toast(`Deleted the preset ${x.name}`, { label: 'Undo', run: () => saveFxPreset(insert.type, x.name, x.params) }); } })) }] : []),
   ];
-  const chosen = [...(effect.presets ?? []), ...own].find((x) => same(fillParams(effect.params, x.params), saved))?.name;
+  const chosen = [...(effect.presets ?? []), ...own].find((x) => chosenIs(x.params))?.name;
   const more: MenuItem[] = [
+    { id: 'macro', label: 'Add a control to a macro', disabled: !effect.params.some((d) => !d.hidden && !d.options), why: 'this effect has no control that turns', run: () => setMapping(true) },
     ...(lines.length ? [
       { id: 'auto-off', label: 'Turn its automation off', run: () => api.update((q) => lines.reduce((n, d) => { const l = laneOf(n, channel, `fx:${insert.id}:${d.id}`); return l ? setLaneOn(n, l.id, false) : n; }, q)) },
       { id: 'auto-drop', label: 'Delete its automation', danger: true, run: () => api.update((q) => lines.reduce((n, d) => { const l = laneOf(n, channel, `fx:${insert.id}:${d.id}`); return l ? removeLane(n, l.id) : n; }, q)) },
@@ -95,13 +110,13 @@ function Controls({ place: { insert, channel }, effect, failure }: { place: Inse
     { id: 'remove', label: 'Remove effect', danger: true, rule: true, run: () => { api.update((q) => removeInsert(q, insert.id)); closeInsert(); } },
   ];
 
-  const shape = eqShape(effect.id), eight = effect.id === 'eq8' && !!shape;
+  const shape = eqShape(effect.id), levels = levelCurve(effect.id), bands = shape?.bands;
   const heldText = (d: ParamDef) => (heldBy(d.id) ? HELD : undefined);
   const control = (d: ParamDef) => (d.options
     ? <Choice key={d.id} def={d} value={saved[d.id]} held={heldText(d)} onChange={(v) => commit({ [d.id]: v })} />
     : <ParamKnob key={d.id} def={d} value={saved[d.id]} held={heldText(d)} onPreview={(v) => show({ [d.id]: v })} onCommit={(v, key) => commit({ [d.id]: v }, key)} />);
-  const shown = eight ? effect.params.filter((d) => !/\d$/.test(d.id) || d.id.endsWith(String(band + 1))) : effect.params;
-  const groups = [...new Set(shown.map((d) => (eight && /\d$/.test(d.id) ? `Band ${band + 1}` : d.group ?? '')))].map((name) => ({ name, defs: shown.filter((d) => (eight && /\d$/.test(d.id) ? `Band ${band + 1}` : d.group ?? '') === name) }));
+  const shown = bands ? effect.params.filter((d) => !/\d$/.test(d.id) || d.id.endsWith(String(band + 1))) : effect.params.filter((d) => !d.hidden);
+  const groups = [...new Set(shown.map((d) => (bands && /\d$/.test(d.id) ? `Band ${band + 1}` : d.group ?? '')))].map((name) => ({ name, defs: shown.filter((d) => (bands && /\d$/.test(d.id) ? `Band ${band + 1}` : d.group ?? '') === name) }));
   return (
     <>
       {failure && (
@@ -118,10 +133,11 @@ function Controls({ place: { insert, channel }, effect, failure }: { place: Inse
       </div>
       {naming && <SaveAs label="Name of the preset" onDone={(name) => { setNaming(false); if (name && !saveFxPreset(insert.type, name, saved)) toast('The browser would not keep the preset. It is there until the page closes.'); }} />}
       <div className="fx-view" data-off={!insert.on || undefined}>
-        {shape && <EqDisplay insert={insert} channel={channel} params={values} shape={shape} selected={eight ? band : undefined} onSelect={eight ? setBand : undefined} held={heldBy} onPreview={show} onCommit={commit} />}
-        {effect.id === 'compressor' ? <CompressorDisplay effect={effect} insert={insert} channel={channel} params={values} /> : effect.id === 'tune' ? <PitchDisplay insert={insert} channel={channel} /> : effect.meter && <FxMeter effect={effect} insert={insert} channel={channel} />}
+        {shape && <EqDisplay insert={insert} channel={channel} params={values} shape={shape} selected={bands ? band : undefined} onSelect={bands ? setBand : undefined} held={heldBy} onPreview={show} onCommit={commit} />}
+        {effect.id === 'denoise' && <Learn insert={insert} channel={channel} params={saved} />}
+        {levels ? <LevelDisplay effect={effect} insert={insert} channel={channel} params={values} curve={levels} /> : effect.id === 'tune' ? <PitchDisplay insert={insert} channel={channel} /> : effect.meter && <FxMeter effect={effect} insert={insert} channel={channel} />}
         {effect.sidechain && <Sidechain insert={insert} channel={channel} />}
-        {eight && <Seg label="Band" value={band} options={Array.from({ length: 8 }, (_, i) => ({ value: i, label: i + 1 }))} onChange={setBand} />}
+        {bands && <Seg label="Band" value={band} options={Array.from({ length: bands }, (_, i) => ({ value: i, label: i + 1 }))} onChange={setBand} />}
         {effect.id.startsWith(PLUGIN) && <PluginWindow insert={insert} channel={channel} name={effect.name} />}
         {groups.map((g) => (
           <fieldset key={g.name} className="fx-group">
@@ -130,6 +146,7 @@ function Controls({ place: { insert, channel }, effect, failure }: { place: Inse
           </fieldset>
         ))}
       </div>
+      <Macros place={{ insert, channel }} effect={effect} adding={mapping} onAdded={() => setMapping(false)} />
       <p className="fx-about">{effect.about}{pluginOf(effect.id) && ` Plugin ${pluginOf(effect.id)!.plugin.version} by ${pluginOf(effect.id)!.plugin.vendor}, ${pluginOf(effect.id)!.plugin.licence} licence.`}{lines.length > 0 && ` Automated: ${lines.map((d) => d.name).join(', ')}.`}</p>
     </>
   );
@@ -170,6 +187,68 @@ function PluginWindow({ insert, channel, name }: { insert: Insert; channel: stri
   );
 }
 
+/** The macro knobs of the channel that move this effect, and how far. */
+function Macros({ place: { insert, channel }, effect, adding, onAdded }: { place: Pick<InsertPlace, 'insert' | 'channel'>; effect: EffectBase; adding: boolean; onAdded: () => void }) {
+  const { api, project: p, toast } = useStudio(), all = macrosOf(p, channel);
+  const turns = effect.params.filter((d) => !d.hidden && !d.options), free = turns.filter((d) => !all.some((m) => m.maps.some((x) => x.insert === insert.id && x.param === d.id)));
+  const [param, setParam] = useState(''), [macro, setMacro] = useState('');
+  const want = free.some((d) => d.id === param) ? param : free[0]?.id ?? '', onto = all.some((m) => m.id === macro) ? macro : null;
+  const add = () => { const why = mapRefusal(api.current(), channel, onto, insert.id, want); if (why) { toast(why); return; } preview(api.update((q) => mapParam(q, channel, onto, insert.id, want))); onAdded(); };
+  const label = (d: ParamDef) => (d.group && /\d$/.test(d.group) ? `${d.group}, ${d.name}` : d.name);
+  return (
+    <>
+      {all.flatMap((m) => m.maps.filter((x) => x.insert === insert.id).flatMap((x) => {
+        const d = effect.params.find((q) => q.id === x.param);
+        if (!d) return [];
+        const end = (at: 'from' | 'to', name: string) => { const change = (v: number) => (q: typeof p) => setRange(q, channel, m.id, insert.id, d.id, { [at]: toUnit(d, v) }); return <ParamKnob def={{ ...d, id: `${m.id}-${d.id}-${at}`, name }} value={fromUnit(d, x[at])} onPreview={(v) => preview(change(v)(api.current()))} onCommit={(v, key) => preview(api.update(change(v), { key }))} />; };
+        return [
+          <fieldset key={`${m.id}-${d.id}`} className="fx-group fx-macro">
+            <legend>{m.name} moves {label(d)}</legend>
+            {end('from', 'At 0%')}{end('to', 'At 100%')}
+            <button type="button" className="icon-btn" aria-label={`Take ${label(d)} off ${m.name}`} title="Take it off the macro" onClick={() => api.update((q) => unmap(q, channel, m.id, insert.id, d.id))}><IconX size={14} /></button>
+          </fieldset>,
+        ];
+      }))}
+      {adding && (
+        <form className="fx-map" aria-label="Add a control to a macro" onSubmit={(e) => { e.preventDefault(); if (want) add(); }}>
+          <label><span>Control</span><select className="select" autoFocus value={want} onChange={(e) => setParam(e.target.value)}>{free.map((d) => <option key={d.id} value={d.id}>{label(d)}</option>)}</select></label>
+          <label><span>Macro</span><select className="select" value={onto ?? ''} onChange={(e) => setMacro(e.target.value)}><option value="">A new one</option>{all.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
+          <span><button type="submit" className="btn" disabled={!want}>Add</button><button type="button" className="btn" onClick={onAdded}>Cancel</button></span>
+        </form>
+      )}
+    </>
+  );
+}
+
+/** Lets the noise reduction hear the noise by itself, from the loop or from the quietest passage of the track. */
+function Learn({ insert, channel, params }: { insert: Insert; channel: string; params: Record<string, number> }) {
+  const { api, project: p, toast } = useStudio(), loop = useUi((s) => s.loopRegion);
+  const [job, setJob] = useState<{ share: number; stop: AbortController } | null>(null);
+  const known = knowsNoise(params), alone = isBand(channel) || p.tracks.some((t) => t.id === channel);
+  const learn = async () => {
+    const stop = new AbortController(), was = api.current();
+    setJob({ share: 0, stop });
+    try {
+      const { learnFrom } = await import('./learnNoise');
+      const found = await learnFrom(was, insert.id, loop, { signal: stop.signal, onProgress: (share) => setJob((j) => j && { ...j, share }) });
+      if (stop.signal.aborted) return;
+      if (api.current().id !== was.id || !findInsert(api.current(), insert.id)) { toast('The noise was learned, but its effect is not in the open song any more.'); return; }
+      api.update((q) => setInsertParams(q, insert.id, found.params));
+      toast(`Learned the noise at ${clock(found.at)}. Its level is ${Math.round(found.level)} dB.`);
+    } catch (e) { if (!stop.signal.aborted) toast(e instanceof Error ? e.message : 'The noise could not be learned.', undefined, true); } finally { setJob(null); }
+  };
+  const t = tempoOf(p);
+  return (
+    <div className="fx-learn">
+      <NoiseDisplay params={params} />
+      {alone && (job
+        ? <button type="button" className="btn" onClick={() => job.stop.abort()}>Stop listening, {Math.round(job.share * 100)}%</button>
+        : <button type="button" className="btn" onClick={() => void learn()}>{known ? 'Learn the noise again' : 'Learn the noise'}</button>)}
+      <small>{!alone ? 'A noise is learned on the track that has it. Here, load a preset that brings one, or put this effect on the track.' : loop ? `Listens to the loop, from ${clock(t.seconds(loop.start))} to ${clock(t.seconds(loop.end))}. Nothing but the noise should sound there.` : 'Finds the quietest half second of this track. To choose the place yourself, loop a passage where nothing but the noise sounds.'}</small>
+    </div>
+  );
+}
+
 /** Which channel moves the effect: its own, or another, as when a kick makes the bass step back. */
 function Sidechain({ insert, channel }: { insert: Insert; channel: string }) {
   const { api, project: p } = useStudio(), { side } = insert;
@@ -191,7 +270,7 @@ function Sidechain({ insert, channel }: { insert: Insert; channel: string }) {
 /** A control with names instead of numbers. */
 function Choice({ def: d, value, held, onChange }: { def: ParamDef; value: number; held?: string; onChange: (v: number) => void }) {
   const options = d.options!.map((label, i) => ({ value: d.min + i, label }));
-  const few = options.length <= 3 && options.every((o) => o.label.length < 12);
+  const few = options.length <= 3 && options.every((o) => o.label.length < 12) && options.reduce((n, o) => n + o.label.length, 0) < 23;
   return (
     <div className="param-choice">
       <span className="param-name" aria-hidden>{d.name}</span>

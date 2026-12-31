@@ -22,7 +22,7 @@ export function targetsOf(p: Project, channel: string): Target[] {
     if (!e) continue;
     const n = (seen.get(i.type) ?? 0) + 1;
     seen.set(i.type, n);
-    for (const d of e.params) if (!FIXED[i.type]?.includes(d.id)) out.push({ id: `fx:${i.id}:${d.id}`, name: d.name, group: n > 1 ? `${e.name} ${n}` : e.name });
+    for (const d of e.params) if (!d.hidden && !FIXED[i.type]?.includes(d.id)) out.push({ id: `fx:${i.id}:${d.id}`, name: d.name, group: n > 1 ? `${e.name} ${n}` : e.name });
   }
   return out;
 }

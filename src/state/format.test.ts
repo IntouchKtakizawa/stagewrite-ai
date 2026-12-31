@@ -14,6 +14,7 @@ const NEWER: Record<string, (p: Project) => Project> = {
   looks: (p) => ({ ...p, looks: { keys: { hidden: true } } }), stacks: (p) => ({ ...p, stacks: [{ id: 'f', name: 'F', colour: 1, closed: false }] }), memo: (p) => ({ ...p, memo: 'x' }),
   glide: (p) => ({ ...p, tempo: [{ id: 't', tick: 960, bpm: 90, glide: true }] }),
   trim: (p) => ({ ...p, strips: { keys: { inserts: [], sends: [], output: 'master', trim: -6 } } }), invert: (p) => ({ ...p, strips: { keys: { inserts: [], sends: [], output: 'master', invert: true } } }),
+  macros: (p) => ({ ...p, strips: { keys: { inserts: [{ id: 'i', type: 'reverb', on: true, params: { mix: 20 } }], sends: [], output: 'master', macros: [{ id: 'm', name: 'Space', value: 0.5, maps: [{ insert: 'i', param: 'mix', from: 0, to: 0.4 }] }] } } }),
   curve: (p) => ({ ...p, automation: [{ id: 'l', channel: 'keys', target: 'volume', on: true, points: [{ id: 'q', tick: 0, value: 1, curve: 'slow' }] }] }),
   grid: (p) => ({ ...p, patterns: [{ id: 'x', name: 'x', steps: 12, grid: 160, swing: 0, humanize: 0, lanes: [] }] }),
   roll: (p) => ({ ...p, patterns: [{ id: 'x', name: 'x', steps: 16, swing: 0, humanize: 0, lanes: [{ note: 36, steps: [{ at: 0, vel: 100, prob: 1, roll: 3 }] }] }] }),
