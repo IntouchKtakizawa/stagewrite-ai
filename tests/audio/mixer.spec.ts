@@ -384,3 +384,22 @@ test('the input of a channel is turned up, down and over before its effects', as
   near(r.sum - r.base, 6.02); expect(r.gone).toBeLessThan(-120); expect(r.same).toBeLessThan(1e-6);
   expect(r.cleared).toBe('{"inserts":[],"sends":[],"output":"master"}');
 });
+
+test('a page that is held up does not play a recording twice when it goes on', async ({ page }) => {
+  const r = await inPage(page, async (T) => {
+    const { engine, wait } = T, a = await T.sound('tone', 8, T.tone()), song = T.song();
+    const p = { ...song, sections: [{ ...song.sections[0], bars: 4 }], clips: [T.clip({ trackId: 't1', name: 'x', asset: a.id, start: 0, length: 8 })] } as never;
+    const peak = () => { const b = new Float32Array(engine.analyser.fftSize); engine.analyser.getFloatTimeDomainData(b); return b.reduce((m, v) => Math.max(m, Math.abs(v)), 0); };
+    await engine.start(T.arrange(p), T.opts(p), 0);
+    engine.analyser.fftSize = 32768;
+    for (let n = 0; n < 100 && engine.tick < 800; n++) await wait(50);
+    await wait(700);
+    const before = peak(), highest: number[] = [];
+    for (let k = 0; k < 3; k++) { const until = performance.now() + 900; while (performance.now() < until); await wait(450); highest.push(peak()); }
+    const playing = engine.playing; engine.stop();
+    return { before, highest, playing };
+  });
+  console.log(JSON.stringify(r));
+  expect(r.playing).toBe(true); expect(r.before).toBeGreaterThan(0.1);
+  for (const x of r.highest) expect(Math.abs(20 * Math.log10(x / r.before))).toBeLessThan(0.3);
+});

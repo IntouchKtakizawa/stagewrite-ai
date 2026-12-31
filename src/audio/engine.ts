@@ -592,11 +592,12 @@ class Engine {
     this.chaseClips(tick, time);
     this.chaseNotes(tick, time);
   }
-  private chaseNotes(tick: number, time: number, only?: ReadonlySet<string>) {
+  /** `since` leaves out what began before it. */
+  private chaseNotes(tick: number, time: number, only?: ReadonlySet<string>, since = 0) {
     const { notes } = this.arr, { tempo } = this, { end } = this.boundary();
     for (let i = 0; i < notes.length && notes[i].tick < tick; i++) {
       const n = notes[i];
-      if (n.instrument === 'drums' || (only && !only.has(n.channel))) continue;
+      if (n.tick < since || n.instrument === 'drums' || (only && !only.has(n.channel))) continue;
       const left = tempo.between(tick, Math.min(n.tick + n.dur, end));
       if (left < MIN_CHASE) continue;
       this.player!.perform(n, time, { seconds: left, humanize: false, earliest: time, offset: tempo.between(n.tick, tick) });
@@ -653,17 +654,20 @@ class Engine {
 
   /** Move the cursor to where the music should be by now, going round the loop as often as needed. */
   private catchUp(now: number) {
-    const { loop, end } = this.boundary();
+    const { loop, end } = this.boundary(), was = this.cursor;
     let tick = this.tempo.after(this.cursor, now - this.timeOf(this.cursor));
-    if (tick >= end) {
+    const round = tick >= end;
+    if (round) {
       if (!loop) { this.cursor = end; return; }
       tick = loop.start + ((tick - end) % (loop.end - loop.start));
     }
     this.anchor(tick, now);
     this.cursor = tick;
-    this.player!.dropClips(new Set());
     this.player!.prime(tick, now);
-    this.chase(tick, now);
+    if (round) { this.player!.dropClips(new Set()); this.chase(tick, now); return; }
+    // What had been started goes on sounding while the page is held up. Started again, it would be heard twice.
+    this.chaseClips(tick, now, this.player!.playing());
+    this.chaseNotes(tick, now, undefined, was);
   }
 
   private scheduleRange(from: number, to: number, now: number, end: number) {
