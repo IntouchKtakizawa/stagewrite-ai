@@ -52,6 +52,9 @@ export function rulerMarks(span: Span, metres: Metres, zoom: number): RulerMark[
     const at = out.findIndex((x) => x.tick >= m.tick), here = { tick: m.tick, bar: m.bar + 1, label: true, ...(i && sameTs(metres[i - 1].ts, m.ts) ? {} : { metre: m.ts }) };
     if (at < 0) out.push(here); else out.splice(at, out[at].tick === m.tick ? 1 : 0, here);
   }
+  // The metre is written beside its bar number. The next number waits until there is room, and so does one just before it.
+  const px = (ticks: number) => (ticks / barTicks(metres[0].ts)) * zoom;
+  for (const m of out.filter((x) => x.metre)) for (const x of out) if (!x.metre && x.label && (x.tick > m.tick ? px(x.tick - m.tick) < 58 : px(m.tick - x.tick) < 22)) x.label = false;
   return out;
 }
 

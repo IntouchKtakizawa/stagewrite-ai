@@ -87,6 +87,12 @@ describe('a change of metre', () => {
     expect(marks.filter((m) => m.metre).map((m) => m.bar)).toEqual([1, 3, 6]);
     expect(marks.map((m) => m.tick)).toEqual([...new Set(marks.map((m) => m.tick))].sort((a, b) => a - b));
   });
+  it('leaves room for the metre beside its bar number', () => {
+    const labels = (zoom: number) => rulerMarks({ start: 0, end: total }, metres, zoom).filter((m) => m.label).map((m) => m.bar);
+    expect(labels(100)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    // Bars of 3/4 are 45 pixels wide here, less than a number and its metre need.
+    expect(labels(60)).toEqual([1, 2, 3, 5, 6, 8]);
+  });
   it('draws the beats of each metre', () => {
     expect(beatMarks({ start: at3, end: at3 + 1439 }, metres, 100 / BAR)).toEqual([at3 + 480, at3 + 960]);
     expect(beatMarks({ start: at6, end: at6 + 1439 }, metres, 40 / 1440)).toEqual([at6 + 720]);

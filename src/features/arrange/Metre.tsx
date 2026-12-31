@@ -6,17 +6,17 @@ import { groupings, groupsLabel, groupUnits, tsLabel, type TimeSignature } from 
 import { sameKey, setSectionKey } from '../../state/keys';
 import { playsPads, sectionKey, type SongKey } from '../../state/project';
 import { nearestShift } from '../inspector/song';
-import { keyText, metreChoices, useMetre } from './useMetre';
+import { keyText, metreChoices, metreRule, useMetre } from './useMetre';
 import './metre.css';
 
 export type MetreRow = (props: { label: string; children: ReactNode }) => ReactNode;
 
 /** A metre, and under it how its beats are grouped where there is more than one usual way. */
-function MetreFields({ row: Row, label, value, same, onPick }: { row: MetreRow; label: string; value: TimeSignature | null; same?: TimeSignature; onPick: (ts: TimeSignature | null) => void }) {
+function MetreFields({ row: Row, label, rule, value, same, onPick }: { row: MetreRow; label: string; rule: string; value: TimeSignature | null; same?: TimeSignature; onPick: (ts: TimeSignature | null) => void }) {
   const shown = value ?? same!, ways = value ? groupings(value) : [], now = groupsLabel(groupUnits(shown));
   return (
     <>
-      <Row label="Metre"><select className="select" aria-label={label} value={value ? tsLabel(value) : ''} title="Chords stay in their bars. Notes stay where they are"
+      <Row label="Metre"><select className="select" aria-label={label} value={value ? tsLabel(value) : ''} title={rule}
         onChange={(e) => onPick(metreChoices(shown).find((x) => tsLabel(x) === e.target.value) ?? null)}>
         {same && <option value="">Song, {tsLabel(same)}</option>}{metreChoices(shown).map((x) => <option key={tsLabel(x)}>{tsLabel(x)}</option>)}</select></Row>
       {value && ways.length > 1 && <Row label="Beats"><select className="select" aria-label={`${label}, how its beats are grouped`} value={now} title="Where the beats of a bar fall: beams, slashes, clicks and the band follow them"
@@ -28,12 +28,12 @@ function MetreFields({ row: Row, label, value, same, onPick }: { row: MetreRow; 
 
 export function SongMetre({ row }: { row: MetreRow }) {
   const { project: p } = useStudio(), { setSong } = useMetre();
-  return <MetreFields row={row} label="Metre" value={p.timeSig} onPick={(ts) => { if (ts) setSong(ts); }} />;
+  return <MetreFields row={row} label="Metre" rule={metreRule(p.sections)} value={p.timeSig} onPick={(ts) => { if (ts) setSong(ts); }} />;
 }
 
 export function SectionMetre({ index, row }: { index: number; row: MetreRow }) {
   const { project: p } = useStudio(), { setSection } = useMetre(), s = p.sections[index];
-  return s ? <MetreFields row={row} label="Metre of this section" value={s.timeSig ?? null} same={p.timeSig} onPick={(ts) => setSection(s.id, ts)} /> : null;
+  return s ? <MetreFields row={row} label="Metre of this section" rule={metreRule([s])} value={s.timeSig ?? null} same={p.timeSig} onPick={(ts) => setSection(s.id, ts)} /> : null;
 }
 
 const MODE_IDS = Object.keys(MODES) as ModeId[];

@@ -1,7 +1,8 @@
 // MusicXML 4.0 (partwise): write a song for Dorico, MuseScore, Sibelius or Finale, and read one back.
 // Export reads the same bars as the score on screen. Import turns written music into sections, tracks and
 // chords, and says in plain words what could not be carried over.
-import { INSTRUMENT_INFO, instrumentForProgram, instrumentLabel, isBassInstrument, TRACK_INSTRUMENT_IDS, type InstrumentId } from '../../audio/presets';
+import { soundOf } from '../../audio/instruments/programs';
+import { instrumentForProgram, instrumentLabel, isBassInstrument, TRACK_INSTRUMENT_IDS, type InstrumentId } from '../../audio/presets';
 import type { Head, VoiceItem, VoiceLine } from '../../music/measures';
 import type { NoteEvent } from '../../music/notes';
 import type { TempoPoint } from '../../music/tempo';
@@ -11,12 +12,9 @@ import { spellRoot, tonicOf } from '../../music/spelling';
 import { BPM_MAX, BPM_MIN, clampBpm as bounded, MODES, prefersFlats, uid, type Chord, type ModeId, type Quality } from '../../music/theory';
 import { barTicks, COMMON_TIME, groupsLabel, PPQ, sameTs, tsFullLabel, tsLabel, usualGroups, type TimeSignature } from '../../music/timing';
 import { LIMITS, MAX_CHORD_BEATS, noteTracks, parseProject, sectionTicks, TRACK_BASE, type Project, type Section, type SongKey, type Track } from '../../state/schema';
-import { partBars, scoreBars, sectionScoreKey, tempoMarks, writtenOctave, type ScoreBar, type ScoreChord, type TempoMark } from './model';
+import { partBars, scoreBars, sectionScoreKey, songMarks, tempoMarks, writtenOctave, type ScoreBar, type ScoreChord, type TempoMark } from './model';
 
 // ---------- what both directions agree on ----------
-
-/** General MIDI program, counted from 1 as MusicXML does. */
-const programOf = (id: InstrumentId) => INSTRUMENT_INFO[id].gm + 1;
 
 type Degree = [value: number, alter: number, type: 'add' | 'alter' | 'subtract'];
 /** The standard kind for each chord quality, plus the degrees MusicXML adds to it. */
@@ -122,13 +120,14 @@ export function exportMusicXml(project: Project): string {
   const bars = scoreBars(p.sections, ts, keys.map((k) => k.fifths), tempoMarks(p));
   // A song without tracks still has harmony to write, on a staff of rests.
   const chordsOnly: Track = { ...TRACK_BASE, id: 'chords', name: 'Chords', instrument: p.playback.instrument, volume: 0.8, pan: 0, mute: false, solo: false, clef: 'treble' };
-  const tracks = p.tracks.length ? p.tracks : [chordsOnly];
+  const tracks = p.tracks.length ? p.tracks : [chordsOnly], marks = songMarks(p);
   const partId = (i: number) => (p.tracks.length ? `P${i + 1}` : 'chords');
 
   const list = tracks.map((t, i) => {
-    const id = partId(i), channel = i % 15 + 1 + (i % 15 >= 9 ? 1 : 0);
-    return `<score-part id="${id}"><part-name>${esc(t.name)}</part-name><score-instrument id="${id}-I1"><instrument-name>${esc(instrumentLabel(t.instrument))}</instrument-name></score-instrument>`
-      + `<midi-instrument id="${id}-I1"><midi-channel>${channel}</midi-channel><midi-program>${programOf(t.instrument)}</midi-program><volume>${Math.round(t.volume * 100)}</volume><pan>${Math.round(t.pan * 90)}</pan></midi-instrument></score-part>`;
+    // Programs are counted from 1 here. A kit is the first one on the channel for drums.
+    const id = partId(i), sound = soundOf(t), channel = sound.program === null ? 10 : i % 15 + 1 + (i % 15 >= 9 ? 1 : 0);
+    return `<score-part id="${id}"><part-name>${esc(t.name)}</part-name><score-instrument id="${id}-I1"><instrument-name>${esc(sound.name)}</instrument-name></score-instrument>`
+      + `<midi-instrument id="${id}-I1"><midi-channel>${channel}</midi-channel><midi-program>${(sound.program ?? 0) + 1}</midi-program><volume>${Math.round(t.volume * 100)}</volume><pan>${Math.round(t.pan * 90)}</pan></midi-instrument></score-part>`;
   }).join('\n    ');
 
   const parts = tracks.map((t, i) => {
@@ -149,6 +148,7 @@ export function exportMusicXml(project: Project): string {
       }
       if (i === 0) {
         for (const m of bar.tempi) xml += tempoXml(m);
+        for (const m of marks[bar.sectionIndex]) if (m.tick >= bar.start && m.tick < bar.start + bar.ticks) xml += `<direction placement="above"><direction-type><words>${esc(m.text)}</words></direction-type>${m.tick > bar.start ? `<offset>${m.tick - bar.start}</offset>` : ''}</direction>`;
         if (bar.first) xml += `<direction placement="above"><direction-type><rehearsal>${esc(section.name)}</rehearsal></direction-type></direction>`;
       }
       const harmony = i === 0 ? harmonyEvents(bar, section, bars[b - 1]) : [];

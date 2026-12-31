@@ -82,9 +82,16 @@ export const markUsed = (id: string) => { const m = getMarks(); setMarks({ ...m,
 
 // ---------- finding ----------
 
+/** Names that people type for sounds that are called something else. They are found, but not shown. */
+const ALSO: readonly [words: string, ...ids: string[]][] = [
+  ['supersaw', 'lead-super', 'lead-super-dark', 'pad-super'], ['reese', 'bass-reese', 'bass-reese-notch'], ['303', 'bass-acid-saw', 'bass-acid-square'],
+  ['contrabass upright bass string bass', 'contrabass'], ['contrabass double bass', 'bass-upright', 'bass-upright-slap'], ['english horn', 'cor-anglais'], ['taiko', 'perc-taiko'], ['erhu', 'erhu'], ['shakuhachi', 'shakuhachi'], ['kettle drum', 'timpani', 'timpani-hard'],
+];
+const alsoOf = (e: Entry) => [...ALSO.filter(([, ...ids]) => ids.includes(e.id)).map(([words]) => words), ...(/(^|-)fm-/.test(e.id) && !e.own ? ['fm'] : [])];
+
 const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const texts = new WeakMap<Entry, { name: string; all: string }>();
-const textOf = (e: Entry) => { let t = texts.get(e); if (!t) texts.set(e, (t = { name: plain(e.name), all: plain([e.name, e.category, ...e.tags].join(' ')) })); return t; };
+const textOf = (e: Entry) => { let t = texts.get(e); if (!t) texts.set(e, (t = { name: plain(e.name), all: plain([e.name, e.category, ...e.tags, ...alsoOf(e)].join(' ')) })); return t; };
 /** Entries in which every word is found, those with a word at the start of the name first. */
 export function search(list: readonly Entry[], query: string): readonly Entry[] {
   const words = plain(query).split(/\s+/).filter(Boolean);

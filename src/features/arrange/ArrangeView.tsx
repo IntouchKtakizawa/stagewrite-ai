@@ -9,9 +9,7 @@ import { setPlayScope, usePlayhead, useTransport } from '../../app/transport';
 import { MenuButton, MenuPopup, type MenuItem } from '../../components/Menu';
 import { IconAutomation, IconFollow, IconMinus, IconMore, IconPlus } from '../../components/Icons';
 import { useMediaQuery } from '../../components/ui';
-import { tempoOf } from '../../music/tempo';
-import { uid } from '../../music/theory';
-import { placeMarker, placeTempo } from '../../state/marks';
+import { placeMarker } from '../../state/marks';
 import { barTicks } from '../../music/timing';
 import { isFrozen } from '../../state/freeze';
 import { LIMITS, updatePlayback } from '../../state/project';
@@ -280,16 +278,12 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
   const drop = useFileDrop({ scroller, headW, rowH, ppt, grid, channels: owner, onPlace: clips.place, onSound: clips.placeSound });
 
   // ---------- markers and tempo ----------
-  const [mark, setMark] = useState<string | null>(null), marked = p.markers.length + p.tempo.length > 0;
+  const [mark, setMark] = useState<string | number | null>(null), marked = p.markers.length + p.tempo.length > 0;
   const addMark = () => api.update((prev) => placeMarker(prev, engine.tick));
   const addTempo = () => {
     const tick = Math.round(engine.tick);
     if (!tick) { editTempo(); toast('This is the tempo from the start. Put the playhead where the tempo should change.'); return; }
-    const there = p.tempo.find((t) => t.tick === tick);
-    if (there) { setMark(there.id); return; }
-    const id = uid() + uid();
-    api.update((prev) => placeTempo(prev, tick, tempoOf(prev).bpmAt(tick), id));
-    setMark(id);
+    setMark(p.tempo.find((t) => t.tick === tick)?.id ?? tick);
   };
 
   // ---------- commands ----------
@@ -424,7 +418,7 @@ export function ArrangeView({ arrangement }: { arrangement: Arrangement }) {
           <button type="button" className="btn ghost" onClick={() => { setUi({ clipIds: new Set() }); setArrange({ tool: 'move' }); }}>Done</button>
         </div>
       )}
-      <MarkDialog id={mark} onClose={() => setMark(null)} />
+      <MarkDialog mark={mark} onClose={() => setMark(null)} />
       {clipMenu && <MenuPopup items={clipMenu.part ? partItems(clipMenu.part) : clips.items()} anchor={clipMenu.at} label="Region" onClose={() => setClipMenu(null)} />}
       {rulerMenu && <MenuPopup items={rulerItems(rulerMenu.tick)} anchor={rulerMenu.at} label="Bar numbers" onClose={() => setRulerMenu(null)} />}
       {(clips.busy || takes.busy) && <p className="arr-busy" role="status">{clips.busy ?? 'Putting the takes together'}</p>}

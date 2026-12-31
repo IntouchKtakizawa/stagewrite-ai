@@ -2,13 +2,13 @@ import { DAW_LIMITS } from './daw';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { generateProgression, GENRES, transposeChord, uid, type Chord } from '../music/theory';
 import { clampPitch, type NoteEvent } from '../music/notes';
-import { barQuarters, COMMON_TIME, sameTs, stepsPerBar, type TimeSignature } from '../music/timing';
+import { barQuarters, barTicks, COMMON_TIME, PPQ, sameTs, stepsPerBar, type TimeSignature } from '../music/timing';
 import { DRUM_PRESETS, fitDrums, instrumentLabel, isBassInstrument, type InstrumentId } from '../audio/presets';
 import { refitChords } from '../music/refit';
 import { formatOf, OLD_FORMAT, stamped } from './format';
 import { thawChanged } from './freeze';
 import { resized, withSections } from './ripple';
-import { BAND_CHANNELS, cleanDaw, emptyDaw, LIMITS, playsPads, TRACK_BASE, playbackForGenre, sectionSig, type BandChannel, type ChannelLook, type PlaybackSettings, type Project, type Section, type Track } from './schema';
+import { BAND_CHANNELS, cleanDaw, emptyDaw, LIMITS, playsPads, TRACK_BASE, playbackForGenre, sectionSig, sectionTicks, type BandChannel, type ChannelLook, type PlaybackSettings, type Project, type Section, type Track } from './schema';
 import {
   acceptOverwrite, acceptRemote, addSnapshot, checkOpenSong, getCurrentId, getSong, isUnsaved, journalWaiting, keepChangesBeside, onRemoteChange,
   openInEditor, readSong, sameSong, sameWork, saveOpen, setCurrentId, writeJournal,
@@ -190,15 +190,32 @@ export const transposeSong = (p: Project, semis: number): Project => ({
 /** The pitches of a drum track are its pads, which no key moves. */
 const isDrum = (p: Project, trackId: string) => p.tracks.some((t) => t.id === trackId && playsPads(t));
 
+/** Whether a section holds written notes, which keep their time, and its chords with them, when the metre changes. */
+export const holdsNotes = (s: Section): boolean => Object.values(s.notes).some((l) => l.length > 0);
+
 /**
- * Give one section a metre of its own, or null for that of the song. Its chords stay in their bars and its notes where
- * they are. What comes later, recordings and tempo changes too, moves by as much as the section grows or shrinks.
+ * The music of a section under another metre. Chords alone stay in their bars and fill them. Where notes are written,
+ * nothing moves but the bar lines, and there are as many bars as it takes to hold every note to its end.
+ */
+function inMetre(s: Section, from: TimeSignature, to: TimeSignature): Section {
+  if (sameTs(from, to)) return s;
+  if (!holdsNotes(s)) return { ...s, chords: refitChords(s.chords, from, to) };
+  const length = sectionTicks(s, from), bar = barTicks(to);
+  let end = s.chords.reduce((t, c) => t + c.beats * PPQ, 0);
+  for (const list of Object.values(s.notes)) for (const n of list) end = Math.max(end, n.start + n.dur);
+  // What rang past the end of the section was not heard before either.
+  return { ...s, bars: whole(Math.max(Math.ceil(Math.min(end, length) / bar), Math.floor(length / bar)), LIMITS.bars) };
+}
+
+/**
+ * Give one section a metre of its own, or null for that of the song. What comes later, recordings and tempo changes too,
+ * moves by as much as the section grows or shrinks.
  */
 export function setSectionTimeSignature(p: Project, index: number, ts: TimeSignature | null): Project {
   const s = p.sections[index];
   if (!s || (ts ? !!s.timeSig && identical(s.timeSig, ts) : !s.timeSig)) return p;
-  const { timeSig: _was, ...rest } = s, from = sectionSig(p, s), to = ts ?? p.timeSig;
-  return updateSection(p, index, () => ({ ...rest, ...(ts ? { timeSig: ts } : {}), chords: sameTs(from, to) ? s.chords : refitChords(s.chords, from, to) }));
+  const from = sectionSig(p, s), to = ts ?? p.timeSig;
+  return updateSection(p, index, () => { const { timeSig: _old, ...music } = inMetre(s, from, to); return { ...music, ...(ts ? { timeSig: ts } : {}) }; });
 }
 const identical = (a: TimeSignature, b: TimeSignature) => sameTs(a, b) && !a.groups === !b.groups;
 
@@ -211,7 +228,7 @@ export function setTimeSignature(p: Project, ts: TimeSignature): Project {
   return resized(p, {
     ...p, timeSig: ts,
     // Sections with a metre of their own keep it.
-    sections: same ? p.sections : p.sections.map((s) => (s.timeSig ? s : { ...s, chords: refitChords(s.chords, p.timeSig, ts) })),
+    sections: same ? p.sections : p.sections.map((s) => (s.timeSig ? s : inMetre(s, p.timeSig, ts))),
     playback: pb.drums.kick.length === steps ? pb : { ...pb, drums: fitDrums(whole, steps) },
   });
 }

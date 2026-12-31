@@ -1,10 +1,12 @@
-import { useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { useStudio } from '../../app/studio';
 import { MenuPopup } from '../../components/Menu';
 import { NumberField } from '../../components/NumberField';
 import { Dialog } from '../../components/ui';
 import { layoutSong } from '../../audio/arrange';
 import { barAt, type Metres } from '../../music/metre';
+import { tempoOf } from '../../music/tempo';
 import { BPM_MAX, BPM_MIN } from '../../music/theory';
 import { moveMark, placeTempo, removeMark, renameMark } from '../../state/marks';
 import type { Project } from '../../state/project';
@@ -60,16 +62,49 @@ export function MarksLane({ ppt, span, metres, grid, onSeek, onEdit }: { ppt: nu
   );
 }
 
-export function MarkDialog({ id, onClose }: { id: string | null; onClose: () => void }) {
-  const { api, project: p } = useStudio(), marker = p.markers.find((m) => m.id === id), tempo = p.tempo.find((t) => t.id === id);
+/** The tempo from a place on. It has the focus with its number chosen, so that typing replaces it, and Enter is Done. */
+function TempoRow({ value, onChange, onDone }: { value: number; onChange: (v: number, key: string) => void; onDone: () => void }) {
+  const row = useRef<HTMLDivElement>(null);
+  // The dialog takes the focus itself when it opens. What the field shows changes with the focus, and only then can it be chosen.
+  useEffect(() => { const frame = requestAnimationFrame(() => { const field = row.current?.querySelector('input'); flushSync(() => field?.focus()); field?.select(); }); return () => cancelAnimationFrame(frame); }, []);
   return (
-    <Dialog open={!!(marker || tempo)} onClose={onClose} title={marker ? 'Marker' : 'Change of tempo'}>
+    <div className="prop" ref={row} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); onDone(); } }}>
+      <span className="label">Tempo</span><NumberField label="Tempo from here" value={value} min={BPM_MIN} max={BPM_MAX} step={0.01} coarse={1} format={(v) => `${+v.toFixed(2)} BPM`} onChange={onChange} />
+    </div>
+  );
+}
+
+const TEMPO_NOTE = ' Notes and automation follow the tempo. Recordings keep their own speed until you match them to it.';
+
+/** A change of tempo that is not in the song before Done. */
+function NewTempo({ tick, onClose }: { tick: number; onClose: () => void }) {
+  const { api, project: p } = useStudio(), [bpm, setBpm] = useState(() => tempoOf(p).bpmAt(tick)), latest = useRef(bpm);
+  const done = () => { api.update((prev) => placeTempo(prev, tick, latest.current)); onClose(); };
+  return (
+    <>
       <div className="dialog-body arr-length">
-        {marker && <div className="prop"><label className="label" htmlFor="mark-name">Name</label><input id="mark-name" className="input" value={marker.name} maxLength={60} onChange={(e) => api.update((prev) => renameMark(prev, marker.id, e.target.value), { key: `mark-name-${marker.id}` })} /></div>}
-        {tempo && <div className="prop"><span className="label">Tempo</span><NumberField label="Tempo from here" value={tempo.bpm} min={BPM_MIN} max={BPM_MAX} step={0.01} coarse={1} format={(v) => `${+v.toFixed(2)} BPM`} onChange={(v, key) => api.update((prev) => placeTempo(prev, tempo.tick, v, tempo.id), { key })} /></div>}
-        <p className="muted">From {barOf((marker ?? tempo)?.tick ?? 0, layoutSong(p).metres)}.{tempo ? ' Notes and automation follow the tempo. Recordings keep their own speed until you match them to it.' : ''}</p>
+        {/* Leaving the field and Done come in one go, before the new value is drawn. */}
+        <TempoRow value={bpm} onChange={(v) => { latest.current = v; setBpm(v); }} onDone={done} />
+        <p className="muted">From {barOf(tick, layoutSong(p).metres)}.{TEMPO_NOTE}</p>
       </div>
-      <div className="dialog-foot"><button type="button" className="btn ghost" onClick={() => { if (id) api.update((prev) => removeMark(prev, id)); onClose(); }}>Delete</button><button type="button" className="btn primary" onClick={onClose}>Done</button></div>
+      <div className="dialog-foot"><button type="button" className="btn ghost" onClick={onClose}>Cancel</button><button type="button" className="btn primary" onClick={done}>Done</button></div>
+    </>
+  );
+}
+
+/** `mark` is a marker or change of tempo by its id, or the place for a new change of tempo. */
+export function MarkDialog({ mark, onClose }: { mark: string | number | null; onClose: () => void }) {
+  const { api, project: p } = useStudio(), marker = p.markers.find((m) => m.id === mark), tempo = p.tempo.find((t) => t.id === mark), at = typeof mark === 'number' ? mark : null;
+  return (
+    <Dialog open={!!(marker || tempo) || at !== null} onClose={onClose} title={marker ? 'Marker' : 'Change of tempo'}>
+      {at !== null ? <NewTempo tick={at} onClose={onClose} /> : <>
+        <div className="dialog-body arr-length">
+          {marker && <div className="prop"><label className="label" htmlFor="mark-name">Name</label><input id="mark-name" className="input" data-autofocus value={marker.name} maxLength={60} onFocus={(e) => e.currentTarget.select()} onChange={(e) => api.update((prev) => renameMark(prev, marker.id, e.target.value), { key: `mark-name-${marker.id}` })} /></div>}
+          {tempo && <TempoRow value={tempo.bpm} onChange={(v, key) => api.update((prev) => placeTempo(prev, tempo.tick, v, tempo.id), { key })} onDone={onClose} />}
+          <p className="muted">From {barOf((marker ?? tempo)?.tick ?? 0, layoutSong(p).metres)}.{tempo ? TEMPO_NOTE : ''}</p>
+        </div>
+        <div className="dialog-foot"><button type="button" className="btn ghost" onClick={() => { if (typeof mark === 'string') api.update((prev) => removeMark(prev, mark)); onClose(); }}>Delete</button><button type="button" className="btn primary" onClick={onClose}>Done</button></div>
+      </>}
     </Dialog>
   );
 }

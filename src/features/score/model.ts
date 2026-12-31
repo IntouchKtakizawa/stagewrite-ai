@@ -87,6 +87,16 @@ export function tempoMarks(p: Project): TempoMark[][] {
   return out;
 }
 
+const TIMES = ['', '2nd', '3rd'];
+/** The song's markers by section, from the start of the section. One in a later pass of a repeat says in which. */
+export function songMarks(p: Project): { tick: number; text: string }[][] {
+  const out: { tick: number; text: string }[][] = p.sections.map(() => []);
+  for (const seg of layoutSong(p).segments) for (const m of p.markers) {
+    if (m.tick >= seg.start && m.tick < seg.start + seg.length) out[seg.sectionIndex].push({ tick: m.tick - seg.start, text: seg.pass ? `${m.name} (${TIMES[seg.pass] ?? `${seg.pass + 1}th`} time)` : m.name });
+  }
+  return out;
+}
+
 const sectionCache = new WeakMap<Section, { key: string; bars: Omit<ScoreBar, 'number' | 'sectionIndex' | 'signed' | 'caution' | 'tempi'>[] }>();
 const NO_MARKS: TempoMark[] = [];
 const groupsOfKey = (ts: TimeSignature) => `${ts.num}/${ts.den}/${ts.groups ?? ''}`;

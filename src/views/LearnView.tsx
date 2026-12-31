@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { chordFunction, chordSymbol, chordTension, MODES, noteName, romanNumeral, type ChordFunction } from '../music/theory';
+import { chordFunction, chordSymbol, chordTension, MODES, noteName, chordNumeral, type ChordFunction } from '../music/theory';
 import { addSection, type Project, type ProjectApi } from '../state/project';
 import { namesIn } from '../state/keys';
 import { useStudio, type Studio, type ToastFn } from '../app/studio';
@@ -7,7 +7,7 @@ import { useTransport } from '../app/transport';
 import { ChordDiagram } from '../components/Diagrams';
 import { ChordName, prettySymbol, Seg } from '../components/ui';
 import type { DiagramKind } from '../features/chords/ChordEditor';
-import { endingOf, explain, FUNCTIONS, summarise, withDeceptiveEnding, withSevenths, type Summary } from './learn';
+import { endingOf, explain, FUNCTIONS, roleName, summarise, withDeceptiveEnding, withSevenths, type Summary } from './learn';
 import './learn.css';
 
 interface Tip { text: string; action?: { label: string; run: () => void } }
@@ -87,8 +87,8 @@ export function LearnView({ api, flats, diagram, onDiagram, toast, onGoWrite }: 
                 return (
                   <li key={c.id} style={{ ['--fn' as string]: `var(--fn-${fn})` }} data-now={now === `${p.activeSection}:${i}`}>
                     <button type="button" aria-label={`Hear ${chordSymbol(c, home.flats, home.spell)}`} title={`Hear ${chordSymbol(c, home.flats, home.spell)}`} onClick={() => auditionChord(c)}><ChordName symbol={chordSymbol(c, home.flats, home.spell)} /></button>
-                    <span className="learn-roman">{romanNumeral(c, home.key.tonic, home.key.mode)}</span>
-                    <p><b>{FUNCTIONS[fn]}.</b> {explain(c, section.chords[i + 1], home.key, home.flats, home.spell)}</p>
+                    <span className="learn-roman">{chordNumeral(c, home.key.tonic, home.key.mode)}</span>
+                    <p><b>{roleName(c, home.key)}.</b> {explain(c, section.chords[i + 1], home.key, home.flats, home.spell)}</p>
                   </li>
                 );
               })}
@@ -142,7 +142,7 @@ function TensionChart({ p, song, flats, spell, now }: { p: Project; song: Summar
   const starts = chords.flatMap((c, i) => (i > 0 && c.sectionIndex !== chords[i - 1].sectionIndex ? [i] : []));
   return (
     <div ref={box}>
-      <ol className="sr-only">{chords.map(({ chord }, i) => <li key={i}>{pts[i].name}: {FUNCTIONS[pts[i].fn]}, tension {Math.round(chordTension(chord, p.tonic, p.mode) * 10)} of 10</li>)}</ol>
+      <ol className="sr-only">{chords.map(({ chord }, i) => <li key={i}>{pts[i].name}: {roleName(chord, p)}, tension {Math.round(chordTension(chord, p.tonic, p.mode) * 10)} of 10</li>)}</ol>
       <svg className="learn-chart" width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
         {[0, 0.5, 1].map((t) => <line key={t} x1={0} x2={w} y1={y(t)} y2={y(t)} stroke={t ? 'var(--line)' : 'var(--line-strong)'} />)}
         {starts.length <= w / 24 && starts.map((i) => <line key={i} x1={x(i) - gap / 2} x2={x(i) - gap / 2} y1={8} y2={h - BOTTOM} stroke="var(--line-strong)" />)}
@@ -151,7 +151,7 @@ function TensionChart({ p, song, flats, spell, now }: { p: Project; song: Summar
         {(gap > 40 || chords.length < 3) && pts.map((pt, i) => <text key={i} x={pt.x} y={pt.y - 12} textAnchor={i === 0 && chords.length > 1 ? 'start' : i && i === pts.length - 1 ? 'end' : 'middle'} dx={i === 0 && chords.length > 1 ? -6 : i && i === pts.length - 1 ? 6 : 0}>{prettySymbol(pt.name)}</text>)}
       </svg>
       <div className="learn-legend">
-        {(Object.keys(FUNCTIONS) as ChordFunction[]).filter((f) => counts[f]).map((f) => <span key={f}><i style={{ background: `var(--fn-${f})` }} />{FUNCTIONS[f]} {counts[f]}</span>)}
+        {(Object.keys(FUNCTIONS) as ChordFunction[]).filter((f) => counts[f]).map((f) => <span key={f}><i style={{ background: `var(--fn-${f})` }} />{f === 'tonic' ? 'Home and near home' : FUNCTIONS[f]} {counts[f]}</span>)}
       </div>
     </div>
   );

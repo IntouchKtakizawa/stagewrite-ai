@@ -40,9 +40,9 @@ test('a section can have its own metre, and the ruler, the transport and the sco
   await expect(choice).toHaveValue('');
   await choice.selectOption('3/4');
 
-  // On the ruler: 4/4 at the start, 3/4 from bar 3, and 4/4 again from bar 5.
+  // On the ruler: 4/4 at the start, 3/4 from bar 3, and 4/4 again from bar 6, because three bars of 3/4 hold what is written in two of 4/4.
   await expect.poll(() => metres(page)).toEqual(['4/4', '3/4', '4/4']);
-  expect(await page.locator('.arr-metre').evaluateAll((l) => l.map((x) => x.getAttribute('title')))).toEqual(['4/4 from bar 1', '3/4 from bar 3', '4/4 from bar 5']);
+  expect(await page.locator('.arr-metre').evaluateAll((l) => l.map((x) => x.getAttribute('title')))).toEqual(['4/4 from bar 1', '3/4 from bar 3', '4/4 from bar 6']);
   // In the score: once more at each change, and once at the end of the line before it.
   await expect(signs(page)).toHaveCount(once * 5);
 
@@ -53,7 +53,7 @@ test('a section can have its own metre, and the ruler, the transport and the sco
   await expect(page.locator('.lcd-position .lcd-big')).toHaveText(/^\s*3\.1\.1$/);
   await page.mouse.click(places[2] + 2, ruler.y + ruler.height - 4);
   await expect(time(page)).toHaveAccessibleName('Metre, 4/4');
-  await expect(page.locator('.lcd-position .lcd-big')).toHaveText(/^\s*5\.1\.1$/);
+  await expect(page.locator('.lcd-position .lcd-big')).toHaveText(/^\s*6\.1\.1$/);
 
   // It is saved with the song.
   await expect.poll(async () => (await storedSong<Project>(page)).sections.map((s) => s.timeSig ?? null)).toEqual([null, { num: 3, den: 4 }, null]);

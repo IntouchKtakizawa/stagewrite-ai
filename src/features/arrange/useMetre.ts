@@ -3,10 +3,13 @@ import { prettySymbol } from '../../components/ui';
 import { MODES, noteName, prefersFlats } from '../../music/theory';
 import { chosenTs, sameTs, TIME_SIGNATURES, tsFullLabel, tsLabel, type TimeSignature } from '../../music/timing';
 import { sameKey } from '../../state/keys';
-import { sectionKey, sectionSig, setSectionTimeSignature, setTimeSignature, type Project, type SongKey } from '../../state/project';
+import { holdsNotes, sectionKey, sectionSig, setSectionTimeSignature, setTimeSignature, type Project, type Section, type SongKey } from '../../state/project';
 
 /** The metres to choose from. One that came in with a file is among them. */
 export const metreChoices = (now: TimeSignature): TimeSignature[] => (TIME_SIGNATURES.some((x) => tsLabel(x) === tsLabel(now)) ? TIME_SIGNATURES : [now, ...TIME_SIGNATURES]);
+
+/** What a new metre does to the music that is there. */
+export const metreRule = (sections: readonly Section[]) => (sections.some(holdsNotes) ? 'A new metre moves the bar lines. Notes and their chords keep their time.' : 'In a new metre every chord stays in its bar.');
 
 /** Change a metre, and say so when recordings moved along, because that can be off screen. */
 export function useMetre() {
