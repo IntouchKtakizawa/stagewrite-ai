@@ -25,6 +25,8 @@
 .insp-acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
 .insp-acts .btn { padding: 0 4px; font-size: var(--t-sm); }
 .insp-note { margin: 0; font-size: var(--t-sm); line-height: 1.4; color: var(--muted); }
+/* Around controls that take each other's place. */
+.insp-same { display: contents; }
 .insp-ask { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: var(--s-2) 0 var(--s-2) var(--s-3); border-left: 2px solid var(--accent); }
 .insp-ask p { margin: 0; line-height: 1.4; }
 @media (prefers-reduced-motion: reduce) { .insp-group h2 svg { transition: none; } }
