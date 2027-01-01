@@ -172,6 +172,27 @@ test('the focus stays where the work is when controls take each other\'s place',
   await expect.poll(() => focused(page)).toBe('Style');
 });
 
+test('Escape answers the question first, and only then closes the panel on a tablet', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 1000 });
+  await open(page, song());
+  await page.getByRole('button', { name: 'Inspector', exact: true }).click();
+  const g = playing(page), asked = g.getByRole('group', { name: 'Write performance into the notes' });
+  await g.getByRole('button', { name: 'Write performance into the notes…' }).press('Enter');
+  await expect(asked).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(asked).toBeHidden();
+  await expect(g).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(g).toHaveCount(0);
+});
+
+test('turning the player on moves the focus to what can be set now', async ({ page }) => {
+  const p = song();
+  await open(page, { ...p, playback: { ...p.playback, humanize: false } });
+  await playing(page).getByRole('button', { name: 'Turn it on' }).press('Enter');
+  await expect.poll(() => focused(page)).toBe('Style');
+});
+
 test('a style says when it belongs to another kind of instrument', async ({ page }) => {
   const p = song();
   await open(page, { ...p, performance: { ...p.performance!, channels: { keys: { preset: 'folk' } } } });
