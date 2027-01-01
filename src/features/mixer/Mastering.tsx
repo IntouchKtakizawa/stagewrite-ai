@@ -135,7 +135,7 @@ function Drive() {
     const turn = (v: number) => (q: Project) => setInsertParams(q, last.id, { [id]: v });
     return <ParamKnob key={`${last.id}-${id}`} def={{ ...def, name }} value={last.params[id] ?? def.def} held={isAutomated(p, 'master', `fx:${last.id}:${id}`) ? 'A line on the timeline moves this' : undefined} onPreview={(v) => preview(turn(v)(api.current()))} onCommit={(v, key) => preview(api.update(turn(v), { key }))} />;
   };
-  return <div className="ms-drive" role="group" aria-label="Limiter at the end">{knob('gain', 'Drive')}{knob('ceiling', 'Ceiling')}<p>Drive makes the song louder and denser. The peaks are held at the ceiling.</p></div>;
+  return <div className="ms-drive" role="group" aria-label="Limiter at the end">{knob('gain', 'Drive')}{knob('ceiling', 'Ceiling')}<p>Drive makes the song louder and denser. The peaks are held at the ceiling. Turn the drive down when the kick pulls everything else with it.</p></div>;
 }
 
 /** Hear the song without its master effects. Only what this device plays changes, never the song. */

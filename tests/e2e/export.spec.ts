@@ -243,7 +243,14 @@ test('before the export it names missing files, and where the sounds are from', 
   await mixes(page).getByRole('button', { name: 'Full mix' }).click();
   await expect(page.getByText('The app cannot check the licence of these.')).toBeVisible();
   await expect(page.getByText('not legal advice')).toBeVisible();
+  const panel = page.locator('.io-licences');
+  await panel.scrollIntoViewIfNeeded();
   await page.screenshot({ path: test.info().outputPath('licences.png') });
+  await page.setViewportSize({ width: 375, height: 800 });
+  await panel.evaluate((e) => e.scrollIntoView({ block: 'start' }));
+  expect(await page.locator('dialog[open]').evaluate((d) => [...d.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > 376).map((e) => e.className || e.tagName))).toEqual([]);
+  await page.screenshot({ path: test.info().outputPath('licences-phone.png') });
+  await page.setViewportSize({ width: 1440, height: 900 });
   // The export itself says the same and makes nothing.
   await page.getByRole('button', { name: 'Export', exact: true }).click();
   await expect(page.locator('dialog[open]').getByRole('alert')).toContainText('not on this device');

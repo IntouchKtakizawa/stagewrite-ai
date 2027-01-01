@@ -16,8 +16,8 @@ const voice = (...a: Parameters<typeof song>) => { const { p, t } = song(...a); 
 
 describe('which tracks are voices', () => {
   it('goes by the name first', () => {
-    for (const n of ['Lead Vox', 'lead_vocal-02', 'Backing vocals', 'Ad-libs', 'Rap 2', 'BVs', 'A cappella', 'Acapella', 'Choir', 'Voice', 'Hook vocs', 'ボーカル']) expect([n, voice(n)]).toEqual([n, true]);
-    for (const n of ['Instrumental', 'Beat (no vocals)', 'Backing track', 'Guitar DI', 'Lead', 'Lead guitar', 'Scrap', 'Invoice', 'Wrapped pad', 'Audio 1']) expect([n, voice(n)]).toEqual([n, false]);
+    for (const n of ['Lead Vox', 'lead_vocal-02', 'Backing vocals', 'Ad-libs', 'Rap 2', 'BVs', 'A cappella', 'Acapella', 'Choir', 'Voice', 'Harmony 2', 'Hook vocs', 'ボーカル']) expect([n, voice(n)]).toEqual([n, true]);
+    for (const n of ['Instrumental', 'Beat (no vocals)', 'Backing track', 'Guitar DI', 'Guitar harmony', 'Lead', 'Lead guitar', 'Scrap', 'Invoice', 'Wrapped pad', 'Audio 1']) expect([n, voice(n)]).toEqual([n, false]);
     // A guitar with an effect for voices is still a guitar.
     expect(voice('Guitar', { fx: ['deesser'] })).toBe(false);
   });
@@ -44,6 +44,13 @@ describe('which tracks are voices', () => {
     expect(partsOf(quiet, renderArrangement(quiet), none, {})).toEqual([]);
     expect(silentVoice(quiet, renderArrangement(quiet), none, {})).toBe('Lead vocal');
     expect(silentVoice(quiet, renderArrangement(quiet), none, { t: false })).toBeNull();
+  });
+  it('knows a harmony that the app made from a voice by the recording they share', () => {
+    const { p } = song('Lead vocal'), made = parseProject({ ...p, tracks: [...p.tracks, { ...newTrack('piano', 'Third above'), id: 'h', kind: 'audio' }], clips: [...p.clips, newClip({ trackId: 'h', name: 'Third above', asset: A, start: 0, length: 1 })] })!;
+    const voices = (x: Record<string, boolean>) => partsOf(made, renderArrangement(made), new Set(), x).map((v) => v.voice);
+    expect(voices({})).toEqual([true, true]);
+    expect(voices({ t: false })).toEqual([false, false]);
+    expect(voices({ h: false })).toEqual([true, false]);
   });
   it('is remembered by song and track, and survives storage that cannot be read', () => {
     let all = withChoice({}, 'one', 't', true);

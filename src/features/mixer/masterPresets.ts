@@ -3,8 +3,8 @@
 //
 // No preset aims at a loudness: how loud a song gets depends on what goes in, and the input gain and ceiling of
 // the limiter are the user's to set. What each of them does to a dense beat and to a few quiet notes is measured
-// in tests/audio/master-presets.spec.ts: the true peak stays under the ceiling, and a steady tone beside a kick
-// and an 808 moves by no more than the figure given there.
+// in tests/audio/master-presets.spec.ts: how far the true peak misses the ceiling (at most 0.1 dB as they are, because
+// the limiter reads peaks between samples with a short filter), and how much a kick and an 808 move a steady tone.
 import { effectOf } from '../../audio/fx/registry';
 import type { Recipe } from './inserts';
 
