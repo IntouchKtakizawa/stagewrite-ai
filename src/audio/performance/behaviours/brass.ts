@@ -1,7 +1,9 @@
-import { countTakes, heed, humanise } from '../human';
+import { blow, windParams, windPresets } from '../winds';
 import type { Behaviour } from '../types';
 
 export const brass: Behaviour = {
-  id: 'brass', params: [], presets: [],
-  perform(part) { heed(part.notes); const notes = humanise(part); countTakes(notes); return notes; },
+  id: 'brass',
+  params: [...windParams(5.5), { id: 'fall', name: 'Falls', min: 0, max: 100, def: 0, unit: '%', group: 'Expression' }],
+  presets: windPresets('brass'),
+  perform: (part) => blow(part, { cents: 5 }),
 };

@@ -143,7 +143,8 @@ async function renderWith(arr: Arrangement, o: RenderOptions, /** Who holds on t
   const missing = [...new Set([...gone, ...await loadPatches(Object.values(patches), ctx)])];
   if (missing.some(isOfApp)) throw new Error('A recorded instrument of this song could not be loaded, so the export would have silent notes. Check your connection and try again.');
   if (missing.length) throw new Error(`${missing.length} audio file${missing.length > 1 ? 's' : ''} of this song ${missing.length > 1 ? 'are' : 'is'} not on this device, so the export would have silence in ${missing.length > 1 ? 'their' : 'its'} place. Import ${missing.length > 1 ? 'them' : 'it'} again, or mute the clips.`);
-  const library = await prepareLibrary({ notes: notes.filter((n) => !silent(n.channel)), patches }, tempo, ctx, owner, { full: true });
+  const library = await prepareLibrary({ notes: notes.filter((n) => !silent(n.channel)), patches, moves: arr.moves }, tempo, ctx, owner, { full: true, room: MEMORY_LIMIT - need, signal: o.signal });
+  if (o.signal?.aborted) throw aborted();
   if (library.missing.length) throw new Error(`${library.missing.map((id) => infoOf(id)?.name ?? id).join(', ')} could not be loaded, so the export would have silent notes. Check your connection and try again.`);
   if (need + library.bytes > MEMORY_LIMIT) throw new Error(`The instruments of this export need about ${((need + library.bytes) / 2 ** 30).toFixed(1)} GB of memory, more than the browser allows on this device. Export a shorter range, or a few tracks at a time.`);
   if (o.signal?.aborted) throw aborted();

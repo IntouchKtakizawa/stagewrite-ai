@@ -3,7 +3,7 @@
 import { loadLibrary, readSetting, storageIsPersistent, subscribeLibrary, writeSetting } from '../../state/library';
 import type { Project } from '../../state/schema';
 import { packSong } from '../io/package';
-import { slug } from '../io/songFiles';
+import { safeName } from '../io/fileNames';
 import { storageProblem } from './storage';
 
 const HOUR = 3_600_000, DAY = 24 * HOUR;
@@ -43,11 +43,13 @@ const two = (n: number) => String(n).padStart(2, '0');
 export const copyName = (at: Date) => `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())} ${two(at.getHours())}.${two(at.getMinutes())}.${two(at.getSeconds())}.stagewrite`;
 const OURS = /^\d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d\.stagewrite$/;
 
+/** Never to be changed: folders that were made before are found by it. */
+export const tailOf = (id: string) => `-${(id.normalize('NFKC').trim().replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 60).toLowerCase() || 'song').slice(0, 8)}`;
 /** The song's own folder has part of its id in its name, so that two songs of one name stay apart and a renamed one is found. */
 async function placeFor(root: FileSystemDirectoryHandle, p: Project): Promise<FileSystemDirectoryHandle> {
-  const tail = `-${slug(p.id).slice(0, 8)}`;
+  const tail = tailOf(p.id);
   for await (const [name, h] of (root as unknown as { entries(): AsyncIterable<[string, FileSystemHandle]> }).entries()) if (h.kind === 'directory' && name.endsWith(tail)) return h as FileSystemDirectoryHandle;
-  return root.getDirectoryHandle(`${slug(p.name)}${tail}`, { create: true });
+  return root.getDirectoryHandle(`${safeName(p.name)}${tail}`, { create: true });
 }
 
 /** Write one song, and only when that has worked let go of the oldest copies. */

@@ -4,14 +4,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { newClip } from '../../state/daw';
 import { newProject, newTrack } from '../../state/project';
 import { parseProject, type Project } from '../../state/schema';
-import { ArchiveWriter, openArchive, readEntry, safePath } from './archive';
+import { ArchiveWriter, openArchive, readEntry, safePath, type EntryName } from './archive';
 import { crc32 } from './crc32';
 
 const LIMITS = { entries: 50, total: 10_000_000 };
 const bytesOf = (s: string) => new TextEncoder().encode(s);
 
 describe('archives', () => {
-  const make = async (files: [string, Blob | string][]) => { const z = new ArchiveWriter(); for (const [n, d] of files) await z.add(n, d); return z.finish(); };
+  const make = async (files: [string, Blob | string][]) => { const z = new ArchiveWriter(); for (const [n, d] of files) await z.add(n as EntryName, d); return z.finish(); };
   /** The archive with some bytes of its directory, or of anything else, changed. */
   const broken = async (b: Blob, change: (v: DataView, directory: number) => void) => {
     const v = new DataView(await b.arrayBuffer());
@@ -59,7 +59,7 @@ describe('archives', () => {
   });
   it('are refused beyond 2 GB, before anything is read', async () => {
     class Huge extends Blob { override get size() { return 2 ** 31; } override slice(): Blob { throw new Error('read'); } }
-    await expect(new ArchiveWriter().add('x', new Huge())).rejects.toThrow('limited to 2 GB');
+    await expect(new ArchiveWriter().add('x.wav', new Huge())).rejects.toThrow('limited to 2 GB');
   });
   it('are nothing at all when they are not archives', async () => {
     for (const junk of ['', 'PK', 'PK\x03\x04junk', 'x'.repeat(70_000)]) await expect(openArchive(new Blob([junk]), LIMITS), junk.slice(0, 8)).rejects.toThrow();
@@ -124,7 +124,7 @@ describe('packages', () => {
     const rebuild = async (change: (m: { assets: { id: string; file: string; sha256: string; size: number }[]; version: number }) => void, sound?: Uint8Array<ArrayBuffer>) => {
       const m = JSON.parse(new TextDecoder().decode(await read('manifest.json'))); change(m);
       const z = new ArchiveWriter();
-      for (const n of entries.keys()) if (n !== 'manifest.json') await z.add(n, new Blob([sound && n === m.assets[0].file ? sound : await read(n)]));
+      for (const n of entries.keys()) if (n !== 'manifest.json') await z.add(n as EntryName, new Blob([sound && n === m.assets[0].file ? sound : await read(n)]));
       await z.add('manifest.json', JSON.stringify(m));
       return z.finish();
     };

@@ -33,7 +33,7 @@ test('songs are copied into the chosen folder, which is found again and asked fo
   await expect(box(page).getByText(/^Songs are copied to "My backups". Last copy: Today/)).toBeVisible();
   const first = await inFolder(page);
   expect(first).toHaveLength(1);
-  expect(first[0][0]).toMatch(/^untitled-song-[^/]+\/\d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d\.stagewrite$/);
+  expect(first[0][0]).toMatch(/^Untitled song-[^/]+\/\d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d\.stagewrite$/);
   expect(first[0][1]).toBeGreaterThan(500);
   await page.keyboard.press('Escape');
 

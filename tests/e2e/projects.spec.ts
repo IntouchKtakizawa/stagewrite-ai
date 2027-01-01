@@ -343,7 +343,7 @@ test.describe('project browser', () => {
     await page.getByRole('menuitem', { name: 'Export…' }).click();
     const midi = page.waitForEvent('download');
     await page.getByRole('menuitem', { name: 'MIDI file' }).click();
-    expect((await midi).suggestedFilename()).toBe('low-tide.mid');
+    expect((await midi).suggestedFilename()).toBe('Low tide.mid');
     await page.getByRole('button', { name: 'All songs' }).click();
     await row(page, 'Low tide').click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Duplicate' }).click();

@@ -1,12 +1,12 @@
 // Songs from other programs: ZIP files of stems, tempos in names, and MIDI files that belong together.
 import { describe, expect, it } from 'vitest';
 import { importMidi } from '../../audio/midiImport';
-import { ArchiveWriter } from './archive';
+import { ArchiveWriter, type EntryName } from './archive';
 import { joinMidi, openZip, tempoInNames } from './stems';
 
 const zip = async (files: Record<string, string | Uint8Array<ArrayBuffer>>, name = 'Song.zip') => {
   const w = new ArchiveWriter();
-  for (const [k, v] of Object.entries(files)) await w.add(k, v);
+  for (const [k, v] of Object.entries(files)) await w.add(k as EntryName, v);
   return new File([w.finish()], name);
 };
 /** One note as a MIDI file, with a tempo when there is one. */

@@ -8,10 +8,10 @@ import type { NotePlay } from '../performance/types';
 import { liveTier } from '../quality';
 import type { Voice } from '../voices';
 import { infoOf } from './catalogue';
-import { fetchLate, soundOf, zonesOf } from './load';
+import { askFor, fetchLate, LIFT_SECONDS, ringOf, soundFor, zonesOf, type Sound } from './load';
 import { LIBRARY_PARAMS } from './params';
 import { resonanceFor } from './resonance';
-import { pick, placeIn, type Ask, type Pick } from './select';
+import { pick, placeIn, speedOf, type Ask, type Pick } from './select';
 import type { LibraryInfo, LibraryZone } from './types';
 
 const db = (x: number) => 10 ** (x / 20);
@@ -23,16 +23,16 @@ const YIELD = 0.018, AGAIN = 0.07;
 /** Points for each second of a bend. */
 const CURVE_HZ = 50;
 
-
-
-/** Recordings of a note that are ready. One that is missing is replaced by the nearest that is there, and asked for. */
-function ready(info: LibraryInfo, list: readonly LibraryZone[], ask: Ask, rate: number): { pick: Pick; buffer: AudioBuffer }[] {
-  const wanted = pick(list, ask), here = wanted.flatMap((p) => { const buffer = soundOf(info.id, p.zone.file, rate); if (!buffer) fetchLate(info.id, p.zone.file, rate); return buffer ? [{ pick: p, buffer }] : []; });
+interface Found extends Sound { pick: Pick; /** How much faster than it was recorded it sounds, whoever made it so. */ real: number }
+/** Recordings of a note that are ready, for so many seconds. One that is missing is replaced by the nearest that is there, and asked for. */
+function ready(info: LibraryInfo, list: readonly LibraryZone[], ask: Ask, rate: number, tune: number | undefined, seconds: number, live: boolean): Found[] {
+  const find = (p: Pick): Found | null => { const real = speedOf(p.zone, ask.pitch, tune), s = soundFor(info.id, p.zone, rate, real, seconds, live); return s && { ...s, pick: p, real }; };
+  const wanted = pick(list, ask), here = wanted.flatMap((p) => { const s = find(p); if (!s) fetchLate(info.id, p.zone.file, rate); return s ?? []; });
   if (here.length === wanted.length && here.length) return here;
-  if (here.length) return [{ pick: { ...here[0].pick, gain: 1 }, buffer: here[0].buffer }];
+  if (here.length) return [{ ...here[0], pick: { ...here[0].pick, gain: 1 } }];
   if (ask.art === 'release' || ask.art === 'fret' || ask.art === 'slide' || ask.art === 'pedal-down' || ask.art === 'pedal-up') return [];
   const near = list.filter((z) => (z.art ?? 'sustain') === (wanted[0]?.zone.art ?? 'sustain')).sort((a, b) => Math.abs(a.root - ask.pitch) - Math.abs(b.root - ask.pitch));
-  for (const zone of near) { if (Math.abs(zone.root - ask.pitch) > 7) break; const buffer = soundOf(info.id, zone.file, rate); if (buffer) return [{ pick: { zone, gain: 1 }, buffer }]; }
+  for (const zone of near) { if (Math.abs(zone.root - ask.pitch) > 7) break; const s = find({ zone, gain: 1 }); if (s) return [s]; }
   return [];
 }
 
@@ -71,24 +71,39 @@ class LibraryVoice implements Voice {
   bends: Voice['bends'];
   sources: AudioBufferSourceNode[] = [];
   out: GainNode;
+  /** Stands at 1 until a fade has to be quicker than it was begun. */
+  private hurry: GainNode;
+  private hurried = false;
   /** Level that `out` stands at. */
   level: number;
   onrelease: ((at: number) => void) | null = null;
   private going = 0;
   private done: () => void;
-  constructor(out: GainNode, level: number, start: number, end: number, done: () => void) { this.out = out; this.level = level; this.start = start; this.end = end; this.done = done; }
+  /** The way down it is on, or will be: levels as shares of `level`, with straight lines between them. */
+  down: [at: number, share: number][] = [];
+  constructor(out: GainNode, hurry: GainNode, level: number, start: number, end: number, done: () => void) { this.out = out; this.hurry = hurry; this.level = level; this.start = start; this.end = end; this.done = done; }
   add(s: AudioBufferSourceNode) {
     this.sources.push(s);
     this.going++;
     s.onended = () => { if (--this.going) return; this.done(); this.onended?.(); };
   }
   stop(at: number, fade = 0.03) {
-    const t = Math.max(at, 0);
-    if (t + fade >= this.end) return;
+    const now = this.out.context.currentTime, t = Math.max(at, now), { down } = this, begun = down[0]?.[0] < now;
+    if (t + fade >= this.end || this.hurried) return;
     this.end = t + fade;
-    this.out.gain.cancelScheduledValues(0);
-    this.out.gain.setValueAtTime(this.level, t);
-    this.out.gain.linearRampToValueAtTime(0, t + fade);
+    if (begun) {
+      // A fade that is being heard cannot be drawn anew: Chrome lets one sample through at full level. So another goes on top of it.
+      this.hurried = true;
+      this.hurry.gain.setValueAtTime(1, t);
+      this.hurry.gain.linearRampToValueAtTime(0, t + fade);
+    } else {
+      // Silenced twice ahead of time, the second goes on from where the first will have brought it. Jumping back up would click.
+      const i = down.findIndex((d) => d[0] > t), [t0, a] = down[i - 1] ?? [t, 1], [t1, z] = down[i] ?? [t, a];
+      this.down = [...down.filter((d) => d[0] < t), [t, i > 0 ? a + ((z - a) * (t - t0)) / (t1 - t0) : 1], [t + fade, 0]];
+      const { gain } = this.out;
+      gain.cancelScheduledValues(0);
+      this.down.forEach(([at, share], k) => { if (k) gain.linearRampToValueAtTime(this.level * share, at); else gain.setValueAtTime(this.level * share, at); });
+    }
     for (const s of this.sources) try { s.stop(t + fade + 0.005); } catch { /* already finished */ }
   }
   release(at: number) { this.onrelease?.(at); }
@@ -115,16 +130,18 @@ export function startLibrary(ctx: BaseAudioContext, dest: AudioNode, patch: Samp
   const info = infoOf(patch.set), list = zonesOf(patch.set);
   if (!info || !list || !(n.vel > 0)) return [];
   const { sound } = info, p = fillParams(LIBRARY_PARAMS, patch.params), play = n.play, offset = n.offset ?? 0, rate = ctx.sampleRate;
-  const tier = n.tier ?? liveTier(), noise = play?.noise, rr = play?.rr ?? 0;
-  const ask: Ask = { pitch: n.pitch, vel: play?.layer ?? n.vel, rr, art: noise ?? play?.art, string: play?.string, stroke: play?.stroke, tier };
+  // A source that begins between two samples is interpolated from there on, which dulls it.
+  const onFrame = (t: number) => Math.round(t * rate) / rate, start = onFrame(n.time);
+  const tier = n.tier ?? liveTier(), noise = play?.noise, live = n.tier === undefined;
+  const ask = askFor(info, n, tier), heard = offset + n.dur + ringOf(info, n) * (p.release / 100);
   if (noise && p.noise <= 0) return [];
-  const found = ready(info, list, ask, rate);
+  const found = ready(info, list, ask, rate, n.tune, heard, live);
   if (!found.length) return [];
   const drum = info.family === 'drums';
   const slurred = !!play?.from && !offset, [skip, fadeIn] = sound.legato ?? [0.06, 0.04];
   const ties = new Ties(n.led);
 
-  const out = ctx.createGain(), amp = ctx.createGain(), gate = ctx.createGain();
+  const out = ctx.createGain(), amp = ctx.createGain(), gate = ctx.createGain(), hurry = ctx.createGain();
   const level = touchGain(n.vel, sound.sense, p.dynamics / 100) * db(sound.level + p.gain) * (noise ? p.noise / 100 : 1);
   out.gain.value = level;
   let head: AudioNode = amp;
@@ -135,7 +152,7 @@ export function startLibrary(ctx: BaseAudioContext, dest: AudioNode, patch: Samp
     if (ties.has(id)) { f.frequency.value = CENTRE_HZ; ties.tie(id, 1, f.detune); } else f.frequency.value = Math.min(p[id], rate * 0.45);
     head.connect(f); head = f;
   }
-  ties.level(head).connect(gate).connect(out);
+  ties.level(head).connect(gate).connect(hurry).connect(out);
   let last: AudioNode = out;
   const pan = Math.min(1, Math.max(-1, p.pan + (play?.pan ?? n.pan ?? 0) + (found[0].pick.zone.pan ?? 0)));
   if (pan) { const s = ctx.createStereoPanner(); s.pan.value = pan; out.connect(s); last = s; }
@@ -147,10 +164,12 @@ export function startLibrary(ctx: BaseAudioContext, dest: AudioNode, patch: Samp
   const sources: { src: AudioBufferSourceNode; speed: number; into: number; length: number; loop: boolean }[] = [];
   const shaky = restsAt(play), vib = play?.vibrato, far = n.slack ?? 1;
   let longest = 0;
-  for (const { pick: { zone, gain }, buffer } of found) {
-    const speed = 2 ** ((n.pitch - zone.root + (zone.tune ?? 0) + (n.tune ?? 0)) / 12), loop = zone.loop && zone.loop[1] <= buffer.duration + 0.001 ? zone.loop : null;
-    let into = (slurred ? Math.min(skip, buffer.duration / 3) : 0) + offset * speed;
+  for (const { pick: { zone, gain }, buffer, speed, loop, real } of found) {
+    // Seconds of the recording as it was made, and from there those of the buffer: a note starts at the same place of either.
+    const skipped = play?.from ? Math.min(skip, (buffer.duration * real) / speed / 3) : 0;
+    let into = ((skipped + offset * real) / real) * speed;
     if (loop) { if (into >= loop[1]) into = loop[0] + ((into - loop[0]) % (loop[1] - loop[0])); } else if (into >= buffer.duration - 0.005) continue;
+    into = onFrame(into);
     const src = ctx.createBufferSource();
     src.buffer = buffer;
     if (loop) { src.loop = true; src.loopStart = loop[0]; src.loopEnd = loop[1]; }
@@ -166,8 +185,8 @@ export function startLibrary(ctx: BaseAudioContext, dest: AudioNode, patch: Samp
     r.value = speed;
     if (offset < shaky) {
       const steps = Math.max(2, Math.ceil((shaky - offset) * CURVE_HZ));
-      r.setValueAtTime(speed * 2 ** (bentAt(play, n.pitch, offset) / 12), n.time);
-      for (let i = 1; i <= steps; i++) { const t = ((shaky - offset) * i) / steps; r.linearRampToValueAtTime(speed * 2 ** (bentAt(play, n.pitch, offset + t) / 12), n.time + t); }
+      r.setValueAtTime(speed * 2 ** (bentAt(play, n.pitch, offset) / 12), start);
+      for (let i = 1; i <= steps; i++) { const t = ((shaky - offset) * i) / steps; r.linearRampToValueAtTime(speed * 2 ** (bentAt(play, n.pitch, offset + t) / 12), start + t); }
     } else if (play?.bend?.length) r.value = speed * 2 ** (play.bend.at(-1)![1] / 12);
     const slow = Math.min(1, ...(play?.bend?.map((b) => 2 ** (b[1] / 12)) ?? [1]), play?.from && play.from.glide ? 2 ** (Math.min(0, play.from.pitch - n.pitch) / 12) : 1);
     const length = loop ? 3600 : ((buffer.duration - into) / (speed * slow)) * far * (vib ? 1.01 : 1);
@@ -176,44 +195,45 @@ export function startLibrary(ctx: BaseAudioContext, dest: AudioNode, patch: Samp
   }
   if (!sources.length) return [];
   const whole = sources.every((s) => !s.loop) ? longest : 3600;
-  const voice = new LibraryVoice(out, level, n.time, n.time + whole, () => { last.disconnect(); ties.untie(); shake?.stop(); });
+  const voice = new LibraryVoice(out, hurry, level, start, start + whole, () => { last.disconnect(); ties.untie(); shake?.stop(); });
   let shake: OscillatorNode | null = null;
   if (vib && vib.cents > 0) {
     shake = ctx.createOscillator();
     shake.frequency.value = vib.hz;
     const depth = ctx.createGain(), full = 2 ** (vib.cents / 1200) - 1, begins = Math.max(0, vib.delay - offset);
-    depth.gain.setValueAtTime(offset > vib.delay + 0.35 ? full : 0, n.time);
-    depth.gain.setValueAtTime(offset > vib.delay + 0.35 ? full : 0, n.time + begins);
-    depth.gain.linearRampToValueAtTime(full, n.time + begins + 0.35);
+    depth.gain.setValueAtTime(offset > vib.delay + 0.35 ? full : 0, start);
+    depth.gain.setValueAtTime(offset > vib.delay + 0.35 ? full : 0, start + begins);
+    depth.gain.linearRampToValueAtTime(full, start + begins + 0.35);
     shake.connect(depth);
     for (const s of sources) { const by = ctx.createGain(); by.gain.value = s.speed; depth.connect(by).connect(s.src.playbackRate); }
-    shake.start(n.time);
+    shake.start(start);
   }
 
   // ---------- beginning, swelling and end ----------
   const attack = Math.max(slurred ? fadeIn : 0, p.attack), rise = offset > 0 ? Math.max(0.008, attack - offset) : attack;
   const swell = play?.swell?.length ? play.swell : null, at0 = swell ? swellAt(swell, offset / Math.max(0.01, offset + n.dur)) : 1;
-  if (rise > 0.0005) { amp.gain.setValueAtTime(0, n.time); amp.gain.linearRampToValueAtTime(at0, n.time + rise); } else amp.gain.setValueAtTime(at0, n.time);
+  if (rise > 0.0005) { amp.gain.setValueAtTime(0, start); amp.gain.linearRampToValueAtTime(at0, start + rise); } else amp.gain.setValueAtTime(at0, start);
   if (swell) {
     const len = offset + n.dur;
-    for (let i = 1, steps = Math.min(64, Math.max(4, Math.ceil(n.dur * 16))); i <= steps; i++) { const t = (n.dur * i) / steps; if (t > rise) amp.gain.linearRampToValueAtTime(swellAt(swell, (offset + t) / len), n.time + t); }
+    for (let i = 1, steps = Math.min(64, Math.max(4, Math.ceil(n.dur * 16))); i <= steps; i++) { const t = (n.dur * i) / steps; if (t > rise) amp.gain.linearRampToValueAtTime(swellAt(swell, (offset + t) / len), start + t); }
   }
-  for (const s of sources) { s.src.start(n.time, s.into); s.src.stop(n.time + Math.min(s.length, 3600)); voice.add(s.src); }
+  for (const s of sources) { s.src.start(start, s.into); s.src.stop(start + Math.min(s.length, 3600)); voice.add(s.src); }
 
   const free = !!noise || (drum ? sound.rings !== false : sound.rings || n.pitch >= (sound.undamped ?? Infinity)) && play?.art !== 'mute';
   const closing = Math.max(EDGE, (play?.release ?? sound.release * Math.min(1.6, Math.max(0.5, 2 ** ((60 - n.pitch) / 36)))) * (p.release / 100));
   let off = Infinity, after: AudioBufferSourceNode[] = [];
-  const lift = (at: number) => {
+  const lift = (when: number) => {
+    const at = onFrame(when);
     for (const s of after) { s.onended = null; try { s.stop(0); } catch { /* not started */ } s.disconnect(); }
     after = [];
     const loud = play?.lift ?? 1;
     if (sound.releaseLevel === undefined || loud <= 0 || p.noise <= 0 || noise) return;
     // The longer it has sounded, the less is left to be heard when the damper falls.
-    const since = at - n.time + offset, fallen = Math.min(30, since * (3 + Math.max(0, n.pitch - 40) * 0.12));
-    for (const { pick: { zone, gain }, buffer } of ready(info, list, { ...ask, art: 'release' }, rate)) {
+    const since = at - start + offset, fallen = Math.min(30, since * (3 + Math.max(0, n.pitch - 40) * 0.12));
+    for (const { pick: { zone, gain }, buffer, speed } of ready(info, list, { ...ask, art: 'release' }, rate, n.tune, LIFT_SECONDS, live)) {
       const s = ctx.createBufferSource(), g = ctx.createGain();
       s.buffer = buffer;
-      s.playbackRate.value = 2 ** ((n.pitch - zone.root + (zone.tune ?? 0)) / 12);
+      s.playbackRate.value = speed;
       g.gain.value = gain * level * loud * (p.noise / 100) * db((zone.gain ?? 0) + sound.releaseLevel - fallen);
       s.connect(g).connect(dest);
       s.onended = () => g.disconnect();
@@ -222,10 +242,11 @@ export function startLibrary(ctx: BaseAudioContext, dest: AudioNode, patch: Samp
     }
   };
   voice.onrelease = (when) => {
-    const t = Math.max(when, n.time);
-    if (free || t >= voice.end || t >= off) return;
+    const t = Math.max(when, start);
+    // One that is being silenced already goes on doing so.
+    if (free || t >= voice.end || t >= off || (voice.down.length && t >= voice.down[0][0])) return;
     off = t;
-    voice.end = Math.min(n.time + whole, t + closing);
+    voice.end = Math.min(voice.end, t + closing);
     gate.gain.cancelScheduledValues(0);
     gate.gain.setValueAtTime(1, t);
     gate.gain.setTargetAtTime(0, t, closing / TAU);
@@ -234,8 +255,8 @@ export function startLibrary(ctx: BaseAudioContext, dest: AudioNode, patch: Samp
   };
   // What ends the note early also takes back the sound of letting go that was planned for later.
   const { stop } = voice;
-  voice.stop = (t, fade) => { const was = voice.end; stop.call(voice, t, fade); if (voice.end < was && off > t) { for (const s of after) try { s.onended = null; s.stop(0); s.disconnect(); } catch { /* not started */ } after = []; } };
-  voice.release(n.time + n.dur);
+  voice.stop = (t, fade) => { const was = voice.end; stop.call(voice, t, fade); if (voice.end < was && off > Math.max(t, ctx.currentTime)) { for (const s of after) try { s.onended = null; s.stop(0); s.disconnect(); } catch { /* not started */ } after = []; } };
+  voice.release(start + n.dur);
   voice.bends = { detunes: [], speeds: sources.map((s) => ({ param: s.src.playbackRate, rate: s.speed })) };
   const choke = found[0].pick.zone.choke, group = choke ?? (sound.mono === 'all' ? 1 : sound.mono === 'string' && play?.string !== undefined ? play.string + 1 : 0);
   if (!noise) admit(dest, voice, n.pitch, info, group, slurred);

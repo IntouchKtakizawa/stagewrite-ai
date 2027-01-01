@@ -5,7 +5,8 @@
 // Whatever comes in is checked: names, counts and sizes by `openArchive`, contents by their hashes, songs
 // by `parseProject`. Files are stored under the id made from their contents, whatever the package says.
 import { sizeLabel, audioType, roomFor } from './importAudioFiles';
-import { ArchiveWriter, ARCHIVE_MAX, openArchive, readEntry, tooLargeMessage, type ArchiveEntry } from './archive';
+import { ArchiveWriter, ARCHIVE_MAX, openArchive, readEntry, tooLargeMessage, type ArchiveEntry, type EntryName } from './archive';
+import { FILE_KINDS } from './fileNames';
 import { readSongsJson, songJson } from './songFiles';
 import { assetBytes, audioKeys, getAsset, keepStorage, listAssets, missingAssets, putAsset, readAudio, writeAudio, type AssetInfo } from '../../state/assets';
 import { assetsOf } from '../../state/daw';
@@ -16,8 +17,7 @@ import { relinkAssets, usesOf } from '../projects/missing';
 
 export const PACKAGE_FORMAT = 'stagewrite-package';
 export const PACKAGE_VERSION = 1;
-export const PACKAGE_EXTENSION = '.stagewrite';
-export const PACKAGE_TYPE = 'application/vnd.stagewrite+zip';
+export const { extension: PACKAGE_EXTENSION, mime: PACKAGE_TYPE } = FILE_KINDS.package;
 
 const MAX_ENTRIES = 20_000;
 /** Largest text file in a package, and largest sound. */
@@ -46,7 +46,8 @@ async function sha256(bytes: ArrayBuffer | Uint8Array<ArrayBuffer>): Promise<str
 }
 
 const ENDINGS: Record<string, string> = { 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/flac': 'flac', 'audio/mpeg': 'mp3', 'audio/ogg': 'ogg', 'audio/aiff': 'aiff', 'audio/mp4': 'm4a', 'audio/aac': 'aac' };
-const endingOf = (a: Pick<AssetInfo, 'name' | 'type'>) => /\.([a-z0-9]{1,5})$/i.exec(a.name)?.[1].toLowerCase() ?? ENDINGS[a.type] ?? 'bin';
+/** From the name only when it is one of a sound file: what follows the dot in "Take 1.2" is not. */
+const endingOf = (a: Pick<AssetInfo, 'name' | 'type'>) => /\.(wave?|flac|mp3|m4a|mp4|aac|ogg|oga|opus|aiff?|aifc|webm|caf)$/i.exec(a.name)?.[1].toLowerCase() ?? ENDINGS[a.type] ?? 'bin';
 
 // ---------- writing ----------
 
@@ -75,7 +76,7 @@ async function pack(kind: Kind, name: string, json: string, wanted: readonly str
     stopIf(signal);
     const bytes = await assetBytes(a.id);
     if (!bytes) { missing.push({ id: a.id, name: a.name }); continue; }
-    const file = `audio/${/^[\w-]+$/.test(a.id) ? a.id : `file-${i + 1}`}.${endingOf(a)}`;
+    const file: EntryName = `audio/${/^[\w-]+$/.test(a.id) ? a.id : `file-${i + 1}`}.${endingOf(a)}`;
     await zip.add(file, new Blob([bytes]), signal);
     assets.push({ id: a.id, name: a.name, type: a.type, size: bytes.byteLength, sha256: await sha256(bytes), seconds: a.seconds, sampleRate: a.sampleRate, channels: a.channels, source: a.source, file });
     done += a.size;

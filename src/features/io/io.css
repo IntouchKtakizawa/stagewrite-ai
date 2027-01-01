@@ -26,7 +26,11 @@ fieldset.io-options:disabled > :not([role='alert']) { opacity: 0.6; }
 .io-options > p { max-width: 58ch; }
 .io-options dl { margin: 0; }
 .io-row { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 8px; font-size: var(--t-sm); }
-.io-row > span { color: var(--muted); }
+.io-row > :is(span, label) { color: var(--muted); }
+.io-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.io-name .input { flex: 1 1 120px; min-width: 0; color: var(--text); }
+.io-name > span { flex: none; white-space: pre; }
+#io-called { overflow-wrap: anywhere; }
 .io-row .seg { flex-wrap: wrap; }
 .io-bars { display: flex; align-items: center; gap: 8px; }
 .io-bars .input { width: 72px; }
