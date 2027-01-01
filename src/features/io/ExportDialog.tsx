@@ -221,7 +221,8 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
   const measure = async () => { await mixOf(settings, only); };
 
   /** A small file of the whole song in one step, at a level that no player distorts. */
-  const shareType: SoundType = offered.find(isSmall) ?? 'flac';
+  // M4A is made by the browser at once. MP3 has to fetch its encoder first, but works in every browser.
+  const shareType: SoundType = offered.includes('m4a') ? 'm4a' : 'mp3';
   const share = async () => {
     const s: AudioSettings = { type: shareType, rate: 48000, bits: 16, kbps: 192, range: null, ring: true, artist }, file = `${name}${SOUND_FORMATS[shareType].extension}`, as = FILE_KINDS[shareType];
     await letGo();
@@ -303,7 +304,7 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
   return (
     <div className="io-export">
       <div className="io-share">
-        <p>{isSmall(shareType) ? `A small ${SOUND_FORMATS[shareType].label} file of the whole song, ready to send.` : 'The whole song in one file, ready to send. This browser cannot make small files, so it is a FLAC: larger, and as good as a CD.'}</p>
+        <p>{`A small ${SOUND_FORMATS[shareType].label} file of the whole song, ready to send.`}</p>
         <button type="button" className="btn" disabled={busy || !!loud || !!ready || !sound} onClick={() => { void attempt(share); }}>Share song</button>
       </div>
       <div className="io-side">

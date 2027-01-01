@@ -70,10 +70,11 @@ test('FLAC holds whole numbers only, and is named and tagged', async ({ page }) 
 
 test('MP3 comes in four rates, is named and tagged, and lasts as long as the song', async ({ page }) => {
   await open(page);
-  await choose(page, 'File type', 'MP3');
-  await expect(page.getByRole('button', { name: '24-bit' })).toHaveCount(0);
   const sizes: number[] = [];
   for (const rate of ['128', '320']) {
+    if (sizes.length) await page.keyboard.press('ControlOrMeta+e');
+    await choose(page, 'File type', 'MP3');
+    await expect(page.getByRole('button', { name: '24-bit' })).toHaveCount(0);
     await page.getByRole('button', { name: new RegExp(`^${rate}`) }).click();
     const { name, data } = await download(page);
     expect(name).toBe('harbour.mp3');
@@ -134,12 +135,11 @@ test('stems as FLAC, without one part, with the mix and the notes', async ({ pag
   expect(text).not.toContain('Low.flac');
 });
 
-test('without an encoder in the browser it says so and shares a FLAC', async ({ page }) => {
+test('without an encoder in the browser it shares an MP3', async ({ page }) => {
   await page.addInitScript(() => { delete (window as { AudioEncoder?: unknown }).AudioEncoder; });
   await open(page);
-  await expect(page.getByText('This browser cannot make small files')).toBeVisible();
   await expect(page.getByRole('group', { name: 'File type' }).getByRole('button')).toHaveText(['WAV', 'FLAC', 'MP3']);
-  expect((await download(page, 'Share song')).name).toBe('harbour.flac');
+  expect((await download(page, 'Share song')).name).toBe('harbour.mp3');
 });
 
 test('a mix above full level is a question that fits the kind of file, and cancelling spoils nothing', async ({ page }) => {
