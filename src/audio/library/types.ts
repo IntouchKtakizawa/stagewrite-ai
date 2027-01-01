@@ -1,4 +1,5 @@
 // What a recorded instrument is: who made it, what it can do, and which file answers to which note.
+import type { InstrumentId } from '../presets';
 import type { Articulation } from '../../state/performance';
 
 /** Decides how an instrument is played: see `audio/performance/behaviours`. */
@@ -21,7 +22,10 @@ export interface LibraryZone {
   /** String it was recorded on, 0 for the lowest sounding. */
   string?: number;
   stroke?: 'down' | 'up';
-  /** dB that bring it back to its place among the others: every file is stored as loud as it can be. */
+  /**
+   * dB that bring it to its place among the others: every file is stored as loud as it can be. Keys and takes keep
+   * the differences they were recorded with. Layers are evened out, because the engine makes soft notes soft.
+   */
   gain?: number;
   /** Seconds between which a held note goes round. Already blended in the file. */
   loop?: readonly [from: number, to: number];
@@ -53,6 +57,10 @@ export interface LibraryInfo {
   bytes: readonly [number, number, number];
   /** Strings it was recorded on, from the lowest: open strings as keys. */
   strings?: readonly number[];
+  /** Built-in instrument that stands in for it where it is not known: an older version of StageWrite. */
+  like: InstrumentId | 'drums';
+  /** General MIDI programme, counted from 0. */
+  gm: number;
   source: { title: string; author: string; url: string; version: string; licence: 'CC0-1.0' | 'CC-BY-3.0' | 'CC-BY-4.0' | 'Public domain' | 'Iowa MIS'; /** Words that have to stand beside it, when the licence asks for that. */ credit?: string; changes: string };
   /** What is not as it should be, in words for the user. */
   limits?: string;
@@ -68,12 +76,18 @@ export interface LibrarySound {
   undamped?: number;
   /** It rings to its end whatever the key does: bells, cymbals. */
   rings?: boolean;
-  /** How far the loudness of a note follows how hard it is played, dB from softest to hardest, on top of what the recordings do. */
+  /** dB that a note played with a tenth of full strength is softer than one with all of it. 30 is a piano, 10 an organ that hardly cares. */
   sense: number;
   /** Hz of the filter that darkens the softest note inside a layer, as a multiple of its pitch. None when missing. */
   dark?: number;
   /** dB of the release recordings against the note. */
   releaseLevel?: number;
+  /** Joined to the note before, it starts this many seconds into its recording and comes in over so many. [0.06, 0.04] when missing. */
+  legato?: readonly [into: number, fade: number];
+  /** With one recording for each key, every other note borrows that of the key beside it, moved to its pitch, so repeated notes are not copies. */
+  borrow?: boolean;
+  /** dB at which notes that the pedal holds are sent through the other strings. None when missing. */
+  resonance?: number;
   voices: number;
   /** One note at a time on each string or for the whole instrument. */
   mono?: 'string' | 'all';

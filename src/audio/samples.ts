@@ -56,10 +56,11 @@ export function nearestSamples(id: SampledInstrument, midi: number): { root: num
 }
 
 /** Sample files these notes will use. */
-export function pathsFor(notes: readonly RenderedNote[]): Set<string> {
+export function pathsFor(notes: readonly RenderedNote[], /** Channels that have a sound of their own. */ patches: Readonly<Record<string, unknown>> = {}): Set<string> {
   const paths = new Set<string>();
   const seen = new Map<string, Set<number>>();
   for (const n of notes) {
+    if (n.channel in patches) continue;
     const id = n.instrument === 'drums' ? n.drum! : n.instrument;
     let pitches = seen.get(id);
     if (!pitches) seen.set(id, (pitches = new Set()));

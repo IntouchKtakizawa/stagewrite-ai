@@ -10,6 +10,8 @@ import { barTicks, COMMON_TIME, pulseTicks, STEP_TICKS, type TimeSignature } fro
 import { TempoMap } from '../music/tempo';
 import type { AudioClip, Insert, Patch } from '../state/daw';
 import { loadShapes, readySound } from './clips/buffers';
+import { prepareLibrary } from './library/load';
+import { performed } from './performance';
 import { isOfApp, loadPatches, prepareNotes } from './instruments';
 import type { PatchNote } from './instruments/types';
 import type { DeskSpec } from './mix';
@@ -231,8 +233,8 @@ class Engine {
   }
 
   /** Load only the sample files these notes will use. */
-  preloadNotes(notes: readonly RenderedNote[]): Promise<LoadResult> {
-    return loadSamples(pathsFor(notes), this.ensure());
+  preloadNotes(notes: readonly RenderedNote[], patches?: Arrangement['patches']): Promise<LoadResult> {
+    return loadSamples(pathsFor(notes, patches), this.ensure());
   }
 
   setMix(mix: TransportOptions['mix']) {
@@ -300,6 +302,9 @@ class Engine {
   private emit(p: Position | null) { this.lastPos = p; this.listeners.forEach((l) => l(p)); }
 
   // ---------- transport ----------
+
+  /** Told how much of the recorded instruments has arrived while playback waits for them, 0..1. */
+  onloading: ((share: number) => void) | null = null;
 
   private opts!: TransportOptions;
   private arr: Arrangement = { notes: [], segments: [], chords: [], total: 0, timeSig: COMMON_TIME, metres: [{ tick: 0, ts: COMMON_TIME, bar: 0 }] };
@@ -400,7 +405,8 @@ class Engine {
   private get last() { return this.opts.open ? FAR : this.arr.total; }
 
   /** Change the song or the settings without interrupting playback. */
-  update(opts: Partial<TransportOptions>, arr?: Arrangement) {
+  update(opts: Partial<TransportOptions>, written?: Arrangement) {
+    const arr = written && performed(written);
     const changed = !!arr && arr !== this.arr;
     const looping = this.playing && this.boundary().loop !== null;
     const moves = changed && arr.moves !== this.arr.moves;
@@ -422,7 +428,7 @@ class Engine {
       this.player!.dropClips(new Set(), time);
       this.chaseClips(this.cursor, time);
     }
-    const loaded = !changed ? null : Promise.all([this.preloadNotes(this.arr.notes), loadPatches(Object.values(this.arr.patches ?? {}), this.ctx), prepareNotes(this.arr.patches ?? {}, this.arr.notes, this.cursor, 0, this.ctx.sampleRate)]);
+    const loaded = !changed ? null : Promise.all([this.preloadNotes(this.arr.notes, this.arr.patches), prepareLibrary(this.arr, this.tempo, this.ctx, this), loadPatches(Object.values(this.arr.patches ?? {}), this.ctx), prepareNotes(this.arr.patches ?? {}, this.arr.notes, this.cursor, 0, this.ctx.sampleRate)]);
     const frozen = this.arr.frozen ?? [], thawed = wasFrozen.filter((id) => !frozen.includes(id));
     for (const id of frozen) if (!wasFrozen.includes(id)) this.freezing.add(id);
     for (const id of thawed) this.freezing.delete(id);
@@ -539,7 +545,8 @@ class Engine {
    * Start playback from a tick. Resolves with `started: false` if stop() was called while sounds
    * were loading, so a Stop pressed during "Loading sounds" is always honoured.
    */
-  async start(arr: Arrangement, opts: TransportOptions, from = this.restTick): Promise<LoadResult & { started: boolean; missing?: string[] }> {
+  async start(written: Arrangement, opts: TransportOptions, from = this.restTick): Promise<LoadResult & { started: boolean; missing?: string[] }> {
+    const arr = performed(written);
     if (this.playing) this.stop();
     const session = ++this.session;
     const ctx = this.ensure();
@@ -555,12 +562,13 @@ class Engine {
     if (opts.desk) this.player!.desk.apply(opts.desk);
     this.player!.desk.joined();
     this.restTick = from;
-    const [notes, clips, patches] = await Promise.all([
-      this.preloadNotes(arr.notes), loadShapes(arr.clips ?? [], ctx.sampleRate), loadPatches(Object.values(arr.patches ?? {}), ctx), prepareNotes(arr.patches ?? {}, arr.notes, from, STEP_TICKS * 32, ctx.sampleRate),
+    const [library, notes, clips, patches] = await Promise.all([
+      prepareLibrary(arr, this.tempo, ctx, this, { onProgress: (done, of) => { if (session === this.session) this.onloading?.(done / of); } }),
+      this.preloadNotes(arr.notes, arr.patches), loadShapes(arr.clips ?? [], ctx.sampleRate), loadPatches(Object.values(arr.patches ?? {}), ctx), prepareNotes(arr.patches ?? {}, arr.notes, from, STEP_TICKS * 32, ctx.sampleRate),
       // An effect that cannot be loaded is reported by the desk; the song plays without it.
       this.player!.desk.prepare().catch(() => {}), this.resumeOrGiveUp(),
     ]);
-    const loaded = { failed: notes.failed + patches.filter(isOfApp).length, missing: [...new Set([...clips, ...patches])] };
+    const loaded = { failed: notes.failed + patches.filter(isOfApp).length + library.missing.length, missing: [...new Set([...clips, ...patches])] };
     if (session !== this.session) return { started: false, ...loaded };
     if ((ctx.state as string) !== 'running') throw new Error('The audio device is not available');
 

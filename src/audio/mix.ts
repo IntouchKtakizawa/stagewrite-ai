@@ -1,4 +1,5 @@
 import { SWITCH, type AutomationLane, type Bus, type ChannelStrip, type MasterSettings, type Patch } from '../state/daw';
+import { soundsOf } from './library/assign';
 import { BAND_CHANNELS, type Project } from '../state/schema';
 import type { ChannelMix } from './master';
 
@@ -89,13 +90,15 @@ export interface DeskSpec {
   /** Instruments of the channels that have one, for the lines that move their knobs. */
   patches?: Readonly<Record<string, Patch>>;
 }
+/** What of a song decides how it is wired. The last three say which channels recorded instruments play, and are only missing where none can. */
+export type Wired = Pick<Project, 'tracks' | 'strips' | 'buses' | 'master' | 'automation'> & Partial<Pick<Project, 'playback' | 'band' | 'performance'>>;
 const led = (l: AutomationLane) => l.on && l.points.length > 0;
 /** The strips with every effect switched on that a line switches, because it may be heard: it is built, its file is needed and it rings on. The same object when there is none. */
 export function lit(strips: Record<string, ChannelStrip>, lanes: readonly AutomationLane[]): Record<string, ChannelStrip> {
   const ids = new Set(lanes.filter((l) => led(l) && l.target.startsWith('fx:') && l.target.endsWith(`:${SWITCH}`)).map((l) => l.target.slice(3, -SWITCH.length - 1)));
   return ids.size && Object.values(strips).some((s) => s.inserts.some((i) => !i.on && ids.has(i.id))) ? Object.fromEntries(Object.entries(strips).map(([k, s]) => [k, { ...s, inserts: s.inserts.map((i) => (!i.on && ids.has(i.id) ? { ...i, on: true } : i)) }])) : strips;
 }
-export const deskOf = (p: Pick<Project, 'tracks' | 'strips' | 'buses' | 'master' | 'automation'> & { /** More channels with stereo sound. */ stereo?: readonly string[] }): DeskSpec => ({
-  strips: lit(p.strips, p.automation), buses: p.buses, master: p.master, lanes: p.automation, stereo: [...(p.stereo ?? []), ...p.tracks.filter((t) => t.kind !== 'instrument' || t.patch).map((t) => t.id)],
-  patches: Object.fromEntries(p.tracks.flatMap((t) => (t.patch ? [[t.id, t.patch]] : []))),
-});
+export const deskOf = (p: Wired & { /** More channels with stereo sound. */ stereo?: readonly string[] }): DeskSpec => { const patches = soundsOf(p); return {
+  strips: lit(p.strips, p.automation), buses: p.buses, master: p.master, lanes: p.automation, stereo: [...new Set([...(p.stereo ?? []), ...p.tracks.filter((t) => t.kind !== 'instrument').map((t) => t.id), ...Object.keys(patches)])],
+  patches,
+}; };

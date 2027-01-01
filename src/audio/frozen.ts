@@ -3,7 +3,7 @@ import { newClip, type AudioClip, type Freeze } from '../state/daw';
 import { pansStereo } from '../state/mixer';
 import type { Project } from '../state/project';
 import { renderArrangement, type Arrangement, type Written } from './arrange';
-import { deskOf, mixLevels, type DeskSpec } from './mix';
+import { deskOf, mixLevels, type DeskSpec, type Wired } from './mix';
 
 /** The player tells clips apart by identity, so a freeze is always the same one. */
 const clips = new WeakMap<Freeze, AudioClip>();
@@ -23,7 +23,7 @@ export function thinArrangement(arr: Arrangement, freezes: Project['freezes']): 
 }
 export const liveArrangement = (p: Written & Pick<Project, 'freezes'>) => thinArrangement(renderArrangement(p), p.freezes);
 
-type Paths = Pick<Project, 'tracks' | 'strips' | 'buses' | 'master' | 'automation' | 'freezes'>;
+type Paths = Wired & Pick<Project, 'freezes'>;
 /** The same for the effects and lines of a song. */
 export const thin = <T extends Paths>(p: T): T => {
   const ids = Object.keys(p.freezes);

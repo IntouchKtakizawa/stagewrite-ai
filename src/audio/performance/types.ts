@@ -7,6 +7,7 @@ import type { Articulation } from '../../state/performance';
 import type { ChordSpan, RenderedNote, Segment } from '../arrange';
 import type { ParamDef } from '../fx/types';
 import type { Family, LibraryInfo } from '../library/types';
+import type { StylePreset } from './presets';
 
 /** How one note is played. Everything about it is decided here, never while it is being started, so playing from the middle, loops and exports agree. */
 export interface NotePlay {
@@ -68,5 +69,7 @@ export interface Behaviour {
   id: Family;
   /** Parameters of its own, besides those every channel has. */
   params: readonly ParamDef[];
+  /** Styles of its own, shown before those that every instrument has. */
+  presets: readonly StylePreset[];
   perform(part: Part): PerformedNote[];
 }
