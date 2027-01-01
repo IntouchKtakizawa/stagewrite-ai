@@ -1,5 +1,6 @@
 // What a track is called in files for other programs: the name of its sound and the General MIDI programme nearest to it.
 import type { Track } from '../../state/schema';
+import { infoOf } from '../library/catalogue';
 import { INSTRUMENT_INFO } from '../presets';
 import { getPreset } from './presets';
 import { STAND_INS } from '../../state/format';
@@ -37,5 +38,8 @@ export function soundOf({ instrument, patch }: Pick<Track, 'instrument' | 'patch
   const name = patch.name.trim() || label;
   if (patch.type === 'pads') return { name, program: null };
   if (patch.type === 'samples' && STAND_INS[patch.set]) return { name, program: INSTRUMENT_INFO[STAND_INS[patch.set]].gm };
+  // Recorded instruments know their own programme. Those on the keys of a kit belong on the channel for drums.
+  const info = patch.type === 'samples' ? infoOf(patch.set) : undefined;
+  if (info) return { name, program: info.family === 'drums' || info.like === 'drums' ? null : info.gm };
   return { name, program: (patch.type === 'synth' ? programOfPreset(getPreset(patch.preset).id) : undefined) ?? gm };
 }

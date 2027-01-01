@@ -37,6 +37,9 @@ export function recordedFor(performance: Performance | undefined, channel: strin
   return set ? patchOf(set) : null;
 }
 
+/** The recordings that were chosen for a channel in place of those of its instrument. Null for the usual ones, and for the sound from before version 6. */
+export const chosenFor = (performance: Performance | undefined, channel: string): SamplesPatch | null => { const set = performance?.channels[channel]?.set; return set && set !== OLD_SOUND ? patchOf(set) : null; };
+
 type Parts = Pick<Project, 'tracks'> & Partial<Pick<Project, 'playback' | 'band' | 'performance'>>;
 /** The sounds of all channels that do not use the built-in instruments of before version 6. */
 export function soundsOf(p: Parts): Record<string, Patch> {
