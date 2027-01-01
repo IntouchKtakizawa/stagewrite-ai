@@ -40,7 +40,7 @@ test('the noise of a track is learned with one button, and presets, undo and a r
   await open(page);
   await add(page, 'Noise reduction');
   await expect(panel(page).getByText('No noise learned yet')).toBeVisible();
-  await expect(panel(page).getByRole('slider')).toHaveCount(3);
+  await expect(panel(page).getByRole('slider')).toHaveCount(4);
   // Learned on the second of two settings, it is there on the first one too.
   await panel(page).getByRole('button', { name: 'B', exact: true }).click();
   await panel(page).getByRole('button', { name: 'Learn the noise' }).click();
@@ -149,4 +149,17 @@ test('a chain brings its own macros, and a gate, an expander and a limiter draw 
 for (const theme of ['light', 'dark'] as const) test(`the new panels can be read and reached, ${theme}`, async ({ page }) => {
   await open(page, theme);
   for (const name of ['Noise reduction', 'Graphic EQ', 'Dynamic EQ']) { await add(page, name); expect(await axe(page, ['.arr-lanes']), name).toEqual([]); expect(await weakControls(page), name).toEqual([]); }
+});
+
+test('an echo takes the length of a note at the tempo of the song', async ({ page }, info) => {
+  await open(page);
+  await add(page, 'Tape delay');
+  const note = panel(page).getByRole('combobox', { name: /^Time as a note at \d+ BPM$/ });
+  const bpm = Number(/(\d+) BPM/.exec((await note.getAttribute('aria-label'))!)![1]);
+  await note.selectOption('1/8 dot');
+  await expect.poll(async () => (await inserts(page))[0]?.params.time).toBeCloseTo((60000 / bpm) * 0.75, 0);
+  await expect(note).toHaveValue('1/8 dot');
+  await page.screenshot({ path: info.outputPath('echo.png') });
+  await undo(page).click();
+  await expect.poll(async () => (await inserts(page))[0]?.params.time ?? 375).toBe(375);
 });

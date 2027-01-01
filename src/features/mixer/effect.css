@@ -95,3 +95,6 @@
 
 .fx-side { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; align-items: center; font-size: var(--t-sm); }
 .fx-side small { grid-column: 1 / -1; color: var(--text-2); }
+/* The time of an echo, with the note it stands for under it */
+.fx-note { display: grid; justify-items: center; gap: 4px; }
+.fx-note .select { width: 84px; }

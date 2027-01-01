@@ -90,7 +90,9 @@ test('on a phone everything fits', async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await returning(page);
   await page.goto('/');
+  await expect(page.locator('main')).toBeVisible();
   await page.keyboard.press('ControlOrMeta+k');
+  await expect(page.getByRole('combobox')).toBeFocused();
   await page.keyboard.type('beat generator');
   await page.keyboard.press('Enter');
   await expect(panel(page)).toBeVisible();

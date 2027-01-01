@@ -20,6 +20,7 @@ import { clock } from '../projects/facts';
 import { duck } from './catalog';
 import { EqDisplay, FxMeter, LevelDisplay, NoiseDisplay, PitchDisplay } from './displays';
 import { closeInsert, effectName, openInsert, preview, retryEffects, useFailure } from './inserts';
+import { isEchoTime, noteOf, noteTimes } from './noteTimes';
 import { ParamKnob } from './ParamKnob';
 import { letGoOf, moveControl, showLine, useAutomation, useSwitch } from './useAutomation';
 import { dropFxPreset, saveFxPreset, usePresets } from './presets';
@@ -131,7 +132,17 @@ function Controls({ place: { insert, channel }, effect, failure }: { place: Inse
   ];
 
   const shape = eqShape(effect.id), levels = levelCurve(effect.id), bands = shape?.bands;
-  const control = (d: ParamDef) => <Turn key={d.id} def={d} channel={channel} insert={insert.id} value={saved[d.id]} onPreview={(v) => show({ [d.id]: v })} onCommit={(v, key) => commit({ [d.id]: v }, key)} />;
+  const knob = (d: ParamDef) => <Turn key={d.id} def={d} channel={channel} insert={insert.id} value={saved[d.id]} onPreview={(v) => show({ [d.id]: v })} onCommit={(v, key) => commit({ [d.id]: v }, key)} />;
+  // The song may change its tempo on the way. The one it starts with is used.
+  const control = (d: ParamDef) => (isEchoTime(effect.id, d) ? (
+    <span key={d.id} className="fx-note">
+      {knob(d)}
+      <select className="select" aria-label={`${d.name} as a note at ${p.bpm} BPM`} value={noteOf(saved[d.id], p.bpm, d)} disabled={isAutomated(p, channel, `fx:${insert.id}:${d.id}`)} onChange={(e) => { const n = noteTimes(p.bpm, d).find((x) => x.label === e.target.value); if (n) commit({ [d.id]: n.ms }); }}>
+        {!noteOf(saved[d.id], p.bpm, d) && <option value="">Free</option>}
+        {noteTimes(p.bpm, d).map((n) => <option key={n.label}>{n.label}</option>)}
+      </select>
+    </span>
+  ) : knob(d));
   const shown = bands ? effect.params.filter((d) => !/\d$/.test(d.id) || d.id.endsWith(String(band + 1))) : effect.params.filter((d) => !d.hidden && !(d.id === 'highcut' && effect.id === 'compressor' && !insert.side && saved.highcut === d.def));
   const groups = [...new Set(shown.map((d) => (bands && /\d$/.test(d.id) ? `Band ${band + 1}` : d.group ?? '')))].map((name) => ({ name, defs: shown.filter((d) => (bands && /\d$/.test(d.id) ? `Band ${band + 1}` : d.group ?? '') === name) }));
   return (
