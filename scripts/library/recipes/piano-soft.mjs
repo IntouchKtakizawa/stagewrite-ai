@@ -7,7 +7,7 @@ KEYS.push(['B6', 107]);
 export default {
   rev: 1, channels: 2, even: true,
   files: [[1, [1, 80], 1], [2, [81, 127], 2]].flatMap(([v, vel, tier]) => KEYS.map(([n, midi]) => ({ url: `${base}Piano_UC-Sus_MicB_${n}_vl${v}.flac`, midi, vel, tier, seconds: midi < 40 ? 7 : midi < 64 ? 6 : midi < 84 ? 4.5 : 2.5 }))),
-  defaults: { fadeOut: 2, tune: 0 },
+  defaults: { calm: 14, fadeOut: 2, tune: 0 },
   info: {
     name: 'Soft piano', short: 'Soft', family: 'piano', about: 'A worn Yamaha C2 grand played very quietly with the soft pedal down and the lid at half stick. It is not a felt piano: nothing lies between the hammers and the strings.',
     tags: ['acoustic', 'ambient', 'cinematic', 'lo-fi', 'quiet'], range: [21, 108], home: 60, like: 'piano', gm: 0,

@@ -12,7 +12,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { decode, encodeFlac, ending, fadeEnd, fadeStart, gain, highpass, loudness, loopOf, makeLoop, mono, onset, peak, pitchOf, RATE, ringOn, slice, splitRun, splitStruck } from './audio.mjs';
+import { calm, decode, encodeFlac, ending, fadeEnd, fadeStart, gain, highpass, loudness, loopOf, makeLoop, mono, onset, peak, pitchOf, RATE, ringOn, slice, splitRun, splitStruck } from './audio.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url)), root = resolve(here, '../..');
 const args = process.argv.slice(2), id = args[0], opt = (n) => { const i = args.indexOf(n); return i < 0 ? undefined : args[i + 1]; };
@@ -101,6 +101,7 @@ for (const it of items) {
     const secs = x[0].length / RATE, l = makeLoop(x, { from: o.loop.from ?? 0.8, to: Math.min(secs - 0.05, o.loop.to ?? secs * 0.85), least: o.loop.least, fade: o.loop.fade, period: RATE / (440 * 2 ** ((it.midi - 69) / 12)) });
     if (l && l.score > (o.loop.score ?? 0.55)) { x = l.x; it.loop = l.loop.map((t) => +t.toFixed(6)); } else problems.push(`${name}: no loop (${l ? l.score.toFixed(2) : 'too short'})`);
   }
+  if (o.calm && !noise) x = calm(x, Math.max(2500, 440 * 2 ** ((it.midi - 69) / 12) * o.calm));
   if (!it.loop) fadeEnd(x, Math.min(o.fadeOut ?? 0.4, x[0].length / RATE / 3));
   fadeStart(x, o.slow ? 0.004 : 0.0008);
   it.loud = loudness(x, ...(o.judge ?? [o.slow ? 0.25 : 0.01, noise || o.unpitched ? 0.15 : 0.5]));

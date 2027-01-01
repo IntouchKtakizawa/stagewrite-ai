@@ -102,15 +102,15 @@ Written by `scripts/library/credits.mjs` from `src/audio/library/sets`. The exac
 | Concert harp | `harp@1` | 45 | 8.5 MB | [Versilian Community Sample Library: Concert Harp](https://github.com/sgossner/VCSL) | Versilian Studios | CC0-1.0 | `7f9e4b50cf48` |
 | Harpsichord | `harpsichord@1` | 57 | 7.1 MB | [Versilian Community Sample Library: Harpsichord, English](https://github.com/sgossner/VCSL) | Versilian Studios | CC0-1.0 | `7f9e4b50cf48` |
 | Kalimba | `kalimba@1` | 18 | 2.0 MB | [Versilian Community Sample Library: Kalimba, Tanzania](https://github.com/sgossner/VCSL) | Versilian Studios | CC0-1.0 | `7f9e4b50cf48` |
-| Marimba | `marimba@1` | 63 | 4.1 MB | [University of Iowa Musical Instrument Samples: Marimba, yarn mallets](https://theremin.music.uiowa.edu/MIS.html) | Lawrence Fritts, Electronic Music Studios, University of Iowa | Iowa MIS | `pre-2012` |
+| Marimba | `marimba@1` | 63 | 2.6 MB | [University of Iowa Musical Instrument Samples: Marimba, yarn mallets](https://theremin.music.uiowa.edu/MIS.html) | Lawrence Fritts, Electronic Music Studios, University of Iowa | Iowa MIS | `pre-2012` |
 | Drawbar organ (emulated) | `organ-drawbar@1` | 16 | 2.0 MB | [FreePats Drawbar Organ Emulation](https://freepats.zenvoid.org/Organ/electric-organ.html) | Roberto, for the FreePats project | CC0-1.0 | `2019-07-12` |
 | Pipe organ | `organ-pipe@1` | 42 | 8.0 MB | [Versilian Community Sample Library: Pipe Organ](https://github.com/sgossner/VCSL) | Simon Dalzell and Versilian Studios | CC0-1.0 | `7f9e4b50cf48` |
-| Soft piano | `piano-soft@1` | 46 | 10.0 MB | [Osiris Piano](https://github.com/sfzinstruments/Osiris_Piano) | Versilian Studios and Karoryfer Lecolds | CC0-1.0 | `18c6afccb60c` |
+| Soft piano | `piano-soft@1` | 46 | 8.2 MB | [Osiris Piano](https://github.com/sfzinstruments/Osiris_Piano) | Versilian Studios and Karoryfer Lecolds | CC0-1.0 | `18c6afccb60c` |
 | Upright piano | `piano-upright@1` | 72 | 11.1 MB | [Versilian Community Sample Library: Upright Piano, Knight](https://github.com/sgossner/VCSL) | Simon Dalzell and Versilian Studios | CC0-1.0 | `7f9e4b50cf48` |
 | Tubular bells | `tubular-bells@1` | 22 | 5.3 MB | [Versilian Community Sample Library: Tubular Bells 2](https://github.com/sgossner/VCSL) | Versilian Studios | CC0-1.0 | `7f9e4b50cf48` |
-| Vibraphone | `vibraphone@1` | 31 | 6.0 MB | [University of Iowa Musical Instrument Samples: Vibraphone, sustained](https://theremin.music.uiowa.edu/MIS.html) | Lawrence Fritts, Electronic Music Studios, University of Iowa | Iowa MIS | `pre-2012` |
+| Vibraphone | `vibraphone@1` | 31 | 3.9 MB | [University of Iowa Musical Instrument Samples: Vibraphone, sustained](https://theremin.music.uiowa.edu/MIS.html) | Lawrence Fritts, Electronic Music Studios, University of Iowa | Iowa MIS | `pre-2012` |
 | Wurlitzer EP203W | `wurly-ep200@1` | 43 | 4.7 MB | [Wurlitzer EP200 Electric Piano v1.1](https://github.com/sfzinstruments/GregSullivan.E-Pianos) | Greg Sullivan | CC-BY-3.0 | `8c3e581acda3` |
-| Xylophone | `xylophone@1` | 45 | 2.2 MB | [University of Iowa Musical Instrument Samples: Xylophone, hard rubber mallets](https://theremin.music.uiowa.edu/MIS.html) | Lawrence Fritts, Electronic Music Studios, University of Iowa | Iowa MIS | `pre-2012` |
+| Xylophone | `xylophone@1` | 45 | 1.8 MB | [University of Iowa Musical Instrument Samples: Xylophone, hard rubber mallets](https://theremin.music.uiowa.edu/MIS.html) | Lawrence Fritts, Electronic Music Studios, University of Iowa | Iowa MIS | `pre-2012` |
 
 What was changed, and the credit that goes with a song:
 

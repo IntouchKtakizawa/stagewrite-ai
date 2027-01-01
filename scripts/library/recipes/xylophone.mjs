@@ -7,7 +7,7 @@ const SHARP = { 66: 0.07, 69: 0.08, 72: 0.09, 75: 0.11, 78: 0.09, 81: 0.09, 84: 
 export default {
   rev: 1, channels: 2, even: true,
   files: [['mf', [48, 95], 1], ['ff', [96, 127], 2], ['pp', [1, 47], 3]].flatMap(([d, vel, tier]) => RUNS.map(([n, lo, hi]) => ({ url: `${base}.${d}.${n}.aif`, run: [lo, hi], struck: true, only: Object.keys(SHARP).map(Number), tunes: TUNES, vel, tier }))),
-  defaults: { seconds: 2, fadeOut: 0.3 },
+  defaults: { calm: 8, seconds: 2, fadeOut: 0.3 },
   info: {
     name: 'Xylophone', family: 'mallet', about: 'An orchestral xylophone played with hard rubber mallets, at three loudnesses. Short and bright.',
     tags: ['acoustic', 'orchestral', 'playful'], range: [64, 108], home: 79, like: 'vibraphone', gm: 13,

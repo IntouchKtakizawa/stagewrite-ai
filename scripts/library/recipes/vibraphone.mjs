@@ -8,7 +8,7 @@ const KEYS = Array.from({ length: 11 }, (_, i) => 48 + i * 4), LOST = [64, 84];
 export default {
   rev: 1, channels: 1, even: true,
   files: [['mf', [48, 95], 1], ['ff', [96, 127], 2], ['pp', [1, 47], 3]].flatMap(([d, vel, tier]) => RUNS.map(([n, lo, hi]) => ({ url: `${base}.${d}.${n}.aif`, run: [lo, hi], struck: true, only: KEYS.filter((k) => d !== 'pp' || !LOST.includes(k)), vel, tier }))),
-  defaults: { tune: -0.1, seconds: 5.5, fadeOut: 2 },
+  defaults: { calm: 11, tune: -0.1, seconds: 5.5, fadeOut: 2 },
   info: {
     name: 'Vibraphone', short: 'Vibes', family: 'mallet', about: 'Metal bars over tubes, played with the pedal down and the fans still, at three loudnesses.',
     tags: ['acoustic', 'jazz', 'orchestral', 'lo-fi'], range: [47, 91], home: 65, like: 'vibraphone', gm: 11,

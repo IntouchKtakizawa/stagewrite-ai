@@ -37,6 +37,15 @@ export function highpass(x, hz) {
   return x.map((ch) => { const out = new Float32Array(ch.length); let x1 = 0, x2 = 0, y1 = 0, y2 = 0; for (let i = 0; i < ch.length; i++) { const v = ch[i], y = b0 * v + b1 * x1 + b0 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = v; y2 = y1; y1 = y; out[i] = y; } return out; });
 }
 
+/** Take the hiss of a quiet recording out of what rings on after the stroke: nothing above `hz` once `after` seconds have gone, over `over` seconds. The stroke keeps all it has. */
+export function calm(x, hz, after = 0.12, over = 0.4) {
+  if (hz > RATE * 0.4) return x;
+  // Forwards and backwards, so that what is kept stays in step with what it is blended from.
+  const w0 = (2 * Math.PI * hz) / RATE, a = Math.sin(w0) / Math.SQRT2, k = Math.cos(w0), b = (1 - k) / 2 / (1 + a), a1 = (-2 * k) / (1 + a), a2 = (1 - a) / (1 + a);
+  const low = (c) => { const out = new Float32Array(c.length); let x1 = 0, x2 = 0, y1 = 0, y2 = 0; for (let i = 0; i < c.length; i++) { const y = b * (c[i] + 2 * x1 + x2) - a1 * y1 - a2 * y2; x2 = x1; x1 = c[i]; y2 = y1; y1 = y; out[i] = y; } return out; }, turned = (c) => Float32Array.from(c).reverse();
+  return x.map((c) => { const y = turned(low(turned(low(c)))); return c.map((v, i) => { const t = Math.min(1, Math.max(0, (i / RATE - after) / over)), w = t * t * (3 - 2 * t); return v * (1 - w) + y[i] * w; }); });
+}
+
 /**
  * First sample of a note: where it rises out of what was there before. `slow` is for bows and breath, whose
  * beginning is soft and must not be cut into.
