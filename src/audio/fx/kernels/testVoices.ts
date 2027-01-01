@@ -146,3 +146,27 @@ export function pluck(sr: number, notes: readonly number[], seconds: number, eve
   }
   return out.map((v) => (v / peak) * 0.4);
 }
+
+/** Kick, snare and hats, two beats in a second and a half. */
+export function beat(sr: number, seconds: number): Float32Array {
+  const out = new Float32Array(Math.round(sr * seconds)), hiss = noise();
+  for (let i = 0; i < out.length; i++) {
+    const kick = (i / sr) % 0.75, snare = (i / sr + 0.375) % 0.75, hat = (i / sr) % 0.1875;
+    out[i] = 0.6 * Math.sin(2 * Math.PI * (50 * kick - 8 * Math.exp(-kick * 25))) * Math.exp(-kick * 9) + hiss() * (0.3 * Math.exp(-snare * 18) + 0.08 * Math.exp(-hat * 60));
+  }
+  return out;
+}
+/** Saws in a row of overtones that fall off above `bright`, each chord swelling in over `rise` seconds. */
+function saws(sr: number, notes: readonly number[], seconds: number, every: number, rise: number, bright: number, apart: number): Float32Array {
+  const out = new Float32Array(Math.round(sr * seconds));
+  for (const m of notes) for (const by of [-apart, apart]) { const hz = midiHz(m + by / 100); for (let k = 1; k * hz < 12000; k++) { const g = 1 / k / (1 + (k * hz / bright) ** 2), w = (2 * Math.PI * k * hz) / sr; for (let i = 0; i < out.length; i++) out[i] += g * Math.sin(w * i); } }
+  let peak = 0;
+  for (let i = 0; i < out.length; i++) { const t = (i / sr) % every; out[i] *= Math.min(1, t / rise, (every - t) / 0.05); peak = Math.max(peak, Math.abs(out[i])); }
+  return out.map((v) => (v / peak) * 0.5);
+}
+/** Something for every kind of channel to play. */
+export const played = (sr: number, seconds: number): Record<'voice' | 'guitar' | 'bass' | 'keys' | 'synth' | 'strings' | 'drums', Float32Array> => ({
+  voice: sing(sr, { seconds, vowel: 'aFemale', breath: 0.1, hiss: 0.05, level: 0.4, pitch: (t) => (t % 0.7 < 0.1 ? null : 60 + (Math.floor(t * 2) % 5)) }),
+  guitar: pluck(sr, [40, 47, 52, 56], seconds, 0.75), bass: pluck(sr, [28], seconds, 0.75), keys: pluck(sr, [48, 55, 60, 64], seconds, 0.75), drums: beat(sr, seconds),
+  synth: saws(sr, [48, 60, 63, 67], seconds, 0.75, 0.01, 2500, 8), strings: saws(sr, [43, 55, 62, 67, 71], seconds, 1.5, 0.25, 1800, 5),
+});

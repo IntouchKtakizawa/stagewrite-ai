@@ -2,31 +2,22 @@ import { describe, expect, it } from 'vitest';
 import { DAW_LIMITS, parseInsert } from '../../state/daw';
 import { CHAINS } from './chains';
 import { KERNELS } from './kernels';
-import { noise, pluck, rmsDb, run, sing } from './kernels/testVoices';
+import { played, rmsDb, run } from './kernels/testVoices';
 import { effectOf } from './registry';
 import { fillParams } from './types';
 
-const VOICE = ['Clean Studio Vocal', 'Indie Rock Vocal', 'Warm Acoustic Vocal', 'Pop Vocal', 'Dreamy Vocal', 'Telephone Vocal', 'Vintage Radio Vocal', 'Lo-Fi Vocal', 'Wide Backing Vocal', 'Spoken Voice'];
-const GUITAR = ['Indie Clean', 'Dream Pop', 'Classic Rock', 'Modern Metal', 'Blues', 'Ambient', 'Lo-Fi', 'Acoustic Enhancement'];
+const VOICE = ['Clean Studio Vocal', 'Indie Rock Vocal', 'Warm Acoustic Vocal', 'Pop Vocal', 'Dreamy Vocal', 'Telephone Vocal', 'Vintage Radio Vocal', 'Lo-Fi Vocal', 'Wide Backing Vocal', 'Spoken Voice',
+  'Modern Rap Vocal', 'Melodic Trap Vocal', 'Heavy Pitch Correction', 'Natural Pitch Correction', 'Airy Pop Vocal', 'Aggressive Rap', 'Robotic Vocal', 'Electronic Vocal', 'Background Harmonies', 'Plate Reverb Vocal'];
+const GUITAR = ['Indie Clean', 'Dream Pop', 'Classic Rock', 'Modern Metal', 'Blues', 'Ambient', 'Lo-Fi', 'Acoustic Enhancement', 'Amp and Echo'];
 /** Effects that may still be missing from the registry. Any other unknown name is a mistake. */
 const PROMISED = new Set(['eq8', 'gate', 'expander', 'transient', 'deesser', 'multiband', 'delay', 'pingpong', 'slapback', 'convolver', 'chorus', 'flanger', 'phaser', 'tremolo', 'vibrato', 'tape', 'tube', 'overdrive', 'distortion', 'fuzz', 'bitcrusher', 'lofi', 'imager', 'filter']);
-
-/** Kick, snare and hats, two beats of each. */
-function beat(sr: number): Float32Array {
-  const out = new Float32Array(sr * 1.5), hiss = noise();
-  for (let i = 0; i < out.length; i++) {
-    const kick = (i / sr) % 0.75, snare = (i / sr + 0.375) % 0.75, hat = (i / sr) % 0.1875;
-    out[i] = 0.6 * Math.sin(2 * Math.PI * (50 * kick - 8 * Math.exp(-kick * 25))) * Math.exp(-kick * 9) + hiss() * (0.3 * Math.exp(-snare * 18) + 0.08 * Math.exp(-hat * 60));
-  }
-  return out;
-}
 
 describe('chains', () => {
   it('has every chain by its name, once', () => {
     expect(CHAINS.filter((c) => c.for === 'voice').map((c) => c.name)).toEqual(VOICE);
     expect(CHAINS.filter((c) => c.for === 'guitar').map((c) => c.name)).toEqual(GUITAR);
     expect(CHAINS.filter((c) => c.for === 'bass').length).toBeGreaterThan(2);
-    for (const kind of ['keys', 'drums'] as const) expect(CHAINS.filter((c) => c.for === kind && c.inserts.some((i) => i.type === 'reverb')).length, `${kind} with a reverb`).toBeGreaterThan(0);
+    for (const kind of ['keys', 'synth', 'strings', 'drums'] as const) expect(CHAINS.filter((c) => c.for === kind && c.inserts.some((i) => i.type === 'reverb')).length, `${kind} with a reverb`).toBeGreaterThan(0);
     expect(new Set(CHAINS.map((c) => c.id)).size).toBe(CHAINS.length);
   });
 
@@ -47,7 +38,7 @@ describe('chains', () => {
 
   it('keeps the level of the channel about where it was', () => {
     const sr = 48000, kernels = new Map(KERNELS.map((k) => [k.id, k])), report: string[] = [], wrong: string[] = [];
-    const source = { voice: sing(sr, { seconds: 1.5, vowel: 'aFemale', breath: 0.1, hiss: 0.05, level: 0.4, pitch: (t) => (t % 0.7 < 0.1 ? null : 60 + Math.floor(t * 2)) }), guitar: pluck(sr, [40, 47, 52, 56], 1.5, 0.75), bass: pluck(sr, [28], 1.5, 0.75), keys: pluck(sr, [48, 55, 60, 64], 1.5, 0.75), drums: beat(sr) };
+    const source = played(sr, 1.5);
     for (const c of CHAINS) {
       let l = source[c.for], r = l;
       for (const i of c.inserts) { const k = kernels.get(i.type); if (k) [l, r] = run(k.create(sr), fillParams(k.params, i.params), l, r); }
