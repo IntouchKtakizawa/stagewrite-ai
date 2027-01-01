@@ -37,13 +37,13 @@ async function setup() {
   };
   const opts = (p: { playback: object }, loop: object | null = null) => ({ bpm: 120, humanize: false, metronome: false, countIn: false, loop, mix: frozen.liveMix(p), desk: frozen.liveDesk(p) });
   const wait = (ms: number) => new Promise((ok) => { setTimeout(ok, ms); });
-  // The recorder counts its blocks itself: on a busy computer the clock that it is told now and then stands still for one.
+  // On a busy computer the clock that the recorder is told now and then stands still for a block, so no two share a place.
   /** What the engine plays from `from` on, as it leaves the master channel, and how many seconds of it came before the first note of the clock. */
   /** Wait until the song has played for so many seconds. The clock of the sound is not that of the page. */
   let zero = 0;
   const until = async (s: number) => { while (engine.ctx.currentTime < zero + s) await wait(5); };
   const live = async (p: never, seconds: number, { from = 0, loop = null as object | null, during = async () => {} } = {}) => {
-    const url = URL.createObjectURL(new Blob(["registerProcessor('zz-tape', class extends AudioWorkletProcessor { process([i]) { this.at = (this.at ?? currentFrame - 128) + 128; this.port.postMessage([this.at / sampleRate, i.map((c) => c.slice())]); return true; } })"], { type: 'text/javascript' }));
+    const url = URL.createObjectURL(new Blob(["registerProcessor('zz-tape', class extends AudioWorkletProcessor { process([i]) { this.at = Math.max(currentFrame, (this.at ?? -128) + 128); this.port.postMessage([this.at / sampleRate, i.map((c) => c.slice())]); return true; } })"], { type: 'text/javascript' }));
     await engine.start(renderArrangement(p), opts(p, loop), from);
     const { ctx } = engine; await ctx.audioWorklet.addModule(url);
     const tape = new AudioWorkletNode(ctx, 'zz-tape', { channelCount: 2, channelCountMode: 'explicit' }), got: [number, Float32Array[]][] = [];
