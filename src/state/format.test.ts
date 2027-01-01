@@ -7,18 +7,24 @@ import { ALL_EFFECTS, effectOf } from '../audio/fx/registry';
 import { DRUMS, KITS, kitPatch } from '../audio/instruments/kits';
 import { isPreset, PRESETS } from '../audio/instruments/presets';
 import { drumForVersion4, FORMAT, formatOf, forVersion4, NEW_EFFECTS, NEW_KITS, NEW_SOUNDS, newerParts, OLD_FORMAT, stamped } from './format';
+import type { GenRecipe } from '../music/generate/types';
 import { newClip } from './daw';
 import { newProject, newTrack } from './project';
 import { decodeShare, encodeShare, parseProject, type Project } from './schema';
 
 const plain = (): Project => ({ ...newProject(), id: 'song', createdAt: 1, updatedAt: 10, tracks: [{ ...newTrack('piano', 'Keys'), id: 'keys' }] });
 const section = (over: object) => (p: Project): Project => ({ ...p, sections: [{ ...p.sections[0], ...over }] });
+const RECIPE: GenRecipe = {
+  v: 1, seed: 7, sections: { a: 'verse' }, parts: [{ role: 'bass', trackId: 'keys', seed: 3, mark: 'a:1f' }],
+  settings: { style: 'trap', bpm: 145, tonic: 6, mode: 'minor', mood: 'dark', energy: 0.5, complexity: 0.4, swing: 0, seconds: 120, bassWeight: 0.8, drumVariation: 0.5, melodyComplexity: 0.5, roles: ['drums', 'bass'], sounds: { bass: 'bass-boom' }, wants: [{ section: 'intro', manner: 'cinematic' }, { section: 'bridge' }] },
+};
 /** Every single thing version 5 added, on an otherwise plain song. */
 const NEWER: Record<string, (p: Project) => Project> = {
   kickOnly: (p) => ({ ...p, strips: { ...p.strips, keys: { inserts: [newInsert('compressor', { highcut: 90 })], sends: [], output: 'master' } } }),
   band: (p) => ({ ...p, band: ['bass'] }), gone: (p) => ({ ...p, band: ['bass'], gone: ['drums'] }), order: (p) => ({ ...p, order: ['keys', 'chords', 'bass', 'drums'] }),
   looks: (p) => ({ ...p, looks: { keys: { hidden: true } } }), stacks: (p) => ({ ...p, stacks: [{ id: 'f', name: 'F', colour: 1, closed: false }] }), linked: (p) => ({ ...p, stacks: [{ id: 'f', name: 'F', colour: 1, closed: false, linked: true }] }),
   stackBus: (p) => ({ ...p, buses: [{ id: 'g', name: 'G', colour: 0, volume: 1, pan: 0, mute: false, solo: false }], stacks: [{ id: 'f', name: 'F', colour: 1, closed: true, bus: 'g' }] }), memo: (p) => ({ ...p, memo: 'x' }),
+  recipe: (p) => ({ ...p, recipe: RECIPE }),
   bandPan: (p) => ({ ...p, playback: { ...p.playback, pan: { drums: -0.4 } } }),
   blend: (p) => ({ ...p, strips: { ...p.strips, keys: { inserts: [{ ...newInsert('reverb'), mix: 0.5 }], sends: [], output: 'master' } } }),
   instrumentLine: (p) => ({ ...p, automation: [{ id: 'l', channel: 'keys', target: 'inst:cutoff', on: true, points: [{ id: 'q', tick: 0, value: 0.5, curve: 'linear' }] }] }),
@@ -87,6 +93,24 @@ describe('the format of a song', () => {
     const old = forVersion4(NEWER.effect(plain()));
     expect(old.strips.keys.inserts.map((i) => i.type)).toEqual(['reverb']);
     expect(old.automation).toEqual([]);
+  });
+  it('reads a recipe from a file with care, and drops one it does not know', () => {
+    const read = (recipe: unknown) => parseProject({ ...plain(), schemaVersion: FORMAT, recipe })!.recipe;
+    expect(read({ ...RECIPE, v: 2 })).toBeUndefined();
+    expect(read({ ...RECIPE, settings: { ...RECIPE.settings, style: 'polka' } })).toBeUndefined();
+    expect(read('x')).toBeUndefined();
+    const odd = read({
+      v: 1, seed: -4, sections: { __proto__x: 'verse', b: 'solo', constructor: 'verse' }, parts: [...Array(50).fill({ role: 'bass', trackId: 'keys', seed: NaN, mark: 'm'.repeat(99999) }), { role: 'tuba', trackId: 'x' }],
+      settings: { style: 'house', bpm: 9999, energy: 7, seconds: 1e9, roles: ['lead', 'lead', 'x'], sounds: { lead: 5, bass: 'b'.repeat(500) }, wants: Array(99).fill({ section: 'intro', manner: 'loud' }) },
+    })!;
+    expect(odd.seed).toBe(0);
+    expect(odd.sections).toEqual({ __proto__x: 'verse' });
+    expect(odd.parts).toHaveLength(1);
+    expect(odd.parts[0].mark.length).toBeLessThan(5000);
+    expect(odd.settings).toMatchObject({ bpm: 240, energy: 1, seconds: 900, roles: ['lead'], sounds: {}, mode: 'minor' });
+    expect(odd.settings.wants).toHaveLength(8);
+    expect(odd.settings.wants[0]).toEqual({ section: 'intro' });
+    expect(JSON.stringify(odd).length).toBeLessThan(10000);
   });
   it('goes back when the new thing is taken out again', () => {
     expect(stamped({ ...NEWER.memo(plain()), schemaVersion: FORMAT, memo: '' }).schemaVersion).toBe(OLD_FORMAT);

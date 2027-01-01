@@ -63,6 +63,7 @@ export function newerParts(p: Song): string[] {
   add(p.order.length > 0, 'the order of the channels');
   add(Object.keys(p.looks).length > 0 || p.stacks.length > 0, 'folders, icons and hidden tracks');
   add(!!p.memo, 'project notes');
+  add(!!p.recipe, 'how the song was generated, which is needed to write one part anew');
   add(!!p.playback.pan, 'the pan of chords, bass and drums');
   add(p.tempo.some((t) => t.glide), 'gradual tempo changes');
   add(Object.values(p.strips).some((s) => !!s.trim || !!s.invert), 'input level and polarity of channels');
@@ -95,7 +96,7 @@ export function newerParts(p: Song): string[] {
 
 /** The number a song is saved with. Runs after every edit, so it stops at the first thing it finds. */
 export function formatOf(p: Song): number {
-  const newer = p.band.length < 3 || !!p.timeSig.groups || p.order.length > 0 || p.stacks.length > 0 || !!p.memo || !!p.playback.pan || p.tracks.some(newInTrack) || p.sections.some(newInSection)
+  const newer = p.band.length < 3 || !!p.timeSig.groups || p.order.length > 0 || p.stacks.length > 0 || !!p.memo || !!p.recipe || !!p.playback.pan || p.tracks.some(newInTrack) || p.sections.some(newInSection)
     || p.blocks.some((b) => !!b.lead) || Object.keys(p.looks).length > 0 || p.tempo.some((t) => t.glide) || Object.values(p.strips).some((s) => !!s.trim || !!s.invert || !!s.macros?.length || lowKey(s) || s.inserts.some((i) => i.mix !== undefined || NEW_EFFECTS.has(i.type)))
     || p.automation.some((l) => newLine(l) || l.points.some((q) => q.curve === 'slow' || q.curve === 'fast')) || p.patterns.some((x) => !!x.grid || x.lanes.some((l) => l.steps.some((s) => !!s.roll)) || movedSteps(x)) || p.clips.some((c) => comped(c) || shapedNew(c));
   return newer ? FORMAT : OLD_FORMAT;
@@ -107,7 +108,7 @@ export const stamped = <T extends Project>(p: T): T => { const v = formatOf(p); 
  * A copy that version 4 opens. What it has no place for is left out, and channels of the band that were
  * deleted come back muted, because version 4 always has them.
  */
-export function forVersion4({ gone: _taken, ...p }: Project): Project {
+export function forVersion4({ gone: _taken, recipe: _how, ...p }: Project): Project {
   const { pan: _pan, ...playback } = p.playback, muted = { ...playback.mute };
   for (const c of ['chords', 'bass', 'drums'] as const) if (!p.band.includes(c)) muted[c] = true;
   const gone = Object.values(p.strips).flatMap((s) => s.inserts.filter((i) => NEW_EFFECTS.has(i.type)).map((i) => `fx:${i.id}:`));

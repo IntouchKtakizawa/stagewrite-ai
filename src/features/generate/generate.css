@@ -1,0 +1,23 @@
+/* The beat generator: what is asked for, the settings, and the parts. Three columns that become one on a phone. */
+.generate { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); background: var(--paper); }
+.gn-col { min-width: 0; border-right: 1px solid var(--line); }
+.gn-col > section { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 8px; padding: 14px 16px 18px; border-bottom: 1px solid var(--line); }
+.generate h2 { margin: 0; font: 600 var(--t-lg)/1.2 var(--font-display); }
+.generate p { margin: 0; font-size: var(--t-sm); line-height: 1.45; color: var(--muted); }
+.generate p.gn-bad { color: var(--bad); }
+.gn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.gn-read { margin: 0 0 6px; border-top: 1px solid var(--line); font-size: var(--t-sm); }
+.gn-read div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; padding: 3px 0; border-bottom: 1px solid var(--line); }
+.gn-read dt { color: var(--muted); overflow-wrap: anywhere; }
+.gn-read dd { margin: 0; }
+.gn-ignored { overflow-wrap: anywhere; }
+.gn-key { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 6px; }
+.gn-tempo { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: 8px; }
+.gn-tempo small { font-size: var(--t-xs); color: var(--muted); }
+.gn-share { display: grid; grid-template-columns: minmax(0, 1fr) 28px; align-items: center; gap: 8px; }
+.gn-share output { font: 400 var(--t-xs)/1 var(--font-mono); text-align: right; }
+.gn-parts { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.gn-parts li { display: grid; grid-template-columns: 124px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: calc(var(--ctl) + 6px); border-bottom: 1px solid var(--line); }
+.gn-parts label { display: flex; align-items: center; gap: 8px; min-height: var(--ctl); font-size: var(--t-sm); }
+.gn-parts li[data-off] label span { color: var(--muted); }
+.gn-parts input { margin: 0; accent-color: var(--accent); }

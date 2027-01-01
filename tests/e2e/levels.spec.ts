@@ -72,13 +72,13 @@ test('switching levels changes neither the song, nor its history, nor its sound'
 
 test('each level shows its own controls, and comes back after a reload', async ({ page }) => {
   await open(page, rich(), { level: 'advanced', editor: 'mixer' });
-  expect(await tabs(page)).toEqual(['Chords', 'Piano roll', 'Score', 'Drums', 'Mixer', 'Lyrics', 'Audio', 'Sampler', 'Play', 'Mastering']);
+  expect(await tabs(page)).toEqual(['Chords', 'Piano roll', 'Score', 'Drums', 'Mixer', 'Lyrics', 'Audio', 'Sampler', 'Play', 'Mastering', 'Generator']);
   await expect(page.locator('.mix-bar').getByRole('button', { name: 'Mastering' })).toBeVisible();
   await to(page, 'Studio');
   await expect(page.locator('.mix-bar').getByRole('button', { name: 'Mastering' })).toHaveCount(0);
   await expect(page.locator('.mixer')).toBeVisible();
   await to(page, 'Simple');
-  expect(await tabs(page)).toEqual(['Chords', 'Piano roll', 'Drums', 'Lyrics', 'Audio', 'Play']);
+  expect(await tabs(page)).toEqual(['Chords', 'Piano roll', 'Drums', 'Lyrics', 'Audio', 'Play', 'Generator']);
   await expect(page.locator('.mixer')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Recording settings' })).toHaveCount(0);
   await page.reload();

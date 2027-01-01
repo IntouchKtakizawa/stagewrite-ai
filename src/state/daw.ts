@@ -3,6 +3,8 @@
 // the song. Sound itself is never in here, only the ids of files in the asset store (state/assets.ts).
 import { BPM_MAX, BPM_MIN, uid } from '../music/theory';
 import type { TempoPoint } from '../music/tempo';
+import type { GenRecipe } from '../music/generate/types';
+import { parseRecipe } from './generated';
 import { bool, isObj, listOf, num, oneOf, safeId, str, unique, unit, within } from './parse';
 
 export type { TempoPoint } from '../music/tempo';
@@ -281,6 +283,8 @@ export interface DawState {
   stacks: TrackStack[];
   /** Notes about the song that are not lyrics. */
   memo: string;
+  /** How the song was generated. It makes no sound, and is only there so that one part can be written anew. */
+  recipe?: GenRecipe;
 }
 
 export interface Freeze {
@@ -465,6 +469,7 @@ export function parseDaw(x: Record<string, unknown>): DawState {
   }
   const looks: Record<string, ChannelLook> = {};
   if (isObj(x.looks)) for (const [k, v] of Object.entries(x.looks)) { const l = safeId(k) ? parseLook(v) : null; if (l) looks[k] = l; }
+  const recipe = parseRecipe(x.recipe);
   const m = isObj(x.master) ? x.master : {};
   const style = oneOf<MasterStyle>(m.style, ['classic', 'clean'], 'classic');
   return {
@@ -472,7 +477,7 @@ export function parseDaw(x: Record<string, unknown>): DawState {
     markers: unique(listOf(x.markers, DAW_LIMITS.markers, (t): Marker | null => { const at = isObj(t) ? tick(t.tick) : null; return at !== null ? { id: id((t as { id?: unknown }).id), tick: at, name: str((t as { name?: unknown }).name, 40, 'Marker') } : null; })).sort((a, b) => a.tick - b.tick),
     clips: unique(listOf(x.clips, DAW_LIMITS.clips, parseClip)),
     buses: unique(listOf(x.buses, DAW_LIMITS.buses, (b): Bus | null => (isObj(b) ? { id: id(b.id), name: str(b.name, 40, 'Bus'), colour: colour(b.colour) ?? 0, volume: unit(b.volume, 0.8), pan: within(b.pan, -1, 1, 0), mute: bool(b.mute, false), solo: bool(b.solo, false) } : null))),
-    strips, freezes, looks,
+    strips, freezes, looks, ...(recipe ? { recipe } : {}),
     // Songs from before the band could be deleted have all of it.
     ...goneFrom(x),
     band: Array.isArray(x.band) ? BAND_CHANNELS.filter((b) => (x.band as unknown[]).includes(b)) : BAND_CHANNELS,

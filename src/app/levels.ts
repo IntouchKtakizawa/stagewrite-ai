@@ -25,6 +25,7 @@ export const EDITORS: readonly { id: EditorId; label: string; /** Its name in me
   { id: 'sampler', label: 'Sampler', level: 'studio' },
   { id: 'play', label: 'Play', command: 'Play by hand', level: 'simple' },
   { id: 'master', label: 'Mastering', level: 'advanced' },
+  { id: 'generate', label: 'Generator', command: 'Beat generator', level: 'simple' },
 ];
 /** The button at the bottom of a phone that leads to an editor. */
 export const groupOf = (id: EditorId) => (id === 'drums' || id === 'mixer' || id === 'sampler' || id === 'master' ? 'band' : 'write');
@@ -63,5 +64,5 @@ export const WORDS: Readonly<Record<string, string>> = {
   'find.effects': 'reverb eq equaliser equalizer compressor delay echo limiter distortion chorus gate de-esser insert sidechain ducking', 'find.patch': 'synth oscillator filter envelope lfo patch', 'find.notes': 'quantize grid legato arpeggiator transpose velocity humanize scale midi',
   'find.plugins': 'vst plug-in hosted wam',
   'find.audio': 'autotune pitch correction warp time stretch slice cut normalise gain silence tempo detect', 'find.slice': 'slice sampler sample pads beat loop', 'find.print': 'pdf sheet music notation', 'find.meters': 'lufs level peak phase stereo reference analyser',
-  'find.bus': 'send return aux submix group stack route routing output', 'view.master': 'master limiter loudness lufs final chain', 'song.freeze': 'cpu render unfreeze', 'song.bounce': 'render print to audio flatten',
+  'find.bus': 'send return aux submix group stack route routing output', 'view.generate': 'beat song maker instrumental create write style trap drill lofi house techno random compose', 'view.master': 'master limiter loudness lufs final chain', 'song.freeze': 'cpu render unfreeze', 'song.bounce': 'render print to audio flatten',
 };
