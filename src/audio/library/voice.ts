@@ -76,8 +76,8 @@ class LibraryVoice implements Voice {
   onrelease: ((at: number) => void) | null = null;
   private going = 0;
   private done: () => void;
-  /** The way down it is on, or will be. */
-  fading: { from: number; to: number } | null = null;
+  /** The way down it is on, or will be: levels as shares of `level`, with straight lines between them. */
+  down: [at: number, share: number][] = [];
   constructor(out: GainNode, level: number, start: number, end: number, done: () => void) { this.out = out; this.level = level; this.start = start; this.end = end; this.done = done; }
   add(s: AudioBufferSourceNode) {
     this.sources.push(s);
@@ -89,11 +89,11 @@ class LibraryVoice implements Voice {
     if (t + fade >= this.end) return;
     this.end = t + fade;
     // Silenced twice, it goes on from where the first time has brought it. Jumping back up would click.
-    const was = this.fading, left = was && t > was.from ? Math.max(0, (was.to - t) / (was.to - was.from)) : 1;
-    this.fading = { from: t - fade * (1 / Math.max(1e-6, left) - 1), to: t + fade };
-    this.out.gain.cancelScheduledValues(0);
-    this.out.gain.setValueAtTime(this.level * left, t);
-    this.out.gain.linearRampToValueAtTime(0, t + fade);
+    const i = this.down.findIndex((d) => d[0] > t), [t0, a] = this.down[i - 1] ?? [t, 1], [t1, z] = this.down[i] ?? [t, a];
+    this.down = [...this.down.filter((d) => d[0] < t), [t, i > 0 ? a + ((z - a) * (t - t0)) / (t1 - t0) : 1], [t + fade, 0]];
+    const { gain } = this.out;
+    gain.cancelScheduledValues(0);
+    this.down.forEach(([at, share], k) => { if (k) gain.linearRampToValueAtTime(this.level * share, at); else gain.setValueAtTime(this.level * share, at); });
     for (const s of this.sources) try { s.stop(t + fade + 0.005); } catch { /* already finished */ }
   }
   release(at: number) { this.onrelease?.(at); }
@@ -234,7 +234,7 @@ export function startLibrary(ctx: BaseAudioContext, dest: AudioNode, patch: Samp
   voice.onrelease = (when) => {
     const t = Math.max(when, start);
     // One that is being silenced already goes on doing so.
-    if (free || t >= voice.end || t >= off || (voice.fading && t >= voice.fading.from)) return;
+    if (free || t >= voice.end || t >= off || (voice.down.length && t >= voice.down[0][0])) return;
     off = t;
     voice.end = Math.min(voice.end, t + closing);
     gate.gain.cancelScheduledValues(0);
