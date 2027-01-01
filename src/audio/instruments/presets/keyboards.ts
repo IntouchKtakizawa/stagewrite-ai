@@ -14,6 +14,9 @@ export const KEYBOARDS: PresetData[] = [
     ['piano-glassy', 'Glassy hybrid piano', 'bright eighties', { bright: 92, mallet: 95, ring: 80, cutoff: 14000, lfoAmp: 12, lfoRate: 0.8 }],
     ['piano-tape', 'Wobbling tape piano', 'lo-fi warm', { model: M.upright, bright: 62, cutoff: 850, lfoPitch: 0.16, lfoRate: 0.7, drive: 48, ring: 70, lfoAmp: 34, ftype: F.bp, reso: 0 }],
     ['piano-drone', 'Bowed piano', 'pad slow', { attack: 0.9, release: 1.6, bright: 62, ring: 220, strike: 0 }],
+    ['piano-dust', 'Worn modelled piano', 'lo-fi boom_bap sampled_style detuned', { model: M.upright, bright: 50, mallet: 48, warble: 0.2, ring: 40, strike: 35, ftype: F.lp12, cutoff: 1300, drive: 44, lfoPitch: 0.1, lfoRate: 0.6, spread: 0 }],
+    ['piano-night', 'Dark modelled piano', 'trap drill dark', { bright: 46, mallet: 54, strike: 4, ring: 170, cutoff: 1000, fkey: 30, drive: 22, release: 0.9 }],
+    ['piano-dance', 'Dance piano', 'house edm nineties bright', { bright: 86, mallet: 94, ring: 34, strike: 26, ftype: F.hp, cutoff: 360, fvel: 0, drive: 40, release: 0.12 }],
   ]),
   ...family(CAT, 'fm', 'electric_piano keys', { release: 0.18, velocity: 80, fvel: 6, spread: 25 }, 60, [
     ['ep-tine', 'Tine electric piano', 'classic soul', { ...ops(0, [1, 80, 5], [1, 32, 1.6, 12], [1, 60, 4], [14, 40, 0.18]), lfoPan: 30, lfoRate: 4.2 }],
@@ -28,6 +31,9 @@ export const KEYBOARDS: PresetData[] = [
     ['ep-lofi', 'Worn electric piano', 'lo-fi hip-hop', { ...ops(0, [1, 90, 3.2], [1, 34, 1, 14], [1, 35, 2], [7, 30, 0.1]), cutoff: 900, lfoPitch: 0.22, lfoRate: 0.9, drive: 60, ftype: F.bp, reso: 0, lfoAmp: 24 }],
     ['ep-phase', 'Swirling electric piano', 'seventies movement', { ...ops(0, [1, 80, 5], [1, 36, 2, 20], [1, 70, 5], [2, 34, 2, 30]), detune: 0.07, ftype: F.notch, cutoff: 1100, reso: 0, lfoFilter: 24, lfoRate: 0.45 }],
     ['ep-toy', 'Pocket keyboard piano', 'cheap retro', { ...ops(3, [1, 80, 0.9], [4, 34, 0.6, 20], [2, 30, 0.5], [6, 18, 0.25]), cutoff: 5200, ftype: F.lp12 }],
+    ['ep-dust', 'Detuned electric piano', 'lo-fi boom_bap dusty chill', { ...ops(0, [1, 90, 2.6], [1, 26, 0.8, 16], [1, 84, 2.4], [2, 24, 0.7, 10]), detune: 0.3, lfoPitch: 0.16, lfoRate: 0.6, cutoff: 1200, fkey: 40, drive: 36, spread: 0 }],
+    ['ep-silk', 'Silky electric piano', 'r&b soul smooth wide', { ...ops(0, [1, 80, 6], [1, 20, 2, 14], [1, 66, 5], [10, 26, 0.35]), detune: 0.09, cutoff: 4400, lfoPan: 60, lfoRate: 1.1, attack: 0.006, release: 0.4 }],
+    ['ep-velvet', 'Dark velvet keys', 'r&b deep_house low', { ...ops(0, [1, 100, 3.6], [0.5, 28, 3, 40], [2, 26, 1.6], [1, 16, 1]), cutoff: 1400, lfoAmp: 34, lfoRate: 3.2, release: 0.3 }],
   ]),
   ...family(CAT, 'modal', 'plucked_keys', { release: 0.08, fvel: 10, velocity: 45, strike: 25, mallet: 100 }, 60, [
     ['harpsi-single', 'Modelled harpsichord', 'baroque bright', { model: M.harpsi, bright: 78, ring: 125 }],
@@ -70,5 +76,9 @@ export const KEYBOARDS: PresetData[] = [
     ['keys-house-stab', 'House stab keys', 'house dance short', { osc1: W.saw, osc2: W.square, semi2: 12, mix: 40, unison: 3, detune: 0.14, cutoff: 1100, fenv: 40, fdecay: 0.16, decay: 0.35, sustain: 0, release: 0.12, reso: 5 }],
     ['keys-choir-piano', 'Voice keys', 'airy new_age', { osc1: W.ah, osc2: W.sine, semi2: 12, mix: 35, attack: 0.01, decay: 1.5, sustain: 30, release: 0.6, unison: 2, detune: 0.1 }],
     ['keys-chip', 'Chip keys', 'retro games', { osc1: W.pulse25, decay: 0.45, sustain: 20, release: 0.04, velocity: 25, fvel: 0 }],
+    ['chords-future', 'Future bass chords', 'chord future_bass edm wide pumping', { osc1: W.saw, osc2: W.saw, semi2: 12, mix: 30, unison: 7, detune: 0.22, width: 100, noise: 10, cutoff: 3600, fenv: 12, fattack: 0.06, fsustain: 60, attack: 0.02, release: 0.3, lfoAmp: 60, lfoRate: 6.5 }],
+    ['chords-future-soft', 'Soft future chords', 'chord future_bass r&b mellow', { osc1: W.soft, osc2: W.oo, mix: 45, unison: 5, detune: 0.16, width: 80, cutoff: 2200, attack: 0.05, release: 0.5, lfoFilter: 14, lfoRate: 3.2 }],
+    ['chords-deep', 'Deep house chord keys', 'chord house deep_house dub', { osc1: W.hollow, osc2: W.saw, mix: 40, unison: 3, detune: 0.08, cutoff: 640, reso: 8, fenv: 20, fdecay: 0.18, decay: 0.9, sustain: 0, release: 0.3 }],
+    ['chords-neon', 'Synthwave chord keys', 'chord synthwave eighties wide', { osc1: W.saw, osc2: W.pulse25, fine2: 0.1, mix: 45, unison: 3, detune: 0.09, width: 90, cutoff: 1100, fenv: 22, fdecay: 0.5, fsustain: 30, decay: 1, sustain: 65, release: 0.35 }],
   ]),
 ];

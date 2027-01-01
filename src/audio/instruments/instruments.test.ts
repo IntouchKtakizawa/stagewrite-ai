@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Biquad } from '../fx/dsp';
 import { DAW_LIMITS, parsePatch } from '../../state/daw';
 import { DRUMS, KITS, kitPatch } from './kits';
 import { isDrumSound, renderDrum } from './drums';
@@ -13,6 +14,7 @@ import { ENGINE_PARAMS } from './synth/params';
 import { pluckSeconds, renderPluck } from './synth/pluck';
 import { levelAt } from './voice';
 import { contentId } from '../../state/assets';
+import { NEW_KITS } from '../../state/format';
 
 const RATE = 48000;
 /** Pitch by where the sound looks most like itself one period later, read between samples. */
@@ -25,6 +27,13 @@ function pitchOf(x: Float32Array, about: number, from = 4800, n = 9600): number 
   for (let lag = Math.floor(centre * 0.985); lag <= Math.ceil(centre * 1.015); lag++) { const v = like(lag); if (v > best) { best = v; at = lag; } }
   const a = like(at - 1), c = like(at + 1), lag = at + (a - c) / (2 * (a - 2 * best + c));
   return (RATE * rounds) / lag;
+}
+/** LUFS of the whole of it, with the filters of ITU-R BS.1770 at 48 kHz. */
+function weighted(x: Float32Array): number {
+  const shelf = new Biquad(RATE), low = new Biquad(RATE);
+  shelf.set('highshelf', 1500, Math.SQRT1_2, 4); low.set('highpass', 38, 0.5);
+  let s = 0; for (const v of x) s += low.left(shelf.left(v)) ** 2;
+  return -0.691 + 10 * Math.log10(s / x.length);
 }
 const cents = (a: number, b: number) => 1200 * Math.log2(a / b);
 const hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
@@ -86,6 +95,42 @@ describe('drum kits', () => {
     }
     expect(KITS.filter((k) => [36, 37, 38, 39, 42, 46, 49, 51].every((n) => k.pieces.some((p) => p.note === n))).length).toBeGreaterThanOrEqual(12);
   });
+  it('have a whole set each, in groups that cut each other off', () => {
+    for (const k of KITS.filter((x) => x.id in NEW_KITS)) {
+      // The id of a drum is found by what its kit begins with.
+      expect(k.id).toMatch(/^[a-z]+$/);
+      expect(k.pieces.length, k.id).toBeGreaterThanOrEqual(16);
+      expect(k.pieces.length, k.id).toBeLessThanOrEqual(20);
+      if (k.id !== 'motion') for (const n of [35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 46, 48, 49, 51]) expect(k.pieces.some((p) => p.note === n), `${k.id} ${n}`).toBe(true);
+    }
+    for (const k of KITS) for (const p of kitPatch(k).pads) expect(p.choke, `${k.id} ${p.name}`).toBe(/hat/i.test(p.name) ? 1 : /conga/.test(p.name) && p.name !== 'Low conga' ? 2 : /triangle/.test(p.name) ? 3 : 0);
+  });
+  it('made for an 808 leave it the low end, and those for fast rolls have hats that are over in time', () => {
+    const power = (x: Float32Array, a: number, b: number) => { let s = 0; for (let i = Math.round(a * RATE); i < Math.min(x.length, b * RATE); i++) s += x[i] * x[i]; return s; };
+    const x = (key: string) => renderDrum(DRUMS[key].spec, RATE, key);
+    for (const id of ['drill', 'hardtrap', 'boombap']) { const k = x(`${id}-kick`); expect(10 * Math.log10(power(k, 0.15, 1) / power(k, 0, 1)), id).toBeLessThan(-20); }
+    // At 150 beats a minute a thirty-second note is 50 ms.
+    for (const id of ['drill', 'hardtrap', 'glitch']) { const h = x(`${id}-hat`), loose = x(`${id}-hat2`), open = x(`${id}-open`); expect(h.length / RATE, id).toBeLessThan(0.05); expect(loose.length).toBeGreaterThan(h.length * 2); expect(open.length).toBeGreaterThan(loose.length * 2); }
+  });
+  it('are about as loud as they are written down to be, and a beat on one as loud as on another', () => {
+    const beats = new Map<string, number>();
+    for (const k of KITS) {
+      const at = (note: number) => { const p = k.pieces.find((q) => q.note === note); return p ? renderDrum(p.spec, RATE, p.key) : new Float32Array(1); }, out = new Float32Array(RATE * 2);
+      const put = (x: Float32Array, beat: number, g: number) => { for (let i = 0, j = beat * RATE / 4; i < x.length && j < out.length; i++, j++) out[j] += x[i] * g; };
+      const hat = at(42), kick = at(36), snare = at(38);
+      for (let i = 0; i < 8; i++) put(hat, i, 0.7);
+      for (const i of [0, 4]) { put(kick, i, 1); put(snare, i + 2, 1); }
+      beats.set(k.id, weighted(out));
+      if (k.id in NEW_KITS) for (const p of k.pieces) {
+        const x = renderDrum(p.spec, RATE, p.key); let sum = 0, best = 0;
+        for (let i = 0; i < x.length; i++) { sum += x[i] * x[i]; if (i >= 1440) sum -= x[i - 1440] * x[i - 1440]; best = Math.max(best, sum); }
+        // Very short knocks reach full scale first.
+        expect(Math.abs(10 * Math.log10(best / 1440) - p.spec.level), p.key).toBeLessThan(4);
+      }
+    }
+    const old = [...beats].filter(([id]) => !(id in NEW_KITS)).map(([, v]) => v).sort((a, b) => a - b), middle = old[old.length >> 1];
+    for (const id of Object.keys(NEW_KITS)) expect(Math.abs(beats.get(id)! - middle), `${id} ${beats.get(id)} ${middle}`).toBeLessThan(1.5);
+  }, 60_000);
   it('are heard, clean, and different in every kit', () => {
     const seen = new Map<string, string>();
     for (const [key, d] of Object.entries(DRUMS)) {

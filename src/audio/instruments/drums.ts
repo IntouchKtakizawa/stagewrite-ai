@@ -6,11 +6,13 @@ import { DRUMS } from './kits';
 /** Something that swings: a skin, a shell, a bar. Its pitch falls from `from` to `hz`. */
 export interface Tone { hz: number; from?: number; /** Seconds the fall takes. */ sweep?: number; decay: number; amp: number; attack?: number; wave?: 'sine' | 'triangle' | 'square' }
 /** Noise through a filter: wires, breath, dust, hands. `bursts` are extra starts, for claps. */
-export interface Noise { type: FilterKind; hz: number; q?: number; /** Also cut above or below this. */ and?: [FilterKind, number]; decay: number; amp: number; attack?: number; bursts?: readonly number[]; delay?: number }
+export interface Noise { type: FilterKind; hz: number; /** Where the filter has moved to by the end of the sound. */ to?: number; q?: number; /** Also cut above or below this. */ and?: [FilterKind, number]; decay: number; amp: number; attack?: number; bursts?: readonly number[]; delay?: number }
 /** Six square waves that do not fit each other: hi-hats, cymbals and bells. */
 export interface Metal { hz: number; set?: 0 | 1 | 2; hp: number; lp?: number; decay: number; amp: number; attack?: number; /** A second, slower decay under the first, as cymbals have. */ tail?: [amp: number, decay: number] }
+/** Tiny knocks at random moments, each ringing through the filter: dust on a record, drops of rain. `rate` is how many a second. */
+export interface Grains { rate: number; hz: number; q: number; amp: number; seconds: number }
 export interface DrumSpec {
-  tones?: readonly Tone[]; noise?: readonly Noise[]; metal?: readonly Metal[];
+  tones?: readonly Tone[]; noise?: readonly Noise[]; metal?: readonly Metal[]; grains?: readonly Grains[];
   /** 0 is clean. */
   drive?: number;
   lp?: number; hp?: number;
@@ -18,6 +20,8 @@ export interface DrumSpec {
   crush?: { bits: number; hold: number };
   /** Cut off hard after this long, as a noise gate would. */
   gate?: number;
+  /** Seconds it takes to come and to go, for textures that have no beginning of their own. */
+  fade?: readonly [number, number];
   /** Loudest 30 ms, in dB below full scale. Peaks stay under 0. */
   level: number;
 }
@@ -47,7 +51,8 @@ export function renderDrum(spec: DrumSpec, rate: number, seed: string): Float32A
   const longest = Math.max(0.03,
     ...(spec.tones ?? []).map((t) => t.decay + (t.attack ?? 0)),
     ...(spec.noise ?? []).map((x) => x.decay + (x.attack ?? 0) + (x.delay ?? 0) + Math.max(0, ...(x.bursts ?? []))),
-    ...(spec.metal ?? []).map((m) => Math.max(m.decay, m.tail?.[1] ?? 0)));
+    ...(spec.metal ?? []).map((m) => Math.max(m.decay, m.tail?.[1] ?? 0)),
+    ...(spec.grains ?? []).map((g) => g.seconds));
   const n = Math.ceil(Math.min(6, spec.gate ? spec.gate + 0.01 : longest * 1.02) * rate), out = new Float32Array(n);
   const random = noiseFrom(seed);
 
@@ -72,6 +77,8 @@ export function renderDrum(spec: DrumSpec, rate: number, seed: string): Float32A
       if (starts.includes(i)) { env = 1; since = 0; }
       const last = !starts.some((b) => b > i);
       env *= last ? k : fall(Math.min(x.decay, 0.045), rate);
+      // A filter that moves is turned 750 times a second at 48 kHz, which is smooth enough for noise.
+      if (x.to && i % 64 === 0) f.set(x.type, x.hz * (x.to / x.hz) ** (i / n), x.q);
       let y = f.left(random()); if (g) y = g.left(y);
       out[i] += y * env * x.amp * Math.min(1, ++since / up);
     }
@@ -89,6 +96,12 @@ export function renderDrum(spec: DrumSpec, rate: number, seed: string): Float32A
       out[i] += y * (env + env2) * m.amp * Math.min(1, i / up);
     }
   }
+  for (const g of spec.grains ?? []) {
+    const f = new Biquad(rate), chance = g.rate / rate;
+    f.set('bandpass', g.hz, g.q);
+    // Most are quiet and a few are loud, as specks of dust are.
+    for (let i = 0; i < n && i < g.seconds * rate; i++) out[i] += f.left((random() + 1) / 2 < chance ? random() ** 3 * 40 : 0) * g.amp;
+  }
 
   if (spec.drive) { const d = 1 + spec.drive * 6, k = 1 / Math.tanh(d); for (let i = 0; i < n; i++) out[i] = Math.tanh(out[i] * d) * k; }
   if (spec.crush) { const steps = 2 ** (spec.crush.bits - 1); let kept = 0; for (let i = 0; i < n; i++) { if (i % spec.crush.hold === 0) kept = Math.round(out[i] * steps) / steps; out[i] = kept; } }
@@ -96,6 +109,7 @@ export function renderDrum(spec: DrumSpec, rate: number, seed: string): Float32A
   const hp = new Biquad(rate), lp = spec.lp ? new Biquad(rate) : null;
   hp.set('highpass', spec.hp ?? 22); lp?.set('lowpass', spec.lp!);
   for (let i = 0; i < n; i++) { let y = hp.left(out[i]); if (lp) y = lp.left(y); out[i] = y; }
+  if (spec.fade) { const [a, b] = spec.fade.map((v) => v * rate); for (let i = 0; i < n; i++) out[i] *= Math.min(1, i / a) ** 2 * Math.min(1, (n - i) / b); }
   const tail = Math.min(n, Math.round((spec.gate ? 0.01 : 0.03) * rate));
   for (let i = 0; i < tail; i++) out[n - 1 - i] *= i / tail;
   levelTo(out, rate, spec.level);

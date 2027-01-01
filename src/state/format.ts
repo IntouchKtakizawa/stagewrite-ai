@@ -17,12 +17,36 @@ export const NEW_EFFECTS: ReadonlySet<string> = new Set(['graphiceq', 'dynamiceq
 export const NEW_SOUNDS: ReadonlySet<string> = new Set([
   'bass-boom-deep', 'bass-boom-short', 'bass-boom-bright', 'bass-boom-slide', 'fx-faller', 'fx-impact', 'fx-drop', 'fx-sweep', 'fx-siren', 'fx-sonar', 'fx-surf', 'fx-static',
   'perc-taiko', 'perc-hand-drum', 'perc-temple', 'perc-pipe',
+  'bass-dust', 'bass-boom-clean', 'bass-boom-punch', 'bass-boom-knock', 'bass-boom-fuzz', 'bass-boom-tear', 'bass-boom-hold', 'bass-boom-stub', 'bass-boom-warm', 'bass-sub-octave', 'bass-sub-short',
+  'bass-deep', 'bass-rumble', 'bass-hard', 'bass-neon', 'bass-silk', 'gtr-dust', 'piano-dust', 'piano-night', 'piano-dance', 'ep-dust', 'ep-silk', 'ep-velvet', 'chords-future',
+  'chords-future-soft', 'chords-deep', 'chords-neon', 'strings-marcato', 'strings-dust', 'strings-night', 'brass-neon', 'brass-dust', 'brass-menace', 'flute-dust', 'choir-stab', 'choir-night', 'voice-cut',
+  'bell-dust', 'bell-night', 'bell-haunt', 'bell-tiny', 'bell-neon', 'lead-buzz', 'lead-neon', 'lead-silk', 'lead-gloss', 'lead-future', 'lead-growl', 'lead-acid', 'pad-night', 'pad-neon', 'pad-silk',
+  'pad-dust', 'pad-haze', 'pad-gloss', 'pluck-night', 'pluck-drill', 'pluck-future', 'pluck-click', 'arp-neon', 'arp-crystal', 'arp-dark', 'arp-dust', 'arp-silk', 'stab-minor', 'stab-hard', 'stab-orchestra',
+  'fx-riser-noise', 'fx-riser-pulse', 'fx-fall-noise', 'fx-tape-stop', 'fx-swell', 'fx-hit-hard', 'fx-hit-far', 'fx-hiss', 'fx-room', 'fx-rain', 'fx-glitch',
 ]);
+/** Kits that version 4 does not have, each with one of its kits that is nearest. A drum it does not know would be silent there. */
+export const NEW_KITS: Readonly<Record<string, string>> = { drill: 'trap', hardtrap: 'trap', boombap: 'dusty', lofi: 'dusty', rnb: 'deepboom', deephouse: 'house', hardtechno: 'techno', synthwave: 'gated', glitch: 'electro', festival: 'house', motion: 'rock' };
+/** For drums that not every kit of version 4 has: a piece of one that does. */
+const SPARE: Readonly<Record<string, string>> = {
+  tomM: 'studio-tomM', tamb: 'studio-tamb', cowbell: 'studio-cowbell', shaker: 'hands-shaker', triM: 'hands-triM', snare3: 'rock-snare2', clap2: 'rock-clap', rim2: 'rock-rim', hat2: 'rock-pedal', snap: 'trap-rim', perc: 'hands-congaM', perc2: 'hands-woodL',
+  crackle: 'hands-cabasa', hiss: 'hands-shaker', riser: 'orchestra-crash2', swell: 'orchestra-crash2', sweep: 'orchestra-crash2', fall: 'orchestra-crash', impact: 'orchestra-kick', boom: 'orchestra-kick2', rain: 'hands-shaker', wind: 'orchestra-crash2', stutter: 'orchestra-snare2',
+};
+/** The sound that version 4 plays for a drum it does not have. Every other sound stays what it is. */
+export function drumForVersion4(sound: string): string {
+  const [, kit, piece] = /^drum:([a-z]+)-(\w+)$/.exec(sound) ?? [];
+  return kit && Object.hasOwn(NEW_KITS, kit) ? `drum:${SPARE[piece] ?? `${NEW_KITS[kit]}-${piece}`}` : sound;
+}
+const newDrum = (t: Track) => (t.patch?.type === 'pads' ? t.patch.pads.some((p) => drumForVersion4(p.sound) !== p.sound) : t.patch?.type === 'sampler' && drumForVersion4(t.patch.sound) !== t.patch.sound);
+function oldDrums(t: Track): Track {
+  if (!newDrum(t)) return t;
+  const { patch } = t;
+  return { ...t, patch: patch?.type === 'pads' ? { ...patch, pads: patch.pads.map((p) => ({ ...p, sound: drumForVersion4(p.sound) })) } : patch?.type === 'sampler' ? { ...patch, sound: drumForVersion4(patch.sound) } : patch };
+}
 
 /** A compressor that listens only to the low end of what moves it. */
 const lowKey = (s: { inserts: Song['strips'][string]['inserts'] }) => s.inserts.some((i) => i.type === 'compressor' && (i.params.highcut ?? 20000) < 20000);
 const newSound = (t: Track) => t.patch?.type === 'synth' && NEW_SOUNDS.has(t.patch.preset);
-const newInTrack = (t: Track) => !!t.arp || t.bend !== undefined || t.patch?.type === 'zones' || newSound(t);
+const newInTrack = (t: Track) => !!t.arp || t.bend !== undefined || t.patch?.type === 'zones' || newSound(t) || newDrum(t);
 const newInSection = (s: Section) => !!(s.key || s.drums || s.controls || s.colour !== undefined || s.timeSig?.groups);
 /** Notes to the editor, and ways of stretching and levels that version 4 does not know. */
 const shapedNew = (c: AudioClip) => !!c.hits || !!c.character || c.formants !== undefined || !!c.dips;
@@ -50,6 +74,7 @@ export function newerParts(p: Song): string[] {
   add(p.tracks.some((t) => !!t.arp), 'arpeggiators');
   add(p.tracks.some((t) => t.patch?.type === 'zones'), 'instruments made of several recordings, which play a plain sound instead');
   add(p.tracks.some(newSound), 'instruments that are new in version 5, which play a plain sound instead');
+  add(p.tracks.some(newDrum), 'drums that are new in version 5, which are played by a kit that is like them instead');
   add(!!p.timeSig.groups || p.sections.some((s) => !!s.timeSig?.groups), 'how the beats of a bar are grouped');
   add(p.sections.some((s) => !!s.key), 'key changes');
   add(p.sections.some((s) => !!s.drums), 'beats of single sections');
@@ -90,7 +115,7 @@ export function forVersion4({ gone: _taken, ...p }: Project): Project {
     automation: p.automation.filter((l) => !gone.some((g) => l.target.startsWith(g))).map((l) => ({ ...l, points: l.points.map((q) => (q.curve === 'slow' || q.curve === 'fast' ? { ...q, curve: 'linear' as const } : q)) })),
     patterns: p.patterns.filter((x) => !x.grid).map((x) => ({ ...x, lanes: x.lanes.map((l) => ({ note: l.note, steps: l.steps.map(({ at, vel, prob }) => ({ at, vel, prob })) })) })),
     blocks: p.blocks.filter((b) => !p.patterns.find((x) => x.id === b.patternId)?.grid).map(({ lead: _l, ...b }) => b),
-    tracks: p.tracks.map(({ arp: _a, bend: _b, ...t }) => (t.patch?.type === 'zones' || newSound(t) ? { ...t, patch: null } : t)),
+    tracks: p.tracks.map(({ arp: _a, bend: _b, ...t }) => (t.patch?.type === 'zones' || newSound(t) ? { ...t, patch: null } : oldDrums(t))),
     // The parts go on sounding as they are. The takes they came from stay with them, muted.
     clips: p.clips.map(({ take: _t, piece: _p, hits: _h, character: _c, formants: _f, dips: _d, ...c }) => c),
     sections: p.sections.map(({ key: _k, drums: _d, controls: _c, colour: _h, ...s }) => (s.timeSig ? { ...s, timeSig: plainTs(s.timeSig) } : s)),

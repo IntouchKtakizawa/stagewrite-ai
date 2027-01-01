@@ -119,7 +119,7 @@ test('the starter library is there without a file: found, marked, heard, and add
 
   // By kind and style, by tempo, by key: the song is in C major, so its loops are.
   await search(page).fill('house bass');
-  await expect(loops(page)).toHaveCount(1);
+  await expect(loops(page)).toHaveCount(2);
   await search(page).fill('drums 120-126');
   await expect(page.getByRole('button', { name: 'Play Classic house' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Play Dusty boom bap' })).toHaveCount(0);
