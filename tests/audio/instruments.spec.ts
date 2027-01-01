@@ -174,13 +174,13 @@ test('every control of every engine, of the sampler and of a pad changes the sou
 test('live playing gives the same samples as an export', async ({ page }) => {
   const r = await inPage(page, async (T) => {
     const s = await T.sound('tone', 1, T.sine(440)), kit = T.kitPatch(T.KITS[0]);
-    const patches: Record<string, object> = { analog: T.synth('bass-acid-saw'), fm: T.synth('ep-tine'), string: T.synth('gtr-steel'), modal: T.synth('vibraphone'), sampler: T.sampler(s, { loop: 1, glide: 0.1 }), pads: kit, recorded: T.SOUNDS.find((x: { id: string }) => x.id === 'recorded-epiano').patch, guitar: T.SOUNDS.find((x: { id: string }) => x.id === 'recorded-guitar').patch, zones: { type: 'zones', name: 'z', params: { voices: 1 }, zones: [[48, 50], [57, 60]].map(([root, low]) => ({ sound: s, low: low - 10, high: 127, soft: 0, loud: 127, root, tune: 0.2, gain: 0.7, pan: 0, loopStart: 0.3, loopEnd: 0.8, params: { choke: 1, decay: 0.3, sustain: 0.5 } })) } };
+    const patches: Record<string, object> = { analog: T.synth('bass-acid-saw'), fm: T.synth('ep-tine'), string: T.synth('gtr-steel'), modal: T.synth('vibraphone'), sampler: T.sampler(s, { loop: 1, glide: 0.1 }), pads: kit, hits: T.SOUNDS.find((x: { id: string }) => x.id === 'kit-recorded').patch, recorded: T.SOUNDS.find((x: { id: string }) => x.id === 'recorded-epiano').patch, guitar: T.SOUNDS.find((x: { id: string }) => x.id === 'recorded-guitar').patch, zones: { type: 'zones', name: 'z', params: { voices: 1 }, zones: [[48, 50], [57, 60]].map(([root, low]) => ({ sound: s, low: low - 10, high: 127, soft: 0, loud: 127, root, tune: 0.2, gain: 0.7, pan: 0, loopStart: 0.3, loopEnd: 0.8, params: { choke: 1, decay: 0.3, sustain: 0.5 } })) } };
     const live = new AudioContext({ sampleRate: 48000 }), code = 'registerProcessor("tap", class extends AudioWorkletProcessor { process(i) { this.port.postMessage([currentFrame, i[0][0]?.slice() ?? new Float32Array(128)]); return true; } })';
     await live.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
     await live.resume();
     const off = new OfflineAudioContext(2, 48000 * 2, 48000), out: Record<string, number> = {};
     for (const [name, patch] of Object.entries(patches)) {
-      const notes = name === 'pads' ? [T.note(46, 0, 0.1), T.note(36, 0.1, 0.1), T.note(42, 0.4, 0.1), T.note(38, 0.5, 0.1)] : [T.note(48, 0, 0.6), T.note(55, 0.5, 0.5)];
+      const notes = name === 'hits' ? [T.note(46, 0, 0.1, 1), T.note(36, 0.1, 0.1, 0.2), T.note(36, 0.3, 0.1, 1), T.note(42, 0.4, 0.1, 0.3), T.note(38, 0.5, 0.1, 0.4), T.note(38, 0.7, 0.1, 1), T.note(42, 0.9, 0.1, 1)] : name === 'pads' ? [T.note(46, 0, 0.1), T.note(36, 0.1, 0.1), T.note(42, 0.4, 0.1), T.note(38, 0.5, 0.1)] : [T.note(48, 0, 0.6), T.note(55, 0.5, 0.5)];
       await T.loadPatches([patch], off);
       const tap = new AudioWorkletNode(live, 'tap', { channelCount: 2, channelCountMode: 'explicit' }), dest = live.createGain(), got: [number, Float32Array][] = [];
       dest.connect(tap).connect(live.destination);
