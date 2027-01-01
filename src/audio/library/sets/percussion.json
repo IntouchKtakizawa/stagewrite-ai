@@ -41,7 +41,7 @@
   "changes": "The middle pair of microphones, and the pair above the kit for the timbales, wood blocks and cuica. Shortened, evened out and stored as FLAC with 14 bits."
  },
  "sound": {
-  "level": 0,
+  "level": -2,
   "release": 0.2,
   "rings": true,
   "sense": 24,

@@ -14,5 +14,5 @@ export default {
     limits: 'Only long notes were recorded. Short ones are their beginnings.',
   },
   source: { title: 'Weresax', author: 'Karoryfer Samples', url: 'https://github.com/sfzinstruments/karoryfer.weresax', version: shaOf('W').slice(0, 12), licence: 'CC0-1.0', credit: 'Weresax by Karoryfer Samples', changes: 'The condenser microphone of the alto, every third key. Shortened, tuned and evened out. Long notes are blended into themselves so that they can be held. Stored as FLAC with 14 bits.' },
-  sound: { level: 0, release: 0.13, sense: 18, legato: [0.08, 0.04], voices: 12 },
+  sound: { level: -7, release: 0.13, sense: 18, legato: [0.08, 0.04], voices: 12 },
 };

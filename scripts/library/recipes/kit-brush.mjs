@@ -31,5 +31,5 @@ export default {
     limits: 'The side stick and the bell of the ride are played with sticks. There are no hand claps or cowbell: their keys play the nearest thing in the kit.',
   },
   source: { title: 'Big Rusty Drums', author: 'Karoryfer Samples', url: 'https://github.com/sfzinstruments/karoryfer.big-rusty-drums', version: shaOf('R').slice(0, 12), licence: 'CC0-1.0', credit: 'Big Rusty Drums by Karoryfer Samples', changes: 'The brushes from the pair of microphones above the kit. Shortened, evened out and stored as FLAC with 14 bits.' },
-  sound: { level: 0, release: 0.25, rings: true, sense: 24, voices: 32 },
+  sound: { level: 1, release: 0.25, rings: true, sense: 24, voices: 32 },
 };

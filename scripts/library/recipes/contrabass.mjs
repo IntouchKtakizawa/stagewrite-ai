@@ -14,5 +14,5 @@ export default {
     tags: ['solo', 'acoustic', 'classical', 'cinematic'], range: [28, 63], home: 43, like: 'strings', gm: 43,
   },
   source: vsco('The stronger of two microphones.'),
-  sound: { level: 0, release: 0.28, sense: 18, legato: [0.14, 0.06], voices: 12 },
+  sound: { level: -7, borrow: true, release: 0.28, sense: 18, legato: [0.14, 0.06], voices: 12 },
 };

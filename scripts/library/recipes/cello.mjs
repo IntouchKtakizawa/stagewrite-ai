@@ -21,5 +21,5 @@ export default {
     limits: 'Plucked notes were recorded up to C5. Higher ones are tuned from there.',
   },
   source: { title: 'Bigcat cello', author: 'Karoryfer Samples and bigcat, played by Kamila Borowiak', url: 'https://github.com/sfzinstruments/karoryfer-bigcat.cello', version: shaOf('K').slice(0, 12), licence: 'CC0-1.0', credit: 'Bigcat cello by Karoryfer Samples and bigcat', changes: 'Down bows in three of four loudnesses. Shortened, tuned and evened out. Long notes are blended into themselves so that they can be held. Stored as FLAC with 14 bits.' },
-  sound: { level: 0, release: 0.25, sense: 18, legato: [0.12, 0.05], voices: 12 },
+  sound: { level: -7.5, borrow: true, release: 0.25, sense: 18, legato: [0.12, 0.05], voices: 12 },
 };

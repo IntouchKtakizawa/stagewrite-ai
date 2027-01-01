@@ -116,13 +116,13 @@ Written by `scripts/library/credits.mjs` from `src/audio/library/sets`. The exac
 | Concert harp | `harp@1` | 45 | 8.5 MB | [Versilian Community Sample Library: Concert Harp](https://github.com/sgossner/VCSL) | Versilian Studios | CC0-1.0 | `7f9e4b50cf48` |
 | Harpsichord | `harpsichord@1` | 57 | 7.1 MB | [Versilian Community Sample Library: Harpsichord, English](https://github.com/sgossner/VCSL) | Versilian Studios | CC0-1.0 | `7f9e4b50cf48` |
 | Kalimba | `kalimba@1` | 18 | 2.0 MB | [Versilian Community Sample Library: Kalimba, Tanzania](https://github.com/sgossner/VCSL) | Versilian Studios | CC0-1.0 | `7f9e4b50cf48` |
-| Brush kit | `kit-brush@1` | 96 | 13.5 MB | [Big Rusty Drums](https://github.com/sfzinstruments/karoryfer.big-rusty-drums) | Karoryfer Samples | CC0-1.0 | `f07ce00df34a` |
-| Studio kit | `kit-virtuosity@1` | 171 | 21.7 MB | [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) | Austin McMahon, Virtuosity Musical Instruments | CC0-1.0 | `9f04cf9a7345` |
+| Brush kit | `kit-brush@1` | 96 | 8.4 MB | [Big Rusty Drums](https://github.com/sfzinstruments/karoryfer.big-rusty-drums) | Karoryfer Samples | CC0-1.0 | `f07ce00df34a` |
+| Studio kit | `kit-virtuosity@1` | 171 | 16.1 MB | [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) | Austin McMahon, Virtuosity Musical Instruments | CC0-1.0 | `9f04cf9a7345` |
 | Marimba | `marimba@1` | 63 | 2.6 MB | [University of Iowa Musical Instrument Samples: Marimba, yarn mallets](https://theremin.music.uiowa.edu/MIS.html) | Lawrence Fritts, Electronic Music Studios, University of Iowa | Iowa MIS | `pre-2012` |
 | Oboe | `oboe@1` | 53 | 3.8 MB | [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) | Versilian Studios, recorded by Sam Gossner and Simon Dalzell | CC0-1.0 | `52ceb8232052` |
 | Drawbar organ (emulated) | `organ-drawbar@1` | 16 | 2.0 MB | [FreePats Drawbar Organ Emulation](https://freepats.zenvoid.org/Organ/electric-organ.html) | Roberto, for the FreePats project | CC0-1.0 | `2019-07-12` |
 | Pipe organ | `organ-pipe@1` | 42 | 8.0 MB | [Versilian Community Sample Library: Pipe Organ](https://github.com/sgossner/VCSL) | Simon Dalzell and Versilian Studios | CC0-1.0 | `7f9e4b50cf48` |
-| Hand percussion | `percussion@1` | 135 | 6.1 MB | [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) | Virtuosity Musical Instruments | CC0-1.0 | `9f04cf9a7345` |
+| Hand percussion | `percussion@1` | 135 | 5.4 MB | [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) | Virtuosity Musical Instruments | CC0-1.0 | `9f04cf9a7345` |
 | Soft piano | `piano-soft@1` | 46 | 8.2 MB | [Osiris Piano](https://github.com/sfzinstruments/Osiris_Piano) | Versilian Studios and Karoryfer Lecolds | CC0-1.0 | `18c6afccb60c` |
 | Upright piano | `piano-upright@1` | 72 | 11.1 MB | [Versilian Community Sample Library: Upright Piano, Knight](https://github.com/sgossner/VCSL) | Simon Dalzell and Versilian Studios | CC0-1.0 | `7f9e4b50cf48` |
 | Alto saxophone | `sax-alto@1` | 44 | 8.0 MB | [Weresax](https://github.com/sfzinstruments/karoryfer.weresax) | Karoryfer Samples | CC0-1.0 | `a4d756b21d2a` |

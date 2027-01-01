@@ -16,5 +16,5 @@ export default {
     limits: 'Long notes were recorded at one loudness. Short notes below the A above middle C are the beginnings of long ones.',
   },
   source: vsco('One of two microphones.'),
-  sound: { level: 0, release: 0.14, sense: 16, legato: [0.08, 0.04], voices: 12 },
+  sound: { level: -6, release: 0.14, sense: 16, legato: [0.08, 0.04], voices: 12 },
 };

@@ -46,7 +46,7 @@
   "changes": "Four instruments put together on one keyboard. Shortened, tuned and evened out. Long notes are blended into themselves so that they can be held. Stored as FLAC with 14 bits."
  },
  "sound": {
-  "level": 0,
+  "level": -7,
   "release": 0.35,
   "sense": 18,
   "legato": [

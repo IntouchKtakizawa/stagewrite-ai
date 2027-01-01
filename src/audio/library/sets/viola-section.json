@@ -43,7 +43,8 @@
   "changes": "One of two microphones. Shortened, tuned and evened out. Long notes are blended into themselves so that they can be held. Stored as FLAC with 14 bits."
  },
  "sound": {
-  "level": 0,
+  "level": -9.5,
+  "borrow": true,
   "release": 0.3,
   "sense": 18,
   "legato": [

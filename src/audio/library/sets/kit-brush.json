@@ -41,7 +41,7 @@
   "changes": "The brushes from the pair of microphones above the kit. Shortened, evened out and stored as FLAC with 14 bits."
  },
  "sound": {
-  "level": 0,
+  "level": 1,
   "release": 0.25,
   "rings": true,
   "sense": 24,

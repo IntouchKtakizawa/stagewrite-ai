@@ -40,7 +40,7 @@
   "changes": "The first set of timpani. Shortened, tuned and evened out. Rolls are blended into themselves so that they can be held. Stored as FLAC with 14 bits."
  },
  "sound": {
-  "level": 0,
+  "level": -1,
   "release": 2.2,
   "sense": 26,
   "voices": 12

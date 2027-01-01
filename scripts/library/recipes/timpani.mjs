@@ -19,5 +19,5 @@ export default {
     tags: ['acoustic', 'classical', 'cinematic'], range: [37, 59], home: 47, like: 'bass', gm: 47,
   },
   source: { title: 'Versilian Community Sample Library', author: 'Versilian Studios', url: 'https://github.com/sgossner/VCSL', version: shaOf('C').slice(0, 12), licence: 'CC0-1.0', credit: 'Versilian Community Sample Library', changes: 'The first set of timpani. Shortened, tuned and evened out. Rolls are blended into themselves so that they can be held. Stored as FLAC with 14 bits.' },
-  sound: { level: 0, release: 2.2, sense: 26, voices: 12 },
+  sound: { level: -1, release: 2.2, sense: 26, voices: 12 },
 };

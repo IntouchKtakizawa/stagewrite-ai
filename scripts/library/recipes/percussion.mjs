@@ -45,5 +45,5 @@ export default {
     limits: 'The key of the maracas plays the shaker, because no maracas were recorded.',
   },
   source: { title: 'Virtuosity Drums', author: 'Virtuosity Musical Instruments', url: 'https://github.com/sfzinstruments/virtuosity_drums', version: shaOf('D').slice(0, 12), licence: 'CC0-1.0', credit: 'Percussion of Virtuosity Drums', changes: 'The middle pair of microphones, and the pair above the kit for the timbales, wood blocks and cuica. Shortened, evened out and stored as FLAC with 14 bits.' },
-  sound: { level: 0, release: 0.2, rings: true, sense: 24, voices: 32 },
+  sound: { level: -2, release: 0.2, rings: true, sense: 24, voices: 32 },
 };

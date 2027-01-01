@@ -16,5 +16,5 @@ export default {
     tags: ['solo', 'acoustic', 'classical', 'cinematic', 'jazz'], range: [50, 93], home: 67, like: 'lead', gm: 71,
   },
   source: vsco('One of two microphones.'),
-  sound: { level: 0, release: 0.13, sense: 20, legato: [0.08, 0.04], voices: 12 },
+  sound: { level: -6, release: 0.13, sense: 20, legato: [0.08, 0.04], voices: 12 },
 };

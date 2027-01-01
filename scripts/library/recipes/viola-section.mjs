@@ -14,5 +14,5 @@ export default {
     tags: ['ensemble', 'acoustic', 'classical', 'cinematic', 'vibrato'], range: [48, 87], home: 62, like: 'strings', gm: 41,
   },
   source: vsco('One of two microphones.'),
-  sound: { level: 0, release: 0.3, sense: 18, legato: [0.16, 0.09], voices: 24 },
+  sound: { level: -9.5, borrow: true, release: 0.3, sense: 18, legato: [0.16, 0.09], voices: 24 },
 };

@@ -14,5 +14,5 @@ export default {
     limits: 'Above the range only two keys were recorded, at one loudness, and the ones between are tuned from up to seven semitones away.',
   },
   source: vsco('One of two microphones.'),
-  sound: { level: 0, release: 0.18, sense: 20, legato: [0.08, 0.04], voices: 12 },
+  sound: { level: -6.5, release: 0.18, sense: 20, legato: [0.08, 0.04], voices: 12 },
 };

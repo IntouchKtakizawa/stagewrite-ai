@@ -19,5 +19,5 @@ export default {
     limits: 'Plucked notes were recorded up to A6. Higher ones are tuned from there.',
   },
   source: vsco('One of two microphones.'),
-  sound: { level: 0, release: 0.22, sense: 18, legato: [0.12, 0.05], voices: 12 },
+  sound: { level: -9, borrow: true, release: 0.22, sense: 18, legato: [0.12, 0.05], voices: 12 },
 };

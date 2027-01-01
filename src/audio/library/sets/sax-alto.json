@@ -42,7 +42,7 @@
   "changes": "The condenser microphone of the alto, every third key. Shortened, tuned and evened out. Long notes are blended into themselves so that they can be held. Stored as FLAC with 14 bits."
  },
  "sound": {
-  "level": 0,
+  "level": -7,
   "release": 0.13,
   "sense": 18,
   "legato": [

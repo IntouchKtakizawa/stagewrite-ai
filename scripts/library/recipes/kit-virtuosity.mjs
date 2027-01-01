@@ -34,5 +34,5 @@ export default {
     limits: 'Two toms were recorded. The others are these two, tuned higher or lower. There is no hand clap: its key plays the snare.',
   },
   source: { title: 'Virtuosity Drums', author: 'Austin McMahon, Virtuosity Musical Instruments', url: 'https://github.com/sfzinstruments/virtuosity_drums', version: shaOf('D').slice(0, 12), licence: 'CC0-1.0', credit: 'Virtuosity Drums, played by Austin McMahon', changes: 'The middle pair of microphones. Strokes grouped by loudness, shortened, evened out and stored as FLAC with 14 bits.' },
-  sound: { level: 0, release: 0.25, rings: true, sense: 28, voices: 32 },
+  sound: { level: 5, release: 0.25, rings: true, sense: 28, voices: 32 },
 };

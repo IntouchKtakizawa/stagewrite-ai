@@ -17,5 +17,5 @@ export default {
     limits: 'The lowest and the highest keys were recorded at one loudness only.',
   },
   source: vsco('The stronger of two microphones.'),
-  sound: { level: 0, release: 0.16, sense: 18, legato: [0.08, 0.04], voices: 12 },
+  sound: { level: -7.5, release: 0.16, sense: 18, legato: [0.08, 0.04], voices: 12 },
 };

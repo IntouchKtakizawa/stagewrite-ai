@@ -31,5 +31,5 @@ export default {
     limits: 'Trembling notes below the low C of the cellos are tuned down from it.',
   },
   source: vsco('Four instruments put together on one keyboard.'),
-  sound: { level: 0, release: 0.35, sense: 18, legato: [0.16, 0.09], voices: 40 },
+  sound: { level: -7, release: 0.35, sense: 18, legato: [0.16, 0.09], voices: 40 },
 };
