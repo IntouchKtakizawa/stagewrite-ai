@@ -5,7 +5,7 @@ import { useShows, useStudio, useUi } from '../../app/studio';
 import { IconMore, IconPlus } from '../../components/Icons';
 import { MenuButton, MenuPopup, type MenuItem } from '../../components/Menu';
 import { macrosOf, mappedParam, removeMacro, renameMacro, turnMacro } from '../../state/macros';
-import { DAW_LIMITS, type Insert, type Macro, type Send } from '../../state/daw';
+import { DAW_LIMITS, SWITCH, type Insert, type Macro, type Send } from '../../state/daw';
 import { addBus, addInserts, addSend, channelName, insertsFull, mixerOrder, moveInsert, newBus, removeInsert, removeSend, routeRefusal, setInsertOn, setOutput, setSend, stripOf } from '../../state/mixer';
 import { Fader } from '../band/Fader';
 import { dbLabel } from '../band/taper';
@@ -14,7 +14,7 @@ import { SaveAs } from './EffectPanel';
 import { EffectPicker } from './EffectPicker';
 import { DRAG_INSERT, DRAG_RECIPES, effectName, freshEffect, fromRecipes, openInsert, preview, readRecipes, useFailure } from './inserts';
 import { ParamKnob } from './ParamKnob';
-import { showLine, useAutomation } from './useAutomation';
+import { showLine, useAutomation, useSwitch } from './useAutomation';
 
 type Actions = ReturnType<typeof useChannelActions>;
 const accepts = (e: DragEvent) => e.dataTransfer.types.includes(DRAG_INSERT) || e.dataTransfer.types.includes(DRAG_RECIPES);
@@ -85,6 +85,7 @@ export function Rack({ id, name, actions }: { id: string; name: string; actions:
 
 function Slot({ insert: i, index, count, channel, gap, onShift }: { insert: Insert; index: number; count: number; channel: string; gap: string; onShift: (by: number) => void }) {
   const { api, project: p } = useStudio();
+  const { on, held, press } = useSwitch(channel, `fx:${i.id}:${SWITCH}`, i.on, () => api.update((q) => setInsertOn(q, i.id, !i.on)));
   const open = useUi((s) => s.insertId === i.id && s.trackId === channel);
   const failure = useFailure(i.id), known = !!effectOf(i.type), name = effectName(i.type);
   const [menu, setMenu] = useState<DOMRect | null>(null);
@@ -92,7 +93,7 @@ function Slot({ insert: i, index, count, channel, gap, onShift }: { insert: Inse
   const remove = () => api.update((q) => removeInsert(q, i.id));
   const items: MenuItem[] = [
     { id: 'open', label: 'Open', run: () => openInsert(channel, i.id) },
-    { id: 'on', label: i.on ? 'Bypass' : 'Turn on', run: () => api.update((q) => setInsertOn(q, i.id, !i.on)) },
+    { id: 'on', label: on ? 'Bypass' : 'Turn on', disabled: !!held, why: held, run: press },
     { id: 'up', label: 'Move up', rule: true, disabled: index === 0, hint: 'Alt ↑', run: () => onShift(-1) },
     { id: 'down', label: 'Move down', disabled: index === count - 1, hint: 'Alt ↓', run: () => onShift(1) },
     { id: 'to', label: 'Move to channel', items: mixerOrder(p).filter((c) => c !== channel).map((c) => ({ id: c, label: channelName(p, c), disabled: insertsFull(p, c), why: 'no room for more effects', run: () => api.update((q) => moveInsert(q, i.id, c, Infinity)) })) },
@@ -111,7 +112,7 @@ function Slot({ insert: i, index, count, channel, gap, onShift }: { insert: Inse
   return (
     <li className={`slot ${gap && `gap-${gap}`}`} data-insert={i.id} data-off={!i.on || undefined} data-trouble={!!trouble || undefined} draggable onContextMenu={context}
       onDragStart={(e) => { e.dataTransfer.setData(DRAG_INSERT, i.id); e.dataTransfer.effectAllowed = 'move'; }}>
-      <button type="button" className="slot-on" aria-pressed={i.on} aria-label={`${name} on`} title={i.on ? 'Bypass' : 'Turn on'} onClick={() => api.update((q) => setInsertOn(q, i.id, !i.on))}><i /></button>
+      <button type="button" className="slot-on" aria-pressed={on} aria-disabled={held ? true : undefined} aria-label={`${name} on`} title={held ?? (on ? 'Bypass' : 'Turn on')} onClick={press}><i /></button>
       <button type="button" className="slot-name" aria-current={open || undefined} title={trouble || `${name}. Drag to reorder, Del to remove`} onClick={() => openInsert(channel, i.id)} onKeyDown={key}>{name}{trouble && <span className="sr-only">. {trouble}</span>}</button>
       {menu && <MenuPopup items={items} anchor={menu} label={`${name} menu`} onClose={() => setMenu(null)} />}
     </li>

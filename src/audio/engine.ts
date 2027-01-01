@@ -219,7 +219,7 @@ class Engine {
   unmeter(id: string) { this.player?.desk.unmeter(id); }
 
   /** A hand moves a control, whatever its line or the song says. `value` is 0..1 as lines are kept. */
-  grip(channel: string, target: string, value: number) { this.player?.desk.hold(channel, target, value); }
+  grip(channel: string, target: string, value: number) { this.player?.desk.hold(channel, target, value); this.relead(); }
   letGo(channel: string, target: string) {
     this.player?.desk.letGo(channel, target);
     if (!this.ctx) return;
@@ -429,6 +429,7 @@ class Engine {
     if (this.arr.clips !== before) this.refitClips();
     if (loaded && thawed.length) this.rejoin(thawed, loaded);
     if (lanes) this.refitLines();
+    this.relead();
     this.refit(looping);
   }
 
@@ -440,10 +441,23 @@ class Engine {
     void loaded.then(() => {
       // A jump or a new round of the loop has picked them up by itself.
       if (!this.playing || session !== this.session || anchor !== this.anchors[this.anchors.length - 1]) return;
-      const ids = new Set(thawed.filter((id) => !this.arr.frozen?.includes(id))), time = this.ctx!.currentTime + 0.01, tick = this.tickAt(time), { end } = this.boundary(), { tempo } = this;
-      this.chaseNotes(Math.min(tick, until), time, ids);
-      for (const n of this.arr.notes) if (n.tick >= tick && n.tick < until && ids.has(n.channel)) this.player!.perform(n, this.timeOf(n.tick), { seconds: tempo.between(n.tick, Math.min(n.tick + n.dur, end)), humanize: this.opts.humanize, earliest: time });
+      this.again(new Set(thawed.filter((id) => !this.arr.frozen?.includes(id))), until, this.ctx!.currentTime + 0.01);
     }, () => { /* sounds that cannot be loaded are reported when playback starts */ });
+  }
+
+  /** Start the notes of some channels that sound at `time`, and those the scheduler has passed already on its way to `until`. */
+  private again(ids: ReadonlySet<string>, until: number, time: number) {
+    const tick = this.tickAt(time), { end } = this.boundary(), { tempo } = this;
+    this.chaseNotes(Math.min(tick, until), time, ids);
+    for (const n of this.arr.notes) if (n.tick >= tick && n.tick < until && ids.has(n.channel)) this.player!.perform(n, this.timeOf(n.tick), { seconds: tempo.between(n.tick, Math.min(n.tick + n.dur, end)), humanize: this.opts.humanize, earliest: time });
+  }
+  /** A line or a hand has taken a knob that moves notes while they sound. Those that began before do not follow it, so they are taken up again from where they are. */
+  private relead() {
+    const ids = this.player?.desk.joined();
+    if (!ids?.size || !this.playing || !this.ctx) return;
+    const time = this.ctx.currentTime + 0.01;
+    this.player!.silenceChannels(ids, time, true);
+    this.again(ids, this.cursor, time);
   }
 
   /** After an edit of the recordings: restart what is sounding differently now, and start what should be sounding. */
@@ -539,6 +553,7 @@ class Engine {
     // The levels go first: the desk connects an effect only to a channel it knows.
     this.setMix(opts.mix);
     if (opts.desk) this.player!.desk.apply(opts.desk);
+    this.player!.desk.joined();
     this.restTick = from;
     const [notes, clips, patches] = await Promise.all([
       this.preloadNotes(arr.notes), loadShapes(arr.clips ?? [], ctx.sampleRate), loadPatches(Object.values(arr.patches ?? {}), ctx), prepareNotes(arr.patches ?? {}, arr.notes, from, STEP_TICKS * 32, ctx.sampleRate),

@@ -16,7 +16,7 @@ import { leadVoice, Performer } from './perform';
 
 export { buildMaster, MASTER_LATENCY, type ChannelMix } from './master';
 
-interface Live { voice: Voice; channel: string; tag: DrumVoice | 'crash' | null }
+interface Live { voice: Voice; channel: string; /** A note of the song, and not one that is played by hand. */ written?: boolean; tag: DrumVoice | 'crash' | null }
 interface LiveClip { voice: Voice; clip: AudioClip }
 
 /** Repeatable randomness, so exporting the same song twice gives the same file. */
@@ -90,9 +90,9 @@ export class Player {
   }
   level(id: string): Level { return this.desk.level(id); }
 
-  private add(voice: Voice | null, channel: string, tag: Live['tag'] = null): Voice | null {
+  private add(voice: Voice | null, channel: string, tag: Live['tag'] = null, written = false): Voice | null {
     if (!voice) return null;
-    const entry: Live = { voice, channel, tag };
+    const entry: Live = { voice, channel, tag, written };
     this.live.add(entry);
     voice.onended = () => { this.live.delete(entry); };
     const lead = this.performers.get(channel);
@@ -126,11 +126,11 @@ export class Player {
   }
 
   /** Play a note of a patch. More than one voice may answer: an instrument can have layers. */
-  patchNote(patch: Patch, n: PatchNote, channel: string): Voice[] {
+  patchNote(patch: Patch, n: PatchNote, channel: string, /** Where the note begins in the song, when it is one of its notes. */ tick?: number): Voice[] {
     this.makeRoom(n.time);
-    const p = this.performers.get(channel), dest = this.desk.stereo(channel);
-    const voices = startPatch(this.ctx, p?.into(dest) ?? dest, patch, p ? { ...n, slack: p.slack } : n);
-    for (const v of voices) this.add(v, channel);
+    const p = this.performers.get(channel), dest = this.desk.stereo(channel), lines = this.desk.played(channel, patch, tick);
+    const voices = startPatch(this.ctx, p?.into(dest) ?? dest, lines?.patch ?? patch, p || lines ? { ...n, ...(p && { slack: p.slack }), ...(lines && { led: lines.led }) } : n);
+    for (const v of voices) this.add(v, channel, null, tick !== undefined);
     return voices;
   }
 
@@ -154,7 +154,7 @@ export class Player {
     const t = Math.max(o.earliest, time + (o.offset ? 0 : n.delay ?? 0) + (band ? (this.random() - 0.5) * 0.014 : 0));
     const vel = band ? n.vel * (0.85 + this.random() * 0.15) : n.vel;
     if (n.instrument === 'drums') this.drum(n.drum!, t, vel);
-    else if (this.patches[n.channel]) this.patchNote(this.patches[n.channel], { pitch: n.pitch, time: t, dur: o.seconds, vel, offset: o.offset, tune: n.tune, pan: n.pan }, n.channel);
+    else if (this.patches[n.channel]) this.patchNote(this.patches[n.channel], { pitch: n.pitch, time: t, dur: o.seconds, vel, offset: o.offset, tune: n.tune, pan: n.pan }, n.channel, n.tick);
     else this.note({ instrument: n.instrument, pitch: n.pitch, time: t, dur: o.seconds, vel, offset: o.offset }, n.channel);
   }
 
@@ -185,9 +185,9 @@ export class Player {
     this.clips.clear();
   }
 
-  /** Stop the notes of some channels, also those that have not started yet. */
-  silenceChannels(ids: ReadonlySet<string>, at: number) {
-    for (const l of this.live) if (ids.has(l.channel)) { l.voice.stop(at, 0.01); this.live.delete(l); }
+  /** Stop the notes of some channels, also those that have not started yet. `written` leaves what is played by hand alone. */
+  silenceChannels(ids: ReadonlySet<string>, at: number, written = false) {
+    for (const l of this.live) if (ids.has(l.channel) && (l.written || !written)) { l.voice.stop(at, 0.01); this.live.delete(l); }
   }
 
   /** Cancel notes due at or after `time`, leaving what already sounds alone. */

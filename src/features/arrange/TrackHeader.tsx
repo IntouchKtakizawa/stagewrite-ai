@@ -15,6 +15,7 @@ import type { useChannelActions } from '../band/useChannelActions';
 import { laneOf, stripOf } from '../../state/mixer';
 import { openInsert } from '../mixer/inserts';
 import { showLine, useAutomation } from '../mixer/useAutomation';
+import { MuteButton } from '../mixer/MuteButton';
 
 interface Props {
   channel: Channel;
@@ -80,7 +81,7 @@ export function TrackHeader({ channel: c, selected, compact, renaming, dragging,
           </button>
         )}
       <span className="arr-ms">
-        <button type="button" className="ms mute" aria-pressed={c.mute} aria-label={`Mute ${c.name}`} title="Mute" onClick={() => a.toggle(c.id, 'mute')}>M</button>
+        <MuteButton id={c.id} name={c.name} muted={c.mute} onToggle={() => a.toggle(c.id, 'mute')} />
         <button type="button" className="ms solo" aria-pressed={c.solo} aria-label={`Solo ${c.name}`} title="Solo" onClick={() => a.toggle(c.id, 'solo')}>S</button>
         {c.kind === 'audio' && <button type="button" className="ms arm" aria-pressed={armed} disabled={busy} aria-label={`Arm ${c.name} for recording`} title="Arm for recording. Shift, Cmd or Ctrl and a click add it to another armed track" onClick={(e) => { if (armed) disarm(c.id); else void arm(c.id, { add: e.shiftKey || e.metaKey || e.ctrlKey }); }}>R</button>}
       </span>

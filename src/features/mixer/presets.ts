@@ -5,7 +5,7 @@ import { num, unit } from '../../state/parse';
 import type { MacroRecipe } from '../../state/macros';
 
 export interface FxPreset { name: string; params: Record<string, number> }
-export interface ChannelPreset { id: string; name: string; inserts: { type: string; on: boolean; params: Record<string, number> }[]; macros?: MacroRecipe[] }
+export interface ChannelPreset { id: string; name: string; inserts: { type: string; on: boolean; params: Record<string, number>; mix?: number }[]; macros?: MacroRecipe[] }
 interface Saved { effects: Record<string, FxPreset[]>; channels: ChannelPreset[] }
 
 const KEY = 'fxpreset:sw4', NAME = 40, MOST = 200;
@@ -20,7 +20,7 @@ export function parsePresets(raw: string | null): Saved {
   const o = isObject(v) ? v : {};
   return {
     effects: Object.fromEntries(Object.entries(isObject(o.effects) ? o.effects : {}).map(([type, l]) => [type, list(l).map((x) => ({ name: nameOf(x.name), params: numbers(x.params) }))])),
-    channels: list(o.channels).map((x, i) => ({ id: typeof x.id === 'string' ? x.id : `p${i}`, name: nameOf(x.name), inserts: list(x.inserts).filter((n) => typeof n.type === 'string').slice(0, 16).map((n) => ({ type: n.type as string, on: n.on !== false, params: numbers(n.params) })), ...(Array.isArray(x.macros) && { macros: list(x.macros).slice(0, 8).map((m) => ({ name: nameOf(m.name), value: unit(m.value, 0), maps: list(m.maps).filter((t) => typeof t.param === 'string' && num(t.at) !== undefined).slice(0, 16).map((t) => ({ at: t.at as number, param: t.param as string, from: unit(t.from, 0), to: unit(t.to, 1) })) })) }) })),
+    channels: list(o.channels).map((x, i) => ({ id: typeof x.id === 'string' ? x.id : `p${i}`, name: nameOf(x.name), inserts: list(x.inserts).filter((n) => typeof n.type === 'string').slice(0, 16).map((n) => ({ type: n.type as string, on: n.on !== false, params: numbers(n.params), ...(num(n.mix) !== undefined && { mix: unit(n.mix, 1) }) })), ...(Array.isArray(x.macros) && { macros: list(x.macros).slice(0, 8).map((m) => ({ name: nameOf(m.name), value: unit(m.value, 0), maps: list(m.maps).filter((t) => typeof t.param === 'string' && num(t.at) !== undefined).slice(0, 16).map((t) => ({ at: t.at as number, param: t.param as string, from: unit(t.from, 0), to: unit(t.to, 1) })) })) }) })),
   };
 }
 

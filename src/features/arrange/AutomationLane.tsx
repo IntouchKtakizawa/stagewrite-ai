@@ -7,7 +7,7 @@ import type { Project } from '../../state/schema';
 import { MenuPopup, type MenuItem } from '../../components/Menu';
 import { scalePoints } from '../../state/automate';
 import type { Curve } from '../../state/daw';
-import { addLane, addPoint, laneOf, movePoints, removePoints, setCurve, targetValue } from '../../state/mixer';
+import { addLane, addPoint, isSwitch, laneOf, movePoints, removePoints, setCurve, targetValue } from '../../state/mixer';
 import { uid } from '../../music/theory';
 import type { Channel } from '../band/channels';
 import { useWritten } from '../mixer/useAutomation';
@@ -41,7 +41,7 @@ export function AutomationLane({ channel: c, target, name, ppt, span, grid, heig
       const l = laneOf(next, c.id, target);
       if (!l) return song;
       // A new line starts level, so only what is after the new point changes.
-      next = addPoint(next, l.id, d.fresh.tick, d.fresh.value, 'linear', d.fresh.id);
+      next = addPoint(next, l.id, d.fresh.tick, d.fresh.value, isSwitch(target) ? 'hold' : 'linear', d.fresh.id);
     }
     const l = laneOf(next, c.id, target);
     return l && d.moved ? movePoints(next, l.id, d.ids, d.ticks, d.value) : next;
@@ -108,7 +108,7 @@ export function AutomationLane({ channel: c, target, name, ppt, span, grid, heig
     e.preventDefault(); e.stopPropagation();
     if (e.key === 'Enter') {
       const tick = Math.round(engine.tick);
-      const after = api.update((prev) => { const on = addLane(prev, c.id, target), l = laneOf(on, c.id, target); return l ? addPoint(on, l.id, tick, l.points.length ? laneValue(l, tick) : stands) : prev; });
+      const after = api.update((prev) => { const on = addLane(prev, c.id, target), l = laneOf(on, c.id, target); return l ? addPoint(on, l.id, tick, l.points.length ? laneValue(l, tick) : stands, isSwitch(target) ? 'hold' : 'linear') : prev; });
       const made = laneOf(after ?? api.current(), c.id, target)?.points.find((q) => q.tick === tick);
       if (made) setChosen(new Set([made.id]));
       return;

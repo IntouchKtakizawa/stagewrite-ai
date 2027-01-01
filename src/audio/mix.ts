@@ -1,5 +1,5 @@
+import { SWITCH, type AutomationLane, type Bus, type ChannelStrip, type MasterSettings, type Patch } from '../state/daw';
 import { BAND_CHANNELS, type Project } from '../state/schema';
-import type { AutomationLane, Bus, ChannelStrip, MasterSettings } from '../state/daw';
 import type { ChannelMix } from './master';
 
 type Parts = Pick<Project, 'tracks' | 'playback'> & Partial<Pick<Project, 'buses' | 'strips' | 'automation'>>;
@@ -30,7 +30,8 @@ export function mixLevels(p: Parts): Record<string, ChannelMix> {
   }
   const lanes = new Set(automation.filter((l) => l.on && l.points.length).map((l) => `${l.channel} ${l.target}`));
   const channel = (id: string, volume: number, pan: number, muted: boolean): ChannelMix => {
-    const silent = muted || (soloed.size > 0 && !heard.has(id) && !sending.has(id));
+    // So is one whose mute is automated: the line opens and closes it after its effects.
+    const silent = (muted && !lanes.has(`${id} mute`)) || (soloed.size > 0 && !heard.has(id) && !sending.has(id));
     // A channel whose level is automated is only switched on and off here; the line sets its level.
     const out: ChannelMix = { gain: silent ? 0 : lanes.has(`${id} volume`) ? 1 : volume, pan };
     if (silent) out.silent = true;
@@ -45,15 +46,15 @@ export function mixLevels(p: Parts): Record<string, ChannelMix> {
     ...Object.fromEntries(buses.map((b) => [b.id, channel(b.id, b.volume, b.pan, b.mute)])),
   };
   // What a solo silences may still move an effect of what is heard.
-  return withKeys({ strips, buses }, all, soloed.size ? wholeLevels(p) : all);
+  return withKeys({ strips, buses, automation }, all, soloed.size ? wholeLevels(p) : all);
 }
 /** Levels of the song with nothing soloed. What moves an effect does so whatever is soloed at the moment. */
 export const wholeLevels = (p: Parts): Record<string, ChannelMix> => mixLevels({ ...p, tracks: p.tracks.map((t) => ({ ...t, solo: false })), buses: (p.buses ?? []).map((b) => ({ ...b, solo: false })), playback: { ...p.playback, solo: { chords: false, bass: false, drums: false } } });
 
-type Paths = Pick<Project, 'strips' | 'buses'>;
+type Paths = Pick<Project, 'strips' | 'buses'> & Partial<Pick<Project, 'automation'>>;
 /** Channels whose effects are at work when the ones in `heard` are: those that move their effects, and what those are made of. */
-export function keysOf({ strips, buses }: Paths, heard: Iterable<string>): Set<string> {
-  const busIds = new Set(buses.map((b) => b.id)), out = new Set<string>(), seen = new Set<string>();
+export function keysOf({ strips: given, buses, automation = [] }: Paths, heard: Iterable<string>): Set<string> {
+  const strips = lit(given, automation), busIds = new Set(buses.map((b) => b.id)), out = new Set<string>(), seen = new Set<string>();
   const need = (id: string) => {
     if (out.has(id)) return;
     out.add(id);
@@ -85,7 +86,16 @@ export interface DeskSpec {
   lanes: readonly AutomationLane[];
   /** Channels that carry stereo sound of the user rather than the built-in voices. */
   stereo: readonly string[];
+  /** Instruments of the channels that have one, for the lines that move their knobs. */
+  patches?: Readonly<Record<string, Patch>>;
+}
+const led = (l: AutomationLane) => l.on && l.points.length > 0;
+/** The strips with every effect switched on that a line switches, because it may be heard: it is built, its file is needed and it rings on. The same object when there is none. */
+export function lit(strips: Record<string, ChannelStrip>, lanes: readonly AutomationLane[]): Record<string, ChannelStrip> {
+  const ids = new Set(lanes.filter((l) => led(l) && l.target.startsWith('fx:') && l.target.endsWith(`:${SWITCH}`)).map((l) => l.target.slice(3, -SWITCH.length - 1)));
+  return ids.size && Object.values(strips).some((s) => s.inserts.some((i) => !i.on && ids.has(i.id))) ? Object.fromEntries(Object.entries(strips).map(([k, s]) => [k, { ...s, inserts: s.inserts.map((i) => (!i.on && ids.has(i.id) ? { ...i, on: true } : i)) }])) : strips;
 }
 export const deskOf = (p: Pick<Project, 'tracks' | 'strips' | 'buses' | 'master' | 'automation'> & { /** More channels with stereo sound. */ stereo?: readonly string[] }): DeskSpec => ({
-  strips: p.strips, buses: p.buses, master: p.master, lanes: p.automation, stereo: [...(p.stereo ?? []), ...p.tracks.filter((t) => t.kind !== 'instrument' || t.patch).map((t) => t.id)],
+  strips: lit(p.strips, p.automation), buses: p.buses, master: p.master, lanes: p.automation, stereo: [...(p.stereo ?? []), ...p.tracks.filter((t) => t.kind !== 'instrument' || t.patch).map((t) => t.id)],
+  patches: Object.fromEntries(p.tracks.flatMap((t) => (t.patch ? [[t.id, t.patch]] : []))),
 });

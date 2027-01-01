@@ -26,6 +26,17 @@ export function laneValue(l: Pick<AutomationLane, 'points'>, tick: number): numb
 
 export interface Ramp { tick: number; value: number; /** Jump there instead of moving in a straight line. */ jump: boolean }
 
+/** Where a line that only knows on and off changes sides: at its steps, and where a slope passes the middle. */
+export function laneSwitches(l: Pick<AutomationLane, 'points'>, from: number, to: number): { tick: number; on: boolean }[] {
+  const out: { tick: number; on: boolean }[] = [];
+  let at = from, was = laneValue(l, from), on = was >= 0.5;
+  for (const r of laneRamps(l, from, to, true)) {
+    if (r.value >= 0.5 !== on) { on = !on; out.push({ tick: r.jump ? r.tick : at + ((r.tick - at) * (0.5 - was)) / (r.value - was), on }); }
+    at = r.tick; was = r.value;
+  }
+  return out;
+}
+
 /** How often a bent line gets a corner. */
 const GRID = PPQ / 16;
 

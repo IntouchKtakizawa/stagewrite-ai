@@ -16,8 +16,8 @@ export const preview = (p: Project) => engine.update({ mix: liveMix(p), desk: li
 export const effectName = (type: string) => effectOf(type)?.name ?? type;
 
 /** Something to add: an effect with some of its values. */
-export interface Recipe { type: string; params?: Record<string, number> }
-export const fromRecipes = (list: readonly Recipe[]): Insert[] => list.map((r) => newInsert(r.type, r.params));
+export interface Recipe { type: string; params?: Record<string, number>; mix?: number }
+export const fromRecipes = (list: readonly Recipe[]): Insert[] => list.map((r) => ({ ...newInsert(r.type, r.params), ...(r.mix !== undefined && r.mix < 1 && { mix: r.mix }) }));
 
 /** An effect as it starts on a channel. A reverb or delay on a bus that others send to returns only its own sound. */
 export const freshEffect = (p: Project, channel: string, type: string): Insert[] =>

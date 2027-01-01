@@ -2,28 +2,21 @@
 // the same in playback and export. Strings and struck sounds are written out once per key (pluck.ts and
 // modal.ts) and played like recordings. Everything after the source is shared by all engines.
 import type { SynthPatch } from '../../../state/daw';
-import { fillParams, type ParamDef } from '../../fx/types';
+import { fillParams } from '../../fx/types';
 import { midiToHz, type Voice } from '../../voices';
 import { noiseFrom } from '../drums';
-import { getPreset, type Preset } from '../presets';
+import { getPreset } from '../presets';
 import { velocityGain } from '../sampler';
 import type { PatchNote } from '../types';
-import { admit, glideFrom, levelAt, makePatchVoice, rise, type Built, type Shape } from '../voice';
+import { admit, glideFrom, CENTRE_HZ, levelAt, makePatchVoice, rise, Ties, type Built, type Shape } from '../voice';
 import { MODAL_IDS, renderModal, type ModalParams } from './modal';
-import { ENGINE_PARAMS } from './params';
+import { ENGINE_PARAMS, synthParams } from './params';
 import { PLUCK_IDS, renderPluck, type PluckParams } from './pluck';
 import { waveOf } from './waves';
 
-type P = Record<string, number>;
+export { synthParams };
 
-const defsOf = new WeakMap<Preset, ParamDef[]>();
-/** The controls of a patch. Their defaults are the values of its preset, so a control that was not touched shows what is heard. */
-export function synthParams(patch: SynthPatch): ParamDef[] {
-  const preset = getPreset(patch.preset);
-  let defs = defsOf.get(preset);
-  if (!defs) defsOf.set(preset, (defs = ENGINE_PARAMS[preset.engine].map((d) => (d.id in preset.params ? { ...d, def: preset.params[d.id] } : d))));
-  return defs;
-}
+type P = Record<string, number>;
 
 // ---------- tools ----------
 
@@ -70,9 +63,11 @@ class Note {
   readonly ctx: BaseAudioContext; readonly p: P; readonly n: PatchNote; readonly offset: number; readonly hz: number;
   /** Cents from the pitch of this note to the one it glides from. */
   readonly slide: number;
+  readonly ties: Ties;
   constructor(ctx: BaseAudioContext, p: P, n: PatchNote, slide: number) {
     this.ctx = ctx; this.p = p; this.n = n; this.slide = slide;
     this.offset = n.offset ?? 0;
+    this.ties = new Ties(n.led);
     this.hz = midiToHz(n.pitch + p.tune);
   }
   gain(v: number) { const g = this.ctx.createGain(); g.gain.value = v; return g; }
@@ -103,13 +98,21 @@ class Note {
     }
     return this.lfoOut;
   }
-  sway(depth: number, ...to: AudioParam[]) { if (!depth) return; const g = this.gain(depth); this.lfo().connect(g); to.forEach((x) => g.connect(x)); }
+  /** Let the slow movement reach parameters. `id` is the knob for how far, which a line may move: then `depth` is what one unit of it does. */
+  sway(id: string, depth: number, ...to: AudioParam[]) {
+    const led = this.ties.has(id), by = led ? 0 : this.p[id] * depth;
+    if (!by && !led) return;
+    const g = this.gain(by);
+    this.ties.tie(id, depth, g.gain);
+    this.lfo().connect(g);
+    to.forEach((x) => g.connect(x));
+  }
 
   /** Vibrato, glide and pitch sweep for oscillators. */
   bend(detunes: AudioParam[]) {
     const { p, n: { time: t } } = this;
     this.bends.detunes = detunes;
-    this.sway(p.lfoPitch * 100, ...detunes);
+    this.sway('lfoPitch', 100, ...detunes);
     if (this.slide) {
       const c = this.constant(this.slide);
       c.offset.setValueAtTime(this.slide, t);
@@ -132,7 +135,7 @@ const TURNS = [0, 0.37, 0.71, 0.16, 0.53, 0.89, 0.29];
 
 function analog(k: Note): AudioNode {
   const { ctx, p } = k, sum = k.gain(1), detunes: AudioParam[] = [];
-  const moves = !!p.morph || !!p.lfoMix, mix = p.mix / 100, unison = Math.round(p.unison);
+  const led = k.ties.has('mix'), moves = !!p.morph || !!p.lfoMix || led, mix = p.mix / 100, unison = Math.round(p.unison);
   const bank = (wave: number, semis: number, out: GainNode, turn: number) => {
     const level = 1 / Math.sqrt(unison);
     // Three places are enough for width: a panner for each oscillator would cost more than the oscillator.
@@ -152,21 +155,25 @@ function analog(k: Note): AudioNode {
   if (moves) {
     const place = ctx.createWaveShaper(), other = k.gain(-1);
     place.curve = ABOVE_ZERO;
-    k.constant(mix).connect(place);
+    const stands = k.constant(led ? 0 : mix);
+    k.ties.tie('mix', 1, stands.offset);
+    stands.connect(place);
     if (p.morph) envelope(k, p.morph / 100).connect(place);
     if (p.lfoMix) { const g = k.gain(p.lfoMix / 200); k.lfo().connect(g).connect(place); }
     a.gain.value = 1; b.gain.value = 0;
     place.connect(b.gain);
     place.connect(other).connect(a.gain);
   }
-  if (p.sub) { const o = k.osc(0, k.hz / 2); detunes.push(o.detune); o.connect(k.gain(p.sub / 100)).connect(sum); }
-  if (p.noise) {
+  if (p.sub || k.ties.has('sub')) { const o = k.osc(0, k.hz / 2), g = k.gain(k.ties.has('sub') ? 0 : p.sub / 100); k.ties.tie('sub', 1, g.gain); detunes.push(o.detune); o.connect(g).connect(sum); }
+  if (p.noise || k.ties.has('noise')) {
     const s = ctx.createBufferSource();
     s.buffer = noiseBuffer(ctx.sampleRate); s.loop = true;
     k.sources.push(s);
     // Two keys at once must not play the same noise, or it would only get louder.
     k.from.set(s, (k.n.pitch * 0.137 + k.offset) % 1.9);
-    s.connect(k.gain((p.noise / 100) ** 1.5)).connect(sum);
+    const g = k.gain(k.ties.has('noise') ? 0 : (p.noise / 100) ** 1.5);
+    k.ties.tie('noise', 1, g.gain);
+    s.connect(g).connect(sum);
   }
   k.bend(detunes);
   return sum;
@@ -194,7 +201,7 @@ const ROUTES: readonly { wires: readonly [number, number][]; heard: readonly num
 function fm(k: Note): AudioNode {
   const { p, ctx, n } = k, { wires, heard } = ROUTES[p.algo], sum = k.gain(1 / Math.sqrt(heard.length));
   const used = [0, 1, 2, 3].filter((i) => p[`level${i + 1}`] > 0 && (heard.includes(i) || wires.some(([from]) => from === i)));
-  const bright = (p.bright / 100) * (1 - (p.fmvel / 100) * (1 - n.vel)), higher = 2 ** ((60 - n.pitch) / 36);
+  const led = k.ties.has('bright'), bright = (led ? 1 : p.bright / 100) * (1 - (p.fmvel / 100) * (1 - n.vel)), higher = 2 ** ((60 - n.pitch) / 36);
   const ops = new Map<number, { osc: OscillatorNode; out: GainNode; hz: number }>(), detunes: AudioParam[] = [];
   let long = 0;
   for (const i of used) {
@@ -210,7 +217,8 @@ function fm(k: Note): AudioNode {
     const a = ops.get(from), b = ops.get(to);
     if (!a || !b) continue;
     // How far the phase swings, in radians, times the speed it swings at.
-    const depth = k.gain((p[`level${from + 1}`] / 100) ** 2 * 12 * bright * a.hz);
+    const far = (p[`level${from + 1}`] / 100) ** 2 * 12 * bright * a.hz, depth = k.gain(led ? 0 : far);
+    k.ties.tie('bright', far, depth.gain);
     let out: AudioNode = a.out;
     if (wires.some(([, x]) => x === from)) {
       // An operator that is bent itself has a steady part, which would put the next one out of tune.
@@ -261,7 +269,7 @@ function writtenOut(k: Note, engine: 'string' | 'modal'): AudioNode | null {
     seconds /= Math.max(1, was / rate);
   }
   // Vibrato moves the speed itself, because not every browser can detune a recording.
-  k.sway(p.lfoPitch * rate * 0.0594631, s.playbackRate);
+  k.sway('lfoPitch', rate * 0.0594631, s.playbackRate);
   k.sources.push(s);
   k.from.set(s, k.offset * rate);
   k.bends.speeds.push({ param: s.playbackRate, rate });
@@ -300,20 +308,25 @@ export function startSynth(ctx: BaseAudioContext, dest: AudioNode, patch: SynthP
     f.type = 'highpass'; f.frequency.value = 14; f.Q.value = -3;
     head.connect(f); head = f;
   }
-  if (p.cutoff < 19999 || p.ftype !== 0 || p.fenv || p.lfoFilter) {
+  const { ties } = k, led = ties.has('cutoff');
+  if (p.cutoff < 19999 || p.ftype !== 0 || p.fenv || p.lfoFilter || led || ties.has('fenv') || ties.has('lfoFilter')) {
     const types: BiquadFilterType[] = ['lowpass', 'lowpass', 'highpass', 'bandpass', 'notch'];
-    const base = Math.min(ctx.sampleRate * 0.45, Math.max(20, p.cutoff * 2 ** (((n.pitch - 60) * (p.fkey / 100) - p.fvel * (1 - n.vel)) / 12)));
+    const shift = (n.pitch - 60) * (p.fkey / 100) - p.fvel * (1 - n.vel), base = led ? CENTRE_HZ : Math.min(ctx.sampleRate * 0.45, Math.max(20, p.cutoff * 2 ** (shift / 12)));
     // The steep one is two gentle ones, of which only the second rings.
-    const stages = (p.ftype === 0 ? [-3, p.reso] : [p.reso]).map((q) => {
+    const stages = (p.ftype === 0 ? [-3, p.reso] : [p.reso]).map((q, i, all) => {
       const f = ctx.createBiquadFilter();
       f.type = types[p.ftype]; f.frequency.value = base;
       f.Q.value = p.ftype > 2 ? 0.6 * 10 ** (q / 20) : q - (p.ftype === 0 ? 0 : 3);
+      // The line gives all of it, apart from the 3 dB that the gentle ones stand lower.
+      if (i === all.length - 1 && ties.tie('reso', 1, f.Q)) f.Q.value = p.ftype === 1 || p.ftype === 2 ? -3 : 0;
+      if (led) { f.detune.value = shift * 100; ties.tie('cutoff', 1, f.detune); }
       head!.connect(f); head = f;
       return f;
     });
     const cents = stages.map((f) => f.detune);
-    if (p.fenv) { const e = envelope(k, p.fenv * 100); cents.forEach((c) => e.connect(c)); }
-    k.sway(p.lfoFilter * 100, ...cents);
+    if (ties.has('fenv')) { const e = envelope(k, 100), g = k.gain(0); ties.tie('fenv', 1, g.gain); e.connect(g); cents.forEach((c) => g.connect(c)); }
+    else if (p.fenv) { const e = envelope(k, p.fenv * 100); cents.forEach((c) => e.connect(c)); }
+    k.sway('lfoFilter', 100, ...cents);
   } else if (p.fvel && n.vel < 0.98) {
     // An open filter still closes a little when a key is played softly.
     const f = ctx.createBiquadFilter();
@@ -322,15 +335,15 @@ export function startSynth(ctx: BaseAudioContext, dest: AudioNode, patch: SynthP
   }
   const amp = k.gain(0), gate = k.gain(1);
   rise(amp.gain, n.time, shape, offset);
-  head.connect(amp).connect(gate);
+  ties.level(head).connect(amp).connect(gate);
   let tail: AudioNode = gate;
-  if (p.lfoAmp) { const t = k.gain(1 - p.lfoAmp / 200); k.sway(p.lfoAmp / 200, t.gain); tail.connect(t); tail = t; }
-  if (p.lfoPan) { const t = ctx.createStereoPanner(); k.sway(p.lfoPan / 100, t.pan); tail.connect(t); tail = t; }
+  if (p.lfoAmp || ties.has('lfoAmp')) { const t = k.gain(ties.has('lfoAmp') ? 1 : 1 - p.lfoAmp / 200); ties.tie('lfoAmp', -1 / 200, t.gain); k.sway('lfoAmp', 1 / 200, t.gain); tail.connect(t); tail = t; }
+  if (p.lfoPan) { const t = ctx.createStereoPanner(); k.sway('lfoPan', 1 / 100, t.pan); tail.connect(t); tail = t; }
 
   const end = Number.isFinite(k.end) ? k.end : n.time + 86_400;
   const level = velocityGain(n.vel, p.velocity / 100) * 10 ** ((p.gain + preset.trim) / 20);
   const place = Math.min(1, Math.max(-1, p.pan + ((n.pitch - 60) / 40) * (p.spread / 100)));
-  const voice = makePatchVoice(ctx, dest, { tail, sources: k.sources, gates: [{ gain: gate.gain, release: p.release }, ...k.gates], end, bends: k.bends, begin: (s, t) => { const from = k.from.get(s); if (from === undefined) s.start(t); else (s as AudioBufferSourceNode).start(t, from); } },
+  const voice = makePatchVoice(ctx, dest, { tail, sources: k.sources, gates: [{ gain: gate.gain, release: p.release }, ...k.gates], end, bends: k.bends, ties, begin: (s, t) => { const from = k.from.get(s); if (from === undefined) s.start(t); else (s as AudioBufferSourceNode).start(t, from); } },
     n.time, n.time + n.dur, level, place);
   admit(dest, voice, n.pitch, Math.round(p.voices));
   return [voice];
