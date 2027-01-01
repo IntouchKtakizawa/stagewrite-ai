@@ -969,9 +969,15 @@ Its source. Both parts are offered from the same place as this app:
     https://github.com/arseneyr/wasm-media-encoders
 
 Replacing it. You may change LAME and use your own version with this app, and
-you may take the app apart to find faults in such a change. Unpack the first
-archive into src/wasm/lame/lame-src of the second, and build src/wasm/build/mp3.wasm
-with its Makefile and Emscripten. In your copy of the app, put the result in the
+you may take the app apart to find faults in such a change. The build needs Yarn
+and Emscripten; the image emscripten/emsdk:2.0.8, which the wrapper's author names,
+has the paths that its Makefile expects. In the folder of the second archive:
+  mkdir -p src/wasm/lame/lame-src
+  tar xzf lame-3.100-98db548.tar.gz --strip-components=1 -C src/wasm/lame/lame-src
+  yarn install
+  make src/wasm/build/mp3.wasm emcc_flags="-Oz -flto" \
+    emcc_linker_flags="-Oz -flto -Wl,--strip-all"
+In your copy of the app, put the result in the
 place of assets/mp3-*.wasm, under the same name. It has to offer the same
 functions and the same version text, "wasm-media-encoders-0.7.0". If the app was
 open before, clear the data that the browser keeps for it.
