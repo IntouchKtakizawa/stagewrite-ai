@@ -1,12 +1,14 @@
 import { hitKeyOf } from '../audio/midi';
 import { renderArrangement, type Arrangement } from '../audio/arrange';
 import { KITS, kitPatch } from '../audio/instruments/kits';
+import { patchOf } from '../audio/library/assign';
 import type { NoteEvent } from '../music/notes';
 import { uid } from '../music/theory';
 import { barTicks, STEP_TICKS } from '../music/timing';
 import { DAW_LIMITS, type BandChannel, type ChannelStrip, type Pattern, type PatternBlock } from './daw';
 import { channelPan, setChannelPan } from './mixer';
 import { addPattern, freeName } from './patterns';
+import { OLD_SOUND, withStyle } from './performance';
 import { bandName, channelOrder, hasBand, LIMITS, newTrack, withoutBand } from './project';
 import { sectionSig, type Project, type Track } from './schema';
 
@@ -63,10 +65,13 @@ export function writeOut(p: Project, part: BandChannel): { project: Project; id:
     ...(part === 'drums' ? { kind: 'drum' as const, patch: kitPatch(KITS[0]) } : {}),
   };
   const now = (x: string) => (x === part ? id : x), { [part]: _frozen, ...freezes } = p.freezes;
+  // It goes on being played as it was. Recordings are the sound of a track, and a kit of pads has its own.
+  const perf = p.performance, { set, ...style } = perf?.channels[part] ?? {}, heard = part !== 'drums' && set && set !== OLD_SOUND ? patchOf(set) : null;
+  const performance = perf && withStyle(withStyle(perf, part, { preset: undefined, params: undefined, set: undefined }), id, { ...style, ...(set === OLD_SOUND && part !== 'drums' ? { set } : {}) });
   const strips: Record<string, ChannelStrip> = Object.fromEntries(Object.entries(p.strips).map(([k, s]) => [now(k), s.inserts.some((x) => x.side === part) ? { ...s, inserts: s.inserts.map((x) => (x.side === part ? { ...x, side: id } : x)) } : s]));
   const beat = part === 'drums' ? writeBeat(p, id, played) : null, from = beat?.project ?? p;
   const done: Project = {
-    ...from, strips, freezes, tracks: [...p.tracks, track], ...withoutBand(p, part), order: channelOrder(p).map(now),
+    ...from, ...(performance ? { performance } : {}), strips, freezes, tracks: [...p.tracks, heard ? { ...track, patch: heard } : track], ...withoutBand(p, part), order: channelOrder(p).map(now),
     looks: Object.fromEntries(Object.entries(p.looks).map(([k, v]) => [now(k), v])),
     automation: p.automation.map((l) => (l.channel === part ? { ...l, channel: id } : l)),
     playback: { ...setChannelPan(p, part, 0).playback, mute: { ...pb.mute, [part]: false }, solo: { ...pb.solo, [part]: false } },

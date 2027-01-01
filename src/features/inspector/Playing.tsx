@@ -73,7 +73,7 @@ function StyleFields({ channel, family }: { channel: string | null; family: Fami
       </>}
       <div className="play-acts">
         <button type="button" className="btn" title="Plays the whole song once more with the same settings. Small differences fall in other places" onClick={() => { const after = api.update(newTake); toast('This is another take of the whole song', { label: 'Undo', run: () => { api.undoIfLatest(after); } }); }}>New take</button>
-        <button type="button" className="btn" disabled={!own.params && !own.preset} onClick={() => api.update((q) => resetStyle(q, channel, undefined))}>Reset</button>
+        <button type="button" className="btn" disabled={!own.params && !own.preset} onClick={() => api.update((q) => resetStyle(q, channel))}>Reset</button>
       </div>
     </>
   );

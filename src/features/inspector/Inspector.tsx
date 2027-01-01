@@ -10,6 +10,7 @@ import { BPM_MAX, BPM_MIN, clampBpm, GENRES, MODES, MOODS, noteName, prefersFlat
 import { clampVel, MIN_NOTE_TICKS, moveNotes, type NoteEvent } from '../../music/notes';
 import { barTicks, gridTicks } from '../../music/timing';
 import { bandName, channelCount, channelOrder, channelVolume, hasBand, LIMITS, partNotes, sectionSig, sectionTicks, setLook, setPart, setSectionBars, setSectionRepeat, transposeSong, updatePlayback, updateTrack, type BandChannel, type PlaybackSettings, type Project, type Track } from '../../state/project';
+import { chooseInstrument } from '../../state/playing';
 import { renameSection } from '../lyrics/lyrics';
 import { setFader } from '../../state/stacks';
 import { SectionKeyFields, SectionMetre, SongMetre } from '../arrange/Metre';
@@ -184,7 +185,7 @@ function BandGroup({ id }: { id: BandChannel }) {
     <Group title="Track" about={placeOf(p, id)}>
       <Row label="Name"><TextField label="Name of this track" value={bandName(p, id)} max={LIMITS.trackName} onChange={(v) => api.update((now) => setLook(now, id, { name: v }), { key: `track-name-${id}` })} /></Row>
       {id === 'chords' && <>
-        <Row label="Instrument"><select className="select" aria-label="Instrument" value={pb.instrument} onChange={(e) => set({ instrument: e.target.value as ChordInstrument })}>{(Object.keys(INSTRUMENTS) as ChordInstrument[]).map((i) => <option key={i} value={i}>{INSTRUMENTS[i].label}</option>)}</select></Row>
+        <Row label="Instrument"><select className="select" aria-label="Instrument" value={pb.instrument} onChange={(e) => api.update((now) => chooseInstrument(now, 'chords', e.target.value as ChordInstrument))}>{(Object.keys(INSTRUMENTS) as ChordInstrument[]).map((i) => <option key={i} value={i}>{INSTRUMENTS[i].label}</option>)}</select></Row>
         <Row label="Rhythm"><select className="select" aria-label="Rhythm" value={pb.comp} onChange={(e) => set({ comp: e.target.value as CompStyle })}>{COMP_STYLES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></Row>
       </>}
       {id === 'bass' && <Row label="Line"><select className="select" aria-label="Line" value={pb.bass} onChange={(e) => set({ bass: e.target.value as BassStyle })}>{BASS_STYLES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></Row>}
@@ -203,7 +204,7 @@ function TrackGroup({ track: t }: { track: Track }) {
   return (
     <Group title="Track" about={placeOf(p, t.id)}>
       <Row label="Name"><TextField label="Name of this track" value={t.name} max={LIMITS.trackName} onChange={(v) => api.update((now) => updateTrack(now, t.id, { name: v }), { key: `track-name-${t.id}` })} /></Row>
-      {t.kind === 'instrument' && <Row label="Instrument"><select className="select" aria-label="Instrument" value={t.patch ? '' : t.instrument} onChange={(e) => api.update((now) => updateTrack(now, t.id, { instrument: e.target.value as InstrumentId, patch: null }))}>{t.patch && <option value="" disabled>{t.patch.name}</option>}<InstrumentOptions /></select></Row>}
+      {t.kind === 'instrument' && <Row label="Instrument"><select className="select" aria-label="Instrument" value={t.patch ? '' : t.instrument} onChange={(e) => api.update((now) => chooseInstrument(now, t.id, e.target.value as InstrumentId))}>{t.patch && <option value="" disabled>{t.patch.name}</option>}<InstrumentOptions /></select></Row>}
       {!audio && <Row label={t.kind === 'drum' ? 'Kit' : ''}><button type="button" className="btn" onClick={() => setUi({ browser: 'instruments' })}>{t.kind === 'drum' ? trackSound(t) : 'Browse instruments'}</button></Row>}
       <VolumeRow id={t.id} />
       <Row label="Pan">{pan.automated ? <button type="button" className="btn" title="A line of automation moves this. Show the line on the timeline." onClick={() => showLine(p.id, t.id, 'pan')}>{panText((pan.value ?? 0.5) * 2 - 1)}, automated</button>

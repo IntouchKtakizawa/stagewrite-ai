@@ -1,4 +1,5 @@
 // One description of every channel, so the arrangement and the mixer always agree.
+import { chosenFor } from '../../audio/library/assign';
 import { BASS_STYLES, DRUM_PRESETS, instrumentLabel } from '../../audio/presets';
 import { BAND_CHANNELS, bandName, channelVolume, type Project, type Track } from '../../state/project';
 import { stackBus, stackOf, units } from '../../state/stacks';
@@ -32,10 +33,11 @@ export const trackSound = (t: Pick<Track, 'kind' | 'patch' | 'instrument'>) => (
 const colourOf = (t: Track, index: number) => trackColour(t.colour ?? index);
 
 export function bandSound(p: Project, id: 'chords' | 'bass' | 'drums'): string {
-  const pb = p.playback;
-  if (id === 'chords') return instrumentLabel(pb.instrument);
-  if (id === 'bass') return BASS_STYLES.find((b) => b.value === pb.bass)?.label ?? 'Off';
-  return !pb.drumsOn ? 'Off' : DRUM_PRESETS[pb.drumPreset]?.label ?? 'Custom beat';
+  // Recordings that were chosen for it are heard in place of its instrument.
+  const pb = p.playback, name = chosenFor(p.performance, id)?.name, by = (what: string) => (name ? `${name}, ${what}` : what);
+  if (id === 'chords') return name ?? instrumentLabel(pb.instrument);
+  if (id === 'bass') return pb.bass === 'off' ? 'Off' : by(BASS_STYLES.find((b) => b.value === pb.bass)?.label ?? 'Off');
+  return !pb.drumsOn ? 'Off' : by(DRUM_PRESETS[pb.drumPreset]?.label ?? 'Custom beat');
 }
 
 const live = (p: Project, id: string, sound: string) => (id in p.freezes ? `Frozen: ${sound}` : sound);

@@ -2,6 +2,7 @@
 import { soundsOf } from '../audio/library/assign';
 import { newPerformance } from '../state/performance';
 import { isAutomated, masterReset } from '../state/mixer';
+import { playsOld } from '../state/playing';
 import { channelVolume, setChannelVolume, toggleChannel, type Project } from '../state/project';
 import { shows, type Level } from './levels';
 
@@ -50,6 +51,6 @@ function songList(key: string) {
 export const { has: wasTold, add: noteTold } = songList('sw5:told-hidden');
 /** Songs whose offer of the recorded instruments was answered. */
 export const { has: wasOffered, add: noteOffered } = songList('sw6:offered');
-/** An older song in which something would be heard with recordings. */
-export const canUpgrade = (p: Project) => !p.performance && (p.sections.some((s) => s.chords.length > 0) || p.tracks.some((t) => p.sections.some((s) => s.notes[t.id]?.length)))
-  && Object.keys(soundsOf({ ...p, performance: newPerformance(1) })).some((id) => !p.tracks.find((t) => t.id === id)?.patch);
+/** An older song in which something would be heard with recordings. That single channels have them already does not change it. */
+export const canUpgrade = (p: Project) => playsOld(p) && (p.sections.some((s) => s.chords.length > 0) || p.tracks.some((t) => p.sections.some((s) => s.notes[t.id]?.length)))
+  && Object.keys(soundsOf({ ...p, performance: newPerformance(1) })).some((id) => !p.tracks.find((t) => t.id === id)?.patch && !p.performance?.channels[id]?.set);

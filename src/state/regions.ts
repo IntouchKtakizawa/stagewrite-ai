@@ -5,6 +5,7 @@ import { tempoOf } from '../music/tempo';
 import { patternTicks } from '../audio/patterns';
 import { addClips, chooseTake, clipEnd, fitFades, withTakes } from './clips';
 import { DAW_LIMITS, type AudioClip, type AutomationLane, type Pattern, type PatternBlock } from './daw';
+import { withStyle, type PlayStyle } from './performance';
 import { channelOrder } from './project';
 import { cutTime } from './ripple';
 import { LIMITS, playsPads, type Project, type Track } from './schema';
@@ -137,7 +138,7 @@ export function closeGap(p: Project, ids: Ids): Project {
 // ---------- copying and pasting ----------
 
 /** Regions that were copied, with what they need to be put into another song. */
-export interface Board { from: number; length: number; clips: AudioClip[]; blocks: PatternBlock[]; patterns: Pattern[]; /** The tracks they lay on, from the top, and their places in the song. */ tracks: { track: Track; row: number }[] }
+export interface Board { from: number; length: number; clips: AudioClip[]; blocks: PatternBlock[]; patterns: Pattern[]; /** The tracks they lay on, from the top, and their places in the song. */ tracks: { track: Track; row: number; /** How it is played. */ style?: PlayStyle }[] }
 
 /** A copy is what is heard. With `whole`, for regions that are taken away, a passage keeps its takes. */
 export function copyRegions(p: Project, ids: Ids, whole = false): Board | null {
@@ -147,7 +148,7 @@ export function copyRegions(p: Project, ids: Ids, whole = false): Board | null {
   const clips = p.clips.flatMap((c) => (c.takes && passages.has(c.takes) ? [c] : ids.has(c.id) ? [alone(c)] : [])), blocks = p.blocks.filter((b) => ids.has(b.id)), used = new Set([...clips, ...blocks].map((x) => x.trackId)), order = channelOrder(p);
   return {
     from: span.start, length: span.end - span.start, clips, blocks, patterns: p.patterns.filter((x) => blocks.some((b) => b.patternId === x.id)),
-    tracks: p.tracks.filter((t) => used.has(t.id)).map((track) => ({ track, row: order.indexOf(track.id) })).sort((a, b) => a.row - b.row),
+    tracks: p.tracks.filter((t) => used.has(t.id)).map((track) => ({ track, row: order.indexOf(track.id), style: p.performance?.channels[track.id] })).sort((a, b) => a.row - b.row),
   };
 }
 
@@ -159,17 +160,19 @@ export function pasteRegions(p: Project, board: Board, tick: number, trackId: st
   const order = channelOrder(p), own = new Map(p.tracks.map((t) => [t.id, t])), by = Math.max(Math.round(tick) - board.from, -Math.min(...[...board.clips, ...board.blocks].map((x) => x.start))), base = trackId === null || board.tracks.some((t) => t.track.id === trackId) ? -1 : order.indexOf(trackId);
   const holds = (id: string, was: string) => (!board.clips.some((c) => c.trackId === was) || canHold(own.get(id), 'clip')) && (!board.blocks.some((b) => b.trackId === was) || canHold(own.get(id), 'block'));
   const rows = board.tracks.map(({ track, row }) => { const id = base < 0 ? undefined : order[base + row - board.tracks[0].row]; return id !== undefined && holds(id, track.id) ? id : null; });
-  const tracks = [...p.tracks], to = new Map(board.tracks.map(({ track }, i): [string, string] => {
+  let performance = p.performance;
+  const tracks = [...p.tracks], to = new Map(board.tracks.map(({ track, style }, i): [string, string] => {
     const there = rows.every((r) => r !== null) ? rows[i]! : holds(track.id, track.id) ? track.id : null;
     if (there) return [track.id, there];
     const made = { ...track, id: uid(), mute: false, solo: false };
     tracks.push(made);
+    if (performance && style) performance = withStyle(performance, made.id, style);
     return [track.id, made.id];
   }));
   const go = <T extends { start: number; trackId: string }>(x: T): T => ({ ...x, id: freshId(), start: x.start + by, trackId: to.get(x.trackId)! });
   const passages = new Map<string, string>(), clips = board.clips.map((c) => ({ ...go(c), takes: c.takes && (passages.get(c.takes) ?? passages.set(c.takes, freshId()).get(c.takes)!) })), blocks = board.blocks.map(go);
   const patterns = [...p.patterns, ...board.patterns.filter((x) => !p.patterns.some((y) => y.id === x.id))];
-  const next = { ...p, tracks: tracks.length === p.tracks.length ? p.tracks : tracks, patterns: patterns.length === p.patterns.length ? p.patterns : patterns, clips: [...p.clips, ...clips], blocks: blocks.length ? under({ patterns }, p.blocks, blocks) : p.blocks };
+  const next = { ...p, ...(performance ? { performance } : {}), tracks: tracks.length === p.tracks.length ? p.tracks : tracks, patterns: patterns.length === p.patterns.length ? p.patterns : patterns, clips: [...p.clips, ...clips], blocks: blocks.length ? under({ patterns }, p.blocks, blocks) : p.blocks };
   return tooMany(next) ? { project: p, ids: [] } : { project: next, ids: [...seenClips({ clips }), ...blocks].map((x) => x.id) };
 }
 

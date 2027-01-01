@@ -13,11 +13,19 @@ import { barTicks } from '../music/timing';
 import { unswing } from '../features/pianoroll/record';
 import type { Patch } from './daw';
 import { freshSeed, newPerformance, OLD_SOUND, withStyle, type Performance, type PlayStyle } from './performance';
-import { isBand, LIMITS, updateTrack, withPlayers } from './project';
+import type { ChordInstrument, InstrumentId } from '../audio/presets';
+import { isBand, LIMITS, updatePlayback, updateTrack, withPlayers } from './project';
 import { CONTROL, sectionSig, type ControlPoint, type Project, type Track } from './schema';
 
-/** Play an older song with the recorded instruments. */
-export const addPlayers = withPlayers;
+/** Whether what nobody chose anything for sounds as it did before version 6, in all of the song. */
+export const playsOld = (p: Project) => !p.performance || p.performance.song.set === OLD_SOUND;
+/** Play an older song with the recorded instruments. What was chosen for single channels stays. */
+export function addPlayers(p: Project): Project {
+  const perf = p.performance;
+  if (!perf || perf.song.set !== OLD_SOUND) return withPlayers(p);
+  const { human: _straight, ...params } = perf.song.params ?? {};
+  return { ...p, performance: withStyle(perf, null, { set: undefined, params: Object.keys(params).length ? params : undefined }) };
+}
 /** The song as it sounded before version 6. Instruments that were chosen for single tracks stay on them. */
 export function withoutPlayers(p: Project): Project {
   if (!p.performance) return p;
@@ -39,7 +47,8 @@ export const setPlayParam = (p: Project, channel: string | null, id: string, val
 });
 /** Another style. Settings that were turned by hand go with the old one, or the new one would not be heard. */
 export const choosePreset = (p: Project, channel: string | null, preset: string | undefined): Project => changeStyle(p, channel, () => ({ preset, params: undefined }));
-export const resetStyle = choosePreset;
+/** Back to how a channel, or the song, is played when nothing is chosen. A song with its old sounds is then played straight again. */
+export const resetStyle = (p: Project, channel: string | null): Project => changeStyle(p, channel, ({ set }) => ({ preset: undefined, params: channel === null && set === OLD_SOUND ? asBefore().song.params : undefined }));
 /** The same settings, played once more: everything falls a little differently. */
 export const newTake = (p: Project): Project => {
   const perf = p.performance;
@@ -55,7 +64,7 @@ export function setSectionTouch(p: Project, section: string, share: number): Pro
   return { ...p, performance: { ...p.performance, sections: value === 1 ? rest : { ...rest, [section]: value } } };
 }
 
-const instrumentOf = (p: Project, channel: string) => (channel === 'chords' ? p.playback.instrument : channel === 'bass' || channel === 'drums' ? channel : p.tracks.find((t) => t.id === channel)?.instrument);
+const instrumentOf = (p: Project, channel: string) => (channel === 'chords' ? p.playback.instrument : channel === 'bass' || channel === 'drums' ? channel : p.tracks.find((t) => t.id === channel && t.kind === 'instrument')?.instrument);
 /** What was chosen for a channel: the id of a set, `old`, or undefined for the usual recordings of its instrument. */
 export function chosenSet(p: Project, channel: string): string | undefined {
   const t = p.tracks.find((x) => x.id === channel);
@@ -69,6 +78,8 @@ export const usualSet = (p: Project, channel: string) => { const i = instrumentO
  */
 export function chooseSet(p: Project, channel: string, set: string | undefined): Project {
   const track = !isBand(channel) && p.tracks.find((t) => t.id === channel), patch: Patch | null = set && set !== OLD_SOUND ? patchOf(set) : null;
+  // A drum track has a kit of its own, and its `instrument` says nothing.
+  if (track && track.kind !== 'instrument') return p;
   if (track && patch) return updateTrack(withoutSet(p, channel), channel, { patch });
   const q = track ? updateTrack(p, channel, { patch: null }) : p;
   if (!q.performance && set === OLD_SOUND) return q;
@@ -77,6 +88,13 @@ export function chooseSet(p: Project, channel: string, set: string | undefined):
   const named = set ?? (before ? usualSet(base, channel) : undefined), human = before && named && named !== OLD_SOUND && !base.performance!.channels[channel]?.params ? { params: { human: 100 } } : {};
   return { ...base, performance: withStyle(base.performance!, channel, { set: named, ...human }) };
 }
+/** Another instrument for the chords, or for a track: recordings that were chosen for the one before would go on being heard. */
+export const chooseInstrument = (p: Project, channel: string, instrument: InstrumentId): Project => {
+  // The old sound stays old, and recordings in a song with the old sounds stay recordings.
+  const was = p.performance?.channels[channel]?.set, q = was === OLD_SOUND ? p : withoutSet(p, channel);
+  const next = channel === 'chords' ? updatePlayback(q, { instrument: instrument as ChordInstrument }) : updateTrack(q, channel, { instrument, patch: null });
+  return was && was !== OLD_SOUND && playsOld(next) ? chooseSet(next, channel, undefined) : next;
+};
 const withoutSet = (p: Project, channel: string): Project => (p.performance?.channels[channel]?.set ? { ...p, performance: withStyle(p.performance, channel, { set: undefined }) } : p);
 
 /** Families whose notes are struck or bowed one way or the other. */
@@ -98,7 +116,8 @@ export const canWrite = (p: Project, t: Track) => !!p.performance && t.kind !== 
 export function writePerformance(p: Project, id: string): Written {
   const t = p.tracks.find((x) => x.id === id);
   if (!t || !canWrite(p, t)) return { reason: 'There are no performed notes on this track.' };
-  const arr = asPlayed(renderArrangement({ ...p, tracks: [t], band: [], blocks: [], clips: [] }), tempoOf(p)), sections = new Map<string, NoteEvent[]>(), pedals = new Map<string, ControlPoint[]>();
+  // The whole song is played, since a bass waits for the kick of whoever plays the drums.
+  const arr = asPlayed(renderArrangement({ ...p, blocks: p.blocks.filter((b) => b.trackId !== id), clips: [] }), tempoOf(p)), sections = new Map<string, NoteEvent[]>(), pedals = new Map<string, ControlPoint[]>();
   let count = 0;
   for (const seg of arr.segments) {
     if (seg.pass > 0 || sections.has(seg.sectionId)) continue;

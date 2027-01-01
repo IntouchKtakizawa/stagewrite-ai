@@ -3,7 +3,7 @@ import { suits } from '../audio/library/assign';
 import { addInfo, LIBRARY } from '../audio/library/catalogue';
 import { FACTORY } from '../features/instruments/library';
 import { canPlay } from '../music/generate/sound';
-import { canTouch } from '../state/playing';
+import { addPlayers, canTouch, chooseSet } from '../state/playing';
 import { newProject, newTrack, withPlayers, type Project } from '../state/project';
 import { canUpgrade } from './hidden';
 
@@ -19,6 +19,15 @@ describe('the offer to an older song', () => {
     expect(canUpgrade({ ...bare, sections: [{ ...bare.sections[0], notes: { k: [{ id: 'n', pitch: 60, start: 0, dur: 240, vel: 90 }] } }] })).toBe(true);
   });
 });
+describe('the offer to an older song of which one part has recordings', () => {
+  it('stays, until nothing is left that would sound otherwise', () => {
+    const one = chooseSet(plain(), 'bass', 'bass-upright');
+    expect(canUpgrade(one)).toBe(true);
+    expect(canUpgrade(addPlayers(one))).toBe(false);
+    expect(canUpgrade(['chords', 'drums', 'k'].reduce((p, id) => chooseSet(p, id, undefined), one))).toBe(false);
+  });
+});
+
 describe('where recorded instruments can be chosen', () => {
   it('lists every one with the other instruments', () => {
     for (const i of LIBRARY) expect(FACTORY.find((e) => e.id === `lib-${i.id}`)?.patch).toMatchObject({ type: 'samples', set: i.id });
