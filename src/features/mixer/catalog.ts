@@ -17,7 +17,7 @@ const ALSO: Partial<Record<FxCategory, string>> = {
 const ASK: Partial<Record<string, string>> = {
   gain: 'louder quieter boost pan balance', eq3: 'bass boost treble bright brighter dull muddy muffled', eq8: 'bright muddy muffled boomy rumble', filter: 'muffled underwater telephone lowpass highpass',
   limiter: 'louder loud maximiser clipping', compressor: 'even steady louder sidechain side-chain ducking pumping', multiband: 'louder', gate: 'noise silence', deesser: 'sibilance harsh hiss', denoise: 'hiss hum background', transient: 'punchy drums',
-  tune: 'auto-tune robot in tune', harmoniser: 'harmony choir', doubler: 'thick double', reverb: 'church bathroom', bitcrusher: '8-bit retro', lofi: 'vinyl old record', imager: 'wider',
+  tune: 'auto-tune robot in tune', harmoniser: 'harmony choir', vocoder: 'robot talking synth talkbox', shifter: 'chipmunk deep octave transpose gender', tapedelay: 'dub space throw', doubler: 'thick double', reverb: 'church bathroom', bitcrusher: '8-bit retro', lofi: 'vinyl old record', imager: 'wider',
 };
 
 /** Settings that make a channel step back under the kick. Of a whole kit only the low end is listened to, which is the kick. */

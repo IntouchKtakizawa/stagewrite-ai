@@ -13,7 +13,7 @@ export const OLD_FORMAT = 4;
 type Song = Pick<Project, 'tracks' | 'sections' | 'timeSig' | 'playback'> & Omit<DawState, 'buses' | 'markers' | 'master' | 'freezes'>;
 
 /** Effects and synth sounds that version 4 does not have. It passes the sound by, or plays a plain synth instead. */
-export const NEW_EFFECTS: ReadonlySet<string> = new Set(['graphiceq', 'dynamiceq', 'denoise']);
+export const NEW_EFFECTS: ReadonlySet<string> = new Set(['graphiceq', 'dynamiceq', 'denoise', 'vocoder', 'shifter', 'tapedelay']);
 export const NEW_SOUNDS: ReadonlySet<string> = new Set([
   'bass-boom-deep', 'bass-boom-short', 'bass-boom-bright', 'bass-boom-slide', 'fx-faller', 'fx-impact', 'fx-drop', 'fx-sweep', 'fx-siren', 'fx-sonar', 'fx-surf', 'fx-static',
   'perc-taiko', 'perc-hand-drum', 'perc-temple', 'perc-pipe',

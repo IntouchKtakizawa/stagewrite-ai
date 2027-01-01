@@ -16,6 +16,7 @@ import { imagerFx, loudnessFx, monoFx, polarityFx } from './utility';
 import { ampFx, octaverFx, wahFx } from './guitar';
 import { tuneFx } from './pitch';
 import { shifterFx } from './shifter';
+import { vocoderFx } from './vocoder';
 import { doublerFx, harmoniserFx } from './voice';
 import { tunerFx } from '../tuner';
 
@@ -29,5 +30,5 @@ export const KERNELS: readonly KernelEffect[] = [
   imagerFx, monoFx, polarityFx,
   loudnessFx,
   graphicFx, dynamicFx, denoiseFx,
-  tuneFx, doublerFx, harmoniserFx, shifterFx, tunerFx, ampFx, wahFx, octaverFx,
+  tuneFx, doublerFx, harmoniserFx, shifterFx, vocoderFx, tunerFx, ampFx, wahFx, octaverFx,
 ];
