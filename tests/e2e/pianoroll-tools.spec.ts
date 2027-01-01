@@ -24,6 +24,8 @@ async function open(page: Page, notes: Note[], extra: Record<string, unknown> = 
     sessionStorage.setItem('seeded', '1');
     localStorage.setItem('stagewrite3:journal', JSON.stringify({ project: s, closing: true }));
     localStorage.setItem('stagewrite3:current', s.id);
+    // The offer to an older song takes a line of its own.
+    localStorage.setItem('sw6:offered', JSON.stringify([s.id]));
     localStorage.setItem('sw3:workspace', JSON.stringify({ mode: 'studio', editor: 'piano', pane: 'editor' }));
   }, song);
   await page.goto('/');

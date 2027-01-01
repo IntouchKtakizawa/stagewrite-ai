@@ -43,7 +43,7 @@ const setPref = (k: string, v: string) => { try { localStorage.setItem(k, v); } 
 const PLACES = { start: 'First screen', projects: 'Projects', studio: 'Song', learn: 'Learn', tune: 'Tuner' };
 
 export default function App({ report }: { report: StartReport }) {
-  const api = useProject(getUi().fresh === 'empty' ? emptyProject : newProject);
+  const api = useProject(() => withPlayers(getUi().fresh === 'empty' ? emptyProject() : newProject()));
   const { project: p, switchTo } = api;
   const mode = useUi((s) => s.mode);
   const trackId = useUi((s) => s.trackId);

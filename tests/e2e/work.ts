@@ -39,7 +39,7 @@ export async function studio(browser: Browser, editor = 'mixer') {
 export async function bring(page: Page, files: Parameters<ReturnType<Page['getByLabel']>['setInputFiles']>[0]) {
   await page.keyboard.press('ControlOrMeta+i');
   await page.getByLabel('File to import').setInputFiles(files);
-  await page.getByRole('button', { name: 'This song' }).click();
+  await page.getByRole('button', { name: 'This song', exact: true }).click();
   await page.getByRole('button', { name: /^Import( \d+ files)?$/ }).click();
   await expect(page.locator('dialog[open]')).toHaveCount(0);
 }

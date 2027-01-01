@@ -14,7 +14,10 @@ export function HiddenLine() {
   if (was !== level) { setWas(level); setUse(shows(was, level) ? hiddenUse(p, level) : null); }
   useEffect(() => { if (use) noteTold(p.id); }, [use, p.id]);
   const silence = silenceIn(p, level), upgrade = useUpgrade(), [closed, setClosed] = useState(() => wasOffered(p.id));
-  const offer = !closed && canUpgrade(p), close = () => { noteOffered(p.id); setClosed(true); };
+  // One message for each time a song is opened: the offer waits for the next time when something else was said.
+  const [said, setSaid] = useState(false);
+  if (!said && (silence || use)) setSaid(true);
+  const offer = !closed && !said && canUpgrade(p), close = () => { noteOffered(p.id); setClosed(true); };
   if (silence) return (
     <p className="hidden-line" role="status">
       <span>{silence.text}</span>

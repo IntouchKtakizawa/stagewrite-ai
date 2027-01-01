@@ -247,3 +247,9 @@ for (const [width, height] of [[1440, 900], [768, 1024], [390, 844]]) for (const
     }
   });
 }
+
+test('a first song is played by the recorded instruments and is not taken for an older one', async ({ page }) => {
+  await openStudio(page, { level: 'studio', mode: 'studio', editor: 'piano', inspectorOpen: true } as never);
+  await expect(page.getByLabel('Style of the song')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Play this song with the recorded instruments' })).toHaveCount(0);
+});
