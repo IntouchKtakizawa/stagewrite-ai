@@ -1,7 +1,7 @@
 // The song as it is played. Worked out for the whole song at once from what is written, the style of each channel
 // and the seed, so that it is the same wherever playback starts, in every round of a loop and in every export.
 import { TempoMap } from '../../music/tempo';
-import { newPerformance, type PlayStyle } from '../../state/performance';
+import { newPerformance, OLD_SOUND, type PlayStyle } from '../../state/performance';
 import type { Arrangement, RenderedNote } from '../arrange';
 import { segmentAt } from '../arrange';
 import { fillParams, type ParamDef } from '../fx/types';
@@ -63,12 +63,15 @@ export function performed(arr: Arrangement): Arrangement {
   for (const n of arr.notes) { const l = lists.get(n.channel); if (l) l.push(n); else lists.set(n.channel, [n]); }
   const notes: PerformedNote[] = [], kicks = new Set<number>();
   for (const [channel, list] of lists) if (familyOf(arr, channel, list[0].instrument) === 'drums') for (const n of list) if (n.drum === 'kick' || (!n.drum && (n.pitch === 36 || n.pitch === 35))) kicks.add(Math.round(n.tick));
+  const plain = (!played.performance || perf.song.set === OLD_SOUND) && perf.song.preset === PLAIN.preset && JSON.stringify(perf.song.params ?? {}) === JSON.stringify(PLAIN.params ?? {});
   const around = JSON.stringify([perf.seed, perf.sections, arr.chords, arr.segments, arr.metres, tempo, played.swing, played.human]), feet = [...kicks].join();
   for (const [channel, list] of lists) {
     const patch = arr.patches?.[channel], info = patch?.type === 'samples' ? infoOf(patch.set) : undefined;
-    // Without a performance, only recorded instruments need their notes prepared.
-    if (!played.performance && !info) { for (const n of list) notes.push(n); continue; }
-    const family = familyOf(arr, channel, list[0].instrument), params = settingsFor(family, perf.song, perf.channels[channel]);
+    // Only recorded instruments need their notes prepared when nothing says how a channel is played. In an older song
+    // in which one instrument was changed, the others keep sounding exactly as they did.
+    const own = perf.channels[channel];
+    if (!info && plain && !own?.preset && !(own?.params && Object.keys(own.params).length) && !list.some((n) => n.touch)) { for (const n of list) notes.push(n); continue; }
+    const family = familyOf(arr, channel, list[0].instrument), params = settingsFor(family, perf.song, own);
     const about = JSON.stringify([around, family, patch?.type === 'samples' ? patch.set : '', params, played.pedals[channel], family === 'bass' ? feet : '']), before = kept.get(channel);
     if (before && before.about === about && before.info === info && alike(before.raw, list)) { for (const n of before.notes) notes.push(n); continue; }
     const human = played.human ? params.human / 100 : 0;
@@ -80,9 +83,9 @@ export function performed(arr: Arrangement): Arrangement {
       lean: (n, what) => bell(perf.seed, channel, ...place(n), n.drum ?? n.pitch, what),
       touch: (n) => human * (n.touch?.human ?? 1) * (perf.sections[place(n)[0]] ?? 1),
     };
-    const own = BEHAVIOURS[family].perform(part).filter((n) => n.vel > 0);
-    for (const n of own) notes.push(n);
-    kept.delete(channel); kept.set(channel, { about, info, raw: list, notes: own });
+    const result = BEHAVIOURS[family].perform(part).filter((n) => n.vel > 0);
+    for (const n of result) notes.push(n);
+    kept.delete(channel); kept.set(channel, { about, info, raw: list, notes: result });
     if (kept.size > KEEP) kept.delete(kept.keys().next().value!);
   }
   notes.sort((a, b) => a.tick - b.tick);

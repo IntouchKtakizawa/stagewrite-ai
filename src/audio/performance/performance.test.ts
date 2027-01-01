@@ -60,3 +60,14 @@ describe('how a song is performed', () => {
     expect(heard(structuredClone(p))).toEqual(before);
   });
 });
+
+describe('an older song in which one instrument was changed', () => {
+  it('leaves every other channel exactly as it was written, loosened up by playback as before', () => {
+    const p = song({ ...newPerformance(5), song: { set: 'old', params: { human: 0 } }, channels: { keys: { set: 'grand-salamander' } } });
+    const raw = renderArrangement(p).notes, now = heard(p);
+    for (const n of now) if (n.channel !== 'keys') expect(n.play).toBeUndefined();
+    const plain = (l: readonly PerformedNote[]) => l.filter((n) => n.channel !== 'keys').map((n) => [n.channel, n.tick, n.pitch, n.dur, n.vel]).sort();
+    expect(plain(now)).toEqual(plain(raw));
+    expect(now.filter((n) => n.channel !== 'keys').length).toBeGreaterThan(0);
+  });
+});
