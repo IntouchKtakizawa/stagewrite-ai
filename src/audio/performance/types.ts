@@ -60,6 +60,8 @@ export interface Part {
   swing: number;
   /** Sections, by id, in which the song has a sustain pedal of its own for this channel. */
   pedalled: ReadonlySet<string>;
+  /** Ticks at which the kick of any drums is struck, for those who play along with it. */
+  kicks: ReadonlySet<number>;
   /** Always the same number 0..1 for the same note and `what`, wherever playback starts. */
   chance(n: RenderedNote, what: string): number;
   /** The same as a bell curve around 0, mostly within -1..1. */

@@ -63,7 +63,7 @@ export const bass: Behaviour = {
     { id: 'technique', name: 'Played with', min: 0, max: 4, def: 0, unit: '', step: 1, options: ['Two fingers', 'Pick', 'Pick, all down', 'Thumb', 'Upright'], group: 'Right hand' },
     { id: 'position', name: 'Place on the neck', min: 0, max: 2, def: 0, unit: '', step: 1, options: ['Low', 'Middle', 'High'], group: 'Left hand' },
     { id: 'gap', name: 'Room between notes', min: 0, max: 100, def: 30, unit: '%', group: 'Right hand' },
-    { id: 'lock', name: 'Hold on to the beat', min: 0, max: 100, def: 60, unit: '%', group: 'Right hand' },
+    { id: 'lock', name: 'Lock to the kick', min: 0, max: 100, def: 60, unit: '%', group: 'Right hand' },
     { id: 'mute', name: 'Palm mute', min: 0, max: 100, def: 0, unit: '%', group: 'Right hand' },
     { id: 'ghost', name: 'Ghost notes', min: 0, max: 100, def: 0, unit: '%', group: 'Right hand' },
     { id: 'slide', name: 'Slides into long notes', min: 0, max: 100, def: 0, unit: '%', group: 'Left hand' },
@@ -85,7 +85,9 @@ export const bass: Behaviour = {
     humanise(part, { stray: 9 * (1 - 0.5 * lock), stress: 0.08, arch: 0.07, lengths: 0.04 }, { spread: false });
     // The drums of the song are not known here, so it is the strong beats that hold the bass: that is where the kick is.
     const push = (p.push ?? 0) / 1000;
-    for (const n of part.notes) { const play = playOf(n); play.shift = Math.max(-EARLIEST, push + (play.shift - push) * (1 - 0.8 * lock * weightAt(part, n.tick))); }
+    // With drums it is the kick that the bass holds on to, and without them the strong beats.
+    const hold = (tick: number) => (part.kicks.size ? (part.kicks.has(Math.round(tick)) ? 1 : 0.4 * weightAt(part, tick)) : weightAt(part, tick));
+    for (const n of part.notes) { const play = playOf(n); play.shift = Math.max(-EARLIEST, push + (play.shift - push) * (1 - 0.8 * lock * hold(n.tick))); }
     pluck(part, hits, way);
     damp(part, hits, (p.mute ?? 0) / 100);
     connect(part, hits, spots, { slur: 0.35, slide: (p.slide ?? 0) / 100, bend: 0, cents: way === UPRIGHT ? 8 : 0 });
