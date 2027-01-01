@@ -330,6 +330,21 @@ test.describe('offline', () => {
     await expect(page.locator('.pane-editor')).not.toContainText('Reload');
   });
 
+  test('a file that was fetched when it was asked for comes along into the next version', async ({ page }) => {
+    const encoder = `assets/${readdirSync('dist/assets').find((f) => /^mp3-.*\.wasm$/.test(f))}`;
+    const kept = () => page.evaluate(async (file) => { const names = (await caches.keys()).filter((k) => k.includes('shell')); return Promise.all(names.map(async (k) => [k.replace(/.*-/, ''), !!(await (await caches.open(k)).match(`./${file}`))])); }, encoder);
+    await returning(page);
+    await page.goto(url);
+    await installed(page);
+    expect((await kept()).map(([, has]) => has)).toEqual([false]);
+    await page.reload();
+    await page.evaluate(async (file) => { await (await fetch(`./${file}`)).arrayBuffer(); }, encoder);
+    await expect.poll(async () => (await kept()).map(([, has]) => has)).toEqual([true]);
+    root = next;
+    await page.evaluate(async () => { await (await navigator.serviceWorker.ready).update(); });
+    await expect.poll(async () => (await kept()).find(([name]) => name === 'next')?.[1], { timeout: 15_000 }).toBe(true);
+  });
+
   test('a new version waits, then replaces the old one whole', async ({ page }) => {
     test.slow();
     const errors: string[] = [];

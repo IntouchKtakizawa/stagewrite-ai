@@ -2,9 +2,11 @@
 // therefore always gets the scripts it was built with, and never a mix of two versions.
 //
 // A new version waits until the pages using the old one are closed, or until one of them asks for it
-// (see src/app/updates.ts). BUILD and ASSETS are filled in by vite.config.ts.
+// (see src/app/updates.ts). BUILD, ASSETS and LATER are filled in by vite.config.ts.
 const BUILD = 'dev';
 const ASSETS = [/* built files */];
+// Not fetched here, but kept once they have been used.
+const LATER = [/* files for when they are asked for */];
 const SHELL = `stagewrite-shell-v4-${BUILD}`;
 // Samples live in their own cache so "Save all sounds for offline" (Settings) can fill it directly.
 const SAMPLES = 'stagewrite-samples-v1';
@@ -22,6 +24,8 @@ self.addEventListener('install', (e) => {
       const have = await caches.match(url);
       if (have) await cache.put(url, have); else await cache.add(url);
     }));
+    // What somebody has used offline before still works offline after an update.
+    await Promise.all(LATER.map(async (url) => { const have = await caches.match(url); if (have) await cache.put(url, have); }));
   })());
 });
 
