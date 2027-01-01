@@ -52,9 +52,9 @@ export const TOPICS: readonly Topic[] = [
     { text: 'Choose a track, then a ready-made sound for it or a single effect.', go: 'find.effects', at: '.browser' },
     { text: 'Show automation with {view.automation}, and draw a level that changes with the song.', at: '[aria-label="Show automation"], [aria-label="Hide automation"], .arr-lanes' },
   ] },
-  { id: 'master', label: 'Finish and export a song', words: 'mastering loudness wav mp3 flac stems release', editors: [], steps: [
-    { text: 'Open Mastering, choose a starting point and use its chain.', go: 'find.master', at: '.mastering' },
-    { text: 'Measure the song there. It tells you how loud it is and whether it clips.', go: 'find.master', at: '.mastering' },
+  { id: 'master', label: 'Finish and export a song', words: 'mastering loudness wav mp3 flac stems release', editors: ['master'], steps: [
+    { text: 'Open Mastering, choose a starting point and use its chain.', go: 'view.master', at: '.mastering' },
+    { text: 'Measure the song there. It tells you how loud it is and whether it clips.', go: 'view.master', at: '.mastering' },
     { text: 'Export with {file.export}: one sound file, a stem for each track, MIDI or a score.', go: 'file.export' },
   ] },
   { id: 'keep', label: 'Keep a song safe, or move it to another device', words: 'backup package save share transfer computer phone', editors: [], steps: [

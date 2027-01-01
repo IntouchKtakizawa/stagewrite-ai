@@ -2,20 +2,19 @@
 import { measureLoudness } from '../fx/loudness';
 import { encodeWav, peakOf, type BitDepth } from '../wav';
 import { encodeFlac } from './flac';
-import { encodeLossy, type Kbps, type LossyType } from './lossy';
+import type { Kbps, SoundType } from './formats';
+import { encodeLossy } from './lossy';
 import { encodeMp3, type Mp3Kbps } from './mp3';
 import type { Tags } from './tags';
 
-export type SoundType = 'wav' | 'flac' | LossyType;
-/** Every kind of file that can be made here. */
-export type FileType = SoundType | 'mp3';
+export type { SoundType } from './formats';
 export interface FileOptions {
-  type: FileType;
+  type: SoundType;
   rate: number;
   /** For WAV and FLAC. FLAC holds whole numbers only, so 32 becomes 24 there. */
   bits: BitDepth;
-  /** For MP3, M4A and Opus. Only MP3 goes up to 320, so that becomes 256 in the others. */
-  kbps: Kbps | Mp3Kbps;
+  /** For the kinds that have rates to choose from. */
+  kbps: Kbps;
   gain?: number;
   tags?: Tags;
 }
@@ -30,6 +29,16 @@ export interface Level {
   integrated: number;
 }
 
+type Encoder = (channels: readonly Float32Array[], o: FileOptions, onStep?: (done: number) => void) => Blob | Promise<Blob>;
+/** What makes each kind of file. The rest about them is in formats.ts. */
+const ENCODERS: Readonly<Record<SoundType, Encoder>> = {
+  wav: (x, { rate, bits, gain, tags }, onStep) => encodeWav(x, rate, bits, onStep, gain, tags),
+  flac: (x, { rate, bits, gain, tags }, onStep) => encodeFlac(x, { rate, bits: bits === 16 ? 16 : 24, gain, tags, onStep }),
+  mp3: (x, { rate, kbps, gain, tags }, onStep) => encodeMp3(x, { rate, kbps: kbps as Mp3Kbps, gain, tags, onStep }),
+  m4a: (x, { rate, kbps, gain, tags }, onStep) => encodeLossy(x, { type: 'm4a', rate, kbps, gain, tags, onStep }),
+  opus: (x, { rate, kbps, gain, tags }, onStep) => encodeLossy(x, { type: 'opus', rate, kbps, gain, tags, onStep }),
+};
+
 export type Job = { kind: 'level'; rate: number } | { kind: 'file'; file: FileOptions };
 export interface Answers { level: Level; file: Blob }
 
@@ -39,10 +48,5 @@ export async function perform<K extends Job['kind']>(channels: readonly Float32A
     const found = peakOf(channels), m = Number.isFinite(found.peak) ? measureLoudness(channels, job.rate) : { truePeak: NaN, integrated: NaN };
     return { ...found, truePeak: m.truePeak, integrated: m.integrated } as Answers[K];
   }
-  const { type, rate, bits, kbps, gain, tags } = job.file;
-  const made = type === 'wav' ? encodeWav(channels, rate, bits, onStep, gain, tags)
-    : type === 'flac' ? encodeFlac(channels, { rate, bits: bits === 16 ? 16 : 24, gain, tags, onStep })
-      : type === 'mp3' ? encodeMp3(channels, { rate, kbps, gain, tags, onStep })
-        : encodeLossy(channels, { type, rate, kbps: kbps === 320 ? 256 : kbps, gain, tags, onStep });
-  return await made as Answers[K];
+  return await ENCODERS[job.file.type](channels, job.file, onStep) as Answers[K];
 }

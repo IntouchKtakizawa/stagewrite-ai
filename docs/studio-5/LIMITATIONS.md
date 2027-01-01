@@ -36,6 +36,10 @@ What a browser cannot do, what was left out, and what was never tried. The state
 - Noise reduction learns a noise on tracks only, not on buses or the master.
 - Of a SoundFont, vibrato, filter envelopes and modulators are not played.
 - When takes were cut short by a crash, they return to their place only in the song that is open at the start. The others are in My Sounds.
+- **Instrumental and vocals.** The app guesses which tracks are voices from names, effects and recordings, and the export window lets the user correct it. A voice and a guitar on one track cannot be taken apart. With the classic master, or effects on the master that answer to loudness, the two files added together are not exactly the full mix.
+- **Limiter between the samples.** The limiter reads the wave at four times the rate with a short filter. On a beat whose peaks reach −6 dB it was measured up to 0.1 dB over its ceiling with the mastering presets as they are, and up to 0.2 dB when driven 6 dB harder or when the beat reaches −2 dB (0.5 dB with the voice preset). Raw white noise, which hardly occurs in music, went up to 1 dB over. At the usual ceiling of −1 dB nothing reached full level.
+- **Mastering presets.** Beside an 808 whose peaks reach −6 dB, a steady tone moves by less than 3 dB in Acoustic, Balanced, Pop, Rap, Trap and Hip-Hop, and by less than 4 dB in Electronic. Indie Rock (8 dB) and Podcast/Voice (10 dB) hold the whole mix with one compressor and are not made for beats. A mix that already reaches −2 dB makes the limiter work much harder: then it is about 3 dB in Acoustic and Balanced, 5 to 6 dB in Pop, Rap, Trap and Hip-Hop, and 8 dB in Electronic. Less drive helps.
+- **Licences of files.** The app knows where its own recordings come from. It cannot check imported files and SoundFonts, or what is inside a track that was mixed down.
 
 ## Never tried
 

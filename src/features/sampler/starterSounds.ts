@@ -66,7 +66,7 @@ export async function starterAsset(l: StarterSound, p: Project, tick: number): P
   if (!b) throw new Error('This sound could not be made.');
   const bpm = Math.round(at.bpm * 100) / 100, minor = at.key.mode === 'minor', keyed = isNoteLoop(l);
   const said = [!isShot(l) && `${bpm} BPM`, keyed && `${noteName(at.key.tonic, false)} ${at.key.mode}`].filter(Boolean).join(', ');
-  const { info } = await importAudio(await (await encodeWav([b.getChannelData(0), b.getChannelData(1)], b.sampleRate, 24)).arrayBuffer(), `${l.name}${said && ` (${said})`}.wav`, 'audio/wav');
+  const { info } = await importAudio(await (await encodeWav([b.getChannelData(0), b.getChannelData(1)], b.sampleRate, 24)).arrayBuffer(), `${l.name}${said && ` (${said})`}.wav`, 'audio/wav', 'starter');
   await changeSound(info.id, (m) => (m.used ? {} : { category: isShot(l) ? 'One-Shots' : isDrumLoop(l) ? 'Beats' : 'Loops', tags: [...l.tags], ...(isShot(l) ? {} : { bpm }), ...(keyed && (minor || at.key.mode === 'major') ? { key: { tonic: at.key.tonic, mode: minor ? 'minor' as const : 'major' as const } } : {}) }));
   return info;
 }

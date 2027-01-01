@@ -1,31 +1,34 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useShows, useStudio, useUi } from '../../app/studio';
 import { renderArrangement, type Arrangement } from '../../audio/arrange';
-import type { SoundType } from '../../audio/encode';
-import { lossyType, type Kbps, type LossyType } from '../../audio/encode/lossy';
-import { busesThatReact, stemsOf, type StemKind } from '../../audio/stems';
+import { isSmall, nearestKbps, SOUND_FORMATS, SOUND_TYPES, type Kbps, type SoundType } from '../../audio/encode/formats';
+import { lossyType, type LossyType } from '../../audio/encode/lossy';
+import { mixLevels } from '../../audio/mix';
+import { busesThatReact, partMix, partsDiffer, sourcesOf, stemsOf, type StemKind } from '../../audio/stems';
 import type { BitDepth } from '../../audio/wav';
 import { Seg, Switch } from '../../components/ui';
 import { barsUntil, tickOfBar } from '../../music/metre';
-import { getAsset, missingAssets } from '../../state/assets';
+import { getAsset, missingAssets, type AssetInfo } from '../../state/assets';
 import { assetsOf } from '../../state/daw';
 import { addBand, encodeShare, silentChords, type Project } from '../../state/project';
 import { clampLoop } from '../arrange/layout';
 import { backupName, fullBackup } from '../projects/backup';
 import { ARCHIVE_MAX, tooLargeMessage } from './archive';
 import { chordChart } from './chordChart';
-import { CEILING, dB, dbText, FIT_PEAK, gainFor, lengthOf, mixFile, renderMix, renderStems, sectionFiles, sectionsOf, soundBytes, stemBytes, tagsOf, withoutSilence, type Aim, type AudioSettings, type Mix } from './exportAudio';
+import { creditLines, creditsOf, onlyOwn, usesOf, type Credits } from './credits';
+import { CEILING, dB, dbText, FIT_PEAK, gainFor, lengthOf, mixFile, overloadNote, playedPeak, renderMix, renderStems, sectionFiles, sectionsOf, soundBytes, stemBytes, tagsOf, withoutSilence, type Aim, type AudioSettings, type Mix } from './exportAudio';
 import { sizeLabel } from './importAudioFiles';
 import { packLibrary, packSong } from './package';
 import { ForVersion4 } from '../projects/ForVersion4';
 import { chooseDestination, FILE_KINDS, saveFile, saveWork, shareFile, sharesFiles, toDownloads, type Destination, type FileKind, type SaveOutcome } from './saveFile';
 import { allSongs, backupJson, slug, songJson } from './songFiles';
+import { chosenVoices, chooseVoice, partsOf, silentVoice, type Part as Voice } from './voices';
 import './io.css';
 
 type Format = 'wav' | 'stems' | 'midi' | 'musicxml' | 'chart' | 'link' | 'package' | 'song' | 'backup';
 /** `simple` marks what is offered when few controls are shown. */
-const FORMATS: { id: Format; label: string; hint: string; simple?: boolean }[] = [
-  { id: 'wav', label: 'Audio', hint: 'WAV, FLAC, M4A', simple: true },
+const FORMATS: { id: Format; label: string; hint?: string; simple?: boolean }[] = [
+  { id: 'wav', label: 'Audio', simple: true },
   { id: 'stems', label: 'Stems', hint: 'Files in a ZIP' },
   { id: 'midi', label: 'MIDI', hint: '.mid' },
   { id: 'musicxml', label: 'Score', hint: 'MusicXML' },
@@ -44,11 +47,18 @@ const many = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const Fact = ({ label, children }: { label: string; children: ReactNode }) => <div className="io-fact"><dt>{label}</dt><dd>{children}</dd></div>;
 
 type Part = 'song' | 'loop' | 'bars' | 'sections';
-const TYPE_NAMES: Record<SoundType, string> = { wav: 'WAV', flac: 'FLAC', m4a: 'M4A', opus: 'Opus' };
+/** The whole mix, or the song without its voices, or those alone. */
+type Half = 'mix' | 'instrumental' | 'vocals';
+const HALF_NAMES: Record<Half, string> = { mix: 'Full mix', instrumental: 'Instrumental', vocals: 'Vocals only' };
 /** Loudness that music services and broadcasters bring everything to. */
 const TARGETS = [{ lufs: -14, label: '−14 LUFS, most streaming services' }, { lufs: -16, label: '−16 LUFS, Apple Music and podcasts' }, { lufs: -23, label: '−23 LUFS, European broadcast' }];
 /** What a mix depends on besides the song. */
-const keyOf = (s: AudioSettings) => JSON.stringify([s.rate, s.range, s.ring]);
+const keyOf = (s: AudioSettings, only?: ReadonlySet<string>) => JSON.stringify([s.rate, s.range, s.ring, only ? [...only] : null]);
+const HALF_ABOUT: Record<Half, string> = {
+  mix: 'The song as you hear it, with the mixer\'s levels, pan and effects. The metronome is left out.',
+  instrumental: 'The song without its voices and without their reverb and delay, through the same buses and master.',
+  vocals: 'The voices alone, with their effects, reverb and delay, through the same buses and master.',
+};
 const signed = (v: number) => v.toFixed(1).replace('-', '−');
 
 const ARTIST = 'sw4:artist';
@@ -65,6 +75,9 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
   const [rate, setRate] = useState<44100 | 48000>(48000);
   const [bits, setBits] = useState<BitDepth>(24);
   const [part, setPart] = useState<Part>('song');
+  const [wish, setWish] = useState<Half>('mix');
+  /** What the user said about which tracks are voices. */
+  const [chosen, setChosen] = useState(() => chosenVoices(p.id));
   const { metres } = arrangement, barCount = Math.max(1, barsUntil(metres, arrangement.total));
   const [bars, setBars] = useState<[number, number]>([1, barCount]);
   const [ring, setRing] = useState(true);
@@ -73,6 +86,7 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
   /** The small kind of file this browser makes. It has to be known before a click, because the file is named there. */
   const [lossy, setLossy] = useState<LossyType | null>(null);
   useEffect(() => { let live = true; void lossyType().then((t) => { if (live) setLossy(t); }); return () => { live = false; }; }, []);
+  const offered = SOUND_TYPES.filter((t) => !SOUND_FORMATS[t].browser || t === lossy);
   const [aim, setAim] = useState<Aim>('mix');
   const [target, setTarget] = useState(TARGETS[0].lufs);
   const [artist, setArtist] = useState(savedArtist);
@@ -98,22 +112,39 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
   useEffect(() => { if (loud) warning.current?.scrollIntoView({ block: 'center' }); }, [loud]);
   const letGo = () => { const d = to.current; to.current = null; return d?.discard(); };
   useEffect(() => () => { job.current?.abort(); void letGo(); }, []);
-  useEffect(() => { setError(''); setReady(null); setLoud(null); void letGo(); }, [format, type, rate, bits, kbps, part, bars, ring, aim, artist, stemKind, stemFx, without, extras, p]);
+  useEffect(() => { setError(''); setReady(null); setLoud(null); void letGo(); }, [format, type, rate, bits, kbps, part, bars, ring, aim, artist, stemKind, stemFx, without, extras, wish, chosen, p]);
 
   const region = clampLoop(useUi((s) => s.loopRegion), arrangement.total);
   const range = part === 'loop' && region ? region : part === 'bars' ? { start: tickOfBar(metres, bars[0] - 1), end: Math.min(arrangement.total, tickOfBar(metres, bars[1])) } : null;
   const stemsOnly = format === 'stems', sections = useMemo(() => sectionsOf(p, arrangement), [p, arrangement]);
   // Stems are for mixing, so they are never made smaller at the cost of their sound.
-  const kind: SoundType = stemsOnly && type !== 'flac' ? 'wav' : type, small = kind === 'm4a' || kind === 'opus';
+  const kind: SoundType = stemsOnly && type !== 'flac' ? 'wav' : type, small = isSmall(kind), fixedRate = SOUND_FORMATS[kind].rate;
   const each = part === 'sections' && !stemsOnly && sections.length > 1, wanted = new Set(sections.filter((x) => !without.has(x.id)).map((x) => x.id));
   const depth: BitDepth = kind === 'flac' && bits === 32 ? 24 : bits;
-  const settings: AudioSettings = { type: kind, rate: kind === 'opus' ? 48000 : rate, bits: depth, kbps, range, ring: ring || each, artist };
+  const sounds = useSounds(p), recorded = useMemo(() => new Set([...(sounds?.infos ?? [])].filter(([, a]) => a.source === 'recording').map(([id]) => id)), [sounds]);
+  const voices = useMemo(() => partsOf(p, arrangement, recorded, chosen), [p, arrangement, recorded, chosen]);
+  const halves = useMemo(() => {
+    const vocals = new Set(voices.filter((x) => x.voice).map((x) => x.id)), instrumental = new Set(sourcesOf(p, arrangement).map((x) => x.id).filter((id) => !vocals.has(id)));
+    return { vocals, instrumental, differ: partsDiffer(p, instrumental, vocals), ducked: Object.entries(p.strips).some(([id, s]) => !vocals.has(id) && s.inserts.some((i) => i.on && i.side && vocals.has(i.side))) };
+  }, [p, arrangement, voices]);
+  /** Why a half cannot be had, and empty when it can. */
+  const hushed = useMemo(() => (halves.vocals.size ? null : silentVoice(p, arrangement, recorded, chosen)), [halves, p, arrangement, recorded, chosen]);
+  const noHalf = !halves.vocals.size ? (hushed ? `The voice "${hushed}" is muted or left out by a solo.` : voices.length ? 'No track of this song counts as a voice. Tick one if that is wrong.' : 'This song has no tracks of its own, so there is no voice in it.') : '';
+  const allVoice = !halves.instrumental.size;
+  const half: Half = stemsOnly || noHalf || (wish === 'instrumental' && allVoice) ? 'mix' : wish, only = half === 'mix' ? undefined : halves[half];
+  const level = nearestKbps(kind, kbps);
+  const settings: AudioSettings = { type: kind, rate: fixedRate ?? rate, bits: depth, kbps: level, range, ring: ring || each, artist };
   const { music, tail } = lengthOf(p, arrangement, settings), seconds = music + tail;
-  const mixKey = keyOf(settings);
+  const mixKey = keyOf(settings, only);
   const measured = last && last.song === p && last.key === mixKey && last.mix.pcm[0]?.length ? last.mix : null;
   const reach = measured && gainFor(measured, aim);
 
   const name = slug(p.name);
+  /** The song as the file names it: a half says which one it is. */
+  const titled = half === 'mix' ? p : { ...p, name: `${p.name} (${HALF_NAMES[half]})` };
+  const levels = useMemo(() => (only ? partMix(p, only).mix : mixLevels(p)), [p, only]);
+  const credits = useMemo(() => creditsOf(p, arrangement, sounds?.infos, levels), [p, arrangement, sounds, levels]);
+  const absent = useMemo(() => (sounds?.gone.size ? [...new Set(usesOf(p, arrangement, levels).filter((u) => sounds.gone.has(u.asset)).map((u) => u.name))] : []), [p, arrangement, sounds, levels]);
   const files = useMemo(() => assetsOf(p).size, [p]);
   const songs = useMemo(() => (format === 'backup' ? allSongs(p) : []), [format, p]);
   const songsWithSound = useMemo(() => songs.filter((s) => assetsOf(s).size).length, [songs]);
@@ -157,26 +188,27 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
     if (mix.peak * gain > 1.0001 && s.type === 'wav' && s.bits === 32) return `. Its loudest point is ${dbText(mix.peak * gain)} above full scale`;
     return `. ${Number.isFinite(mix.integrated) ? `Loudness ${signed(mix.integrated + dB(gain))} LUFS, true` : 'True'} peak ${signed(mix.truePeak + dB(gain))} dB${missing > 0.1 ? `. ${missing.toFixed(1)} LU short of the target` : ''}`;
   };
-  const mixOf = async (s: AudioSettings) => {
-    if (measured && keyOf(s) === mixKey) return measured;
+  const mixOf = async (s: AudioSettings, of?: ReadonlySet<string>) => {
+    if (measured && keyOf(s, of) === mixKey) return measured;
     setLast(null);
-    const mix = await work((w) => renderMix(p, arrangement, s, w));
-    setLast({ key: keyOf(s), song: p, mix });
+    const mix = await work((w) => renderMix(p, arrangement, s, w, of));
+    setLast({ key: keyOf(s, of), song: p, mix });
     return mix;
   };
 
   const zipped = each && wanted.size > 1;
-  const file = zipped ? `${name}-sections.zip` : `${name}.${kind}`, fileKind: FileKind = zipped ? FILE_KINDS.zip : FILE_KINDS[kind];
+  const stem = half === 'mix' ? name : `${name}-${half}`, file = zipped ? `${stem}-sections.zip` : `${stem}${SOUND_FORMATS[kind].extension}`, fileKind: FileKind = zipped ? FILE_KINDS.zip : FILE_KINDS[kind];
   const saveMix = (mix: Mix, s: AudioSettings, gain: number, missing = 0) => work(async (w) => {
     if (each) {
-      const r = await sectionFiles(mix, p, arrangement, s, wanted, gain, w);
+      const r = await sectionFiles(mix, titled, arrangement, s, wanted, gain, w);
       return deliver(r.blob, file, fileKind, many(r.count, 'section'), levelNote(mix, gain, s, missing));
     }
-    await deliver(await mixFile(mix, s, gain, w, tagsOf(p, arrangement, s)), file, fileKind, 'Audio', levelNote(mix, gain, s, missing));
+    const blob = await mixFile(mix, s, gain, w, tagsOf(titled, arrangement, s)), over = s.type === 'mp3' ? overloadNote(await playedPeak(blob, s.rate), s.type) : '';
+    await deliver(blob, file, fileKind, half === 'mix' ? 'Audio' : half === 'vocals' ? 'Vocals' : 'Instrumental', `${levelNote(mix, gain, s, missing)}${over}`);
   });
   const exportMix = async () => {
     if (!await place(file, fileKind)) return;
-    const mix = await mixOf(settings), { gain, missing } = gainFor(mix, aim);
+    const mix = await mixOf(settings, only), { gain, missing } = gainFor(mix, aim);
     if (mix.peak * gain > 1 && !(kind === 'wav' && depth === 32)) { setLoud({ kind: 'mix', mix, peak: mix.peak, what: 'The mix' }); return; }
     await saveMix(mix, settings, gain, missing);
   };
@@ -186,12 +218,12 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
     if (r.loud.length && s.bits !== 32) setLoud({ kind: 'stems', blob: r.blob, peak: r.peak, what: r.loud.length === 1 ? `The stem "${r.loud[0]}"` : `${r.loud.length} stems` });
     else await deliver(r.blob, `${name}-stems.zip`, FILE_KINDS.zip, many(r.count, 'stem'));
   };
-  const measure = async () => { await mixOf(settings); };
+  const measure = async () => { await mixOf(settings, only); };
 
   /** A small file of the whole song in one step, at a level that no player distorts. */
-  const shareType: SoundType = lossy ?? 'flac';
+  const shareType: SoundType = offered.find(isSmall) ?? 'flac';
   const share = async () => {
-    const s: AudioSettings = { type: shareType, rate: 48000, bits: 16, kbps: 192, range: null, ring: true, artist }, file = `${name}.${shareType}`, as = FILE_KINDS[shareType];
+    const s: AudioSettings = { type: shareType, rate: 48000, bits: 16, kbps: 192, range: null, ring: true, artist }, file = `${name}${SOUND_FORMATS[shareType].extension}`, as = FILE_KINDS[shareType];
     await letGo();
     if (!sharesFiles(file, as)) to.current = toDownloads(file, as);
     const mix = await mixOf(s), gain = Math.min(1, gainFor(mix, 'peak').gain);
@@ -271,7 +303,7 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
   return (
     <div className="io-export">
       <div className="io-share">
-        <p>{lossy ? `A small ${TYPE_NAMES[lossy]} file of the whole song, ready to send.` : 'The whole song in one file, ready to send. This browser cannot make small files, so it is a FLAC: larger, and as good as a CD.'}</p>
+        <p>{isSmall(shareType) ? `A small ${SOUND_FORMATS[shareType].label} file of the whole song, ready to send.` : 'The whole song in one file, ready to send. This browser cannot make small files, so it is a FLAC: larger, and as good as a CD.'}</p>
         <button type="button" className="btn" disabled={busy || !!loud || !!ready || !sound} onClick={() => { void attempt(share); }}>Share song</button>
       </div>
       <div className="io-side">
@@ -279,7 +311,7 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
           {FORMATS.filter((f) => all || f.simple || f.id === format).map((f) => (
             <label key={f.id}>
               <input type="radio" name="export-format" value={f.id} checked={format === f.id} disabled={busy} onChange={() => setFormat(f.id)} />
-              <span>{f.label}</span><small>{f.hint}</small>
+              <span>{f.label}</span><small>{f.id === 'wav' ? offered.map((t) => SOUND_FORMATS[t].label).join(', ') : f.hint}</small>
             </label>
           ))}
         </div>
@@ -289,11 +321,19 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
       <fieldset className="io-options" disabled={busy || !!loud} aria-label="Options">
         {audio && (
           <>
-            <p>{format === 'wav' ? 'The song as you hear it, with the mixer\'s levels, pan and effects. The metronome is left out.' : 'One file for each part, for mixing somewhere else. All of them start together and are equally long, so they line up.'}</p>
+            <p>{format === 'wav' ? HALF_ABOUT[half] : 'One file for each part, for mixing somewhere else. All of them start together and are equally long, so they line up.'}</p>
+            {absent.length > 0 && <p className="io-note">{absent.length === 1 ? 'A sound file is' : 'Sound files are'} not on this device: {listed(absent)}. Import {absent.length === 1 ? 'it' : 'them'} again, or mute what plays {absent.length === 1 ? 'it' : 'them'}, before you export.</p>}
             {format === 'stems' && (
               <>
                 <div className="io-row"><span>Files</span><Seg label="Files" value={stemKind} onChange={setStemKind} options={[{ value: 'tracks', label: 'Every track' }, { value: 'buses', label: 'Every bus' }]} /></div>
                 {stemKind === 'tracks' && <Switch checked={stemFx} onChange={setStemFx} label="With effects" desc={stemFx ? 'Effects, sends and buses are in each file' : 'Only level, pan and automation of them'} />}
+              </>
+            )}
+            {format === 'wav' && sound && (
+              <>
+                <div className="io-row"><span>Mix</span><Seg label="Mix" value={half} onChange={setWish} options={(['mix', 'instrumental', 'vocals'] as const).map((value) => ({ value, label: HALF_NAMES[value], disabled: value !== 'mix' && (!!noHalf || (value === 'instrumental' && allVoice)) }))} /></div>
+                {(noHalf || allVoice) && <p className="io-hint">{noHalf || 'Every part of this song counts as a voice, so there is no instrumental.'}</p>}
+                {voices.length > 0 && <Voices parts={voices} onChange={(id, voice) => setChosen(chooseVoice(p.id, id, voice))} />}
               </>
             )}
             <div className="io-row"><span>Part</span><Seg label="Part" value={(part === 'loop' && !region) || (part === 'sections' && !each) ? 'song' : part} onChange={setPart} options={[{ value: 'song', label: 'Whole song' }, ...(region ? [{ value: 'loop' as const, label: 'Loop region' }] : []), { value: 'bars', label: 'Bars' }, ...(!stemsOnly && sections.length > 1 ? [{ value: 'sections' as const, label: 'Each section' }] : [])]} /></div>
@@ -304,9 +344,9 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
               </div>
             )}
             {!each && <div className="io-row"><span>End</span><Seg label="End" value={ring ? 'ring' : 'cut'} onChange={(v) => setRing(v === 'ring')} options={[{ value: 'ring', label: 'Ring out' }, { value: 'cut', label: 'On the bar line' }]} /></div>}
-            <div className="io-row"><span>File type</span><Seg label="File type" value={kind} onChange={setType} options={(stemsOnly ? ['wav', 'flac'] as const : ['wav', 'flac', ...(lossy ? [lossy] : [])] as const).map((value) => ({ value, label: TYPE_NAMES[value] }))} /></div>
-            {kind !== 'opus' && <div className="io-row"><span>Sample rate</span><Seg label="Sample rate" value={rate} onChange={setRate} options={[{ value: 44100, label: '44.1 kHz' }, { value: 48000, label: '48 kHz' }]} /></div>}
-            {small ? <div className="io-row"><span>Quality</span><Seg label="Quality" value={kbps} onChange={setKbps} options={([128, 192, 256] as const).map((value) => ({ value, label: `${value} kbps` }))} /></div>
+            <div className="io-row"><span>File type</span><Seg label="File type" value={kind} onChange={setType} options={offered.filter((t) => !stemsOnly || !isSmall(t)).map((value) => ({ value, label: SOUND_FORMATS[value].label }))} /></div>
+            {!fixedRate && <div className="io-row"><span>Sample rate</span><Seg label="Sample rate" value={rate} onChange={setRate} options={[{ value: 44100, label: '44.1 kHz' }, { value: 48000, label: '48 kHz' }]} /></div>}
+            {small ? <div className="io-row"><span>Quality</span><Seg label="Quality" value={level} onChange={setKbps} options={SOUND_FORMATS[kind].kbps.map((value) => ({ value, label: `${value} kbps` }))} /></div>
               : <div className="io-row"><span>Bit depth</span><Seg label="Bit depth" value={depth} onChange={setBits} options={[{ value: 16, label: '16-bit' }, { value: 24, label: '24-bit' }, ...(kind === 'wav' ? [{ value: 32 as const, label: '32-bit float' }] : [])]} /></div>}
             {format === 'wav' && (
               <>
@@ -324,6 +364,7 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
                 <Fact label="Loudness">{!measured ? <button type="button" className="io-inline" disabled={!!blocked} onClick={() => { void attempt(measure); }}>Measure it</button>
                   : !measured.peak ? 'Silent' : <>{Number.isFinite(measured.integrated) ? `${signed(measured.integrated)} LUFS, true` : 'Too short to tell. True'} peak {signed(measured.truePeak)} dB{reach && aim !== 'mix' ? `. The file: ${signed(measured.integrated + dB(reach.gain))} LUFS, true peak ${signed(measured.truePeak + dB(reach.gain))} dB` : ''}</>}</Fact>
               )}
+              {half !== 'mix' && <Fact label="Sum">{sumOf(halves.differ, p.master.style === 'classic', aim !== 'mix')}{halves.ducked && ' What ducks under the voice does so in the instrumental too.'}</Fact>}
               {!small && depth === 16 && <Fact label="Dither">Triangular, so quiet endings stay smooth</Fact>}
               {each && <Fact label="Joined">One after another the files are the whole song. A note that rings past its section goes on in the next file.</Fact>}
               {(muted || soloed) && <Fact label="Mixer">{soloed ? 'Only soloed parts are included' : 'Muted parts are left out'}</Fact>}
@@ -332,8 +373,11 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
                 : stemKind === 'tracks' && reacting.length ? `Close to the mix, but not the same: ${reacting.join(', ')} ${reacting.length === 1 ? 'has' : 'have'} effects that react to all parts at once. Stems of every bus do add up.`
                   : `Added together they are the mix before the master's effects.${stems.some((s) => s.inside) ? ' Buses inside other buses are in a folder of their own; leave those out.' : ''}`}</Fact>}
             </dl>
+            {format === 'wav' && aim === 'mix' && measured && measured.peak <= 1 && measured.truePeak > 0 && <p className="io-note">The wave goes {signed(measured.truePeak)} dB over full level between its samples. Some players and small files distort that. <button type="button" className="io-inline" onClick={() => setAim('peak')}>Keep the peak at {CEILING.toString().replace('-', '−')} dB</button></p>}
+            {format === 'wav' && aim === 'mix' && measured && measured.peak > 1 && !(kind === 'wav' && depth === 32) && <p className="io-note">{many(measured.over, 'sample')} {measured.over === 1 ? 'is' : 'are'} over full level, up to {dbText(measured.peak)}, and would be cut off. <button type="button" className="io-inline" onClick={() => setAim('peak')}>Keep the peak at {CEILING.toString().replace('-', '−')} dB</button></p>}
+            {sounds && sound && <Licences credits={credits} onCopy={() => { void copy(creditLines(credits), 'Credits').catch((e: Error) => setError(e.message)); }} />}
             {format === 'wav' && typeof aim === 'number' && (reach && reach.missing > 0.1
-              ? <p className="io-note">{reach.missing.toFixed(1)} LU short of the target: the peaks are at the ceiling of {CEILING.toString().replace('-', '−')} dB. {p.strips.master?.inserts.some((i) => i.type === 'limiter' && i.on) ? 'Raise the limiter on the master' : 'A limiter on the master'}, in the mixer under Mastering, {p.strips.master?.inserts.some((i) => i.type === 'limiter' && i.on) ? 'to make' : 'makes'} room for more.</p>
+              ? <p className="io-note">{reach.missing.toFixed(1)} LU short of the target: the peaks are at the ceiling of {CEILING.toString().replace('-', '−')} dB. {p.strips.master?.inserts.some((i) => i.type === 'limiter' && i.on) ? 'Raise the limiter on the master' : 'A limiter on the master'}, under Mastering, {p.strips.master?.inserts.some((i) => i.type === 'limiter' && i.on) ? 'to make' : 'makes'} room for more.</p>
               : <p className="io-hint">Only the level is changed, never past a true peak of {CEILING.toString().replace('-', '−')} dB.</p>)}
           </>
         )}
@@ -378,7 +422,7 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
         )}
         {loud && (
           <div className="io-note" role="alert" ref={warning}>
-            <p>{loud.what} {loud.kind === 'stems' && !loud.what.startsWith('The') ? 'go' : 'goes'} {dbText(loud.peak)} above full scale{loud.kind === 'mix' ? `, at ${loud.mix.over.toLocaleString('en-GB')} samples` : ''}. {small ? `${TYPE_NAMES[kind]} files` : `A ${depth}-bit file`} cannot hold that: the peaks would be cut off, which can be heard as distortion.</p>
+            <p>{loud.what} {loud.kind === 'stems' && !loud.what.startsWith('The') ? 'go' : 'goes'} {dbText(loud.peak)} above full scale{loud.kind === 'mix' ? `, at ${loud.mix.over.toLocaleString('en-GB')} samples` : ''}. {small ? `${SOUND_FORMATS[kind].label} files` : `A ${depth}-bit file`} cannot hold that: the peaks would be cut off, which can be heard as distortion.</p>
           </div>
         )}
         {error && <p role="alert" className="field-error">{error}</p>}
@@ -410,6 +454,63 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
   );
 }
 
+/** At most a few names in a sentence. */
+const listed = (names: readonly string[], most = 4) => names.slice(0, most).map((n) => `"${n}"`).join(', ') + (names.length > most ? ` and ${names.length - most} more` : '');
+/** Whether the instrumental and the vocals are the whole song again when played together. */
+function sumOf(differ: ReturnType<typeof partsDiffer>, classic: boolean, ownLevel: boolean): string {
+  const why = [
+    ...(differ.master ? [classic ? 'the glue and limiter of the master answer to less sound in each' : 'effects on the master answer to less sound in each'] : []),
+    ...(differ.buses.length ? [`${differ.buses.join(', ')} ${differ.buses.length === 1 ? 'has' : 'have'} effects that react to all parts at once`] : []),
+    ...(ownLevel ? ['each file gets a level of its own'] : []),
+  ];
+  return why.length ? `The instrumental and the vocals together are close to the full mix, but not the same: ${why.join(', and ')}.` : 'The instrumental and the vocals together are the full mix.';
+}
+/** Which tracks count as voices. A tick is remembered in this browser. */
+function Voices({ parts, onChange }: { parts: readonly Voice[]; onChange: (id: string, voice: boolean | null) => void }) {
+  const voices = parts.filter((x) => x.voice), own = parts.filter((x) => x.chosen);
+  return (
+    <details className="io-choose">
+      <summary>{voices.length ? `Voices: ${voices.map((x) => x.name).slice(0, 3).join(', ')}${voices.length > 3 ? ` and ${voices.length - 3} more` : ''}` : 'Voices: none'}</summary>
+      <div className="io-checks" role="group" aria-label="Voices">
+        {parts.map((x) => <label key={x.id}><input type="checkbox" checked={x.voice} onChange={(e) => onChange(x.id, e.target.checked)} /><span>{x.name}</span><small>{x.why}</small></label>)}
+      </div>
+      <p className="io-hint">The app guesses from names, effects and recordings. Your ticks are remembered in this browser.{own.length > 0 && <> <button type="button" className="io-inline" onClick={() => own.forEach((x) => onChange(x.id, null))}>Guess again</button></>}</p>
+    </details>
+  );
+}
+/** Where the sounds come from, as far as the app knows. */
+function Licences({ credits: c, onCopy }: { credits: Credits; onCopy: () => void }) {
+  if (onlyOwn(c)) return <p className="io-hint">Every sound in this is made by the app itself. There are no recordings by others in it.</p>;
+  const lines = creditLines(c), asked = c.bundled.filter((b) => b.line), unknown = c.imported.length + c.bounced.length;
+  const says = [...(asked.length ? [many(asked.length, 'credit') + ' suggested'] : []), ...(unknown ? [`${many(unknown, 'sound')} the app cannot check`] : [])].join(', ') || 'no credit asked for';
+  return (
+    <details className="io-choose io-licences">
+      <summary>Where the sounds are from: {says}</summary>
+      <div>
+        {c.bundled.map((b) => <p key={b.id}><b>{b.parts.join(', ')}</b>. {b.about}</p>)}
+        {lines && <><pre className="io-chart" tabIndex={0} aria-label="Credits">{lines}</pre><button type="button" className="btn io-copy" onClick={onCopy}>Copy credits</button></>}
+        {c.imported.length > 0 && <p><b>From outside</b>: {listed(c.imported, 12)}. The app cannot check the licence of these.</p>}
+        {c.bounced.length > 0 && <p><b>Mixed down here</b>: {listed(c.bounced, 12)}. The app no longer knows which sounds are in these, so it cannot check their licence.</p>}
+        {c.recorded.length > 0 && <p><b>Recorded here</b>: {listed(c.recorded, 12)}.</p>}
+        <p className="io-hint">These are facts about the recordings, not legal advice.</p>
+      </div>
+    </details>
+  );
+}
+/** The sound files of a song: what is known about them, and which are not on this device. Null while it is looked up. */
+function useSounds(p: Project): { infos: ReadonlyMap<string, AssetInfo>; gone: ReadonlySet<string> } | null {
+  const [found, setFound] = useState<{ infos: ReadonlyMap<string, AssetInfo>; gone: ReadonlySet<string> } | null>(null);
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      const ids = [...assetsOf(p)], [gone, infos] = await Promise.all([missingAssets(ids), Promise.all(ids.map((id) => getAsset(id)))]);
+      if (live) setFound({ infos: new Map(infos.flatMap((a) => (a ? [[a.id, a] as const] : []))), gone: new Set(gone) });
+      // Without the store every file counts as one from outside, which is the careful answer.
+    })().catch(() => { if (live) setFound({ infos: new Map(), gone: new Set() }); });
+    return () => { live = false; };
+  }, [p]);
+  return found;
+}
 /** Which of several files to make. */
 function Checks({ label, items, without, onChange }: { label: string; items: readonly { id: string; name: string }[]; without: ReadonlySet<string>; onChange: (without: ReadonlySet<string>) => void }) {
   return (

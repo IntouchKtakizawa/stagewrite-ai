@@ -11,6 +11,9 @@ import { dB, peak, run, tone as wave } from '../../audio/fx/testing';
 import { fillParams } from '../../audio/fx/types';
 import { compressorOut, eq3Response, hzToX, levelCurve, pitchOf, xToHz } from './curves';
 import { matchTrim, measureLoudness } from './loudness';
+import { replaceInserts, setInsertParams, setMasterStyle } from '../../state/mixer';
+import { finishOf } from './finish';
+import { fromRecipes } from './inserts';
 import { MASTER_PRESETS, masterChain } from './masterPresets';
 import { parsePresets } from './presets';
 import { nudge, parseValue, tidy } from './values';
@@ -51,6 +54,15 @@ it('every master preset works in this version, with values its effects know, and
     expect(chain.length).toBeGreaterThan(2);
     expect(chain.at(-1)!.type).toBe('limiter');
     for (const r of chain) for (const [id, v] of Object.entries(r.params ?? {})) { const d = effectOf(r.type)!.params.find((x) => x.id === id); expect(d, `${r.type} ${id}`).toBeDefined(); expect(v).toBeGreaterThanOrEqual(d!.min); expect(v).toBeLessThanOrEqual(d!.max); }
+  }
+});
+
+it('a finish keeps its name when the user sets the drive or the ceiling, and every preset has a sound of its own', () => {
+  for (const preset of MASTER_PRESETS) {
+    const inserts = fromRecipes(masterChain(preset)), p = setMasterStyle(replaceInserts(newProject(), 'master', inserts), 'clean');
+    expect(finishOf(p)).toBe(preset.id);
+    expect(finishOf(setInsertParams(p, inserts.at(-1)!.id, { gain: 11, ceiling: -2 }))).toBe(preset.id);
+    expect(finishOf(setInsertParams(p, inserts.at(-1)!.id, { release: 300 }))).toBe('own');
   }
 });
 

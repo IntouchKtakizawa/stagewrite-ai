@@ -15,9 +15,9 @@ test('reads the loudness, peak and sides of a known tone, and clears', async ({ 
   await strip(page, 'Tone').getByRole('button', { name: 'Solo Tone' }).click();
   await page.locator('.mix-bar').getByText('Mastering').click();
   await page.locator('.mastering').getByText('Clean', { exact: true }).click();
+  await page.getByRole('tab', { name: 'Mixer' }).click();
   await page.locator('.mix-bar').getByRole('button', { name: 'Meters' }).click();
   await expect(panel(page).getByText('Play the song to measure it.')).toBeVisible();
-  await page.locator('.mix-bar').getByText('Channels').click();
   await play(page);
   await expect.poll(reading(page, 'Now')).toBeGreaterThan(-60);
   // On a busy computer the engine may take a recording up again in its first second, and the two halves
@@ -71,10 +71,11 @@ test('sees a channel go over while its strip is not on the page', async ({ brows
   await bring(page, file('Hot.wav', wav(4, (t) => 0.95 * sine(200, t))));
   const trim = strip(page, 'Hot').getByLabel('Input level of Hot in decibels').first();
   await trim.click(); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.type('12'); await page.keyboard.press('Enter');
+  // The Mastering page shows no strips at all.
   await page.locator('.mix-bar').getByText('Mastering').click();
-  await page.locator('.mix-bar').getByRole('button', { name: 'Meters' }).click();
+  await expect(page.locator('.strip')).toHaveCount(0);
   await play(page);
-  await expect(panel(page).getByRole('listitem').filter({ hasText: 'Hot' })).toBeVisible({ timeout: 12_000 });
+  await expect(page.locator('.mastering').getByRole('listitem').filter({ hasText: 'Hot' })).toBeVisible({ timeout: 12_000 });
   await page.context().close();
 });
 

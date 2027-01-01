@@ -16,6 +16,7 @@ export const IconMinus = (p: P) => <svg {...base(p)}><path d="M5 12h14" /></svg>
 export const IconUndo = (p: P) => <svg {...base(p)}><path d="M9 14L4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg>;
 export const IconRedo = (p: P) => <svg {...base(p)}><path d="M15 14l5-5-5-5" /><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" /></svg>;
 export const IconWrite = (p: P) => <svg {...base(p)}><path d="M9 18V5l11-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="17" cy="16" r="3" /></svg>;
+export const IconMaster = (p: P) => <svg {...base(p)}><path d="M4 17a8 8 0 1 1 16 0" /><path d="M12 17l4-5.5" /><path d="M4 20.5h16" /></svg>;
 export const IconMixer = (p: P) => <svg {...base(p)}><path d="M5 4v16M12 4v16M19 4v16" /><rect x="3" y="13" width="4" height="3" rx="1" fill="currentColor" /><rect x="10" y="7" width="4" height="3" rx="1" fill="currentColor" /><rect x="17" y="15" width="4" height="3" rx="1" fill="currentColor" /></svg>;
 export const IconLearn = (p: P) => <svg {...base(p)}><path d="M3 12c3-6 6-6 9 0s6 6 9 0" /><path d="M3 19h18M3 5h18" opacity=".45" /></svg>;
 export const IconTuner = (p: P) => <svg {...base(p)}><path d="M4 18a8 8 0 1 1 16 0" /><path d="M12 18l4-6" /><circle cx="12" cy="18" r="1.4" fill="currentColor" /></svg>;
