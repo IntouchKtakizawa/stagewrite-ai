@@ -101,6 +101,7 @@ const ALSO: readonly [words: string, ...ids: string[]][] = [
   ['supersaw', 'lead-super', 'lead-super-dark', 'pad-super'], ['reese', 'bass-reese', 'bass-reese-notch'], ['303', 'bass-acid-saw', 'bass-acid-square'],
   ['contrabass upright bass string bass', 'contrabass'], ['contrabass double bass', 'bass-upright', 'bass-upright-slap'], ['english horn', 'cor-anglais'], ['taiko', 'perc-taiko'], ['erhu', 'erhu'], ['shakuhachi', 'shakuhachi'], ['kettle drum', 'timpani', 'timpani-hard'],
   ['nylon acoustic guitar', 'lib-guitar-nylon'], ['acoustic guitar', 'lib-guitar-flattop', 'lib-guitar-steel'], ['drums drum kit', 'lib-kit-brush', 'lib-kit-virtuosity'],
+  ['electric piano', 'recorded-epiano', 'lib-wurly-ep200'],
   // The recordings are of one, and the other imitates one. The recorded Wurlitzer is another instrument, and is found by its own name.
   ['rhodes', 'recorded-epiano', 'ep-tine'],
 ];
@@ -111,7 +112,8 @@ const texts = new WeakMap<Entry, { name: string; also: string; all: string; reco
 const textOf = (e: Entry) => {
   let t = texts.get(e);
   if (!t) {
-    const also = plain([...(e.info ? [FAMILY_NAMES[e.info.family]] : []), ...alsoOf(e)].join(' ')), recorded = !!e.info || e.id.startsWith('recorded-');
+    // A family of several kinds, such as electric pianos and keys, does not say which of them this one is.
+    const also = plain([...(e.info && !/ and /.test(FAMILY_NAMES[e.info.family]) ? [FAMILY_NAMES[e.info.family]] : []), ...alsoOf(e)].join(' ')), recorded = !!e.info || e.id.startsWith('recorded-');
     texts.set(e, (t = { name: plain(e.name), also, all: plain([e.name, e.category, ...e.tags, also].join(' ')), recorded }));
   }
   return t;

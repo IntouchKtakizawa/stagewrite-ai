@@ -34,6 +34,11 @@ describe('the list of instruments', () => {
     expect(first('acoustic guitar', 3).sort()).toEqual(['lib-guitar-flattop', 'lib-guitar-nylon', 'lib-guitar-steel']);
     for (const [q, family] of [['strings', 'strings'], ['brass', 'brass']]) for (const e of search(FACTORY, q).slice(0, 4)) expect(e.info?.family, `${q}: ${e.name}`).toBe(family);
   });
+  it('does not take one kind of a family for another', () => {
+    const at = (q: string, id: string) => search(FACTORY, q).findIndex((e) => e.id === id);
+    expect(search(FACTORY, 'electric piano').slice(0, 2).map((e) => e.id).sort()).toEqual(['lib-wurly-ep200', 'recorded-epiano']);
+    for (const q of ['piano', 'electric piano']) expect(at(q, 'lib-harpsichord')).toBeGreaterThan(at(q, 'recorded-epiano'));
+  });
   it('leads from "rhodes" to the recordings of one, and not to another electric piano', () => {
     expect(search(FACTORY, 'rhodes').map((e) => e.id)).toEqual(['recorded-epiano', 'ep-tine']);
   });
