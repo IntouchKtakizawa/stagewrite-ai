@@ -39,6 +39,12 @@ describe('instruments kept on this device', () => {
     await dropPack(info.id);
     expect([...store.keys()]).toEqual([other]);
   });
+  it('clears away files of an older version of an instrument as soon as it looks, and nothing else', async () => {
+    const older = at(names[0]).replace(`@${info.rev}/`, '@0/'), other = new URL('samples/piano/C4.mp3', location.href).href, stranger = new URL('samples/lib/somebody@1/a.flac', location.href).href;
+    for (const u of [older, older.replace('f0', 'f1'), other, stranger, at(names[0])]) store.set(u, new Response('x'));
+    await lookAtPacks();
+    expect([...store.keys()].sort()).toEqual([at(names[0]), other, stranger].sort());
+  });
   it('does not call an instrument saved when a file did not come', async () => {
     asked.push('fail');
     expect(await savePack(info.id)).toBe(false);
