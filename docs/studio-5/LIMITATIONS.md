@@ -50,6 +50,8 @@ Everything was tested in headless Chrome on one Apple computer, with generated s
 - **Nobody has listened yet.** Generated songs, the new kits, sounds, loops and effect chains were judged by measurement only.
 - The generator writes by rules. It is not a trained model, it does not know songs or artists, and it does not sing. A request is read by looking for known words in English.
 - Generated songs are in 4/4. Loops have no triplets or 32nds, so hi-hat rolls in the starter loops are simpler than in the style.
+- Risers and swells in a generated song have a fixed length. After a change of tempo they miss the change of section until Transitions gets a new take.
+- One of pad, texture or chords in a generated song has a line for its volume, so its fader does nothing until that line is turned off.
 - Echo times can be set as note lengths, but are kept in milliseconds. After a change of tempo they have to be chosen again.
 - The pitch and formant shifter does its work in bursts, and delays its channel by 85 ms at 48 kHz, which playback makes up for. It is not meant for singing through live. Several at once with a small buffer were not tried.
 - The vocoder is the heaviest effect, at about 7% of one core with 32 bands.
