@@ -222,3 +222,30 @@ test('a note that turns out longer than planned is still heard when its recordin
   expect(r?.speed).toBe(1);
   expect(r!.seconds).toBeLessThan(3);
 });
+
+test('a note sounds in full although one that was planned later on its string has been called off', async ({ page }) => {
+  const ends = await inPage(page, async (T) => {
+    const load = (p: string) => import(/* @vite-ignore */ p), { startLibrary } = await load('/src/audio/library/voice.ts');
+    await T.give([{ file: 'a.wav', root: 60, lo: 0, hi: 127, x: T.sine(261.63, 3) }], { mono: 'all' });
+    const ctx = new OfflineAudioContext(2, 2 * T.RATE, T.RATE), notes = [{ tick: 0, dur: 1920, pitch: 60, vel: 1, channel: 't', instrument: 'piano' }];
+    await T.lib.prepareLibrary({ notes, patches: { t: T.patch } }, new T.tempo.TempoMap(120), ctx, {}, { full: true });
+    const one = (time: number) => startLibrary(ctx, ctx.destination, T.patch, { time, tier: 3, pitch: 60, vel: 1, dur: 1 })[0];
+    one(0.2).stop(0);
+    return one(0.1).end as number;
+  });
+  expect(ends).toBeGreaterThan(1);
+});
+
+test('the sound of letting go comes from where the instrument stands', async ({ page }) => {
+  const [left, right] = await inPage(page, async (T) => {
+    const load = (p: string) => import(/* @vite-ignore */ p), { startLibrary } = await load('/src/audio/library/voice.ts');
+    await T.give([{ file: 'a.wav', root: 60, lo: 0, hi: 127, x: T.sine(261.63, 3) }, { file: 'b.wav', root: 60, lo: 0, hi: 127, art: 'release', x: T.sine(1000, 1) }], { releaseLevel: 0 });
+    const ctx = new OfflineAudioContext(2, 2 * T.RATE, T.RATE), patch = { ...T.patch, params: { pan: -1 } }, notes = [{ tick: 0, dur: 480, pitch: 60, vel: 1, channel: 't', instrument: 'piano' }];
+    await T.lib.prepareLibrary({ notes, patches: { t: patch } }, new T.tempo.TempoMap(120), ctx, {}, { full: true });
+    startLibrary(ctx, ctx.destination, patch, { time: 0, tier: 3, pitch: 60, vel: 1, dur: 0.5 });
+    const out = await ctx.startRendering(), loud = (c: number) => { let m = 0; const x = out.getChannelData(c); for (let i = Math.round(0.9 * T.RATE); i < 1.2 * T.RATE; i++) m = Math.max(m, Math.abs(x[i])); return m; };
+    return [loud(0), loud(1)];
+  });
+  expect(left).toBeGreaterThan(0.01);
+  expect(right).toBeLessThan(left / 100);
+});

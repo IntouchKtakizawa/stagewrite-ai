@@ -1,6 +1,7 @@
 // The mixing desk and the band of voices on it. The engine owns one for live playback and audio
 // export makes one on an offline context, so both share every level, limit and habit.
 import type { PerformedNote } from './performance/types';
+import { infoOf } from './library/catalogue';
 import type { Click } from '../music/metre';
 import { startClick, startDrum, startNote, type NoteSpec, type Voice } from './voices';
 import type { DrumVoice } from './presets';
@@ -115,11 +116,13 @@ export class Player {
       if (start > time || end <= time + 0.03) continue;
       count++;
       // Low bass notes and drums carry the song, so they are taken last.
-      const score = start + (this.mix[l.channel]?.gain === 0 ? -1e6 : 0) + (l.tag || l.channel === 'bass' ? 1e6 : 0);
+      const score = start + (this.mix[l.channel]?.gain === 0 ? -1e6 : 0) + (l.tag || l.channel === 'bass' || this.isKit(l.channel) ? 1e6 : 0);
       if (score < best) { best = score; victim = l; }
     }
     if (count >= this.maxVoices) victim?.voice.stop(time);
   }
+
+  private isKit(channel: string): boolean { const p = this.patches[channel]; return channel === 'drums' || (p?.type === 'samples' && infoOf(p.set)?.family === 'drums'); }
 
   /** Null when the instrument's sample has not loaded. */
   note(n: NoteSpec, channel: string): Voice | null {

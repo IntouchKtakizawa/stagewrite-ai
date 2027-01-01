@@ -10,6 +10,7 @@ import { CONTROL } from '../../state/schema';
 import { BEND_RANGE, type Moves } from '../controls';
 import { make, WORKERS } from './make';
 import { lengthAfter } from './resample';
+import { warmResonance } from './resonance';
 import { pick, speedOf, type Ask } from './select';
 import type { LibraryFile, LibraryInfo, LibraryZone } from './types';
 import { liveTier, soundBudget } from '../quality';
@@ -199,8 +200,12 @@ export interface Need {
   /** The speeds it is played at, and for how long at each. */
   pitches: Map<number, { zone: LibraryZone; seconds: number }>;
 }
+/** Percent the release goes up to: the end of the knob in LIBRARY_PARAMS. */
+const RELEASE_MOST = 400;
+/** Channels of a desk with a line for the release. */
+export const releaseLines = (lanes: readonly { channel: string; target: string; on: boolean }[] = []): ReadonlySet<string> => new Set(lanes.filter((l) => l.on && l.target === 'inst:release').map((l) => l.channel));
 /** Every recording these notes play. Needs the lists of recordings (loadZones). */
-export function needsOf(notes: readonly PerformedNote[], patches: Readonly<Record<string, Patch>>, tempo: TempoMap, tier: Tier, moves?: Moves): Need[] {
+export function needsOf(notes: readonly PerformedNote[], patches: Readonly<Record<string, Patch>>, tempo: TempoMap, tier: Tier, moves?: Moves, longer?: ReadonlySet<string>): Need[] {
   const out = new Map<string, Need>();
   const add = (set: string, z: LibraryZone, n: PerformedNote, heard: number) => {
     const key = `${set}/${z.file}`, speed = speedOf(z, n.pitch, n.tune), seconds = z.loop ? Infinity : heard * speed * 1.15 + 0.2;
@@ -212,7 +217,7 @@ export function needsOf(notes: readonly PerformedNote[], patches: Readonly<Recor
   for (const n of notes) {
     const patch = patches[n.channel], info = patch?.type === 'samples' ? infoOf(patch.set) : undefined, list = info && zones.get(info.id);
     if (!info || !list || !(n.vel > 0)) continue;
-    const ring = ringOf(info, n) * (((patch as { params: Record<string, number> }).params.release ?? 100) / 100);
+    const ring = ringOf(info, n) * ((longer?.has(n.channel) ? RELEASE_MOST : (patch as { params: Record<string, number> }).params.release ?? 100) / 100);
     const wheel = moves?.controls[n.channel]?.some((l) => l.control === CONTROL.bend) ? moves.bends[n.channel] ?? BEND_RANGE : 0, reach = reachOf(n, wheel), ask = askFor(info, n, tier);
     for (const p of pick(list, ask)) add(info.id, p.zone, n, (tempo.between(n.tick, n.tick + n.dur) + ring) * reach);
     if (info.sound.releaseLevel !== undefined && !n.play?.noise && n.play?.lift !== 0) for (const p of pick(list, { ...ask, art: 'release' })) add(info.id, p.zone, n, LIFT_SECONDS);
@@ -228,16 +233,20 @@ const libraryOf = (patches: Readonly<Record<string, Patch>>) => [...new Set(Obje
  * Load and pin what a song plays. `owner` is who plays it: the engine, or one export. An export asks for
  * everything (`full`), playback for what the quality setting of this device allows.
  */
-export async function prepareLibrary(arr: { notes: readonly PerformedNote[]; patches?: Readonly<Record<string, Patch>>; moves?: Moves }, tempo: TempoMap, ctx: BaseAudioContext, owner: object, { full = false, onProgress, room = Infinity, signal }: { full?: boolean; onProgress?: (done: number, of: number) => void; /** Bytes that an export may use. What does not fit is played as it was recorded. */ room?: number; signal?: AbortSignal } = {}): Promise<Prepared> {
+export async function prepareLibrary(arr: { notes: readonly PerformedNote[]; patches?: Readonly<Record<string, Patch>>; moves?: Moves }, tempo: TempoMap, ctx: BaseAudioContext, owner: object, { full = false, longer, onProgress, room = Infinity, signal }: { full?: boolean; /** Channels whose release is moved by a line, so that it may be at its longest. */ longer?: ReadonlySet<string>; onProgress?: (done: number, of: number) => void; /** Bytes that an export may use. What does not fit is played as it was recorded. */ room?: number; signal?: AbortSignal } = {}): Promise<Prepared> {
   const patches = arr.patches ?? {}, sets = libraryOf(patches);
+  // Who asks last is known before anything is waited for, or an older question could come back after a newer one.
+  const turn = {};
+  turns.set(owner, turn);
   if (!sets.length) { unpin(owner); return { missing: [], bytes: 0 }; }
   const lists = await Promise.all(sets.map(loadZones)), missing = new Set(sets.filter((_, i) => !lists[i]));
-  const needs = needsOf(arr.notes, patches, tempo, full ? 3 : liveTier(), arr.moves), rate = ctx.sampleRate;
+  if (turns.get(owner) !== turn) return { missing: [...missing], bytes: 0 };
+  const needs = needsOf(arr.notes, patches, tempo, full ? 3 : liveTier(), arr.moves, longer), rate = ctx.sampleRate;
   // What was made for these notes before is kept as well, until it is known what there is room for.
-  const mine = new Set(needs.map((n) => keyOf(n.set, n.file, rate))), turn = {};
-  turns.set(owner, turn);
+  const mine = new Set(needs.map((n) => keyOf(n.set, n.file, rate)));
   pin(owner, new Set([...mine, ...needs.flatMap((n) => [...n.pitches.keys()].map((speed) => madeKey(n.set, n.file, rate, speed)))]));
-  await fetchAll(needs.map((n) => ({ set: n.set, file: n.file, need: n.seconds })), rate, onProgress);
+  const hums = sets.some((id) => infoOf(id)!.sound.resonance !== undefined);
+  await Promise.all([fetchAll(needs.map((n) => ({ set: n.set, file: n.file, need: n.seconds })), rate, onProgress), hums && warmResonance(rate)]);
   let bytes = 0;
   for (const n of needs) { const h = held.get(keyOf(n.set, n.file, rate)); if (h) bytes += size(h.buffer); else missing.add(n.set); }
   // An export without all of its recordings, or with too many of them, is not made at all.
@@ -284,6 +293,7 @@ const MIDDLE = 0.62;
 export async function warmLibrary(set: string, ctx: BaseAudioContext, onProgress?: (share: number) => void): Promise<boolean> {
   const info = infoOf(set), list = info && await loadZones(set);
   if (!info || !list) return false;
+  if (info.sound.resonance !== undefined) void warmResonance(ctx.sampleRate);
   const files = (vel: number, rr: number) => { const out = new Set<string>(); for (let k = info.range[0]; k <= info.range[1]; k++) for (const p of pick(list, askFor(info, { pitch: k, vel, play: { shift: 0, rr } }, liveTier()))) out.add(p.zone.file); return [...out]; };
   const ask = (names: string[]) => names.map((file) => ({ set, file, need: 8 }));
   const ok = !await fetchAll(ask(files(MIDDLE, 0)), ctx.sampleRate, (d, n) => onProgress?.(d / n));

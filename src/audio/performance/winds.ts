@@ -2,7 +2,7 @@
 // tongue unless it is slurred to the one before.
 import type { ParamDef } from '../fx/types';
 import { heed, humanise, playOf, weightAt } from './human';
-import { countAcross, firstOf, grows, has, lengthOf, moves, partFrom, readLine, shake, swellOf, toward, type Step } from './lines';
+import { addedVibrato, countAcross, firstOf, grows, has, lengthOf, moves, partFrom, readLine, shake, swellOf, toward, type Step } from './lines';
 import type { StylePreset } from './presets';
 import type { Part, PerformedNote } from './types';
 
@@ -46,7 +46,7 @@ export function breaths(part: Part, line: readonly Step[], lasts: number): Set<n
 
 export function blow(part: Part, o: { cents: number }): PerformedNote[] {
   heed(part.notes);
-  const p = part.params, line = readLine(part), slurs = p.slur / 100, arts = p.articulation / 100, inhale = p.gap > 0 && line.some((s) => s.touch > 0) ? breaths(part, line, p.breath) : new Set<number>();
+  const p = part.params, vibrato = addedVibrato(part, p.vibrato ?? 0), line = readLine(part), slurs = p.slur / 100, arts = p.articulation / 100, inhale = p.gap > 0 && line.some((s) => s.touch > 0) ? breaths(part, line, p.breath) : new Set<number>();
   const slurred = line.map((s, i) => {
     const before = line[i - 1], n = s.notes[0], art = n.touch?.art;
     if (!moves(before, s)) return false;
@@ -79,7 +79,7 @@ export function blow(part: Part, o: { cents: number }): PerformedNote[] {
       const play = playOf(n);
       if (short[i] && p.tongue > 0 && !has(part, 'staccato') && !has(part, 'spiccato') && n.held === undefined) n.dur = toward(n.dur, Math.max(20, n.dur * (1 - 0.2 * (p.tongue / 100))), t);
       if (long > 0.02) play.swell = swellOf([[0, 1 - 0.16 * long], [0.7, 1 + 0.16 * long], [1, last ? 1 - 0.28 * long : 1 + 0.08 * long]]);
-      if (!pitchless && s.seconds > 0.45 && p.vibrato > 0) shake(n, o.cents * (p.vibrato / 100) * t * (0.4 + 0.6 * grows(s.seconds, 0.45, 1.6)), 5.1 + part.lean(n, 'vibrato') * 0.5, Math.min(0.7, 0.2 + s.seconds * 0.25));
+      if (!pitchless && s.seconds > 0.45 && vibrato > 0) shake(n, o.cents * (vibrato / 100) * t * (0.4 + 0.6 * grows(s.seconds, 0.45, 1.6)), 5.1 + part.lean(n, 'vibrato') * 0.5, Math.min(0.7, 0.2 + s.seconds * 0.25));
       const bend: [number, number][] = [], seconds = lengthOf(part, n);
       if (p.scoop > 0 && !slurred[i] && s.seconds > 0.2 && (begins || s.accent)) bend.push([0, -0.9 * (p.scoop / 100) * Math.min(1, t)], [0.07 + 0.05 * (p.scoop / 100), 0]);
       // A fall is thrown off the end, so there has to be room after it.

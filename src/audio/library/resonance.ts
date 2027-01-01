@@ -4,11 +4,9 @@ const rooms = new WeakMap<AudioNode, AudioNode>();
 const replies = new Map<number, AudioBuffer>();
 
 /** What 88 open strings answer to a click: their lower partials, each dying away at its own pace. Calculated, and not a recording. */
-function replyOf(rate: number): AudioBuffer {
-  let b = replies.get(rate);
-  if (b) return b;
+function* working(rate: number): Generator<void, AudioBuffer> {
   const n = Math.round(rate * 1.6);
-  b = new AudioBuffer({ numberOfChannels: 2, length: n, sampleRate: rate });
+  const b = new AudioBuffer({ numberOfChannels: 2, length: n, sampleRate: rate });
   const sides = [b.getChannelData(0), b.getChannelData(1)];
   let power = 0;
   for (let key = 21; key <= 88; key++) {
@@ -23,6 +21,7 @@ function replyOf(rate: number): AudioBuffer {
       let a = Math.sin(phase - w), s = Math.sin(phase), e = 1;
       for (let i = 0; i < n; i++) { sides[0][i] += s * e * l; sides[1][i] += s * e * r; const next = c * s - a; a = s; s = next; e *= decay; }
     }
+    if (key % 4 === 0) yield;
   }
   const late = Math.round(rate * 0.012);
   for (const x of sides) for (let i = 0; i < n; i++) { x[i] *= Math.min(1, i / late) * Math.min(1, (n - i) / (rate * 0.2)); power += x[i] * x[i]; }
@@ -30,6 +29,23 @@ function replyOf(rate: number): AudioBuffer {
   for (const x of sides) for (let i = 0; i < n; i++) x[i] *= level;
   replies.set(rate, b);
   return b;
+}
+function replyOf(rate: number): AudioBuffer {
+  const have = replies.get(rate);
+  if (have) return have;
+  const work = working(rate);
+  for (;;) { const step = work.next(); if (step.done) return step.value; }
+}
+const warming = new Map<number, Promise<void>>();
+/** Work it out before it is needed, a little at a time, so that neither the first notes nor the page have to wait for it. */
+export function warmResonance(rate: number): Promise<void> {
+  if (replies.has(rate)) return Promise.resolve();
+  let p = warming.get(rate);
+  if (!p) warming.set(rate, p = (async () => {
+    const work = working(rate);
+    while (!replies.has(rate) && !work.next().done) await new Promise((go) => setTimeout(go));
+  })().finally(() => warming.delete(rate)));
+  return p;
 }
 export function resonanceFor(ctx: BaseAudioContext, dest: AudioNode): AudioNode {
   let room = rooms.get(dest);

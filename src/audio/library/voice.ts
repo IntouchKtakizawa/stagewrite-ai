@@ -8,7 +8,7 @@ import type { NotePlay } from '../performance/types';
 import { liveTier } from '../quality';
 import type { Voice } from '../voices';
 import { infoOf } from './catalogue';
-import { askFor, fetchLate, LIFT_SECONDS, ringOf, soundFor, zonesOf, type Sound } from './load';
+import { askFor, fetchLate, LIFT_SECONDS, loadZones, ringOf, soundFor, zonesOf, type Sound } from './load';
 import { LIBRARY_PARAMS } from './params';
 import { resonanceFor } from './resonance';
 import { pick, placeIn, speedOf, type Ask, type Pick } from './select';
@@ -109,9 +109,9 @@ class LibraryVoice implements Voice {
   release(at: number) { this.onrelease?.(at); }
 }
 
-/** Notes that cannot sound together: on one string, on one key, or of pads that silence each other. */
+/** Notes that cannot sound together: on one string, on one key, or of pads that silence each other. One that was called off before it began is no longer among them. */
 function admit(dest: AudioNode, voice: LibraryVoice, pitch: number, info: LibraryInfo, group: number, slur: boolean) {
-  const t = voice.start, all = (channels.get(dest) ?? []).filter((e) => e.voice.end > t - 0.5);
+  const t = voice.start, all = (channels.get(dest) ?? []).filter((e) => e.voice.end > t - 0.5 && e.voice.end > e.voice.start);
   channels.set(dest, all);
   for (const e of all) {
     const own = group > 0 && e.group === group, key = !own && e.pitch === pitch && info.family !== 'drums' && info.family !== 'percussion';
@@ -128,6 +128,8 @@ function admit(dest: AudioNode, voice: LibraryVoice, pitch: number, info: Librar
 /** Empty when nothing of it is ready. */
 export function startLibrary(ctx: BaseAudioContext, dest: AudioNode, patch: SamplesPatch, n: PatchNote): Voice[] {
   const info = infoOf(patch.set), list = zonesOf(patch.set);
+  // Its list was not loaded when playback began. The notes after this one will have it.
+  if (info && !list) void loadZones(info.id);
   if (!info || !list || !(n.vel > 0)) return [];
   const { sound } = info, p = fillParams(LIBRARY_PARAMS, patch.params), play = n.play, offset = n.offset ?? 0, rate = ctx.sampleRate;
   // A source that begins between two samples is interpolated from there on, which dulls it.
@@ -144,7 +146,11 @@ export function startLibrary(ctx: BaseAudioContext, dest: AudioNode, patch: Samp
   const out = ctx.createGain(), amp = ctx.createGain(), gate = ctx.createGain(), hurry = ctx.createGain();
   const level = touchGain(n.vel, sound.sense, p.dynamics / 100) * db(sound.level + p.gain) * (noise ? p.noise / 100 : 1);
   out.gain.value = level;
-  let head: AudioNode = amp;
+  // The sound of letting go comes in after the note has been closed, and passes the same filters, level and place as the note.
+  amp.connect(gate).connect(hurry).connect(out);
+  const close = ctx.createGain();
+  out.connect(close);
+  let head: AudioNode = close;
   for (const [id, type, open] of [['lowpass', 'lowpass', p.lowpass >= 19999], ['highpass', 'highpass', p.highpass <= 20.5]] as const) {
     if (open && !ties.has(id)) continue;
     const f = ctx.createBiquadFilter();
@@ -152,10 +158,9 @@ export function startLibrary(ctx: BaseAudioContext, dest: AudioNode, patch: Samp
     if (ties.has(id)) { f.frequency.value = CENTRE_HZ; ties.tie(id, 1, f.detune); } else f.frequency.value = Math.min(p[id], rate * 0.45);
     head.connect(f); head = f;
   }
-  ties.level(head).connect(gate).connect(hurry).connect(out);
-  let last: AudioNode = out;
+  let last: AudioNode = ties.level(head);
   const pan = Math.min(1, Math.max(-1, p.pan + (play?.pan ?? n.pan ?? 0) + (found[0].pick.zone.pan ?? 0)));
-  if (pan) { const s = ctx.createStereoPanner(); s.pan.value = pan; out.connect(s); last = s; }
+  if (pan) { const s = ctx.createStereoPanner(); s.pan.value = pan; last.connect(s); last = s; }
   last.connect(dest);
   const room = play?.pedal && sound.resonance ? resonanceFor(ctx, dest) : null;
   if (room) { const send = ctx.createGain(); send.gain.value = db(sound.resonance!) * play!.pedal!; last.connect(send).connect(room); }
@@ -195,8 +200,10 @@ export function startLibrary(ctx: BaseAudioContext, dest: AudioNode, patch: Samp
   }
   if (!sources.length) return [];
   const whole = sources.every((s) => !s.loop) ? longest : 3600;
-  const voice = new LibraryVoice(out, hurry, level, start, start + whole, () => { last.disconnect(); ties.untie(); shake?.stop(); });
-  let shake: OscillatorNode | null = null;
+  const voice = new LibraryVoice(out, hurry, level, start, start + whole, () => { shake?.stop(); leave(); });
+  let shake: OscillatorNode | null = null, going = 1;
+  /** The way out stays open for as long as anything still goes through it. */
+  const leave = () => { if (--going) return; last.disconnect(); ties.untie(); };
   if (vib && vib.cents > 0) {
     shake = ctx.createOscillator();
     shake.frequency.value = vib.hz;
@@ -224,7 +231,7 @@ export function startLibrary(ctx: BaseAudioContext, dest: AudioNode, patch: Samp
   let off = Infinity, after: AudioBufferSourceNode[] = [];
   const lift = (when: number) => {
     const at = onFrame(when);
-    for (const s of after) { s.onended = null; try { s.stop(0); } catch { /* not started */ } s.disconnect(); }
+    for (const s of after) { s.onended = null; try { s.stop(0); } catch { /* not started */ } s.disconnect(); leave(); }
     after = [];
     const loud = play?.lift ?? 1;
     if (sound.releaseLevel === undefined || loud <= 0 || p.noise <= 0 || noise) return;
@@ -235,8 +242,9 @@ export function startLibrary(ctx: BaseAudioContext, dest: AudioNode, patch: Samp
       s.buffer = buffer;
       s.playbackRate.value = speed;
       g.gain.value = gain * level * loud * (p.noise / 100) * db((zone.gain ?? 0) + sound.releaseLevel - fallen);
-      s.connect(g).connect(dest);
-      s.onended = () => g.disconnect();
+      s.connect(g).connect(close);
+      going++;
+      s.onended = () => { after = after.filter((x) => x !== s); g.disconnect(); leave(); };
       s.start(at);
       after.push(s);
     }
@@ -255,7 +263,7 @@ export function startLibrary(ctx: BaseAudioContext, dest: AudioNode, patch: Samp
   };
   // What ends the note early also takes back the sound of letting go that was planned for later.
   const { stop } = voice;
-  voice.stop = (t, fade) => { const was = voice.end; stop.call(voice, t, fade); if (voice.end < was && off > Math.max(t, ctx.currentTime)) { for (const s of after) try { s.onended = null; s.stop(0); s.disconnect(); } catch { /* not started */ } after = []; } };
+  voice.stop = (t, fade) => { const was = voice.end; stop.call(voice, t, fade); if (voice.end < was && off > Math.max(t, ctx.currentTime)) { for (const s of after) { s.onended = null; try { s.stop(0); } catch { /* not started */ } s.disconnect(); leave(); } after = []; } };
   voice.release(start + n.dur);
   voice.bends = { detunes: [], speeds: sources.map((s) => ({ param: s.src.playbackRate, rate: s.speed })) };
   const choke = found[0].pick.zone.choke, group = choke ?? (sound.mono === 'all' ? 1 : sound.mono === 'string' && play?.string !== undefined ? play.string + 1 : 0);

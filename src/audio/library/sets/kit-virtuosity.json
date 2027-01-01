@@ -42,7 +42,7 @@
   "changes": "The middle pair of microphones. Strokes grouped by loudness, shortened, evened out and stored as FLAC with 14 bits."
  },
  "sound": {
-  "level": 5,
+  "level": 3.5,
   "release": 0.25,
   "rings": true,
   "sense": 28,

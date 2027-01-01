@@ -154,6 +154,14 @@ const known = new Map<string, readonly Fingering[]>();
 export function fingerings(board: Board, pitches: readonly number[]): readonly Fingering[] {
   const key = `${board.id}|${pitches.join(',')}`, hit = known.get(key);
   if (hit) return hit;
+  // Far more notes than strings, as a file can hold, would take every choice among them. The lowest and the highest get the strings.
+  if (pitches.length > board.open.length + 2) {
+    const places = [...new Map(pitches.map((p, i) => [p, i] as const).filter(([p]) => board.open.some((o) => p >= o && p - o <= board.top))).entries()].sort((a, b) => a[0] - b[0]).map(([, i]) => i);
+    const some = places.length > board.open.length ? [places[0], ...places.slice(1 - board.open.length)] : places, spread = (l: readonly number[]) => { const all = pitches.map(() => -1); some.forEach((i, k) => { all[i] = l[k]; }); return all; };
+    const few = some.length ? fingerings(board, some.map((i) => pitches[i])).map((f) => ({ strings: spread(f.strings), frets: spread(f.frets), cost: f.cost })) : [{ strings: spread([]), frets: spread([]), cost: 0 }];
+    known.set(key, few);
+    return few;
+  }
   const { open, top } = board, n = open.length, out: Fingering[] = [], strings = pitches.map(() => -1), frets = pitches.map(() => -1), neck = new Array<number>(n).fill(-1);
   const fits = pitches.map((p) => open.flatMap((o, s) => (p >= o && p - o <= top ? [s] : [])));
   const walk = (i: number, without: number) => {

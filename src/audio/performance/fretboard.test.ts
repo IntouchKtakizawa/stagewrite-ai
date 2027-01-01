@@ -64,4 +64,13 @@ describe('strings for written notes', () => {
     expect(fingerings(uke, [60, 62, 64, 65, 67, 69])[0].strings).toHaveLength(6);
   });
   it('counts the strings of a ukulele by their sound', () => { expect(uke.rank).toEqual([2, 0, 1, 3]); });
+  it('gives strings to the lowest and the highest of far too many notes, without trying every choice', () => {
+    const all = Array.from({ length: 100 }, (_, i) => 20 + i), began = performance.now(), [best] = fingerings(guitar, all), held = all.filter((_, i) => best.strings[i] >= 0);
+    expect(performance.now() - began).toBeLessThan(1000);
+    expect(best.strings).toHaveLength(100);
+    expect(held).toContain(40);
+    expect(new Set(best.strings.filter((s) => s >= 0)).size).toBe(held.length);
+    expect(held.length).toBeLessThanOrEqual(6);
+    expect(fingerings(guitar, Array.from({ length: 40 }, () => 10))[0].strings.every((s) => s === -1)).toBe(true);
+  });
 });

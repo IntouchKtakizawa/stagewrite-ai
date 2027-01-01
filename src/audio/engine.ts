@@ -14,7 +14,7 @@ import type { Performance } from '../state/performance';
 import { loadShapes, readySound } from './clips/buffers';
 import { DRUM_KEYS, recordedFor } from './library/assign';
 import { infoOf } from './library/catalogue';
-import { loadNote, prepareLibrary } from './library/load';
+import { loadNote, prepareLibrary, releaseLines } from './library/load';
 import { byHand, performed } from './performance';
 import { isOfApp, loadPatches, prepareNotes } from './instruments';
 import type { PatchNote } from './instruments/types';
@@ -455,7 +455,7 @@ class Engine {
       this.player!.dropClips(new Set(), time);
       this.chaseClips(this.cursor, time);
     }
-    const loaded = !changed ? null : Promise.all([this.preloadNotes(this.arr.notes, this.arr.patches), prepareLibrary(arr, this.tempo, this.ctx, this).then((r) => { if (r.missing.length && this.arr === arr && this.playing) this.onmissing?.(r.missing); }), loadPatches(Object.values(this.arr.patches ?? {}), this.ctx), prepareNotes(this.arr.patches ?? {}, this.arr.notes, this.cursor, 0, this.ctx.sampleRate)]);
+    const loaded = !changed ? null : Promise.all([this.preloadNotes(this.arr.notes, this.arr.patches), prepareLibrary(arr, this.tempo, this.ctx, this, { longer: releaseLines(this.opts.desk?.lanes) }).then((r) => { if (r.missing.length && this.arr === arr && this.playing) this.onmissing?.(r.missing); }), loadPatches(Object.values(this.arr.patches ?? {}), this.ctx), prepareNotes(this.arr.patches ?? {}, this.arr.notes, this.cursor, 0, this.ctx.sampleRate)]);
     const frozen = this.arr.frozen ?? [], thawed = wasFrozen.filter((id) => !frozen.includes(id));
     for (const id of frozen) if (!wasFrozen.includes(id)) this.freezing.add(id);
     for (const id of thawed) this.freezing.delete(id);
@@ -590,7 +590,7 @@ class Engine {
     this.player!.desk.joined();
     this.restTick = from;
     const [library, notes, clips, patches] = await Promise.all([
-      prepareLibrary(arr, this.tempo, ctx, this, { onProgress: (done, of) => { if (session === this.session) this.onloading?.(done / of); } }),
+      prepareLibrary(arr, this.tempo, ctx, this, { longer: releaseLines(opts.desk?.lanes), onProgress: (done, of) => { if (session === this.session) this.onloading?.(done / of); } }),
       this.preloadNotes(arr.notes, arr.patches), loadShapes(arr.clips ?? [], ctx.sampleRate), loadPatches(Object.values(arr.patches ?? {}), ctx), prepareNotes(arr.patches ?? {}, arr.notes, from, STEP_TICKS * 32, ctx.sampleRate),
       // An effect that cannot be loaded is reported by the desk; the song plays without it.
       this.player!.desk.prepare().catch(() => {}), this.resumeOrGiveUp(),

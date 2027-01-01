@@ -1,7 +1,7 @@
 // Bowed strings. Notes that touch are played on one bow as far as the bow goes, and every new bow goes the other
 // way. What is short leaves the string, and what is long grows, is shaken late and dies away.
 import { heed, humanise, playOf, weightAt } from '../human';
-import { countAcross, firstOf, grows, has, lengthOf, moves, partFrom, readLine, scale, shake, swellOf, toward, type Step } from '../lines';
+import { addedVibrato, countAcross, firstOf, grows, has, lengthOf, moves, partFrom, readLine, scale, shake, swellOf, toward, type Step } from '../lines';
 import type { Behaviour, Part, PerformedNote } from '../types';
 
 const BOWED = 0, PLUCKED = 1, TREMOLO = 2;
@@ -50,7 +50,7 @@ export const strings: Behaviour = {
   ],
   perform(part) {
     heed(part.notes);
-    const p = part.params, line = readLine(part), bows = bowing(part, line), solo = !!part.info?.tags.includes('solo'), apart = (p.ensemble / 100) * (solo ? 0.2 : 1), few = solo || apart < 0.5;
+    const p = part.params, vibrato = addedVibrato(part, p.vibrato), line = readLine(part), bows = bowing(part, line), solo = !!part.info?.tags.includes('solo'), apart = (p.ensemble / 100) * (solo ? 0.2 : 1), few = solo || apart < 0.5;
     const plucked = firstOf(part, 'pizzicato', 'staccato', 'spiccato');
     line.forEach((s, i) => {
       const { slur, down, short } = bows[i], arts = s.touch > 0 && p.articulation > 0;
@@ -87,8 +87,8 @@ export const strings: Behaviour = {
         if (!held) continue;
         if (play.from && p.slide > 0 && Math.abs(s.pitch - play.from.pitch) >= 3) play.from.glide = Math.min(0.18 * (p.slide / 100) * t, s.seconds * 0.4);
         if (long > 0.02) play.swell = swellOf([[0, 1 - soft - 0.05 * long], [Math.min(0.3, 0.45 / s.seconds), 1 - soft * 0.25], [0.62, 1 + 0.15 * long], [1, last ? 1 - 0.3 * long : 1 + 0.03 * long]]);
-        // Recorded players shake already, a section most of all, so this only adds to it.
-        if (p.manner === BOWED && s.seconds > 0.35 && p.vibrato > 0) shake(n, (few ? 11 : 5) * (p.vibrato / 100) * t * (0.5 + 0.5 * grows(s.seconds, 0.35, 1.4)), 5.4 + part.lean(n, 'vibrato') * 0.5, slur ? 0.12 : Math.min(0.55, 0.12 + s.seconds * 0.22));
+        // Players who were recorded shaking are left alone up to 100%, and above it something is added to them.
+        if (p.manner === BOWED && s.seconds > 0.35 && vibrato > 0) shake(n, (few ? 11 : 5) * (vibrato / 100) * t * (0.5 + 0.5 * grows(s.seconds, 0.35, 1.4)), 5.4 + part.lean(n, 'vibrato') * 0.5, slur ? 0.12 : Math.min(0.55, 0.12 + s.seconds * 0.22));
       }
       // One player has to turn the bow in a note that is longer than it. A section turns at different times, unheard.
       const bowsNeeded = Math.ceil(s.seconds / p.bow - 0.35);

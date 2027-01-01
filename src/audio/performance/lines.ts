@@ -27,6 +27,8 @@ export interface Step {
 /** Seconds of silence that are heard as a rest. */
 const REST = 0.22;
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
+/** What a vibrato control adds: nothing up to 100% where the players were recorded with theirs. */
+export const addedVibrato = (part: Pick<Part, 'info'>, percent: number) => (part.info?.tags.includes('vibrato') ? Math.max(0, percent - 100) : percent);
 export const has = (part: Pick<Part, 'info'>, art: Articulation) => !!part.info?.articulations.includes(art);
 /** The first of these ways of playing that was recorded. */
 export const firstOf = (part: Pick<Part, 'info'>, ...arts: Articulation[]) => arts.find((a) => has(part, a));

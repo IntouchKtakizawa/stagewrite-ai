@@ -19,14 +19,17 @@ export function sticking(part: Part, groups: readonly PerformedNote[][]): Map<Pe
   return out;
 }
 
+/** Most strokes of one roll, and of a whole part: a song of hours would otherwise fill the memory. */
+const ROLL = 1000, ROLLS = 40_000;
 /** Long notes as a row of strokes, both hands in turn. Returns the strokes after the first, which is the written note itself. */
 function rolled(part: Part, groups: readonly PerformedNote[][], hands: Map<PerformedNote, Hand>): PerformedNote[] {
   const much = part.params.roll / 100, rate = part.params.rollspeed, { tempo } = part, out: PerformedNote[] = [], again = untilAgain(groups);
   for (const all of groups) {
     const lasts = (n: PerformedNote) => Math.min(n.held ?? n.dur, again.get(n) ?? Infinity), g = all.filter((n) => part.touch(n) > 0 && lasts(n) * tempo.spt(n.tick) >= 0.7);
     if (!g.length) continue;
+    if (out.length > ROLLS) break;
     const first = g[0], touch = part.touch(first), ticks = Math.min(...g.map(lasts)), seconds = tempo.between(first.tick, first.tick + ticks);
-    const count = Math.floor(seconds * rate), begins = tempo.seconds(first.tick), halves = g.length > 1 ? [g.filter((n) => hands.get(n) === 'left'), g.filter((n) => hands.get(n) === 'right')] : [g, g];
+    const count = Math.min(Math.floor(seconds * rate), ROLL), begins = tempo.seconds(first.tick), halves = g.length > 1 ? [g.filter((n) => hands.get(n) === 'left'), g.filter((n) => hands.get(n) === 'right')] : [g, g];
     const latest = new Map(g.map((n) => [n, n]));
     for (let i = 1; i < count; i++) {
       const x = i / count, body = 0.82 + 0.18 * Math.sin(Math.PI * x);

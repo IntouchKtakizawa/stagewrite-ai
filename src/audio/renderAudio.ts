@@ -12,7 +12,7 @@ import { deskOf, type DeskSpec, type Wired } from './mix';
 import { WARM_UP } from './master';
 import { Player, seeded, type ChannelMix } from './player';
 import { infoOf } from './library/catalogue';
-import { prepareLibrary, ringOf as ringOfNote, unpin } from './library/load';
+import { prepareLibrary, releaseLines, ringOf as ringOfNote, unpin } from './library/load';
 import { RESONANCE_TAIL } from './library/resonance';
 import { performed } from './performance';
 import { loadSamples, pathsFor } from './samples';
@@ -143,7 +143,7 @@ async function renderWith(arr: Arrangement, o: RenderOptions, /** Who holds on t
   const missing = [...new Set([...gone, ...await loadPatches(Object.values(patches), ctx)])];
   if (missing.some(isOfApp)) throw new Error('A recorded instrument of this song could not be loaded, so the export would have silent notes. Check your connection and try again.');
   if (missing.length) throw new Error(`${missing.length} audio file${missing.length > 1 ? 's' : ''} of this song ${missing.length > 1 ? 'are' : 'is'} not on this device, so the export would have silence in ${missing.length > 1 ? 'their' : 'its'} place. Import ${missing.length > 1 ? 'them' : 'it'} again, or mute the clips.`);
-  const library = await prepareLibrary({ notes: notes.filter((n) => !silent(n.channel)), patches, moves: arr.moves }, tempo, ctx, owner, { full: true, room: MEMORY_LIMIT - need, signal: o.signal });
+  const library = await prepareLibrary({ notes: notes.filter((n) => !silent(n.channel)), patches, moves: arr.moves }, tempo, ctx, owner, { full: true, longer: releaseLines(spec?.lanes), room: MEMORY_LIMIT - need, signal: o.signal });
   if (o.signal?.aborted) throw aborted();
   if (library.missing.length) throw new Error(`${library.missing.map((id) => infoOf(id)?.name ?? id).join(', ')} could not be loaded, so the export would have silent notes. Check your connection and try again.`);
   if (need + library.bytes > MEMORY_LIMIT) throw new Error(`The instruments of this export need about ${((need + library.bytes) / 2 ** 30).toFixed(1)} GB of memory, more than the browser allows on this device. Export a shorter range, or a few tracks at a time.`);
@@ -177,7 +177,7 @@ async function renderWith(arr: Arrangement, o: RenderOptions, /** Who holds on t
       const n = notes[next++], time = timeOf(n.tick);
       if (silent(n.channel)) {
         // Draw the numbers this note would have used, so the ones that follow get their own.
-        if (time >= 0) { if (o.humanize && BAND.has(n.channel)) { random(); random(); } if (n.instrument === 'drums') random(); }
+        if (time >= 0) { if (o.humanize && !(n as PerformedNote).play && BAND.has(n.channel)) { random(); random(); } if (n.instrument === 'drums') random(); }
         continue;
       }
       const stop = Math.min(n.tick + n.dur, o.range ? end : Infinity);
