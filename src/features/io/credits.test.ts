@@ -1,6 +1,9 @@
 import { RECORDED_KITS } from '../../audio/instruments/hits';
 import { ORIGINS, originOf } from '../../audio/instruments/origins';
 import { RECORDED, recordedPatch } from '../../audio/instruments/recorded';
+import { patchOf } from '../../audio/library/assign';
+import { addInfo, LIBRARY } from '../../audio/library/catalogue';
+import { newPerformance } from '../../state/performance';
 import { describe, expect, it } from 'vitest';
 import { renderArrangement } from '../../audio/arrange';
 import { kitPatch, KITS } from '../../audio/instruments/kits';
@@ -28,6 +31,20 @@ const of = (p: Project, infos?: Parameters<typeof creditsOf>[2]) => creditsOf(p,
 const file = (name: string, source: 'import' | 'recording' | 'bounce' | 'starter') => ({ name, source });
 
 describe('credits', () => {
+  it('name an instrument of the library once, with a line only where its licence asks for one', () => {
+    const grand = LIBRARY[0], patch = patchOf(grand.id)!, off = addInfo({ ...grand, id: 'test-by', name: 'Test harp', source: { ...grand.source, title: 'Harp set', author: 'A. Player', url: 'https://example.org/harp', licence: 'CC-BY-4.0', credit: undefined } });
+    try {
+      const c = of(song([track('a', { patch }), track('b', { patch }), track('c', { patch: { ...patch, set: 'test-by' } })]));
+      expect(c.imported).toEqual([]);
+      expect(c.bundled.map((b) => [b.id, b.parts, !!b.line])).toEqual([[`lib-${grand.id}`, [grand.name], grand.source.licence.startsWith('CC-BY')], ['lib-test-by', ['Test harp'], true]]);
+      expect(creditLines(c)).toContain('Contains sounds from Harp set by A. Player, CC BY 4.0, https://example.org/harp');
+    } finally { off(); }
+  });
+  it('name the recordings that the performance gives a built-in instrument', () => {
+    const p = { ...song([track('a')]), performance: newPerformance(1) };
+    expect(of(p).bundled.map((b) => b.id)).toEqual(['lib-grand-salamander']);
+    expect(of({ ...p, performance: { ...p.performance, channels: { a: { set: 'old' } } } }).bundled.map((b) => b.id)).toEqual(['fluid']);
+  });
   it('name the recordings that come with the app and are heard, each with its own line', () => {
     const c = of(song([track('a'), track('b', { instrument: 'ukulele' })]));
     expect(c.bundled.map((b) => [b.id, b.parts])).toEqual([['fluid', ['piano']], ['cc0', ['ukulele']]]);

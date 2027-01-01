@@ -92,6 +92,7 @@
 .hidden-line { display: flex; align-items: center; gap: 8px; margin: 0; padding: 2px 8px 2px 14px; background: var(--surface-2); border-bottom: 1px solid var(--line); font-size: var(--t-sm); }
 .hidden-line span { min-width: 0; }
 .hidden-line .icon-btn { margin-left: auto; }
+@media (max-width: 640px) { .hidden-line { flex-wrap: wrap; } .hidden-line:has(.icon-btn) span { flex-basis: 100%; } .hidden-line .btn { white-space: normal; text-align: left; } }
 .workspace { position: relative; isolation: isolate; overflow: hidden; min-height: 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
 .workspace[data-inspector='true'] { grid-template-columns: minmax(0, 1fr) auto var(--inspector-w); }
 .work-main { min-height: 0; min-width: 0; display: grid; }

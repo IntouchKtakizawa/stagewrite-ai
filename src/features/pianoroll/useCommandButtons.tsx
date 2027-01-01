@@ -29,6 +29,6 @@ export function useNoteMenu(): MenuItem[] {
   const { item } = useCommandButtons();
   return [
     item('edit.cut'), item('edit.copy'), item('edit.paste'), item('edit.duplicate'), item('edit.delete'),
-    item('notes.quantise', true), item('notes.legato'), item('notes.split'), item('notes.octaveUp', true), item('notes.octaveDown'), item('notes.loop', true),
+    item('notes.touch', true), item('notes.quantise', true), item('notes.legato'), item('notes.split'), item('notes.octaveUp', true), item('notes.octaveDown'), item('notes.loop', true),
   ].filter(isItem);
 }

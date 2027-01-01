@@ -9,7 +9,7 @@ import { parseGrooves, type Groove } from './tools/groove';
 export type NewLength = 'grid' | GridValue;
 
 /** A panel of the toolbar. It belongs to one part, and is gone when another one is opened. */
-export type PanelId = 'quantise' | 'strum' | 'chop' | 'arpeggiate' | 'flam' | 'humanise' | 'chords' | 'arp';
+export type PanelId = 'quantise' | 'strum' | 'chop' | 'arpeggiate' | 'flam' | 'humanise' | 'chords' | 'arp' | 'touch';
 export interface Panel { id: PanelId; part: string }
 
 export interface RollState {

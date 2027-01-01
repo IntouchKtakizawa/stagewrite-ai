@@ -95,7 +95,7 @@ test('several files become a song without a borrowed name, as long as they are',
 test('a recording with a tempo of its own can be fitted while it is imported into this song', async ({ page }) => {
   await openStudio(page, { mode: 'studio', editor: 'mixer', pane: 'arrange' });
   await importing(page, [file('Loop 93.5bpm.wav', hits(4))]);
-  await page.getByRole('button', { name: 'This song' }).click();
+  await page.getByRole('button', { name: 'This song', exact: true }).click();
   await expect(page.getByText(/The names say 93\.5 BPM/)).toBeVisible();
   await page.getByRole('switch', { name: /^Fit to/ }).click();
   await page.getByRole('button', { name: 'Import', exact: true }).click();

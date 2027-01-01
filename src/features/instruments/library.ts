@@ -4,19 +4,32 @@
 import { useSyncExternalStore } from 'react';
 import { INSTRUMENT_INFO, TRACK_INSTRUMENT_IDS, type InstrumentId } from '../../audio/presets';
 import { PRESET_CATEGORIES, SOUNDS } from '../../audio/instruments/presets';
+import { patchOf } from '../../audio/library/assign';
+import { LIBRARY } from '../../audio/library/catalogue';
+import { ARTICULATION_NAMES, FAMILY_NAMES } from '../../audio/library/facts';
+import type { LibraryInfo } from '../../audio/library/types';
 import { uid } from '../../music/theory';
 import { dropAudio, listAudio, writeAudio } from '../../state/assets';
 import { parsePatch, type Patch } from '../../state/daw';
 import { STAND_INS } from '../../state/format';
 
 /** One line of the browser. `patch` is null for the bundled recordings, which are chosen by `instrument`. */
-export interface Entry { id: string; name: string; category: string; tags: readonly string[]; about?: string; patch: Patch | null; instrument: InstrumentId; home: number; drums: boolean; own?: boolean }
+export interface Entry { id: string; name: string; category: string; tags: readonly string[]; about?: string; patch: Patch | null; instrument: InstrumentId; home: number; drums: boolean; own?: boolean; /** Of the library of recorded instruments. */ info?: LibraryInfo }
 
 export const RECORDED = 'Bundled with the band';
-export const CATEGORIES: readonly string[] = [...PRESET_CATEGORIES, RECORDED];
+const familyCategory = (i: LibraryInfo) => `Recorded ${FAMILY_NAMES[i.family].toLowerCase()}`;
+/** Recorded instruments of the library, by family. Only the families that have one. */
+export const LIBRARY_CATEGORIES: readonly string[] = [...new Set(LIBRARY.map(familyCategory))];
+export const CATEGORIES: readonly string[] = [...LIBRARY_CATEGORIES, ...PRESET_CATEGORIES, RECORDED];
+/** A kit of the library is played from notes, as the other instruments are: it has no pads to change. */
+const libraryEntry = (i: LibraryInfo): Entry => ({
+  id: `lib-${i.id}`, name: i.name, category: familyCategory(i), tags: [...i.tags, 'recorded', ...i.articulations.map((a) => ARTICULATION_NAMES[a].toLowerCase())], about: i.about, patch: patchOf(i.id),
+  instrument: i.like === 'drums' ? 'piano' : i.like, home: i.home, drums: false, info: i,
+});
 
 const HOME: Partial<Record<InstrumentId, number>> = { bass: 36, synthbass: 36 };
 export const FACTORY: readonly Entry[] = [
+  ...LIBRARY.map(libraryEntry),
   ...SOUNDS.map((s): Entry => ({ ...s, instrument: STAND_INS[s.id] ?? 'piano' })),
   ...TRACK_INSTRUMENT_IDS.map((id): Entry => ({ id: `band-${id}`, name: INSTRUMENT_INFO[id].label, category: RECORDED, tags: [INSTRUMENT_INFO[id].category.toLowerCase()], patch: null, instrument: id, home: HOME[id] ?? 60, drums: false })),
 ];

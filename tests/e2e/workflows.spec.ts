@@ -60,6 +60,8 @@ test('B: a producer cuts a record into sixteen, plays it anew and places it in t
   await expect(page.getByRole('button', { name: /^Pad \d+, Slice/ })).toHaveCount(16);
   await page.getByRole('button', { name: 'Record', exact: true }).click();
   await page.keyboard.press('Space');
+  // The song starts once its sounds are there. Its first two slices have to be over before they are played again.
+  await expect(page.locator('.lcd-position .lcd-big')).not.toHaveText('1.1.1');
   await page.waitForTimeout(600);
   await page.getByRole('button', { name: 'Pad 1, Slice 1', exact: true }).focus();
   // Slices last a quarter of a second. The gaps leave room for a busy computer, so that no two sound at once.

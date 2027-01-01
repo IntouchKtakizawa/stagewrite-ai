@@ -117,7 +117,7 @@ test('a song with recorded instruments sounds the same for someone it is sent to
 test('the recordings are credited in the settings', async ({ browser }) => {
   const page = await visitor(browser);
   await page.keyboard.press('ControlOrMeta+,');
-  const list = page.locator('.set-licences');
+  const list = page.locator('.set-licences:not(.packs)');
   await list.locator('summary').click();
   await expect(list).toContainText('samples are from jRhodes3d - https://github.com/sfzinstruments/jlearman.jRhodes3d');
   await expect(list).toContainText('CC BY 4.0');

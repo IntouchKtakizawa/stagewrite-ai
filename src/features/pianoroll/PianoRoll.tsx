@@ -26,6 +26,7 @@ import { ChordsPanel } from './tools/ChordsPanel';
 import { anchorOf, panelPart } from './tools/panel';
 import { otherParts } from './tools/parts';
 import { ToolPanel } from './tools/ToolPanel';
+import { TouchPanel } from './tools/TouchPanel';
 import { sortNotes } from '../../music/notes';
 import { NoteOptions } from './NoteOptions';
 import { GRID_VALUES } from '../../music/timing';
@@ -199,7 +200,8 @@ function Editor({ arrangement, track }: { arrangement: Arrangement; track: Track
         sectionIndex={sectionIndex} trackId={track.id} notes={notes} pass={first} bar={bar} />}
       {anchor && panel === 'chords' && <ChordsPanel anchor={anchor} section={section} notes={notes} selected={selected} length={length} bar={bar} beat={beat} onClose={close} />}
       {anchor && panel === 'arp' && <ArpPanel anchor={anchor} track={track} onClose={close} />}
-      {anchor && panel && panel !== 'quantise' && panel !== 'chords' && panel !== 'arp' && <ToolPanel key={panel} id={panel} anchor={anchor} sectionId={section.id} trackId={track.id} notes={notes} selected={selected} from={first?.start ?? 0} length={length} bar={bar} onClose={close} />}
+      {anchor && panel === 'touch' && <TouchPanel anchor={anchor} sectionId={section.id} track={track} notes={notes} selected={selected} onClose={close} />}
+      {anchor && panel && panel !== 'quantise' && panel !== 'chords' && panel !== 'arp' && panel !== 'touch' && <ToolPanel key={panel} id={panel} anchor={anchor} sectionId={section.id} trackId={track.id} notes={notes} selected={selected} from={first?.start ?? 0} length={length} bar={bar} onClose={close} />}
       {menu && <MenuPopup items={noteMenu} anchor={menu} label="Notes" onClose={(refocus) => { setMenu(null); if (refocus) scroll.current?.focus({ preventScroll: true }); }} />}
     </div>
   );

@@ -101,7 +101,7 @@ test('the timeline and the hints in menus follow', async ({ page }) => {
   await page.keyboard.press('Escape');
   await page.keyboard.press('ControlOrMeta+i');
   await page.getByLabel('File to import').setInputFiles({ name: 'A.wav', mimeType: 'audio/wav', buffer: silence() });
-  await page.getByRole('button', { name: 'This song' }).click();
+  await page.getByRole('button', { name: 'This song', exact: true }).click();
   await page.getByRole('button', { name: /^Import( \d+ files)?$/ }).click();
   await expect(page.locator('.arr-clip')).toHaveCount(1);
   await page.getByRole('grid', { name: /^Regions/ }).first().focus();

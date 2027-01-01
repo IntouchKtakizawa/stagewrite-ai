@@ -92,7 +92,7 @@ test('stems added to the open song leave its tempo alone, are one step back, and
   await page.getByRole('button', { name: 'Add section' }).first().click();
   const before = await storedSong<Song>(page);
   await choose(page, pick('Bass 140bpm.wav', wav(tone(80, 1))), pick('Keys 140bpm.wav', wav(tone(440, 1))));
-  await dialog(page).getByRole('button', { name: 'This song' }).click();
+  await dialog(page).getByRole('button', { name: 'This song', exact: true }).click();
   await expect(tempo(page)).toHaveCount(0);
   await dialog(page).getByRole('button', { name: 'Import 2 files' }).click();
   await done(page);

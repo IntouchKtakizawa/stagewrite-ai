@@ -86,7 +86,7 @@ export function Toolbar({ cramped, chord, others, melodic }: Props) {
     item('view.ghosts'),
     ...others.map((o, i) => ({ id: o.id, label: o.name, checked: ghosts && !unseen.includes(o.id), rule: i === 0, run: () => setRoll(!ghosts ? { ghosts: true, unseen: unseen.filter((x) => x !== o.id) } : { unseen: unseen.includes(o.id) ? unseen.filter((x) => x !== o.id) : [...unseen, o.id].slice(-UNSEEN) }) })),
   ].filter(isItem);
-  const tools: MenuItem[] = [...TOOLS.map((t) => item(`notes.${t.id}`)), item('notes.legato', true), item('notes.split'), item('notes.chords', true), item('notes.arp')].filter(isItem);
+  const tools: MenuItem[] = [...TOOLS.map((t) => item(`notes.${t.id}`)), item('notes.touch'), item('notes.legato', true), item('notes.split'), item('notes.chords', true), item('notes.arp')].filter(isItem);
   const more: MenuItem[] = [
     ...(room < 1 ? [
       { id: 'tools', label: 'Note tools', items: tools }, { id: 'quantise', label: 'Quantise options…', run: () => open('quantise') }, { id: 'adds', label: 'What the pencil adds', items: adds },
@@ -124,7 +124,7 @@ export function Toolbar({ cramped, chord, others, melodic }: Props) {
         <button type="button" className={room > 1 ? 'btn ghost' : 'icon-btn'} aria-label="Quantise" title={withKey(`Quantise to ${groove ? grooves.find((g) => g.id === groove)?.name : gridLabel}`, 'notes.quantise', 'Q')} disabled={quantiser?.enabled === false} onClick={() => runCommand('notes.quantise')}><IconQuantise />{room > 1 && 'Quantise'}</button>
         <button type="button" className="icon-btn pr-caret" aria-label="Quantise options" title="Quantise options" aria-haspopup="dialog" aria-expanded={panel?.id === 'quantise'} data-panel="quantise" onClick={() => open('quantise')}><IconChevron size={13} /></button>
       </div>}
-      {room > 0 && studio && <span className="pr-anchor" data-panel="strum chop arpeggiate flam humanise chords arp"><MenuButton items={tools} label="Note tools" className={room > 1 ? 'btn ghost' : 'icon-btn'}><IconTools />{room > 1 && 'Tools'}</MenuButton></span>}
+      {room > 0 && studio && <span className="pr-anchor" data-panel="strum chop arpeggiate flam humanise chords arp touch"><MenuButton items={tools} label="Note tools" className={room > 1 ? 'btn ghost' : 'icon-btn'}><IconTools />{room > 1 && 'Tools'}</MenuButton></span>}
       {track?.arp && room > 0 && <button type="button" className="btn ghost pr-arp" aria-label="Arpeggiator is on" title="Arpeggiator is on: held notes are played one after another" onClick={() => open('arp')}>Arp</button>}
       {room < 2 && button('edit.delete', () => <IconTrash size={18} />, 'select notes first')}
       {room > 1 && <><span className="pr-rule" />

@@ -38,6 +38,8 @@ test('project notes are kept with the song, and a burst of typing is one step ba
 });
 
 test('a song that needs version 5 says why, and gives a copy that version 4 opens', async ({ page }) => {
+  // A new song has players, which version 4 knew nothing of.
+  await page.getByRole('button', { name: 'Sound as before version 6' }).click();
   await command(page, 'Add section');
   await expect.poll(async () => (await storedSong<Song>(page)).schemaVersion).toBe(4);
   // Written to the disk, not only to the journal: that is the version that is kept.
@@ -71,6 +73,8 @@ test('a song that needs version 5 says why, and gives a copy that version 4 open
 });
 
 test('the copy is offered in Export and in the menu of a song too', async ({ page }) => {
+  // A new song has players, which version 4 knew nothing of.
+  await page.getByRole('button', { name: 'Sound as before version 6' }).click();
   await notes(page).fill('Louder chorus');
   await leave(page);
   await page.keyboard.press('ControlOrMeta+e');

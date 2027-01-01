@@ -2,6 +2,8 @@
 // open and close with the song. All of it is ordinary mixer data that the user can change.
 import { KITS, kitPatch } from '../../audio/instruments/kits';
 import { getPreset, isPreset, presetPatch, SOUNDS } from '../../audio/instruments/presets';
+import { patchOf } from '../../audio/library/assign';
+import { infoOf } from '../../audio/library/catalogue';
 import type { InstrumentId } from '../../audio/presets';
 import { effectOf } from '../../audio/fx/registry';
 import { fillParams, toUnit } from '../../audio/fx/types';
@@ -19,8 +21,11 @@ const INSTRUMENT: Record<Role, InstrumentId> = { drums: 'piano', percussion: 'pi
 
 const kitOf = (id: string) => KITS.find((k) => k.id === id.replace(/^kit-/, ''));
 const needsKit = (role: Role) => role === 'drums' || role === 'percussion';
+const TUNED: readonly Role[] = ['bass', 'chords', 'pad', 'lead', 'counter', 'arp'];
+/** An instrument of the library, for the parts that play notes. The style never picks one by itself. */
+const recordedFor = (role: Role, id: string) => { const i = TUNED.includes(role) ? infoOf(id) : undefined; return i && i.family !== 'drums' && (role !== 'bass' || i.family === 'bass') ? i : undefined; };
 /** Whether a part can be played with a sound: a kit for the drums, a preset for everything else, and either one for transitions. */
-export const canPlay = (role: Role, id: string) => (needsKit(role) ? !!kitOf(id) : isPreset(id) || (role === 'transitions' && !!kitOf(id)));
+export const canPlay = (role: Role, id: string) => (needsKit(role) ? !!kitOf(id) : isPreset(id) || !!recordedFor(role, id) || (role === 'transitions' && !!kitOf(id)));
 
 export function soundFor(role: Role, set: GenSettings, seed: number): string {
   const own = set.sounds[role];
@@ -38,6 +43,8 @@ export function patchFor(role: Role, id: string, set: GenSettings): Patch {
     // Rolls of three need a second closed hat beside the first. It is the same sound.
     return role === 'drums' && hat ? { ...patch, pads: [...patch.pads.filter((p) => p.note !== HAT2), { ...hat, note: HAT2, name: 'Hat roll' }].sort((a, b) => a.note - b.note) } : patch;
   }
+  const recorded = !isPreset(id) && recordedFor(role, id) && patchOf(id);
+  if (recorded) return recorded;
   const patch = presetPatch(getPreset(id));
   // A short release lets a gap between two notes end the slide. Touching notes still glide.
   return role === 'bass' && id.startsWith('bass-boom') ? { ...patch, params: { ...patch.params, release: 0.05, glide: set.style === 'drill' ? 0.11 : 0.07 } } : patch;

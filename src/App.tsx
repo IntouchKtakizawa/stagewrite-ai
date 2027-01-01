@@ -4,6 +4,7 @@ import { addBand, BAND_CHANNELS, decodeShare, emptyProject, isTouched, newProjec
 import { getSong, upsertSong, writeJournal, type StartReport } from './state/library';
 import { engine, type LoadResult, type TransportOptions } from './audio/engine';
 import { renderArrangement } from './audio/arrange';
+import { missingWords } from './audio/library/facts';
 import { connectRecorder, disarm, followSong, getRecording, heardMeanwhile, putBackTakes, stopRecording, strandedTakes, type Taking } from './app/recording';
 import type { AudioClip } from './state/daw';
 import { missingAssets, onAssets } from './state/assets';
@@ -42,7 +43,7 @@ const setPref = (k: string, v: string) => { try { localStorage.setItem(k, v); } 
 const PLACES = { start: 'First screen', projects: 'Projects', studio: 'Song', learn: 'Learn', tune: 'Tuner' };
 
 export default function App({ report }: { report: StartReport }) {
-  const api = useProject(getUi().fresh === 'empty' ? emptyProject : newProject);
+  const api = useProject(() => withPlayers(getUi().fresh === 'empty' ? emptyProject() : newProject()));
   const { project: p, switchTo } = api;
   const mode = useUi((s) => s.mode);
   const trackId = useUi((s) => s.trackId);
@@ -61,13 +62,21 @@ export default function App({ report }: { report: StartReport }) {
   const section = p.sections[p.activeSection] ?? p.sections[0];
   const track = p.tracks.find((t) => t.id === trackId) ?? p.tracks[0] ?? null;
 
-  const warnedLoad = useRef(false);
-  const reportLoad = useCallback((r: LoadResult) => {
-    if (r.failed && !warnedLoad.current) {
-      warnedLoad.current = true;
-      toast(`${r.failed} sound file${r.failed > 1 ? 's' : ''} could not load, so some notes are silent. Check your connection.`);
-    } else if (!r.failed) warnedLoad.current = false;
+  const warnedLoad = useRef(false), again = useRef(() => {});
+  /** Recorded instruments that did not all arrive, by name, with the way to ask for them again. */
+  const reportMissing = useCallback((ids: readonly string[]) => {
+    if (ids.length) toast(`${missingWords(ids)} Check your connection.`, { label: 'Try again', run: () => again.current() }, true);
   }, [toast]);
+  useEffect(() => { again.current = () => { void engine.fetchAgain().then((ids) => { if (ids.length) reportMissing(ids); else toast('All recordings of this song are here now.'); }); }; }, [reportMissing, toast]);
+  useEffect(() => { engine.onmissing = reportMissing; return () => { engine.onmissing = null; }; }, [reportMissing]);
+  const reportLoad = useCallback((r: LoadResult & { instruments?: readonly string[] }) => {
+    const files = r.failed - (r.instruments?.length ?? 0);
+    reportMissing(r.instruments ?? []);
+    if (files && !warnedLoad.current) {
+      warnedLoad.current = true;
+      toast(`${files} sound file${files > 1 ? 's' : ''} could not load, so some notes are silent. Check your connection.`);
+    } else if (!files) warnedLoad.current = false;
+  }, [toast, reportMissing]);
 
   // Selections belong to a song and section; clear them when either changes.
   const sectionId = section.id;
@@ -115,10 +124,10 @@ export default function App({ report }: { report: StartReport }) {
 
   // ---------- transport ----------
   // Names, lyrics and the open section do not change the sound, so they do not re-render it.
-  const { sections, tracks, playback, timeSig, bpm, tempo, clips, blocks, patterns, freezes, band } = p;
-  const arrangement = useMemo(() => liveArrangement({ sections, tracks, playback, timeSig, bpm, tempo, clips, blocks, patterns, freezes, band, tonic: p.tonic, mode: p.mode }), [sections, tracks, playback, timeSig, bpm, tempo, clips, blocks, patterns, freezes, band, p.tonic, p.mode]);
+  const { sections, tracks, playback, timeSig, bpm, tempo, clips, blocks, patterns, freezes, band, performance: played } = p;
+  const arrangement = useMemo(() => liveArrangement({ sections, tracks, playback, timeSig, bpm, tempo, clips, blocks, patterns, freezes, band, performance: played, tonic: p.tonic, mode: p.mode }), [sections, tracks, playback, timeSig, bpm, tempo, clips, blocks, patterns, freezes, band, played, p.tonic, p.mode]);
   const { strips, buses, master, automation } = p;
-  const desk = useMemo(() => liveDesk({ tracks, strips, buses, master, automation, freezes }), [tracks, strips, buses, master, automation, freezes]);
+  const desk = useMemo(() => liveDesk({ tracks, strips, buses, master, automation, freezes, playback, band, performance: played }), [tracks, strips, buses, master, automation, freezes, playback, band, played]);
   const arrRef = useRef(arrangement);
   useEffect(() => { arrRef.current = arrangement; }, [arrangement]);
 

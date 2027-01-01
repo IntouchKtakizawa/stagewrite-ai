@@ -62,7 +62,7 @@ test('says when playback skips, makes it lighter while it plays on, then freezes
   await expect(panel(page).getByText(/^Playback skipped \d+ times and lost about/)).toBeVisible();
   expect(await seen(page)).toEqual([]);
   await panel(page).getByRole('button', { name: 'Make playback lighter' }).click();
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sw4:quality')!))).toEqual({ detail: 'light', buffer: 'playback' });
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sw4:quality')!))).toEqual({ detail: 'light', buffer: 'playback', sounds: 'high' });
   await expect(panel(page).getByText('Playback has not skipped.')).toBeVisible();
   await panel(page).getByRole('button', { name: 'Close' }).click();
   await expect(stop(page)).toBeVisible();
@@ -95,7 +95,7 @@ test('the panel shows the delay, the work and the speed of this device, and goes
   expect(await seen(page)).toEqual([]);
   await panel(page).getByRole('button', { name: 'Back to full detail and a short buffer' }).click();
   await expect(panel(page).getByRole('button', { name: 'Make playback lighter' })).toBeVisible();
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sw4:quality')!))).toEqual({ detail: 'full', buffer: 'interactive' });
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sw4:quality')!))).toEqual({ detail: 'full', buffer: 'interactive', sounds: 'high' });
 });
 
 test('settings offer the output device and lead to audio health', async ({ page }) => {
