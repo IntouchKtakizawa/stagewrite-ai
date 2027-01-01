@@ -13,5 +13,5 @@ export default {
     tags: ['acoustic', 'orchestral', 'christmas', 'bright'], range: [70, 112], home: 91, like: 'vibraphone', gm: 9,
   },
   source: { title: 'University of Iowa Musical Instrument Samples: Bells, plastic mallets', author: 'Lawrence Fritts, Electronic Music Studios, University of Iowa', url: 'https://theremin.music.uiowa.edu/MIS.html', version: 'pre-2012', licence: 'Iowa MIS', credit: 'Orchestra bells from the University of Iowa Electronic Music Studios', changes: 'Every third key cut out of runs, tuned, cut after five seconds, in mono, evened out and stored as 16-bit FLAC.' },
-  sound: { level: -5, borrow: true, release: 0.8, rings: true, sense: 28, voices: 32 },
+  sound: { level: -6, borrow: true, release: 0.8, rings: true, sense: 28, voices: 32 },
 };

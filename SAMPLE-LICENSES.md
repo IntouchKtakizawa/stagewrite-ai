@@ -94,10 +94,18 @@ Written by `scripts/library/credits.mjs` from `src/audio/library/sets`. The exac
 
 | Instrument | Folder in `public/samples/lib` | Recordings | Size | Source | Author | Licence | Version |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| Fingered bass | `bass-finger@1` | 236 | 12.9 MB | [Black And Blue Basses](https://github.com/sfzinstruments/karoryfer.black-and-blue-basses) | Karoryfer Lecolds | CC0-1.0 | `6e7d674cdb41` |
+| Picked bass | `bass-pick@1` | 84 | 8.9 MB | [Black And Blue Basses](https://github.com/sfzinstruments/karoryfer.black-and-blue-basses) | Karoryfer Lecolds | CC0-1.0 | `6e7d674cdb41` |
+| Upright bass | `bass-upright@1` | 169 | 8.6 MB | [Meatbass](https://github.com/sfzinstruments/karoryfer.meatbass) | Karoryfer Lecolds, played by D. Smolken, recorded by Ludwik Zamenhof | CC0-1.0 | `ac9e859564bd` |
 | Celesta | `celesta@1` | 25 | 4.8 MB | [Celeste Samples (Freesound pack 6166)](https://freesound.org/people/stamperadam/packs/6166/) | stamperadam | CC0-1.0 | `6166` |
 | Crotales | `crotales@1` | 18 | 3.6 MB | [University of Iowa Musical Instrument Samples: Crotales](https://theremin.music.uiowa.edu/MIS.html) | Lawrence Fritts, Electronic Music Studios, University of Iowa | Iowa MIS | `pre-2012` |
 | Glockenspiel | `glockenspiel@1` | 42 | 6.4 MB | [University of Iowa Musical Instrument Samples: Bells, plastic mallets](https://theremin.music.uiowa.edu/MIS.html) | Lawrence Fritts, Electronic Music Studios, University of Iowa | Iowa MIS | `pre-2012` |
 | Concert grand | `grand-salamander@1` | 198 | 33.1 MB | [Salamander Grand Piano V3](https://rytmenpinne.wordpress.com/sounds-and-such/salamander-grandpiano/) | Alexander Holm | Public domain | `3382bf9496bb` |
+| Hollowbody electric guitar | `guitar-electric@1` | 215 | 12.9 MB | [Black And Green Guitars](https://github.com/sfzinstruments/karoryfer.black-and-green-guitars) | Karoryfer Lecolds | CC0-1.0 | `b3b3249d37dc` |
+| Flat-top steel guitar | `guitar-flattop@1` | 13 | 1.0 MB | [Martin HD28 of the Discord SFZ GM Bank](https://github.com/sfzinstruments/Discord-SFZ-GM-Bank) | Jeff Learman | CC0-1.0 | `7a9c478fe331` |
+| Jazz guitar | `guitar-jazz@1` | 184 | 9.1 MB | [Shinyguitar](https://github.com/sfzinstruments/karoryfer.shinyguitar) | Karoryfer Lecolds, played by D. Smolken | CC0-1.0 | `57243cca8527` |
+| Classical guitar | `guitar-nylon@1` | 90 | 8.8 MB | [University of Iowa Musical Instrument Samples: guitar](https://theremin.music.uiowa.edu/MISguitar.html) | Lawrence Fritts, played by Brian Penkrot | Iowa MIS | `2011-12-11` |
+| Steel-string archtop | `guitar-steel@1` | 184 | 14.0 MB | [Shinyguitar](https://github.com/sfzinstruments/karoryfer.shinyguitar) | Karoryfer Lecolds, played by D. Smolken | CC0-1.0 | `57243cca8527` |
 | Hand chimes | `hand-chimes@1` | 19 | 3.7 MB | [Versilian Community Sample Library: Hand Chimes](https://github.com/sgossner/VCSL) | Versilian Studios | CC0-1.0 | `7f9e4b50cf48` |
 | Concert harp | `harp@1` | 45 | 8.5 MB | [Versilian Community Sample Library: Concert Harp](https://github.com/sgossner/VCSL) | Versilian Studios | CC0-1.0 | `7f9e4b50cf48` |
 | Harpsichord | `harpsichord@1` | 57 | 7.1 MB | [Versilian Community Sample Library: Harpsichord, English](https://github.com/sgossner/VCSL) | Versilian Studios | CC0-1.0 | `7f9e4b50cf48` |
@@ -108,16 +116,25 @@ Written by `scripts/library/credits.mjs` from `src/audio/library/sets`. The exac
 | Soft piano | `piano-soft@1` | 46 | 8.2 MB | [Osiris Piano](https://github.com/sfzinstruments/Osiris_Piano) | Versilian Studios and Karoryfer Lecolds | CC0-1.0 | `18c6afccb60c` |
 | Upright piano | `piano-upright@1` | 72 | 11.1 MB | [Versilian Community Sample Library: Upright Piano, Knight](https://github.com/sgossner/VCSL) | Simon Dalzell and Versilian Studios | CC0-1.0 | `7f9e4b50cf48` |
 | Tubular bells | `tubular-bells@1` | 22 | 5.3 MB | [Versilian Community Sample Library: Tubular Bells 2](https://github.com/sgossner/VCSL) | Versilian Studios | CC0-1.0 | `7f9e4b50cf48` |
+| Tenor ukulele | `ukulele@1` | 14 | 1.1 MB | [FreePats Ukulele 1](https://github.com/freepats/ukulele1) | Mateusz Dąbrowski | CC0-1.0 | `86d345f6f7b7` |
 | Vibraphone | `vibraphone@1` | 31 | 3.9 MB | [University of Iowa Musical Instrument Samples: Vibraphone, sustained](https://theremin.music.uiowa.edu/MIS.html) | Lawrence Fritts, Electronic Music Studios, University of Iowa | Iowa MIS | `pre-2012` |
 | Wurlitzer EP203W | `wurly-ep200@1` | 43 | 4.7 MB | [Wurlitzer EP200 Electric Piano v1.1](https://github.com/sfzinstruments/GregSullivan.E-Pianos) | Greg Sullivan | CC-BY-3.0 | `8c3e581acda3` |
 | Xylophone | `xylophone@1` | 45 | 1.8 MB | [University of Iowa Musical Instrument Samples: Xylophone, hard rubber mallets](https://theremin.music.uiowa.edu/MIS.html) | Lawrence Fritts, Electronic Music Studios, University of Iowa | Iowa MIS | `pre-2012` |
 
 What was changed, and the credit that goes with a song:
 
+- Fingered bass: The black bass at every third key, two of four takes, tuned, shortened, evened out and stored as 16-bit FLAC.
+- Picked bass: The blue bass at every third key, up to four takes, tuned, shortened, evened out and stored as 16-bit FLAC.
+- Upright bass: The plucked notes, up to four takes, tuned, shortened, evened out and stored as 16-bit FLAC.
 - Celesta: Tuned, evened out and stored as 16-bit FLAC. Credit: `Celesta by stamperadam on Freesound`
 - Crotales: Every third key, tuned, cut after nine seconds, in mono, evened out and stored as 16-bit FLAC. Credit: `Crotales from the University of Iowa Electronic Music Studios`
 - Glockenspiel: Every third key cut out of runs, tuned, cut after five seconds, in mono, evened out and stored as 16-bit FLAC. Credit: `Orchestra bells from the University of Iowa Electronic Music Studios`
 - Concert grand: Five of sixteen loudnesses, shortened, evened out and stored as 16-bit FLAC. Credit: `Salamander Grand Piano by Alexander Holm`
+- Hollowbody electric guitar: The black guitar at every third key, up to four takes, tuned, evened out and stored as 16-bit FLAC.
+- Flat-top steel guitar: Tuned, evened out, faded at the end in place of a loop, and stored as 16-bit FLAC.
+- Jazz guitar: The sound of the pickup: three of four loudnesses and up to three of four takes, tuned, shortened, evened out and stored as 16-bit FLAC.
+- Classical guitar: Single notes cut from longer takes, every second fret, tuned, shortened, evened out and stored as 16-bit FLAC. Credit: `University of Iowa Electronic Music Studios`
+- Steel-string archtop: The sound of the microphone: three of four loudnesses and up to three of four takes, tuned, shortened, evened out and stored as 16-bit FLAC.
 - Hand chimes: Tuned, shortened, evened out and stored as 16-bit FLAC. Credit: `Hand chimes from the Versilian Community Sample Library`
 - Concert harp: Tuned, shortened, evened out and stored as 16-bit FLAC. Credit: `Concert harp from the Versilian Community Sample Library`
 - Harpsichord: Tuned, shortened, evened out and stored as 16-bit FLAC. Credit: `Harpsichord from the Versilian Community Sample Library`
@@ -128,6 +145,7 @@ What was changed, and the credit that goes with a song:
 - Soft piano: One of three pairs of microphones and half of the white keys, shortened, evened out and stored as 16-bit FLAC. Credit: `Osiris Piano by Versilian Studios and Karoryfer Lecolds`
 - Upright piano: Every other recorded key, shortened, evened out and stored as 16-bit FLAC. Credit: `Upright piano sampled by Simon Dalzell for Versilian Studios`
 - Tubular bells: Tuned by their strike note, cut after ten seconds, in mono, evened out and stored as 16-bit FLAC. Credit: `Tubular bells from the Versilian Community Sample Library`
+- Tenor ukulele: Tuned, evened out and stored as 16-bit FLAC at 44.1 kHz.
 - Vibraphone: Every fourth key cut out of runs, tuned, cut after five and a half seconds, in mono, evened out and stored as 16-bit FLAC. Credit: `Vibraphone from the University of Iowa Electronic Music Studios`
 - Wurlitzer EP203W: Tuned, evened out, and its endings drawn from the loops of its maker, falling as the recordings fall. Stored as 16-bit FLAC. Credit: `Wurlitzer EP203W by Greg Sullivan (sullivang.net), CC BY 3.0`
 - Xylophone: Every third key cut out of runs, tuned, evened out and stored as 16-bit FLAC. Credit: `Xylophone from the University of Iowa Electronic Music Studios`

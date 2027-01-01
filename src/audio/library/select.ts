@@ -27,7 +27,7 @@ export const speedOf = (z: LibraryZone, pitch: number, tune = 0) => 2 ** (Math.r
 
 /** What is played where an instrument has no recording of a way of playing. Ends at `sustain`. */
 const NEAREST: Partial<Record<Articulation, readonly Articulation[]>> = {
-  legato: [], staccato: ['spiccato'], spiccato: ['staccato'], pizzicato: ['staccato', 'spiccato'], tremolo: [], marcato: [], mute: ['dead'], dead: ['mute'], slap: [], harmonic: [], ghost: [], rim: [], brush: [], soft: [],
+  legato: [], staccato: ['spiccato'], spiccato: ['staccato'], pizzicato: ['staccato', 'spiccato'], tremolo: [], marcato: [], mute: [], dead: ['mute'], slap: [], harmonic: [], ghost: [], rim: [], brush: [], soft: [],
 };
 const NOISES: ReadonlySet<string> = new Set(['release', 'pedal-down', 'pedal-up', 'fret', 'slide']);
 export const isNoise = (z: LibraryZone) => z.art !== undefined && NOISES.has(z.art);

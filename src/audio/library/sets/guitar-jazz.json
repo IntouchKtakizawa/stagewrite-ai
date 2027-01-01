@@ -1,0 +1,60 @@
+{
+ "id": "guitar-jazz",
+ "rev": 1,
+ "name": "Jazz guitar",
+ "short": "Jazz",
+ "family": "guitar",
+ "about": "An archtop guitar heard through its magnetic pickup, without an amplifier. The same strokes as the steel-string archtop, which is the sound of the microphone.",
+ "tags": [
+  "electric",
+  "jazz",
+  "soul",
+  "lofi",
+  "clean"
+ ],
+ "range": [
+  40,
+  84
+ ],
+ "home": 52,
+ "strings": [
+  40,
+  45,
+  50,
+  55,
+  59,
+  64
+ ],
+ "like": "guitar-jazz",
+ "gm": 26,
+ "limits": "Palm mutes were not recorded.",
+ "articulations": [
+  "sustain",
+  "dead"
+ ],
+ "layers": 3,
+ "robins": 3,
+ "recordings": 184,
+ "spacing": 3,
+ "bytes": [
+  1331079,
+  3966779,
+  9133049
+ ],
+ "source": {
+  "title": "Shinyguitar",
+  "author": "Karoryfer Lecolds, played by D. Smolken",
+  "url": "https://github.com/sfzinstruments/karoryfer.shinyguitar",
+  "version": "57243cca8527",
+  "licence": "CC0-1.0",
+  "changes": "The sound of the pickup: three of four loudnesses and up to three of four takes, tuned, shortened, evened out and stored as 16-bit FLAC."
+ },
+ "sound": {
+  "level": -9,
+  "release": 0.14,
+  "sense": 22,
+  "releaseLevel": 4,
+  "voices": 24,
+  "mono": "string"
+ }
+}

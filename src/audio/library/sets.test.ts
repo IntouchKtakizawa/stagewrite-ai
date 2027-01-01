@@ -55,7 +55,7 @@ describe.each(sets)('$name', ({ name, info }) => {
     }
     expect(wrong).toEqual([]);
     for (const t of [1, 2, 3]) expect(info.bytes[t - 1]).toBe([...new Set(zones.filter((z) => tierOf(z) <= t).map((z) => z.file))].reduce((n, f) => n + bytes[f], 0));
-    expect(info.recordings).toBe(zones.length);
+    expect(info.recordings).toBe(listed.length);
     expect([...info.articulations].sort()).toEqual([...new Set(notes.map((z) => z.art ?? 'sustain'))].sort());
     for (const a of info.articulations) expect(ARTICULATIONS).toContain(a);
   });

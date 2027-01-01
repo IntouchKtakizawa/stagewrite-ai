@@ -1,0 +1,57 @@
+{
+ "id": "bass-pick",
+ "rev": 1,
+ "name": "Picked bass",
+ "short": "Pick bass",
+ "family": "bass",
+ "about": "A five-string bass built from parts, played with a pick and recorded from its bridge pickup.",
+ "tags": [
+  "electric",
+  "rock",
+  "punk",
+  "metal",
+  "pop"
+ ],
+ "range": [
+  23,
+  63
+ ],
+ "home": 33,
+ "strings": [
+  23,
+  28,
+  33,
+  38,
+  43
+ ],
+ "like": "bass",
+ "gm": 34,
+ "limits": "A note lasts four and a half seconds at most. Soft notes were not recorded: the quietest layer is a firm stroke.",
+ "articulations": [
+  "sustain"
+ ],
+ "layers": 2,
+ "robins": 4,
+ "recordings": 84,
+ "spacing": 3,
+ "bytes": [
+  1423518,
+  4461095,
+  8901531
+ ],
+ "source": {
+  "title": "Black And Blue Basses",
+  "author": "Karoryfer Lecolds",
+  "url": "https://github.com/sfzinstruments/karoryfer.black-and-blue-basses",
+  "version": "6e7d674cdb41",
+  "licence": "CC0-1.0",
+  "changes": "The blue bass at every third key, up to four takes, tuned, shortened, evened out and stored as 16-bit FLAC."
+ },
+ "sound": {
+  "level": -1,
+  "release": 0.12,
+  "sense": 20,
+  "voices": 8,
+  "mono": "all"
+ }
+}

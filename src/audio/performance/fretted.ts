@@ -276,6 +276,8 @@ export function damp(part: Part, hits: readonly Hit[], amount: number): void {
       const p = playOf(n);
       if (n.touch?.art) continue;
       if (recorded) p.art = recorded;
+      // The hand takes the brightness first: a hard damped note sounds as dull as a soft one.
+      else if (part.touch(n) > 0) p.layer = (p.layer ?? n.vel) * (1 - 0.6 * amount);
       // Without such recordings the short note is all that is heard of the hand, so it is there at any human touch.
       const short = recorded ? Math.min(1, part.touch(n)) : 1;
       p.release = 0.14 - 0.08 * amount;
