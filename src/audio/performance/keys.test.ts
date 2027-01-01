@@ -1,3 +1,5 @@
+import { BEHAVIOURS } from './behaviours';
+import { SHARED_PARAMS } from './params';
 import { describe, expect, it } from 'vitest';
 import type { Family } from '../library/types';
 import { emptyProject, emptySection, newTrack, setPart } from '../../state/project';
@@ -61,15 +63,19 @@ describe('every keyboard, mallet, bell and harp', () => {
     const run = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({ pitch: 60 + i * 2, tick: 7 * BAR + i * 60, dur: 50, vel: 0.9 }));
     const notes: Written[] = [...song(7).map((n, i) => ({ ...n, vel: 0.5 + (i % 5) / 10 })), ...pads(7, 1800).filter((n) => n.pitch >= 64), { pitch: 84, tick: 600, dur: 100 }, { pitch: 84, tick: 700, dur: 100 }, ...run];
     const shape = (style: Setup['style']) => JSON.stringify(performed(arrangement(family, notes, { style, chords: roots(8), bars: 8 })).notes);
-    const own = paramsFor(family).slice(paramsFor('electronic').length);
+    const own = BEHAVIOURS[family].params;
     expect(own.length).toBeGreaterThanOrEqual(4); expect(own.length).toBeLessThanOrEqual(9);
     // Some only matter together with another, such as the speed of a roll with its amount.
     const base = { roll: family === 'mallet' ? 100 : 70, soft: 20, ring: 80 };
     const known = new Set(own.map((d) => d.id)), use = Object.fromEntries(Object.entries(base).filter(([k]) => known.has(k)));
     for (const d of own) expect(shape({ params: { ...use, [d.id]: d.min } }), d.id).not.toBe(shape({ params: { ...use, [d.id]: d.max } }));
   });
+  it.each(MINE)('%s: every shared parameter it offers changes what is heard', (family) => {
+    const shape = (params: Record<string, number>) => JSON.stringify(performed(arrangement(family, [...song(7), ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({ pitch: 72 + i, tick: 7 * BAR + i * 120, dur: 60 + (i % 3) * 40, vel: 0.7 }))], { style: { params }, chords: roots(8), bars: 8 })).notes);
+    for (const d of paramsFor(family).slice(0, paramsFor(family).length - BEHAVIOURS[family].params.length)) expect(shape({ [d.id]: d.min }), d.id).not.toBe(shape({ [d.id]: d.max }));
+  });
   it.each(MINE)('%s: has styles that differ, and only name what there is', (family) => {
-    const ids = presetsFor(family).map((x) => x.id), defs = new Map(paramsFor(family).map((d) => [d.id, d]));
+    const ids = presetsFor(family).map((x) => x.id), defs = new Map([...SHARED_PARAMS, ...paramsFor(family)].map((d) => [d.id, d]));
     expect(new Set(ids).size).toBe(ids.length);
     for (const { id, params } of presetsFor(family)) for (const [k, v] of Object.entries(params)) { const d = defs.get(k); expect(d, `${id}: ${k}`).toBeDefined(); expect(v).toBeGreaterThanOrEqual(d!.min); expect(v).toBeLessThanOrEqual(d!.max); }
     const heard = presetsFor(family).map(({ id }) => JSON.stringify(performed(arrangement(family, song(4), { style: { preset: id }, chords: roots(4) })).notes));

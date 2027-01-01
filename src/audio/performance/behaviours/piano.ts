@@ -4,7 +4,7 @@ import { KEY_PARAMS as K, keyboard } from '../keyboard';
 import type { Behaviour } from '../types';
 
 export const piano: Behaviour = {
-  id: 'piano',
+  id: 'piano', without: ['articulation'],
   params: [
     K.voicing, K.inner, K.lead, K.roll, K.rollspeed, K.legato, K.pedal,
     { id: 'soft', name: 'Soft pedal', min: 0, max: 100, def: 0, unit: '%', group: 'Pedals' },

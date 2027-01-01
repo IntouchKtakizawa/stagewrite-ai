@@ -6,7 +6,7 @@ import type { Behaviour } from '../types';
 /** Loudness from which the tine comes close enough to the pickup to bark. */
 const BARK = 0.55;
 export const keys: Behaviour = {
-  id: 'keys',
+  id: 'keys', without: ['articulation'],
   params: [
     { id: 'bark', name: 'Bark on accents', min: 0, max: 150, def: 50, unit: '%', group: 'Hands' },
     { ...K.voicing, def: 80 }, K.inner, K.roll, K.rollspeed, K.legato, { ...K.pedal, def: 30 },

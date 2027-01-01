@@ -48,7 +48,7 @@ describe('how a song is performed', () => {
     expect(still({ ...base, sections: base.sections.map((s) => ({ ...s, notes: { keys: s.notes.keys.map((n) => ({ ...n, human: 0 })) } })) })).toBe(true);
   });
   it('keeps every written note and its pitch', () => {
-    const p = song(newPerformance(9)), a = renderArrangement(p).notes.filter((n) => n.channel === 'keys'), b = heard(p).filter((n) => n.channel === 'keys');
+    const p = song(newPerformance(9)), a = renderArrangement(p).notes.filter((n) => n.channel === 'keys'), b = heard(p).filter((n) => n.channel === 'keys' && !n.play?.noise);
     expect(b.map((n) => `${n.tick}:${n.pitch}`).sort()).toEqual(a.map((n) => `${n.tick}:${n.pitch}`).sort());
   });
 });

@@ -5,7 +5,7 @@ import { untilAgain } from '../hands';
 import type { Behaviour } from '../types';
 
 export const organ: Behaviour = {
-  id: 'organ', without: ['accent', 'velocity'],
+  id: 'organ', without: ['accent', 'velocity', 'articulation'],
   params: [
     { id: 'steady', name: 'Even strength', min: 0, max: 100, def: 100, unit: '%', group: 'Hands' },
     { id: 'legato', name: 'Overlap', min: 0, max: 120, def: 30, unit: 'ms', group: 'Hands' },
