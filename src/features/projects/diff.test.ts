@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { newInsert } from '../../audio/fx/registry';
 import { newClip } from '../../state/daw';
-import { newProject, newTrack } from '../../state/project';
+import type { NoteEvent } from '../../music/notes';
+import { choosePreset, chooseSet, newTake, setSectionTouch } from '../../state/playing';
+import { newProject, newTrack, withPlayers } from '../../state/project';
 import { parseProject, type Project } from '../../state/schema';
 import { describeChanges } from './diff';
 import { clock, factsOf } from './facts';
@@ -67,4 +69,22 @@ describe('what version 5 added', () => {
     ['Arpeggiator changed on "Voice"', { tracks: [{ ...base.tracks[0], arp: { order: 'up', rate: 240, octaves: 2, gate: 0.5 } }] }],
     ['Tracks arranged, named or coloured differently', { looks: { v: { hidden: true } } }],
   ])('is said: %s', (words, over) => { expect(said(over)).toBe(words); });
+});
+
+describe('how a song is played', () => {
+  const played = withPlayers(base), from = (p: Project, q: Project) => describeChanges(p, q).join('; ');
+  it('is named, each part by itself', () => {
+    expect(from(base, played)).toBe('Recorded instruments and a performance added');
+    expect(from(played, base)).toBe('Recorded instruments and the performance removed');
+    expect(from(played, choosePreset(played, null, 'live'))).toBe('Playing style of the song changed');
+    expect(from(played, chooseSet(played, 'bass', 'bass-upright'))).toBe('Recordings or playing style changed on "Bass"');
+    expect(from(played, setSectionTouch(played, played.sections[0].id, 0.5))).toBe(`Human touch changed in "${played.sections[0].name}"`);
+    expect(from(played, newTake(played))).toBe('Another take of the performance');
+  });
+  it('is named for single notes', () => {
+    const t = { ...newTrack('piano', 'Keys'), id: 'k' }, n = { id: 'n', pitch: 60, start: 0, dur: 240, vel: 90 }, song = (notes: NoteEvent[]): Project => ({ ...played, tracks: [t], sections: [{ ...played.sections[0], notes: { k: notes } }] });
+    expect(from(song([n]), song([{ ...n, art: 'staccato' }]))).toBe('1 note played in another way');
+    expect(from(song([n]), song([{ ...n, human: 0 }, { ...n, id: 'm', start: 240 }]))).toBe('1 note added; 1 note played in another way');
+    expect(from(song([{ ...n, art: 'staccato' }]), song([{ ...n, art: 'staccato' }]))).toBe('The same music');
+  });
 });
