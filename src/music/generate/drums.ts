@@ -159,13 +159,15 @@ function fill(kind: Fill, strokes: Stroke[], strength: number, seed: number): St
 // ---------- whole sections ----------
 
 /** The snare comes twice as often with every quarter of the build, and then everything stops for a beat. */
-function buildBar(place: Place, b: number, kick: Stroke[]): Stroke[] {
+function buildBar(place: Place, b: number, kick: Stroke[], snare: number): Stroke[] {
   const q = Math.min(3, Math.floor((b / place.bars) * 4)), gap = [4, 2, 1, 1][q], final = b === place.bars - 1, out: Stroke[] = [];
   for (let at = 0; at < (final ? 12 : 16); at += gap) {
     const way = (b * 16 + at) / (place.bars * 16);
-    out.push({ note: SNARE, at, vel: Math.round(52 + 62 * way * (0.75 + place.level * 0.25)), prob: 1, ...(q === 3 && (final || at >= 8) ? { roll: 2 } : {}) });
+    out.push({ note: SNARE, at, vel: Math.round((36 + 46 * way * (0.75 + place.level * 0.25)) * (q === 3 ? 0.85 : 1) * snare), prob: 1, ...(q === 3 && (final || at >= 8) ? { roll: 2 } : {}) });
   }
-  if (!final) out.push(...kick, ...[2, 6, 10, 14].map((at) => ({ note: HAT, at, vel: 70 + q * 8, prob: 1 })));
+  // The kick leaves before the end, so that it is missed by the time it comes back.
+  if (q < 3) out.push(...kick);
+  if (!final) out.push(...[2, 6, 10, 14].map((at) => ({ note: HAT, at, vel: 62 + q * 5, prob: 1 })));
   return out;
 }
 
@@ -186,7 +188,7 @@ export function drumBars(ctx: Ctx, place: Place, seed: number, kit: readonly Pad
     let feet = read(away ? other : kick, b, low, level, seed);
     if (away && r() < v && !style.plays.drop) feet = [...feet, { note: low, at: choose([6, 7, 11, 14, 15], seed, 'extra', b % 8, again), vel: 88, prob: 1 }];
     if (set.style === 'house' || set.style === 'techno' || set.style === 'edm') if (away && v > 0.5) feet = [...feet, { note: low, at: choose([11, 14, 15], seed, 'push', b % 8), vel: 84, prob: 1 }];
-    if (place.kind === 'build') { out.push(tidy(buildBar(place, b, g.club ? read(FOUR[0], b, low, level, seed) : feet), pads, steps)); continue; }
+    if (place.kind === 'build') { out.push(tidy(buildBar(place, b, g.club ? read(FOUR[0], b, low, level, seed) : feet, set.style === 'techno' ? 0.55 : 1), pads, steps)); continue; }
     const back = style.backbeat.filter((x) => Math.floor(x / 16) === b % 2).flatMap((x) => g.back.filter((_, i) => i === 0 || level > 0.62).map((note, i): Stroke => ({ note, at: x % 16, vel: (i ? 84 : 110) + (peak ? 6 : 0), prob: 1 })));
     let hats = read(hat, b, HAT, level, seed);
     // Strong passages also fill the gaps between the strokes of the hat.

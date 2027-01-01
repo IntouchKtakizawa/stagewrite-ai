@@ -147,7 +147,7 @@ export function writeTransitionPart(ctx: Ctx, place: Place, seed: number, sound:
     if (!out.length && crash !== undefined && place.last) out.push({ start: 0, dur: 480, pitch: crash, vel: 80 });
   } else if (isPeak(place.next) || place.kind === 'build' || (place.next && ctx.set.drumVariation > 0.6)) {
     const length = Math.min(place.ticks, place.bar * (place.kind === 'build' && place.bars >= 8 ? 8 : isPeak(place.next) ? 4 : 2));
-    out.push({ start: place.ticks - length, dur: length, pitch: sound.home, vel: touch(ctx, place, sound.rises ? 88 : 78) });
+    out.push({ start: place.ticks - length, dur: length, pitch: sound.home, vel: touch(ctx, place, sound.rises ? 74 : 70) });
   } else if (strong && !place.next) out.push({ start: 0, dur: place.bar, pitch: sound.home, vel: touch(ctx, place, 70) });
   return out.filter((n) => n.start >= 0 && n.start < place.ticks).sort((a, b) => a.start - b.start || a.pitch - b.pitch);
 }

@@ -63,7 +63,9 @@ export function writeBassPart(ctx: Ctx, place: Place, seed: number, kicks: reado
       hits.push({ at: k, len, vel: strong ? 112 : 102, pitch });
       // The slide: the note moves on while it sounds, and comes back with the next kick.
       if (len >= 5 && r('slide', k) < bold && k % (bar * 2) >= bar / 2) {
-        const last = hits[hits.length - 1], tail = grammar === 'slide' && len >= 8 && r('long', k) < 0.5 ? 4 : 2;
+        const last = hits[hits.length - 1], wish = grammar === 'slide' && len >= 8 && r('long', k) < 0.5 ? 4 : 2;
+        // Swing delays every second sixteenth, which would open a gap before a slide that lands there.
+        const tail = set.swing && (k + len - wish) % 2 ? wish + 1 : wish;
         const goal = r('goal', k) < 0.55 ? pitch + 12 : pitchesIn(scale, pitch + 2, pitch + 7).at(r('far', k) < 0.5 ? -1 : 0) ?? pitch + 12;
         last.len -= tail; last.tied = true;
         hits.push({ at: k + len - tail, len: tail, vel: 96, pitch: goal > low + 24 ? goal - 12 : goal });

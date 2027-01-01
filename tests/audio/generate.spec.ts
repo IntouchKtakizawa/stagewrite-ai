@@ -14,8 +14,10 @@ for (const style of STYLES) test(`${style} sounds`, async ({ page }) => {
     const render = (range: { start: number; end: number }, stem?: { project: unknown; mix: unknown }) => renderPcm(arr, { bpm: p.bpm, humanize: false, mix: stem?.mix ?? mix.mixLevels(p), sampleRate: rate, bits: 24, project: stem?.project ?? p, range }) as Promise<Float32Array[]>;
     const look = (pcm: Float32Array[]) => { let broken = 0, top = 0; for (const c of pcm) for (const v of c) { if (!Number.isFinite(v)) broken++; top = Math.max(top, Math.abs(v)); } const l = measureLoudness(pcm, rate); return { broken, top, lufs: +l.integrated.toFixed(1), peak: +l.truePeak.toFixed(1) }; };
     const kinds: string[] = p.sections.map((s: { id: string }) => p.recipe.sections[s.id]), peak = kinds.findLastIndex((k) => k === 'hook' || k === 'drop'), at = (i: number) => p.markers[i].tick as number;
-    const strong = { start: at(peak), end: at(peak) + 4 * bar }, whole = { start: 0, end: 4 * bar }, before = { start: Math.max(0, at(peak) - 2 * bar), end: at(peak) + bar };
+    const strong = { start: at(peak), end: at(peak) + 4 * bar }, whole = { start: 0, end: 4 * bar }, before = { start: Math.max(0, at(peak) - 2 * bar), end: at(peak) };
     const mixes = { beginning: look(await render(whole)), before: look(await render(before)), strong: look(await render(strong)) };
+    // The same passage without the limiter says how hard the limiter has to work.
+    const open = { ...p, strips: { ...p.strips, master: { ...p.strips.master, inserts: p.strips.master.inserts.filter((x: { type: string }) => x.type !== 'limiter') } } }, free = look(await render(strong, { project: open, mix: mix.mixLevels(open) }));
     const stems: { id: string; lufs: number; broken: number; here: boolean }[] = [];
     for (const s of stemsOf(p, arr, 'tracks')) {
       // A part that rests in the strongest passage is heard where it plays.
@@ -23,15 +25,19 @@ for (const style of STYLES) test(`${style} sounds`, async ({ page }) => {
       const { lufs, broken } = look(await render(here ? strong : { start: from, end: Math.min(arr.total, from + 4 * bar) }, s));
       stems.push({ id: s.id.slice(4), lufs, broken, here });
     }
-    return { mixes, stems, tracks: p.tracks.length };
+    return { free: free.peak, build: kinds[peak - 1] === 'build', mixes, stems, tracks: p.tracks.length };
   }, [style, SEED, MOOD] as const);
   const { strong } = r.mixes;
-  console.log(`${style}: ${Object.entries(r.mixes).map(([k, m]) => `${k} ${m.lufs} LUFS ${m.peak} dBTP`).join(', ')} | ${r.stems.map((s) => `${s.id} ${s.lufs}${s.here ? '' : '*'}`).join(', ')}`);
+  console.log(`${style}: free ${r.free}, ${Object.entries(r.mixes).map(([k, m]) => `${k} ${m.lufs} LUFS ${m.peak} dBTP`).join(', ')} | ${r.stems.map((s) => `${s.id} ${s.lufs}${s.here ? '' : '*'}`).join(', ')}`);
   for (const [name, m] of Object.entries(r.mixes)) {
     expect.soft(m.broken, name).toBe(0);
     expect.soft(m.top, name).toBeGreaterThan(0.01);
     expect.soft(m.peak, name).toBeLessThan(0);
   }
+  // The limiter catches strokes that stick out. It does not hold the whole mix down.
+  expect.soft(r.free, 'peak without the limiter').toBeLessThan(1);
+  // A drop is louder than the build that leads to it.
+  if (r.build) expect.soft(strong.lufs, 'the drop').toBeGreaterThan(r.mixes.before.lufs);
   // Loud enough to work with, and with room left for mastering.
   expect.soft(strong.lufs).toBeGreaterThan(-24); expect.soft(strong.lufs).toBeLessThan(-10);
   expect.soft(r.stems).toHaveLength(r.tracks);
