@@ -42,5 +42,5 @@ export default defineConfig({
   base: './',
   plugins: [react(), precache()],
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
-  test: { environment: 'node', include: ['src/**/*.test.ts'] },
+  test: { environment: 'node', include: ['src/**/*.test.ts', 'scripts/**/*.test.mjs'] },
 })
