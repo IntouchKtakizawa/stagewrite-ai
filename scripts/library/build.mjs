@@ -64,7 +64,6 @@ for (const it of items) {
   it.name = name; it.o = o;
   let x = highpass(it.x, o.highpass ?? (noise || o.unpitched ? 30 : Math.max(20, 440 * 2 ** ((it.midi - 69) / 12) * 0.5)));
   const begin = o.keepStart ? 0 : onset(x, { slow: o.slow, hold: o.lowStart ? (1.5 * RATE) / (440 * 2 ** ((it.midi - 69) / 12)) : 0 });
-  it.cut = begin;
   x = slice(x, begin, Math.min(ending(slice(x, begin, Infinity), o.floor) + begin, begin + (o.seconds ?? 8) * RATE));
   if (peak(x) < 1e-4 || x[0].length < RATE * 0.02) { problems.push(`${name}: silent`); it.drop = true; continue; }
   // How far out of tune it is, measured where it has settled. Trusted only when it is clear.

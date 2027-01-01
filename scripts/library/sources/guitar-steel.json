@@ -145,12 +145,20 @@
    "sha256": "a0ea824e0c63f6ed57a9dad75094682056fd9e3812060ce973cf44e1319d8de5",
    "bytes": 1054316
   },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/e2_vl3_rr3_1.wav": {
+   "sha256": "51ce7f1864d5a6853987c2a42334a6e7521614ad5b18efaa22d4dc99895648ed",
+   "bytes": 1054316
+  },
   "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/gb2_vl3_rr1_1.wav": {
    "sha256": "78552af86cda5faa6a7ff51e0b4704cf1d0ece70c9f14e0d501e3bfb824b5899",
    "bytes": 930284
   },
   "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/gb2_vl3_rr2_1.wav": {
    "sha256": "7a8157367f9bfd0c09b64d44a7b5d18ae911b5c38b053011cd73735e0eb2875c",
+   "bytes": 930284
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/gb2_vl3_rr3_1.wav": {
+   "sha256": "e6795c244c65bc017f73521775e7002213d0c468db81fda332978c59c8eaf2b8",
    "bytes": 930284
   },
   "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/a2_vl3_rr1_1.wav": {
@@ -173,12 +181,20 @@
    "sha256": "e77ab187c5101e8d00bcdad4f8acea79bc9bd902b11367b5bd74b99dba3bc6b7",
    "bytes": 930284
   },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/c3_vl3_rr3_1.wav": {
+   "sha256": "4350fa0c8a709a815a4c570d783c9486440f5640951568980dc65de8c11d86e9",
+   "bytes": 930284
+  },
   "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/eb3_vl3_rr1_1.wav": {
    "sha256": "d7e6c674bb26169e838b9caa343ec2e5b6b01355789eb4e34aa9c3ac2f075e24",
    "bytes": 930284
   },
   "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/eb3_vl3_rr2_1.wav": {
    "sha256": "0de55ef5f1d6b388c4fc2197bd220885fe73a3d5679b2214bff61eea793a20fd",
+   "bytes": 930284
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/eb3_vl3_rr3_1.wav": {
+   "sha256": "88efd2d47ca687d951de8af01a829c1618d74ea7ade4ab801385bf0f3ae59d7e",
    "bytes": 930284
   },
   "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/gb3_vl3_rr1_1.wav": {
@@ -189,6 +205,10 @@
    "sha256": "6fe129ea76eca69b46d1f7e524dbb0205197739bdf3c66b1439008edad22cd57",
    "bytes": 930284
   },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/gb3_vl3_rr3_1.wav": {
+   "sha256": "5961de87fd542c93c2349e290e661e47ef5b82c6354b8dbaf62b26c9512897e4",
+   "bytes": 930284
+  },
   "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/a3_vl3_rr1_1.wav": {
    "sha256": "19f33205cacc60b262a7effbd89fce37b2b03069e9c80f7c60a068a53df226d0",
    "bytes": 930284
@@ -197,8 +217,8 @@
    "sha256": "88de126f6eb244bf29bed3c28d8f17564f41f6ae971d656135db576f69fe0a42",
    "bytes": 930284
   },
-  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/gb3_vl3_rr3_1.wav": {
-   "sha256": "5961de87fd542c93c2349e290e661e47ef5b82c6354b8dbaf62b26c9512897e4",
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/a3_vl3_rr3_1.wav": {
+   "sha256": "390c1e86710beebdc57f36dc181d398139c436f69798e0054035328b2716e121",
    "bytes": 930284
   },
   "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/c4_vl3_rr1_1.wav": {
@@ -209,8 +229,8 @@
    "sha256": "928a774d1024ede22a723386198394016c3f36022f6f63117e3c53be59559030",
    "bytes": 930284
   },
-  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/a3_vl3_rr3_1.wav": {
-   "sha256": "390c1e86710beebdc57f36dc181d398139c436f69798e0054035328b2716e121",
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/c4_vl3_rr3_1.wav": {
+   "sha256": "e2bd4ca51d066534625e8d5472502130f3f6e5ea6db2e2f58bc9680b9d3970aa",
    "bytes": 930284
   },
   "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/eb4_vl3_rr1_1.wav": {
@@ -233,9 +253,9 @@
    "sha256": "cff92741490d8f9e7f4ba8177da451519cb34172c99237d8ac1cc2778cc63fbc",
    "bytes": 746948
   },
-  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/c3_vl3_rr3_1.wav": {
-   "sha256": "4350fa0c8a709a815a4c570d783c9486440f5640951568980dc65de8c11d86e9",
-   "bytes": 930284
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/gb4_vl3_rr3_1.wav": {
+   "sha256": "d758e4f9fa27c5f71b642b0c76f4f87a082a571a601c872651ade6ffb32041de",
+   "bytes": 744236
   },
   "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/a4_vl3_rr1_1.wav": {
    "sha256": "faeda4085d3f5a8b3a890b1c8fa9185faa3133acbc3a58423432161861f9b693",
@@ -245,9 +265,9 @@
    "sha256": "db9c82505e93ca68d95d5e845c55a4f3df43d0f504dea95fa7f5a300519160cc",
    "bytes": 744236
   },
-  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/gb2_vl3_rr3_1.wav": {
-   "sha256": "e6795c244c65bc017f73521775e7002213d0c468db81fda332978c59c8eaf2b8",
-   "bytes": 930284
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/a4_vl3_rr3_1.wav": {
+   "sha256": "1ff22bafbe3ccfff595283ec629d4cd0f554a826a96da5a48c92c93ff23acb38",
+   "bytes": 744236
   },
   "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/c5_vl3_rr1_1.wav": {
    "sha256": "40ce5a6ecb73699e90810ce9c11f0f1106df621dfb9a837ab9ec3fb44ba40c09",
@@ -257,9 +277,9 @@
    "sha256": "b58b3691febecc953978f98d918e2e46e543200f5e2c92f1b5c2e247d0f32553",
    "bytes": 744236
   },
-  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/eb3_vl3_rr3_1.wav": {
-   "sha256": "88efd2d47ca687d951de8af01a829c1618d74ea7ade4ab801385bf0f3ae59d7e",
-   "bytes": 930284
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/c5_vl3_rr3_1.wav": {
+   "sha256": "9223bdfebff30aa046b6f7944e3654c03573f38fef6749def1d6a94c188841f9",
+   "bytes": 744236
   },
   "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/eb5_vl3_rr1_1.wav": {
    "sha256": "9c405ad2d5a4859a8cbb66526d70bc277a1682bd17cd7296cfa81f0610c208de",
@@ -269,9 +289,9 @@
    "sha256": "0f47a63a4e380121035e447a8ff9977c825e1b49dba13add64c04777c940b3f8",
    "bytes": 620204
   },
-  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/e2_vl3_rr3_1.wav": {
-   "sha256": "51ce7f1864d5a6853987c2a42334a6e7521614ad5b18efaa22d4dc99895648ed",
-   "bytes": 1054316
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/eb5_vl3_rr3_1.wav": {
+   "sha256": "1fdb957a3f30924ce0ecfc85ed1a38d6a5f666a436137ce04d7abed84df9fc5c",
+   "bytes": 620204
   },
   "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/gb5_vl3_rr1_1.wav": {
    "sha256": "635456c316f2c86997702eee00a68decb04f67d2e63c2dc3c30b3689595e60b4",
@@ -281,9 +301,9 @@
    "sha256": "ce863a8c2f7062ac8e8eda8f92c711bc6bda6ee691e0cb56a29253b8d2d410ea",
    "bytes": 620204
   },
-  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/c5_vl3_rr3_1.wav": {
-   "sha256": "9223bdfebff30aa046b6f7944e3654c03573f38fef6749def1d6a94c188841f9",
-   "bytes": 744236
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/gb5_vl3_rr3_1.wav": {
+   "sha256": "3cf2b991a3194b34cf836930be2c51179546e3168191d135ac63318e574807e2",
+   "bytes": 620204
   },
   "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/a5_vl3_rr1_1.wav": {
    "sha256": "7f0a594904f09e0b267be4ed2d524c8c0c561f6b6ca00f6a3cff118067e37e5e",
@@ -293,9 +313,9 @@
    "sha256": "cdace145c9f3f6d398cbc18ab59531aaec07b8df54c519d232ee7bc91062e4f6",
    "bytes": 558188
   },
-  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/a4_vl3_rr3_1.wav": {
-   "sha256": "1ff22bafbe3ccfff595283ec629d4cd0f554a826a96da5a48c92c93ff23acb38",
-   "bytes": 744236
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/a5_vl3_rr3_1.wav": {
+   "sha256": "8404fdc5a2d7b3810a137232da1829ac32afc4b370cd298cb93f26c533ed69c9",
+   "bytes": 558188
   },
   "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/c6_vl3_rr1_1.wav": {
    "sha256": "84d15f81e0318e5c1d996fc8ba2b4eaa2733668d7306213091178d646b06dfe7",
@@ -724,26 +744,6 @@
   "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/c6_release_rr3_1.wav": {
    "sha256": "491d9b32b8b785d714698c4eb219c34fccb45ff76bb194bd5e0bde69c87f8cb4",
    "bytes": 23300
-  },
-  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/c4_vl3_rr3_1.wav": {
-   "sha256": "e2bd4ca51d066534625e8d5472502130f3f6e5ea6db2e2f58bc9680b9d3970aa",
-   "bytes": 930284
-  },
-  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/gb5_vl3_rr3_1.wav": {
-   "sha256": "3cf2b991a3194b34cf836930be2c51179546e3168191d135ac63318e574807e2",
-   "bytes": 620204
-  },
-  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/eb5_vl3_rr3_1.wav": {
-   "sha256": "1fdb957a3f30924ce0ecfc85ed1a38d6a5f666a436137ce04d7abed84df9fc5c",
-   "bytes": 620204
-  },
-  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/gb4_vl3_rr3_1.wav": {
-   "sha256": "d758e4f9fa27c5f71b642b0c76f4f87a082a571a601c872651ade6ffb32041de",
-   "bytes": 744236
-  },
-  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/a5_vl3_rr3_1.wav": {
-   "sha256": "8404fdc5a2d7b3810a137232da1829ac32afc4b370cd298cb93f26c533ed69c9",
-   "bytes": 558188
   }
  }
 }

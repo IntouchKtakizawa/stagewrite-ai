@@ -14,10 +14,12 @@ export function archtop(folder, signal, what) {
   const keys = ['e2', 'gb2', 'a2', 'c3', 'eb3', 'gb3', 'a3', 'c4', 'eb4', 'gb4', 'a4', 'c5', 'eb5', 'gb5', 'a5', 'c6'];
   // The second of its four layers is hardly brighter than the third, so its place goes to another take.
   const layers = [[1, [1, 40], [2, 3]], [3, [41, 92], [1, 3, 3]], [4, [93, 127], [2, 3]]];
+  // dB for keys of the middle layer where the microphone heard the next string much softer than the one before.
+  const lift = folder === 'acoustic' ? { gb4: 3, a4: 3, c5: 3, eb5: 1.5, gb5: 1 } : {};
   return {
     rev: 1, channels: 1, keepOdd: 0.4,
     files: [
-      ...layers.flatMap(([v, vel, tiers]) => keys.flatMap((n) => tiers.map((tier, i) => ({ url: file(`${n}_vl${v}_rr${i + 1}`), midi: keyOf(n), vel, tier, seconds: keyOf(n) < 48 ? 5.5 : keyOf(n) < 60 ? 5 : keyOf(n) < 72 ? 4 : 3 })))),
+      ...layers.flatMap(([v, vel, tiers]) => keys.flatMap((n) => tiers.map((tier, i) => ({ url: file(`${n}_vl${v}_rr${i + 1}`), midi: keyOf(n), vel, tier, ...(v === 3 && lift[n] ? { gain: lift[n] } : {}), seconds: keyOf(n) < 48 ? 5.5 : keyOf(n) < 60 ? 5 : keyOf(n) < 72 ? 4 : 3 })))),
       // Damped strings, from the lowest. They have no pitch, so each is played as it was recorded all along its string.
       ...[40, 45, 50, 55, 59, 64].flatMap((open, string) => [1, 2, 3, 4].map((i) => ({
         url: file(`mute_string${string + 1}_rr${i}`), art: 'dead', string, tier: i < 3 ? 1 : 2, midi: open + 2, keys: [open, open + 4], spots: [7, 12, 17].map((k) => [open + k, open + k - 2, open + k + 2 + (k === 17 ? 3 : 0)]),
