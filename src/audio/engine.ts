@@ -9,9 +9,13 @@ import { clicksIn, countInOf, metreAt, type Click } from '../music/metre';
 import { barTicks, COMMON_TIME, pulseTicks, STEP_TICKS, type TimeSignature } from '../music/timing';
 import { TempoMap } from '../music/tempo';
 import type { AudioClip, Insert, Patch } from '../state/daw';
+import type { Track } from '../state/schema';
+import type { Performance } from '../state/performance';
 import { loadShapes, readySound } from './clips/buffers';
-import { prepareLibrary } from './library/load';
-import { performed } from './performance';
+import { DRUM_KEYS, recordedFor } from './library/assign';
+import { infoOf } from './library/catalogue';
+import { loadNote, prepareLibrary } from './library/load';
+import { byHand, performed } from './performance';
 import { isOfApp, loadPatches, prepareNotes } from './instruments';
 import type { PatchNote } from './instruments/types';
 import type { DeskSpec } from './mix';
@@ -246,27 +250,46 @@ class Engine {
     this.desk.note({ instrument, pitch: midi, time, dur, vel }, channel);
   }
 
-  playDrum(voice: DrumVoice | 'crash', time: number, vel = 0.9) { this.desk.drum(voice, time, vel); }
+  playDrum(voice: DrumVoice | 'crash', time: number, vel = 0.9) {
+    const kit = recordedFor(this.performance, 'drums', 'drums'), pitch = DRUM_KEYS[voice][0];
+    if (!kit) { this.desk.drum(voice, time, vel); return; }
+    void this.ready(kit, pitch, vel).then((ok) => { if (ok) this.byHand(kit, { pitch, time: Math.max(time, this.ensure().currentTime), dur: 0.5, vel }, 'drums'); });
+  }
 
   click(time: number, level: Click) { this.desk.click(time, level); }
+
+  /** How the open song is performed: it decides which recordings play what has no sound of its own. */
+  performance: Performance | undefined;
+  /** What plays a track, also when it is not the one that the track names itself. */
+  soundOf(t: Pick<Track, 'id' | 'patch' | 'instrument' | 'kind'>): Patch | null { return t.patch ?? (t.kind === 'instrument' ? recordedFor(this.performance, t.id, t.instrument) : null); }
+  private async ready(patch: Patch, pitch: number, vel: number): Promise<boolean> {
+    if (patch.type === 'samples' && infoOf(patch.set)) return loadNote(patch.set, { pitch, vel }, this.ensure());
+    return !(await loadPatches([patch], this.ensure())).length;
+  }
+  /** A note that no song plays: its recordings take turns by themselves. */
+  private byHand(patch: Patch, n: PatchNote, channel: string) {
+    return this.desk.patchNote(patch, patch.type === 'samples' && !n.play && infoOf(patch.set) ? { ...n, play: byHand(channel, n.pitch) } : n, channel);
+  }
 
   /** Audition a single chord immediately. */
   async audition(chord: Chord, instrument: ChordInstrument): Promise<LoadResult> {
     const ctx = this.ensure();
     const res = await this.preload(instrument);
     const t = ctx.currentTime + 0.03;
-    const notes = voicingFor(chord, instrument);
+    const notes = voicingFor(chord, instrument), chords = recordedFor(this.performance, 'chords', instrument), bass = recordedFor(this.performance, 'bass', 'bass');
     const kind = INSTRUMENTS[instrument].kind;
     const strum = kind === 'guitar' || kind === 'ukulele' ? 0.022 : 0.004;
-    notes.forEach((n, i) => this.playNote(instrument, n, t + i * strum, 1.6, 0.75));
-    this.playNote('bass', bassNote(chord), t, 1.4, 0.6, 'bass');
+    if (chords) { const ok = await Promise.all(notes.map((n) => this.ready(chords, n, 0.6))), at = ctx.currentTime + 0.03; notes.forEach((n, i) => this.byHand(chords, { pitch: n, time: at + i * strum, dur: 1.6, vel: 0.6 }, 'chords')); res.failed += ok.filter((x) => !x).length; }
+    else notes.forEach((n, i) => this.playNote(instrument, n, t + i * strum, 1.6, 0.75));
+    if (bass) { if (await this.ready(bass, bassNote(chord), 0.5)) this.byHand(bass, { pitch: bassNote(chord), time: Math.max(t, ctx.currentTime + 0.01), dur: 1.4, vel: 0.5 }, 'bass'); }
+    else this.playNote('bass', bassNote(chord), t, 1.4, 0.6, 'bass');
     return res;
   }
 
   /** Sound one written note, for feedback while editing. */
   async preview(instrument: InstrumentId, pitch: number, vel = 0.75, channel = 'preview', seconds = 0.35, patch: Patch | null = null) {
     const ctx = this.ensure();
-    if (patch) { await loadPatches([patch], ctx); this.desk.patchNote(patch, { pitch, time: ctx.currentTime + 0.01, dur: seconds, vel }, channel); return; }
+    if (patch) { await this.ready(patch, pitch, vel); this.byHand(patch, { pitch, time: ctx.currentTime + 0.01, dur: seconds, vel }, channel); return; }
     if (isSampled(instrument)) await loadSamples([nearestSamples(instrument, pitch)[0].path], ctx);
     this.playNote(instrument, pitch, ctx.currentTime + 0.01, seconds, vel, channel);
   }
@@ -277,8 +300,8 @@ class Engine {
     // Given how far it bends, the note follows the wheels of a keyboard: see `wheel`.
     if (bend !== undefined) this.desk.performer(channel, bend);
     if (patch) {
-      void loadPatches([patch], ctx);
-      const voices = this.desk.patchNote(patch, { pitch, time: ctx.currentTime, dur: HOLD_SECONDS, vel }, channel);
+      void this.ready(patch, pitch, vel);
+      const voices = this.byHand(patch, { pitch, time: ctx.currentTime, dur: HOLD_SECONDS, vel }, channel);
       return () => voices.forEach((v) => (v.release ? v.release(ctx.currentTime) : v.stop(ctx.currentTime, 0.06)));
     }
     // Not waiting for a sample still loading: a late note is worse than a missing one.
@@ -289,8 +312,8 @@ class Engine {
 
   /** One note of a patch at a moment of the audio clock, for repeats that have to be even. */
   strike(channel: string, patch: Patch, n: PatchNote) {
-    void loadPatches([patch], this.ensure());
-    this.desk.patchNote(patch, n, channel);
+    void this.ready(patch, n.pitch, n.vel);
+    this.byHand(patch, n, channel);
   }
 
   /** Move a wheel under what is played by hand. */

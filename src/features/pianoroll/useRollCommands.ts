@@ -65,7 +65,7 @@ export function useRollCommands({ studio, notes, selected, grid, snap, bar, beat
     if (!track || engine.playing) return;
     // Hearing a whole chord helps; hearing a whole verse at once does not.
     const first = list.filter((n) => selected.has(n.id));
-    for (const n of first.filter((x) => x.start === first[0].start).slice(0, 6)) void engine.preview(track.instrument, n.pitch, n.vel / 127, undefined, undefined, track.patch);
+    for (const n of first.filter((x) => x.start === first[0].start).slice(0, 6)) void engine.preview(track.instrument, n.pitch, n.vel / 127, undefined, undefined, engine.soundOf(track));
   };
   const pitchEdit = (what: string, fn: (n: NoteEvent[]) => NoteEvent[]) => {
     const next = fn(notes);
@@ -132,7 +132,7 @@ export function useRollCommands({ studio, notes, selected, grid, snap, bar, beat
     }
     roll.current?.revealNext();
     selectNotes([notes[i].id]);
-    if (track && !engine.playing) void engine.preview(track.instrument, notes[i].pitch, notes[i].vel / 127, undefined, undefined, track.patch);
+    if (track && !engine.playing) void engine.preview(track.instrument, notes[i].pitch, notes[i].vel / 127, undefined, undefined, engine.soundOf(track));
   };
 
   const quantise = () => {
@@ -166,7 +166,7 @@ export function useRollCommands({ studio, notes, selected, grid, snap, bar, beat
     stamped.current = { ids: made.map((x) => x.id), pitch, low: n.pitch };
     edit((list) => placeNotes(list, made), { select: made.map((x) => x.id) });
     if (engine.playing) return;
-    for (const x of made) void engine.preview(track.instrument, x.pitch, x.vel / 127, undefined, undefined, track.patch);
+    for (const x of made) void engine.preview(track.instrument, x.pitch, x.vel / 127, undefined, undefined, engine.soundOf(track));
     const pass = activePass(segments, sectionIndex, engine.tick);
     if (pass && at + n.dur < pass.length) engine.seek(pass.start + at + n.dur);
   };

@@ -152,7 +152,7 @@ export function press(pitch: number, vel = 100, at = performance.now(), hand = t
   const track = host?.track, old = held.get(pitch);
   if (old) { if (!old.up) lifted(pitch, old, at); silence(pitch, old); }
   if (!track) { show(); return; }
-  const bend = steady(track) ? undefined : bendOf(track), release = engine.hold(track.instrument, pitch, vel / 127, 'preview', track.patch, bend);
+  const bend = steady(track) ? undefined : bendOf(track), release = engine.hold(track.instrument, pitch, vel / 127, 'preview', engine.soundOf(track), bend);
   // Starting the song makes the channel anew, with its wheels at rest.
   if (bend !== undefined) for (const [control, value] of wheels) if (value !== restOf(control)) engine.wheel(control, value, bend);
   held.set(pitch, { release, at, vel, trackId: track.id, spot: spotOf(at), run: engine.playing ? run : -1, recording: state.armed && engine.playing, hand, up: false });

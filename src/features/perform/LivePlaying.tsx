@@ -17,11 +17,10 @@ export function LivePlaying() {
   const instrument = track?.instrument, patch = track?.patch;
   useEffect(() => {
     if (!on || !instrument) return;
-    if (!patch) { void engine.preload(instrument); return; }
     // Its controls may be turning at this moment: get ready when they come to rest.
-    const wait = setTimeout(() => { void warmPatch(patch, engine.ensure()); }, 250);
+    const wait = setTimeout(() => { const sound = engine.soundOf(track); if (sound) void warmPatch(sound, engine.ensure()); else void engine.preload(track.instrument); }, 250);
     return () => clearTimeout(wait);
-  }, [on, instrument, patch]);
+  }, [on, instrument, patch, track]);
   const quantise = useLive((s) => s.quantise);
   useCommands([
     { id: 'perform.keep', label: 'Keep what was just played', menu: 'Notes', group: 'play', keys: ['Shift+R'], run: capture },

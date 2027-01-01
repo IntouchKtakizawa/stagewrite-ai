@@ -158,6 +158,8 @@ export default function App({ report }: { report: StartReport }) {
   const replacing = useRef<((song: Project) => AudioClip[]) | null>(null);
   /** Whether that recording goes round the loop. Punching in goes straight through. */
   const looping = useRef(false);
+  // Before anything of the song is heard, also by hand.
+  useEffect(() => { engine.performance = p.performance; }, [p.performance]);
   useEffect(() => {
     if (auditioning) return;
     const clips = getRecording().status === 'recording' ? replacing.current?.(p) : undefined;

@@ -111,7 +111,7 @@ function Editor({ arrangement, track }: { arrangement: Arrangement; track: Track
   const callbacks: Callbacks = {
     commit: (list, select) => { commit(() => list, { select: select ?? undefined }); },
     select: (ids) => selectNotes(ids),
-    audition: (pitch, vel = 90) => { void engine.preview(track.instrument, pitch, vel / 127, undefined, undefined, track.patch); },
+    audition: (pitch, vel = 90) => { void engine.preview(track.instrument, pitch, vel / 127, undefined, undefined, engine.soundOf(track)); },
     chord: (i) => auditionChord(section.chords[i]),
     seek: (tick) => { const pass = activePass(segments, sectionIndex, engine.tick); if (pass) engine.seek(pass.start + Math.min(tick, pass.length - 1)); },
     loop: (range) => { const pass = activePass(segments, sectionIndex, engine.tick); if (pass) setLoop(studio, pass, range); },
