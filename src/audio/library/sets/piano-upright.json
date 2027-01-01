@@ -1,0 +1,53 @@
+{
+ "id": "piano-upright",
+ "rev": 1,
+ "name": "Upright piano",
+ "short": "Upright",
+ "family": "piano",
+ "about": "A Knight upright, recorded from where the player sits. Two loudnesses, with the sound of the dampers and the pedal.",
+ "tags": [
+  "acoustic",
+  "folk",
+  "indie",
+  "pop",
+  "ragtime"
+ ],
+ "range": [
+  21,
+  108
+ ],
+ "home": 60,
+ "like": "piano",
+ "gm": 0,
+ "articulations": [
+  "sustain"
+ ],
+ "layers": 2,
+ "robins": 1,
+ "recordings": 72,
+ "spacing": 6,
+ "bytes": [
+  4542048,
+  10767361,
+  11131270
+ ],
+ "source": {
+  "title": "Versilian Community Sample Library: Upright Piano, Knight",
+  "author": "Simon Dalzell and Versilian Studios",
+  "url": "https://github.com/sgossner/VCSL",
+  "version": "7f9e4b50cf48",
+  "licence": "CC0-1.0",
+  "credit": "Upright piano sampled by Simon Dalzell for Versilian Studios",
+  "changes": "Every other recorded key, shortened, evened out and stored as 16-bit FLAC."
+ },
+ "sound": {
+  "level": -5,
+  "borrow": true,
+  "release": 0.2,
+  "undamped": 90,
+  "sense": 28,
+  "releaseLevel": -4,
+  "resonance": -26,
+  "voices": 64
+ }
+}

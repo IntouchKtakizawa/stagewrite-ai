@@ -1,0 +1,86 @@
+{
+ "id": "kalimba",
+ "source": {
+  "title": "Versilian Community Sample Library: Kalimba, Tanzania",
+  "author": "Versilian Studios",
+  "url": "https://github.com/sgossner/VCSL",
+  "version": "7f9e4b50cf48",
+  "licence": "CC0-1.0",
+  "credit": "Kalimba from the Versilian Community Sample Library",
+  "changes": "Tuned to equal temperament, evened out and stored as 16-bit FLAC."
+ },
+ "files": {
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_G1_k12_50_100_rr2.wav": {
+   "sha256": "6cfea58f2b7fc1112bdd05431822080b1c578a7a6637dd1f8af8384c0d0780d3",
+   "bytes": 1281556
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_B1_k13_50_100_rr2.wav": {
+   "sha256": "ce548b5b3cb20b0306dfee89d0c6ef87cb912b898c5314bc3e19ab512e7d0c7b",
+   "bytes": 1567306
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_C%232_k10_50_100_rr2.wav": {
+   "sha256": "b83ae7fbeec7691e6b6dbfe3c753bca1e21dc79cc7b3379b2d3756e55846e400",
+   "bytes": 1720294
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_D%232_k14_50_100_rr2.wav": {
+   "sha256": "5228eeeab0af256d8943b0facb0bc1ad61f3454654b6f2c7a6c8fe30c1ba367e",
+   "bytes": 1285486
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_F2_k9alt_50_100_rr2.wav": {
+   "sha256": "7d287dc67cccfd0fa319a9c944997999ced2a0ef8143b74f1f2e4b1fcf1a8028",
+   "bytes": 1038820
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_G2_k15_50_100_rr2.wav": {
+   "sha256": "eb0b02df1951277ccccefdfdf7689e360c4303cbbdafce9880ddc7d1d7735c4e",
+   "bytes": 1562464
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_A%232_k8_50_100_rr2.wav": {
+   "sha256": "35df63d5f879097273978f00c4554d82e6c3126c0572077eebd8319d01640414",
+   "bytes": 1519282
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_C%233_k16_50_100_rr2.wav": {
+   "sha256": "8bf3cbb5812176bd37529babb994123667fa410a837159549795e573e59b8906",
+   "bytes": 925192
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_D%233_k7_50_100_rr2.wav": {
+   "sha256": "fa56975960f9dc2dce8b092cf80fd77a18c8273e4a880d62996576a95176a7af",
+   "bytes": 1234402
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_F3_k17_50_100_rr2.wav": {
+   "sha256": "1dd82312d3202a7cb8e28efe0cbe9e8c1bb3bc65b6a9916da709d169e2491b14",
+   "bytes": 927430
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_G3_k6_50_100_rr2.wav": {
+   "sha256": "f66bcdf337dec1ef6a73aad8dc3e3345a91e37e27679aaa60b640b26f5be1c4c",
+   "bytes": 962998
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_A%233_k18_50_100_rr2.wav": {
+   "sha256": "4982936107dca7fbe370c1f78e3a8c2c609e0700938ff4a391fc7ecdf7c3523d",
+   "bytes": 675160
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_C%234_k5_50_100_rr2.wav": {
+   "sha256": "2d2be2152d784f8013ded81ff863f4d0c5775d546bc1d61723d0c04f25426e45",
+   "bytes": 716518
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_D%234_k4_50_100_rr2.wav": {
+   "sha256": "f2fa1fe9513e2552ad60b610e5553d1651c11912d74a1d3e2301d4400ea544b5",
+   "bytes": 537622
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_D%234_k20_50_100_rr2.wav": {
+   "sha256": "1436da47f7a0416302c0cc423328dd08303cd850df2a4b6457de6440a270ba06",
+   "bytes": 488326
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_F4_k21_50_100_rr2.wav": {
+   "sha256": "f241c9d2a2b97561f63c455744f9ea99f70a1e7a0cc7c500a8d9161b9d5f5ab2",
+   "bytes": 481162
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_G4_k22_50_100_rr2.wav": {
+   "sha256": "59fef12af5bf667cd7b3d12454e62377ac47f6893de416fc9f6e12f30043495b",
+   "bytes": 554566
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_B4_k23_50_100_rr2.wav": {
+   "sha256": "ae7d7acce2ea9a222f8105542ba940bb546876c3cbaa23fec790cbc9c7731fc1",
+   "bytes": 318232
+  }
+ }
+}

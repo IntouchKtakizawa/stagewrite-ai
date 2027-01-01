@@ -51,4 +51,12 @@ describe('how a song is performed', () => {
     const p = song(newPerformance(9)), a = renderArrangement(p).notes.filter((n) => n.channel === 'keys'), b = heard(p).filter((n) => n.channel === 'keys' && !n.play?.noise);
     expect(b.map((n) => `${n.tick}:${n.pitch}`).sort()).toEqual(a.map((n) => `${n.tick}:${n.pitch}`).sort());
   });
+  it('plays only the channel that changed again, and everything else just as it was', () => {
+    const p = song(newPerformance(5)), before = heard(p), key = p.sections[0].id;
+    const moved = { ...p, sections: p.sections.map((s) => (s.id === key ? { ...s, notes: { keys: s.notes.keys.map((n, i) => (i ? n : { ...n, pitch: n.pitch + 1 })) } } : s)) };
+    const after = heard(moved), others = (l: readonly PerformedNote[]) => l.filter((n) => n.channel !== 'keys');
+    expect(others(after).every((n, i) => n === others(before)[i])).toBe(true);
+    expect(after.filter((n) => n.channel === 'keys')).not.toEqual(before.filter((n) => n.channel === 'keys'));
+    expect(heard(structuredClone(p))).toEqual(before);
+  });
 });

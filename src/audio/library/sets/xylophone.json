@@ -1,0 +1,48 @@
+{
+ "id": "xylophone",
+ "rev": 1,
+ "name": "Xylophone",
+ "family": "mallet",
+ "about": "An orchestral xylophone played with hard rubber mallets, at three loudnesses. Short and bright.",
+ "tags": [
+  "acoustic",
+  "orchestral",
+  "playful"
+ ],
+ "range": [
+  64,
+  108
+ ],
+ "home": 79,
+ "like": "vibraphone",
+ "gm": 13,
+ "articulations": [
+  "sustain"
+ ],
+ "layers": 3,
+ "robins": 1,
+ "recordings": 45,
+ "spacing": 3,
+ "bytes": [
+  397549,
+  689810,
+  1763346
+ ],
+ "source": {
+  "title": "University of Iowa Musical Instrument Samples: Xylophone, hard rubber mallets",
+  "author": "Lawrence Fritts, Electronic Music Studios, University of Iowa",
+  "url": "https://theremin.music.uiowa.edu/MIS.html",
+  "version": "pre-2012",
+  "licence": "Iowa MIS",
+  "credit": "Xylophone from the University of Iowa Electronic Music Studios",
+  "changes": "Every third key cut out of runs, tuned, evened out and stored as 16-bit FLAC."
+ },
+ "sound": {
+  "level": -9,
+  "borrow": true,
+  "release": 0.3,
+  "rings": true,
+  "sense": 28,
+  "voices": 32
+ }
+}

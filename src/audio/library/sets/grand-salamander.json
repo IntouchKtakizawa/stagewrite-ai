@@ -42,6 +42,7 @@
  },
  "sound": {
   "level": -5,
+  "borrow": true,
   "release": 0.22,
   "undamped": 90,
   "sense": 30,

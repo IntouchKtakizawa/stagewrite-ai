@@ -1,0 +1,86 @@
+{
+ "id": "crotales",
+ "source": {
+  "title": "University of Iowa Musical Instrument Samples: Crotales",
+  "author": "Lawrence Fritts, Electronic Music Studios, University of Iowa",
+  "url": "https://theremin.music.uiowa.edu/MIS.html",
+  "version": "pre-2012",
+  "licence": "Iowa MIS",
+  "credit": "Crotales from the University of Iowa Electronic Music Studios",
+  "changes": "Every third key, tuned, cut after nine seconds, in mono, evened out and stored as 16-bit FLAC."
+ },
+ "files": {
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/crotales/crotale.C6.ff.aif": {
+   "sha256": "5491f0afcbb8edc6d4ba8233b6024908d3f80fb4747aa5bcc1cf13b8e5179681",
+   "bytes": 4685332
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/crotales/crotale.Eb6.ff.aif": {
+   "sha256": "f9441697326ce3c269338e4e388c5d6b86f01cbe671b7e4fab10dcfdc606c7d7",
+   "bytes": 3996076
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/crotales/crotale.Gb6.ff.aif": {
+   "sha256": "e9c1cc6b38fc916bb0617951a5b226e886f0909f6fd97edd9058b8de4eb3446a",
+   "bytes": 3982186
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/crotales/crotale.A6.ff.aif": {
+   "sha256": "4a76edde2a95b79a332f8896f16bfdbd609e073d1acd0b380edd1a5f67bf7daa",
+   "bytes": 2799844
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/crotales/crotale.C7.ff.aif": {
+   "sha256": "e37a917375a3b2db0e1abbbd971b8f20149fa60e8a01a032d312778f202a478a",
+   "bytes": 1759222
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/crotales/crotale.Eb7.ff.aif": {
+   "sha256": "9a395d2223017736769d3352fbc443e897f697faa8834b950b93b984b107cf89",
+   "bytes": 2079538
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/crotales/crotale.Gb7.ff.aif": {
+   "sha256": "81f940f017d103bc4ad4e6fa44f49a47e59321664fb1545a97ba6fe4c2e8f8e2",
+   "bytes": 2017138
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/crotales/crotale.A7.ff.aif": {
+   "sha256": "a18bd2ad143656f2cec6818cd542e2f01869fa24622f7efb60e3b35d1b69d2eb",
+   "bytes": 1902286
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/crotales/crotale.C8.ff.aif": {
+   "sha256": "736ab9cb38f29640cad738b8a7c603cdb8f96e52fc78842c2eaa8f2cee06d8a3",
+   "bytes": 964480
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/crotales/crotale.C6.pp.aif": {
+   "sha256": "506cd3d7693b63e88174967386a3d496ca6bc3a18f9da98f3fbcd4bcfbfcdabf",
+   "bytes": 3915190
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/crotales/crotale.Eb6.pp.aif": {
+   "sha256": "feb4fd4ff6ebc3f19a5350fa2a9a2546ae2f8406155ba429882ab97d557cb2ca",
+   "bytes": 2619880
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/crotales/crotale.Gb6.pp.aif": {
+   "sha256": "aaef313e3fd2a40714afe3cbeacc6d4f462a32510a759afb85fa819ee9af5ab6",
+   "bytes": 2932138
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/crotales/crotale.A6.pp.aif": {
+   "sha256": "0016cf1a76f7869a39e9a8c048d410123a8d51c43e97dbeef270729d825ac28b",
+   "bytes": 1990312
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/crotales/crotale.C7.pp.aif": {
+   "sha256": "ef044adb9594a03e26f382329268d941c282a993fd23b6da9f8334128290eb33",
+   "bytes": 1426102
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/crotales/crotale.Eb7.pp.aif": {
+   "sha256": "9e94b12a7b9242593132a89334f1bec8807509e94b75e2e82591f70a492406f9",
+   "bytes": 1365496
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/crotales/crotale.Gb7.pp.aif": {
+   "sha256": "f5baab29b9a8c8d01ab8a52035dca581435e95e4878213f3bbc1a928bb1dcf1b",
+   "bytes": 1746628
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/crotales/crotale.A7.pp.aif": {
+   "sha256": "533f902b6bf57a977223d509c36b0b099370c4b75b30bbb5022830f3e9e55ec3",
+   "bytes": 1483828
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/crotales/crotale.C8.pp.aif": {
+   "sha256": "9256b850e8d60b9ba88de128e093123a599ba043a46b5a061a8ebd3fe23c1696",
+   "bytes": 606165
+  }
+ }
+}

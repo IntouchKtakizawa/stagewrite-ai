@@ -1,0 +1,62 @@
+{
+ "id": "glockenspiel",
+ "source": {
+  "title": "University of Iowa Musical Instrument Samples: Bells, plastic mallets",
+  "author": "Lawrence Fritts, Electronic Music Studios, University of Iowa",
+  "url": "https://theremin.music.uiowa.edu/MIS.html",
+  "version": "pre-2012",
+  "licence": "Iowa MIS",
+  "credit": "Orchestra bells from the University of Iowa Electronic Music Studios",
+  "changes": "Every third key cut out of runs, tuned, cut after five seconds, in mono, evened out and stored as 16-bit FLAC."
+ },
+ "files": {
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Bells/bells.plastic.mf.C5B5.aif": {
+   "sha256": "3b10291445f639fadcb6f4bb0eedbc69f92152557996538977d056c46dddeeff",
+   "bytes": 41727748
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Bells/bells.plastic.mf.C6B6.aif": {
+   "sha256": "d14f1a0e0e4178d32338b44404ba0b99700523eaecee00cded7feef10a4722c2",
+   "bytes": 56183242
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Bells/bells.plastic.mf.C7B7.aif": {
+   "sha256": "c8e8c5f61648ffe3e4f674a4ded5e346c7568fc0fc3836f7f75dcca2fefa6dbd",
+   "bytes": 32215018
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Bells/bells.plastic.mf.C8E8.aif": {
+   "sha256": "c20118db0808db58a69d695ea1284e0f2d35c9fe4d84e683112b75b04e5ca85d",
+   "bytes": 8261266
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Bells/bells.plastic.ff.C5B5.aif": {
+   "sha256": "2a61eec29e0bc6bbaa96b8bd6d13d0899d35f82f6a683f7e6503f306ed1d5451",
+   "bytes": 43135122
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Bells/bells.plastic.ff.C6B6.aif": {
+   "sha256": "b1f1d701e3151f7c03620041cadfdcfbcdf830aad1b25f52e1f7225819091d79",
+   "bytes": 48508762
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Bells/bells.plastic.ff.C7B7.aif": {
+   "sha256": "2abacdfb19216c3fd2439a88b2178533c84252689d93084ede44158b03d22be3",
+   "bytes": 34342852
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Bells/bells.plastic.ff.C8E8.aif": {
+   "sha256": "8aca220132e9025decaa21943ffdd56fff69b1480c8d0cc7cc8bc7f0db13d677",
+   "bytes": 9829486
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Bells/bells.plastic.pp.C5B5.aif": {
+   "sha256": "ac09e4c28c16c87b33aa79956f3ca6f2000f241107ac7158e399fb56d197cfdc",
+   "bytes": 37060714
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Bells/bells.plastic.pp.C6B6.aif": {
+   "sha256": "8d92ca4f581b47404103e1510bb4b23ae732f65793773f851ac413acf43835b7",
+   "bytes": 47065540
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Bells/bells.plastic.pp.C7B7.aif": {
+   "sha256": "b9df47b0f9ae3ad845233ef8637d2267d331ae870023a793d8f4995646711015",
+   "bytes": 25334590
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Bells/bells.plastic.pp.C8E8.aif": {
+   "sha256": "020841c7e2d01c1fe899c72db737fb8e0b439c72979d672c11ab2c27395fdf0b",
+   "bytes": 6124962
+  }
+ }
+}
