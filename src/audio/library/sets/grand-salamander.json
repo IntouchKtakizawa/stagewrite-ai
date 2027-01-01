@@ -38,7 +38,7 @@
   "version": "3382bf9496bb",
   "licence": "Public domain",
   "credit": "Salamander Grand Piano by Alexander Holm",
-  "changes": "Five of sixteen loudnesses, shortened, evened out and stored as 16-bit FLAC."
+  "changes": "Five of sixteen loudnesses, shortened, evened out and stored as 16-bit FLAC. The files come from the copy at github.com/sfzinstruments/SalamanderGrandPiano, which still carries the older CC BY 3.0 text; the maker declared the recordings public domain on 4 March 2022."
  },
  "sound": {
   "level": -5,

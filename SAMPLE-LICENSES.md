@@ -14,6 +14,16 @@ Files under `public/samples/piano`, `public/samples/bass`, and `public/samples/g
 
 Until that is settled, StageWrite treats the files as CC BY 3.0 US, which is the more careful reading, and suggests a credit.
 
+The notice of the MIT licence, so that both readings are met:
+
+FluidR3, Copyright (c) 2000-02 Frank Wen
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 ## Ukulele
 
 Files under `public/samples/ukulele` (re-encoded from FLAC to AAC) are selected recordings from FreePats `ukulele1`, recorded by Mateusz Dąbrowski from a Flight Fireball tenor ukulele.
@@ -29,6 +39,7 @@ Files under `public/samples/drums`, including the added snare and hi-hat articul
 - Source: https://github.com/teropa/drumkit
 - Detailed sample credits: https://github.com/teropa/drumkit#license
 - DWSD's pack: https://freesound.org/people/DWSD/packs/11575/ (the sounds opened there are under CC BY 3.0, https://creativecommons.org/licenses/by/3.0/)
+- Changes: They are the files of the `@teropa/drumkit` package, where they are stored as MP3; StageWrite did not change them further.
 - Code licence: MIT
 - Sample licences: CC BY and CC0 as listed by the source project
 
@@ -123,7 +134,7 @@ Written by `scripts/library/credits.mjs` from `src/audio/library/sets`. The exac
 | Drawbar organ (emulated) | `organ-drawbar@1` | 16 | 2.0 MB | [FreePats Drawbar Organ Emulation](https://freepats.zenvoid.org/Organ/electric-organ.html) | Roberto, for the FreePats project | CC0-1.0 | `2019-07-12` |
 | Pipe organ | `organ-pipe@1` | 42 | 8.0 MB | [Versilian Community Sample Library: Pipe Organ](https://github.com/sgossner/VCSL) | Simon Dalzell and Versilian Studios | CC0-1.0 | `7f9e4b50cf48` |
 | Hand percussion | `percussion@1` | 135 | 5.4 MB | [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) | Virtuosity Musical Instruments | CC0-1.0 | `9f04cf9a7345` |
-| Soft piano | `piano-soft@1` | 46 | 8.2 MB | [Osiris Piano](https://github.com/sfzinstruments/Osiris_Piano) | Versilian Studios and Karoryfer Lecolds | CC0-1.0 | `18c6afccb60c` |
+| Soft piano | `piano-soft@1` | 23 | 4.0 MB | [Osiris Piano](https://github.com/sfzinstruments/Osiris_Piano) | Versilian Studios and Karoryfer Lecolds | CC0-1.0 | `18c6afccb60c` |
 | Upright piano | `piano-upright@1` | 72 | 11.1 MB | [Versilian Community Sample Library: Upright Piano, Knight](https://github.com/sgossner/VCSL) | Simon Dalzell and Versilian Studios | CC0-1.0 | `7f9e4b50cf48` |
 | Alto saxophone | `sax-alto@1` | 44 | 8.0 MB | [Weresax](https://github.com/sfzinstruments/karoryfer.weresax) | Karoryfer Samples | CC0-1.0 | `a4d756b21d2a` |
 | String section | `string-section@1` | 173 | 19.1 MB | [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) | Versilian Studios, recorded by Sam Gossner and Simon Dalzell | CC0-1.0 | `52ceb8232052` |
@@ -136,7 +147,7 @@ Written by `scripts/library/credits.mjs` from `src/audio/library/sets`. The exac
 | Vibraphone | `vibraphone@1` | 31 | 3.9 MB | [University of Iowa Musical Instrument Samples: Vibraphone, sustained](https://theremin.music.uiowa.edu/MIS.html) | Lawrence Fritts, Electronic Music Studios, University of Iowa | Iowa MIS | `pre-2012` |
 | Viola section | `viola-section@1` | 72 | 4.8 MB | [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) | Versilian Studios, recorded by Sam Gossner and Simon Dalzell | CC0-1.0 | `52ceb8232052` |
 | Solo violin | `violin@1` | 128 | 11.0 MB | [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) | Versilian Studios, recorded by Sam Gossner and Simon Dalzell | CC0-1.0 | `52ceb8232052` |
-| Wurlitzer EP203W | `wurly-ep200@1` | 43 | 4.7 MB | [Wurlitzer EP200 Electric Piano v1.1](https://github.com/sfzinstruments/GregSullivan.E-Pianos) | Greg Sullivan | CC-BY-3.0 | `8c3e581acda3` |
+| Wurlitzer EP203W | `wurly-ep200@1` | 43 | 4.7 MB | [Wurlitzer EP200 Electric Piano v1.1](https://github.com/sfzinstruments/GregSullivan.E-Pianos) | Greg Sullivan | [CC-BY-3.0](https://creativecommons.org/licenses/by/3.0/) | `8c3e581acda3` |
 | Xylophone | `xylophone@1` | 45 | 1.8 MB | [University of Iowa Musical Instrument Samples: Xylophone, hard rubber mallets](https://theremin.music.uiowa.edu/MIS.html) | Lawrence Fritts, Electronic Music Studios, University of Iowa | Iowa MIS | `pre-2012` |
 
 What was changed, and the credit that goes with a song:
@@ -153,7 +164,7 @@ What was changed, and the credit that goes with a song:
 - Flute: One of two microphones. Shortened, tuned and evened out. Long notes are blended into themselves so that they can be held. Stored as FLAC with 14 bits. Credit: `VSCO 2 Community Edition by Versilian Studios`
 - French horn: One of two microphones. Shortened, tuned and evened out. Long notes are blended into themselves so that they can be held. Stored as FLAC with 14 bits. Credit: `VSCO 2 Community Edition by Versilian Studios`
 - Glockenspiel: Every third key cut out of runs, tuned, cut after five seconds, in mono, evened out and stored as 16-bit FLAC. Credit: `Orchestra bells from the University of Iowa Electronic Music Studios`
-- Concert grand: Five of sixteen loudnesses, shortened, evened out and stored as 16-bit FLAC. Credit: `Salamander Grand Piano by Alexander Holm`
+- Concert grand: Five of sixteen loudnesses, shortened, evened out and stored as 16-bit FLAC. The files come from the copy at github.com/sfzinstruments/SalamanderGrandPiano, which still carries the older CC BY 3.0 text; the maker declared the recordings public domain on 4 March 2022. Credit: `Salamander Grand Piano by Alexander Holm`
 - Hollowbody electric guitar: The black guitar at every third key, up to four takes, tuned, evened out and stored as 16-bit FLAC.
 - Flat-top steel guitar: Tuned, evened out, faded at the end in place of a loop, and stored as 16-bit FLAC.
 - Jazz guitar: The sound of the pickup: three of four loudnesses and up to three of four takes, tuned, shortened, evened out and stored as 16-bit FLAC.
@@ -170,7 +181,7 @@ What was changed, and the credit that goes with a song:
 - Drawbar organ (emulated): Evened out and stored as 16-bit FLAC. Credit: `Drawbar organ emulation by Roberto for FreePats, made with setBfree`
 - Pipe organ: Looped, evened out and stored as 16-bit FLAC. Credit: `Pipe organ sampled by Simon Dalzell of Ivy Audio for Versilian Studios`
 - Hand percussion: The middle pair of microphones, and the pair above the kit for the timbales, wood blocks and cuica. Shortened, evened out and stored as FLAC with 14 bits. Credit: `Percussion of Virtuosity Drums`
-- Soft piano: One of three pairs of microphones and half of the white keys, shortened, evened out and stored as 16-bit FLAC. Credit: `Osiris Piano by Versilian Studios and Karoryfer Lecolds`
+- Soft piano: One of three pairs of microphones, the harder of two strengths and half of the white keys, shortened, evened out and stored as 16-bit FLAC. Credit: `Osiris Piano by Versilian Studios and Karoryfer Lecolds`
 - Upright piano: Every other recorded key, shortened, evened out and stored as 16-bit FLAC. Credit: `Upright piano sampled by Simon Dalzell for Versilian Studios`
 - Alto saxophone: The condenser microphone of the alto, every third key. Shortened, tuned and evened out. Long notes are blended into themselves so that they can be held. Stored as FLAC with 14 bits. Credit: `Weresax by Karoryfer Samples`
 - String section: Four instruments put together on one keyboard. Shortened, tuned and evened out. Long notes are blended into themselves so that they can be held. Stored as FLAC with 14 bits. Credit: `VSCO 2 Community Edition by Versilian Studios`

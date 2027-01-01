@@ -90,9 +90,9 @@ export function SettingsPanel({ prefs, onClose }: { prefs: Prefs; onClose: () =>
             <li>Recorded electric piano: samples are from <Out to="https://github.com/sfzinstruments/jlearman.jRhodes3d">jRhodes3d - https://github.com/sfzinstruments/jlearman.jRhodes3d</Out> by Jeffrey Learman, <Out to="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</Out>, shortened, tuned and levelled for this app. Your songs need no credit for it</li>
             <li>Recorded clean guitar: <Out to="https://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html">FreePats</Out>, CC0 1.0</li>
             <li>Recorded drums: <Out to="https://github.com/sfzinstruments/virtuosity_drums">Virtuosity Drums</Out>. Claps and shaker: <Out to="https://github.com/sgossner/VCSL">VCSL</Out>. Both CC0 1.0</li>
-            {LIBRARY.map((i) => <li key={i.id}>{i.name}: <Out to={i.source.url}>{i.source.title}</Out> by {i.source.author}. {LICENCE_NAMES[i.source.licence]}. {i.source.changes}{i.source.credit && mustCredit(i) ? ` ${i.source.credit}` : ''}</li>)}
+            {LIBRARY.map((i) => <li key={i.id}>{i.name}: <Out to={i.source.url}>{i.source.title}</Out> by {i.source.author}. {mustCredit(i) ? <Out to={`https://creativecommons.org/licenses/by/${i.source.licence.slice(6)}/`}>{LICENCE_NAMES[i.source.licence]}</Out> : LICENCE_NAMES[i.source.licence]}. {i.source.changes}{i.source.credit && mustCredit(i) ? ` ${i.source.credit}` : ''}</li>)}
             <li>Ukulele: <Out to="https://github.com/freepats/ukulele1">FreePats ukulele1</Out> by Mateusz Dąbrowski, <Out to="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</Out></li>
-            <li>Drums: <Out to="https://github.com/teropa/drumkit#license">teropa/drumkit</Out>, with kick, snare and closed hi-hat by DWSD. CC BY and CC0</li>
+            <li>Drums: <Out to="https://github.com/teropa/drumkit#license">teropa/drumkit</Out>, with kick, snare and closed hi-hat by DWSD, <Out to="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</Out>. The others CC0</li>
             <li>Fonts: Fraunces, Instrument Sans, DM Mono and Bravura, SIL Open Font License 1.1</li>
             <li>React and VexFlow, MIT licence</li>
             <li><Out to={`${import.meta.env.BASE_URL}licences.txt`}>Full licence texts</Out></li>
