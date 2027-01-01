@@ -1,0 +1,54 @@
+{
+ "id": "sax-alto",
+ "rev": 1,
+ "name": "Alto saxophone",
+ "short": "Alto sax",
+ "family": "woodwind",
+ "about": "One alto saxophone, with long notes held straight, soft and strong.",
+ "tags": [
+  "solo",
+  "acoustic",
+  "jazz",
+  "pop",
+  "soul"
+ ],
+ "range": [
+  49,
+  81
+ ],
+ "home": 65,
+ "like": "lead",
+ "gm": 65,
+ "limits": "Only long notes were recorded. Short ones are their beginnings.",
+ "articulations": [
+  "sustain"
+ ],
+ "layers": 2,
+ "robins": 2,
+ "recordings": 44,
+ "spacing": 3,
+ "bytes": [
+  2257745,
+  6071589,
+  7997899
+ ],
+ "source": {
+  "title": "Weresax",
+  "author": "Karoryfer Samples",
+  "url": "https://github.com/sfzinstruments/karoryfer.weresax",
+  "version": "a4d756b21d2a",
+  "licence": "CC0-1.0",
+  "credit": "Weresax by Karoryfer Samples",
+  "changes": "The condenser microphone of the alto, every third key. Shortened, tuned and evened out. Long notes are blended into themselves so that they can be held. Stored as FLAC with 14 bits."
+ },
+ "sound": {
+  "level": 0,
+  "release": 0.13,
+  "sense": 18,
+  "legato": [
+   0.08,
+   0.04
+  ],
+  "voices": 12
+ }
+}

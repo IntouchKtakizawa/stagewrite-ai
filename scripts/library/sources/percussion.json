@@ -1,0 +1,554 @@
+{
+ "id": "percussion",
+ "source": {
+  "title": "Virtuosity Drums",
+  "author": "Virtuosity Musical Instruments",
+  "url": "https://github.com/sfzinstruments/virtuosity_drums",
+  "version": "9f04cf9a7345",
+  "licence": "CC0-1.0",
+  "credit": "Percussion of Virtuosity Drums",
+  "changes": "The middle pair of microphones, and the pair above the kit for the timbales, wood blocks and cuica. Shortened, evened out and stored as FLAC with 14 bits."
+ },
+ "files": {
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/tambourine/Tamb1_Shake_rr1_Mid.wav": {
+   "sha256": "e70ea6217210903ba44d23eb261ebb09ee544ab7168db115cdeb83d60f620590",
+   "bytes": 247688
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/tambourine/Tamb1_Shake_rr2_Mid.wav": {
+   "sha256": "5c2cfb094bef6e9abda5c5f404433985aaa7e239b7aae25872dd772959edbb26",
+   "bytes": 243288
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/tambourine/Tamb1_Shake_rr3_Mid.wav": {
+   "sha256": "614ed3195c9b8453f272b9dcf4e0cbfbd3d84b5b39eb42a75f317accf88fd77b",
+   "bytes": 206188
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/tambourine/Tamb1_Shake_rr4_Mid.wav": {
+   "sha256": "77aadf0833cb0ec1584aad4a96372681bcceea842aa03b7aade7f9a32f658fa8",
+   "bytes": 199480
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/cowbell/Cowbell1_Normal_v1_rr1_Mid.wav": {
+   "sha256": "7e3b1b52ac7085e544a70c3b07e6fba59988205de9780c21bc068d343920aaaa",
+   "bytes": 183272
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/cowbell/Cowbell1_Normal_v1_rr2_Mid.wav": {
+   "sha256": "411ad4d051420132c5fffaeec5acc76c4dc968902cb8c6e974ae2050f2fbe9be",
+   "bytes": 190964
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/cowbell/Cowbell1_Normal_v2_rr1_Mid.wav": {
+   "sha256": "d1f89cb17fe60091deca7ae689009ff03ed79b061b74cd3f6ef5373b5999612c",
+   "bytes": 174968
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/cowbell/Cowbell1_Normal_v2_rr2_Mid.wav": {
+   "sha256": "6d7982e0be7e5da04b9e80df81c31133acaf9e8b612ca62f180756cff83df0dd",
+   "bytes": 182380
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/cowbell/Cowbell1_Normal_v3_rr1_Mid.wav": {
+   "sha256": "e212cc27b3490d7927d41508bd7e90d6e09b0b8da169f0357341d3057c4910c4",
+   "bytes": 165900
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/cowbell/Cowbell1_Normal_v3_rr2_Mid.wav": {
+   "sha256": "604e76579151e986540cb5d9645627c68643f89dade26bbd7d4a44eee64f6835",
+   "bytes": 176436
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/vibraslap/Vibraslap1_1_Hit_71_127_rr1_Mid.wav": {
+   "sha256": "81ecc62beb44d5483e9050a1f50749c59410735526327e6451aa7715882afa0f",
+   "bytes": 318768
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/vibraslap/Vibraslap1_1_Hit_71_127_rr2_Mid.wav": {
+   "sha256": "74477419235db02714ceb3bdbf3f1aab830bb0e362f55fb7a15ec04d1a986212",
+   "bytes": 312052
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/bongoh/BongoH_Hit1_v1_rr1_Mid.wav": {
+   "sha256": "7ebcd2149e8a75189446afba67c96b58f42757bf7aa355364f2e11cee705f33f",
+   "bytes": 146696
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/bongoh/BongoH_Hit1_v1_rr2_Mid.wav": {
+   "sha256": "4905c0cee5db34c8edfc49aa51d93f4a7d2a823190eaa12d2500515639a42cf3",
+   "bytes": 199484
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/bongoh/BongoH_Hit1_v1_rr3_Mid.wav": {
+   "sha256": "73b1c01a7a31cee3260406bddeec8291a6a2010b1990d69b55eb05e6b942d9ed",
+   "bytes": 184172
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/bongoh/BongoH_Hit1_v1_rr4_Mid.wav": {
+   "sha256": "498f3b00414539392a071dcb0c484a396efadfe5d89ca31490aefed468c3c860",
+   "bytes": 178184
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/bongoh/BongoH_Hit1_v2_rr1_Mid.wav": {
+   "sha256": "dd9b6239a151702966a995937f74ac022c9bb950c967277fbd16beaced0c9e1a",
+   "bytes": 209356
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/bongoh/BongoH_Hit1_v2_rr2_Mid.wav": {
+   "sha256": "03d4653d70e2180643872da4ebb94845f4da81b8d8f9ba2c7df3a611bd9d65ac",
+   "bytes": 177716
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/bongoh/BongoH_Hit1_v2_rr3_Mid.wav": {
+   "sha256": "947387d3fe5aece129a57d3b310109e417dc6b62afb2fd2498e730ceae137b72",
+   "bytes": 200840
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/bongoh/BongoH_Hit1_v2_rr4_Mid.wav": {
+   "sha256": "198c2cac12eac2e70563f4d594fd4d9bf3622d58da4cf47a9088580d756ef24a",
+   "bytes": 181364
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/bongoh/BongoH_Hit1_v3_rr1_Mid.wav": {
+   "sha256": "e93ed5c0fbafc3f122ced7c56c3f08021d8616e96c81c42aa62c5f368111d001",
+   "bytes": 205208
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/bongoh/BongoH_Hit1_v3_rr2_Mid.wav": {
+   "sha256": "e0c143a2d32aca5430ffe2254c699b772ecfeaf6eef9d4c414365b538f693916",
+   "bytes": 186744
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/bongoh/BongoH_Hit1_v3_rr3_Mid.wav": {
+   "sha256": "f23fe7876a6a113116cebdda4e3d1dbd83a2de278805e2ca2a70a58e1be9d29e",
+   "bytes": 206528
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/bongoh/BongoH_Hit1_v3_rr4_Mid.wav": {
+   "sha256": "4e5d743f725a77d1af27ca79ad32ea80d6b3608fed85e986df1b7d9cc2fd351e",
+   "bytes": 196612
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/bongol/BongoL_Hit1_v1_rr1_Mid.wav": {
+   "sha256": "746f5c4d37cf956c083f0c98b74dd7b6f7daeda6405d7b1534bbc56f1b741e4a",
+   "bytes": 186436
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/bongol/BongoL_Hit1_v1_rr2_Mid.wav": {
+   "sha256": "30c83a15eb158a8114ada571c196027691cf205d9fd55423d4405a65b94dc231",
+   "bytes": 172984
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/bongol/BongoL_Hit1_v1_rr3_Mid.wav": {
+   "sha256": "82e09195f9160324cdccf7cd0cc6ced481c8d952cd4e275dd653e5dac6f55adb",
+   "bytes": 161232
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/bongol/BongoL_Hit1_v1_rr4_Mid.wav": {
+   "sha256": "b74b01b00c9f9f729634a07ff829c0eff1e842aebdd142dc00ff81c4f3a14e4f",
+   "bytes": 157720
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/bongol/BongoL_Hit1_v2_rr1_Mid.wav": {
+   "sha256": "0ee22ac30a27a1e91fbba58e0c4b36b28ea6c508dad5f11b10bdb9db07f2b443",
+   "bytes": 168720
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/bongol/BongoL_Hit1_v2_rr2_Mid.wav": {
+   "sha256": "0933627d939145e57ff95e93ce3618b0c35f8de6ed6f0f4bfad42f8dd66f8fa5",
+   "bytes": 209296
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/bongol/BongoL_Hit1_v2_rr3_Mid.wav": {
+   "sha256": "95e0900666af43568e71a7fbf74d9348f6ff36b5d90277cb2be3b959997c6610",
+   "bytes": 176920
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/bongol/BongoL_Hit1_v2_rr4_Mid.wav": {
+   "sha256": "44d95fb9b34b3ed019eb1d0cc959123cb98dbb6ecd1f2986439b7a7410094aa3",
+   "bytes": 210416
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/bongol/BongoL_Hit1_v3_rr1_Mid.wav": {
+   "sha256": "07986a1bc54b31dafd9c7dc250e42a613977b320b33b2e4652d21332064de4eb",
+   "bytes": 209224
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/bongol/BongoL_Hit1_v3_rr2_Mid.wav": {
+   "sha256": "da93f8eba020d57ec57c27505f4132c346900aee6a5f76e9754d01c93658a226",
+   "bytes": 205936
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/bongol/BongoL_Hit1_v3_rr3_Mid.wav": {
+   "sha256": "e09930f62a4614167f829bc54364a06ab953dba2ce28fe1af10cf68dfa959ae0",
+   "bytes": 212404
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/bongol/BongoL_Hit1_v3_rr4_Mid.wav": {
+   "sha256": "8d5d48451b34042056b5106a8929914651b36577133f65d35934c877e7fdac12",
+   "bytes": 209036
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/conga/Conga_17_HitHM1_1_70_rr1_Mid.wav": {
+   "sha256": "406bfd279c7e5f26fac9ee011ba49f49e39abb4b65c2d582687524c846067a3a",
+   "bytes": 118400
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/conga/Conga_17_HitHM1_1_70_rr2_Mid.wav": {
+   "sha256": "023741fa1dd918c7808944ca51e4b757369d28b797a84bac90456173705e2a18",
+   "bytes": 137088
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/conga/Conga_17_HitHM1_1_70_rr3_Mid.wav": {
+   "sha256": "410c721b856c78729a4457afcab6276772780412feaf82580dae24a8d0f8bc97",
+   "bytes": 132884
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/conga/Conga_17_HitHM1_71_127_rr1_Mid.wav": {
+   "sha256": "8e6fc3648e338dc9d14b9ee87484cf0226956d09d35a52ca2b06cd0b060e7611",
+   "bytes": 132260
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/conga/Conga_17_HitHM1_71_127_rr2_Mid.wav": {
+   "sha256": "b0458256b6c3e71434de0f52f37ad18439aa2631d32c462f6fdb5ee0a71591f8",
+   "bytes": 123724
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/conga/Conga_17_HitHM1_71_127_rr3_Mid.wav": {
+   "sha256": "3ff228666541ad1a993562aeeba7a5021be05c2ab26e423f43e1c294fb236792",
+   "bytes": 180332
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/conga/Conga_22_HitN_1_50_rr1_Mid.wav": {
+   "sha256": "45c90472edb19c2dab8b373ca646cb1256a9d2614ce4ed163c635b111fe30821",
+   "bytes": 184968
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/conga/Conga_22_HitN_1_50_rr2_Mid.wav": {
+   "sha256": "ee3c60f2ceb9606e25c27f20bcd26420acdabc82218837d23b2043fab8947c3a",
+   "bytes": 116872
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/conga/Conga_22_HitN_1_50_rr3_Mid.wav": {
+   "sha256": "209bb9b7513d24ced412ce9739d82b4f4d25c4428de60d473362c2f114e26e7e",
+   "bytes": 114904
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/conga/Conga_22_HitN_1_50_rr4_Mid.wav": {
+   "sha256": "51f3ec26348ed8c1675f015a4e67d61494f9a5fe74d6ee37335e20ac3f8d1342",
+   "bytes": 111924
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/conga/Conga_22_HitN_51_100_rr1_Mid.wav": {
+   "sha256": "87ff25a92f99e56034b48c398322bfca9da9f5aab354d89bfd6491b6e05d85ae",
+   "bytes": 139956
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/conga/Conga_22_HitN_51_100_rr2_Mid.wav": {
+   "sha256": "d6c27deaa98103f22f377a4b63c73e493f04e52307a93341ea556d2b12ddf864",
+   "bytes": 131896
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/conga/Conga_22_HitN_51_100_rr3_Mid.wav": {
+   "sha256": "63e4d5fcad8fb9d7df97168a2ed5047c150aecce39789b49c278badf8513447d",
+   "bytes": 136140
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/conga/Conga_22_HitN_51_100_rr4_Mid.wav": {
+   "sha256": "52bf6cf5a284ad67151225829d23b4b5ea3c7d5722c2f52b552fca53431d0cc1",
+   "bytes": 181648
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/conga/Conga_22_HitN_101_127_rr1_Mid.wav": {
+   "sha256": "2867689326aea1808569a4f0fa87f7e5446908a1d3fbd5f703f74fd921f4e5b1",
+   "bytes": 231068
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/conga/Conga_22_HitN_101_127_rr2_Mid.wav": {
+   "sha256": "c0c7fd0eecc709ed3c3a098b49610c2dc5671becf2e43fafc4bfaf10ba6221e5",
+   "bytes": 178592
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/conga/Conga_22_HitN_101_127_rr3_Mid.wav": {
+   "sha256": "46906f7de879d3ab95294af93f813360ffae9f932dfbd73cbb863ff34fcbe872",
+   "bytes": 186944
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/conga/Conga_22_HitN_101_127_rr4_Mid.wav": {
+   "sha256": "6e3d6756a67016eb8c96c2a9e57c58e030baa9fa34e0b55ead0416a24729e019",
+   "bytes": 192984
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/tumba/Tumba_24_HitN_41_70_rr1_Mid.wav": {
+   "sha256": "ab53b3f5228cb4b227c115a028ed4ef624576936bcd51f20e313de288b8848b7",
+   "bytes": 149232
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/tumba/Tumba_24_HitN_41_70_rr2_Mid.wav": {
+   "sha256": "9c59ce119000f69a72a0084fdda5d99b9a663b9822e568d671db8bdd41969d74",
+   "bytes": 126560
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/tumba/Tumba_24_HitN_41_70_rr3_Mid.wav": {
+   "sha256": "2a55da573d554c4e9b1d66c2daeff998fa4dce5408712839b266124142f00abb",
+   "bytes": 121412
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/tumba/Tumba_24_HitN_41_70_rr4_Mid.wav": {
+   "sha256": "e486ae30102f57f50b4cb358c44bd2646bb0a6d2bcc286c3cafe9dab7d4a6ec1",
+   "bytes": 178028
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/tumba/Tumba_24_HitN_71_100_rr1_Mid.wav": {
+   "sha256": "032f396b068a83ea445b070475f1a35ea8536a114356f1650d27d53dcd4cecc7",
+   "bytes": 129104
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/tumba/Tumba_24_HitN_71_100_rr2_Mid.wav": {
+   "sha256": "487ef87c51cd346532c46d487a540b29ea8ebfcd020d9df79d82951162bcc450",
+   "bytes": 120612
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/tumba/Tumba_24_HitN_71_100_rr3_Mid.wav": {
+   "sha256": "191931b6753f7b2406dcaa9e329900329b6c0e888e837b2bdd9f9bf1a41d99df",
+   "bytes": 139216
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/tumba/Tumba_24_HitN_71_100_rr4_Mid.wav": {
+   "sha256": "960b617e7671edd5db4483db86d093499fd5d019e3b09aa87396c8e96799eb7a",
+   "bytes": 123784
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/tumba/Tumba_24_HitN_101_127_rr1_Mid.wav": {
+   "sha256": "dcb9b1edeaf04c487a87443e69e292dd8b496efaf77db7fb48a399785d092c4a",
+   "bytes": 161144
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/tumba/Tumba_24_HitN_101_127_rr2_Mid.wav": {
+   "sha256": "dfa8328c2e72bebeeee909db5ee3d987e8875015f6c7f69711b68f7597aa2258",
+   "bytes": 200092
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/tumba/Tumba_24_HitN_101_127_rr3_Mid.wav": {
+   "sha256": "84328d85b194e328a3dce1eca4e818f89e7ac0e33393308d091daa0b165675fd",
+   "bytes": 165824
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/tumba/Tumba_24_HitN_101_127_rr4_Mid.wav": {
+   "sha256": "317e0b45c373a2346f18d47db32b2757dfeb5c1d302491b325b3fc1bab794b0e",
+   "bytes": 179508
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/oh/timbales/timb13_vl1_rr1.wav": {
+   "sha256": "513e8f1dc0d754a7dcbf8510bedf9f9f8131dbe29529b5044a0f912bba1deb73",
+   "bytes": 577922
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/oh/timbales/timb13_vl1_rr2.wav": {
+   "sha256": "023f2ade8ef747dc2c7f93842aa2b6f0d066340f93a6590e3803b77b457637b3",
+   "bytes": 600194
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/oh/timbales/timb13_vl3_rr1.wav": {
+   "sha256": "cf16ed530e2e3d7e1c6950dc4e21c6d36192839f7f44989fb128927d22618366",
+   "bytes": 584066
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/oh/timbales/timb13_vl3_rr2.wav": {
+   "sha256": "e447c5cb5e78d754331beca6a46ac2b697889f25185772330018effe4fe51273",
+   "bytes": 606314
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/oh/timbales/timb13_vl5_rr1.wav": {
+   "sha256": "7f4270b73757ccd323c91c0768d6a36644bc39d366758f52706cf1b9d20f4922",
+   "bytes": 617096
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/oh/timbales/timb13_vl5_rr2.wav": {
+   "sha256": "0382209fb827d9e2d2686130718b9a469280ffe66e8a42e371be1ff8d4b3f478",
+   "bytes": 608948
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/oh/timbales/timb14_vl1_rr1.wav": {
+   "sha256": "1782c033d05ce04029a1af0557305effb5e7112efb2556f9d07d019509341de5",
+   "bytes": 718754
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/oh/timbales/timb14_vl1_rr2.wav": {
+   "sha256": "ee7e944777692e9f89d71d5e4525f2a36eef559c977a73cfe3176d99966b2c74",
+   "bytes": 685814
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/oh/timbales/timb14_vl3_rr1.wav": {
+   "sha256": "310bc7ded024eab487aec126fafc1e57ce58d07f7bb73871948d61b4603b2165",
+   "bytes": 712022
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/oh/timbales/timb14_vl3_rr2.wav": {
+   "sha256": "d6914e275502d077e10e773d6596ff1334f10a61ebadc8e100ed29b83603746f",
+   "bytes": 760436
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/oh/timbales/timb14_vl4_rr1.wav": {
+   "sha256": "5fa51b0b8e68bfc26710a11be0cacd63fe24aa7ed1f9192a3db1d2da270822ad",
+   "bytes": 773504
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/oh/timbales/timb14_vl4_rr2.wav": {
+   "sha256": "c44ef189947755063304c817c681956e129cc6f18d992cdeeccfc55662bbc921",
+   "bytes": 693392
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/agogo/Agogo_High_v2_rr1_Mid.wav": {
+   "sha256": "f74a3100634a4372f2e2f81adf2f6a7839861ec4dcf13291001a3268e37806de",
+   "bytes": 200936
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/agogo/Agogo_High_v2_rr2_Mid.wav": {
+   "sha256": "54f7c0b291cd3a744a11cf2895ae3053c738e7382ec4572ae8c1f2e7e00f5a74",
+   "bytes": 194396
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/agogo/Agogo_High_v3_rr1_Mid.wav": {
+   "sha256": "c7f0d2b70c6cee34beea62d7566227da2687ca5c87d72d1245f444fbe2c76b43",
+   "bytes": 197312
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/agogo/Agogo_High_v3_rr2_Mid.wav": {
+   "sha256": "78e37f2c5d7f3b164157041d0f990e0d962b3496fbf11597722d04180be3920d",
+   "bytes": 192776
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/agogo/Agogo_Low_v1_rr1_Mid.wav": {
+   "sha256": "7f113910f75c61825c56ee464b30cc582f915c795668e71058ede66cd842834c",
+   "bytes": 349748
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/agogo/Agogo_Low_v1_rr2_Mid.wav": {
+   "sha256": "3fa04b671dce436ebee4d9ff9b8bbd9b1ca7e191625c495c917af6f23b17c7d1",
+   "bytes": 341076
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/agogo/Agogo_Low_v2_rr1_Mid.wav": {
+   "sha256": "36fb0e28c0ba39336082902d299a5b2d20b9f5f0cb448cb64e4b13837b896eea",
+   "bytes": 431804
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/agogo/Agogo_Low_v2_rr2_Mid.wav": {
+   "sha256": "8eceafe7254fdccc16296ac8de29ab6877039631c92f55e8ee0f630fd6177cd1",
+   "bytes": 414660
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/cabasa/Cabasa1_Rub_v1_rr1_Mid.wav": {
+   "sha256": "4f2e5f286469423846eff578dbc7c79c280ba272913fbe1f599c3ff3a13b0027",
+   "bytes": 191240
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/cabasa/Cabasa1_Rub_v1_rr2_Mid.wav": {
+   "sha256": "b467a38841c117139f741e2d65f770e3ff48be7c5cd5696a2fa45774381fa237",
+   "bytes": 178300
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/cabasa/Cabasa1_Rub_v1_rr3_Mid.wav": {
+   "sha256": "e9ff7039393a06aab99ee1c13b6a58cc7df1756d7fe70af5e60b63f9f79a6072",
+   "bytes": 195036
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/cabasa/Cabasa1_Rub_v2_rr1_Mid.wav": {
+   "sha256": "f13cba113f7cc65b2f4949108b3aa3a6d4c64fa2cebb6cf83894bbd20f008f28",
+   "bytes": 173696
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/cabasa/Cabasa1_Rub_v2_rr2_Mid.wav": {
+   "sha256": "95a9ab870a543a44104cb72810a58022fb0579bbf279decde6dd0916f2d4a895",
+   "bytes": 173888
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/cabasa/Cabasa1_Rub_v2_rr3_Mid.wav": {
+   "sha256": "6c0a1bd52ea81dc7cb5475c8aee4822dd884ba313e406dce7fa90898ba3c0c59",
+   "bytes": 155632
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/whistle/Main_BallWhistle_Short-001.wav": {
+   "sha256": "d96cf1504f09d12443a3ab3d94c0e8485d22f2447438f8d2aaa6e887087af8bb",
+   "bytes": 192996
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/whistle/Main_BallWhistle_Short-002.wav": {
+   "sha256": "c59dd8de0d27a742aee4e008bd0ca95461cd1d9609be82b7a4fd2cab4b5bbe81",
+   "bytes": 225388
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/whistle/Main_BallWhistle_Long-001.wav": {
+   "sha256": "4155f8bf5ca8794708678decfa2b97ec70da757f1a214145ee5f312715ffdbf1",
+   "bytes": 361336
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/whistle/Main_BallWhistle_Long-002.wav": {
+   "sha256": "3e2d9605685df8789c4ea3b022963c6d6ec4fa5b52159277708b3be8021e50be",
+   "bytes": 428400
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/guiro/Guiro_Fast_rr1_Mid.wav": {
+   "sha256": "fb601ba7bf1decb62c6cbe38f4f74807e4067dcdcc967e028bd0ec75053c2c28",
+   "bytes": 267144
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/guiro/Guiro_Fast_rr2_Mid.wav": {
+   "sha256": "95cd8a9a556b10317bfadb77a5eea87dea6bc7808cbf238bea5c94eb9ba61f0c",
+   "bytes": 272964
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/guiro/Guiro_Med_rr1_Mid.wav": {
+   "sha256": "b32a7fd5b8a9971ebe85313df3e7be72134c2c1eaf243d21a28dc48b77deb44c",
+   "bytes": 331892
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/guiro/Guiro_Med_rr2_Mid.wav": {
+   "sha256": "748015a86fce4c39dca774819618ea5bca61c641d17606513abfdc1061501757",
+   "bytes": 310000
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/claves/Claves1_Hit_v1_rr1_Mid.wav": {
+   "sha256": "19379cc794b9e50d4dc55200238e27091bedab63b7370eb625490c7a96631b34",
+   "bytes": 199848
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/claves/Claves1_Hit_v1_rr2_Mid.wav": {
+   "sha256": "5c81e14b3eb04cf0ac726d9d9dd217d6f43d7052afa7c2dfceed53d19fb543c0",
+   "bytes": 181976
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/claves/Claves1_Hit_v2_rr1_Mid.wav": {
+   "sha256": "bcabe27330761309eb4b4f6207e6e3b4be59815df86449ac05bfb9b81f19efc9",
+   "bytes": 191812
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/claves/Claves1_Hit_v2_rr2_Mid.wav": {
+   "sha256": "a673c1d8d894a58e26522757e58b3923d9d03feadbcc9aae8ddc3f96a5ba234c",
+   "bytes": 187072
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/claves/Claves1_Hit_v3_rr1_Mid.wav": {
+   "sha256": "12285f65ed125f4140d1e8a86b2d6a08bf3283b7bf30c10d68290b8e8230a927",
+   "bytes": 228764
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/claves/Claves1_Hit_v3_rr2_Mid.wav": {
+   "sha256": "bd88f4207e4b2090a56f7ced5f37a834e7b402d4e15cae3a3d3bf41b729df876",
+   "bytes": 267012
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/oh/woodblock/woodblock_hi_vl2_rr1.wav": {
+   "sha256": "7f0cfa70164b58a6742876561809c638a738b63ee8782f68a67483a2de9643cb",
+   "bytes": 457354
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/oh/woodblock/woodblock_hi_vl2_rr2.wav": {
+   "sha256": "7b191e3bfe41e79d88b1fbe6506233280f9ce44012ba167cc10eba164cc0beb1",
+   "bytes": 457354
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/oh/woodblock/woodblock_hi_vl4_rr1.wav": {
+   "sha256": "7152aff794ed405930b750149e8cf10fc5e0ec871f4dfe2c4f18412001333562",
+   "bytes": 457354
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/oh/woodblock/woodblock_hi_vl4_rr2.wav": {
+   "sha256": "f64b0522ee861e2ead03adc18685b1bf594bb7575e3ce7f22a06d79f98c2b6b8",
+   "bytes": 457354
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/oh/woodblock/woodblock_hi_vl6_rr1.wav": {
+   "sha256": "345531a16ad24debebdc39afbcaa1b960a7ea169c4de18e27c873789dbe4a480",
+   "bytes": 457354
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/oh/woodblock/woodblock_hi_vl6_rr2.wav": {
+   "sha256": "060be1363c1866c53c465225e2ca154d0e07439304c4a11abfc39f9e844d598b",
+   "bytes": 457354
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/oh/woodblock/woodblock_lo_vl2_rr1.wav": {
+   "sha256": "8671abcf1d28e5b4c871c565c0fd514ffccaf0e7c0db3e62ed5e3b6567bfcef6",
+   "bytes": 457354
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/oh/woodblock/woodblock_lo_vl2_rr2.wav": {
+   "sha256": "e22616ab8d8c3ffd7fe229bfef523742f253ad7b15ab4c196214a632ec0ab559",
+   "bytes": 457354
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/oh/woodblock/woodblock_lo_vl4_rr1.wav": {
+   "sha256": "bf621f12e7662bce7aaf3daf688f6dbc813dc634cd7d4a6db2ac54e5023fc0c3",
+   "bytes": 457354
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/oh/woodblock/woodblock_lo_vl4_rr2.wav": {
+   "sha256": "5233679b55711e19ff0cf301ba4d0e2cdf855a5abe40d2e5d9a5dda9a38a75b8",
+   "bytes": 457354
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/oh/woodblock/woodblock_lo_vl6_rr1.wav": {
+   "sha256": "1dbdc9f34befc13b95133260457fa66ec19269a5b76381c9e2bb65d1efb4b4c9",
+   "bytes": 457354
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/oh/woodblock/woodblock_lo_vl6_rr2.wav": {
+   "sha256": "34fdcbdd4ca0708accd8e69881d60a0fc6762c42d36a465648679b413e98494d",
+   "bytes": 457354
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/oh/cuica/Long_p7_Main_vl1_rr1.wav": {
+   "sha256": "4190d0d773fbfa01397086dbb75bce0ad34c42f529fcdeb5419567a3c35e8c84",
+   "bytes": 104686
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/oh/cuica/Long_p7_Main_vl1_rr2.wav": {
+   "sha256": "4475647e100d12ff08d8467943348f324d278f0c5e1ee842c7af1388667e5214",
+   "bytes": 100252
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/oh/cuica/Long_p2_Main_vl1_rr1.wav": {
+   "sha256": "8f3fe44a46a2cf27e51443c301c9acafcb0ea9eceb7e0a2f49c509f801fd430e",
+   "bytes": 314068
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/oh/cuica/Long_p2_Main_vl1_rr2.wav": {
+   "sha256": "bbd25643aadd509061a3c803413981504c56aa7bac68f900c6596f234fdbf4b7",
+   "bytes": 326908
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/triangle/Triangle1_HitM_v1_rr1_Mid.wav": {
+   "sha256": "651d7c040b737af24ea6d4f68f0057bc215f49b2d73d5508cab94428345e03b7",
+   "bytes": 246044
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/triangle/Triangle1_HitM_v1_rr2_Mid.wav": {
+   "sha256": "260790ef70630f0b05f63f845a775011b020aadb3389c5ca68c9f6cf58f69bfc",
+   "bytes": 208872
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/triangle/Triangle1_Hit_v1_rr1_Mid.wav": {
+   "sha256": "0397199e59671937bde1e5d29fc2e74946e6c56889cc196e5053f33644f17ff7",
+   "bytes": 770316
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/triangle/Triangle1_Hit_v1_rr2_Mid.wav": {
+   "sha256": "2a926f7a0619fad3f0deb2082f09a68379e9a331160225573a6dca0045a15bfc",
+   "bytes": 722212
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/triangle/Triangle1_Hit_v2_rr1_Mid.wav": {
+   "sha256": "bec62db48c6a052bff1b54f88c11fc6cb6131b9633da2afb35636291754971af",
+   "bytes": 1059424
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/triangle/Triangle1_Hit_v2_rr2_Mid.wav": {
+   "sha256": "d4882b06475b34e4a7b248e1ca52169d74209a4226ae4ddac5a41aaaf455cbf2",
+   "bytes": 1000876
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/shaker/LShaker_Shake1D_rr1_Mid.wav": {
+   "sha256": "3f954be59065c92067e8739d5f082242ffc5ed3544f653fd5199ed2c5d93b166",
+   "bytes": 271976
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/shaker/LShaker_Shake1U_rr1_Mid.wav": {
+   "sha256": "649d297a994c7f10b330741144d0f48ef113805815adda852ee171d389701c4e",
+   "bytes": 267376
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/sleighbells/Sleighbells_Hit_rr1_Mid.wav": {
+   "sha256": "cc424c298ac98a783ebf37ce6f2152a19b227ff89c5c20bc2462ddc8261fefc5",
+   "bytes": 441104
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/sleighbells/Sleighbells_Hit_rr2_Mid.wav": {
+   "sha256": "e28bd0095861e6ff3ddf353bb06228eccabd7feae6eebc3a9b52acd36c146617",
+   "bytes": 434528
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/sleighbells/Sleighbells_Hit_rr3_Mid.wav": {
+   "sha256": "29f3d62f4c38bd8bda3e9988c9ac9fa8dae37ecb7f43b2b1314bd99d0ea21bb1",
+   "bytes": 398516
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/belltree/BellTree_Stroke_rr1_Mid.wav": {
+   "sha256": "aae960ec30aaf8217ca6421d540adefd43012ddb12275be3022818f3a0478cdf",
+   "bytes": 805132
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/virtuosity_drums/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/mid/belltree/BellTree_Stroke_rr2_Mid.wav": {
+   "sha256": "af39b4a89db9a6aef28df76e7a77ade816a3e70dd764e58a4fa7a96c32205780",
+   "bytes": 875992
+  }
+ }
+}

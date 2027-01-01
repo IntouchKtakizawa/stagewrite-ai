@@ -1,0 +1,48 @@
+{
+ "id": "timpani",
+ "rev": 1,
+ "name": "Timpani",
+ "short": "Timpani",
+ "family": "percussion",
+ "about": "Five kettledrums: single strokes in three loudnesses, and rolls that can be held.",
+ "tags": [
+  "acoustic",
+  "classical",
+  "cinematic"
+ ],
+ "range": [
+  37,
+  59
+ ],
+ "home": 47,
+ "like": "bass",
+ "gm": 47,
+ "articulations": [
+  "sustain",
+  "tremolo"
+ ],
+ "layers": 3,
+ "robins": 2,
+ "recordings": 35,
+ "spacing": 6,
+ "bytes": [
+  325072,
+  2152627,
+  2867201
+ ],
+ "source": {
+  "title": "Versilian Community Sample Library",
+  "author": "Versilian Studios",
+  "url": "https://github.com/sgossner/VCSL",
+  "version": "7f9e4b50cf48",
+  "licence": "CC0-1.0",
+  "credit": "Versilian Community Sample Library",
+  "changes": "The first set of timpani. Shortened, tuned and evened out. Rolls are blended into themselves so that they can be held. Stored as FLAC with 14 bits."
+ },
+ "sound": {
+  "level": 0,
+  "release": 2.2,
+  "sense": 26,
+  "voices": 12
+ }
+}

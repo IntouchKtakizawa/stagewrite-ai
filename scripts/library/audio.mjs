@@ -12,6 +12,8 @@ export function decode(path, channels) {
   if (r.status !== 0) throw new Error(`${path}: ${r.stderr}`);
   const all = new Float32Array(r.stdout.buffer.slice(r.stdout.byteOffset, r.stdout.byteOffset + (r.stdout.length & ~3)));
   const out = Array.from({ length: n }, (_, c) => { const x = new Float32Array(Math.floor(all.length / n)); for (let i = 0; i < x.length; i++) x[i] = all[i * n + c]; return x; });
+  // Two microphones far apart must not be added up: one of them is taken as it is.
+  if (n === 2 && (channels === 'left' || channels === 'right')) return [out[channels === 'left' ? 0 : 1]];
   // Both sides the same is one side.
   if (n === 2 && (channels === 1 || alike(out[0], out[1]))) { const m = new Float32Array(out[0].length); for (let i = 0; i < m.length; i++) m[i] = (out[0][i] + out[1][i]) / 2; return [m]; }
   return out;
@@ -237,12 +239,17 @@ export function ringOn(x, [s, e], seconds) {
   });
 }
 
-/** 16-bit FLAC with a little noise that keeps quiet endings smooth. The noise is always the same, so a build can be repeated. */
-export function encodeFlac(x, path) {
+/**
+ * 16-bit FLAC with a little noise that keeps quiet endings smooth. The noise is always the same, so a build can be
+ * repeated. With fewer `bits` the last ones stay empty, which makes a noisy recording a quarter smaller: every file
+ * is as loud as it can be, so 14 still leave the steps 80 dB below it, under the noise of the room it was made in.
+ */
+export function encodeFlac(x, path, bits = 16) {
+  const step = 2 ** (16 - bits);
   const n = x[0].length, pcm = Buffer.alloc(n * x.length * 2);
   let a = 0x2f6e2b1;
   const rnd = () => { a = (Math.imul(a, 1664525) + 1013904223) | 0; return (a >>> 0) / 4294967296; };
-  for (let i = 0; i < n; i++) for (let c = 0; c < x.length; c++) pcm.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(x[c][i] * 32767 + rnd() - rnd()))), (i * x.length + c) * 2);
+  for (let i = 0; i < n; i++) for (let c = 0; c < x.length; c++) pcm.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round((x[c][i] * 32767) / step + rnd() - rnd()) * step)), (i * x.length + c) * 2);
   const r = spawnSync('flac', ['-s', '-f', '-8', '-e', '--no-padding', '--no-seektable', '--force-raw-format', '--endian=little', '--sign=signed', `--channels=${x.length}`, '--bps=16', `--sample-rate=${RATE}`, '-o', path, '-'], { input: pcm, maxBuffer: 2 ** 28 });
   if (r.status !== 0) throw new Error(`flac: ${r.stderr}`);
 }

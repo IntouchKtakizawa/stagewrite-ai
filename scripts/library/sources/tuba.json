@@ -1,0 +1,166 @@
+{
+ "id": "tuba",
+ "source": {
+  "title": "VSCO 2 Community Edition",
+  "author": "Versilian Studios, recorded by Sam Gossner and Simon Dalzell",
+  "url": "https://github.com/sgossner/VSCO-2-CE",
+  "version": "52ceb8232052",
+  "licence": "CC0-1.0",
+  "credit": "VSCO 2 Community Edition by Versilian Studios",
+  "changes": "The stronger of two microphones. Shortened, tuned and evened out. Long notes are blended into themselves so that they can be held. Stored as FLAC with 14 bits."
+ },
+ "files": {
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tuba/sus/Tuba3_sus_A%230_v1_rr1_Mid.wav": {
+   "sha256": "0a6738c9e6e1b0500b228baa6adbad9c1c77081eff020c9185bdade25928d0a2",
+   "bytes": 1416512
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tuba/sus/Tuba3_sus_A%230_v2_rr1_Mid.wav": {
+   "sha256": "044f31773953d600c2591b78132e7e839cf064c29fbe41b039241de83efce777",
+   "bytes": 1313980
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tuba/sus/Tuba3_sus_A%230_v3_rr1_Mid.wav": {
+   "sha256": "13617e024fcfc70d3b93430909d96e2a2c551505eb8c0a94b0de63b2612bc74d",
+   "bytes": 712404
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tuba/sus/Tuba3_sus_A%231_v1_rr1_Mid.wav": {
+   "sha256": "cee95c4c80bb8673c37e757e21c4435df4796eacfbe7911a3efd1c0e0c35f7db",
+   "bytes": 1750600
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tuba/sus/Tuba3_sus_A%231_v2_rr1_Mid.wav": {
+   "sha256": "64fba4c0bcdc36c82e48ec63d6820940b9c7074af096f4dac417147acd8d3a26",
+   "bytes": 1423172
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tuba/sus/Tuba3_sus_A%231_v3_rr1_Mid.wav": {
+   "sha256": "b69c9899debceb9f37ada54bc85f5fba9df5e7c8dc85356e5c01091383b77a0a",
+   "bytes": 764660
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tuba/sus/Tuba3_sus_A%232_v1_rr1_Mid.wav": {
+   "sha256": "4b199229056857d3b65b5da8a58b6844537c68ed02bb9aaa36517156b59bda28",
+   "bytes": 1264196
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tuba/sus/Tuba3_sus_A%232_v2_rr1_Mid.wav": {
+   "sha256": "8821818170c62d1f084104311ff0832e082a66c3899c3af5da1e8fc7a1f6815f",
+   "bytes": 1726720
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tuba/sus/Tuba3_sus_A%232_v3_rr1_Mid.wav": {
+   "sha256": "6c527d8ded1c71114971b60c718fb3a533b4a66c75ebfe69519d36b0ec7bda05",
+   "bytes": 973392
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tuba/sus/Tuba3_sus_D%231_v1_rr1_Mid.wav": {
+   "sha256": "04bc8b6878adab4df91d14ad102372377e2d6da80e9b7d011120679a7e0b056e",
+   "bytes": 1388496
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tuba/sus/Tuba3_sus_D%231_v2_rr1_Mid.wav": {
+   "sha256": "f97bec1f3266319482635f19c3717a5d3b8579c7c2c62e3f5f0ea3ed58365744",
+   "bytes": 1125736
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tuba/sus/Tuba3_sus_D%231_v3_rr1_Mid.wav": {
+   "sha256": "c267f4e366f2521b4a00b3e99de648441928fa84998f882d31aa80be30f4a360",
+   "bytes": 608532
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tuba/sus/Tuba3_sus_D2_v1_rr1_Mid.wav": {
+   "sha256": "20751d96684e69040d86f6714955ae40c5c2d42694c8b6a70fef1c4aef1d5157",
+   "bytes": 2237900
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tuba/sus/Tuba3_sus_D2_v2_rr1_Mid.wav": {
+   "sha256": "005cd575e2d12b54a5a8f305b859cb6ae89cdbc010027b32fa0091aad39fffab",
+   "bytes": 2161496
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tuba/sus/Tuba3_sus_D2_v3_rr1_Mid.wav": {
+   "sha256": "714f93eab4ac32aaa88b1265ac12261d39bd97798cea0a81e7fd20afd977af81",
+   "bytes": 803804
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tuba/sus/Tuba3_sus_D3_v1_rr1_Mid.wav": {
+   "sha256": "8f2bc8f32c619d25955c397ed9bfa5b2bb78f702688d952ae48764bf6f8f68b1",
+   "bytes": 1692716
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tuba/sus/Tuba3_sus_F0_v1_rr1_Mid.wav": {
+   "sha256": "cfcf1705f2e5ead3e0e5a95a046b29412c7037865c823583285ff72541286d2c",
+   "bytes": 701860
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tuba/sus/Tuba3_sus_F1_v1_rr1_Mid.wav": {
+   "sha256": "ae5f0afd08dfd4439f60b647859ef1eb4897f12804d3a729b2f3d12096a0fdb5",
+   "bytes": 1712028
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tuba/sus/Tuba3_sus_F1_v2_rr1_Mid.wav": {
+   "sha256": "e31fda8c91f586ec2c873406efd4c67b0d052e2d82af154667cc0a17aaf91674",
+   "bytes": 1166700
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tuba/sus/Tuba3_sus_F2_v1_rr1_Mid.wav": {
+   "sha256": "54dd19d0c35215f8b62cf10b5f4de52f869d506fc061bedabb1e6bfbe7c4e8e5",
+   "bytes": 3020752
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tuba/sus/Tuba3_sus_F2_v2_rr1_Mid.wav": {
+   "sha256": "b521e56e3a7cdef1c65694b95dd843ea01d0b3cffa0cbcdd43276d71afc01a4a",
+   "bytes": 2065304
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tuba/sus/Tuba3_sus_F2_v3_rr1_Mid.wav": {
+   "sha256": "0d60f5d3dd72d4a1b79d6f1366249a1b834e19f38a87b04645cad3bbf5982c0a",
+   "bytes": 639552
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tuba/stac/Tuba3_stac_A%230_v2_rr1_Sum.wav": {
+   "sha256": "8ffdd2adcb4f77136461d437feda1f093920307fc83ea290c14b3664e0a5064b",
+   "bytes": 152280
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tuba/stac/Tuba3_stac_A%230_v2_rr2_Sum.wav": {
+   "sha256": "011b97d0fc8031334a36d86782084748792d895365015736130bfb417c61cc78",
+   "bytes": 134768
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tuba/stac/Tuba3_stac_A%231_v2_rr1_Sum.wav": {
+   "sha256": "15a09f4ccccd48c69ad6a3771a75e01c16b206fcfbf5bc925432d326c8480168",
+   "bytes": 167612
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tuba/stac/Tuba3_stac_A%231_v2_rr2_Sum.wav": {
+   "sha256": "9caab6e48f267888485fc4d6fd2329966be466b1db5070b7807529f9c5052e5a",
+   "bytes": 185664
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tuba/stac/Tuba3_stac_A%232_v2_rr1_Sum.wav": {
+   "sha256": "ff8a307edd5af7efa2690d66ebf8dde0bb185d31ac3d0552bb90458c2118fc73",
+   "bytes": 137144
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tuba/stac/Tuba3_stac_A%232_v2_rr2_Sum.wav": {
+   "sha256": "0eb1f9941717a2ba1756302b7f6cecf0f96fa82f692b8cd237ff7bb0f69cb079",
+   "bytes": 135928
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tuba/stac/Tuba3_stac_D%231_v2_rr1_Sum.wav": {
+   "sha256": "62450773c01a68affba727ae23539e09d43e760a2ecdf7192ba2dd2c3daae636",
+   "bytes": 227256
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tuba/stac/Tuba3_stac_D%231_v2_rr2_Sum.wav": {
+   "sha256": "6e4a95791ac5af718924d5b50f6d8462b072a5557a25d4038721b7baa8095c55",
+   "bytes": 166056
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tuba/stac/Tuba3_stac_D2_v2_rr1_Sum.wav": {
+   "sha256": "4ed9b5455e0c8b2532e9cac41e32a9218e96a4260a0104008b0a86083d3b7ce2",
+   "bytes": 125584
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tuba/stac/Tuba3_stac_D2_v2_rr2_Sum.wav": {
+   "sha256": "5d38c8a95b96c3c9924388c74abd3137d78979e6f37193fbbd72a1187be9f37c",
+   "bytes": 127884
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tuba/stac/Tuba3_stac_D3_v2_rr1_Sum.wav": {
+   "sha256": "f00c8b0c259e6901e6f84f5151dfce61fce75a18dfc4748eea9b638db7d71041",
+   "bytes": 164920
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tuba/stac/Tuba3_stac_D3_v2_rr2_Sum.wav": {
+   "sha256": "9498d7012cbc86acb409464110115f8576b8dacf8a85d443a612f51bbca1881d",
+   "bytes": 172440
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tuba/stac/Tuba3_stac_F1_v2_rr1_Sum.wav": {
+   "sha256": "d70368b6c3e3ae067f285201637860fc6c9f15fdc85e553feb5cd05e1585b102",
+   "bytes": 169920
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tuba/stac/Tuba3_stac_F1_v2_rr2_Sum.wav": {
+   "sha256": "e7cc81bfa1e421607005cdd927f3573e67612d8ec9b6ca398599b63152b18525",
+   "bytes": 146916
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tuba/stac/Tuba3_stac_F2_v2_rr1_Sum.wav": {
+   "sha256": "85b1e4d289417593141ff062262a7ce11f1829db6d018d164d9df3e0fe16d830",
+   "bytes": 174564
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tuba/stac/Tuba3_stac_F2_v2_rr2_Sum.wav": {
+   "sha256": "54b7fb533e17bc3d4610d226a4e6f4ce53bf60b532dafecbd14f2a70069c4798",
+   "bytes": 145616
+  }
+ }
+}

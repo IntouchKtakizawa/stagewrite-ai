@@ -1,0 +1,186 @@
+{
+ "id": "flute",
+ "source": {
+  "title": "VSCO 2 Community Edition",
+  "author": "Versilian Studios, recorded by Sam Gossner and Simon Dalzell",
+  "url": "https://github.com/sgossner/VSCO-2-CE",
+  "version": "52ceb8232052",
+  "licence": "CC0-1.0",
+  "credit": "VSCO 2 Community Edition by Versilian Studios",
+  "changes": "One of two microphones. Shortened, tuned and evened out. Long notes are blended into themselves so that they can be held. Stored as FLAC with 14 bits."
+ },
+ "files": {
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/susvib/LDFlute_susvib_A3_v1_1.wav": {
+   "sha256": "4ea04a7a2ba152752e1b475798619a62f2546f54972caa6ddcd88f29a2046c81",
+   "bytes": 2117124
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/susvib/LDFlute_susvib_A4_v1_1.wav": {
+   "sha256": "cf3c1c30943b8b8ef8b5b9ced89430c014987a037204098d002f86e424391ba9",
+   "bytes": 1942296
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/susvib/LDFlute_susvib_A5_v1_1.wav": {
+   "sha256": "067a42df19ec1864389c28235a6794033471c0ffa3d7e16637396a505ca7d7fd",
+   "bytes": 1457676
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/susvib/LDFlute_susvib_C3_v1_1.wav": {
+   "sha256": "073631c8442b275d803e608e840c2ce6cad3b08320018e08510cf3cb57373154",
+   "bytes": 2088144
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/susvib/LDFlute_susvib_C4_v1_1.wav": {
+   "sha256": "e88a0ff35e6b8c29fd88bc778a4c817d955b2c3a2934def97a7d093b72e2ae97",
+   "bytes": 2009832
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/susvib/LDFlute_susvib_C4_v1_2.wav": {
+   "sha256": "20dba9acc31536b3758a50f9b09e17245eb35f7cfffb17a97314b73f8cfe6e60",
+   "bytes": 2140530
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/susvib/LDFlute_susvib_C5_v1_1.wav": {
+   "sha256": "ecb78c59069866ea7c3327594851827cd2f50c5d411aad422269a88e53614fbe",
+   "bytes": 1930938
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/susvib/LDFlute_susvib_C6_v1_1.wav": {
+   "sha256": "0ead172a529daad09ecbab66027027b92189afe79f50f71dc20ee58ca66c9135",
+   "bytes": 1260120
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/susvib/LDFlute_susvib_E3_v1_1.wav": {
+   "sha256": "831386b21a704a5fccf204b18a536d638ea191f1b56662200192241215e21abd",
+   "bytes": 2802054
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/susvib/LDFlute_susvib_E4_v1_1.wav": {
+   "sha256": "83d4eed0c54ebfe25fe9dfb0475fb90a88a43d11777bc2afac879b8b695e494c",
+   "bytes": 2144718
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/susvib/LDFlute_susvib_E4_v1_2.wav": {
+   "sha256": "84c1ecc4e989f25ca72d50dd2f9a5a7d6dfee5084468bfc0e83a33950ec0ce4d",
+   "bytes": 1828944
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/susvib/LDFlute_susvib_E5_v1_1.wav": {
+   "sha256": "6eab0a4827c43b49415cb0c846affd40e9555c884c74683422554923faf17681",
+   "bytes": 1586118
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/susvib/LDFlute_susvib_E5_v1_2.wav": {
+   "sha256": "87aa10af26ddb9cfbfda1f93831c7031d2f4564f260b71209796a7bc485ec6d4",
+   "bytes": 1858836
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/stac/LDFlute_stac_A3_v2_rr1.wav": {
+   "sha256": "d951b3e2883a6011c16cce815d92454da66b0b698c7567ec00b3dda2b41264f3",
+   "bytes": 206022
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/stac/LDFlute_stac_A3_v2_rr2.wav": {
+   "sha256": "9add50ce4ecad6b1ab503ee018c1654a04b00c2e6fe64f450ba5b4b78b0aa5a2",
+   "bytes": 188274
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/stac/LDFlute_stac_A3_v3_rr1.wav": {
+   "sha256": "0c8e086a78635939bd8349f5fb1efe79afed00a65bdd948be003f4c29defdf72",
+   "bytes": 223920
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/stac/LDFlute_stac_A3_v3_rr2.wav": {
+   "sha256": "6c676db1c3d2a52ad685a4d89556475955b5bbdc48078d795721f879ac4573c7",
+   "bytes": 190524
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/stac/LDFlute_stac_A4_v2_rr1.wav": {
+   "sha256": "92b4993b763f185209a6b2aad79cc163465ed9f94dcec360a2e3b24cc0b57ed8",
+   "bytes": 200514
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/stac/LDFlute_stac_A4_v2_rr2.wav": {
+   "sha256": "1a5a2abab7f7171ae05c2b256f78c1556084b3acad36f23577b740cfb8b3f035",
+   "bytes": 189954
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/stac/LDFlute_stac_A4_v3_rr1.wav": {
+   "sha256": "10eab910f293c0e478d26cbb67e3b9307d56a40602508d94ab82f647f04d37c3",
+   "bytes": 197358
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/stac/LDFlute_stac_A4_v3_rr2.wav": {
+   "sha256": "5f06a84cf84b2dc252a18040c4859f7e906e747e2762707b8ef7e68912422867",
+   "bytes": 195228
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/stac/LDFlute_stac_A5_v2_rr1.wav": {
+   "sha256": "c57ba9b63ed62797002c26a7dc25d6f291fba6c1d5e7d0642fedd8167f50a1ff",
+   "bytes": 228906
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/stac/LDFlute_stac_A5_v2_rr2.wav": {
+   "sha256": "cea7742faa82b6a8ff45dabf2be5d2ddca96fe5026e914e8e793aeee9d795286",
+   "bytes": 210618
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/stac/LDFlute_stac_A5_v3_rr1.wav": {
+   "sha256": "9161e3d9ee07c15d6dbc08162f6f077e0c869719467490db598b2a4153c62b6b",
+   "bytes": 271494
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/stac/LDFlute_stac_A5_v3_rr2.wav": {
+   "sha256": "00a155c4ec99650c55b5c66c77ebf3a62dd26b154d831ce9dab6816b42cc3745",
+   "bytes": 214248
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/stac/LDFlute_stac_C4_v2_rr1.wav": {
+   "sha256": "dc1938d6becee0d3c175b69899490cb7a24e1ad8d73a57668835afd2ae516838",
+   "bytes": 159558
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/stac/LDFlute_stac_C4_v2_rr2.wav": {
+   "sha256": "cd6598682fc02f15a7ba2eb7bfda54415dfba41bc749d8760bbbc501c24c1869",
+   "bytes": 164928
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/stac/LDFlute_stac_C4_v3_rr1.wav": {
+   "sha256": "99dce3b0ef1d89d1dbc87d1e29ff6b11bcc78dc2ae4dfdeb18e2fa35241a6672",
+   "bytes": 216276
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/stac/LDFlute_stac_C4_v3_rr2.wav": {
+   "sha256": "1e28d132c3df678c735c4e6b6521a0e6d96491727165f91e05acdc86488e1f2e",
+   "bytes": 178608
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/stac/LDFlute_stac_C5_v2_rr1.wav": {
+   "sha256": "11eefb155e4d6dced1059363a00915c3b606ab05e41c98bd83e19e57cd1ca9e7",
+   "bytes": 176460
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/stac/LDFlute_stac_C5_v2_rr2.wav": {
+   "sha256": "824e91dd5ddcbe28bf577fe4286ceb2c98e455710810b19482be3e5c5dc9cb20",
+   "bytes": 183138
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/stac/LDFlute_stac_C5_v3_rr1.wav": {
+   "sha256": "e1a08c8f8333c6b4cace01bb6a61e852808a6925c0a4dbde358878f313b5cc55",
+   "bytes": 195378
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/stac/LDFlute_stac_C5_v3_rr2.wav": {
+   "sha256": "731fdf995ff223db441b8bf259a4d5535ddfabc6d3342ae3916d8f3991de1be0",
+   "bytes": 185748
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/stac/LDFlute_stac_C6_v2_rr1.wav": {
+   "sha256": "ef37125091975656951d20ff99b671671e4a1d5647b0617bd7a24621ece90681",
+   "bytes": 230808
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/stac/LDFlute_stac_C6_v2_rr2.wav": {
+   "sha256": "8cfb906d5c80f79ce8d1ab8bc60e519596d6d7c937231b3351c8925747110145",
+   "bytes": 224082
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/stac/LDFlute_stac_E4_v2_rr1.wav": {
+   "sha256": "0d57d2bae924f0c0ad587165013030f167429b1f116b0b3332b56ff6cc043549",
+   "bytes": 252444
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/stac/LDFlute_stac_E4_v2_rr2.wav": {
+   "sha256": "9d60b93762fbff2c3d06ffefd84f8d5440cc3329067038c7a89bed6459e404d6",
+   "bytes": 247578
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/stac/LDFlute_stac_E4_v3_rr1.wav": {
+   "sha256": "15ec8bc4d519e678289da72cfbbf14e93f38a4b2fa6d4e4be7008a7926f7d427",
+   "bytes": 235668
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/stac/LDFlute_stac_E4_v3_rr2.wav": {
+   "sha256": "1a99d9a94ecc808d028be34d4daac05f062d7e4cc13b077b729c635ec39d5ef0",
+   "bytes": 247992
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/stac/LDFlute_stac_E5_v2_rr1.wav": {
+   "sha256": "af5eac8faf4416fef53574f537d612f29778810d9faa5dcc1f2b5db38cd91e52",
+   "bytes": 231450
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/stac/LDFlute_stac_E5_v2_rr2.wav": {
+   "sha256": "a5a50b87bda3fc15781a8d20a66f8d0dedbad082df4e88673e93b2887c1194d5",
+   "bytes": 199128
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/stac/LDFlute_stac_E5_v3_rr1.wav": {
+   "sha256": "705fd3584fbdbc187c5bf1411683dc6193d62e79a33fad713aed7a28f3af6c65",
+   "bytes": 220758
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Flute/stac/LDFlute_stac_E5_v3_rr2.wav": {
+   "sha256": "3186669ebfdc3085d123f199061141ae7cee861c380e60cdf52fab888dfe4d8d",
+   "bytes": 218706
+  }
+ }
+}

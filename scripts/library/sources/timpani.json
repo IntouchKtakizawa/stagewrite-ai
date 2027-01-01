@@ -1,0 +1,154 @@
+{
+ "id": "timpani",
+ "source": {
+  "title": "Versilian Community Sample Library",
+  "author": "Versilian Studios",
+  "url": "https://github.com/sgossner/VCSL",
+  "version": "7f9e4b50cf48",
+  "licence": "CC0-1.0",
+  "credit": "Versilian Community Sample Library",
+  "changes": "The first set of timpani. Shortened, tuned and evened out. Rolls are blended into themselves so that they can be held. Stored as FLAC with 14 bits."
+ },
+ "files": {
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Timpani%201/Hit/Timpani1_Hit_v2_rr1_Sum.wav": {
+   "sha256": "cb04c9f4ab7f59442076f3cebe78696e38165abace51b0a99829ec03cc95a5f3",
+   "bytes": 1289332
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Timpani%201/Hit/Timpani1_Hit_v2_rr2_Sum.wav": {
+   "sha256": "ad3887d4186d2d3c7fce01b0b195db1061cdde50555ea3a6260332445238bccd",
+   "bytes": 1325996
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Timpani%201/Hit/Timpani1_Hit_v3_rr3_Sum.wav": {
+   "sha256": "25455f78f6a4dbbc9b26dad2e1896a4707f87eab458a55334b66e85bf05d0556",
+   "bytes": 1489824
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Timpani%201/Hit/Timpani1_Hit_v3_rr4_Sum.wav": {
+   "sha256": "168ec4041ddacc8e3b7053acd52bc2ecd5dc4700538dd981a2adc14646f7f818",
+   "bytes": 2340016
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Timpani%201/Hit/Timpani1_Hit_v4_rr1_Sum.wav": {
+   "sha256": "b51d81444425e1ba0c09d94dbdc384a8cd4b4681c42959cc8676ccaf6d6ea793",
+   "bytes": 2025204
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Timpani%201/Hit/Timpani1_Hit_v4_rr2_Sum.wav": {
+   "sha256": "0c965885fc0d1545d89fd70e93e35b53b6e64cc5c07fe174c092c7fe36ddb5a4",
+   "bytes": 1995748
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Timpani%201/Hit/Timpani2_Hit_v2_rr1_Sum.wav": {
+   "sha256": "09b65502794713d4956e0775a3c490a9ae843ab5ff5184d9f5496d4ad2937927",
+   "bytes": 1536488
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Timpani%201/Hit/Timpani2_Hit_v2_rr2_Sum.wav": {
+   "sha256": "8f3c4426e03af874f66b1b201b35b20f5764df0af5739b5e1fb748503b3ee84e",
+   "bytes": 1598604
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Timpani%201/Hit/Timpani2_Hit_v3_rr1_Sum.wav": {
+   "sha256": "69e5d604effd3f29c86117d22ad2335f73e43f5d47868dc57d8fa593975ee241",
+   "bytes": 1895164
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Timpani%201/Hit/Timpani2_Hit_v3_rr2_Sum.wav": {
+   "sha256": "828019517a0475cb9b42d1e40e2cb0a62159f3a9de1d67a5c238f3687e41761e",
+   "bytes": 1816436
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Timpani%201/Hit/Timpani2_Hit_v4_rr1_Sum.wav": {
+   "sha256": "b737b4bde0c2f54f57866ea7cdce79bc2e67162e37906a6820614fbc57324940",
+   "bytes": 1638140
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Timpani%201/Hit/Timpani2_Hit_v4_rr2_Sum.wav": {
+   "sha256": "d2a6e02a97f484147ab52e779477398e9a91a408fe455df7ff203996dd3adc81",
+   "bytes": 1805072
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Timpani%201/Hit/Timpani3_Hit_v2_rr1_Sum.wav": {
+   "sha256": "1bb344850cf9d3e3aea46743adeb6a7a2ab5dd7c5e34d3ac068c761cfcdb67e2",
+   "bytes": 616268
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Timpani%201/Hit/Timpani3_Hit_v2_rr2_Sum.wav": {
+   "sha256": "c345c49ffaea9130ccdd4f161f0031f33a352a24a077b778bbcafd8d575a9a19",
+   "bytes": 1537448
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Timpani%201/Hit/Timpani3_Hit_v3_rr1_Sum.wav": {
+   "sha256": "46cd2ba3798f9e3a6be515b13dbc37d2ef65c82afb0d0e9e34121e4524bfcd3a",
+   "bytes": 1608252
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Timpani%201/Hit/Timpani3_Hit_v3_rr2_Sum.wav": {
+   "sha256": "8eb961265ed1e07249dd2fc164f20b82f3e544c3e19ab3c9efef43a51e1c9575",
+   "bytes": 1474164
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Timpani%201/Hit/Timpani3_Hit_v4_rr1_Sum.wav": {
+   "sha256": "59a58eb828dc109e3cc7b7744a0f84e47182cadf2cf548a0c0b94ae5581cdc60",
+   "bytes": 1813928
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Timpani%201/Hit/Timpani3_Hit_v4_rr2_Sum.wav": {
+   "sha256": "cd85951fa4e74ce9128bc10c58365538b041d71dd28de21ac21048ab7a8f37dd",
+   "bytes": 1844480
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Timpani%201/Hit/Timpani4_Hit_v2_rr1_Sum.wav": {
+   "sha256": "b056686de44c87fd32dd7ea62351e35e1fd694d4dd922f104c9f338b2d587d5e",
+   "bytes": 735232
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Timpani%201/Hit/Timpani4_Hit_v2_rr2_Sum.wav": {
+   "sha256": "33e18aab1d619a483f376b7d7dcea9ebfeee9da72966ca4ac851cbc686b83ace",
+   "bytes": 951364
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Timpani%201/Hit/Timpani4_Hit_v3_rr1_Sum.wav": {
+   "sha256": "05170757d30297aa680bfbc082c6e438deb1d1d72c5e757610d0b1bbd525968f",
+   "bytes": 1012976
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Timpani%201/Hit/Timpani4_Hit_v3_rr2_Sum.wav": {
+   "sha256": "ff4a34bdf6c98489dbe496c92671020bac7b3e92331f310fc8542085fb75d014",
+   "bytes": 1278328
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Timpani%201/Hit/Timpani4_Hit_v4_rr1_Sum.wav": {
+   "sha256": "71161169062458913095b6d87d0eacb1bc344622e28832fef9458c7f142c8860",
+   "bytes": 1599356
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Timpani%201/Hit/Timpani4_Hit_v4_rr2_Sum.wav": {
+   "sha256": "fa78ee249f1011bf5a66522bfa8387eb0cc952a637701fc924ed98e0a9b51600",
+   "bytes": 1765536
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Timpani%201/Hit/Timpani5_Hit_v2_rr1_Sum.wav": {
+   "sha256": "e87703aecdb6a2633dcf3527a44815b4a1e071d890f251e42ad15d776aa9a979",
+   "bytes": 600696
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Timpani%201/Hit/Timpani5_Hit_v2_rr2_Sum.wav": {
+   "sha256": "53860981d8239103e8b55386a7181c8e93f36f39705e4e87a988c64ce0beecf3",
+   "bytes": 817844
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Timpani%201/Hit/Timpani5_Hit_v3_rr1_Sum.wav": {
+   "sha256": "da8212316bb05e3c06c730d6a67ae4b3c8ed90ca5ec8c52410cb9d0cde1bddb4",
+   "bytes": 1036528
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Timpani%201/Hit/Timpani5_Hit_v3_rr2_Sum.wav": {
+   "sha256": "e1195b473349412495d9c398840dc19b3fb1bf7530b4b85ab78a6d448caa9c40",
+   "bytes": 986304
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Timpani%201/Hit/Timpani5_Hit_v4_rr1_Sum.wav": {
+   "sha256": "520bcf3b2f5d974076d0eb0eb3ba5201de0be5098860e9d752c6deaa295ae3ba",
+   "bytes": 1213880
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Timpani%201/Hit/Timpani5_Hit_v4_rr2_Sum.wav": {
+   "sha256": "1f34a78ec7d5ce9f1a5ded7ccffd04da806507f43503b6ba9f380d315623a6ce",
+   "bytes": 1141072
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Timpani%201/Roll/Timpani1_Roll_v5_rr1_Sum.wav": {
+   "sha256": "9a4b61ae283d607cc77f07d99908f5f1835c4512fdfaa2a69b8b878f51a0ae60",
+   "bytes": 4263936
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Timpani%201/Roll/Timpani2_Roll_v5_rr1_Sum.wav": {
+   "sha256": "f05404c85a8512f2a1503b849ed54b5c1a0e7ea7fab93f68dc2817819a137f44",
+   "bytes": 4587896
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Timpani%201/Roll/Timpani3_Roll_v5_rr1_Sum.wav": {
+   "sha256": "423a57aaab07fe6e406a7e066ba78ab7c5196b3c62067e58a5718a780d22264c",
+   "bytes": 3662952
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Timpani%201/Roll/Timpani4_Roll_v5_rr1_Sum.wav": {
+   "sha256": "1e3c6c8231c668e103fd801845c10d5fc7af2a3757110595724b37cd4a9832bd",
+   "bytes": 3570220
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Timpani%201/Roll/Timpani5_Roll_v4_rr1_Sum.wav": {
+   "sha256": "794123bbe4625ab4abc4fb31de27dcfc4276de7cc4fc2df5e50271e27e5c5d0e",
+   "bytes": 2967320
+  }
+ }
+}

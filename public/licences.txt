@@ -14,12 +14,30 @@ Picked bass: Black And Blue Basses, Karoryfer Lecolds. CC0-1.0.
   https://github.com/sfzinstruments/karoryfer.black-and-blue-basses
 Upright bass: Meatbass, Karoryfer Lecolds, played by D. Smolken, recorded by Ludwik Zamenhof. CC0-1.0.
   https://github.com/sfzinstruments/karoryfer.meatbass
+Bassoon: VSCO 2 Community Edition, Versilian Studios, recorded by Sam Gossner and Simon Dalzell. CC0-1.0.
+  https://github.com/sgossner/VSCO-2-CE
+  VSCO 2 Community Edition by Versilian Studios
 Celesta: Celeste Samples (Freesound pack 6166), stamperadam. CC0-1.0.
   https://freesound.org/people/stamperadam/packs/6166/
   Celesta by stamperadam on Freesound
+Solo cello: Bigcat cello, Karoryfer Samples and bigcat, played by Kamila Borowiak. CC0-1.0.
+  https://github.com/sfzinstruments/karoryfer-bigcat.cello
+  Bigcat cello by Karoryfer Samples and bigcat
+Clarinet: VSCO 2 Community Edition, Versilian Studios, recorded by Sam Gossner and Simon Dalzell. CC0-1.0.
+  https://github.com/sgossner/VSCO-2-CE
+  VSCO 2 Community Edition by Versilian Studios
+Double bass, bowed: VSCO 2 Community Edition, Versilian Studios, recorded by Sam Gossner and Simon Dalzell. CC0-1.0.
+  https://github.com/sgossner/VSCO-2-CE
+  VSCO 2 Community Edition by Versilian Studios
 Crotales: University of Iowa Musical Instrument Samples: Crotales, Lawrence Fritts, Electronic Music Studios, University of Iowa. Iowa MIS.
   https://theremin.music.uiowa.edu/MIS.html
   Crotales from the University of Iowa Electronic Music Studios
+Flute: VSCO 2 Community Edition, Versilian Studios, recorded by Sam Gossner and Simon Dalzell. CC0-1.0.
+  https://github.com/sgossner/VSCO-2-CE
+  VSCO 2 Community Edition by Versilian Studios
+French horn: VSCO 2 Community Edition, Versilian Studios, recorded by Sam Gossner and Simon Dalzell. CC0-1.0.
+  https://github.com/sgossner/VSCO-2-CE
+  VSCO 2 Community Edition by Versilian Studios
 Glockenspiel: University of Iowa Musical Instrument Samples: Bells, plastic mallets, Lawrence Fritts, Electronic Music Studios, University of Iowa. Iowa MIS.
   https://theremin.music.uiowa.edu/MIS.html
   Orchestra bells from the University of Iowa Electronic Music Studios
@@ -49,21 +67,51 @@ Harpsichord: Versilian Community Sample Library: Harpsichord, English, Versilian
 Kalimba: Versilian Community Sample Library: Kalimba, Tanzania, Versilian Studios. CC0-1.0.
   https://github.com/sgossner/VCSL
   Kalimba from the Versilian Community Sample Library
+Brush kit: Big Rusty Drums, Karoryfer Samples. CC0-1.0.
+  https://github.com/sfzinstruments/karoryfer.big-rusty-drums
+  Big Rusty Drums by Karoryfer Samples
+Studio kit: Virtuosity Drums, Austin McMahon, Virtuosity Musical Instruments. CC0-1.0.
+  https://github.com/sfzinstruments/virtuosity_drums
+  Virtuosity Drums, played by Austin McMahon
 Marimba: University of Iowa Musical Instrument Samples: Marimba, yarn mallets, Lawrence Fritts, Electronic Music Studios, University of Iowa. Iowa MIS.
   https://theremin.music.uiowa.edu/MIS.html
   Marimba from the University of Iowa Electronic Music Studios
+Oboe: VSCO 2 Community Edition, Versilian Studios, recorded by Sam Gossner and Simon Dalzell. CC0-1.0.
+  https://github.com/sgossner/VSCO-2-CE
+  VSCO 2 Community Edition by Versilian Studios
 Drawbar organ (emulated): FreePats Drawbar Organ Emulation, Roberto, for the FreePats project. CC0-1.0.
   https://freepats.zenvoid.org/Organ/electric-organ.html
   Drawbar organ emulation by Roberto for FreePats, made with setBfree
 Pipe organ: Versilian Community Sample Library: Pipe Organ, Simon Dalzell and Versilian Studios. CC0-1.0.
   https://github.com/sgossner/VCSL
   Pipe organ sampled by Simon Dalzell of Ivy Audio for Versilian Studios
+Hand percussion: Virtuosity Drums, Virtuosity Musical Instruments. CC0-1.0.
+  https://github.com/sfzinstruments/virtuosity_drums
+  Percussion of Virtuosity Drums
 Soft piano: Osiris Piano, Versilian Studios and Karoryfer Lecolds. CC0-1.0.
   https://github.com/sfzinstruments/Osiris_Piano
   Osiris Piano by Versilian Studios and Karoryfer Lecolds
 Upright piano: Versilian Community Sample Library: Upright Piano, Knight, Simon Dalzell and Versilian Studios. CC0-1.0.
   https://github.com/sgossner/VCSL
   Upright piano sampled by Simon Dalzell for Versilian Studios
+Alto saxophone: Weresax, Karoryfer Samples. CC0-1.0.
+  https://github.com/sfzinstruments/karoryfer.weresax
+  Weresax by Karoryfer Samples
+String section: VSCO 2 Community Edition, Versilian Studios, recorded by Sam Gossner and Simon Dalzell. CC0-1.0.
+  https://github.com/sgossner/VSCO-2-CE
+  VSCO 2 Community Edition by Versilian Studios
+Timpani: Versilian Community Sample Library, Versilian Studios. CC0-1.0.
+  https://github.com/sgossner/VCSL
+  Versilian Community Sample Library
+Trombone: VSCO 2 Community Edition, Versilian Studios, recorded by Sam Gossner and Simon Dalzell. CC0-1.0.
+  https://github.com/sgossner/VSCO-2-CE
+  VSCO 2 Community Edition by Versilian Studios
+Trumpet: VSCO 2 Community Edition, Versilian Studios, recorded by Sam Gossner and Simon Dalzell. CC0-1.0.
+  https://github.com/sgossner/VSCO-2-CE
+  VSCO 2 Community Edition by Versilian Studios
+Tuba: VSCO 2 Community Edition, Versilian Studios, recorded by Sam Gossner and Simon Dalzell. CC0-1.0.
+  https://github.com/sgossner/VSCO-2-CE
+  VSCO 2 Community Edition by Versilian Studios
 Tubular bells: Versilian Community Sample Library: Tubular Bells 2, Versilian Studios. CC0-1.0.
   https://github.com/sgossner/VCSL
   Tubular bells from the Versilian Community Sample Library
@@ -72,6 +120,12 @@ Tenor ukulele: FreePats Ukulele 1, Mateusz Dąbrowski. CC0-1.0.
 Vibraphone: University of Iowa Musical Instrument Samples: Vibraphone, sustained, Lawrence Fritts, Electronic Music Studios, University of Iowa. Iowa MIS.
   https://theremin.music.uiowa.edu/MIS.html
   Vibraphone from the University of Iowa Electronic Music Studios
+Viola section: VSCO 2 Community Edition, Versilian Studios, recorded by Sam Gossner and Simon Dalzell. CC0-1.0.
+  https://github.com/sgossner/VSCO-2-CE
+  VSCO 2 Community Edition by Versilian Studios
+Solo violin: VSCO 2 Community Edition, Versilian Studios, recorded by Sam Gossner and Simon Dalzell. CC0-1.0.
+  https://github.com/sgossner/VSCO-2-CE
+  VSCO 2 Community Edition by Versilian Studios
 Wurlitzer EP203W: Wurlitzer EP200 Electric Piano v1.1, Greg Sullivan. CC-BY-3.0.
   https://github.com/sfzinstruments/GregSullivan.E-Pianos
   Wurlitzer EP203W by Greg Sullivan (sullivang.net), CC BY 3.0

@@ -1,0 +1,58 @@
+{
+ "id": "string-section",
+ "rev": 1,
+ "name": "String section",
+ "short": "Strings",
+ "family": "strings",
+ "about": "The cello, viola and violin sections of one library, each on the keys where it is at home. The lowest keys are a single double bass, because no bass section was recorded.",
+ "tags": [
+  "ensemble",
+  "acoustic",
+  "classical",
+  "cinematic",
+  "pop",
+  "vibrato"
+ ],
+ "range": [
+  28,
+  94
+ ],
+ "home": 64,
+ "like": "strings",
+ "gm": 48,
+ "limits": "Trembling notes below the low C of the cellos are tuned down from it.",
+ "articulations": [
+  "sustain",
+  "pizzicato",
+  "spiccato",
+  "tremolo"
+ ],
+ "layers": 2,
+ "robins": 2,
+ "recordings": 173,
+ "spacing": 4,
+ "bytes": [
+  5967557,
+  12713841,
+  19079545
+ ],
+ "source": {
+  "title": "VSCO 2 Community Edition",
+  "author": "Versilian Studios, recorded by Sam Gossner and Simon Dalzell",
+  "url": "https://github.com/sgossner/VSCO-2-CE",
+  "version": "52ceb8232052",
+  "licence": "CC0-1.0",
+  "credit": "VSCO 2 Community Edition by Versilian Studios",
+  "changes": "Four instruments put together on one keyboard. Shortened, tuned and evened out. Long notes are blended into themselves so that they can be held. Stored as FLAC with 14 bits."
+ },
+ "sound": {
+  "level": 0,
+  "release": 0.35,
+  "sense": 18,
+  "legato": [
+   0.16,
+   0.09
+  ],
+  "voices": 40
+ }
+}

@@ -1,0 +1,302 @@
+{
+ "id": "viola-section",
+ "source": {
+  "title": "VSCO 2 Community Edition",
+  "author": "Versilian Studios, recorded by Sam Gossner and Simon Dalzell",
+  "url": "https://github.com/sgossner/VSCO-2-CE",
+  "version": "52ceb8232052",
+  "licence": "CC0-1.0",
+  "credit": "VSCO 2 Community Edition by Versilian Studios",
+  "changes": "One of two microphones. Shortened, tuned and evened out. Long notes are blended into themselves so that they can be held. Stored as FLAC with 14 bits."
+ },
+ "files": {
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/susvib/ViolaEns_susvib_A3_v1_1.wav": {
+   "sha256": "7cea6482a8f67536e3108f01b688d54d198e5820ffcd0ac5a49652d38f6ec065",
+   "bytes": 2491352
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/susvib/ViolaEns_susvib_A3_v2_1.wav": {
+   "sha256": "35984c7bfffe781d8e33bee045f66427a827794ff5c53c3d3bb82baeee3272dd",
+   "bytes": 2861282
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/susvib/ViolaEns_susvib_B2_v1_1.wav": {
+   "sha256": "ad96d747c5125adec8f069c49091ee3ba937efd4a5b909d3c4938f17e3c8513d",
+   "bytes": 2861510
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/susvib/ViolaEns_susvib_B2_v2_1.wav": {
+   "sha256": "edc77038a83f47cf49296c0009fdac23cb5ade3133a2beabd0d2d1f591ccf3cb",
+   "bytes": 3268364
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/susvib/ViolaEns_susvib_B4_v1_1.wav": {
+   "sha256": "abb1fe57a4a3175e1e243ceba0c0c0052ec5af5c3061e4f446266b9c832d6d02",
+   "bytes": 2203118
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/susvib/ViolaEns_susvib_B4_v2_1.wav": {
+   "sha256": "cac7c5f73d9f7974156ef52c7b5202428271d8fcf9ceb11936e694c199be2f31",
+   "bytes": 2893766
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/susvib/ViolaEns_susvib_C2_v1_1.wav": {
+   "sha256": "8b4e0e0985d245ac9ddc39cdd06cec5bd74fa80056c074736d6eb38fdccfe636",
+   "bytes": 2642360
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/susvib/ViolaEns_susvib_C2_v2_1.wav": {
+   "sha256": "09db4ed2c8eda02d1f6a27258a2292b56e65e94ecc0337265bbbac5d9978dc92",
+   "bytes": 3318188
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/susvib/ViolaEns_susvib_C4_v1_1.wav": {
+   "sha256": "144ec7666be1b3b4da50937db4b1fc3675ca34bc2e871264707d83b8a0d526e6",
+   "bytes": 2289656
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/susvib/ViolaEns_susvib_C4_v2_1.wav": {
+   "sha256": "81e1ef9109a1434974092c0165ffee44918b2553fd4afeeee42b91b8007ad263",
+   "bytes": 2954936
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/susvib/ViolaEns_susvib_D2_v1_1.wav": {
+   "sha256": "49b09bcaec177f67382644913da5ca5582fe1d1d74a9f097edb6e0b5db43d35f",
+   "bytes": 2359898
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/susvib/ViolaEns_susvib_D2_v2_1.wav": {
+   "sha256": "d3bf192cc03925a4da5ee626763287f85aad1dc498578abf612a97eb548736eb",
+   "bytes": 3049772
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/susvib/ViolaEns_susvib_D3_v1_1.wav": {
+   "sha256": "61ab4cfc0ea90c683433a7c50b3bb4fa86a81c9d4854589562707d54ed028349",
+   "bytes": 2789648
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/susvib/ViolaEns_susvib_D3_v2_1.wav": {
+   "sha256": "f941028c5d5e854b4391669056f0f639799f80ac7c8da3939c7788b1a394d16c",
+   "bytes": 3596756
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/susvib/ViolaEns_susvib_D5_v1_1.wav": {
+   "sha256": "801bcea9c53c2521900cbbbe70ff2fe4f66a1c182f26744f608144905ec5f880",
+   "bytes": 2087798
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/susvib/ViolaEns_susvib_D5_v2_1.wav": {
+   "sha256": "d3c5d05da8f90533aa7587649f18f4e68147aa7abc7a5559d8741089bea32239",
+   "bytes": 2638244
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/susvib/ViolaEns_susvib_E2_v1_1.wav": {
+   "sha256": "5c4c636583ce43b694583e8cbf7a14d1f3efcb0e871fe7dedff8a6b354c432bf",
+   "bytes": 2520044
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/susvib/ViolaEns_susvib_E2_v2_1.wav": {
+   "sha256": "bb31bed6936b5c855fceb94d829e2d3a0492f9af4ad7a2cee57e783719710ceb",
+   "bytes": 3027656
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/susvib/ViolaEns_susvib_E4_v1_1.wav": {
+   "sha256": "b70d7b94014a9fc40f0e8cc12542fa85e0304386fe411ef4305b55b7f194afcb",
+   "bytes": 2044358
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/susvib/ViolaEns_susvib_E4_v2_1.wav": {
+   "sha256": "29899afd4513761c3f1e3a4cc56f5c11cdb4de2b204f9f1467946327362e4bd7",
+   "bytes": 2559086
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/susvib/ViolaEns_susvib_F3_v1_1.wav": {
+   "sha256": "7a37f00ecb58fcaa5c32427a5ffb30950787b40c247409a8e18cfe0880955fd8",
+   "bytes": 2487818
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/susvib/ViolaEns_susvib_F3_v2_1.wav": {
+   "sha256": "d281171e60b852451deecce57a6f5e9b623eea9632916336324c52c4ada6c750",
+   "bytes": 3471944
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/susvib/ViolaEns_susvib_G2_v1_1.wav": {
+   "sha256": "557c2e033951015c30765bf18266bce0dd0412e3ca646dd1a225c32422c60662",
+   "bytes": 2001644
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/susvib/ViolaEns_susvib_G2_v2_1.wav": {
+   "sha256": "e3552ebd2d1ac5d089cd2424d31ea88be8d887643311cb23abf5b416838ce2ba",
+   "bytes": 3637364
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/susvib/ViolaEns_susvib_G4_v1_1.wav": {
+   "sha256": "624a70ef842744cb7847a07fba3115ace5689746a107da91f237bf2534d42b03",
+   "bytes": 2542586
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/susvib/ViolaEns_susvib_G4_v2_1.wav": {
+   "sha256": "b09b8338945b814b9ce6dd8980a49323d10e55f89f1c4dcf6d58b04cd672d99c",
+   "bytes": 3103628
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/spic/Violas_spic_A3_v2_rr1.wav": {
+   "sha256": "f6baadc442ac3ae31076ff746ed2415f347e7260600ef05069ce7894cb147884",
+   "bytes": 213020
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/spic/Violas_spic_A3_v2_rr2.wav": {
+   "sha256": "e55ce26b701a574ef0800814abf1fa031cebaddaeed46961828a560b8dcdba13",
+   "bytes": 200880
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/spic/Violas_spic_B2_v2_rr1.wav": {
+   "sha256": "1d9b8a9047d11b06750c24bb783c8925ac300135235a94ce64c6c78934eb712f",
+   "bytes": 381464
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/spic/Violas_spic_B2_v2_rr2.wav": {
+   "sha256": "e69d80890f3b724b0981a80bd55a3f3b2811c7164b78479905481a07dfe61d07",
+   "bytes": 348488
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/spic/Violas_spic_B4_v2_rr1.wav": {
+   "sha256": "a633475a3e6d11d81cf80e8d9e3a0f9d80239a808ea5dc9c0e09c421df70fbda",
+   "bytes": 193496
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/spic/Violas_spic_B4_v2_rr2.wav": {
+   "sha256": "18008084b4d1079a242193eaad619e3d20fec8b0439fa4f667263d0f2620676d",
+   "bytes": 185408
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/spic/Violas_spic_C2_v2_rr1.wav": {
+   "sha256": "ca9f0a63b8ddeabd604ab9a572ea8fd87b35b27d5a940d9b6a7dfcde2092dd79",
+   "bytes": 497616
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/spic/Violas_spic_C2_v2_rr2.wav": {
+   "sha256": "247d254386effbd36e7ddbf00f677c4ae211a81b5f19f2d93a66a5fc2117cf89",
+   "bytes": 547260
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/spic/Violas_spic_C4_v2_rr1.wav": {
+   "sha256": "3b4c0644c38ec7d13e03e3de88bce2dad899eb3c94a6251ec2acc8e6531687a5",
+   "bytes": 208272
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/spic/Violas_spic_C4_v2_rr2.wav": {
+   "sha256": "8a928fa6f67590c0a9c849997d2449ef3cbd40668f2d75ef3e2d315ace4dd645",
+   "bytes": 208164
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/spic/Violas_spic_D3_v2_rr1.wav": {
+   "sha256": "7eab07c87ffc99ffed8ce111ff297e6bde95350136cf93db706d4f658c96570c",
+   "bytes": 229276
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/spic/Violas_spic_D3_v2_rr2.wav": {
+   "sha256": "c500f1199fb2182adab4a7d67a0a687b02f0748736f0df973fbf4b7b93d801da",
+   "bytes": 272300
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/spic/Violas_spic_D5_v2_rr1.wav": {
+   "sha256": "b4dfbd83b650796046d5b0f05e01ef1ccc564bd9f01523997fb7965de2c697f0",
+   "bytes": 111808
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/spic/Violas_spic_D5_v2_rr2.wav": {
+   "sha256": "85899fe74927489b33967c5dea07f2e8d60e57306ef6f39502deb92f34062f77",
+   "bytes": 105384
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/spic/Violas_spic_E2_v2_rr1.wav": {
+   "sha256": "bb1336173a9640ffc6cc18ca4a18b7eeeb8d9128978e3ab337a863ac35a04d3b",
+   "bytes": 271708
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/spic/Violas_spic_E2_v2_rr2.wav": {
+   "sha256": "3613f4aa65b65e32d8dea63cdcc1c508a67086f7509e017a14f2be19086240ed",
+   "bytes": 214036
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/spic/Violas_spic_E4_v2_rr1.wav": {
+   "sha256": "d66d31214f831ea6649d6b3584459a2ba855ed8eed8adeecbec7e7db99e882a0",
+   "bytes": 216696
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/spic/Violas_spic_E4_v2_rr2.wav": {
+   "sha256": "4faae262fc6d26d394e4ac4f06b892d3bdd3791802e246d3caebc80840c3900f",
+   "bytes": 213756
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/spic/Violas_spic_F3_v2_rr1.wav": {
+   "sha256": "96f7e921c5c929d225d63a3615afa2aacd5c2901fc66ec79b26ddd56d832efb9",
+   "bytes": 157156
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/spic/Violas_spic_F3_v2_rr2.wav": {
+   "sha256": "fd32cf80809378517941a24eac6bf9fefebd0a87405cbfac37eaf1b943c0f28f",
+   "bytes": 139780
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/spic/Violas_spic_G2_v2_rr1.wav": {
+   "sha256": "ebd5f73e697f3d68e263429c9ca62337bb20982316b959487c4f4c9efa44a5cf",
+   "bytes": 211020
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/spic/Violas_spic_G2_v2_rr2.wav": {
+   "sha256": "c07030e1279a1d9affd9718491f280dc7b5d81a5022577e87080b8b659393e79",
+   "bytes": 248216
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/spic/Violas_spic_G4_v2_rr1.wav": {
+   "sha256": "67a6c39d014e1f630159a59e515d4c3552826114e64b1fc12e36f79cc87a5118",
+   "bytes": 136532
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/spic/Violas_spic_G4_v2_rr2.wav": {
+   "sha256": "2c5c48463c5c8f9398daa5c33a0a6cb46db44ac38b4c7f8409a42b6fb6079d0b",
+   "bytes": 139408
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/pizz/ViolaEns_pizz_A3_v2_rr1.wav": {
+   "sha256": "146807f0308ced113c5c568a96d646267702d79e2d250e299da3af5f41f471ca",
+   "bytes": 254342
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/pizz/ViolaEns_pizz_A3_v2_rr2.wav": {
+   "sha256": "4479415dba05d82d32eb8c50d777b8dbd7cabd828f032688026f8c39c7aafb73",
+   "bytes": 252530
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/pizz/ViolaEns_pizz_B2_v2_rr1.wav": {
+   "sha256": "5d4d547b983ddef69962a6b26e7d99fdc6850335b32ecac110a2af5ca74afd47",
+   "bytes": 663686
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/pizz/ViolaEns_pizz_B2_v2_rr2.wav": {
+   "sha256": "f8c6399a37dc6af9bbd72f43aa26c4abc60e3b15f1a554822dc3647e8207cda0",
+   "bytes": 569942
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/pizz/ViolaEns_pizz_B4_v2_rr1.wav": {
+   "sha256": "8c18fa998cba0600086bf9e47170db92333fe7f5edaf52109796e6acda179b84",
+   "bytes": 132410
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/pizz/ViolaEns_pizz_B4_v2_rr2.wav": {
+   "sha256": "0f75d9a604540cd789fd80fa7d7e54d062407d2b2153fbedb549f2584760dcb6",
+   "bytes": 121232
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/pizz/ViolaEns_pizz_C2_v2_rr1.wav": {
+   "sha256": "429885f184be27c2cd73859c38ff215330b2774a2b069ad592e3cf36a4344245",
+   "bytes": 631802
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/pizz/ViolaEns_pizz_C2_v2_rr2.wav": {
+   "sha256": "a6418135dd35419f0bc341951eff51ed3a955d89073e0cf3da466ba0f16500e6",
+   "bytes": 890594
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/pizz/ViolaEns_pizz_C4_v2_rr1.wav": {
+   "sha256": "ebb1b1a698604b3e95964f30b50eedba4831bf35cd5440e4d87f4e65f6d7c391",
+   "bytes": 225626
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/pizz/ViolaEns_pizz_C4_v2_rr2.wav": {
+   "sha256": "1af4eccc5d550e25ccb0e025c501cfabefa155cfc6223ca41f5ee7b097504d40",
+   "bytes": 244472
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/pizz/ViolaEns_pizz_D3_v2_rr1.wav": {
+   "sha256": "6ca64317cb7708942ac6375a3fbb0e6152a92d6c70206bfaeea8abd7e50992ea",
+   "bytes": 728720
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/pizz/ViolaEns_pizz_D3_v2_rr2.wav": {
+   "sha256": "b30faad1302ef73eb527ba9323fff37bdfa8453072abd33cf2e78c198c700c5f",
+   "bytes": 688850
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/pizz/ViolaEns_pizz_E2_v2_rr1.wav": {
+   "sha256": "790ed29cf4f16ca6c5dad815db0aca303bda30d545eb2fd64f48525af821dd23",
+   "bytes": 264506
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/pizz/ViolaEns_pizz_E2_v2_rr2.wav": {
+   "sha256": "e4d4815320428c2fa30c2d18fba6588a09f8ca566180f6b9f073cc7e73604247",
+   "bytes": 375290
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/pizz/ViolaEns_pizz_E4_v2_rr1.wav": {
+   "sha256": "860cead1a1fe5d4119fad6a868d7d8531f5ae245c514172dbd3388b75fd42ece",
+   "bytes": 305114
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/pizz/ViolaEns_pizz_E4_v2_rr2.wav": {
+   "sha256": "d89ab3a5d8d385c2fcdb4691fcbb63056145bf890429753b14744849cbb75d18",
+   "bytes": 469490
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/pizz/ViolaEns_pizz_F3_v2_rr1.wav": {
+   "sha256": "fe2602711f7d9773e497e0d2fbf82c33da867fc77c2e570a0d2ed09a49ab8b5f",
+   "bytes": 286154
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/pizz/ViolaEns_pizz_F3_v2_rr2.wav": {
+   "sha256": "41874ac58c46f7420feb9e0e4d913e63648c73869b7f26856d9608718f346b30",
+   "bytes": 300176
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/pizz/ViolaEns_pizz_G2_v2_rr1.wav": {
+   "sha256": "bca57d39f5bd58fd9399ef3933f6a556b8ee48bb06d4b68bd361ebd6db12998a",
+   "bytes": 780344
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/pizz/ViolaEns_pizz_G2_v2_rr2.wav": {
+   "sha256": "09de88b0bf743424217420d9efe49a368b8ff18d2d4a80a031820b586af9fec1",
+   "bytes": 726512
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/pizz/ViolaEns_pizz_G4_v2_rr1.wav": {
+   "sha256": "93605065f172f147da8d932e3220563229520a5be1c5cd1b4f5527bed3b3e25b",
+   "bytes": 283118
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/pizz/ViolaEns_pizz_G4_v2_rr2.wav": {
+   "sha256": "c11b38173dd90d8cf72a3b160594b8f8857c76a4e44978f0f525caa82e4887c4",
+   "bytes": 135260
+  }
+ }
+}

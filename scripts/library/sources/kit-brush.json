@@ -1,0 +1,398 @@
+{
+ "id": "kit-brush",
+ "source": {
+  "title": "Big Rusty Drums",
+  "author": "Karoryfer Samples",
+  "url": "https://github.com/sfzinstruments/karoryfer.big-rusty-drums",
+  "version": "f07ce00df34a",
+  "licence": "CC0-1.0",
+  "credit": "Big Rusty Drums by Karoryfer Samples",
+  "changes": "The brushes from the pair of microphones above the kit. Shortened, evened out and stored as FLAC with 14 bits."
+ },
+ "files": {
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/kick_24/kick/oh/k_vl3_rr1.flac": {
+   "sha256": "faeb5087f71ebd138e017257b4c999b3e33b627b506365f4a84131aecb3bc9e7",
+   "bytes": 63944
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/kick_24/kick/oh/k_vl3_rr2.flac": {
+   "sha256": "185a5378dd556ecc473fa3808f7d29e27d691a7139345645b3497eff0aa3d484",
+   "bytes": 63286
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/kick_24/kick/oh/k_vl7_rr1.flac": {
+   "sha256": "b0239925dba7c5ef72a62941406c57194f4f262309c56c01aae8e2e0f8224f43",
+   "bytes": 67575
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/kick_24/kick/oh/k_vl7_rr2.flac": {
+   "sha256": "8f9f59ab88176e1461f20319d0c949521316ec9307371c8c5666619a80573dcf",
+   "bytes": 67589
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/kick_24/kick/oh/k_vl10_rr1.flac": {
+   "sha256": "db91ba65763968a404863d391d5252d74aa98d893125aa4be0aa6a4c261eab63",
+   "bytes": 74079
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/kick_24/kick/oh/k_vl10_rr2.flac": {
+   "sha256": "c30f441e75033c89aa343ecdda70777400c31568e6a324a56fef2b67012032ed",
+   "bytes": 76928
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/kick_24/kick/oh/k_vl13_rr1.flac": {
+   "sha256": "5ef7f1388bf228013090ed74be8073148a3381078e9fdf0343a0c29e075a046a",
+   "bytes": 80214
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/kick_24/kick/oh/k_vl13_rr2.flac": {
+   "sha256": "535cae01c0d1026111f9626f86a641f71d0df1b426251bfc91bbf46bd3bffb59",
+   "bytes": 80898
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/snare_14/brush/oh/sn_b_vl2_rr1.flac": {
+   "sha256": "4bf0921cef2dedcb248ec62f74c3f5a150b443c5079f40a8887c7233c0bf7107",
+   "bytes": 62431
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/snare_14/brush/oh/sn_b_vl2_rr2.flac": {
+   "sha256": "2b4fd57d6cbefe76ac448de13c288118974b507cd381f8b45ea2ed2ba97abc51",
+   "bytes": 62859
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/snare_14/brush/oh/sn_b_vl2_rr3.flac": {
+   "sha256": "f403013cf18ecfc01038f4d5fb7e05a52eabc9bb94c5b7d78844b177d25ba1f1",
+   "bytes": 63822
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/snare_14/brush/oh/sn_b_vl2_rr4.flac": {
+   "sha256": "5309c3a397857a3a1b39b9b7c63d8a301913febc79966a3ba971b9aca622cc14",
+   "bytes": 63159
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/snare_14/brush/oh/sn_b_vl4_rr1.flac": {
+   "sha256": "9eed8cb5884003eede26b99e91d9b9a63e4094c0aab139f72cde34f67c7a3ff3",
+   "bytes": 67246
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/snare_14/brush/oh/sn_b_vl4_rr2.flac": {
+   "sha256": "dd8e0143bbb592ad0134f832ebcc81bef375d43b2f80079ee2290aed74e00538",
+   "bytes": 66794
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/snare_14/brush/oh/sn_b_vl4_rr3.flac": {
+   "sha256": "d6bb792c4f360749a1ba87f2ef9d15cf8fc84348f0a0e5a34c20fdfcf75a1c83",
+   "bytes": 67247
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/snare_14/brush/oh/sn_b_vl4_rr4.flac": {
+   "sha256": "34662fa1f3af6d9bbf6c2d0dcb9ecc3e4687c49deb6c33aed737b725c6846e6a",
+   "bytes": 66389
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/snare_14/brush/oh/sn_b_vl6_rr1.flac": {
+   "sha256": "976937edf7a58b2d9681355f1e95f461b0e69a2f7a78ad9256c9de9c3ea83e42",
+   "bytes": 72070
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/snare_14/brush/oh/sn_b_vl6_rr2.flac": {
+   "sha256": "164b36550f980813bf673f2ebed7b309745000ce586da808ee07d7ad8c947d32",
+   "bytes": 71581
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/snare_14/brush/oh/sn_b_vl6_rr3.flac": {
+   "sha256": "70fc4029525f2f84aa5a41f647d6b1bf37e726f33f6469383899ee8e67b9c8e9",
+   "bytes": 70601
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/snare_14/brush/oh/sn_b_vl6_rr4.flac": {
+   "sha256": "9e9f4a7093776a92f56586f5d8f3e87901617c88fbca16914e20fc41c6248907",
+   "bytes": 72107
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/snare_14/brush/oh/sn_b_vl8_rr1.flac": {
+   "sha256": "08badcffcda2f80327d332f274c7dd9f3f922d7681fce670bd4c2a77aa99328c",
+   "bytes": 77108
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/snare_14/brush/oh/sn_b_vl8_rr2.flac": {
+   "sha256": "683c7dae7c563e6adaa8e5d29a6f4be97e81f4a8735019696ae1a18584a08096",
+   "bytes": 76986
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/snare_14/brush/oh/sn_b_vl8_rr3.flac": {
+   "sha256": "460da51e8ad535a636d679eb00c14a769f91b35386f7148a4026bb9b0616dc25",
+   "bytes": 78617
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/snare_14/brush/oh/sn_b_vl8_rr4.flac": {
+   "sha256": "25c35bc1ecff0dc2a4247c9b2d30b44de5fd4c01f938b517e8f90270feb5e060",
+   "bytes": 77659
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/snare_14/bdig/oh/sn_bdig_vl3_rr1.flac": {
+   "sha256": "0173c4ba2555ec003daf321bfde14f51e643be3da213049a886d107f23a1716e",
+   "bytes": 64307
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/snare_14/bdig/oh/sn_bdig_vl3_rr2.flac": {
+   "sha256": "a8dcb226363230ee4cf38b2489012261ae3885cbfaa22d78dfe16ac390d0ec26",
+   "bytes": 64236
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/snare_14/bdig/oh/sn_bdig_vl5_rr1.flac": {
+   "sha256": "c828828988be0b46a697bb5d5603e81240d04b400b7556d1d7bbed108356eaa2",
+   "bytes": 73859
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/snare_14/bdig/oh/sn_bdig_vl5_rr2.flac": {
+   "sha256": "829d62d7b972448927461dbca072f6c0786be22f879f11e999201c544a85c79c",
+   "bytes": 71944
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/snare_14/bstir/oh/sn_stir_dl2_rr1.wav": {
+   "sha256": "5e38f8e625d92f7f5ee4aa32bc41c3ecf208e94a4815e372761ef518633694e6",
+   "bytes": 1587788
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/snare_14/bstir/oh/sn_stir_dl2_rr2.wav": {
+   "sha256": "6d1e1b3dddb33b3abf9d4cd6feb0768537f9c152f8902f5454bed98aa2fc5fb1",
+   "bytes": 1587788
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/snare_14/bstir/oh/sn_stir_dl3_rr1.wav": {
+   "sha256": "345e1d108c025d11202127fd79278a7220ba9ff52c6ff6cf1abc879a697ad511",
+   "bytes": 1587788
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/snare_14/bstir/oh/sn_stir_dl3_rr2.wav": {
+   "sha256": "97b419730b720604df56be7b730056a467b41d06687ff12850147c7afc1ea0a8",
+   "bytes": 1587788
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/snare_14/sidestick/oh/sn_ss_vl2_rr1.flac": {
+   "sha256": "9fe1cef1f2b79bb8f50e017cb2787b6e28fdb9f678286d9c1c72d3382eca19fc",
+   "bytes": 80729
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/snare_14/sidestick/oh/sn_ss_vl2_rr2.flac": {
+   "sha256": "2b07855c33c1603ce8f8eed859a9c2bbe17c4cf3969d4574da490797964fc2cd",
+   "bytes": 81365
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/snare_14/sidestick/oh/sn_ss_vl4_rr1.flac": {
+   "sha256": "63519f4759e8712583e6cdd93936eac8fdaf6ef9f2dbd0ddb63f3d4627b3e5ae",
+   "bytes": 86853
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/snare_14/sidestick/oh/sn_ss_vl4_rr2.flac": {
+   "sha256": "9bfcc8a59e1e7a279ff6454e5fa79d407a2919a3551c7e612ed7588c5c2b8e6b",
+   "bytes": 87044
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/hihat_14/cl_brush/oh/ht_cl_b_vl1_rr1.flac": {
+   "sha256": "63f7c3df1a22169ae4e0f5f9f5237bff4101f825d695a41b1f4330332b87f63c",
+   "bytes": 70617
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/hihat_14/cl_brush/oh/ht_cl_b_vl1_rr2.flac": {
+   "sha256": "f9e678e34a46a6162271833899cca272baf7f8e2a358155e87c1d41303c940d7",
+   "bytes": 72520
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/hihat_14/cl_brush/oh/ht_cl_b_vl1_rr3.flac": {
+   "sha256": "675d945a6063f079e63e0608cbd993ae0e925789bbd7309756bf9832048d0e77",
+   "bytes": 70987
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/hihat_14/cl_brush/oh/ht_cl_b_vl3_rr1.flac": {
+   "sha256": "e6e754ca39eaef6387a6c292f79cdfc24c1d96680d8189acef4a85e234ccd0fa",
+   "bytes": 80563
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/hihat_14/cl_brush/oh/ht_cl_b_vl3_rr2.flac": {
+   "sha256": "5c96a2d144bac66da342380d78b301360b084b6089394e2212927a19f535a42c",
+   "bytes": 76544
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/hihat_14/cl_brush/oh/ht_cl_b_vl3_rr3.flac": {
+   "sha256": "fa13c92bef34683bf556039285bbefa13d047322b477fa117c814ea3eea30370",
+   "bytes": 79514
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/hihat_14/cl_brush/oh/ht_cl_b_vl5_rr1.flac": {
+   "sha256": "53eec6cad04b725dfcd4fcded2efde4bd9f212f8344a13a94af1aa91dc7a5cda",
+   "bytes": 95757
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/hihat_14/cl_brush/oh/ht_cl_b_vl5_rr2.flac": {
+   "sha256": "8ebf6d06e432b3dce9186a7865ad6af7db69102e7a7dfa37c897a702be019f40",
+   "bytes": 96579
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/hihat_14/cl_brush/oh/ht_cl_b_vl5_rr3.flac": {
+   "sha256": "293fab5b8a5a4992b75992f772b4268b4296163484907b911047b2a2d4d6b16b",
+   "bytes": 97432
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/hihat_14/chik/oh/ht_chik_vl1_rr1.flac": {
+   "sha256": "0c290035a9e2843dbd8c8e1daabd4bbc55978ad2cb72f1e8ccd61b5cb44dadb3",
+   "bytes": 86832
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/hihat_14/chik/oh/ht_chik_vl1_rr2.flac": {
+   "sha256": "28f8bebeff67e05294383d8f6cb9ccf00fbd428c8cafb56e1db80331249b68cf",
+   "bytes": 89081
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/hihat_14/chik/oh/ht_chik_vl3_rr1.flac": {
+   "sha256": "2714c7674c3e6d5d8bc3b9ecbab794d7bd26d97c85d478090d730a57f073825c",
+   "bytes": 93791
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/hihat_14/chik/oh/ht_chik_vl3_rr2.flac": {
+   "sha256": "b82471fe956eb7b92a7b781324405726aa4fe001e6951a491e7fee582f56fe3a",
+   "bytes": 94243
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/hihat_14/chik/oh/ht_chik_vl5_rr1.flac": {
+   "sha256": "2948bdd436c396780c955aae7340516b1be73a28942d0ccf72cff28f9085a139",
+   "bytes": 97174
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/hihat_14/chik/oh/ht_chik_vl5_rr2.flac": {
+   "sha256": "739bc1ec853587001593a8718ab600501879c71efdeeb3545408ee7e86fd6a83",
+   "bytes": 97156
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/hihat_14/open_brush/oh/ht_open_b_vl1_rr1.flac": {
+   "sha256": "6156da454a6b24b653fae52d646e28ff591cfa4d3bf90e24d6cbf253ac0b906c",
+   "bytes": 377146
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/hihat_14/open_brush/oh/ht_open_b_vl1_rr2.flac": {
+   "sha256": "3b3b55c990165019acf9b03f248aeb03fe59d99f370220f3f567277f63aab9d5",
+   "bytes": 384595
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/hihat_14/open_brush/oh/ht_open_b_vl3_rr1.flac": {
+   "sha256": "086d4f309dfaf567ff543b336b12e59678be29651954c1b6d5adc8412ad0aff8",
+   "bytes": 404877
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/hihat_14/open_brush/oh/ht_open_b_vl3_rr2.flac": {
+   "sha256": "fbe37e79f1fb49a37c98b9fe326aedfc7763c70542e1b48a0b857e83454a696d",
+   "bytes": 387790
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/hihat_14/open_brush/oh/ht_open_b_vl4_rr1.flac": {
+   "sha256": "81fe6001377d31b20ed43f6ab5910ec843f8ab104cc203c370ae5e4c69f56aec",
+   "bytes": 435451
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/hihat_14/open_brush/oh/ht_open_b_vl4_rr2.flac": {
+   "sha256": "198d1b6c4cd8ed2ef12305693e68de7118657c6a30fe83b34dd725ba14a56b7a",
+   "bytes": 424451
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/tom_22/brush/oh/t22_b_vl2_rr1.flac": {
+   "sha256": "39f86ddb7cb25cd3319da874ae8e77f2a3b5134591f07ffdc31e39b7188714a6",
+   "bytes": 84207
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/tom_22/brush/oh/t22_b_vl2_rr2.flac": {
+   "sha256": "106a72b7444768b73ee8ddfd63e7bcf8adf648df7312ef2d309b61db8ceb2f33",
+   "bytes": 83773
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/tom_22/brush/oh/t22_b_vl4_rr1.flac": {
+   "sha256": "b72d2958059130f435325786b85355581124c7ace58a79d15f8335a6b22bce22",
+   "bytes": 89361
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/tom_22/brush/oh/t22_b_vl4_rr2.flac": {
+   "sha256": "8ca50cf44ea378293521a3a90e76026e2e46c8ec38367563d48d9d33adcd9790",
+   "bytes": 89140
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/tom_22/brush/oh/t22_b_vl5_rr1.flac": {
+   "sha256": "d4a8d542b876380bde9d994869860cfd55ddec0eafe77a13bd9f5f25c0bf91f7",
+   "bytes": 94136
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/tom_22/brush/oh/t22_b_vl5_rr2.flac": {
+   "sha256": "f797a6d212dac0a5ef5a60f46789a2ab9124e5665a4c9c7ed2ab9fa759452602",
+   "bytes": 91672
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/tom_18/brush/oh/t18_b_vl2_rr1.flac": {
+   "sha256": "a2ea55bdce625d0ab00866f58aac754668d1cc8b28a7d61fb349af17d5aeff0c",
+   "bytes": 78012
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/tom_18/brush/oh/t18_b_vl2_rr2.flac": {
+   "sha256": "6dc1ec0a769674a5134a77db72f91a1a5c2fb39719d19e4e618b7a55691cdcd4",
+   "bytes": 79570
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/tom_18/brush/oh/t18_b_vl4_rr1.flac": {
+   "sha256": "891c19f553fc0db4ae6d7e29243fe4248412dc485f2340c83458f69a3de2255d",
+   "bytes": 84922
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/tom_18/brush/oh/t18_b_vl4_rr2.flac": {
+   "sha256": "0400ab9775ea8fae2d5215dddd34f934d777e72b5cac8c6e903c5de29ac7d3cb",
+   "bytes": 84556
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/tom_18/brush/oh/t18_b_vl5_rr1.flac": {
+   "sha256": "910a4061b633823b4323be145f7db456fd31024181b1b0624d4909b9aa8d7391",
+   "bytes": 88094
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/tom_18/brush/oh/t18_b_vl5_rr2.flac": {
+   "sha256": "11d9745a9641c0365a9111422da5bda0077459fd8fb1a5ed39b74716406038be",
+   "bytes": 87518
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/tom_15/brush/oh/t15_b_vl2_rr1.flac": {
+   "sha256": "fac9c20aed482a7f35f9c3b9715d1c4dd0a2e4f976e7a9d54c47ad5b8a3e4101",
+   "bytes": 75576
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/tom_15/brush/oh/t15_b_vl2_rr2.flac": {
+   "sha256": "2714ada5f30a3f07c199c323b22115366fbcf511ecc872201e3c76c83bb6df02",
+   "bytes": 74374
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/tom_15/brush/oh/t15_b_vl4_rr1.flac": {
+   "sha256": "9a347c06d64afeabe112f7d974be833c7cf226f2a545b42cef8be67ac010c511",
+   "bytes": 78329
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/tom_15/brush/oh/t15_b_vl4_rr2.flac": {
+   "sha256": "f13cdfad123f968d39c6c0b1df23fc8dbe780cd703bc9affdfc118f45a944be9",
+   "bytes": 78350
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/tom_15/brush/oh/t15_b_vl5_rr1.flac": {
+   "sha256": "5996951d7234ac1e421f5f96772624d9e89ed02ff4551ce426ee1e2945fe0910",
+   "bytes": 80805
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/tom_15/brush/oh/t15_b_vl5_rr2.flac": {
+   "sha256": "9c72f955c981a5d0158befd6844432c324e375c55379b7016a3611808afb4aa8",
+   "bytes": 80187
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/tom_14/brush/oh/t14_b_vl2_rr1.flac": {
+   "sha256": "81a6d8884e63315bc0fece2cf6a20d5a9da502fc4e51f64e1d66c3f3a7e62965",
+   "bytes": 75615
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/tom_14/brush/oh/t14_b_vl2_rr2.flac": {
+   "sha256": "45c9d232ccc7a8736cb0c0715654d27cf3d56dffd96ded542f88afd79e29f012",
+   "bytes": 76749
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/tom_14/brush/oh/t14_b_vl4_rr1.flac": {
+   "sha256": "943a5f153289387cddd2d2808c75874e277454aefcfcc941df3d428f0983756d",
+   "bytes": 79499
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/tom_14/brush/oh/t14_b_vl4_rr2.flac": {
+   "sha256": "f50babb03a8dbec88e7d31f58edc3e4b3f1945b2003ea98804d405b6b8f681e6",
+   "bytes": 81418
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/tom_14/brush/oh/t14_b_vl5_rr1.flac": {
+   "sha256": "b5d4350851ac9efe8dee605a350fab39adb8e0563d81aa1a00ec98532373900d",
+   "bytes": 92072
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/tom_14/brush/oh/t14_b_vl5_rr2.flac": {
+   "sha256": "efd8b7e32b289b0e49fce721d18f7d754d4f496ee2422f89751edfe388ebe143",
+   "bytes": 86520
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/ride_22/brush/oh/rd_b_vl1_rr1.flac": {
+   "sha256": "40003c98b2935c73ec262e876f41c416c62de62c3161fafd5f2565c354ca6cbd",
+   "bytes": 367196
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/ride_22/brush/oh/rd_b_vl1_rr2.flac": {
+   "sha256": "97cfea46e123a7045e723460329f211fb6fd93888a9a7ffb4cbc0fd8024ced58",
+   "bytes": 366521
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/ride_22/brush/oh/rd_b_vl2_rr1.flac": {
+   "sha256": "92844585733fa19a714e9ead826c1f04017ee9fa7e0495449af3b6c9c46ccdb8",
+   "bytes": 372648
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/ride_22/brush/oh/rd_b_vl2_rr2.flac": {
+   "sha256": "3b4695e06570466626a838652bb8d701ee01a1b55bb706e8827c3ca5aec2f637",
+   "bytes": 377260
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/ride_22/brush/oh/rd_b_vl4_rr1.flac": {
+   "sha256": "6e4e46016d9b25d83e9ba1b3d56d96dd5f80fa3a7676bcac6283d7d0faac46d4",
+   "bytes": 392783
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/ride_22/brush/oh/rd_b_vl4_rr2.flac": {
+   "sha256": "48cfd8a4b058331c35b19655e6b3410acfa0f2ab2f8d34d0f18266d90cca00ce",
+   "bytes": 392031
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/ride_22/bl/oh/rd_bl_vl1_rr1.flac": {
+   "sha256": "1da42d53cd790358e028db1ba05afbd5ad99918c2553020b68b2060a335f174f",
+   "bytes": 386705
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/ride_22/bl/oh/rd_bl_vl2_rr1.flac": {
+   "sha256": "bed76fe63376c5e9e21169f664d0e9ed350d81c29368620d60b473860fc032b4",
+   "bytes": 404395
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/ride_22/bl/oh/rd_bl_vl3_rr1.flac": {
+   "sha256": "5045674e9f69dffa6cdcefb438d25cceb419d1268e61b02a08217d8ef9637252",
+   "bytes": 412748
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/crash_17/brush/oh/cr_b_vl1_rr1.flac": {
+   "sha256": "4ef3b42614e94c92fb8b72a791654f0d5b244247a5922085b07ff7526978a011",
+   "bytes": 354043
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/crash_17/brush/oh/cr_b_vl3_rr1.flac": {
+   "sha256": "178d2bb3189e27446e85cf9c04f7d51e30de0d0a62532a7ca75ab0e72c0cacea",
+   "bytes": 383026
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/crash_17/brush/oh/cr_b_vl4_rr1.flac": {
+   "sha256": "be7f7679491769bac37b068a294637457856cc6e906314983a43379375405704",
+   "bytes": 392782
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/crash_sizzle_17/brush/oh/crs_b_vl1_rr1.flac": {
+   "sha256": "fd192a5c397204910d015a527c60ccfbcc5058a7286493117385df16669ae9ad",
+   "bytes": 226996
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/crash_sizzle_17/brush/oh/crs_b_vl3_rr1.flac": {
+   "sha256": "93f189c3ff0b8d83b37680dbf946d155cbb0c0285031b024cca3db8e3f0d3243",
+   "bytes": 378434
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/crash_sizzle_17/brush/oh/crs_b_vl4_rr1.flac": {
+   "sha256": "8800339318d4d9ff14efec34f4fae2e0548cb86d785dca2a8623863903e8619d",
+   "bytes": 435787
+  }
+ }
+}

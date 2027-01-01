@@ -1,0 +1,226 @@
+{
+ "id": "bassoon",
+ "source": {
+  "title": "VSCO 2 Community Edition",
+  "author": "Versilian Studios, recorded by Sam Gossner and Simon Dalzell",
+  "url": "https://github.com/sgossner/VSCO-2-CE",
+  "version": "52ceb8232052",
+  "licence": "CC0-1.0",
+  "credit": "VSCO 2 Community Edition by Versilian Studios",
+  "changes": "One of two microphones. Shortened, tuned and evened out. Long notes are blended into themselves so that they can be held. Stored as FLAC with 14 bits."
+ },
+ "files": {
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/sus/PSBassoon_A%230_v1_1.wav": {
+   "sha256": "266347f2ffdd2c6efbda0a1067520c630b906e70a572a82c02569b78327128a1",
+   "bytes": 1604336
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/sus/PSBassoon_A%230_v2_1.wav": {
+   "sha256": "6d3a270be26862e40c1689111c0f91ef0ff9439ecb9805db344f1aba6ff7fff5",
+   "bytes": 1277208
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/sus/PSBassoon_C%231_v1_1.wav": {
+   "sha256": "fa4a7503610fa847815e8369d30eb14e99dccbcbf3a5948dab79055dddca9140",
+   "bytes": 1090836
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/sus/PSBassoon_C%231_v2_1.wav": {
+   "sha256": "b92996681196177fd90af2baf0b3fe1f58b52b085bf292da1fefef83dd0ec94f",
+   "bytes": 1053324
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/sus/PSBassoon_F1_v1_1.wav": {
+   "sha256": "608e46b7b18cee5ebfe6a8d385eb57038cc3ef89f408c1448ded53e1cc123a29",
+   "bytes": 1751604
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/sus/PSBassoon_F1_v2_1.wav": {
+   "sha256": "e510329bca3889d1a6e826f4ca1644c8347567e1dcc751eee6f6a2143935d0bc",
+   "bytes": 1418740
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/vib/PSBassoon_A1_v1_1.wav": {
+   "sha256": "821a2ba76f01a38e18f4b84c3c5de56020829ffc8449b17a69a99d71d9b06785",
+   "bytes": 1286944
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/vib/PSBassoon_A1_v2_1.wav": {
+   "sha256": "e1f0881fe48c7558ce9c6f4288d166dd43635ac02683ba4bd651546f65cf5bd5",
+   "bytes": 1386796
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/vib/PSBassoon_A2_v2_1.wav": {
+   "sha256": "7f4bcf62af96e39700d707242953e7edfef8a1617b6ab091bac191228bb2d9bc",
+   "bytes": 1496068
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/vib/PSBassoon_A3_v1_1.wav": {
+   "sha256": "1aec6d2c5d13713003dac8063f53a0fe52e352ed131dcf6306186e72bfbe62d7",
+   "bytes": 1889028
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/vib/PSBassoon_A3_v2_1.wav": {
+   "sha256": "f1703e82c73facdb23674b7d2f577bdd2213c4f53241637d093bd7550b4e0dc5",
+   "bytes": 1510120
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/vib/PSBassoon_C2_v1_1.wav": {
+   "sha256": "171159d48224a5c246bbd7b4d4cb6311f7e23d318703094eaa3ea2da45df465a",
+   "bytes": 1383596
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/vib/PSBassoon_C2_v2_1.wav": {
+   "sha256": "9b4528917ec1a2d307d43c96dc04bacb62da9acc2fdc9caa130e419c828a7f08",
+   "bytes": 1488964
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/vib/PSBassoon_C3_v1_1.wav": {
+   "sha256": "dcea776075bf72bb3ce377d28045191c477f2a66497af771c1bde7b8b9f27f14",
+   "bytes": 1357616
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/vib/PSBassoon_C3_v2_1.wav": {
+   "sha256": "f7812aea8fbfeb83b44ed4980017adc672a02bc8a0f4c81e145f6505b322df15",
+   "bytes": 844128
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/vib/PSBassoon_C3_v2_2.wav": {
+   "sha256": "d99ab3ac3b09ce1a5bd070ab6340f1097281630c7184c52fafa3af9082342d77",
+   "bytes": 1280532
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/vib/PSBassoon_C4_v1_1.wav": {
+   "sha256": "6d8f742680e7a96bcde4665a1a67525b6fae31973cb3abc53f93813b496b8135",
+   "bytes": 1033644
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/vib/PSBassoon_C4_v2_1.wav": {
+   "sha256": "8fce1c3fee7af67dad2bf6c847d9320511b54e5e8f4bf576f5caf2157043681a",
+   "bytes": 1436008
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/vib/PSBassoon_E3_v1_1.wav": {
+   "sha256": "6a34f43f1d4fb0309513f08013acaaab8d75de8d8ba78ee8644b0f142df7e50e",
+   "bytes": 957096
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/vib/PSBassoon_E3_v2_1.wav": {
+   "sha256": "e834b26c22ff5651edcb03992722305bf9b8c9e7bccb3f29574ee8aff724fe53",
+   "bytes": 1403260
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/vib/PSBassoon_E3_v2_2.wav": {
+   "sha256": "65bee8500cdd7f15b7563822f50f5fe2f70789268c827484ff3041954c40bea3",
+   "bytes": 966448
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/vib/PSBassoon_G1_v1_1.wav": {
+   "sha256": "eea884c39c81eff187573792ef28d252c6f6436ba77096d461b672f263df2415",
+   "bytes": 1246816
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/vib/PSBassoon_G1_v2_1.wav": {
+   "sha256": "5bae02f67e38e4479302ef61f2928e65833121274334acc9b1e3112d5dcbdfcb",
+   "bytes": 1425960
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/vib/PSBassoon_G2_v1_1.wav": {
+   "sha256": "acd5d034c8fdb1f8fb45253666dcc8dc8b1c2fcf1bba967f14667abb2cc0c803",
+   "bytes": 1531240
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/vib/PSBassoon_G2_v2_1.wav": {
+   "sha256": "cb6cf26e32cdfb0b56ccf21c0ea85b813fbd869325c5f89ae6d4390ced0f927d",
+   "bytes": 1515148
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/vib/PSBassoon_G3_v1_1.wav": {
+   "sha256": "42b36c5f20facd25b877f50b8c8bbc97d1c6f90abbe9cebf21fe9ca6b653a672",
+   "bytes": 1527852
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/vib/PSBassoon_G3_v2_1.wav": {
+   "sha256": "5be7de577c4d0618b7383481ebc245b1615177a91dde95e993ff97508c567ce8",
+   "bytes": 1461964
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/stac/PSBassoon_A%230_v2_rr1.wav": {
+   "sha256": "f7eb4eb7a1db0df411f6601f10ca191a4249fe0a71bc1678d82a5f71455610c8",
+   "bytes": 122556
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/stac/PSBassoon_A%230_v2_rr2.wav": {
+   "sha256": "a364d27ad48dc2799fb21c0eb8b0dabdc89f319b2d53a5ff2aa40cd2578e1fa4",
+   "bytes": 126684
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/stac/PSBassoon_A1_v2_rr1.wav": {
+   "sha256": "0995cbe3f99c6719179cc07786647e1a99bb45255fe7fa771209d4614459dffc",
+   "bytes": 120412
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/stac/PSBassoon_A1_v2_rr2.wav": {
+   "sha256": "f54d577d5cac5ed16c9c7196ad76006b52726053e14c57ba104c154236b4cc93",
+   "bytes": 119848
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/stac/PSBassoon_A2_v2_rr1.wav": {
+   "sha256": "f2cf7a848c9f0f470689584e1e545685d49c190a7cc0e1092480865643906aae",
+   "bytes": 132928
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/stac/PSBassoon_A2_v2_rr2.wav": {
+   "sha256": "d3de021a82cb79bc8034768ba06f3b2272d75be9021b2a8e07c9b969cedb9287",
+   "bytes": 123256
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/stac/PSBassoon_C2_v2_rr1.wav": {
+   "sha256": "3c1104957f8f7f38ef861582ad642f1474e903dab96274ad16c51912fceda31f",
+   "bytes": 125524
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/stac/PSBassoon_C2_v2_rr2.wav": {
+   "sha256": "7737678d9b3eaaaffb71f90942612fe12a6ce57a23f590f22fbccc32cd474dd0",
+   "bytes": 130840
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/stac/PSBassoon_C3_v2_rr1.wav": {
+   "sha256": "e2c3473ab074c1c8e2330c96c379e3896d77cf30b6f4a3abced62d616ee6bb1c",
+   "bytes": 126972
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/stac/PSBassoon_C3_v2_rr2.wav": {
+   "sha256": "46ef7883b13a29d83fb3d8d98207895e298ed0973b50be62e5c19f23bbc5d1e7",
+   "bytes": 129144
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/stac/PSBassoon_C4_v2_rr1.wav": {
+   "sha256": "f433f2e1c06d11f0410dccc8f502ef3372150046022a0f96ef6e99d1e92efeee",
+   "bytes": 124568
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/stac/PSBassoon_C4_v2_rr2.wav": {
+   "sha256": "33f93e9c4df42510740af757855df02a25d9eafd129454059c760dd82c0bff11",
+   "bytes": 122732
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/stac/PSBassoon_D%232_v2_rr1.wav": {
+   "sha256": "83881b66b1096e2346924e4b54c57e67aac85e99b2319a279bfa94eea4aa0a55",
+   "bytes": 132692
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/stac/PSBassoon_D%232_v2_rr2.wav": {
+   "sha256": "05bae26c55eb7a4d83630d3ac7f7a3bd113baa219e2be0f1ad2d89518e9e413d",
+   "bytes": 138780
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/stac/PSBassoon_D1_v2_rr1.wav": {
+   "sha256": "706bb57746b0a21d6aed70f277747e62f0fa044ca6e6d7695ef89e7a205cb83d",
+   "bytes": 122984
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/stac/PSBassoon_D1_v2_rr2.wav": {
+   "sha256": "00a39b848c4c373d8e706689dfe6a778731497a8e2fe18be34db0690ab2c3c1c",
+   "bytes": 128184
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/stac/PSBassoon_E2_v2_rr1.wav": {
+   "sha256": "5ddb4c3f0f61b5efe182c776fa1d27305c41855a175d5309064f9c030b7ae5a1",
+   "bytes": 137972
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/stac/PSBassoon_E2_v2_rr2.wav": {
+   "sha256": "53016d7afd148411b236b592e1f626d246f03f4a6843eef6bd82cbc76b7aa70a",
+   "bytes": 136176
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/stac/PSBassoon_E3_v2_rr1.wav": {
+   "sha256": "e71165d38d17045428d1d4bbc5e0ef7a1ee483dd1a806cd4be48eb8dcf6aee15",
+   "bytes": 125328
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/stac/PSBassoon_E3_v2_rr2.wav": {
+   "sha256": "cbaabdcaf70c6aced9353f097d4575cb4351ce2a85d0363000db0d275d412ad4",
+   "bytes": 125344
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/stac/PSBassoon_F1_v2_rr1.wav": {
+   "sha256": "be631f5eb2d0580cdc24d40ee401b17ba1dccf57f50293cc68a7049ba9d68a2a",
+   "bytes": 131620
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/stac/PSBassoon_F1_v2_rr2.wav": {
+   "sha256": "71fc83066512ff4e4ba2555bde8c06e33726da30be2776831e1bf2574b3e5056",
+   "bytes": 143496
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/stac/PSBassoon_G2_v2_rr1.wav": {
+   "sha256": "6a3d8c9da12bcc181093047ca0c0420caa8aac014da916b69447b88ada44021a",
+   "bytes": 134460
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/stac/PSBassoon_G2_v2_rr2.wav": {
+   "sha256": "a366c8532ce92b7d50ca395c8318bf408d02419cbfe85579ece832e03f7da5e6",
+   "bytes": 143912
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/stac/PSBassoon_G3_v2_rr1.wav": {
+   "sha256": "d2a891d880fa2d026c24dcf08c27a722622db8d5460164e395af130dceefd4c1",
+   "bytes": 131664
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Bassoon/stac/PSBassoon_G3_v2_rr2.wav": {
+   "sha256": "a0ffa0d7be64b8f7390eba543178c4f5272e732ec241fc77ab44ae4b5e8b0210",
+   "bytes": 129804
+  }
+ }
+}

@@ -1,0 +1,250 @@
+{
+ "id": "trombone",
+ "source": {
+  "title": "VSCO 2 Community Edition",
+  "author": "Versilian Studios, recorded by Sam Gossner and Simon Dalzell",
+  "url": "https://github.com/sgossner/VSCO-2-CE",
+  "version": "52ceb8232052",
+  "licence": "CC0-1.0",
+  "credit": "VSCO 2 Community Edition by Versilian Studios",
+  "changes": "The stronger of two microphones. Shortened, tuned and evened out. Long notes are blended into themselves so that they can be held. Stored as FLAC with 14 bits."
+ },
+ "files": {
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/sus/tenortbn_sus_A%230_v1_1.wav": {
+   "sha256": "44a23123a24d683e9423d5982157ffdc8b1bfb80bd9b4e4523bdff6d47adf461",
+   "bytes": 847440
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/sus/tenortbn_sus_A%230_v2_1.wav": {
+   "sha256": "c8192572a34ba0c410cb77a33fe200a5850b334e1763b2ebc91ab5292978a0d4",
+   "bytes": 735596
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/sus/tenortbn_sus_A%231_v1_1.wav": {
+   "sha256": "0d87a1004cbfeff3786f72731731cda752ec6f99d3b2a2e50cdd9a574b23272a",
+   "bytes": 3153736
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/sus/tenortbn_sus_A%231_v2_1.wav": {
+   "sha256": "09d6fff28ec8d8a3ac83505c61cf4e2e95fce5b232f3ae4f7adfefddb7af56e1",
+   "bytes": 1658240
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/sus/tenortbn_sus_A%231_v3_1.wav": {
+   "sha256": "9385dcf9b1a1b32db2d29b696d051fe8fe00aac9bfbd81270ff3570c57970d39",
+   "bytes": 930872
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/sus/tenortbn_sus_C%231_v1_1.wav": {
+   "sha256": "924bbeffefd019a942bb38ff33100ef9bf0ae68a30ffb548e4ffd9c55a23fbf4",
+   "bytes": 1313124
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/sus/tenortbn_sus_C%231_v2_1.wav": {
+   "sha256": "b957256f8057fef478fb8d713dd284ad9a1aa57f720ef9f18a4e0d1d59bbe65e",
+   "bytes": 790124
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/sus/tenortbn_sus_C%233_v1_1.wav": {
+   "sha256": "6ac439fe6933ffb0b0f1010a8767171449464bfb81b94ef53183b10d8b54aba1",
+   "bytes": 3507148
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/sus/tenortbn_sus_C%233_v2_1.wav": {
+   "sha256": "2fbbd439a89cde570a6848c41b220d333a95995d0b935fd3973a197beb0f0674",
+   "bytes": 1899776
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/sus/tenortbn_sus_C%233_v3_1.wav": {
+   "sha256": "7d70f3324d34c2f1d34d210b11bc2b43158f47b7dc77fa2f65c7157f0d786404",
+   "bytes": 1373392
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/sus/tenortbn_sus_C3_v1_1.wav": {
+   "sha256": "a77fcd4bcdd66ae6a8c94045de492553b725a8b9b3489c9e817afb2ba08d1dc9",
+   "bytes": 3920128
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/sus/tenortbn_sus_C3_v2_1.wav": {
+   "sha256": "6858987188e6e87a24ea6b37d0f3c07921e8f891adafbdbd2c72bb8f7241e8ab",
+   "bytes": 1612016
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/sus/tenortbn_sus_C3_v3_1.wav": {
+   "sha256": "ba3760e74edf6c25f96a0deb526bf87eba2bf74be94ba76bf31d0d6592efe687",
+   "bytes": 1351140
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/sus/tenortbn_sus_D%231_v1_1.wav": {
+   "sha256": "c197b4c5e8c28a4160ff8665eb880abbe99e42ed2830a59707407b76ce225d60",
+   "bytes": 2080020
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/sus/tenortbn_sus_D%231_v2_1.wav": {
+   "sha256": "eecd696f213cda2f402ca84eb1af244d29c6006fd3f4bb7853854ab892eaeaa7",
+   "bytes": 1166532
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/sus/tenortbn_sus_D%231_v3_1.wav": {
+   "sha256": "dd2e358d7994ae2b3fce9ccdc902f53f22393294d6b0408821a2a916f3c42d3a",
+   "bytes": 881860
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/sus/tenortbn_sus_D%233_v1_1.wav": {
+   "sha256": "f8506296062218d14899d8c74cfc32149de105d65520aafe7282d3fd07c206c2",
+   "bytes": 4283492
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/sus/tenortbn_sus_D%233_v2_1.wav": {
+   "sha256": "12df341a13615a9f1676a3b04cee91d1853649907243adbdd52675d833594394",
+   "bytes": 2429760
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/sus/tenortbn_sus_D%233_v3_1.wav": {
+   "sha256": "289630ed8e777ff4f2542b010654e2aad372b8f4addb4635ef21ee1536eec615",
+   "bytes": 1239208
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/sus/tenortbn_sus_D2_v1_1.wav": {
+   "sha256": "44809d90ad88bcc42af6caa27749954886b7de5ea93c97dc490b2d52c627d853",
+   "bytes": 2733168
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/sus/tenortbn_sus_D2_v2_1.wav": {
+   "sha256": "f71a6d3914ac0daa656553cbd2b50af560897fd31920fb578ac85313d2787b36",
+   "bytes": 1733144
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/sus/tenortbn_sus_D2_v3_1.wav": {
+   "sha256": "aad670ae4e1c97487c000c7e8b47f90486d1b835e6244de4ddad18e06b70465b",
+   "bytes": 1162132
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/sus/tenortbn_sus_F1_v1_1.wav": {
+   "sha256": "a33428ce832fe0108e5399026bc8a7687b43c1503a4d19bb38fe24cdff071b25",
+   "bytes": 2281664
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/sus/tenortbn_sus_F1_v2_1.wav": {
+   "sha256": "44939c24af3cc64bb5324830838d23ee2489ca90e4b679592e2535f86ec6418d",
+   "bytes": 1400820
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/sus/tenortbn_sus_F1_v3_1.wav": {
+   "sha256": "7993b96b4a0643f413332cd1321ce992c31a883343a992511d343b9b6ff979b6",
+   "bytes": 1197948
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/sus/tenortbn_sus_F2_v1_1.wav": {
+   "sha256": "c9d6777e444e1076000b0dbbacce691739ce7f7f9968b410f29501e38214a764",
+   "bytes": 3612792
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/sus/tenortbn_sus_F2_v2_1.wav": {
+   "sha256": "9d4d0eeef23a823416724e150deebb141f85d5ff1a90226e947bc4ba13c00597",
+   "bytes": 1752628
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/sus/tenortbn_sus_F2_v3_1.wav": {
+   "sha256": "675abd9954c0bb01bd6049cb7f5dcf908f627c673668ac9393226a09ba0fad2a",
+   "bytes": 1107668
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/sus/tenortbn_sus_F3_v1_1.wav": {
+   "sha256": "c6b852da342f0afd5279b26b48d3d882d02bf52001f40c1b23542c61315ceeb6",
+   "bytes": 4557044
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/sus/tenortbn_sus_F3_v2_1.wav": {
+   "sha256": "3ef29a754b2cfcaa8c27b5a8a3c807247d606c8cf95650941cee295e8011cfeb",
+   "bytes": 2127892
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/sus/tenortbn_sus_F3_v3_1.wav": {
+   "sha256": "6f27199604f9f14254ae2fca7368b08cb17039f7401402fa95b9d9e2b7943420",
+   "bytes": 1299872
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/stac/tenortbn_stac_A%230_v2_rr1.wav": {
+   "sha256": "07aabca741ca00b78fd241bb833ef97c45576a629e70fe48ecbfb7e5d377713d",
+   "bytes": 210728
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/stac/tenortbn_stac_A%230_v2_rr2.wav": {
+   "sha256": "f82414bd98fe13e62a52034769a863da43b9694540f2d97977eceb7b6efdc42e",
+   "bytes": 177660
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/stac/tenortbn_stac_A%230_v4_rr1.wav": {
+   "sha256": "87b33f3680a13cb2d22cd00980a17860445f8a9c3d001f675f3e9b39277d2062",
+   "bytes": 185504
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/stac/tenortbn_stac_A%230_v4_rr2.wav": {
+   "sha256": "e4ca29d89bb0a60b8aa4c11520655577e3e7c344b05ef845c4523ecb306d1d08",
+   "bytes": 197632
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/stac/tenortbn_stac_A%231_v2_rr1.wav": {
+   "sha256": "27aa2fea71633a85858a48e87133bc941518c50301427f2807e54c50cc30a3a0",
+   "bytes": 208332
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/stac/tenortbn_stac_A%231_v2_rr2.wav": {
+   "sha256": "adfa3dc25b6c6cae3f6a4ae1f0413188588fab83767f7002079a9baffd9b004f",
+   "bytes": 290660
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/stac/tenortbn_stac_A%231_v4_rr1.wav": {
+   "sha256": "5f825bebf5638d1216e50bcad6a265628fc8472e10c52808319a6d0544f75ea5",
+   "bytes": 230512
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/stac/tenortbn_stac_A%231_v4_rr2.wav": {
+   "sha256": "a800bb69d69bd557cf30962652b333d49c4496aeba621a3fc3762836d908edf9",
+   "bytes": 248472
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/stac/tenortbn_stac_A%232_v2_rr1.wav": {
+   "sha256": "9ebd53b7a360fec26068e06fdefb569b8b9168da52bd073a106dee348237edc6",
+   "bytes": 179448
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/stac/tenortbn_stac_A%232_v2_rr2.wav": {
+   "sha256": "4cf54ec007e7cb4fabbeaa66aa06c552e8e25fb07d863ab10c5b3a19d724ab36",
+   "bytes": 295160
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/stac/tenortbn_stac_A%232_v4_r2.wav": {
+   "sha256": "265f2a57eaad42a972d775d4b5f12917a2e4eb91b0abc442326f074482444389",
+   "bytes": 276676
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/stac/tenortbn_stac_A%232_v4_rr1.wav": {
+   "sha256": "27829f7d7a636ef38df6129a83f3eff92f3a5058297a1a49d028464dc2f9d0bb",
+   "bytes": 358016
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/stac/tenortbn_stac_D3_v2_rr1.wav": {
+   "sha256": "beca016210ea3c89f2d0ede6ae1b4e9ccb42c39beac478290b63903742af634d",
+   "bytes": 262148
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/stac/tenortbn_stac_D3_v2_rr2.wav": {
+   "sha256": "67c26974b8796007d4852215ce8193f32116b3a144220ad12995155324fcb2ce",
+   "bytes": 195532
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/stac/tenortbn_stac_D3_v4_rr1.wav": {
+   "sha256": "15fc0a2625e4cf3f6f55b4d4e251bb445d52bda4c1b59be49f816168ceec22fb",
+   "bytes": 328948
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/stac/tenortbn_stac_D3_v4_rr2.wav": {
+   "sha256": "9dc4bb103b1fe85a9afe03c0a6a691b2253c9896ac188c289e5c933015d09bbb",
+   "bytes": 347676
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/stac/tenortbn_stac_F1_v2_rr1.wav": {
+   "sha256": "d8ed193a6acb37b13b3374c2a35d46ef9d8beb230970ab3985ed9bc15ae0cb9b",
+   "bytes": 234584
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/stac/tenortbn_stac_F1_v2_rr2.wav": {
+   "sha256": "db6d777a499c24f39ca3e7774460c5b855ab1ea5b047e84cb2bf790f5ce449e2",
+   "bytes": 318040
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/stac/tenortbn_stac_F1_v4_rr1.wav": {
+   "sha256": "678152687030323cd3e205f74cc39f834c69e88a1c7cf9efe8a074b20bd9b7ba",
+   "bytes": 323208
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/stac/tenortbn_stac_F1_v4_rr2.wav": {
+   "sha256": "aad9c37bb7979bceabd9dd8fd1e1806d1cd5fe264233bd5048849ddedbc4b706",
+   "bytes": 207796
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/stac/tenortbn_stac_F2_v2_rr1.wav": {
+   "sha256": "5113431498bacccaa3cbca023628dfb421ea526b77a578f19a02fc4c36026d13",
+   "bytes": 164096
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/stac/tenortbn_stac_F2_v2_rr2.wav": {
+   "sha256": "f0e65d7143f8e0c771d9dcbdea8d94ce2b07cfc250b55761f3296392360ad91a",
+   "bytes": 189624
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/stac/tenortbn_stac_F2_v4_rr1.wav": {
+   "sha256": "378b9f790ef731c18f9c8468faf973b0e848b8ff797795681d20812abbb25674",
+   "bytes": 270120
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/stac/tenortbn_stac_F2_v4_rr2.wav": {
+   "sha256": "8477fa7bfa3ed4c6f0cf656a10b52813b98fca6d77151c2cee9150a446b0fae5",
+   "bytes": 256564
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/stac/tenortbn_stac_F3_v2_rr1.wav": {
+   "sha256": "f51c84b25118c1960ce7e23d011b3b0754af8d3d14628262cbd143969cc47f30",
+   "bytes": 185392
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/stac/tenortbn_stac_F3_v2_rr2.wav": {
+   "sha256": "84b29a8641d0c430ef675c590ec73576a6a17d8417adcb0d44acee5eeab2af89",
+   "bytes": 199272
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/stac/tenortbn_stac_F3_v4_rr1.wav": {
+   "sha256": "bc3ba076da4ae7a1a7e528daa7906faa2507c86754d0478965d59e8cb0ea1d95",
+   "bytes": 353884
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Tenor%20Trombone/stac/tenortbn_stac_F3_v4_rr2.wav": {
+   "sha256": "8f06e79804de956fe5f04fe149cd13f063f4ec52f1d239439718c25d3bb6d54d",
+   "bytes": 349876
+  }
+ }
+}
