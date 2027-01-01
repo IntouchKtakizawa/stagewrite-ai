@@ -2,28 +2,21 @@
 // the same in playback and export. Strings and struck sounds are written out once per key (pluck.ts and
 // modal.ts) and played like recordings. Everything after the source is shared by all engines.
 import type { SynthPatch } from '../../../state/daw';
-import { fillParams, type ParamDef } from '../../fx/types';
+import { fillParams } from '../../fx/types';
 import { midiToHz, type Voice } from '../../voices';
 import { noiseFrom } from '../drums';
-import { getPreset, type Preset } from '../presets';
+import { getPreset } from '../presets';
 import { velocityGain } from '../sampler';
 import type { PatchNote } from '../types';
 import { admit, glideFrom, CENTRE_HZ, levelAt, makePatchVoice, rise, Ties, type Built, type Shape } from '../voice';
 import { MODAL_IDS, renderModal, type ModalParams } from './modal';
-import { ENGINE_PARAMS } from './params';
+import { ENGINE_PARAMS, synthParams } from './params';
 import { PLUCK_IDS, renderPluck, type PluckParams } from './pluck';
 import { waveOf } from './waves';
 
-type P = Record<string, number>;
+export { synthParams };
 
-const defsOf = new WeakMap<Preset, ParamDef[]>();
-/** The controls of a patch. Their defaults are the values of its preset, so a control that was not touched shows what is heard. */
-export function synthParams(patch: SynthPatch): ParamDef[] {
-  const preset = getPreset(patch.preset);
-  let defs = defsOf.get(preset);
-  if (!defs) defsOf.set(preset, (defs = ENGINE_PARAMS[preset.engine].map((d) => (d.id in preset.params ? { ...d, def: preset.params[d.id] } : d))));
-  return defs;
-}
+type P = Record<string, number>;
 
 // ---------- tools ----------
 

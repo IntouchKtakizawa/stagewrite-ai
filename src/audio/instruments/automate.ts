@@ -4,8 +4,8 @@
 import type { Patch, ZonesPatch } from '../../state/daw';
 import type { ParamDef } from '../fx/types';
 import { getPreset } from './presets';
-import { SAMPLER_PARAMS } from './sampler';
-import { synthParams } from './synth';
+import { SAMPLER_PARAMS } from './samplerParams';
+import { synthParams } from './synth/params';
 import { MODAL_IDS } from './synth/modal';
 import { PLUCK_IDS } from './synth/pluck';
 import { CENTRE_HZ } from './voice';
