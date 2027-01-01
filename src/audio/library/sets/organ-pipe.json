@@ -1,0 +1,48 @@
+{
+ "id": "organ-pipe",
+ "rev": 1,
+ "name": "Pipe organ",
+ "family": "organ",
+ "about": "A church organ in its room, one manual with its open stops. Soft plays the quiet stops. An organ has the same strength however hard a key is pressed.",
+ "tags": [
+  "church",
+  "classical",
+  "cinematic",
+  "acoustic"
+ ],
+ "range": [
+  36,
+  96
+ ],
+ "home": 60,
+ "like": "organ",
+ "gm": 19,
+ "articulations": [
+  "sustain",
+  "soft"
+ ],
+ "layers": 1,
+ "robins": 1,
+ "recordings": 42,
+ "spacing": 3,
+ "bytes": [
+  5964635,
+  8026093,
+  8026093
+ ],
+ "source": {
+  "title": "Versilian Community Sample Library: Pipe Organ",
+  "author": "Simon Dalzell and Versilian Studios",
+  "url": "https://github.com/sgossner/VCSL",
+  "version": "7f9e4b50cf48",
+  "licence": "CC0-1.0",
+  "credit": "Pipe organ sampled by Simon Dalzell of Ivy Audio for Versilian Studios",
+  "changes": "Looped, evened out and stored as 16-bit FLAC."
+ },
+ "sound": {
+  "level": 0,
+  "release": 0.5,
+  "sense": 8,
+  "voices": 48
+ }
+}

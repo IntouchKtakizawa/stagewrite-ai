@@ -1,0 +1,86 @@
+{
+ "id": "marimba",
+ "source": {
+  "title": "University of Iowa Musical Instrument Samples: Marimba, yarn mallets",
+  "author": "Lawrence Fritts, Electronic Music Studios, University of Iowa",
+  "url": "https://theremin.music.uiowa.edu/MIS.html",
+  "version": "pre-2012",
+  "licence": "Iowa MIS",
+  "credit": "Marimba from the University of Iowa Electronic Music Studios",
+  "changes": "Every third key cut out of runs, tuned, evened out and stored as 16-bit FLAC."
+ },
+ "files": {
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Marimba/Marimba.yarn.mf.C2B2.aif": {
+   "sha256": "a9d60b4c1b7ce56a172812bd1e8466cddb121cf855415668f08b13c759a8288d",
+   "bytes": 29713028
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Marimba/Marimba.yarn.mf.C3B3.aif": {
+   "sha256": "9c721a1cfea0dd3db82cca962efe050bbfa1b0bc217032db4922ea9a155dde5e",
+   "bytes": 28607108
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Marimba/Marimba.yarn.mf.C4B4.aif": {
+   "sha256": "2e3be30d4a08948347ed4b0b563240306d61292e0cbfa86085852405f08eda94",
+   "bytes": 24969860
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Marimba/Marimba.yarn.mf.C5B5.aif": {
+   "sha256": "46f10505e3badef8eb8ab88886c18f9f701ca14595f4dc6767d05cd58d6b0b92",
+   "bytes": 20939396
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Marimba/Marimba.yarn.mf.C6B6.aif": {
+   "sha256": "aac1b7d2da9fd7ece84e1a77e3c565b611b716b4873c7204b56c61e27874b518",
+   "bytes": 17597060
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Marimba/Marimba.yarn.mf.C7.aif": {
+   "sha256": "4daace3bd38616e0b8d434b074ee8c487885c4ee2e2c787134b3df8fa631bdc8",
+   "bytes": 1327748
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Marimba/Marimba.yarn.ff.C2B2.aif": {
+   "sha256": "3c00aa312911cb34ab75c7de02535380fc9e8b078e6bdefe89024ac79e2df9ad",
+   "bytes": 44827268
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Marimba/Marimba.yarn.ff.C3B3.aif": {
+   "sha256": "4756f9420c1758ef71b7d4671939b66318d93c0c7c3148afda9fa11e8cc2d30a",
+   "bytes": 37257860
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Marimba/Marimba.yarn.ff.C4B4.aif": {
+   "sha256": "4b504d157b02614a7975a115a367dfb01413fad0fb40faeeaa6cd09f4227298c",
+   "bytes": 32146052
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Marimba/Marimba.yarn.ff.C5B5.aif": {
+   "sha256": "577bba3a60339f6fb6422108854b9d1bce591167e87ef861083627937f9e7dba",
+   "bytes": 28607108
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Marimba/Marimba.yarn.ff.C6B6.aif": {
+   "sha256": "30588ac6aa617f80fe3f09d76fa96da2490860a0d53def2c2d07efc1827ed23d",
+   "bytes": 24478340
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Marimba/Marimba.yarn.ff.C7.aif": {
+   "sha256": "9e323e1c4e7be496968eb0d4ead2839b52a8e68dc876cb73f80f6452db16c7f6",
+   "bytes": 1475204
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Marimba/Marimba.yarn.pp.C2B2.aif": {
+   "sha256": "14595915661a7740b63bcdeda0fe3616853b0bd00c76e4de160b733dca03f10e",
+   "bytes": 29786756
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Marimba/Marimba.yarn.pp.C3B3.aif": {
+   "sha256": "7128c31e097c7769aedb63f3b74219f12a7eb4ca5e3b7f7647940d3478c0b7fe",
+   "bytes": 26149508
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Marimba/Marimba.yarn.pp.C4B4.aif": {
+   "sha256": "2caa1718fed89bccc68c2cc0c01cb93c6a56178ac32dff85d1061c3de3f606c1",
+   "bytes": 21136004
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Marimba/Marimba.yarn.pp.C5B5.aif": {
+   "sha256": "807d6bc4dfcb71d052527245daf9a958ec7f20abbee762190beb2cccac04b33d",
+   "bytes": 20447876
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Marimba/Marimba.yarn.pp.C6B6.aif": {
+   "sha256": "fb0d8dad1aa6942de69141566365fd387b9931ac65ce3d2f7161d0bc542ec278",
+   "bytes": 20447876
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Marimba/Marimba.yarn.pp.C7.aif": {
+   "sha256": "3d856334a4f7a06fedf831b3a8974dde7ec837d053c5803800ad68aab12effb4",
+   "bytes": 1180292
+  }
+ }
+}

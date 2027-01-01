@@ -1,6 +1,7 @@
 // What the library is made with: decoding, finding where a note begins and what pitch it has, loops and loudness.
 // Recordings are only ever read as sound. Nothing here makes sound that was not recorded.
 import { execFileSync, spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 
 export const RATE = 44100;
 /** Decode any file to samples between -1 and 1, one array for each channel. */
@@ -72,19 +73,20 @@ export const hzOf = (midi) => 440 * 2 ** ((midi - 69) / 12);
  */
 export function pitchOf(m, from, seconds, expect, width = 1.5) {
   const lo = expect === undefined ? 22 : expect - width, hi = expect === undefined ? 100 : expect + width;
-  const longest = Math.ceil(RATE / hzOf(lo)), n = Math.min(Math.round(seconds * RATE), m.length - from - longest * 4 - 2);
+  const longest = Math.ceil(RATE / hzOf(lo)), n = Math.min(Math.round(seconds * RATE), m.length - from - Math.max(longest * 4, expect === undefined ? 0 : Math.ceil(RATE / 36)) - 2);
   if (n < longest * 2) return { midi: expect ?? 0, sure: 0 };
-  // High notes are compared over several periods, or one sample would be a quarter of a semitone.
-  const many = Math.max(1, Math.min(24, Math.floor(RATE / 40 / (RATE / hzOf((lo + hi) / 2)))));
   const score = (lag) => { let ab = 0, aa = 0, bb = 0; const step = n > 20000 ? 2 : 1; for (let i = 0; i < n; i += step) { const a = m[from + i], b = m[from + i + lag]; ab += a * b; aa += a * a; bb += b * b; } return ab / Math.sqrt(aa * bb + 1e-20); };
-  const times = expect === undefined ? 1 : many, shortest = Math.max(2, Math.floor((RATE / hzOf(hi)) * times)), last = Math.ceil((RATE / hzOf(lo)) * times);
-  let best = -1, at = shortest;
-  const s = [];
-  for (let lag = shortest; lag <= last; lag++) { const v = score(lag); s[lag] = v; if (v > best) { best = v; at = lag; } }
+  const s = [], look = (a, b) => { let best = -1, at = a; for (let lag = a; lag <= b; lag++) { const v = s[lag] ??= score(lag); if (v > best) { best = v; at = lag; } } return [at, best]; };
+  const fine = (at) => { const a = s[at - 1] ?? score(at - 1), b = s[at], c = s[at + 1] ?? score(at + 1), d = a - 2 * b + c; return at + (d ? Math.max(-1, Math.min(1, (0.5 * (a - c)) / d)) : 0); };
+  let [at, best] = look(Math.max(2, Math.floor(RATE / hzOf(hi))), Math.ceil(RATE / hzOf(lo)));
   // Twice the period fits as well as the period itself: the shortest good one counts.
-  if (expect === undefined) for (let lag = shortest + 1; lag < at; lag++) if (s[lag] > best * 0.94 && s[lag] >= s[lag - 1] && s[lag] >= (s[lag + 1] ?? -1)) { at = lag; break; }
-  const a = s[at - 1] ?? score(at - 1), b = s[at], c = s[at + 1] ?? score(at + 1), d = a - 2 * b + c, lag = at + (d ? (0.5 * (a - c)) / d : 0);
-  return { midi: 69 + 12 * Math.log2(RATE / (lag / times) / 440), sure: Math.max(0, best) };
+  if (expect === undefined) for (let lag = Math.max(3, Math.floor(RATE / hzOf(hi)) + 1); lag < at; lag++) if (s[lag] > best * 0.94 && s[lag] >= s[lag - 1] && s[lag] >= (s[lag + 1] ?? -1)) { at = lag; break; }
+  let period = fine(at);
+  // High notes are compared over several periods, or one sample would be a quarter of a semitone. The number grows
+  // in steps, each within half a period of the last, because one period more or less fits as well.
+  const many = expect === undefined ? 1 : Math.max(1, Math.min(24, Math.floor(RATE / 40 / period)));
+  for (let times = 1; times < many;) { times = Math.min(many, times * 2); const half = Math.max(1, Math.min(period * 0.45, times * 0.35 + 1)); [at, best] = look(Math.max(2, Math.round(period * times - half)), Math.round(period * times + half)); period = fine(at) / times; }
+  return { midi: 69 + 12 * Math.log2(RATE / period / 440), sure: Math.max(0, best) };
 }
 
 /** Loudness as it is heard, in dB: middle frequencies count more than low ones. Over the first part of a note, where it is judged. */
@@ -110,6 +112,38 @@ export function splitRun(x, count, { gapDb = -34, least = 0.35 } = {}) {
     if (!best || Math.abs(on.length - count) < Math.abs(best.length - count)) best = on;
   }
   throw new Error(`Found ${best?.length} notes where ${count} were expected.`);
+}
+
+/**
+ * Notes of a run on bars or bells, which ring into each other, so that no silence parts them. Each blow is a
+ * sudden rise, and the one that belongs to key `lo + i` is where the pitch of that key comes in, all in their order.
+ */
+export function splitStruck(x, lo, count, { apart = 0.45, sharp = 0.12 } = {}) {
+  const m = mono(x), hop = 220, hp = highpass([m], 500)[0], e = envelope(hp, hop, 441), rise = [];
+  for (let k = 4; k < e.length - 2; k++) rise.push([k, e[k] / (Math.max(e[k - 3], e[k - 4]) + 1e-6)]);
+  const blows = rise.filter(([, r], i) => r > 1.35 && rise.slice(Math.max(0, i - 8), i + 9).every(([, q]) => q <= r)).map(([k]) => k * hop);
+  const size = (i) => Math.round(Math.min(0.7, Math.max(0.02, 1 / (hzOf(lo + i) * 0.022))) * RATE);
+  /** How strongly the pitch of a key sounds from `at` on. */
+  const strength = (i, at) => {
+    const n = size(i), w = (2 * Math.PI * hzOf(lo + i + sharp)) / RATE;
+    if (at < 0 || at + n > m.length) return 1e-9;
+    let re = 0, im = 0;
+    for (let j = 0; j < n; j++) { const v = m[at + j] * (0.5 - 0.5 * Math.cos((2 * Math.PI * j) / n)); re += v * Math.cos(w * j); im += v * Math.sin(w * j); }
+    return Math.hypot(re, im) / n + 1e-9;
+  };
+  const after = Array.from({ length: count + 2 }, (_, i) => blows.map((b) => strength(i - 1, b + 300)));
+  const score = (i, c) => { const a = after[i + 1][c], top = Math.max(...after[i + 1]); return Math.min(24, db(a / strength(i, blows[c] - size(i) - 300))) + Math.max(-30, db(a / top)) + Math.max(-12, Math.min(12, db(a / Math.max(after[i][c], after[i + 2][c])))); };
+  // The best row of blows, one for each key, by what the best row up to there scores.
+  let row = blows.map((_, c) => score(0, c)); const from = [];
+  for (let i = 1; i < count; i++) {
+    const back = [];
+    row = blows.map((b, c) => { let best = -1e9, at = -1; for (let d = 0; d < c && blows[d] < b - apart * RATE; d++) if (row[d] > best) { best = row[d]; at = d; } back[c] = at; return best + score(i, c); });
+    from.push(back);
+  }
+  let c = row.indexOf(Math.max(...row)); const at = [c];
+  for (let i = count - 2; i >= 0; i--) at.unshift(c = from[i][c]);
+  if (at.some((k) => k === undefined || k < 0)) throw new Error(`Found ${blows.length} blows, and no row of ${count} among them.`);
+  return at.map((k, i) => [Math.max(0, blows[k] - 1500), i + 1 < count ? blows[at[i + 1]] - 900 : m.length]);
 }
 
 /**
@@ -142,6 +176,32 @@ export function makeLoop(x, { from, to, least = 0.9, fade = 0.12, period }) {
     return o;
   });
   return { x: out, loop: [s / RATE, e / RATE], like, score: best.score };
+}
+
+/** The loop a maker wrote into a WAV file, or a FLAC made from one, as [from, to] in samples. */
+export function loopOf(path) {
+  const b = readFileSync(path), at = b.indexOf('smpl');
+  if (at < 0 || at + 64 > b.length || !b.readUInt32LE(at + 36)) return null;
+  const s = b.readUInt32LE(at + 52), e = b.readUInt32LE(at + 56) + 1;
+  return e - s > 16 ? [s, e] : null;
+}
+/**
+ * A recording that its maker cut short and looped, played on for `seconds` with that loop. Each round is as much
+ * softer than the last as the loop itself falls, or as the recording fell before it, so the note dies away as it began to.
+ */
+export function ringOn(x, [s, e], seconds) {
+  const n = e - s, m = mono(x), F = Math.min(600, n >> 2, s), level = (a, b) => { let q = 0; for (let i = a; i < b; i++) q += m[i] ** 2; return Math.sqrt(q / (b - a)) + 1e-9; };
+  // How it falls over its second half, for one round.
+  const mid = Math.round(s * 0.5), w = Math.min(n, 2048, s - mid), g = Math.min(0.9995, Math.max(0.8, (level(e - w, e) / level(mid, mid + w)) ** (n / (e - w - mid))));
+  const inside = level(s + (n >> 1), e) / level(s, s + (n >> 1)), flat = Math.max(0.5, Math.min(1, inside ** 2));
+  return x.map((c) => {
+    const len = Math.max(e, Math.round(seconds * RATE)), out = new Float32Array(len);
+    out.set(c.subarray(0, e));
+    // The loop made even, then given the fall of the note, so that no round is heard to begin.
+    for (let i = e; i < len; i++) { const k = (i - e) % n, v = c[s + k] * flat ** (-k / n); out[i] = v * flat * g ** ((i - e) / n); }
+    for (let i = 0; i < F; i++) { const t = i / F, a = e - F + i; out[a] = out[a] * (1 - t) + c[s - F + i] * flat * t; }
+    return out;
+  });
 }
 
 /** 16-bit FLAC with a little noise that keeps quiet endings smooth. The noise is always the same, so a build can be repeated. */

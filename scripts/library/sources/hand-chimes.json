@@ -1,0 +1,90 @@
+{
+ "id": "hand-chimes",
+ "source": {
+  "title": "Versilian Community Sample Library: Hand Chimes",
+  "author": "Versilian Studios",
+  "url": "https://github.com/sgossner/VCSL",
+  "version": "7f9e4b50cf48",
+  "licence": "CC0-1.0",
+  "credit": "Hand chimes from the Versilian Community Sample Library",
+  "changes": "Tuned, shortened, evened out and stored as 16-bit FLAC."
+ },
+ "files": {
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Hand%20Chimes/sus_C3_r01_main.wav": {
+   "sha256": "47bec5759eb7b435c255dd7df38fbbd41306b75a4000a890b951b3640f0af50a",
+   "bytes": 3438132
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Hand%20Chimes/sus_D3_r01_main.wav": {
+   "sha256": "fc9e1ee181909bf8b1d82b31e26af6379c3a84def609befd98db1752e260a561",
+   "bytes": 2989254
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Hand%20Chimes/sus_E3_r01_main.wav": {
+   "sha256": "7bfca4820f7eb14582354809ef297622c60c5f2cda1071859b5f6b9a093b239d",
+   "bytes": 4311288
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Hand%20Chimes/sus_F%233_r01_main.wav": {
+   "sha256": "729347d799fd5e4d09d83033719caa4c24e5ebdfa8a74fd6983e20aa62941de0",
+   "bytes": 3708690
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Hand%20Chimes/sus_G%233_r01_main.wav": {
+   "sha256": "b91c5c191d15a0e455e927c8cafe4ea3761efadab82b085e0fd22361317d177e",
+   "bytes": 3142980
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Hand%20Chimes/sus_A%233_r01_main.wav": {
+   "sha256": "2eb505e93627247114582d8e103d77ff427ab2e882bb73e30925d265c09210a4",
+   "bytes": 2214486
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Hand%20Chimes/sus_C4_r01_main.wav": {
+   "sha256": "89980f18db9e08a137d1fc18f0505281bd6c192021b9dd33dafb7d3117ef608c",
+   "bytes": 2177592
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Hand%20Chimes/sus_D4_r01_main.wav": {
+   "sha256": "ab6598ca5d49f8d19f14b9e5fdfbdb35353ca7cc83e7d4f78946b6faa9371c67",
+   "bytes": 2595720
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Hand%20Chimes/sus_E4_r01_main.wav": {
+   "sha256": "7196b23009e1acc8e03591c35e54144487991c75cfe22413e84e0bbfeb478caf",
+   "bytes": 1827102
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Hand%20Chimes/sus_F%234_r01_main.wav": {
+   "sha256": "858c506fc9c6c35bcb9e0c08850892cab77c1496a83ccff493377df6e6fb1bd4",
+   "bytes": 1218348
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Hand%20Chimes/sus_G%234_r01_main.wav": {
+   "sha256": "e52f03ab7ccd2227581e913f6822f225b8973eec4cc48feb917bae91b3de9c59",
+   "bytes": 2442000
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Hand%20Chimes/sus_A4_r01_main.wav": {
+   "sha256": "43604b3b049f3d7c60c6e5c8601d7027045ded1f124debcd65c2ccef723daaa1",
+   "bytes": 2349762
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Hand%20Chimes/sus_C5_r01_main.wav": {
+   "sha256": "836f13d448c9d6d685da634368615c2f7c03b6fb5b99ac93627e1fbb40368e58",
+   "bytes": 1894740
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Hand%20Chimes/sus_D5_r01_main.wav": {
+   "sha256": "d3c2f3b6bd954993f6a45db8860c4a37d0c3468770d775c743bd10842191e486",
+   "bytes": 2411250
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Hand%20Chimes/sus_E5_r01_main.wav": {
+   "sha256": "2da4e4cbad54362ab0363f5cd54f447cbf86ae7f7130ad0a38fc9e98a8e9fe37",
+   "bytes": 1359780
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Hand%20Chimes/sus_F%235_r01_main.wav": {
+   "sha256": "7bf55316322d46c635be1b1180e0bc8a4988b26e4ebc5cff2d326ecd46b82302",
+   "bytes": 1531950
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Hand%20Chimes/sus_G%235_r01_main.wav": {
+   "sha256": "73d64199cd073ebce1e45b7405ec1aa834e3b2264a3f4db2492c41759c5784ee",
+   "bytes": 1285992
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Hand%20Chimes/sus_A%235_r01_main.wav": {
+   "sha256": "3713c13b8c17f63d482ec9f997aba7f61175cb9e884afe5a6c14beb93a42fb25",
+   "bytes": 1083072
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Hand%20Chimes/sus_C6_r01_main.wav": {
+   "sha256": "202a0c95519668c7afb72835c5fd3a9a80805ba3cc9ea8bfc2f40a48d05b0283",
+   "bytes": 960096
+  }
+ }
+}
