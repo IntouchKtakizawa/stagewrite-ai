@@ -86,3 +86,18 @@ The 20 files under `public/samples/percussion` are from the Versilian Community 
 - Changed: silence cut off, ends faded, raised in level, reduced from 16 to 14 bits, encoded as FLAC.
 
 All files of these four instruments were made by `scripts/make-recorded.mjs`, which can be run again on the files of their authors.
+
+<!-- library:start -->
+## Instrument library
+
+Written by `scripts/library/credits.mjs` from `src/audio/library/sets`. The exact files that were taken, with their SHA-256, are in `scripts/library/sources`. Every recording was cut, evened out in loudness and stored as 16-bit FLAC by `scripts/library/build.mjs`.
+
+| Instrument | Folder in `public/samples/lib` | Recordings | Size | Source | Author | Licence | Version |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Concert grand | `grand-salamander@1` | 198 | 33.1 MB | [Salamander Grand Piano V3](https://rytmenpinne.wordpress.com/sounds-and-such/salamander-grandpiano/) | Alexander Holm | Public domain | `3382bf9496bb` |
+
+What was changed, and the credit that goes with a song:
+
+- Concert grand: Five of sixteen loudnesses, shortened, evened out and stored as 16-bit FLAC. Credit: `Salamander Grand Piano by Alexander Holm`
+
+<!-- library:end -->

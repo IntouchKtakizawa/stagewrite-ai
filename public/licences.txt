@@ -1,6 +1,14 @@
 StageWrite: licences of the software and fonts in this app
 Sample sounds are credited in SAMPLE-LICENSES.md in the source repository.
 
+===== Recorded instruments =====
+
+Concert grand: Salamander Grand Piano V3, Alexander Holm. Public domain.
+  https://rytmenpinne.wordpress.com/sounds-and-such/salamander-grandpiano/
+  Salamander Grand Piano by Alexander Holm
+
+===== End of recorded instruments =====
+
 The recorded electric piano: samples are from
 jRhodes3d - https://github.com/sfzinstruments/jlearman.jRhodes3d
 by Jeffrey Learman, Creative Commons Attribution 4.0 International,
