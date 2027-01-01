@@ -39,6 +39,8 @@ export interface LibraryZone {
 export interface LibraryInfo {
   /** Saved in songs. Never rename one. */
   id: string;
+  /** Goes up when its recordings change. Files that were published stay as they are, because browsers keep them. */
+  rev: number;
   name: string;
   /** Short name for narrow places. */
   short?: string;

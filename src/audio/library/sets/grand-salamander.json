@@ -1,0 +1,52 @@
+{
+ "id": "grand-salamander",
+ "rev": 1,
+ "name": "Concert grand",
+ "short": "Grand",
+ "family": "piano",
+ "about": "A Yamaha C5 grand, recorded close with two microphones. Soft notes are dark and hard ones are bright, because each was played that way.",
+ "tags": [
+  "acoustic",
+  "classical",
+  "cinematic",
+  "jazz",
+  "pop"
+ ],
+ "range": [
+  21,
+  108
+ ],
+ "home": 60,
+ "like": "piano",
+ "gm": 0,
+ "articulations": [
+  "sustain"
+ ],
+ "layers": 5,
+ "robins": 1,
+ "recordings": 198,
+ "spacing": 3,
+ "bytes": [
+  6393282,
+  19875836,
+  33142864
+ ],
+ "source": {
+  "title": "Salamander Grand Piano V3",
+  "author": "Alexander Holm",
+  "url": "https://rytmenpinne.wordpress.com/sounds-and-such/salamander-grandpiano/",
+  "version": "3382bf9496bb",
+  "licence": "Public domain",
+  "credit": "Salamander Grand Piano by Alexander Holm",
+  "changes": "Five of sixteen loudnesses, shortened, evened out and stored as 16-bit FLAC."
+ },
+ "sound": {
+  "level": 0,
+  "release": 0.22,
+  "undamped": 90,
+  "sense": 30,
+  "releaseLevel": -4,
+  "resonance": -26,
+  "voices": 64
+ }
+}

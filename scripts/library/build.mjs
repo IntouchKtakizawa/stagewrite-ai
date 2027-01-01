@@ -1,0 +1,156 @@
+#!/usr/bin/env node
+// Builds an instrument of the library from the recordings of its makers.
+//
+//   node scripts/library/build.mjs <id> [--cache <folder>] [--dry]
+//
+// A recipe (recipes/<id>.mjs) says which files to take, what each is, and who made them. Sources are kept in the
+// cache, which is not part of the repository, and their SHA-256 is written to sources/<id>.json on the first
+// build and checked on every later one. Out come public/samples/lib/<id>@<rev>/ and src/audio/library/sets/<id>.json.
+// Published files never change: give the recipe a new `rev` when the recordings do.
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { decode, encodeFlac, ending, fadeEnd, fadeStart, gain, highpass, loudness, makeLoop, mono, onset, peak, pitchOf, RATE, slice, splitRun } from './audio.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url)), root = resolve(here, '../..');
+const args = process.argv.slice(2), id = args[0], opt = (n) => { const i = args.indexOf(n); return i < 0 ? undefined : args[i + 1]; };
+if (!id) { console.error('Give the id of a recipe.'); process.exit(1); }
+const cache = resolve(opt('--cache') ?? join(root, '../stagewrite-library-cache')), dry = args.includes('--dry');
+const { default: recipe } = await import(`./recipes/${id}.mjs`);
+const sha = (b) => createHash('sha256').update(b).digest('hex');
+
+// ---------- sources ----------
+const listPath = join(here, 'sources', `${id}.json`), known = existsSync(listPath) ? JSON.parse(readFileSync(listPath, 'utf8')).files : {}, used = {};
+async function source(url) {
+  const at = join(cache, sha(url).slice(0, 24) + (url.match(/\.\w{2,4}$/)?.[0] ?? ''));
+  if (!existsSync(at)) {
+    mkdirSync(cache, { recursive: true });
+    for (let go = 1; ; go++) try {
+      const r = await fetch(url, { signal: AbortSignal.timeout(120_000), headers: { 'User-Agent': 'sample-library-builder' } });
+      if (!r.ok) throw new Error(`${r.status} ${url}`);
+      writeFileSync(at, Buffer.from(await r.arrayBuffer()));
+      break;
+    } catch (e) { if (go === 4) throw e; await new Promise((f) => setTimeout(f, 1500 * go)); }
+  }
+  const b = readFileSync(at), hash = sha(b);
+  if (known[url] && known[url].sha256 !== hash) throw new Error(`${url} is not the file it was.`);
+  used[url] = { sha256: hash, bytes: b.length };
+  return at;
+}
+const urls = [...new Set(recipe.files.map((f) => f.url))], paths = new Map();
+await Promise.all(Array.from({ length: 6 }, async () => { for (let u = urls.shift(); u; u = urls.shift()) paths.set(u, await source(u)); }));
+
+// ---------- notes ----------
+const NOISES = new Set(['release', 'pedal-down', 'pedal-up', 'fret', 'slide']);
+const items = [], problems = [];
+/** What is decoded once and cut many times. */
+let last = { url: '', x: null };
+const sound = (f) => { if (last.url !== `${f.url}|${f.channels ?? recipe.channels}`) last = { url: `${f.url}|${f.channels ?? recipe.channels}`, x: decode(paths.get(f.url), f.channels ?? recipe.channels) }; return last.x; };
+for (const f of recipe.files) {
+  let x;
+  try { x = sound(f); } catch (e) { problems.push(String(e.message).slice(0, 200)); continue; }
+  if (f.run) {
+    const [lo, hi] = f.run, every = f.every ?? 1;
+    try { splitRun(x, hi - lo + 1, f.split).forEach(([a, b], i) => { if ((i + (f.phase ?? 0)) % every === 0 || (f.ends && (i === 0 || i === hi - lo))) items.push({ ...f, midi: lo + i, x: slice(x, a, b) }); }); } catch (e) { problems.push(`${f.url.split('/').pop()}: ${e.message}`); }
+  } else items.push({ ...f, x: f.from !== undefined || f.to !== undefined ? slice(x, (f.from ?? 0) * RATE, (f.to ?? 1e6) * RATE) : x });
+}
+
+for (const it of items) {
+  const o = { ...recipe.defaults, ...recipe.arts?.[it.art ?? 'sustain'], ...it }, noise = NOISES.has(it.art), name = `${it.url.split('/').pop()}${it.run ? ` ${it.midi}` : ''}`;
+  it.name = name; it.o = o;
+  let x = highpass(it.x, o.highpass ?? (noise || o.unpitched ? 30 : Math.max(20, 440 * 2 ** ((it.midi - 69) / 12) * 0.5)));
+  const begin = o.keepStart ? 0 : onset(x, { slow: o.slow });
+  x = slice(x, begin, Math.min(ending(slice(x, begin, Infinity), o.floor) + begin, begin + (o.seconds ?? 8) * RATE));
+  if (peak(x) < 1e-4 || x[0].length < RATE * 0.02) { problems.push(`${name}: silent`); it.drop = true; continue; }
+  // How far out of tune it is, measured where it has settled. Trusted only when it is clear.
+  if (!noise && !o.unpitched && o.tune === undefined) {
+    const m = mono(x), at = Math.round((o.tuneAt ?? 0.15) * RATE), len = Math.min(0.5, (x[0].length / RATE - (o.tuneAt ?? 0.15)) * 0.5), p = len > 0.05 ? pitchOf(m, at, len, it.midi) : { sure: 0 };
+    it.cents = Math.round((p.midi - it.midi) * 100); it.sure = p.sure;
+    if (p.sure > 0.8 && Math.abs(p.midi - it.midi) < 0.9) it.tune = +(it.midi - p.midi).toFixed(3);
+    else { it.tune = 0; problems.push(`${name}: pitch unclear (${p.sure.toFixed(2)})`); }
+    if (Math.abs(it.cents) > 40 && p.sure > 0.8) problems.push(`${name}: ${it.cents} cents away from key ${it.midi}`);
+  } else if (o.tune) it.tune = o.tune;
+  if (o.loop && !noise) {
+    const secs = x[0].length / RATE, l = makeLoop(x, { from: o.loop.from ?? 0.8, to: Math.min(secs - 0.05, o.loop.to ?? secs * 0.85), least: o.loop.least, fade: o.loop.fade, period: RATE / (440 * 2 ** ((it.midi - 69) / 12)) });
+    if (l && l.score > (o.loop.score ?? 0.55)) { x = l.x; it.loop = l.loop.map((t) => +t.toFixed(6)); } else problems.push(`${name}: no loop (${l ? l.score.toFixed(2) : 'too short'})`);
+  }
+  if (!it.loop) fadeEnd(x, Math.min(o.fadeOut ?? 0.4, x[0].length / RATE / 3));
+  fadeStart(x, o.slow ? 0.004 : 0.0008);
+  it.loud = loudness(x, o.slow ? 0.25 : 0.01, noise || o.unpitched ? 0.15 : 0.5);
+  const p = peak(x), up = 0.985 / p;
+  for (const c of x) for (let i = 0; i < c.length; i++) c[i] *= up;
+  it.undo = -20 * Math.log10(up); it.done = x; it.x = null;
+}
+const good = items.filter((i) => !i.drop);
+if (!good.length) { console.error(problems.join('\n')); process.exit(1); }
+
+// ---------- loudness ----------
+// Each layer is brought to one loudness, because the engine makes soft notes soft. Keys and takes keep most of
+// the differences they were recorded with, without the strays of a long session.
+const REF = -20, layerOf = (i) => `${i.art ?? 'sustain'}|${i.vel?.join('-') ?? 'all'}|${recipe.keepLevels ? i.midi : ''}`, median = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
+const groups = Map.groupBy(good, layerOf), shift = new Map();
+for (const [k, l] of groups) shift.set(k, REF - median(l.map((i) => i.loud)));
+const hardest = Math.min(...[...groups].filter(([k]) => k.startsWith('sustain')).map(([k]) => shift.get(k)));
+for (const i of good) {
+  const noise = NOISES.has(i.art), s = noise && Number.isFinite(hardest) && !i.o.evenNoise ? hardest : shift.get(layerOf(i));
+  // Against its neighbours on the keyboard in the same layer.
+  const near = groups.get(layerOf(i)).filter((j) => Math.abs(j.midi - i.midi) <= 7).map((j) => j.loud), odd = i.loud - median(near), keep = Math.max(-2, Math.min(2, odd * 0.7));
+  i.gain = +(i.undo + s - (noise ? 0 : odd - keep) + (i.o.gain ?? 0)).toFixed(2);
+}
+
+// ---------- which keys each answers to ----------
+const [low, high] = recipe.info.range, stretch = recipe.stretch ?? 5;
+for (const l of Map.groupBy(good, (i) => `${i.art ?? 'sustain'}|${i.vel?.join('-') ?? ''}|${i.string ?? ''}|${i.stroke ?? ''}`).values()) {
+  const roots = [...new Set(l.map((i) => i.midi))].sort((a, b) => a - b);
+  for (const i of l) {
+    if (i.keys) { [i.lo, i.hi] = i.keys; continue; }
+    if (i.o.unpitched && !NOISES.has(i.art)) { i.lo = i.hi = i.midi; continue; }
+    const k = roots.indexOf(i.midi);
+    i.lo = k ? Math.floor((roots[k - 1] + i.midi) / 2) + 1 : Math.max(0, Math.min(low, i.midi), i.midi - stretch);
+    i.hi = k + 1 < roots.length ? Math.floor((i.midi + roots[k + 1]) / 2) : Math.min(127, Math.max(high, i.midi), i.midi + stretch);
+  }
+}
+
+// ---------- files ----------
+const rev = recipe.rev ?? 1, out = join(root, 'public/samples/lib', `${id}@${rev}`), bytes = {}, zones = [];
+if (!dry) { rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true }); }
+const names = new Set(), NOTE = ['c', 'cs', 'd', 'ds', 'e', 'f', 'fs', 'g', 'gs', 'a', 'as', 'b'];
+good.sort((a, b) => (a.art ?? '').localeCompare(b.art ?? '') || a.midi - b.midi || (a.vel?.[0] ?? 0) - (b.vel?.[0] ?? 0) || (a.rr ?? 0) - (b.rr ?? 0));
+const count = new Map();
+for (const i of good) {
+  // Takes are numbered from 0 without gaps, whatever the source called them.
+  const same = `${i.art}|${i.midi}|${i.vel}|${i.string}|${i.stroke}`, rr = count.get(same) ?? 0;
+  count.set(same, rr + 1);
+  let name = [i.art ?? 'n', i.o.unpitched ? i.midi : `${NOTE[i.midi % 12]}${Math.floor(i.midi / 12) - 1}`, i.string !== undefined ? `s${i.string}` : '', i.stroke ?? '', i.vel ? `v${i.vel[1]}` : '', `r${rr}`].filter((x) => x !== '').join('-');
+  while (names.has(name)) name += 'x';
+  names.add(name);
+  const file = `${name}.flac`, path = join(out, file);
+  if (!dry) { encodeFlac(i.done, path); bytes[file] = statSync(path).size; }
+  i.done = null;
+  zones.push({
+    file, root: i.midi, ...(i.tune ? { tune: i.tune } : {}), lo: i.lo, hi: i.hi, ...(i.vel ? { vlo: i.vel[0], vhi: i.vel[1] } : {}), ...(rr || count.get(same) > 1 || i.rr ? { rr } : {}), ...(i.art ? { art: i.art } : {}),
+    ...(i.string !== undefined ? { string: i.string } : {}), ...(i.stroke ? { stroke: i.stroke } : {}), gain: i.gain, ...(i.loop ? { loop: i.loop } : {}), ...(i.tier && i.tier > 1 ? { tier: i.tier } : {}), ...(i.choke ? { choke: i.choke } : {}), ...(i.pan ? { pan: i.pan } : {}),
+  });
+}
+
+// ---------- what it is, counted ----------
+const notes = zones.filter((z) => !NOISES.has(z.art)), main = notes.filter((z) => (z.art ?? 'sustain') === (notes.some((n) => !n.art) ? 'sustain' : notes[0].art)), rootsOf = [...new Set(main.map((z) => z.root))].sort((a, b) => a - b);
+const upTo = (t) => zones.filter((z) => (z.tier ?? 1) <= t).reduce((n, z) => n + (bytes[z.file] ?? 0), 0);
+const most = (f) => Math.max(...[...Map.groupBy(main, f).values()].map((l) => l.length));
+const info = {
+  id, rev, ...recipe.info, articulations: [...new Set(notes.map((z) => z.art ?? 'sustain'))],
+  layers: Math.max(...[...Map.groupBy(main, (z) => z.root).values()].map((l) => new Set(l.map((z) => z.vlo ?? 1)).size)), robins: most((z) => `${z.root}|${z.vlo}|${z.string}|${z.stroke}`), recordings: zones.length,
+  spacing: main.some((z) => z.lo !== z.hi) || rootsOf.length < 2 ? Math.max(1, ...rootsOf.slice(1).map((r, k) => r - rootsOf[k])) : 1,
+  bytes: [upTo(1), upTo(2), upTo(3)], source: recipe.source, sound: recipe.sound,
+};
+if (!dry) {
+  writeFileSync(join(out, 'zones.json'), JSON.stringify({ version: 1, zones, bytes }));
+  mkdirSync(join(root, 'src/audio/library/sets'), { recursive: true });
+  writeFileSync(join(root, 'src/audio/library/sets', `${id}.json`), `${JSON.stringify(info, null, 1)}\n`);
+  mkdirSync(join(here, 'sources'), { recursive: true });
+  writeFileSync(listPath, `${JSON.stringify({ id, source: recipe.source, files: used }, null, 1)}\n`);
+}
+const off = good.filter((i) => i.cents !== undefined).map((i) => i.cents);
+console.log(JSON.stringify({ id, recordings: info.recordings, layers: info.layers, robins: info.robins, spacing: info.spacing, roots: `${rootsOf[0]}-${rootsOf.at(-1)}`, MB: info.bytes.map((b) => +(b / 1e6).toFixed(1)), loops: zones.filter((z) => z.loop).length, cents: off.length ? [Math.min(...off), Math.max(...off)] : null, gains: [Math.min(...zones.map((z) => z.gain)), Math.max(...zones.map((z) => z.gain))], problems: problems.length }));
+for (const p of problems.slice(0, 25)) console.log(`  ${p}`);

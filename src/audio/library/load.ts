@@ -9,7 +9,8 @@ import type { LibraryFile, LibraryInfo, LibraryZone } from './types';
 import { liveTier, soundBudget } from '../quality';
 import { decode } from '../clips/buffers';
 
-const BASE = import.meta.env.BASE_URL + 'samples/lib/';
+/** Folder of an instrument. */
+export const folderOf = (set: string) => `${import.meta.env.BASE_URL}samples/lib/${set}@${infoOf(set)?.rev ?? 1}/`;
 const FETCH_TIMEOUT_MS = 30_000, AT_ONCE = 8, RETRY_AFTER_MS = 4_000;
 export type Tier = 1 | 2 | 3;
 
@@ -22,7 +23,7 @@ export function loadZones(set: string): Promise<readonly LibraryZone[] | null> {
   const here = zones.get(set);
   if (here) return Promise.resolve(here);
   let p = asking.get(set);
-  if (!p) asking.set(set, p = fetch(`${BASE}${set}/zones.json`, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) }).then(async (r) => {
+  if (!p) asking.set(set, p = fetch(`${folderOf(set)}zones.json`, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) }).then(async (r) => {
     if (!r.ok) throw new Error(set);
     const file = await r.json() as LibraryFile;
     zones.set(set, file.zones);
@@ -95,7 +96,7 @@ async function fetchOne(set: string, file: string, rate: number, need: number): 
   }
   const job = (async () => {
     try {
-      const r = await fetch(`${BASE}${set}/${file}`, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+      const r = await fetch(folderOf(set) + file, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
       if (!r.ok) throw new Error(file);
       put(key, cut(await decode(await r.arrayBuffer(), rate), need + 1));
       failedAt.delete(key);
