@@ -22,7 +22,7 @@ async function open(page: Page, level = 'studio') {
     localStorage.setItem('sw3:workspace', JSON.stringify({ mode: 'studio', level: l, editor: 'mixer', inspectorOpen: true, trackId: 't', insertId: 'i' }));
   }, [seedJournal(project), level] as const);
   await page.goto('/');
-  await expect(page.locator('.mixer')).toBeVisible();
+  await expect(level === 'simple' ? page.locator('.topbar') : page.locator('.mixer')).toBeVisible();
 }
 const effect = (page: Page, name: string) => page.locator('.mix-strips').getByRole('button', { name, exact: true }).or(page.locator('.strip .slot-name', { hasText: name })).first().click();
 
@@ -51,6 +51,7 @@ test('an effect is blended with its input, in one step to undo, and only where i
 
 test('with few controls there is no blend', async ({ page }) => {
   await open(page, 'simple');
+  await expect(page.getByText('Lead', { exact: true }).first()).toBeVisible();
   await expect(page.getByRole('slider', { name: 'Blend' })).toHaveCount(0);
 });
 
