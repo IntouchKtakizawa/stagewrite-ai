@@ -34,13 +34,13 @@ describe('the starter library', () => {
     for (const l of lines) for (const n of l.notes) { expect(n.at + n.len, l.id).toBeLessThanOrEqual(l.bars * 16); expect(n.at % 16 + n.len, l.id).toBeLessThanOrEqual(16); expect(Number.isInteger(n.degree), l.id).toBe(true); }
   });
   it('keeps every note in the key and fills whole bars, in every key and metre', () => {
-    for (const l of lines) for (const mode of Object.keys(MODES) as ModeId[]) for (let tonic = 0; tonic < 12; tonic++) for (const n of notesOf(l, { tonic, mode }, FOUR)) {
-      expect(MODES[mode].steps).toContain((((n.pitch - tonic) % 12) + 12) % 12);
-      expect(n.pitch).toBeGreaterThanOrEqual(l.low - 3);
-      expect(n.pitch).toBeLessThanOrEqual(l.low + 12 + 24);
-    }
+    // Collected, not expected one by one: with this many notes that alone would take seconds.
+    const wrong: string[] = [];
+    for (const l of lines) for (const mode of Object.keys(MODES) as ModeId[]) for (let tonic = 0; tonic < 12; tonic++) for (const n of notesOf(l, { tonic, mode }, FOUR))
+      if (!(MODES[mode].steps as readonly number[]).includes((((n.pitch - tonic) % 12) + 12) % 12) || n.pitch < l.low - 3 || n.pitch > l.low + 12 + 24) wrong.push(`${l.id} ${mode} ${tonic}: ${n.pitch}`);
+    expect(wrong).toEqual([]);
     for (const ts of METRES) {
-      for (const l of lines) for (const n of notesOf(l, { tonic: 0, mode: 'major' }, ts)) { expect(n.dur).toBeGreaterThan(0); expect(n.start % barTicks(ts) + n.dur).toBeLessThanOrEqual(barTicks(ts)); expect(n.start + n.dur).toBeLessThanOrEqual(l.bars * barTicks(ts)); }
+      for (const l of lines) expect(notesOf(l, { tonic: 0, mode: 'major' }, ts).filter((n) => !(n.dur > 0) || n.start % barTicks(ts) + n.dur > barTicks(ts) || n.start + n.dur > l.bars * barTicks(ts)), l.id).toEqual([]);
       for (const l of drums) { const x = patternOf(l, ts); expect(x.steps).toBeLessThanOrEqual(64); expect(x.steps * 120).toBe(l.bars * barTicks(ts)); }
     }
   });

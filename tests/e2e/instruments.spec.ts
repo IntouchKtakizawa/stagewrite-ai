@@ -91,7 +91,7 @@ test.describe('the instrument browser', () => {
     const show = inst(page).getByLabel('Show', { exact: true });
     await expect(show.locator('optgroup[label="Kinds"] option')).toHaveCount(20);
     await show.selectOption('kind:808 bass');
-    await expect(inst(page).locator('.inst-name')).toHaveCount(6);
+    await expect(inst(page).locator('.inst-name')).toHaveCount(14);
     await expect(inst(page).getByRole('button', { name: 'Sliding boom bass', exact: true })).toBeVisible();
     await show.selectOption('kind:Piano');
     await expect(inst(page).getByRole('button', { name: 'Grand piano', exact: true })).toBeVisible();

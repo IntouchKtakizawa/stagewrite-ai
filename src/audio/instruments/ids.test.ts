@@ -23,7 +23,7 @@ const SOUNDS = words(`
   clarinet-bass bassoon sax-tenor sax-soprano pan-flute shakuhachi ocarina whistle bagpipe flute-dust choir-ah choir-oo choir-ee choir-change choir-boys choir-low voice-solo choir-stab
   choir-night voice-cut harp harp-celtic psaltery fm-strings fm-brass fm-flute timpani timpani-hard lead-saw lead-square lead-super lead-super-dark lead-solo lead-whistle lead-saw-high
   lead-chip-pulse lead-chip-arp lead-resonant lead-scream lead-octave lead-fifth lead-voice lead-brassy lead-digital lead-sync lead-soft lead-rave lead-theremin lead-buzz lead-neon lead-silk
-  lead-gloss lead-future lead-hoover lead-acid lead-fm-bite lead-fm-clean lead-fm-scream pad-warm pad-glass pad-super pad-sweep pad-voices pad-hollow pad-air pad-space pad-fifths pad-pulse
+  lead-gloss lead-future lead-growl lead-acid lead-fm-bite lead-fm-clean lead-fm-scream pad-warm pad-glass pad-super pad-sweep pad-voices pad-hollow pad-air pad-space pad-fifths pad-pulse
   pad-polar pad-tape pad-dark pad-gate pad-notch pad-tremble pad-rise pad-organ pad-nylon pad-night pad-neon pad-silk pad-dust pad-haze pad-gloss pad-fm-breathe pad-fm-metal pad-fm-bells
   pluck-saw pluck-square pluck-tropical pluck-resonant pluck-trance pluck-glass pluck-chip pluck-comb pluck-reversed pluck-wood pluck-night pluck-drill pluck-future pluck-click arp-neon
   arp-crystal arp-dark arp-dust arp-silk pluck-fm-soft pluck-fm-ping pluck-fm-kalimba pluck-fm-string stab-techno stab-rave stab-synthwave stab-minor stab-hard stab-orchestra fx-wind fx-riser

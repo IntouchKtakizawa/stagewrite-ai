@@ -36,7 +36,7 @@ test('808s and subs are in tune to 3 cents on every key of the two octaves they 
     let most = 0;
     // The drop at the start is over after about three sweep times.
     const from = Math.max(0.06, d.sweep * 3.4), to = Math.min(from + 0.5, Math.max(from + 0.2, d.decay * 1.1));
-    for (let m = 24; m <= 48; m += 3) { const x = await sound(page, d.id, [[m, 0, 1]], 1), c = cents(steady(x, hz(m), from, to), hz(m)); if (Math.abs(c) > Math.abs(most)) most = c; }
+    for (let m = 24; m <= 48; m++) { const x = await sound(page, d.id, [[m, 0, 1]], 1), c = cents(steady(x, hz(m), from, to), hz(m)); if (Math.abs(c) > Math.abs(most)) most = c; }
     worst.push(`${d.id} ${most.toFixed(2)}`);
     expect.soft(Math.abs(most), d.id).toBeLessThan(3);
   }

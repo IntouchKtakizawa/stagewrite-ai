@@ -261,7 +261,7 @@ export const TRIMS: Readonly<Record<string, number>> = {
   'lead-silk': -25.0,
   'lead-gloss': -13.0,
   'lead-future': -18.7,
-  'lead-hoover': -20.0,
+  'lead-growl': -20.0,
   'lead-acid': -24.4,
   'lead-fm-bite': -18.5,
   'lead-fm-clean': -15.8,

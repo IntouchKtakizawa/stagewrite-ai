@@ -29,7 +29,7 @@ export const SYNTHS: PresetData[] = [
     ['lead-silk', 'Silky gliding lead', 'r&b soul smooth', { osc1: W.soft, osc2: W.sine, semi2: 12, mix: 40, cutoff: 1000, reso: 12, fkey: 60, glide: 0.16, lfoPitch: 0.28, lfoRate: 5.2, lfoDelay: 0.35, attack: 0.015, drive: 45 }],
     ['lead-gloss', 'Glossy high lead', 'hyper bright pop', { osc1: W.pulse10, osc2: W.saw, semi2: 12, mix: 50, unison: 3, detune: 0.1, ftype: F.hp, cutoff: 700, glide: 0.03, pitchEnv: 12, pitchTime: 0.05, lfoPitch: 0.2, lfoRate: 7 }, 79],
     ['lead-future', 'Vowel future lead', 'future_bass edm vocal wide', { osc1: W.ah, osc2: W.ee, lfoMix: 80, lfoRate: 4, unison: 4, detune: 0.14, drive: 30, cutoff: 5200, pitchEnv: -5, pitchTime: 0.07, glide: 0.05 }],
-    ['lead-hoover', 'Growling rave lead', 'techno hard_techno rave nineties', { osc1: W.saw, osc2: W.pulse25, semi2: -12, mix: 50, unison: 6, detune: 0.3, width: 80, lfoMix: 80, lfoRate: 3.1, pitchEnv: -5, pitchTime: 0.2, cutoff: 3000, drive: 45, voices: 2 }],
+    ['lead-growl', 'Growling rave lead', 'techno hard_techno rave nineties', { osc1: W.saw, osc2: W.pulse25, semi2: -12, mix: 50, unison: 6, detune: 0.3, width: 80, lfoMix: 80, lfoRate: 3.1, pitchEnv: -5, pitchTime: 0.2, cutoff: 3000, drive: 45, voices: 2 }],
     ['lead-acid', 'Squelching techno lead', 'techno acid resonant distorted', { osc1: W.square, cutoff: 560, reso: 22, fenv: 36, fdecay: 0.15, decay: 0.4, sustain: 35, drive: 84, glide: 0.05, fkey: 50 }],
   ]),
   ...family(CAT, 'fm', 'lead digital', { voices: 1, glide: 0.03, release: 0.1, velocity: 55 }, 67, [

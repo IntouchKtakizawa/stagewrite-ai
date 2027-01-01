@@ -20,7 +20,7 @@ export const NEW_SOUNDS: ReadonlySet<string> = new Set([
   'bass-dust', 'bass-boom-clean', 'bass-boom-punch', 'bass-boom-knock', 'bass-boom-fuzz', 'bass-boom-tear', 'bass-boom-hold', 'bass-boom-stub', 'bass-boom-warm', 'bass-sub-octave', 'bass-sub-short',
   'bass-deep', 'bass-rumble', 'bass-hard', 'bass-neon', 'bass-silk', 'gtr-dust', 'piano-dust', 'piano-night', 'piano-dance', 'ep-dust', 'ep-silk', 'ep-velvet', 'chords-future',
   'chords-future-soft', 'chords-deep', 'chords-neon', 'strings-marcato', 'strings-dust', 'strings-night', 'brass-neon', 'brass-dust', 'brass-menace', 'flute-dust', 'choir-stab', 'choir-night', 'voice-cut',
-  'bell-dust', 'bell-night', 'bell-haunt', 'bell-tiny', 'bell-neon', 'lead-buzz', 'lead-neon', 'lead-silk', 'lead-gloss', 'lead-future', 'lead-hoover', 'lead-acid', 'pad-night', 'pad-neon', 'pad-silk',
+  'bell-dust', 'bell-night', 'bell-haunt', 'bell-tiny', 'bell-neon', 'lead-buzz', 'lead-neon', 'lead-silk', 'lead-gloss', 'lead-future', 'lead-growl', 'lead-acid', 'pad-night', 'pad-neon', 'pad-silk',
   'pad-dust', 'pad-haze', 'pad-gloss', 'pluck-night', 'pluck-drill', 'pluck-future', 'pluck-click', 'arp-neon', 'arp-crystal', 'arp-dark', 'arp-dust', 'arp-silk', 'stab-minor', 'stab-hard', 'stab-orchestra',
   'fx-riser-noise', 'fx-riser-pulse', 'fx-fall-noise', 'fx-tape-stop', 'fx-swell', 'fx-hit-hard', 'fx-hit-far', 'fx-hiss', 'fx-room', 'fx-rain', 'fx-glitch',
 ]);
