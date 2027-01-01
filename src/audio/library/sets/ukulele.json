@@ -1,0 +1,57 @@
+{
+ "id": "ukulele",
+ "rev": 1,
+ "name": "Tenor ukulele",
+ "short": "Ukulele",
+ "family": "ukulele",
+ "about": "A Flight Fireball tenor ukulele, recorded with one microphone. A strum into damped strings is a recording of its own.",
+ "tags": [
+  "acoustic",
+  "folk",
+  "pop",
+  "island"
+ ],
+ "range": [
+  60,
+  84
+ ],
+ "home": 67,
+ "strings": [
+  60,
+  64,
+  67,
+  69
+ ],
+ "like": "ukulele",
+ "gm": 24,
+ "limits": "Recorded at one loudness, with one take for each note.",
+ "articulations": [
+  "sustain",
+  "dead"
+ ],
+ "layers": 1,
+ "robins": 1,
+ "recordings": 14,
+ "spacing": 3,
+ "bytes": [
+  1061994,
+  1061994,
+  1061994
+ ],
+ "source": {
+  "title": "FreePats Ukulele 1",
+  "author": "Mateusz Dąbrowski",
+  "url": "https://github.com/freepats/ukulele1",
+  "version": "86d345f6f7b7",
+  "licence": "CC0-1.0",
+  "changes": "Tuned, evened out and stored as 16-bit FLAC at 44.1 kHz."
+ },
+ "sound": {
+  "level": 0,
+  "release": 0.12,
+  "sense": 18,
+  "dark": 10,
+  "voices": 12,
+  "mono": "string"
+ }
+}
