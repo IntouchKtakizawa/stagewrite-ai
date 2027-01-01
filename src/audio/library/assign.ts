@@ -37,9 +37,11 @@ type Parts = Pick<Project, 'tracks'> & Partial<Pick<Project, 'playback' | 'band'
 /** The sounds of all channels that do not use the built-in instruments of before version 6. */
 export function soundsOf(p: Parts): Record<string, Patch> {
   const out: Record<string, Patch> = {};
-  for (const t of p.tracks) { const s = t.patch ?? (t.kind === 'instrument' ? recordedFor(p.performance, t.id, t.instrument) : null); if (s) out[t.id] = s; }
+  for (const t of p.tracks) { const s = soundOfTrack(p, t); if (s) out[t.id] = s; }
   if (p.performance && p.playback) for (const c of p.band ?? []) { const s = recordedFor(p.performance, c, c === 'chords' ? p.playback.instrument : c); if (s) out[c] = s; }
   return out;
 }
+/** What a track is heard with when it is played by hand or tried out. */
+export const soundOfTrack = (p: Pick<Project, 'performance'>, t: Project['tracks'][number]): Patch | null => t.patch ?? (t.kind === 'instrument' ? recordedFor(p.performance, t.id, t.instrument) : null);
 /** What plays a channel, as far as it has a sound of its own. */
 export const soundOfChannel = (p: Parts, id: string): Patch | null => soundsOf(p)[id] ?? null;

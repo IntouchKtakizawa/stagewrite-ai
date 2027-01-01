@@ -6,15 +6,17 @@ import { engine, type Position } from '../audio/engine';
 export type TransportStatus = 'stopped' | 'loading' | 'playing';
 export type PlayScope = 'song' | 'section';
 
-interface State { status: TransportStatus; scope: PlayScope; pos: Position | null }
-let state: State = { status: 'stopped', scope: 'song', pos: null };
+interface State { status: TransportStatus; scope: PlayScope; pos: Position | null; /** Percent of the recorded instruments that have arrived, while playback waits for them. */ arrived: number | null }
+let state: State = { status: 'stopped', scope: 'song', pos: null, arrived: null };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<State>) => { state = { ...state, ...patch }; listeners.forEach((l) => l()); };
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 
 engine.subscribe((pos) => set({ pos, status: engine.playing ? 'playing' : state.status === 'loading' ? 'loading' : 'stopped' }));
 
-export const setTransportStatus = (status: TransportStatus) => set({ status });
+engine.onloading = (share) => { const arrived = Math.floor(share * 100); if (arrived !== state.arrived) set({ arrived }); };
+
+export const setTransportStatus = (status: TransportStatus) => set({ status, arrived: null });
 export const setPlayScope = (scope: PlayScope) => set({ scope });
 export const getTransport = () => state;
 

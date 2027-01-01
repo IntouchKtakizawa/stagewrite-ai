@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect } from 'react';
 import { useCommands } from '../../app/commands';
 import { useNoteTrack, useStudio } from '../../app/studio';
 import { engine } from '../../audio/engine';
+import { soundOfTrack } from '../../audio/library/assign';
 import { warmPatch } from '../../audio/instruments';
 import { useMidi } from '../pianoroll/midi';
 import { LearnBar } from './LearnBar';
@@ -11,10 +12,10 @@ import { askMidi } from './recordItems';
 
 /** Keeps what is played by hand going to the selected track, whichever editor is open. */
 export function LivePlaying() {
-  const { api, toast, project: { id: songId } } = useStudio(), track = useNoteTrack(), on = useMidi().status === 'on';
+  const { api, toast, project } = useStudio(), { id: songId } = project, track = useNoteTrack(), on = useMidi().status === 'on';
   useLayoutEffect(() => { setHost({ api, toast, songId, track }); });
   useEffect(startLive, []);
-  const instrument = track?.instrument, patch = track?.patch;
+  const instrument = track?.instrument, patch = track && soundOfTrack(project, track);
   useEffect(() => {
     if (!on || !instrument) return;
     if (!patch) { void engine.preload(instrument); return; }

@@ -86,13 +86,13 @@ function NowChord({ here }: { here: ReturnType<typeof useHere> }) {
   const p = heard ?? project, at = useTransport((s) => (s.pos && s.pos.chordIndex >= 0 ? s.pos.sectionIndex : null)), names = namesIn(p, p.sections[at ?? here.index], { flats, spell });
   const chord = useTransport((s) => (s.pos && s.pos.chordIndex >= 0 ? p.sections[s.pos.sectionIndex]?.chords[s.pos.chordIndex] : undefined));
   const section = useTransport((s) => (s.pos && s.pos.sectionIndex >= 0 ? p.sections[s.pos.sectionIndex]?.name : undefined));
-  const loading = useTransport((s) => s.status === 'loading');
+  const loading = useTransport((s) => s.status === 'loading'), arrived = useTransport((s) => s.arrived);
   // At rest too, all of the display is about the place of the playhead.
   const shown = chord ?? here.chord;
   return (
     <div className="lcd-cell lcd-chord">
       <span className="lcd-big">{shown ? <ChordName symbol={chordSymbol(shown, names.flats, names.spell)} /> : '–'}</span>
-      <span className="lcd-small">{loading ? 'Loading sounds' : heard ? 'Audition' : section ?? here.section?.name}</span>
+      <span className="lcd-small">{loading ? `Loading sounds${arrived === null ? '' : ` ${arrived}%`}` : heard ? 'Audition' : section ?? here.section?.name}</span>
     </div>
   );
 }

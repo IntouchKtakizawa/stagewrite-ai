@@ -10,8 +10,9 @@ import { barTicks, COMMON_TIME, pulseTicks, STEP_TICKS, type TimeSignature } fro
 import { TempoMap } from '../music/tempo';
 import type { AudioClip, Insert, Patch } from '../state/daw';
 import { loadShapes, readySound } from './clips/buffers';
-import { prepareLibrary } from './library/load';
-import { performed } from './performance';
+import { infoOf } from './library/catalogue';
+import { loadNote, prepareLibrary } from './library/load';
+import { byHand, performed, type NotePlay } from './performance';
 import { isOfApp, loadPatches, prepareNotes } from './instruments';
 import type { PatchNote } from './instruments/types';
 import type { DeskSpec } from './mix';
@@ -250,9 +251,36 @@ class Engine {
 
   click(time: number, level: Click) { this.desk.click(time, level); }
 
-  /** Audition a single chord immediately. */
-  async audition(chord: Chord, instrument: ChordInstrument): Promise<LoadResult> {
-    const ctx = this.ensure();
+  /** What a note played by hand says about its recordings, or undefined when the patch is not one of the library. */
+  private turn(patch: Patch, channel: string, pitch: number): NotePlay | undefined { return patch.type === 'samples' && infoOf(patch.set) ? byHand(channel, pitch) : undefined; }
+  /** One note of a patch, as soon as its sound is there. False when that could not be had. */
+  private async sound(patch: Patch, n: { pitch: number; vel: number; dur: number }, channel: string, wait = 0.01): Promise<boolean> {
+    const ctx = this.ensure(), play = this.turn(patch, channel, n.pitch);
+    const ok = play && patch.type === 'samples' ? await loadNote(patch.set, { ...n, play }, ctx) : !(await loadPatches([patch], ctx)).length;
+    if (ctx === this.ctx) this.desk.patchNote(patch, { ...n, time: ctx.currentTime + wait, ...(play && { play }) }, channel);
+    return ok;
+  }
+
+  /** Audition a single chord immediately, with the sounds that `patches` has for the chords and the bass. */
+  async audition(chord: Chord, instrument: ChordInstrument, patches: Readonly<Record<string, Patch>> = {}): Promise<LoadResult & { instruments?: string[] }> {
+    const ctx = this.ensure(), { chords, bass } = patches;
+    if (chords || bass) {
+      const parts = [...voicingFor(chord, instrument).map((pitch) => ({ id: 'chords', pitch, vel: 0.75, dur: 1.6, patch: chords })), { id: 'bass', pitch: bassNote(chord), vel: 0.6, dur: 1.4, patch: bass }];
+      const ready = await Promise.all(parts.map(async (n) => {
+        const play = n.patch && this.turn(n.patch, n.id, n.pitch);
+        const ok = n.patch?.type === 'samples' && play ? await loadNote(n.patch.set, { ...n, play }, ctx) : n.patch ? !(await loadPatches([n.patch], ctx)).length : !(await this.preload(instrument)).failed;
+        return { ...n, play, ok };
+      }));
+      if (ctx !== this.ctx) return { failed: 0 };
+      const at = ctx.currentTime + 0.03, family = INSTRUMENTS[instrument].kind, gap = family === 'guitar' || family === 'ukulele' ? 0.022 : 0.004;
+      ready.forEach((n, i) => {
+        const time = at + (n.id === 'chords' ? i * gap : 0);
+        if (n.patch) this.desk.patchNote(n.patch, { pitch: n.pitch, time, dur: n.dur, vel: n.vel, ...(n.play && { play: n.play }) }, n.id);
+        else this.playNote(n.id === 'bass' ? 'bass' : instrument, n.pitch, time, n.dur, n.vel, n.id);
+      });
+      const instruments = [...new Set(ready.flatMap((n) => (!n.ok && n.patch?.type === 'samples' ? [n.patch.set] : [])))];
+      return { failed: instruments.length + ready.filter((n) => !n.ok && !n.patch).length, instruments };
+    }
     const res = await this.preload(instrument);
     const t = ctx.currentTime + 0.03;
     const notes = voicingFor(chord, instrument);
@@ -266,7 +294,7 @@ class Engine {
   /** Sound one written note, for feedback while editing. */
   async preview(instrument: InstrumentId, pitch: number, vel = 0.75, channel = 'preview', seconds = 0.35, patch: Patch | null = null) {
     const ctx = this.ensure();
-    if (patch) { await loadPatches([patch], ctx); this.desk.patchNote(patch, { pitch, time: ctx.currentTime + 0.01, dur: seconds, vel }, channel); return; }
+    if (patch) { await this.sound(patch, { pitch, dur: seconds, vel }, channel); return; }
     if (isSampled(instrument)) await loadSamples([nearestSamples(instrument, pitch)[0].path], ctx);
     this.playNote(instrument, pitch, ctx.currentTime + 0.01, seconds, vel, channel);
   }
@@ -278,7 +306,7 @@ class Engine {
     if (bend !== undefined) this.desk.performer(channel, bend);
     if (patch) {
       void loadPatches([patch], ctx);
-      const voices = this.desk.patchNote(patch, { pitch, time: ctx.currentTime, dur: HOLD_SECONDS, vel }, channel);
+      const play = this.turn(patch, channel, pitch), voices = this.desk.patchNote(patch, { pitch, time: ctx.currentTime, dur: HOLD_SECONDS, vel, ...(play && { play }) }, channel);
       return () => voices.forEach((v) => (v.release ? v.release(ctx.currentTime) : v.stop(ctx.currentTime, 0.06)));
     }
     // Not waiting for a sample still loading: a late note is worse than a missing one.
@@ -290,7 +318,8 @@ class Engine {
   /** One note of a patch at a moment of the audio clock, for repeats that have to be even. */
   strike(channel: string, patch: Patch, n: PatchNote) {
     void loadPatches([patch], this.ensure());
-    this.desk.patchNote(patch, n, channel);
+    const play = this.turn(patch, channel, n.pitch);
+    this.desk.patchNote(patch, play ? { ...n, play } : n, channel);
   }
 
   /** Move a wheel under what is played by hand. */
@@ -305,6 +334,10 @@ class Engine {
 
   /** Told how much of the recorded instruments has arrived while playback waits for them, 0..1. */
   onloading: ((share: number) => void) | null = null;
+  /** Told which recorded instruments an edit asked for that could not all be loaded. What `start` misses it says itself. */
+  onmissing: ((sets: string[]) => void) | null = null;
+  /** Ask once more for the recordings of the song. Returns the instruments that are still not all here. */
+  async fetchAgain(): Promise<string[]> { return this.opts ? (await prepareLibrary(this.arr, this.tempo, this.ensure(), this)).missing : []; }
 
   private opts!: TransportOptions;
   private arr: Arrangement = { notes: [], segments: [], chords: [], total: 0, timeSig: COMMON_TIME, metres: [{ tick: 0, ts: COMMON_TIME, bar: 0 }] };
@@ -428,7 +461,7 @@ class Engine {
       this.player!.dropClips(new Set(), time);
       this.chaseClips(this.cursor, time);
     }
-    const loaded = !changed ? null : Promise.all([this.preloadNotes(this.arr.notes, this.arr.patches), prepareLibrary(this.arr, this.tempo, this.ctx, this), loadPatches(Object.values(this.arr.patches ?? {}), this.ctx), prepareNotes(this.arr.patches ?? {}, this.arr.notes, this.cursor, 0, this.ctx.sampleRate)]);
+    const loaded = !changed ? null : Promise.all([this.preloadNotes(this.arr.notes, this.arr.patches), prepareLibrary(arr, this.tempo, this.ctx, this).then((r) => { if (r.missing.length && this.arr === arr && this.playing) this.onmissing?.(r.missing); }), loadPatches(Object.values(this.arr.patches ?? {}), this.ctx), prepareNotes(this.arr.patches ?? {}, this.arr.notes, this.cursor, 0, this.ctx.sampleRate)]);
     const frozen = this.arr.frozen ?? [], thawed = wasFrozen.filter((id) => !frozen.includes(id));
     for (const id of frozen) if (!wasFrozen.includes(id)) this.freezing.add(id);
     for (const id of thawed) this.freezing.delete(id);
@@ -545,7 +578,7 @@ class Engine {
    * Start playback from a tick. Resolves with `started: false` if stop() was called while sounds
    * were loading, so a Stop pressed during "Loading sounds" is always honoured.
    */
-  async start(written: Arrangement, opts: TransportOptions, from = this.restTick): Promise<LoadResult & { started: boolean; missing?: string[] }> {
+  async start(written: Arrangement, opts: TransportOptions, from = this.restTick): Promise<LoadResult & { started: boolean; missing?: string[]; /** Recorded instruments of which something did not load. They are counted in `failed` too. */ instruments?: string[] }> {
     const arr = performed(written);
     if (this.playing) this.stop();
     const session = ++this.session;
@@ -568,7 +601,7 @@ class Engine {
       // An effect that cannot be loaded is reported by the desk; the song plays without it.
       this.player!.desk.prepare().catch(() => {}), this.resumeOrGiveUp(),
     ]);
-    const loaded = { failed: notes.failed + patches.filter(isOfApp).length + library.missing.length, missing: [...new Set([...clips, ...patches])] };
+    const loaded = { failed: notes.failed + patches.filter(isOfApp).length + library.missing.length, missing: [...new Set([...clips, ...patches])], instruments: library.missing };
     if (session !== this.session) return { started: false, ...loaded };
     if ((ctx.state as string) !== 'running') throw new Error('The audio device is not available');
 
