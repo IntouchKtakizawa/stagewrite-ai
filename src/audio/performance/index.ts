@@ -43,6 +43,14 @@ export function settingsFor(family: Family, song: PlayStyle, own: PlayStyle = {}
   return fillParams(defs, { ...presetOf(family, song.preset)?.params, ...song.params, ...presetOf(family, own.preset)?.params, ...own.params });
 }
 
+/** What the last arrangements made of each channel. An edit mostly changes one of them, and the others need not be played again. */
+const kept = new Map<string, { about: string; info: unknown; raw: readonly RenderedNote[]; notes: readonly PerformedNote[] }>(), KEEP = 48;
+const alike = (a: readonly RenderedNote[], b: readonly RenderedNote[]) => a.length === b.length && a.every((n, i) => {
+  const m = b[i];
+  return n === m || (n.tick === m.tick && n.pitch === m.pitch && n.dur === m.dur && n.vel === m.vel && n.held === m.held && n.drum === m.drum && n.delay === m.delay && n.tune === m.tune && n.pan === m.pan && n.instrument === m.instrument
+    && (n.touch === m.touch || JSON.stringify(n.touch) === JSON.stringify(m.touch)));
+});
+
 const done = new WeakMap<Arrangement, Arrangement>(), finished = new WeakSet<Arrangement>();
 
 /** The arrangement with its notes as they are played. The same one when nothing in it is performed, and always the same one for the same song. */
@@ -55,11 +63,14 @@ export function performed(arr: Arrangement): Arrangement {
   for (const n of arr.notes) { const l = lists.get(n.channel); if (l) l.push(n); else lists.set(n.channel, [n]); }
   const notes: PerformedNote[] = [], kicks = new Set<number>();
   for (const [channel, list] of lists) if (familyOf(arr, channel, list[0].instrument) === 'drums') for (const n of list) if (n.drum === 'kick' || (!n.drum && (n.pitch === 36 || n.pitch === 35))) kicks.add(Math.round(n.tick));
+  const around = JSON.stringify([perf.seed, perf.sections, arr.chords, arr.segments, arr.metres, tempo, played.swing, played.human]), feet = [...kicks].join();
   for (const [channel, list] of lists) {
     const patch = arr.patches?.[channel], info = patch?.type === 'samples' ? infoOf(patch.set) : undefined;
     // Without a performance, only recorded instruments need their notes prepared.
     if (!played.performance && !info) { for (const n of list) notes.push(n); continue; }
     const family = familyOf(arr, channel, list[0].instrument), params = settingsFor(family, perf.song, perf.channels[channel]);
+    const about = JSON.stringify([around, family, patch?.type === 'samples' ? patch.set : '', params, played.pedals[channel], family === 'bass' ? feet : '']), before = kept.get(channel);
+    if (before && before.about === about && before.info === info && alike(before.raw, list)) { for (const n of before.notes) notes.push(n); continue; }
     const human = played.human ? params.human / 100 : 0;
     const place = (n: RenderedNote): [string, number, number] => { const s = segmentAt(arr, n.tick); return s && n.tick < s.start + s.length ? [s.sectionId, s.pass, n.tick - s.start] : ['', 0, n.tick]; };
     const part: Part = {
@@ -69,7 +80,10 @@ export function performed(arr: Arrangement): Arrangement {
       lean: (n, what) => bell(perf.seed, channel, ...place(n), n.drum ?? n.pitch, what),
       touch: (n) => human * (n.touch?.human ?? 1) * (perf.sections[place(n)[0]] ?? 1),
     };
-    for (const n of BEHAVIOURS[family].perform(part)) if (n.vel > 0) notes.push(n);
+    const own = BEHAVIOURS[family].perform(part).filter((n) => n.vel > 0);
+    for (const n of own) notes.push(n);
+    kept.delete(channel); kept.set(channel, { about, info, raw: list, notes: own });
+    if (kept.size > KEEP) kept.delete(kept.keys().next().value!);
   }
   notes.sort((a, b) => a.tick - b.tick);
   out = { ...arr, notes };
