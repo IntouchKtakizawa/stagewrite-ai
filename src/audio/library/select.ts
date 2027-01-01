@@ -14,8 +14,16 @@ export interface Ask {
   stroke?: 'down' | 'up';
   /** Best quality that may be used. 3 when missing. */
   tier?: 1 | 2 | 3;
+  /** Of a layer with one take, every other note is that of the key beside it: see LibrarySound.borrow. */
+  borrow?: boolean;
 }
 export interface Pick { zone: LibraryZone; /** Share of the sound, as a gain. */ gain: number }
+
+/**
+ * How much faster than it was recorded a recording is played for a key. In tenths of a cent, which nobody hears, so
+ * that the same pitch is always the same number: recordings that were made for a pitch are found by it.
+ */
+export const speedOf = (z: LibraryZone, pitch: number, tune = 0) => 2 ** (Math.round((pitch - z.root + (z.tune ?? 0) + tune) * 1000) / 12000);
 
 /** What is played where an instrument has no recording of a way of playing. Ends at `sustain`. */
 const NEAREST: Partial<Record<Articulation, readonly Articulation[]>> = {
@@ -26,6 +34,8 @@ export const isNoise = (z: LibraryZone) => z.art !== undefined && NOISES.has(z.a
 
 /** Loudness, out of 127, on each side of the border between two layers in which both are heard. */
 const BLEND = 6;
+/** Semitones from a key to the recording it borrows, at most. Further away it is another sound. */
+const BORROW = 4;
 
 interface Layer { lo: number; hi: number; takes: LibraryZone[] }
 interface Index { arts: Set<string>; layers: Map<string, Layer[]> }
@@ -49,14 +59,14 @@ const some = <T>(all: T[], fits: (x: T) => boolean) => { const good = all.filter
 function layersFor(zones: readonly LibraryZone[], q: Ask): Layer[] {
   const art = artFor(zones, q.art);
   if (!art) return [];
-  const tier = q.tier ?? 3, { layers } = indexOf(zones), key = `${art}|${q.pitch}|${q.string ?? ''}|${q.stroke ?? ''}|${tier}`, known = layers.get(key);
+  const tier = q.tier ?? 3, { layers } = indexOf(zones), key = `${art}|${q.pitch}|${q.string ?? ''}|${q.stroke ?? ''}|${tier}|${q.borrow ?? ''}`, known = layers.get(key);
   if (known) return known;
   let all = zones.filter((z) => (z.art ?? 'sustain') === art);
   all = some(all, (z) => (z.tier ?? 1) <= tier);
   if (q.stroke) all = some(all, (z) => z.stroke === q.stroke); else all = some(all, (z) => z.stroke !== 'up');
   // The same key sounds different on another string. One recorded further away than a few frets does not count.
   if (q.string !== undefined) all = some(all, (z) => z.string === q.string && Math.abs(z.root - q.pitch) <= 4);
-  const inside = all.filter((z) => q.pitch >= z.lo && q.pitch <= z.hi);
+  const around = all, inside = all.filter((z) => q.pitch >= z.lo && q.pitch <= z.hi);
   if (inside.length && q.string === undefined) all = inside;
   // Several strings can cover a key: one recording point is chosen, never a mix of them.
   const away = (z: LibraryZone) => Math.abs(z.root - q.pitch), near = Math.min(...all.map(away));
@@ -67,7 +77,12 @@ function layersFor(zones: readonly LibraryZone[], q: Ask): Layer[] {
     const mine = all.filter((z) => (z.vlo ?? 1) === lo && (z.vhi ?? 127) === hi && (home?.string === undefined || z.string === home.string)), close = Math.min(...mine.map(away));
     if (!mine.length) continue;
     const at = mine.filter((z) => away(z) === close), root = Math.min(...at.map((z) => z.root));
-    out.push({ lo, hi, takes: at.filter((z) => z.root === root).sort((a, b) => (a.rr ?? 0) - (b.rr ?? 0)) });
+    const takes = at.filter((z) => z.root === root).sort((a, b) => (a.rr ?? 0) - (b.rr ?? 0));
+    if (q.borrow && takes.length === 1 && !NOISES.has(art)) {
+      const beside = around.filter((z) => z.root !== root && (z.vlo ?? 1) === lo && (z.vhi ?? 127) === hi && z.string === takes[0].string && z.stroke === takes[0].stroke && away(z) <= BORROW);
+      if (beside.length) takes.push(beside.reduce((a, z) => ((away(z) - away(a) || z.root - a.root || (z.rr ?? 0) - (a.rr ?? 0)) < 0 ? z : a)));
+    }
+    out.push({ lo, hi, takes });
   }
   layers.set(key, out);
   return out;
