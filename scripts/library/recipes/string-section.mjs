@@ -27,7 +27,7 @@ export default {
   },
   info: {
     name: 'String section', short: 'Strings', family: 'strings', about: 'The cello, viola and violin sections of one library, each on the keys where it is at home. The lowest keys are a single double bass, because no bass section was recorded.',
-    tags: ['ensemble', 'acoustic', 'classical', 'cinematic', 'pop', 'vibrato'], range: [28, 94], home: 64, like: 'strings', gm: 48,
+    tags: ['ensemble', 'acoustic', 'classical', 'cinematic', 'pop', 'vibrato'], range: [28, 90], home: 64, like: 'strings', gm: 48,
     limits: 'Trembling notes below the low C of the cellos are tuned down from it.',
   },
   source: vsco('Four instruments put together on one keyboard.'),

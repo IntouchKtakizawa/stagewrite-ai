@@ -12,7 +12,7 @@ export default {
   arts: { sustain: held({ loop: { hold: true, from: 0.6, most: 3.2, to: 5.5 } }), staccato: short(0.6) },
   info: {
     name: 'Bassoon', short: 'Bassoon', family: 'woodwind', about: 'One bassoon, with long notes and short tongued ones.',
-    tags: ['solo', 'acoustic', 'classical', 'cinematic', 'vibrato'], range: [34, 76], home: 50, like: 'lead', gm: 70,
+    tags: ['solo', 'acoustic', 'classical', 'cinematic'], range: [34, 76], home: 50, like: 'lead', gm: 70,
   },
   source: vsco('One of two microphones.'),
   sound: { level: 0, release: 0.13, sense: 16, legato: [0.08, 0.04], voices: 12 },
