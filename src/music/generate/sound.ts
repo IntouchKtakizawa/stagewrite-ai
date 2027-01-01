@@ -10,7 +10,7 @@ import { pickWeighted } from '../compose/random';
 import { clamp, isPeak, rand, type Ctx } from './place';
 import { HAT2 } from './drums';
 import { MOOD, STYLE, type Fx } from './styles';
-import { ROLES, type GenMood, type GenSettings, type Role } from './types';
+import { ROLES, type GenMood, type GenSettings, type Role, type StyleId } from './types';
 
 export const ROLE_LABEL: Record<Role, string> = { drums: 'Drums', percussion: 'Percussion', bass: 'Bass', chords: 'Chords', pad: 'Pad', lead: 'Lead', counter: 'Counter melody', arp: 'Arpeggio', texture: 'Texture', transitions: 'Transitions' };
 const INSTRUMENT: Record<Role, InstrumentId> = { drums: 'piano', percussion: 'piano', bass: 'synthbass', chords: 'piano', pad: 'pad', lead: 'lead', counter: 'strings', arp: 'lead', texture: 'pad', transitions: 'pad' };
@@ -46,13 +46,15 @@ export const homeOf = (preset: string) => SOUNDS.find((s) => s.id === preset)?.h
 
 // ---------- levels ----------
 
-const LEVEL: Record<Role, number> = { drums: 0.62, percussion: 0.5, bass: 0.6, chords: 0.58, pad: 0.46, lead: 0.62, counter: 0.5, arp: 0.5, texture: 0.4, transitions: 0.5 };
+const LEVEL: Record<Role, number> = { drums: 0.46, percussion: 0.38, bass: 0.45, chords: 0.43, pad: 0.35, lead: 0.46, counter: 0.38, arp: 0.38, texture: 0.3, transitions: 0.38 };
 /**
  * Decibels before the effects of a part. Every sound is as loud as the next for one note, but a kit plays many
  * at once and a single line loses its lows here, so the faders could not stay in the middle without this.
  */
-const TRIM: Record<Role, number> = { drums: 0, percussion: 2, bass: 9, chords: 7, pad: 1, lead: 8, counter: 5, arp: 7, texture: 0, transitions: 2 };
-const QUIET_KITS: Record<string, number> = { dusty: 3, brushes: 4, seventies: 3, house: -2, techno: -2 };
+const TRIM: Record<Role, number> = { drums: 0, percussion: 2, bass: 9, chords: 6, pad: 1, lead: 8, counter: 5, arp: 7, texture: 0, transitions: 2 };
+/** Styles whose percussion is a few light strokes. It would be lost beside an 808 at the level of a full set of congas. */
+const SPARSE = new Set<StyleId>(['rap', 'trap', 'drill', 'boombap', 'lofi', 'rnb']);
+const QUIET_KITS: Record<string, number> = { dusty: 3, brushes: 4, seventies: 4, boombap: 4, lofi: 4, rnb: 2, drill: 2, house: -2, techno: -2, festival: -1 };
 const SIDE: Record<Role, number> = { drums: 0, percussion: 0.18, bass: 0, chords: -0.1, pad: 0, lead: 0.04, counter: 0.3, arp: -0.32, texture: 0, transitions: 0 };
 /** How much goes to the room and to the echo. */
 const WET: Record<Role, [room: number, echo: number]> = { drums: [0.06, 0], percussion: [0.14, 0.04], bass: [0, 0], chords: [0.2, 0.06], pad: [0.3, 0], lead: [0.24, 0.2], counter: [0.3, 0.14], arp: [0.2, 0.24], texture: [0.3, 0], transitions: [0.3, 0.1] };
@@ -92,7 +94,7 @@ export function stripsFor(set: GenSettings, roles: readonly Role[], seed: number
     const duck = role === 'chords' || role === 'pad' || role === 'arp' || role === 'texture' ? style.duck : role === 'bass' ? (style.bass === 'boom' || style.bass === 'slide' ? 0.12 : style.duck * 0.3) : 0;
     if (drums && duck > 0.1) inserts.push(insert(`${id}-duck`, ['compressor', { threshold: -14 - 12 * duck, ratio: 2 + 3 * duck, attack: 2, release: Math.round(beat * (role === 'bass' ? 0.25 : 0.45)), highcut: 90 }], drums));
     const [room, echo] = WET[role], sends = [{ bus: ROOM, level: Math.round(clamp(room * mood.space) * 100) / 100, pre: false }, { bus: ECHO, level: Math.round(clamp(echo * (0.6 + mood.space * 0.4)) * 100) / 100, pre: false }].filter((s) => s.level > 0);
-    const sound = soundFor(role, set, seed), trim = role === 'drums' ? QUIET_KITS[sound.replace(/^kit-/, '')] ?? 0 : role === 'bass' && sound.startsWith('bass-boom') ? 0 : TRIM[role];
+    const sound = soundFor(role, set, seed), trim = role === 'drums' ? QUIET_KITS[sound.replace(/^kit-/, '')] ?? 0 : role === 'bass' && sound.startsWith('bass-boom') ? 0 : TRIM[role] + (role === 'percussion' && SPARSE.has(set.style) ? 5 : 0);
     out[id] = { inserts, sends, output: 'master', ...(trim ? { trim } : {}) };
   }
   const time = Math.min(1900, (beat / 4) * style.delay.steps);

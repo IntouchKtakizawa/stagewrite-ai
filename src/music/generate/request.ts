@@ -163,11 +163,11 @@ export function readRequest(text: string, base?: GenSettings): ReadRequest {
 
   // The bass.
   let weight: number | null = null;
-  const BASS_ADJ = 'deep|heavy|big|fat|huge|booming|thick|strong|light|soft|subtle|distorted|dirty|gritty|sliding|gliding|slides?|short|punchy|bright|warm|long|hard|rolling|driving|massive';
+  const BASS_ADJ = 'deep|heavy|big|fat|huge|booming|thick|strong|light|soft|subtle|clean|fuzzy|distorted|dirty|gritty|sliding|gliding|slides?|short|punchy|bright|warm|long|hard|rolling|driving|massive';
   read(`((?:(?:${BASS_ADJ})[ ,-]+)*)(${any(BASSES)})`, (m) => {
     const adj = m[1].toLowerCase(), big = /deep|heavy|big|fat|huge|boom|thick|strong|massive|hard/.test(adj), small = /light|soft|subtle/.test(adj), named = find(BASSES, m[2]), boom = named === 'bass-boom';
     wantedRoles.add('bass');
-    const sound = boom ? (/slid|glid/.test(adj) ? 'bass-boom-slide' : /distort|dirty|gritty|hard/.test(adj) ? 'bass-boom-dirty' : /short|punchy/.test(adj) ? 'bass-boom-short' : /bright/.test(adj) ? 'bass-boom-bright' : /deep|big|huge|massive|long/.test(adj) ? 'bass-boom-deep' : named) : named;
+    const sound = boom ? (/slid|glid/.test(adj) ? 'bass-boom-slide' : /distort|dirty|gritty|hard/.test(adj) ? 'bass-boom-dirty' : /fuzz/.test(adj) ? 'bass-boom-fuzz' : /punchy/.test(adj) ? 'bass-boom-punch' : /short/.test(adj) ? 'bass-boom-short' : /clean/.test(adj) ? 'bass-boom-clean' : /warm/.test(adj) ? 'bass-boom-warm' : /bright/.test(adj) ? 'bass-boom-bright' : /deep|big|huge|massive|long/.test(adj) ? 'bass-boom-deep' : named) : named;
     if (sound) changes.push((s) => { s.sounds.bass = sound; });
     if (big || small) { weight = big ? 0.92 : 0.25; changes.push((s) => { s.bassWeight = weight!; }); }
     return `${big ? 'Heavy' : small ? 'Light' : 'A'} ${boom ? '808' : 'bass'}${/slid|glid/.test(adj) ? ' that slides' : /distort|dirty|gritty/.test(adj) ? ' with distortion' : ''}`;

@@ -329,3 +329,24 @@ describe('writing anew in a song that was changed', () => {
     expect(bare.ok && count(bare.project, 'bass')).toBeGreaterThan(20);
   });
 });
+
+describe('the sounds of the styles', () => {
+  it('are all in the app, and named for moods that exist', () => {
+    const wrong = STYLES.flatMap((style) => ROLES.flatMap((role) => STYLE[style].sounds[role].split(' ').flatMap((x) => {
+      const [id, moods] = x.split(':');
+      return canPlay(role, id) && (moods?.split(',') ?? []).every((m) => (GEN_MOODS as readonly string[]).includes(m)) ? [] : [`${style} ${role} ${x}`];
+    })));
+    expect(wrong).toEqual([]);
+  });
+  it('have a pad for every stroke that is written for them', () => {
+    const silent: string[] = [];
+    for (const style of STYLES) for (const drums of STYLE[style].sounds.drums.split(' ').map((x) => `kit-${x.split(':')[0]}`)) {
+      const p = generateSong({ ...defaultsFor(style), drumVariation: 1, energy: 1, complexity: 1, seconds: 90, sounds: { drums } }, 3);
+      for (const t of p.tracks) if (t.patch?.type === 'pads') {
+        const have = new Set(t.patch.pads.map((x) => x.note)), notes = [...stepsIn(p).filter((n) => n.channel === t.id), ...p.sections.flatMap((s) => s.notes[t.id] ?? [])];
+        for (const n of new Set(notes.map((x) => x.pitch))) if (!have.has(n)) silent.push(`${style} ${t.name} ${drums} ${n}`);
+      }
+    }
+    expect(silent).toEqual([]);
+  });
+});

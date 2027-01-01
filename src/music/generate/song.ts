@@ -37,7 +37,7 @@ function writePart(ctx: Ctx, role: Role, trackId: string, seed: number, tracks: 
       case 'pad': return { place, notes: writePadPart(ctx, place, seed) };
       case 'arp': return { place, notes: writeArpPart(ctx, place, seed) };
       case 'texture': return { place, notes: writeTexturePart(ctx, place, seed, homeOf(preset), preset.startsWith('fx-')) };
-      case 'transitions': return { place, notes: writeTransitionPart(ctx, place, seed, patch?.type === 'pads' ? { kit: new Set(patch.pads.map((p) => p.note)) } : { home: homeOf(preset), rises: preset === 'fx-riser' }) };
+      case 'transitions': return { place, notes: writeTransitionPart(ctx, place, seed, patch?.type === 'pads' ? { kit: new Set(patch.pads.map((p) => p.note)) } : { home: homeOf(preset), rises: preset.startsWith('fx-riser') }) };
       case 'lead': return { place, notes: writeLeadPart(ctx, place, seed) };
       case 'counter': return { place, notes: writeCounterPart(ctx, place, seed, tracks.lead === undefined ? [] : ctx.project.sections.find((s) => s.id === place.id)?.notes[tracks.lead] ?? []) };
     }

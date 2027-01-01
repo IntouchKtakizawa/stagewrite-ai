@@ -124,10 +124,21 @@ export function writeTexturePart(ctx: Ctx, place: Place, seed: number, home: num
   return out;
 }
 
+/** Pads of the kit that holds effects only. */
+const SEAM = { riser: 97, fall: 98, swell: 99, impact: 100, boom: 101 };
+
 /** What carries one section into the next: something that rises before it, and a blow on its first beat. */
 export function writeTransitionPart(ctx: Ctx, place: Place, seed: number, sound: { kit: ReadonlySet<number> } | { home: number; rises: boolean }): NoteDraft[] {
   const out: NoteDraft[] = [], strong = isPeak(place.kind), first = place.starts[0] === 0;
-  if ('kit' in sound) {
+  if ('kit' in sound && sound.kit.has(SEAM.riser)) {
+    // Recorded-style effects last a fixed time, so they begin as long before the seam as they take.
+    const before = (seconds: number) => place.ticks - Math.round((seconds * ctx.set.bpm * 480) / 60 / S) * S, cinematic = place.manner === 'cinematic';
+    if (strong || cinematic) out.push({ start: 0, dur: 960, pitch: strong ? SEAM.impact : SEAM.boom, vel: touch(ctx, place, strong ? 100 : 88) });
+    else if (!first) out.push({ start: 0, dur: 960, pitch: SEAM.fall, vel: touch(ctx, place, 74) });
+    if (cinematic) for (let b = 4; b < place.bars; b += 4) out.push({ start: b * place.bar, dur: 960, pitch: SEAM.boom, vel: touch(ctx, place, 92) });
+    if (isPeak(place.next)) { const long = before(4) >= 0 && rand(seed, 'rise')() < 0.3 + 0.5 * ctx.set.energy, at = long ? before(4) : before(2); if (at >= 0) out.push({ start: at, dur: place.ticks - at, pitch: long ? SEAM.riser : SEAM.swell, vel: touch(ctx, place, 92) }); }
+    if (!out.length && place.last) out.push({ start: 0, dur: 960, pitch: SEAM.boom, vel: 80 });
+  } else if ('kit' in sound) {
     const have = (...notes: number[]) => notes.find((n) => sound.kit.has(n)), crash = have(49, 57, 51, 46), low = have(41, 43, 36), cinematic = place.manner === 'cinematic';
     if (crash !== undefined && (strong || !first || cinematic)) out.push({ start: 0, dur: 480, pitch: crash, vel: touch(ctx, place, strong ? 108 : 84) });
     if (low !== undefined && cinematic) for (let b = 0; b < place.bars; b += 2) out.push({ start: b * place.bar, dur: 240, pitch: low, vel: touch(ctx, place, 96 + b * 2) });
