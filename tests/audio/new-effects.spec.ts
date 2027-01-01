@@ -1,4 +1,4 @@
-// The effects of version 5, inside songs: what an export holds, measured.
+// The effects of version 5 and later, inside songs: what an export holds, measured.
 import { expect, test, type Page } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => { await page.goto('/'); await page.locator('.topbar').waitFor(); await page.waitForTimeout(300); await page.evaluate(setup); });
@@ -91,4 +91,38 @@ test('every built-in effect is as late as it says, so nothing slides in time', a
   expect(rows.map((r) => r.id)).toContain('denoise');
   // Two of them move the sound to and fro on purpose, around the time they report. A filter may turn the wave by a few samples.
   for (const r of rows) expect(Math.abs(r.off), r.id).toBeLessThanOrEqual(['vibrato', 'lofi'].includes(r.id) ? 60 : r.id === 'denoise' ? 0 : 3);
+});
+
+test('a voice makes another channel speak, muted or not, and only that channel', async ({ page }) => {
+  const r = await inPage(page, async (T) => {
+    const { m } = T, buzz = (hz: number) => (t: number) => 0.2 * (2 * ((hz * t) % 1) - 1);
+    // A voice of 110 Hz for two seconds, and a synth on a note that is no overtone of it.
+    const voice = await T.store([T.make(4, (t: number) => (t < 2 ? buzz(110)(t) : 0))]), synth = await T.store([T.make(4, buzz(147))]);
+    const own = T.fx('vocoder', { noise: 0, sibilance: 0, play: 1, key: 0, octave: 3, detune: 0 }), song = T.song();
+    const base = { ...song, tracks: song.tracks.map((t: { id: string }) => (t.id === 't2' ? { ...t, mute: true } : t)), clips: [T.clip({ trackId: 't1', name: 'v', asset: voice.id, start: 0, length: 4 }), T.clip({ trackId: 't2', name: 's', asset: synth.id, start: 0, length: 4 })] };
+    const alone = m.addInserts(base, 't1', [own]), keyed = m.setInsertKey(alone, own.id, 't2');
+    const at = (x: Float32Array, hz: number) => { let c = 0, s = 0; for (let i = 24000; i < 90000; i++) { const w = (2 * Math.PI * hz * i) / T.rate; c += x[i] * Math.cos(w); s += x[i] * Math.sin(w); } return T.db((2 * Math.hypot(c, s)) / 66000); };
+    const all = []; for (const p of [alone, keyed]) { const [x] = await T.render(p); all.push({ voice: at(x, 330), synth: at(x, 441), own: at(x, 3 * 130.813), after: T.db(T.rms(x, 2.8, 3.8)), level: T.db(T.rms(x, 0.5, 1.8)) }); }
+    return all;
+  });
+  console.log(JSON.stringify(r));
+  const [alone, keyed] = r;
+  expect(alone.own).toBeGreaterThan(alone.synth + 25); expect(alone.own).toBeGreaterThan(alone.voice + 25);
+  expect(keyed.synth).toBeGreaterThan(keyed.own + 25); expect(keyed.synth).toBeGreaterThan(keyed.voice + 25);
+  for (const x of r) expect(x.after).toBeLessThan(x.level - 40);
+});
+
+test('a shifted chord stays on the beat of the song, and a tape echo falls on the next one', async ({ page }) => {
+  const r = await inPage(page, async (T) => {
+    const { m } = T, hit = T.make(2, (t: number) => (t < 0.5 ? 0 : [220, 277.18, 329.63].reduce((s, hz) => s + 0.15 * Math.exp(-(t - 0.5) * 12) * Math.sin(2 * Math.PI * hz * (t - 0.5)), 0))), a = await T.store([hit]);
+    const base = { ...T.song(), clips: [T.clip({ trackId: 't1', name: 'x', asset: a.id, start: 0, length: 2 })] };
+    /** When the sound has reached half its strength, in ms from `from`. */
+    const starts = (x: Float32Array, from: number) => { let top = 0; for (let t = from; t < from + 0.06; t += 0.002) top = Math.max(top, T.rms(x, t, t + 0.006)); for (let t = from - 0.1; t < from + 0.1; t += 0.001) if (T.rms(x, t, t + 0.006) > top / 2) return (t + 0.003 - from) * 1000; return NaN; };
+    const at = (x: Float32Array, hz: number) => { let c = 0, s = 0; for (let i = 25000; i < 40000; i++) { const w = (2 * Math.PI * hz * i) / T.rate; c += x[i] * Math.cos(w); s += x[i] * Math.sin(w); } return T.db((2 * Math.hypot(c, s)) / 15000); };
+    const [dry] = await T.render(base), [up] = await T.render(m.addInserts(base, 't1', [T.fx('shifter', { pitch: 5, keep: 0 })])), [echo] = await T.render(m.addInserts(base, 't1', [T.fx('tapedelay', { time: 500, mix: 50, feedback: 0 })]));
+    return { starts: [starts(dry, 0.5), starts(up, 0.5), starts(echo, 1)], chord: [220, 277.18, 329.63].map((hz) => at(up, hz * 2 ** (5 / 12)) - at(dry, hz)), old: at(up, 220) - at(dry, 220) };
+  });
+  console.log(JSON.stringify(r));
+  expect(Math.abs(r.starts[1] - r.starts[0])).toBeLessThan(10); expect(Math.abs(r.starts[2] - r.starts[0])).toBeLessThan(4);
+  for (const d of r.chord) expect(Math.abs(d)).toBeLessThan(2); expect(r.old).toBeLessThan(-15);
 });

@@ -166,8 +166,8 @@ test('how much of the processor each effect needs', async ({ page }) => {
     const best = async (inserts: object[]) => { let ms = Infinity; for (let k = 0; k < 3; k++) ms = Math.min(ms, (await E.through(inserts, sound)).ms); return ms; };
     await best([]); const empty = await best([]), pass = await best([E.fx('polarity')]);
     for (const e of E.registry.EFFECTS) {
-      // The equaliser skips bands that do nothing, so give it work.
-      const set = e.id === 'eq8' ? Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].flatMap((n) => [[`on${n}`, 1], [`g${n}`, 3]])) : e.id === 'filter' ? { env: 24, lfo: 12 } : e.id === 'chorus' ? { voices: 4 } : e.id === 'phaser' ? { stages: 3 } : {};
+      // The equaliser skips bands that do nothing, and the shifter copies what is not moved, so give them work.
+      const set = e.id === 'eq8' ? Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].flatMap((n) => [[`on${n}`, 1], [`g${n}`, 3]])) : e.id === 'filter' ? { env: 24, lfo: 12 } : e.id === 'chorus' ? { voices: 4 } : e.id === 'phaser' ? { stages: 3 } : e.id === 'shifter' ? { pitch: 5, formants: 3 } : e.id === 'vocoder' ? { bands: 3, play: 6 } : {};
       rows.push({ id: e.id, share: ((await best([E.fx(e.id, set)])) - empty) / (seconds * 10) });
     }
     return { rows, empty, pass };
@@ -205,7 +205,8 @@ test('effects rest while a track is silent, and come back as if they had not', a
     const steady = one.map((x: Float32Array) => { const y = new Float32Array(len); for (let i = 0; i < len; i++) y[i] = x[i % rate]; return y; });
     const rows: { id: string; before: number; after: number; first: number; saved: number }[] = [];
     for (const e of E.registry.EFFECTS) {
-      const a = await E.through([E.fx(e.id)], twice), b = e.id === 'reverb' ? await E.through([E.fx(e.id)], steady) : null, y = a.out[0];
+      // The two oscillators of the vocoder beat against each other, slower than a second. In tune with each other they can be compared.
+      const a = await E.through([E.fx(e.id, e.id === 'vocoder' ? { detune: 0 } : {})], twice), b = e.id === 'reverb' ? await E.through([E.fx(e.id)], steady) : null, y = a.out[0];
       let first = 0; while (first < rate && Math.abs(y[at + first]) < 1e-4) first++;
       rows.push({ id: e.id, before: E.db(E.rms(y, 0, 1)), after: E.db(E.rms(y, gap, gap + 1)), first, saved: b ? a.ms / b.ms : 0 });
     }
@@ -216,8 +217,9 @@ test('effects rest while a track is silent, and come back as if they had not', a
   });
   console.log(r.rows.map((x) => `${x.id} ${x.before.toFixed(1)}/${x.after.toFixed(1)} ${x.first}`).join(', '));
   // These sweep slowly, and are elsewhere in their sweep after the silence, with a rest or without one.
+  // The synthesiser of the vocoder runs on through the silence, and only the very first hit meets it before its level is known.
   const sweeps = ['chorus', 'flanger', 'phaser', 'doubler'];
-  for (const x of r.rows) { expect.soft(Math.abs(x.after - x.before), x.id).toBeLessThan(sweeps.includes(x.id) ? 12 : 1); expect.soft(x.first, x.id).toBeLessThan(2400); }
+  for (const x of r.rows) { expect.soft(Math.abs(x.after - x.before), x.id).toBeLessThan(sweeps.includes(x.id) ? 12 : x.id === 'vocoder' ? 3.5 : 1); expect.soft(x.first, x.id).toBeLessThan(2400); }
   expect(r.rows.find((x) => x.id === 'reverb')!.saved).toBeLessThan(0.65);
   console.log('cost against steady sound', r.rows.find((x) => x.id === 'reverb')!.saved.toFixed(2), 'echoes', r.echoes.map((x) => x.toFixed(1)).join(' '));
   for (let i = 1; i < r.echoes.length; i++) expect(r.echoes[i] - r.echoes[i - 1]).toBeGreaterThan(-4);

@@ -80,7 +80,7 @@ export const vocoderFx: KernelEffect = {
     const low = Array.from({ length: NOTES }, () => new Phase(sr)), high = Array.from({ length: NOTES }, (_, i) => new Phase(sr, 0.37 + i * 0.21)), pitch = Array.from({ length: NOTES }, () => new Smooth(sr, 0.02)), sounds = Array.from({ length: NOTES }, () => new Smooth(sr));
     /** Falls by 63% in 0.4 s: slower than the lowest note, faster than a phrase. */
     const ease = 1 - glide(0.4, sr), even = glide(0.05, sr), quick = glide(0.002, sr), slow = glide(0.02, sr), step = 1 / (0.006 * sr);
-    let bands = -1, count = 0, ready = 0, sung = 0, ofHiss = 0, ofRest = 0, whole = 0;
+    let bands = -1, count = 0, ready = 0, sung = 0, ofHiss = 0, ofRest = 0, whole = 0, still = 0, known = 0;
     const lay = (p: Params, first: boolean) => {
       const ratio = (HIGHEST / LOWEST) ** (1 / (count - 1)), q = 0.51 / (Math.sqrt(ratio) - 1 / Math.sqrt(ratio)), by = 2 ** (moved.next(p.formants) / 12);
       for (let k = 0; k < count; k++) {
@@ -95,10 +95,13 @@ export const vocoderFx: KernelEffect = {
       process(inL, inR, outL, outR, n, p, keyL, keyR) {
         listen(inL, inR, mid, n);
         if (tracker.push(mid, n) && tracker.voiced) sung = sr / tracker.period;
+        // A new phrase after a long rest starts afresh and not on the last note of the one before.
+        still = loud.some((v) => v > 0) ? 0 : still + n;
+        if (still > sr) sung = 0;
         const up = glide(p.attack / 1000, sr), down = glide(p.release / 1000, sr), { steps } = PLAY[p.play], base = 12 * (p.octave + 1) + p.key;
         for (let i = 0; i < n; i++) {
           // With another number of bands it goes silent for a moment and starts again.
-          if (bands !== p.bands) { ready = bands < 0 ? 0 : Math.max(0, ready - step); if (ready === 0) { bands = p.bands; count = BANDS[bands]; voice.clear(); left.clear(); right.clear(); loud.fill(0); level.fill(0); usual.fill(0); lay(p, true); } } else if (ready < 1) ready = Math.min(1, ready + step);
+          if (bands !== p.bands) { ready = bands < 0 ? 0 : Math.max(0, ready - step); if (ready === 0) { bands = p.bands; count = BANDS[bands]; voice.clear(); left.clear(); right.clear(); loud.fill(0); level.fill(0); usual.fill(0); known = 0; lay(p, true); } } else if (ready < 1) ready = Math.min(1, ready + step);
           if (i % CHUNK === 0) { lay(p, false); split[0].set('highpass', HISS, 0.54); split[1].set('highpass', HISS, 1.31); }
 
           const x = mid[i], o = other.next(keyL ? 1 : 0), w = wave.next(p.wave / 100), g = grain.next(p.noise / 100), d = fine.next(p.detune);
@@ -121,13 +124,15 @@ export const vocoderFx: KernelEffect = {
           whole = Math.max(Math.abs(cl), Math.abs(cr), whole * ease);
           const sh = (2 * hiss.next() - 1) * whole * g; cl += (sh - cl) * g; cr += (sh - cr) * g;
 
+          // An average that has only begun is too low by a share that is known.
+          known += (1 - known) * even;
           const least = Math.max(FLOOR, whole * QUIET);
           let l = 0, r = 0;
           for (let k = 0; k < count; k++) {
             const v = Math.abs(voice.next(k, x)), e = loud[k] + (v - loud[k]) * (v > loud[k] ? up : down), yl = left.next(k, cl), yr = right.next(k, cr);
             const now = Math.max(Math.abs(yl), Math.abs(yr)), top = Math.max(now, level[k] * ease), mean = usual[k] + (now - usual[k]) * even;
             loud[k] = e < 1e-7 ? 0 : e; level[k] = top < 1e-12 ? 0 : top; usual[k] = mean < 1e-12 ? 0 : mean;
-            const by = (loud[k] * tilt[k]) / Math.max(mean, top * SPIKE, least);
+            const by = (loud[k] * tilt[k]) / Math.max(mean / known, top * SPIKE, least);
             l += yl * by; r += yr * by;
           }
           // An s has no pitch, so no carrier of notes can say it. Where hiss outweighs the rest, the voice's own is let through.

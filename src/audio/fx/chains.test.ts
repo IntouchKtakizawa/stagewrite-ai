@@ -36,10 +36,10 @@ describe('chains', () => {
     }
   });
 
-  it('keeps the level of the channel about where it was', () => {
+  it.each(['voice', 'guitar', 'bass', 'keys', 'synth', 'strings', 'drums'] as const)('keeps the level of a channel with %s about where it was', (kind) => {
     const sr = 48000, kernels = new Map(KERNELS.map((k) => [k.id, k])), report: string[] = [], wrong: string[] = [];
     const source = played(sr, 1.5);
-    for (const c of CHAINS) {
+    for (const c of CHAINS.filter((x) => x.for === kind)) {
       let l = source[c.for], r = l;
       for (const i of c.inserts) { const k = kernels.get(i.type); if (k) [l, r] = run(k.create(sr), fillParams(k.params, i.params), l, r); }
       let peak = 0; for (const x of [l, r]) for (const v of x) peak = Math.max(peak, Math.abs(v));
