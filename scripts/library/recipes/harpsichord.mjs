@@ -19,5 +19,5 @@ export default {
     tags: ['baroque', 'classical', 'acoustic'], range: [32, 90], home: 60, like: 'piano', gm: 6,
   },
   source: { title: 'Versilian Community Sample Library: Harpsichord, English', author: 'Versilian Studios', url: 'https://github.com/sgossner/VCSL', version: SHA.slice(0, 12), licence: 'CC0-1.0', credit: 'Harpsichord from the Versilian Community Sample Library', changes: 'Tuned, shortened, evened out and stored as 16-bit FLAC.' },
-  sound: { level: 0, release: 0.12, sense: 7, releaseLevel: -6, voices: 48 },
+  sound: { level: -8, borrow: true, release: 0.12, sense: 7, releaseLevel: -6, voices: 48 },
 };

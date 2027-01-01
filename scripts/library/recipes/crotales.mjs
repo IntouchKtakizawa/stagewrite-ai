@@ -11,5 +11,5 @@ export default {
     tags: ['acoustic', 'orchestral', 'cinematic', 'bright'], range: [82, 110], home: 96, like: 'vibraphone', gm: 112,
   },
   source: { title: 'University of Iowa Musical Instrument Samples: Crotales', author: 'Lawrence Fritts, Electronic Music Studios, University of Iowa', url: 'https://theremin.music.uiowa.edu/MIS.html', version: 'pre-2012', licence: 'Iowa MIS', credit: 'Crotales from the University of Iowa Electronic Music Studios', changes: 'Every third key, tuned, cut after nine seconds, in mono, evened out and stored as 16-bit FLAC.' },
-  sound: { level: 0, release: 1, rings: true, sense: 28, voices: 24 },
+  sound: { level: -4.5, borrow: true, release: 1, rings: true, sense: 28, voices: 24 },
 };

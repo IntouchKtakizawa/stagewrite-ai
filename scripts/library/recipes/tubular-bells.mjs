@@ -16,5 +16,5 @@ export default {
     tags: ['orchestral', 'cinematic', 'christmas', 'acoustic'], range: [57, 80], home: 67, like: 'vibraphone', gm: 14,
   },
   source: { title: 'Versilian Community Sample Library: Tubular Bells 2', author: 'Versilian Studios', url: 'https://github.com/sgossner/VCSL', version: SHA.slice(0, 12), licence: 'CC0-1.0', credit: 'Tubular bells from the Versilian Community Sample Library', changes: 'Tuned by their strike note, cut after ten seconds, in mono, evened out and stored as 16-bit FLAC.' },
-  sound: { level: 0, release: 1.2, rings: true, sense: 28, voices: 24 },
+  sound: { level: -7.5, borrow: true, release: 1.2, rings: true, sense: 28, voices: 24 },
 };

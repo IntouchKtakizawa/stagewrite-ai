@@ -15,5 +15,5 @@ export default {
     limits: 'This is software that imitates an electric organ, not a recording of one.',
   },
   source: { title: 'FreePats Drawbar Organ Emulation', author: 'Roberto, for the FreePats project', url: 'https://freepats.zenvoid.org/Organ/electric-organ.html', version: '2019-07-12', licence: 'CC0-1.0', credit: 'Drawbar organ emulation by Roberto for FreePats, made with setBfree', changes: 'Evened out and stored as 16-bit FLAC.' },
-  sound: { level: 0, release: 0.08, sense: 8, voices: 48 },
+  sound: { level: -10, release: 0.08, sense: 8, voices: 48 },
 };

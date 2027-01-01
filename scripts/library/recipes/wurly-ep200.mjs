@@ -20,5 +20,5 @@ export default {
     limits: 'Its maker recorded the beginnings of the notes. What rings on after them is drawn from his loops.',
   },
   source: { title: 'Wurlitzer EP200 Electric Piano v1.1', author: 'Greg Sullivan', url: 'https://github.com/sfzinstruments/GregSullivan.E-Pianos', version: SHA.slice(0, 12), licence: 'CC-BY-3.0', credit: 'Wurlitzer EP203W by Greg Sullivan (sullivang.net), CC BY 3.0', changes: 'Tuned, evened out, and its endings drawn from the loops of its maker, falling as the recordings fall. Stored as 16-bit FLAC.' },
-  sound: { level: 0, release: 0.14, sense: 24, voices: 32 },
+  sound: { level: -3.5, borrow: true, release: 0.14, sense: 24, voices: 32 },
 };

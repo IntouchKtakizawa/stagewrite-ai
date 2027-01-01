@@ -8,9 +8,57 @@ CC BY 3.0, https://freesound.org/people/DWSD/packs/11575/, https://creativecommo
 
 ===== Recorded instruments =====
 
+Celesta: Celeste Samples (Freesound pack 6166), stamperadam. CC0-1.0.
+  https://freesound.org/people/stamperadam/packs/6166/
+  Celesta by stamperadam on Freesound
+Crotales: University of Iowa Musical Instrument Samples: Crotales, Lawrence Fritts, Electronic Music Studios, University of Iowa. Iowa MIS.
+  https://theremin.music.uiowa.edu/MIS.html
+  Crotales from the University of Iowa Electronic Music Studios
+Glockenspiel: University of Iowa Musical Instrument Samples: Bells, plastic mallets, Lawrence Fritts, Electronic Music Studios, University of Iowa. Iowa MIS.
+  https://theremin.music.uiowa.edu/MIS.html
+  Orchestra bells from the University of Iowa Electronic Music Studios
 Concert grand: Salamander Grand Piano V3, Alexander Holm. Public domain.
   https://rytmenpinne.wordpress.com/sounds-and-such/salamander-grandpiano/
   Salamander Grand Piano by Alexander Holm
+Hand chimes: Versilian Community Sample Library: Hand Chimes, Versilian Studios. CC0-1.0.
+  https://github.com/sgossner/VCSL
+  Hand chimes from the Versilian Community Sample Library
+Concert harp: Versilian Community Sample Library: Concert Harp, Versilian Studios. CC0-1.0.
+  https://github.com/sgossner/VCSL
+  Concert harp from the Versilian Community Sample Library
+Harpsichord: Versilian Community Sample Library: Harpsichord, English, Versilian Studios. CC0-1.0.
+  https://github.com/sgossner/VCSL
+  Harpsichord from the Versilian Community Sample Library
+Kalimba: Versilian Community Sample Library: Kalimba, Tanzania, Versilian Studios. CC0-1.0.
+  https://github.com/sgossner/VCSL
+  Kalimba from the Versilian Community Sample Library
+Marimba: University of Iowa Musical Instrument Samples: Marimba, yarn mallets, Lawrence Fritts, Electronic Music Studios, University of Iowa. Iowa MIS.
+  https://theremin.music.uiowa.edu/MIS.html
+  Marimba from the University of Iowa Electronic Music Studios
+Drawbar organ (emulated): FreePats Drawbar Organ Emulation, Roberto, for the FreePats project. CC0-1.0.
+  https://freepats.zenvoid.org/Organ/electric-organ.html
+  Drawbar organ emulation by Roberto for FreePats, made with setBfree
+Pipe organ: Versilian Community Sample Library: Pipe Organ, Simon Dalzell and Versilian Studios. CC0-1.0.
+  https://github.com/sgossner/VCSL
+  Pipe organ sampled by Simon Dalzell of Ivy Audio for Versilian Studios
+Soft piano: Osiris Piano, Versilian Studios and Karoryfer Lecolds. CC0-1.0.
+  https://github.com/sfzinstruments/Osiris_Piano
+  Osiris Piano by Versilian Studios and Karoryfer Lecolds
+Upright piano: Versilian Community Sample Library: Upright Piano, Knight, Simon Dalzell and Versilian Studios. CC0-1.0.
+  https://github.com/sgossner/VCSL
+  Upright piano sampled by Simon Dalzell for Versilian Studios
+Tubular bells: Versilian Community Sample Library: Tubular Bells 2, Versilian Studios. CC0-1.0.
+  https://github.com/sgossner/VCSL
+  Tubular bells from the Versilian Community Sample Library
+Vibraphone: University of Iowa Musical Instrument Samples: Vibraphone, sustained, Lawrence Fritts, Electronic Music Studios, University of Iowa. Iowa MIS.
+  https://theremin.music.uiowa.edu/MIS.html
+  Vibraphone from the University of Iowa Electronic Music Studios
+Wurlitzer EP203W: Wurlitzer EP200 Electric Piano v1.1, Greg Sullivan. CC-BY-3.0.
+  https://github.com/sfzinstruments/GregSullivan.E-Pianos
+  Wurlitzer EP203W by Greg Sullivan (sullivang.net), CC BY 3.0
+Xylophone: University of Iowa Musical Instrument Samples: Xylophone, hard rubber mallets, Lawrence Fritts, Electronic Music Studios, University of Iowa. Iowa MIS.
+  https://theremin.music.uiowa.edu/MIS.html
+  Xylophone from the University of Iowa Electronic Music Studios
 
 ===== End of recorded instruments =====
 

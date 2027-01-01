@@ -19,5 +19,5 @@ export default {
     tags: ['acoustic', 'folk', 'indie', 'pop', 'ragtime'], range: [21, 108], home: 60, like: 'piano', gm: 0,
   },
   source: { title: 'Versilian Community Sample Library: Upright Piano, Knight', author: 'Simon Dalzell and Versilian Studios', url: 'https://github.com/sgossner/VCSL', version: SHA.slice(0, 12), licence: 'CC0-1.0', credit: 'Upright piano sampled by Simon Dalzell for Versilian Studios', changes: 'Every other recorded key, shortened, evened out and stored as 16-bit FLAC.' },
-  sound: { level: 0, release: 0.2, undamped: 90, sense: 28, releaseLevel: -4, resonance: -26, voices: 64 },
+  sound: { level: -5, borrow: true, release: 0.2, undamped: 90, sense: 28, releaseLevel: -4, resonance: -26, voices: 64 },
 };

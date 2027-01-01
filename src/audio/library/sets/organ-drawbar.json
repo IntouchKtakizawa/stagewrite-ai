@@ -42,7 +42,7 @@
   "changes": "Evened out and stored as 16-bit FLAC."
  },
  "sound": {
-  "level": 0,
+  "level": -10,
   "release": 0.08,
   "sense": 8,
   "voices": 48

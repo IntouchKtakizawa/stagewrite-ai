@@ -40,7 +40,8 @@
   "changes": "Tuned by their strike note, cut after ten seconds, in mono, evened out and stored as 16-bit FLAC."
  },
  "sound": {
-  "level": 0,
+  "level": -7.5,
+  "borrow": true,
   "release": 1.2,
   "rings": true,
   "sense": 28,

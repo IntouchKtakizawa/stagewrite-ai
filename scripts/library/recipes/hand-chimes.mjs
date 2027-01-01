@@ -12,5 +12,5 @@ export default {
     limits: 'One loudness was recorded.',
   },
   source: { title: 'Versilian Community Sample Library: Hand Chimes', author: 'Versilian Studios', url: 'https://github.com/sgossner/VCSL', version: SHA.slice(0, 12), licence: 'CC0-1.0', credit: 'Hand chimes from the Versilian Community Sample Library', changes: 'Tuned, shortened, evened out and stored as 16-bit FLAC.' },
-  sound: { level: 0, release: 0.6, rings: true, sense: 24, voices: 32 },
+  sound: { level: -7.5, borrow: true, release: 0.6, rings: true, sense: 24, voices: 32 },
 };

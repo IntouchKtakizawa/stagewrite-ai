@@ -11,5 +11,5 @@ export default {
     tags: ['orchestral', 'acoustic', 'cinematic', 'classical'], range: [24, 103], home: 65, like: 'guitar-nylon', gm: 46,
   },
   source: { title: 'Versilian Community Sample Library: Concert Harp', author: 'Versilian Studios', url: 'https://github.com/sgossner/VCSL', version: SHA.slice(0, 12), licence: 'CC0-1.0', credit: 'Concert harp from the Versilian Community Sample Library', changes: 'Tuned, shortened, evened out and stored as 16-bit FLAC.' },
-  sound: { level: 0, release: 0.5, rings: true, sense: 26, voices: 48 },
+  sound: { level: -11.5, borrow: true, release: 0.5, rings: true, sense: 26, voices: 48 },
 };

@@ -40,7 +40,7 @@
   "changes": "Tuned to equal temperament, evened out and stored as 16-bit FLAC."
  },
  "sound": {
-  "level": 0,
+  "level": -7.5,
   "release": 0.5,
   "rings": true,
   "sense": 22,

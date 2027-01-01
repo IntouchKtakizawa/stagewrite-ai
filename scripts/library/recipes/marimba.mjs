@@ -12,5 +12,5 @@ export default {
     tags: ['acoustic', 'orchestral', 'latin', 'minimal'], range: [36, 98], home: 60, like: 'vibraphone', gm: 12,
   },
   source: { title: 'University of Iowa Musical Instrument Samples: Marimba, yarn mallets', author: 'Lawrence Fritts, Electronic Music Studios, University of Iowa', url: 'https://theremin.music.uiowa.edu/MIS.html', version: 'pre-2012', licence: 'Iowa MIS', credit: 'Marimba from the University of Iowa Electronic Music Studios', changes: 'Every third key cut out of runs, tuned, evened out and stored as 16-bit FLAC.' },
-  sound: { level: 0, release: 0.4, rings: true, sense: 28, voices: 32 },
+  sound: { level: -8, borrow: true, release: 0.4, rings: true, sense: 28, voices: 32 },
 };

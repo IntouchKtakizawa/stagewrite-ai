@@ -40,7 +40,8 @@
   "changes": "Every fourth key cut out of runs, tuned, cut after five and a half seconds, in mono, evened out and stored as 16-bit FLAC."
  },
  "sound": {
-  "level": 0,
+  "level": -9,
+  "borrow": true,
   "release": 0.45,
   "sense": 26,
   "voices": 32

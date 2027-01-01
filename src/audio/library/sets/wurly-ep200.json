@@ -41,7 +41,8 @@
   "changes": "Tuned, evened out, and its endings drawn from the loops of its maker, falling as the recordings fall. Stored as 16-bit FLAC."
  },
  "sound": {
-  "level": 0,
+  "level": -3.5,
+  "borrow": true,
   "release": 0.14,
   "sense": 24,
   "voices": 32

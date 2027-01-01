@@ -94,10 +94,42 @@ Written by `scripts/library/credits.mjs` from `src/audio/library/sets`. The exac
 
 | Instrument | Folder in `public/samples/lib` | Recordings | Size | Source | Author | Licence | Version |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| Celesta | `celesta@1` | 25 | 4.8 MB | [Celeste Samples (Freesound pack 6166)](https://freesound.org/people/stamperadam/packs/6166/) | stamperadam | CC0-1.0 | `6166` |
+| Crotales | `crotales@1` | 18 | 3.6 MB | [University of Iowa Musical Instrument Samples: Crotales](https://theremin.music.uiowa.edu/MIS.html) | Lawrence Fritts, Electronic Music Studios, University of Iowa | Iowa MIS | `pre-2012` |
+| Glockenspiel | `glockenspiel@1` | 42 | 6.4 MB | [University of Iowa Musical Instrument Samples: Bells, plastic mallets](https://theremin.music.uiowa.edu/MIS.html) | Lawrence Fritts, Electronic Music Studios, University of Iowa | Iowa MIS | `pre-2012` |
 | Concert grand | `grand-salamander@1` | 198 | 33.1 MB | [Salamander Grand Piano V3](https://rytmenpinne.wordpress.com/sounds-and-such/salamander-grandpiano/) | Alexander Holm | Public domain | `3382bf9496bb` |
+| Hand chimes | `hand-chimes@1` | 19 | 3.7 MB | [Versilian Community Sample Library: Hand Chimes](https://github.com/sgossner/VCSL) | Versilian Studios | CC0-1.0 | `7f9e4b50cf48` |
+| Concert harp | `harp@1` | 45 | 8.5 MB | [Versilian Community Sample Library: Concert Harp](https://github.com/sgossner/VCSL) | Versilian Studios | CC0-1.0 | `7f9e4b50cf48` |
+| Harpsichord | `harpsichord@1` | 57 | 7.1 MB | [Versilian Community Sample Library: Harpsichord, English](https://github.com/sgossner/VCSL) | Versilian Studios | CC0-1.0 | `7f9e4b50cf48` |
+| Kalimba | `kalimba@1` | 18 | 2.0 MB | [Versilian Community Sample Library: Kalimba, Tanzania](https://github.com/sgossner/VCSL) | Versilian Studios | CC0-1.0 | `7f9e4b50cf48` |
+| Marimba | `marimba@1` | 63 | 4.1 MB | [University of Iowa Musical Instrument Samples: Marimba, yarn mallets](https://theremin.music.uiowa.edu/MIS.html) | Lawrence Fritts, Electronic Music Studios, University of Iowa | Iowa MIS | `pre-2012` |
+| Drawbar organ (emulated) | `organ-drawbar@1` | 16 | 2.0 MB | [FreePats Drawbar Organ Emulation](https://freepats.zenvoid.org/Organ/electric-organ.html) | Roberto, for the FreePats project | CC0-1.0 | `2019-07-12` |
+| Pipe organ | `organ-pipe@1` | 42 | 8.0 MB | [Versilian Community Sample Library: Pipe Organ](https://github.com/sgossner/VCSL) | Simon Dalzell and Versilian Studios | CC0-1.0 | `7f9e4b50cf48` |
+| Soft piano | `piano-soft@1` | 46 | 10.0 MB | [Osiris Piano](https://github.com/sfzinstruments/Osiris_Piano) | Versilian Studios and Karoryfer Lecolds | CC0-1.0 | `18c6afccb60c` |
+| Upright piano | `piano-upright@1` | 72 | 11.1 MB | [Versilian Community Sample Library: Upright Piano, Knight](https://github.com/sgossner/VCSL) | Simon Dalzell and Versilian Studios | CC0-1.0 | `7f9e4b50cf48` |
+| Tubular bells | `tubular-bells@1` | 22 | 5.3 MB | [Versilian Community Sample Library: Tubular Bells 2](https://github.com/sgossner/VCSL) | Versilian Studios | CC0-1.0 | `7f9e4b50cf48` |
+| Vibraphone | `vibraphone@1` | 31 | 6.0 MB | [University of Iowa Musical Instrument Samples: Vibraphone, sustained](https://theremin.music.uiowa.edu/MIS.html) | Lawrence Fritts, Electronic Music Studios, University of Iowa | Iowa MIS | `pre-2012` |
+| Wurlitzer EP203W | `wurly-ep200@1` | 43 | 4.7 MB | [Wurlitzer EP200 Electric Piano v1.1](https://github.com/sfzinstruments/GregSullivan.E-Pianos) | Greg Sullivan | CC-BY-3.0 | `8c3e581acda3` |
+| Xylophone | `xylophone@1` | 45 | 2.2 MB | [University of Iowa Musical Instrument Samples: Xylophone, hard rubber mallets](https://theremin.music.uiowa.edu/MIS.html) | Lawrence Fritts, Electronic Music Studios, University of Iowa | Iowa MIS | `pre-2012` |
 
 What was changed, and the credit that goes with a song:
 
+- Celesta: Tuned, evened out and stored as 16-bit FLAC. Credit: `Celesta by stamperadam on Freesound`
+- Crotales: Every third key, tuned, cut after nine seconds, in mono, evened out and stored as 16-bit FLAC. Credit: `Crotales from the University of Iowa Electronic Music Studios`
+- Glockenspiel: Every third key cut out of runs, tuned, cut after five seconds, in mono, evened out and stored as 16-bit FLAC. Credit: `Orchestra bells from the University of Iowa Electronic Music Studios`
 - Concert grand: Five of sixteen loudnesses, shortened, evened out and stored as 16-bit FLAC. Credit: `Salamander Grand Piano by Alexander Holm`
+- Hand chimes: Tuned, shortened, evened out and stored as 16-bit FLAC. Credit: `Hand chimes from the Versilian Community Sample Library`
+- Concert harp: Tuned, shortened, evened out and stored as 16-bit FLAC. Credit: `Concert harp from the Versilian Community Sample Library`
+- Harpsichord: Tuned, shortened, evened out and stored as 16-bit FLAC. Credit: `Harpsichord from the Versilian Community Sample Library`
+- Kalimba: Tuned to equal temperament, evened out and stored as 16-bit FLAC. Credit: `Kalimba from the Versilian Community Sample Library`
+- Marimba: Every third key cut out of runs, tuned, evened out and stored as 16-bit FLAC. Credit: `Marimba from the University of Iowa Electronic Music Studios`
+- Drawbar organ (emulated): Evened out and stored as 16-bit FLAC. Credit: `Drawbar organ emulation by Roberto for FreePats, made with setBfree`
+- Pipe organ: Looped, evened out and stored as 16-bit FLAC. Credit: `Pipe organ sampled by Simon Dalzell of Ivy Audio for Versilian Studios`
+- Soft piano: One of three pairs of microphones and half of the white keys, shortened, evened out and stored as 16-bit FLAC. Credit: `Osiris Piano by Versilian Studios and Karoryfer Lecolds`
+- Upright piano: Every other recorded key, shortened, evened out and stored as 16-bit FLAC. Credit: `Upright piano sampled by Simon Dalzell for Versilian Studios`
+- Tubular bells: Tuned by their strike note, cut after ten seconds, in mono, evened out and stored as 16-bit FLAC. Credit: `Tubular bells from the Versilian Community Sample Library`
+- Vibraphone: Every fourth key cut out of runs, tuned, cut after five and a half seconds, in mono, evened out and stored as 16-bit FLAC. Credit: `Vibraphone from the University of Iowa Electronic Music Studios`
+- Wurlitzer EP203W: Tuned, evened out, and its endings drawn from the loops of its maker, falling as the recordings fall. Stored as 16-bit FLAC. Credit: `Wurlitzer EP203W by Greg Sullivan (sullivang.net), CC BY 3.0`
+- Xylophone: Every third key cut out of runs, tuned, evened out and stored as 16-bit FLAC. Credit: `Xylophone from the University of Iowa Electronic Music Studios`
 
 <!-- library:end -->

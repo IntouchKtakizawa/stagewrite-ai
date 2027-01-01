@@ -13,5 +13,5 @@ export default {
     tags: ['acoustic', 'ambient', 'cinematic', 'lo-fi', 'quiet'], range: [21, 108], home: 60, like: 'piano', gm: 0,
   },
   source: { title: 'Osiris Piano', author: 'Versilian Studios and Karoryfer Lecolds', url: 'https://github.com/sfzinstruments/Osiris_Piano', version: SHA.slice(0, 12), licence: 'CC0-1.0', credit: 'Osiris Piano by Versilian Studios and Karoryfer Lecolds', changes: 'One of three pairs of microphones and half of the white keys, shortened, evened out and stored as 16-bit FLAC.' },
-  sound: { level: 0, release: 0.28, undamped: 90, sense: 24, resonance: -26, voices: 64 },
+  sound: { level: -4, borrow: true, release: 0.28, undamped: 90, sense: 24, resonance: -26, voices: 64 },
 };

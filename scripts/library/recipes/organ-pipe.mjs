@@ -15,5 +15,5 @@ export default {
     tags: ['church', 'classical', 'cinematic', 'acoustic'], range: [36, 96], home: 60, like: 'organ', gm: 19,
   },
   source: { title: 'Versilian Community Sample Library: Pipe Organ', author: 'Simon Dalzell and Versilian Studios', url: 'https://github.com/sgossner/VCSL', version: SHA.slice(0, 12), licence: 'CC0-1.0', credit: 'Pipe organ sampled by Simon Dalzell of Ivy Audio for Versilian Studios', changes: 'Looped, evened out and stored as 16-bit FLAC.' },
-  sound: { level: 0, release: 0.5, sense: 8, voices: 48 },
+  sound: { level: -10, release: 0.5, sense: 8, voices: 48 },
 };

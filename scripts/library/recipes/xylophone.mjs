@@ -13,5 +13,5 @@ export default {
     tags: ['acoustic', 'orchestral', 'playful'], range: [64, 108], home: 79, like: 'vibraphone', gm: 13,
   },
   source: { title: 'University of Iowa Musical Instrument Samples: Xylophone, hard rubber mallets', author: 'Lawrence Fritts, Electronic Music Studios, University of Iowa', url: 'https://theremin.music.uiowa.edu/MIS.html', version: 'pre-2012', licence: 'Iowa MIS', credit: 'Xylophone from the University of Iowa Electronic Music Studios', changes: 'Every third key cut out of runs, tuned, evened out and stored as 16-bit FLAC.' },
-  sound: { level: 0, release: 0.3, rings: true, sense: 28, voices: 32 },
+  sound: { level: -9, borrow: true, release: 0.3, rings: true, sense: 28, voices: 32 },
 };

@@ -13,5 +13,5 @@ export default {
     limits: 'One loudness was recorded.',
   },
   source: { title: 'Versilian Community Sample Library: Kalimba, Tanzania', author: 'Versilian Studios', url: 'https://github.com/sgossner/VCSL', version: SHA.slice(0, 12), licence: 'CC0-1.0', credit: 'Kalimba from the Versilian Community Sample Library', changes: 'Tuned to equal temperament, evened out and stored as 16-bit FLAC.' },
-  sound: { level: 0, release: 0.5, rings: true, sense: 22, dark: 4, borrow: true, voices: 24 },
+  sound: { level: -7.5, release: 0.5, rings: true, sense: 22, dark: 4, borrow: true, voices: 24 },
 };

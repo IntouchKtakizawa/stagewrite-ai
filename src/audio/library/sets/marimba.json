@@ -39,7 +39,8 @@
   "changes": "Every third key cut out of runs, tuned, evened out and stored as 16-bit FLAC."
  },
  "sound": {
-  "level": 0,
+  "level": -8,
+  "borrow": true,
   "release": 0.4,
   "rings": true,
   "sense": 28,

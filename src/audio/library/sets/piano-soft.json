@@ -41,7 +41,8 @@
   "changes": "One of three pairs of microphones and half of the white keys, shortened, evened out and stored as 16-bit FLAC."
  },
  "sound": {
-  "level": 0,
+  "level": -4,
+  "borrow": true,
   "release": 0.28,
   "undamped": 90,
   "sense": 24,

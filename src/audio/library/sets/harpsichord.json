@@ -39,7 +39,8 @@
   "changes": "Tuned, shortened, evened out and stored as 16-bit FLAC."
  },
  "sound": {
-  "level": 0,
+  "level": -8,
+  "borrow": true,
   "release": 0.12,
   "sense": 7,
   "releaseLevel": -6,

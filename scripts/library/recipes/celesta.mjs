@@ -14,5 +14,5 @@ export default {
     tags: ['orchestral', 'acoustic', 'christmas', 'cinematic'], range: [60, 108], home: 84, like: 'vibraphone', gm: 8,
   },
   source: { title: 'Celeste Samples (Freesound pack 6166)', author: 'stamperadam', url: 'https://freesound.org/people/stamperadam/packs/6166/', version: '6166', licence: 'CC0-1.0', credit: 'Celesta by stamperadam on Freesound', changes: 'Tuned, evened out and stored as 16-bit FLAC.' },
-  sound: { level: 0, release: 0.3, sense: 22, releaseLevel: -14, voices: 32 },
+  sound: { level: -4, borrow: true, release: 0.3, sense: 22, releaseLevel: -14, voices: 32 },
 };

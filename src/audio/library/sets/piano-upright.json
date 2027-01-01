@@ -41,7 +41,8 @@
   "changes": "Every other recorded key, shortened, evened out and stored as 16-bit FLAC."
  },
  "sound": {
-  "level": 0,
+  "level": -5,
+  "borrow": true,
   "release": 0.2,
   "undamped": 90,
   "sense": 28,
