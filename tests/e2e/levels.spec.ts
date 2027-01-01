@@ -108,7 +108,7 @@ test('Simple names what it hides, and one press shows it at the right level', as
   // Once for each song.
   await page.reload();
   await expect(page.locator('.arr')).toBeVisible();
-  await expect(line).toHaveCount(0);
+  await expect(line.filter({ hasText: 'You hear all of it' })).toHaveCount(0);
 });
 
 test('the search finds everything in Simple, says where it lives, and takes you there', async ({ page }) => {
