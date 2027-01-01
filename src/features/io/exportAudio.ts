@@ -1,7 +1,7 @@
 // Audio exports as the dialog offers them: one mix, one file for each section, or one for each part of it.
 import { layoutSong, type Arrangement } from '../../audio/arrange';
-import type { FileOptions, Level, SoundType } from '../../audio/encode';
-import type { Kbps } from '../../audio/encode/lossy';
+import type { FileOptions, Level } from '../../audio/encode';
+import { isSmall, SOUND_FORMATS, type Kbps, type SoundType } from '../../audio/encode/formats';
 import { process } from '../../audio/encode/run';
 import type { Tags } from '../../audio/encode/tags';
 import { gainToTarget } from '../../audio/fx/loudness';
@@ -9,7 +9,7 @@ import { buildMidi } from '../../audio/midi';
 import { metresLabel } from '../../music/metre';
 import { mixLevels } from '../../audio/mix';
 import { renderPcm, tailOf, valid, type RenderOptions } from '../../audio/renderAudio';
-import { busesThatReact, stemNames, stemsOf, type StemKind } from '../../audio/stems';
+import { busesThatReact, partMix, stemNames, stemsOf, type StemKind } from '../../audio/stems';
 import { wavBytes, type BitDepth } from '../../audio/wav';
 import { tempoOf } from '../../music/tempo';
 import { MODES, noteName, prefersFlats } from '../../music/theory';
@@ -25,7 +25,7 @@ export interface AudioSettings {
   ring: boolean;
   /** WAV unless something else is asked for. */
   type?: SoundType;
-  /** For M4A and Opus. */
+  /** For the kinds that have rates to choose from. */
   kbps?: Kbps;
   artist?: string;
 }
@@ -61,8 +61,8 @@ export function lengthOf(p: Project, arr: Pick<Arrangement, 'total'>, s: Pick<Au
 
 /** Bytes a file takes. FLAC takes this at most and usually much less. */
 export const soundBytes = (seconds: number, { type = 'wav', rate, bits, kbps = 192 }: Pick<AudioSettings, 'type' | 'rate' | 'bits' | 'kbps'>) =>
-  (type === 'wav' || type === 'flac' ? wavBytes(seconds, rate, type === 'flac' && bits === 32 ? 24 : bits) : seconds * kbps * 125);
-export const extensionOf = (type: SoundType = 'wav') => `.${type}`;
+  (isSmall(type) ? seconds * kbps * 125 : wavBytes(seconds, rate, type === 'flac' && bits === 32 ? 24 : bits));
+export const extensionOf = (type: SoundType = 'wav') => SOUND_FORMATS[type].extension;
 
 /** A sound that is ready to be written, as often as one likes. */
 export interface Mix extends Level { pcm: Float32Array<ArrayBuffer>[] }
@@ -70,7 +70,8 @@ async function levelled(pcm: Float32Array<ArrayBuffer>[], rate: number, work: Wo
   const { answer, channels } = await process<'level'>(pcm, { kind: 'level', rate }, { signal: work.signal });
   return { pcm: channels, ...valid(answer) };
 }
-export const renderMix = async (p: Project, arr: Arrangement, s: AudioSettings, work: Work = {}): Promise<Mix> => levelled(await renderPcm(arr, optionsOf(p, s, work)), s.rate, work);
+/** The finished song, or with `only` what these channels are in it: through the same buses, sends and master. It is as long as the whole song either way. */
+export const renderMix = async (p: Project, arr: Arrangement, s: AudioSettings, work: Work = {}, only?: ReadonlySet<string>): Promise<Mix> => levelled(await renderPcm(arr, { ...optionsOf(p, s, work), ...(only && partMix(p, only)) }), s.rate, work);
 
 /** Too quiet to hear after a song: 66 dB under full scale. */
 const SILENT = 0.0005;

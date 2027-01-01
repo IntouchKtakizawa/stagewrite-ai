@@ -5,7 +5,8 @@
 import { StorageError, type StorageProblem } from './db';
 import { uid } from '../music/theory';
 
-export type AssetSource = 'import' | 'recording' | 'bounce' | 'package' | 'freeze';
+/** starter: a sound that comes with StageWrite, made by its own instruments. */
+export type AssetSource = 'import' | 'recording' | 'bounce' | 'package' | 'freeze' | 'starter';
 export interface AssetInfo {
   id: string;
   name: string;
