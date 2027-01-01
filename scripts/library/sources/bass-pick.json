@@ -1,0 +1,349 @@
+{
+ "id": "bass-pick",
+ "source": {
+  "title": "Black And Blue Basses",
+  "author": "Karoryfer Lecolds",
+  "url": "https://github.com/sfzinstruments/karoryfer.black-and-blue-basses",
+  "version": "6e7d674cdb41",
+  "licence": "CC0-1.0",
+  "changes": "The blue bass at every third key, up to four takes, tuned, shortened, evened out and stored as 16-bit FLAC."
+ },
+ "files": {
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_b1_f_rr1.wav": {
+   "sha256": "5d442a9521ffae44d339a8d5631e4ab89e5411a96c0e4d35eab604b55729582c",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_b1_f_rr2.wav": {
+   "sha256": "a12ec1aaf4ce3d8f9f0816d9196043bc80577eb86b0779afaf29acd8d70c33b9",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_db2_f_rr1.wav": {
+   "sha256": "4ca80a7e6f46cedf7a1585ec2b3e246327807f1a63b6480cc2731b60f05ae8db",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_db2_f_rr2.wav": {
+   "sha256": "8e1e674ae06fb32ccd2bd1789fd45126e78c3b4e263f2f295e640a0d46f762fd",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_e2_f_rr1.wav": {
+   "sha256": "cd35d226e25efc2b019bc916005258a9de468cac39374eb92a9638032bbd02b7",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_e2_f_rr2.wav": {
+   "sha256": "664ce1fa5987c653fa34212ef543443738c07df1ba59899b070c01c3d1cbfe4d",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_g2_f_rr1.wav": {
+   "sha256": "a8d5c37e858cdacaccb2941058c0a687e417fd93e5e2b5644c1d0d8b303513f0",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_g2_f_rr2.wav": {
+   "sha256": "00d7b6bb063de1766406b4b23260039027f1eea00f292e5ec02b1a05db952227",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_bb2_f_rr1.wav": {
+   "sha256": "b2b1c544487826018c1ffb54c362b35ce2ee152a7e4f30f8fc142640aa7a8311",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_bb2_f_rr2.wav": {
+   "sha256": "f2441edfbb9b08964ce76e394b8e481e068aa8b011be773094649f3e4332fd5c",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_db3_f_rr1.wav": {
+   "sha256": "0446cc64f46b0289cf0350cdb067fb56780274d1fdaef0ede6f9c9d2b5745f64",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_db3_f_rr2.wav": {
+   "sha256": "24724f1376d50e8486746c23edced71ffffa2a55c8574b8bb577394f5b8c9052",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_e3_f_rr1.wav": {
+   "sha256": "ea52bd771f1341cf38b196dae5260007a24dc9c97a6ca5cde71cc3c41ed53f3d",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_e3_f_rr2.wav": {
+   "sha256": "0b4dfd14ff2e44bd94158a9b22d9fda65b12c294078524e3f1af3f94e5352171",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_g3_f_rr1.wav": {
+   "sha256": "8d4681b9d600e12830a917ca11292259a909c97f79e83e9fbb396bd975bfc3ae",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_g3_f_rr2.wav": {
+   "sha256": "d2884400b0c781f7b78e5a770c01a26e1928c4a19bfdf67362bbc02c7685a27d",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_bb3_f_rr1.wav": {
+   "sha256": "74e9607e3497065e8f47f50af065fd19e086d362e006e9c0d35a84c65c999b58",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_bb3_f_rr2.wav": {
+   "sha256": "877110502e9c6ac6b50b9f6a80525ad27b5ea25d447902534ddd0ba6c2d06d6b",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_db4_f_rr1.wav": {
+   "sha256": "ffa611e47ef4c3ed5780afee2e1980cf3ac9264e4da328697da829849949e6c9",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_db4_f_rr2.wav": {
+   "sha256": "6a83c62895b99e29846bcb3e3cb1f48328530a3fc9a2e3eca2ea9f7b269f6d5e",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_e4_f_rr1.wav": {
+   "sha256": "3f91219abf82d44e618e6746c5a86f6e130c4aed529b90742a9fa62849c36300",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_e4_f_rr2.wav": {
+   "sha256": "7499ddd9bb4667a9e11c4f5b9a5f0abefe6857252da2aaa9a30192624fe76b52",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_g4_f_rr1.wav": {
+   "sha256": "3962ca16d31ed5ae63d4ae333139d7ffa88a48e13131dcf9f35a502ebd67768b",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_g4_f_rr2.wav": {
+   "sha256": "7a9f6c4e9df1723940527915daf0a63d75f17f8594995aa90c0cc6424abcd4b4",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_bb4_f_rr1.wav": {
+   "sha256": "a63bf3be13ca9659de2691f408238b24178dab2ffeaaa187f6b83e0bcf051a08",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_bb4_f_rr2.wav": {
+   "sha256": "3966d3fdd55d392b2d80bbe20f4d04a9c6f0aa565a29d6c285ed9a4f68da99fc",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_db5_f_rr1.wav": {
+   "sha256": "f7117137a2dffb0e02680039096ae039751411f9771a2492383685263a8fa741",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_db5_f_rr2.wav": {
+   "sha256": "10889957482d1d8846477d4b2669ce941ef1ae40fdbf61cce2d632a6e007a9fd",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_b1_ff_rr1.wav": {
+   "sha256": "15235e98b58017971cdc1544d67b0974c0541c6493570d9c37b18554b32bfc08",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_b1_ff_rr2.wav": {
+   "sha256": "0821cf57d0ff6168384ba3d1eacfdb24c04bbcb7c4cb24df8dce72748a13f223",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_b1_ff_rr3.wav": {
+   "sha256": "11ac153affa4d793885007fbdef33d5d043bcefb580eb9346a77f9d220b9945b",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_b1_ff_rr4.wav": {
+   "sha256": "071a76ad49ce5888ee9419c08d2b3f699141eec715c2ccce7a5c8c5296c1e1e3",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_db2_ff_rr1.wav": {
+   "sha256": "d7ded3448513f036e691c15b0b8ad0aebfc5b8ab0656eb2aa357b3cd4ca704a7",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_db2_ff_rr2.wav": {
+   "sha256": "6f1bc764642d218b4c3728c4bb28da99d6a3741144d91e3cd4583e0258cddfc0",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_db2_ff_rr3.wav": {
+   "sha256": "575fa0c71eb6316084ced532a44bccc4b8ee0b58d312afe3f6c9f2064c415852",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_db2_ff_rr4.wav": {
+   "sha256": "edb7a468464e7193723069d3267adefa1d177ddd692d035b91ca935bcd20dbdb",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_e2_ff_rr1.wav": {
+   "sha256": "6c324a966ae9060858ae427ff830f6ccedc885d3e99ec1cfb0d86378fe4db892",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_e2_ff_rr2.wav": {
+   "sha256": "002c9cae6e681fb756a85350957d7a4bcd648a15ddf374eace7591c355852e9d",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_e2_ff_rr3.wav": {
+   "sha256": "5dcaa41e1072d186d51bca5ed773bfea2d316b6caddbf3423b945be6ad7aeb7e",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_e2_ff_rr4.wav": {
+   "sha256": "b72515e4732a3f5569a24bbe7d8f55cc69d530ae7e9938e1f35450d398722d03",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_g2_ff_rr1.wav": {
+   "sha256": "5091a1d28e040b1048430f33db23d035de02abb3eba4e7b0dfb96f275c51c379",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_g2_ff_rr2.wav": {
+   "sha256": "06ec54b576c5c381e237896da0b7882e4a71419bc543e55da93fa01e0fafc851",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_g2_ff_rr3.wav": {
+   "sha256": "291d70264bc0888f0ae65a6321f018c6a7ec66bae8f1bd21fffd813d755f190b",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_g2_ff_rr4.wav": {
+   "sha256": "3bd96abc33162bd2e13423fc2503259760e672794da916ba31c5377f5caf10ec",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_bb2_ff_rr1.wav": {
+   "sha256": "f6a57301daf01f56f47f9d115b7b681a00fcf4214840e7644877abe44cf56704",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_bb2_ff_rr2.wav": {
+   "sha256": "0405f7bf56199a57b343e4f7ebabc9a8668c87886a3cba58db8f376aa0af3fdf",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_bb2_ff_rr3.wav": {
+   "sha256": "96e64da6a4369578b149ee0d9e6f4676c20b0789e8e4fd448b7775357db1603d",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_bb2_ff_rr4.wav": {
+   "sha256": "61ad1d6a63b0a5ae1ac142021f079a6d065239032dc8d3329fe8aa15300f47bc",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_db3_ff_rr1.wav": {
+   "sha256": "735862ce6d61617809b5ba3c319e2097232f758679195784431ff5f3c27fb860",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_db3_ff_rr2.wav": {
+   "sha256": "f6f2273246ad1a21cfdb73b11320090f1dc59916c7455bbb6b841972ea9c0937",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_db3_ff_rr3.wav": {
+   "sha256": "83fcb0eae96ef622ffcda8261434fb8cf8eeae2ee0ed42acffe2e1da2cc9be84",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_db3_ff_rr4.wav": {
+   "sha256": "2fd33c77475c88eff733cf192ef0f683e4ddd5070ac5662f14c66791135cb6d8",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_e3_ff_rr1.wav": {
+   "sha256": "f55ac7727c35ddcd26fc7e77484f986f111e8695d3616b2ed220a292df2a7034",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_e3_ff_rr2.wav": {
+   "sha256": "405fa4efec66bd489a903c9eb9679eb0e73c750eb60310edb61c0986af944b8c",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_e3_ff_rr3.wav": {
+   "sha256": "9fb984a6c150356a5bf39f9318d7a4f01319ca06245ad60772a99115d77a7aad",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_e3_ff_rr4.wav": {
+   "sha256": "7cacb3e865077b938f50d878e2a19902f9a36d22087f88f346178c3e92161871",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_g3_ff_rr1.wav": {
+   "sha256": "93cd054633e999485a8442cb633c2f81f5c352c052bdefa0d5e9d2e54da139cc",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_g3_ff_rr2.wav": {
+   "sha256": "af4af1258ecc4549234e9a74333a79fc06dbad5c868702507f8480be28989a60",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_g3_ff_rr3.wav": {
+   "sha256": "78280c7dbf008d60b4cb0b1d1e089dbb16c7add7d4d893a50485ece147ee63c5",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_g3_ff_rr4.wav": {
+   "sha256": "8ca6ea487d8002f5b25804047aa01e15528244d00c801fd192ceb7838820d322",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_bb3_ff_rr1.wav": {
+   "sha256": "6cc538f62d9f3c15a4d999cdec1b357f6602cc3c27b700ceb85a4e29d395e34f",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_bb3_ff_rr2.wav": {
+   "sha256": "7910ebce14a804114aeca8cd4d3b5f3608fdbb2de02447204c9c0cda5a253d9f",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_bb3_ff_rr3.wav": {
+   "sha256": "a1554150102c5cd0f3f16ae6e1e1e290369d07ec84335683f770881dbe77201b",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_bb3_ff_rr4.wav": {
+   "sha256": "f15a6626107e825f36d9d61ba31c200c9dee000701cb4b312398de285d298795",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_db4_ff_rr1.wav": {
+   "sha256": "24703b61f17921c4ec522e1dca213a1f4515fbbb0cabe0a51d089b294925ad45",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_db4_ff_rr2.wav": {
+   "sha256": "77346bbe4443bd2b6f950762d4963963e90c74fb6a32896f48e3dec1662da94d",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_db4_ff_rr3.wav": {
+   "sha256": "e585267f2c9f618d1b234556c75bf93a68063aff88587130e592602086666f97",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_db4_ff_rr4.wav": {
+   "sha256": "96765c5d7f51ef3e8e8aa1db22dd88d473346518d810b68dbe2ac17b650287ca",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_e4_ff_rr1.wav": {
+   "sha256": "6a3b00a23ffc9a2125f475fc92548a3bb7583d9e6119045d3eb055a7e43459e5",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_e4_ff_rr2.wav": {
+   "sha256": "1d8de3e9ddf3075b85a2701feca725bbbb92eddd97b4d1b574a9b17cd620190f",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_e4_ff_rr3.wav": {
+   "sha256": "894b15d09730c2f2d7c4ca20a8ae5a52530a6b17b460b1d322bf223edf867e1b",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_e4_ff_rr4.wav": {
+   "sha256": "c78a1c46bbe8a91e30b834f7ef1139590dcd6e2ac298dd94ea36b475d13edebe",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_g4_ff_rr1.wav": {
+   "sha256": "8cd8b048f21b3afd919736b0f3fc098bcec50f68bb82fa1c1ed0f71b5b6a7159",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_g4_ff_rr2.wav": {
+   "sha256": "db49e548251e82347300581f8802454f0b7da06231bbf18970d09e56a2fb6345",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_g4_ff_rr3.wav": {
+   "sha256": "12b0f574349a416cf65ca61468756531ea6fa357df5c07879c3071382de11e1b",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_g4_ff_rr4.wav": {
+   "sha256": "d25bd71d2fec36c74a25987b784fdbfb82720229b8f3510556ff9047b7244e8f",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_bb4_ff_rr1.wav": {
+   "sha256": "9a6cff711fecec4e40a65da4171f2d5e75a5fc1396b3179c94f5ae0daf83624c",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_bb4_ff_rr2.wav": {
+   "sha256": "c433e46d276c626eb3f7ed650ebccc1a6df9d5bc6c3997dd0f981e2a86d1bdec",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_bb4_ff_rr3.wav": {
+   "sha256": "fb73424d6e8385eb838ad8e2f40b364e5040a7685c641568abff69a74376759d",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_bb4_ff_rr4.wav": {
+   "sha256": "44c05cd248f5d1e22061883ac3ddc187b6cd89edbbcf368734b73a127712bd20",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_db5_ff_rr1.wav": {
+   "sha256": "f15f1a30863478d27dd61c4e875681503f6b3fabc8f2548bde4238ae77892d1e",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_db5_ff_rr2.wav": {
+   "sha256": "210c9a7487819e364b6133fcebd59f09513e022114f340fb12e2ba46eb814204",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_db5_ff_rr3.wav": {
+   "sha256": "aadeb1fc770b27fc6b29c579e30ca48bcdcc684379288fe1269e90ab8d2f3798",
+   "bytes": 661580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-blue-basses/6e7d674cdb41be7a54dbccb15472401ad01099b9/Samples/babyblue/reg/babyblue_db5_ff_rr4.wav": {
+   "sha256": "7ffff4d5a0a5edd5a32519922f80f0fd6e657a13c1d5e090fd7e1a451099935f",
+   "bytes": 661580
+  }
+ }
+}
