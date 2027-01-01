@@ -2,6 +2,7 @@
 import { inScale, type NoteEvent } from '../../music/notes';
 import type { ModeId } from '../../music/theory';
 import type { TimeSignature } from '../../music/timing';
+import { hasTouch } from '../../state/performance';
 import type { GridSteps, NoteIndex, View } from './geometry';
 import { gridSteps, labelStep, lowerBound, pitchToY, rangeOf, tickToX, xToTick, yToPitch } from './geometry';
 import { pitchName } from './names';
@@ -182,8 +183,21 @@ export function paintGrid(ctx: CanvasRenderingContext2D, s: Scene) {
       if (round && w > 5) ctx.roundRect(x + 0.5, y, w, noteH, 2); else ctx.rect(x + 0.5, y, w, noteH);
     }
     ctx.fill();
-    if (!label) return;
+    const own = noteH >= 5 ? bin.filter(hasTouch) : [];
+    if (!own.length && !label) return;
     ctx.fillStyle = shade.ink;
+    // A notch in the upper right corner of a note that says itself how it is played.
+    if (own.length) {
+      const size = Math.min(6, noteH - 2);
+      ctx.beginPath();
+      for (const n of own) {
+        const w = Math.max(3, n.dur * v.ppt - 1), right = tickToX(v, n.start) + 0.5 + w - 1, y = Math.round(pitchToY(v, n.pitch)) + 1;
+        if (w < size + 3) continue;
+        ctx.moveTo(right - size, y); ctx.lineTo(right, y); ctx.lineTo(right, y + size); ctx.closePath();
+      }
+      ctx.fill();
+    }
+    if (!label) return;
     for (const n of bin) {
       const x = tickToX(v, n.start), w = n.dur * v.ppt;
       // Keep the name of a long note readable when its start has scrolled away.
