@@ -28,20 +28,14 @@ const saw = (t: number, step: number) => 2 * t - 1 - corner(t, step);
 /** Part of the time a pulse is up: not half, which would leave every other overtone out. */
 const UP = 0.3;
 
-/** Second-order bandpass filters, three after each other for every band. With two, a loud low formant would fill the valley above it. */
-class Bank {
-  readonly b = new Float64Array(MOST); readonly a1 = new Float64Array(MOST); readonly a2 = new Float64Array(MOST);
-  private s = new Float64Array(MOST * 6);
-  set(k: number, hz: number, q: number, sr: number) { const w = 2 * Math.PI * Math.min(0.45, hz / sr), al = Math.sin(w) / (2 * q), a0 = 1 + al; this.b[k] = al / a0; this.a1[k] = (-2 * Math.cos(w)) / a0; this.a2[k] = (1 - al) / a0; }
-  next(k: number, x: number): number {
-    const { s } = this, i = k * 6, b = this.b[k], a1 = this.a1[k], a2 = this.a2[k], y = b * x + s[i], z = b * y + s[i + 2], out = b * z + s[i + 4];
-    s[i] = s[i + 1] - a1 * y; s[i + 1] = -b * x - a2 * y; s[i + 2] = s[i + 3] - a1 * z; s[i + 3] = -b * y - a2 * z; s[i + 4] = s[i + 5] - a1 * out; s[i + 5] = -b * z - a2 * out;
-    return out;
-  }
-  /** Values too small to hear slow the processor down. */
-  rest() { const { s } = this; for (let i = 0; i < s.length; i++) if (s[i] < 1e-20 && s[i] > -1e-20) s[i] = 0; }
-  clear() { this.s.fill(0); }
-}
+/** What a band keeps from sample to sample: three second-order bandpass filters after each other for the voice and for both sides of the carrier, then its levels. With two, a loud low formant would fill the valley above it. */
+const KEPT = 21, LOUD = 18, TOP = 19, MEAN = 20;
+/** Two samples of memory for each of three filters in a row. Gives what comes out. */
+const pass = (m: Float64Array, i: number, x: number, b: number, a1: number, a2: number): number => {
+  const y = b * x + m[i], z = b * y + m[i + 2], out = b * z + m[i + 4];
+  m[i] = m[i + 1] - a1 * y; m[i + 1] = -b * x - a2 * y; m[i + 2] = m[i + 3] - a1 * z; m[i + 3] = -b * y - a2 * z; m[i + 4] = m[i + 5] - a1 * out; m[i + 5] = -b * z - a2 * out;
+  return out;
+};
 
 export const vocoderFx: KernelEffect = {
   id: 'vocoder', name: 'Vocoder', category: 'Pitch and voice', sidechain: true,
@@ -74,19 +68,24 @@ export const vocoderFx: KernelEffect = {
   ],
   tail: (p) => 0.1 + (p.release / 1000) * 8,
   create(sr) {
-    const voice = new Bank(), left = new Bank(), right = new Bank(), loud = new Float64Array(MOST), level = new Float64Array(MOST), usual = new Float64Array(MOST), tilt = new Float64Array(MOST), tilts = Array.from({ length: MOST }, () => new Knob(sr));
-    const mid = new Float32Array(128), tracker = new PitchTracker(sr, 62, 1000, 256), hiss = new Noise(4711), split = [new Biquad(sr), new Biquad(sr)];
+    const memory = Array.from({ length: MOST }, () => new Float64Array(KEPT)), tilt = new Float64Array(MOST), tilts = Array.from({ length: MOST }, () => new Knob(sr));
+    /** b, a1 and a2 of each band, for the voice and for the carrier, whose bands move with the formants. */
+    const heard = new Float64Array(MOST * 3), played = new Float64Array(MOST * 3);
+    const place = (to: Float64Array, k: number, hz: number, q: number) => { const w = 2 * Math.PI * Math.min(0.45, hz / sr), al = Math.sin(w) / (2 * q), a0 = 1 + al; to[k * 3] = al / a0; to[k * 3 + 1] = (-2 * Math.cos(w)) / a0; to[k * 3 + 2] = (1 - al) / a0; };
+    const cl = new Float64Array(CHUNK), cr = new Float64Array(CHUNK), l = new Float64Array(CHUNK), r = new Float64Array(CHUNK), least = new Float64Array(CHUNK), fresh = new Float64Array(CHUNK);
+    const notes = new Float64Array(NOTES), mid = new Float32Array(128), tracker = new PitchTracker(sr, 62, 1000, 256), hiss = new Noise(4711), split = [new Biquad(sr), new Biquad(sr)];
     const moved = new Knob(sr), mix = new Smooth(sr), wave = new Smooth(sr), grain = new Smooth(sr), sharp = new Smooth(sr), other = new Smooth(sr), fine = new Smooth(sr);
     const low = Array.from({ length: NOTES }, () => new Phase(sr)), high = Array.from({ length: NOTES }, (_, i) => new Phase(sr, 0.37 + i * 0.21)), pitch = Array.from({ length: NOTES }, () => new Smooth(sr, 0.02)), sounds = Array.from({ length: NOTES }, () => new Smooth(sr));
     /** Falls by 63% in 0.4 s: slower than the lowest note, faster than a phrase. */
     const ease = 1 - glide(0.4, sr), even = glide(0.05, sr), quick = glide(0.002, sr), slow = glide(0.02, sr), step = 1 / (0.006 * sr);
-    let bands = -1, count = 0, ready = 0, sung = 0, ofHiss = 0, ofRest = 0, whole = 0, still = 0, known = 0;
+    let bands = -1, count = 0, ready = 0, sung = 0, ofHiss = 0, ofRest = 0, whole = 0, still = 0, known = 0, shifted = NaN;
     const lay = (p: Params, first: boolean) => {
       const ratio = (HIGHEST / LOWEST) ** (1 / (count - 1)), q = 0.51 / (Math.sqrt(ratio) - 1 / Math.sqrt(ratio)), by = 2 ** (moved.next(p.formants) / 12);
+      const again = first || by !== shifted; shifted = by;
       for (let k = 0; k < count; k++) {
         const hz = LOWEST * ratio ** k;
-        if (first) voice.set(k, hz, q, sr);
-        left.set(k, hz * by, q, sr); right.set(k, hz * by, q, sr);
+        if (first) place(heard, k, hz, q);
+        if (again) place(played, k, hz * by, q);
         // Halfway between two bands each has turned the wave the other way by 81 degrees. With every other one upside down they add up there instead of cancelling.
         tilt[k] = (k % 2 ? -1 : 1) * dbToGain(tilts[k].next(((2 * k) / (count - 1) - 1) * 0.12 * p.tone)) * LEVEL;
       }
@@ -96,53 +95,65 @@ export const vocoderFx: KernelEffect = {
         listen(inL, inR, mid, n);
         if (tracker.push(mid, n) && tracker.voiced) sung = sr / tracker.period;
         // A new phrase after a long rest starts afresh and not on the last note of the one before.
-        still = loud.some((v) => v > 0) ? 0 : still + n;
+        still = memory.some((m) => m[LOUD] > 0) ? 0 : still + n;
         if (still > sr) sung = 0;
         const up = glide(p.attack / 1000, sr), down = glide(p.release / 1000, sr), { steps } = PLAY[p.play], base = 12 * (p.octave + 1) + p.key;
-        for (let i = 0; i < n; i++) {
+        for (let v = 0; v < NOTES; v++) notes[v] = midiToHz(base + (steps[v] ?? 0));
+        const own = p.play === 0 ? (sung || 110) * 2 ** (p.octave - 3) : 0;
+        for (let from = 0; from < n; from += CHUNK) {
+          const size = Math.min(CHUNK, n - from);
           // With another number of bands it goes silent for a moment and starts again.
-          if (bands !== p.bands) { ready = bands < 0 ? 0 : Math.max(0, ready - step); if (ready === 0) { bands = p.bands; count = BANDS[bands]; voice.clear(); left.clear(); right.clear(); loud.fill(0); level.fill(0); usual.fill(0); known = 0; lay(p, true); } } else if (ready < 1) ready = Math.min(1, ready + step);
-          if (i % CHUNK === 0) { lay(p, false); split[0].set('highpass', HISS, 0.54); split[1].set('highpass', HISS, 1.31); }
+          if (bands !== p.bands && (bands < 0 || ready === 0)) { bands = p.bands; count = BANDS[bands]; for (const m of memory) m.fill(0); known = 0; lay(p, true); } else lay(p, false);
+          split[0].set('highpass', HISS, 0.54); split[1].set('highpass', HISS, 1.31);
 
-          const x = mid[i], o = other.next(keyL ? 1 : 0), w = wave.next(p.wave / 100), g = grain.next(p.noise / 100), d = fine.next(p.detune);
-          let a = 0, b = 0;
-          if (o < 1) {
-            const apart = d * 0.000289;
-            for (let v = 0; v < NOTES; v++) {
+          for (let j = 0; j < size; j++) {
+            const i = from + j, o = other.next(keyL ? 1 : 0), w = wave.next(p.wave / 100), g = grain.next(p.noise / 100), apart = fine.next(p.detune) * 0.000289;
+            let a = 0, b = 0;
+            if (o < 1) for (let v = 0; v < NOTES; v++) {
               const on = sounds[v].next(v < steps.length ? 1 : 0);
               // A note that is not heard waits at the pitch of the lowest.
-              const hz = Math.min(sr / 4, pitch[v].next(p.play === 0 ? (sung || 110) * 2 ** (p.octave - 3) : midiToHz(base + (steps[v] ?? 0)))), f = (hz * (1 - apart)) / sr, h = (hz * (1 + apart)) / sr, s = low[v].next(hz * (1 - apart)), t = high[v].next(hz * (1 + apart));
+              const hz = Math.min(sr / 4, pitch[v].next(own || notes[v])), f = (hz * (1 - apart)) / sr, h = (hz * (1 + apart)) / sr, s = low[v].next(hz * (1 - apart)), t = high[v].next(hz * (1 + apart));
               if (on === 0) continue;
-              const y = saw(s, f), z = saw(t, h), su = s + UP, tu = t + UP;
-              a += on * (y - w * saw(su >= 1 ? su - 1 : su, f)); b += on * (z - w * saw(tu >= 1 ? tu - 1 : tu, h));
+              const su = s + UP, tu = t + UP;
+              a += on * (saw(s, f) - w * saw(su >= 1 ? su - 1 : su, f)); b += on * (saw(t, h) - w * saw(tu >= 1 ? tu - 1 : tu, h));
             }
-            a *= 0.25; b *= 0.25;
+            let x = (0.1875 * a + 0.0625 * b) * (1 - o), y = (0.0625 * a + 0.1875 * b) * (1 - o);
+            if (keyL) { x += keyL[i] * o; y += (keyR ?? keyL)[i] * o; }
+            // The hiss is as loud as what it is mixed with, so a channel that is silent stays so.
+            whole = Math.max(Math.abs(x), Math.abs(y), whole * ease);
+            const sh = (2 * hiss.next() - 1) * whole * g;
+            cl[j] = x + (sh - x) * g; cr[j] = y + (sh - y) * g;
+            // An average that has only begun is too low by a share that is known.
+            known += (1 - known) * even; fresh[j] = 1 / known; least[j] = Math.max(FLOOR, whole * QUIET);
+            l[j] = 0; r[j] = 0;
           }
-          let cl = (0.75 * a + 0.25 * b) * (1 - o), cr = (0.25 * a + 0.75 * b) * (1 - o);
-          if (keyL) { const r = keyR ?? keyL; cl += keyL[i] * o; cr += r[i] * o; }
-          // The hiss is as loud as what it is mixed with, so a channel that is silent stays so.
-          whole = Math.max(Math.abs(cl), Math.abs(cr), whole * ease);
-          const sh = (2 * hiss.next() - 1) * whole * g; cl += (sh - cl) * g; cr += (sh - cr) * g;
 
-          // An average that has only begun is too low by a share that is known.
-          known += (1 - known) * even;
-          const least = Math.max(FLOOR, whole * QUIET);
-          let l = 0, r = 0;
           for (let k = 0; k < count; k++) {
-            const v = Math.abs(voice.next(k, x)), e = loud[k] + (v - loud[k]) * (v > loud[k] ? up : down), yl = left.next(k, cl), yr = right.next(k, cr);
-            const now = Math.max(Math.abs(yl), Math.abs(yr)), top = Math.max(now, level[k] * ease), mean = usual[k] + (now - usual[k]) * even;
-            loud[k] = e < 1e-7 ? 0 : e; level[k] = top < 1e-12 ? 0 : top; usual[k] = mean < 1e-12 ? 0 : mean;
-            const by = (loud[k] * tilt[k]) / Math.max(mean / known, top * SPIKE, least);
-            l += yl * by; r += yr * by;
+            const m = memory[k], c = k * 3, vb = heard[c], v1 = heard[c + 1], v2 = heard[c + 2], b = played[c], a1 = played[c + 1], a2 = played[c + 2], t = tilt[k];
+            let loud = m[LOUD], top = m[TOP], mean = m[MEAN];
+            for (let j = 0; j < size; j++) {
+              const v = Math.abs(pass(m, 0, mid[from + j], vb, v1, v2)), yl = pass(m, 6, cl[j], b, a1, a2), yr = pass(m, 12, cr[j], b, a1, a2), now = Math.max(Math.abs(yl), Math.abs(yr));
+              loud += (v - loud) * (v > loud ? up : down); if (loud < 1e-7) loud = 0;
+              top = Math.max(now, top * ease); mean += (now - mean) * even;
+              const by = (loud * t) / Math.max(mean * fresh[j], top * SPIKE, least[j]);
+              l[j] += yl * by; r[j] += yr * by;
+            }
+            m[LOUD] = loud; m[TOP] = top; m[MEAN] = mean;
+            // Values too small to hear slow the processor down.
+            for (let j = 0; j < KEPT; j++) if (m[j] < 1e-20 && m[j] > -1e-20) m[j] = 0;
           }
-          // An s has no pitch, so no carrier of notes can say it. Where hiss outweighs the rest, the voice's own is let through.
-          const s = split[1].left(split[0].left(x)), sa = Math.abs(s), ra = Math.abs(x - s);
-          ofHiss += (sa - ofHiss) * (sa > ofHiss ? quick : slow); ofRest += (ra - ofRest) * (ra > ofRest ? quick : slow);
-          if (ofHiss < 1e-9) ofHiss = 0; if (ofRest < 1e-9) ofRest = 0;
-          const part = ofHiss > 0 ? Math.min(1, Math.max(0, (ofHiss / (ofHiss + ofRest) - 0.25) * 4)) : 0, c = s * part * sharp.next(p.sibilance / 50), m = mix.next(p.mix / 100);
-          outL[i] = inL[i] + ((l + c) * ready - inL[i]) * m; outR[i] = inR[i] + ((r + c) * ready - inR[i]) * m;
+
+          for (let j = 0; j < size; j++) {
+            const i = from + j, x = mid[i];
+            ready = bands !== p.bands ? Math.max(0, ready - step) : Math.min(1, ready + step);
+            // An s has no pitch, so no carrier of notes can say it. Where hiss outweighs the rest, the voice's own is let through.
+            const s = split[1].left(split[0].left(x)), sa = Math.abs(s), ra = Math.abs(x - s);
+            ofHiss += (sa - ofHiss) * (sa > ofHiss ? quick : slow); ofRest += (ra - ofRest) * (ra > ofRest ? quick : slow);
+            if (ofHiss < 1e-9) ofHiss = 0; if (ofRest < 1e-9) ofRest = 0;
+            const part = ofHiss > 0 ? Math.min(1, Math.max(0, (ofHiss / (ofHiss + ofRest) - 0.25) * 4)) : 0, c = s * part * sharp.next(p.sibilance / 50), m = mix.next(p.mix / 100);
+            outL[i] = inL[i] + ((l[j] + c) * ready - inL[i]) * m; outR[i] = inR[i] + ((r[j] + c) * ready - inR[i]) * m;
+          }
         }
-        voice.rest(); left.rest(); right.rest();
       },
     };
   },
