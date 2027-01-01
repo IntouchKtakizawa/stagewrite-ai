@@ -3,6 +3,8 @@ import { DAW_LIMITS, parsePatch } from '../../state/daw';
 import { DRUMS, KITS, kitPatch } from './kits';
 import { isDrumSound, renderDrum } from './drums';
 import { PRESET_CATEGORIES, PRESETS, SOUNDS } from './presets';
+import { KINDS } from './presets/kinds';
+import { TRIMS } from './presets/levels';
 import { SAMPLER_PARAMS, velocityGain } from './sampler';
 import { getSet, installSet, loadSet, registerSet, removeSet, setState, zoneFor, type SampleSet } from './sets';
 import { crossfadeLoop } from './sounds';
@@ -51,6 +53,14 @@ describe('presets', () => {
     expect(PRESETS.length).toBeGreaterThanOrEqual(250);
     for (const c of PRESET_CATEGORIES) expect(PRESETS.filter((p) => p.category === c).length, c).toBeGreaterThanOrEqual(20);
   });
+  it('fill every kind of instrument that someone may look for, and none is left out', () => {
+    expect(Object.fromEntries(KINDS.map(([name, holds]) => [name, SOUNDS.filter(holds).length]).filter(([, n]) => (n as number) < 6))).toEqual({});
+    expect(SOUNDS.filter((s) => !KINDS.some(([, holds]) => holds(s))).map((s) => s.id)).toEqual([]);
+  });
+  it('all have an envelope, a filter, velocity, a limit of voices and movement', () => {
+    for (const [engine, defs] of Object.entries(ENGINE_PARAMS)) for (const id of ['attack', 'decay', 'sustain', 'release', 'cutoff', 'reso', 'velocity', 'voices', 'lfoRate', 'lfoPitch', 'lfoFilter', 'lfoAmp']) expect(defs.some((d) => d.id === id), `${engine} ${id}`).toBe(true);
+  });
+  it('have a level that was measured', () => expect(PRESETS.filter((p) => !(p.id in TRIMS)).map((p) => p.id)).toEqual([]));
   it('only set controls that exist, within their range', () => {
     const wrong = PRESETS.flatMap((p) => Object.entries(p.params).filter(([id, v]) => { const d = ENGINE_PARAMS[p.engine].find((x) => x.id === id); return !d || v < d.min || v > d.max; }).map(([id, v]) => `${p.id}.${id}=${v}`));
     expect(wrong).toEqual([]);

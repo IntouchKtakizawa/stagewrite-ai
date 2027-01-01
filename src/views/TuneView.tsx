@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Tuner, TUNING_PRESETS, type PitchReading } from '../audio/tuner';
 import { engine } from '../audio/engine';
+import { getRecording } from '../app/recording';
+import { useStudio } from '../app/studio';
 import { noteName } from '../music/theory';
 import { prettySymbol } from '../components/ui';
 import { IconMic, IconStop } from '../components/Icons';
@@ -22,9 +24,11 @@ function explain(e: unknown): string {
 }
 
 export function TuneView({ flats }: { flats: boolean }) {
+  const { openDialog } = useStudio();
   const tuner = useRef<Tuner | null>(null);
   const [status, setStatus] = useState<Status>('off');
   const [error, setError] = useState('');
+  const [input, setInput] = useState('');
   const [reading, setReading] = useState<PitchReading | null>(null);
   /** The last note is kept on show after the string has died away, but dimmed. */
   const [quiet, setQuiet] = useState(false);
@@ -73,8 +77,8 @@ export function TuneView({ flats }: { flats: boolean }) {
     const t = new Tuner();
     tuner.current = t;
     try {
-      const on = await t.start(onReading, () => { stop(); setError('The microphone was disconnected.'); });
-      if (on) { setStatus('on'); setQuiet(true); }
+      const on = await t.start(onReading, () => { stop(); setError('The microphone was disconnected.'); }, getRecording().device);
+      if (on) { setStatus('on'); setQuiet(true); setInput(t.input); }
     } catch (e) {
       if (tuner.current !== t) return;
       tuner.current = null;
@@ -132,6 +136,7 @@ export function TuneView({ flats }: { flats: boolean }) {
           ? <button type="button" className="btn primary" onClick={() => { void start(); }}><IconMic size={18} />Start tuner</button>
           : <button type="button" className="btn" onClick={stop}><IconStop size={18} />{status === 'asking' ? 'Cancel' : 'Stop tuner'}</button>}
         {error && <p role="alert">{error}</p>}
+        {status === 'on' && input && <p className="muted">Listening to {input}. <button type="button" className="btn ghost" onClick={() => { stop(); openDialog('recording'); }}>Choose another input</button></p>}
       </div>
 
       {notes.length > 0 && (

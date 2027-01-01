@@ -22,6 +22,12 @@ export const PERCUSSION: PresetData[] = [
     ['dulcimer', 'Modelled hammered dulcimer', 'strings folk', { model: M.dulcimer, bright: 60, mallet: 84, strike: 20 }, 64],
     ['cimbalom', 'Modelled cimbalom', 'strings hungary', { model: M.dulcimer, bright: 84, mallet: 96, strike: 60, ring: 55, warble: 0.12 }, 57],
   ]),
+  ...family(CAT, 'modal', 'percussion modelled', { velocity: 85, release: 0.5, spread: 20 }, 60, [
+    ['perc-taiko', 'Modelled big drum', 'japan film low', { model: M.kettle, bright: 8, mallet: 14, strike: 95, ring: 70 }, 36],
+    ['perc-hand-drum', 'Modelled hand drum', 'world dry', { model: M.kettle, bright: 60, mallet: 62, strike: 55, ring: 18 }, 53],
+    ['perc-temple', 'Modelled temple blocks', 'wood asia short', { model: M.log, bright: 26, mallet: 88, strike: 30, ring: 17 }, 67],
+    ['perc-pipe', 'Struck bamboo', 'wood world short', { model: M.xylo, bright: 14, mallet: 40, strike: 80, ring: 35 }, 62],
+  ]),
   ...family(CAT, 'modal', 'bell', { velocity: 75, fvel: 14, release: 2 }, 60, [
     ['tubular-bells', 'Modelled tubular bells', 'metal orchestral', { model: M.tubular, bright: 46, mallet: 74, strike: 15 }],
     ['church-bell', 'Modelled church bell', 'metal big', { model: M.church, bright: 50, mallet: 70, strike: 20 }, 48],

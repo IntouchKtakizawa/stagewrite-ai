@@ -1,15 +1,20 @@
 import { useRef, useState } from 'react';
 import { useStudio } from '../../app/studio';
-import { IconMore, IconUpload } from '../../components/Icons';
+import { engine } from '../../audio/engine';
+import { IconChevron, IconMore, IconUpload } from '../../components/Icons';
 import { MenuButton, type MenuItem } from '../../components/Menu';
+import { tempoOf } from '../../music/tempo';
 import type { Patch } from '../../state/daw';
 import type { Track } from '../../state/project';
 import { InlineName } from '../band/InlineName';
 import { IconMidi, IconRecord } from '../pianoroll/icons';
-import { connectMidi, disconnectMidi, midiSupported, useMidi } from '../pianoroll/midi';
+import { disconnectMidi, useMidi } from '../pianoroll/midi';
+import { arm, useLive } from '../perform/live';
+import { askMidi, useRecordItems } from '../perform/recordItems';
 import { ConfirmDialog, NameDialog, type NameRequest, type Question } from '../projects/NameDialog';
 import { AUDIO_ACCEPT, deletePreset, keyOfSound, savePreset, tempoOfSound, useLibrary } from './library';
 import { addPatchTrack } from './make';
+import { matchTempo, whyNoMatch } from './match';
 import { keyName, setPatch, useFacts } from './patch';
 
 /** Tempo and key in a line. Estimates carry a sign and say so. */
@@ -47,15 +52,13 @@ interface HeadProps {
   track: Track;
   patch: Patch;
   assetId: string | null;
-  armed: boolean;
-  onArm: (on: boolean) => void;
   items?: MenuItem[];
   children?: React.ReactNode;
 }
 
 /** The top line of the editor: name, what is known of the sound, recording, and the user's instruments. */
-export function Head({ track, patch, assetId, armed, onArm, items = [], children }: HeadProps) {
-  const studio = useStudio(), { presets } = useLibrary(), midi = useMidi(), { toast } = studio;
+export function Head({ track, patch, assetId, items = [], children }: HeadProps) {
+  const studio = useStudio(), { presets, sounds } = useLibrary(), sound = sounds.find((s) => s.info.id === assetId), noMatch = whyNoMatch(sound, tempoOf(studio.project).bpmAt(engine.tick)), midi = useMidi(), armed = useLive((s) => s.armed), recordItems = useRecordItems(), { toast } = studio;
   const [renaming, setRenaming] = useState(false), [ask, setAsk] = useState<NameRequest | null>(null), [question, setQuestion] = useState<Question | null>(null);
   const save = () => setAsk({
     title: 'Save as an instrument', label: 'Name', value: patch.name || track.name, max: 60, action: 'Save',
@@ -71,6 +74,7 @@ export function Head({ track, patch, assetId, armed, onArm, items = [], children
       id: 'forget', label: 'Delete an instrument', disabled: !presets.length, why: presets.length ? undefined : 'You have not saved any.',
       items: presets.map((x) => ({ id: x.id, label: x.name, danger: true, run: () => setQuestion({ title: 'Delete instrument', text: `Delete “${x.name}” from your instruments? Songs that use it keep their own copy.`, action: 'Delete', danger: true, run: () => { deletePreset(x.id).catch(() => toast('The instrument could not be deleted.')); } }) })),
     },
+    ...(patch.type === 'pads' || patch.type === 'sampler' ? [{ id: 'tempo', label: 'Match the tempo of the song', hint: 'Keeps the pitch', rule: true, disabled: !!noMatch, why: noMatch ?? undefined, run: () => { if (sound) void matchTempo(studio, track, sound); } }] : []),
     ...items,
   ];
   return (
@@ -80,9 +84,10 @@ export function Head({ track, patch, assetId, armed, onArm, items = [], children
       <Facts id={assetId} />
       <span className="sm-gap" />
       {children}
-      {midiSupported() && <button type="button" className={`icon-btn ${midi.status === 'on' ? 'on' : ''}`} aria-pressed={midi.status === 'on'} aria-label="MIDI keyboard" title={midi.status === 'on' ? 'MIDI keyboard is connected' : 'Connect a MIDI keyboard'}
-        onClick={() => { if (midi.status === 'on') disconnectMidi(); else void connectMidi().then((ok) => { if (!ok) toast('The browser did not allow MIDI. Allow it in the settings of this site and try again.'); }); }}><IconMidi /></button>}
-      <button type="button" className={`sm-rec ${armed ? 'on' : ''}`} aria-pressed={armed} title="Write what you play into the open section, while the song plays" onClick={() => onArm(!armed)}><IconRecord />{armed ? 'Recording is on' : 'Record'}</button>
+      <button type="button" className={`icon-btn ${midi.status === 'on' ? 'on' : ''}`} aria-pressed={midi.status === 'on'} aria-label="MIDI keyboard" title={midi.status === 'on' ? 'MIDI keyboard is connected' : 'Connect a MIDI keyboard'}
+        onClick={() => { if (midi.status === 'on') disconnectMidi(); else void askMidi(toast); }}><IconMidi /></button>
+      <button type="button" className={`sm-rec ${armed ? 'on' : ''}`} aria-pressed={armed} title="Write what you play into the open section, while the song plays" onClick={() => arm(!armed)}><IconRecord />{armed ? 'Recording is on' : 'Record'}</button>
+      <MenuButton items={recordItems} label="Recording options" className="icon-btn pr-caret"><IconChevron size={13} /></MenuButton>
       <MenuButton items={menu} label="Instrument menu"><IconMore size={16} /></MenuButton>
       <NameDialog request={ask} onClose={() => setAsk(null)} />
       <ConfirmDialog question={question} onClose={() => setQuestion(null)} />

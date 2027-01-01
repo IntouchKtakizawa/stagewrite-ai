@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { shapedSeconds } from '../audio/clips/buffers';
 import { tempoOf } from '../music/tempo';
-import { addMarker, clearMarkers, cutSilence, fileTime, heardTime, moveMarker, quantiseClip, removeMarker, speedForTempo } from './clipTiming';
+import { addMarker, clearMarkers, cutSilence, fileTime, heardTime, moveMarker, quantiseClip, quantiseTogether, removeMarker, setCharacter, speedForTempo } from './clipTiming';
 import { reverseClip, trimStart } from './clips';
 import { newClip, type AudioClip } from './daw';
 import { newProject, type Project } from './project';
@@ -95,4 +95,37 @@ it('keeps the sound in place however often the front is trimmed', () => {
   const c = clip(p);
   expect(c.offset).toBeGreaterThan(0.1); expect(Number.isInteger(c.start)).toBe(true);
   expect(tempo.seconds(c.start) - c.offset).toBeCloseTo(0, 6); expect(c.offset + c.length).toBeCloseTo(3, 6);
+});
+
+describe('drums, cut at the markers', () => {
+  const hits = [0.02, 0.55, 0.93, 1.61, 2.04];
+  it('puts each hit where it goes, and knows what is heard in between', () => {
+    const q = clip(quantiseClip(song({ character: 'drums', warp: [] }), 'c', SECONDS, hits, 480));
+    expect(q.warp.length).toBeGreaterThan(3);
+    [0.55, 0.93, 1.61, 2.04].forEach((h, i) => expect(heardTime(SECONDS, q, h)).toBeCloseTo((i + 1) * 0.5));
+    // The file runs at its own speed within a piece.
+    expect(fileTime(SECONDS, q, 0.6) - fileTime(SECONDS, q, 0.51)).toBeCloseTo(0.09);
+    expect(shapedSeconds(SECONDS, q)).toBeCloseTo(SECONDS);
+  });
+  it('turned round, keeps the end of each piece on its marker', () => {
+    const p = quantiseClip(song({ character: 'drums', reverse: true }), 'c', SECONDS, [0.55, 0.93, 1.61], 480);
+    [0.55, 0.93, 1.61].forEach((h, i) => expect(heardTime(SECONDS, clip(p), h)).toBeCloseTo((i + 1) * 0.5));
+    expect(fileTime(SECONDS, clip(p), 0.49)).toBeCloseTo(0.54);
+  });
+  it('makes markers of the hits when it is chosen, which moves nothing', () => {
+    const p = setCharacter(song({ stretch: 1.5, length: 6 }), 'c', SECONDS, 'drums', hits.map((h) => h * 1.5));
+    expect(clip(p).warp).toHaveLength(4);
+    hits.slice(1).forEach((h) => expect(heardTime(SECONDS, clip(p), h)).toBeCloseTo(h * 1.5));
+    expect(clip(setCharacter(p, 'c', SECONDS, undefined))).not.toHaveProperty('character');
+  });
+  it('moves the same moments of several recordings by the same amount', () => {
+    const base = song(), other = newClip({ ...clip(base), id: 'd', asset: 'b'.repeat(32), start: 96, offset: 0.4, length: 3 }), p: Project = { ...base, clips: [...base.clips, other] };
+    const q = quantiseTogether(p, ['c', 'd'], 'c', () => SECONDS, hits, 480), tempo = tempoOf(q), [a, b] = q.clips;
+    for (const h of [0.55, 0.93, 1.61, 2.04]) {
+      // The same moment of the song lies elsewhere in the second file.
+      const later = h - tempo.seconds(96) + 0.4;
+      expect(heardTime(SECONDS, b, later) - b.offset + tempo.seconds(b.start)).toBeCloseTo(heardTime(SECONDS, a, h), 6);
+    }
+    expect([a.character, b.character]).toEqual(['drums', 'drums']);
+  });
 });

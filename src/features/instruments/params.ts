@@ -1,6 +1,11 @@
 import { SAMPLER_PARAMS, synthParams } from '../../audio/instruments';
 import type { ParamDef } from '../../audio/fx/types';
-import type { Patch } from '../../state/daw';
+import type { Patch, Zone, ZonesPatch } from '../../state/daw';
+
+const ZONE_PARAMS = SAMPLER_PARAMS.filter((d) => ['Envelope', 'Filter', 'Output'].includes(d.group ?? '') || ['tune', 'glide', 'xfade'].includes(d.id));
+/** The part that plays a key, or the nearest one. */
+const partAt = (patch: ZonesPatch, key: number) => [...patch.zones].sort((a, b) => away(a, key) - away(b, key))[0];
+const away = (z: Zone, key: number) => Math.max(0, z.low - key, key - z.high);
 
 /** What each control of this patch may be, with the value it has when it was never touched as `def`. Empty for pads, which have controls of their own in the drum studio. */
 export function paramsOf(patch: Patch): readonly ParamDef[] {
@@ -8,6 +13,8 @@ export function paramsOf(patch: Patch): readonly ParamDef[] {
     case 'synth': return synthParams(patch);
     case 'sampler': return SAMPLER_PARAMS;
     case 'samples': return SAMPLER_PARAMS.filter((d) => ['Envelope', 'Filter', 'Output'].includes(d.group ?? ''));
+    // A part may have settings of its own. Until one is set for all of them, the control shows that of the middle key.
+    case 'zones': { const own = partAt(patch, 60)?.params ?? {}; return ZONE_PARAMS.map((d) => (own[d.id] === undefined ? d : { ...d, def: own[d.id] })); }
     case 'pads': return [];
   }
 }

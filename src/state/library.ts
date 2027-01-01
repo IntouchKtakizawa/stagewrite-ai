@@ -10,6 +10,7 @@
 //
 // Songs from version 2 are copied, never moved: the old keys stay exactly as they were.
 import { memoryDb, openDb, StorageError, type Change, type Db, type StorageProblem } from './db';
+import { FORMAT, OLD_FORMAT, stamped } from './format';
 import { LIMITS, parseProject, type Project } from './schema';
 import { uid } from '../music/theory';
 
@@ -52,6 +53,8 @@ const unsaved = new Map<string, Project>();
 /** Ids of records this version cannot read, and how many such songs sit in version 2 storage. */
 const unreadable = new Set<string>();
 let unreadableV2 = 0;
+/** What is known about those songs. Replaced, never mutated. */
+let damaged: DamagedSong[] = [];
 let writeProblem: StorageProblem | null = null;
 let openId: string | null = null;
 /** The song as it was handed to the editor. */
@@ -71,6 +74,9 @@ export const loadFolders = (): string[] => folders;
 export const loadTrash = (): TrashedSong[] => trash;
 /** Records that this version cannot read. They are left on disk untouched. */
 export const unreadableCount = () => unreadable.size + unreadableV2;
+/** A stored song that cannot be read, by the name it had, with how many of its versions can. */
+export interface DamagedSong { id: string; name: string; versions: number }
+export const damagedSongs = (): DamagedSong[] => damaged;
 export const storageIsPersistent = () => db.persistent;
 /** Why songs are not reaching the disk, or null when they are. */
 export const storageProblem = (): StorageProblem | null => db.problem ?? writeProblem;
@@ -103,9 +109,11 @@ const noteProblem = (p: StorageProblem | null) => { if (writeProblem !== p) { wr
 // ---------- records ----------
 
 type Stored = Record<string, unknown> | undefined;
+const formatIn = (x: unknown) => { const v = (x as Stored)?.schemaVersion; return typeof v === 'number' ? v : 0; };
+export const OLDER_LABEL = 'The last version that StageWrite 4 can open';
 const revOf = (x: unknown) => { const r = (x as Stored)?.rev; return typeof r === 'number' ? r : 0; };
 const writerOf = (x: unknown) => { const b = (x as Stored)?.by; return typeof b === 'string' ? b : undefined; };
-const record = (p: Project, rev: number) => ({ ...p, rev, by: tab });
+const record = (p: Project, rev: number) => ({ ...stamped(p), rev, by: tab });
 
 /** True when nothing but the open section differs. Cheap: songs are immutable, so parts are compared by identity. */
 export const sameWork = (a: Project, b: Project): boolean =>
@@ -141,12 +149,12 @@ type Verdict = 'saved' | 'conflict' | 'deleted' | 'unreadable';
  */
 async function writeSongs(items: { song: Project; expected: number; viewOnly?: boolean }[], more: Change[] = []): Promise<Map<string, Verdict>> {
   const verdicts = new Map<string, Verdict>();
-  const written = new Map<string, number>();
+  const written = new Map<string, number>(), older = new Map<string, unknown>();
   await db.change([...items.map(({ song, expected, viewOnly }): Change => ({
     store: 'songs', key: song.id, decide: (cur) => {
       const rev = revOf(cur);
       const keep = (v: Verdict) => { verdicts.set(song.id, v); return undefined; };
-      const put = (next: number) => { verdicts.set(song.id, 'saved'); written.set(song.id, next); return record(song, next); };
+      const put = (next: number) => { verdicts.set(song.id, 'saved'); written.set(song.id, next); if (cur !== undefined && formatIn(cur) <= OLD_FORMAT) older.set(song.id, cur); return record(song, next); };
       if (cur === undefined) return expected ? keep('deleted') : put(1);
       if (rev !== expected || !revs.has(song.id)) {
         const there = parseProject(cur);
@@ -156,6 +164,11 @@ async function writeSongs(items: { song: Project; expected: number; viewOnly?: b
       }
       return put(viewOnly ? rev : rev + 1);
     },
+  })),
+  // The song as it was just before it first needed the new format, which an older StageWrite could not open.
+  ...items.filter(({ song }) => stamped(song).schemaVersion === FORMAT).map(({ song }): Change => ({
+    store: 'snapshots', key: `${song.id}:named:${'0'.repeat(15)}:format-${OLD_FORMAT}`,
+    decide: () => (older.has(song.id) ? { songId: song.id, at: Date.now(), label: OLDER_LABEL, kind: 'named', project: older.get(song.id) } : undefined),
   })), ...more]);
   for (const { song } of items) {
     const rev = written.get(song.id);
@@ -381,6 +394,7 @@ async function reread(ids: string[]) {
 const refresh = (ids: string[]) => queue(async () => {
   await reread(ids);
   await readShelves();
+  await describeDamaged();
   publish();
   for (const id of ids) {
     if (bases.get(id) === undefined || bases.get(id) === (revs.get(id) ?? 0)) continue;
@@ -390,6 +404,19 @@ const refresh = (ids: string[]) => queue(async () => {
   }
 });
 export const checkOpenSong = () => (openId && db.persistent ? refresh([openId]) : Promise.resolve());
+
+/** Look at the records that cannot be read for what can still be said about them. They are only ever read. */
+async function describeDamaged() {
+  if (!unreadable.size && !damaged.length) return;
+  const next: DamagedSong[] = [];
+  for (const id of unreadable) {
+    const raw = await db.get('songs', id).catch(() => undefined) as { name?: unknown } | undefined;
+    const versions = await listSnapshots(id).catch(() => []);
+    const name = typeof raw?.name === 'string' && raw.name.trim() ? raw.name.trim().slice(0, LIMITS.name) : versions[0]?.project.name;
+    next.push({ id, name: name ?? 'A song without a name', versions: versions.length });
+  }
+  damaged = next.sort((a, b) => a.name.localeCompare(b.name));
+}
 
 // ---------- deleting ----------
 
@@ -507,7 +534,7 @@ export async function listUserTemplates(): Promise<UserTemplate[]> {
   }).sort((a, b) => a.name.localeCompare(b.name));
 }
 export async function putUserTemplates(items: UserTemplate[]): Promise<boolean> {
-  try { await db.change(items.map((t): Change => ({ store: 'meta', key: TEMPLATE + t.id, decide: () => t }))); return db.persistent; } catch (e) { noteProblem(problemOf(e)); return false; }
+  try { await db.change(items.map((t): Change => ({ store: 'meta', key: TEMPLATE + t.id, decide: () => ({ ...t, project: stamped(t.project) }) }))); return db.persistent; } catch (e) { noteProblem(problemOf(e)); return false; }
 }
 export async function removeUserTemplate(id: string): Promise<boolean> {
   try { await db.remove('meta', TEMPLATE + id); return true; } catch { return false; }
@@ -524,7 +551,7 @@ const NO_BASE = -1;
 
 /** Synchronous copy of unsaved work. False when it did not fit. */
 export function writeJournal(p: Project, closing = false): boolean {
-  const j: Journal = { project: p, tab, base: db.persistent ? bases.get(p.id) ?? revs.get(p.id) ?? 0 : NO_BASE, closing };
+  const j: Journal = { project: stamped(p), tab, base: db.persistent ? bases.get(p.id) ?? revs.get(p.id) ?? 0 : NO_BASE, closing };
   const ok = safeSet(journalKey(p.id), JSON.stringify(j));
   if (ok) journaled.set(p.id, p);
   return ok;
@@ -742,6 +769,7 @@ export async function initLibrary(): Promise<StartReport> {
   // Held until the page goes away, to tell other tabs that this one is alive.
   try { void navigator.locks.request(tabLock(tab), () => new Promise(() => {})).catch(() => {}); } catch { /* unsupported */ }
   listening = true;
+  await describeDamaged();
   if (missed.length) await refresh(missed).catch(() => {});
   publish();
   return report;
@@ -760,7 +788,8 @@ export const setCurrentId = (id: string) => { sessionSet(CURRENT, id); safeSet(C
 /** 'named' versions were asked for by the user and are only ever removed by the user. */
 export type SnapshotKind = 'auto' | 'named';
 export interface Snapshot { id: string; songId: string; at: number; label: string; kind: SnapshotKind; project: Project }
-const AUTO_PER_SONG = 20;
+export const AUTO_RECENT = 20;
+const DAY = 86_400_000;
 const snapshotKey = (songId: string, kind: SnapshotKind, at: number) => `${songId}:${kind}:${String(at).padStart(15, '0')}:${uid()}`;
 
 /** Versions kept before keys said which song they belong to. */
@@ -785,6 +814,22 @@ export async function listSnapshots(songId: string): Promise<Snapshot[]> {
   }).sort((a, b) => b.at - a.at);
 }
 
+/**
+ * The automatic versions that are let go, of a list of keys from old to new. The last few always stay. Of
+ * the others, the last of each day stays for a month, and the last of each week for a year.
+ */
+function tooMany(keys: string[], now: number): string[] {
+  const later = new Set<string>(), out: string[] = [];
+  for (const [i, key] of [...keys].reverse().entries()) {
+    const at = Number(key.split(':').at(-2)), age = now - at, d = new Date(at);
+    const day = Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY);
+    const span = age < 31 * DAY ? `day ${day}` : age < 366 * DAY ? `week ${Math.floor((day + 3) / 7)}` : null;
+    if (i >= AUTO_RECENT && (!span || later.has(span))) out.push(key);
+    if (span) later.add(span);
+  }
+  return out;
+}
+
 /** Keep a version of a song. An automatic one is skipped when nothing has changed since the last. */
 export async function addSnapshot(project: Project, label: string, kind: SnapshotKind = 'auto'): Promise<boolean> {
   const { id: songId } = project;
@@ -795,9 +840,9 @@ export async function addSnapshot(project: Project, label: string, kind: Snapsho
       if (last && sameSong(last, project)) return db.persistent;
     }
     const at = Date.now();
-    const full = kind === 'auto' ? autos.slice(0, Math.max(0, autos.length + 1 - AUTO_PER_SONG)) : [];
+    const full = kind === 'auto' ? tooMany([...autos, snapshotKey(songId, 'auto', at)], at) : [];
     await db.change([
-      { store: 'snapshots', key: snapshotKey(songId, kind, at), decide: () => ({ songId, at, label, kind, project }) },
+      { store: 'snapshots', key: snapshotKey(songId, kind, at), decide: () => ({ songId, at, label, kind, project: stamped(project) }) },
       ...full.map((key): Change => ({ store: 'snapshots', key, decide: () => null })),
     ]);
     return db.persistent;
@@ -858,4 +903,13 @@ export async function unreadableDump(): Promise<{ songs: unknown[]; version2: un
   const found: unknown[] = [];
   for (const id of unreadable) found.push(await db.get('songs', id).catch(() => ({ id, error: 'The browser could not read this record.' })));
   return { songs: found, version2: damagedV2() };
+}
+
+// ---------- things to remember on this device ----------
+
+const SETTING = 'setting:';
+/** For what localStorage cannot hold, such as permission to use a folder. */
+export const readSetting = (key: string): Promise<unknown> => db.get('meta', SETTING + key).catch(() => undefined);
+export async function writeSetting(key: string, value: unknown): Promise<boolean> {
+  try { if (value === undefined) await db.remove('meta', SETTING + key); else await db.change([{ store: 'meta', key: SETTING + key, decide: () => value }]); return db.persistent; } catch { return false; }
 }

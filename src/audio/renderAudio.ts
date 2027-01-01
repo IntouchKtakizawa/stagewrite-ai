@@ -4,10 +4,11 @@ import { getAsset } from '../state/assets';
 import type { AudioClip } from '../state/daw';
 import type { Project } from '../state/schema';
 import type { Arrangement } from './arrange';
-import { isPlain, loadAsset, loadBuffer, moved } from './clips/buffers';
+import { isPlain, loadAsset, loadBuffer, moved, shapeName } from './clips/buffers';
 import { chainTail, effectOf } from './fx/registry';
 import { loadPatches } from './instruments';
 import { deskOf, type DeskSpec } from './mix';
+import { WARM_UP } from './master';
 import { Player, seeded, type ChannelMix } from './player';
 import { loadSamples, pathsFor } from './samples';
 import { encodeWav, peakOf, type BitDepth } from './wav';
@@ -65,7 +66,7 @@ export async function memoryNeeded(clips: readonly AudioClip[], seconds: number,
   const seen = new Set<string>();
   let total = seconds * rate * 2 * 4 * 2;
   for (const c of clips) {
-    const key = `${c.asset} ${isPlain(c) ? '' : JSON.stringify([c.reverse, c.mono, c.stretch, c.pitch, c.warp, moved(c)])}`;
+    const key = shapeName(c);
     if (seen.has(key)) continue;
     seen.add(key);
     const a = await getAsset(c.asset);
@@ -87,7 +88,7 @@ export async function renderPcm(arr: Arrangement, o: RenderOptions): Promise<Flo
   const tail = o.tail ?? tailOf(o.project);
   const frames = Math.round((seconds + tail) * o.sampleRate);
   // Room for effects that answer late. How late is known once they are in place.
-  const spare = Math.round(o.sampleRate * 0.5);
+  const spare = Math.round(o.sampleRate * (0.5 + WARM_UP));
   // Muted parts need no work at all.
   const quiet = (mix: Record<string, ChannelMix>) => (channel: string) => { const m = mix[channel]; return !!m && !m.key && (m.silent || (m.gain === 0 && !spec?.strips[channel]?.sends.some((x) => x.pre))); };
   const silent = quiet(o.mix), unmixed = quiet(o.whole ?? o.mix);
@@ -127,10 +128,11 @@ export async function renderPcm(arr: Arrangement, o: RenderOptions): Promise<Flo
   const absent = heard.flatMap(([id, s]) => { if (s.inserts.length) player.desk.stereo(id); return s.inserts.filter((i) => i.on && !player.desk.node(id, i.id)); });
   if (absent.length && !broken) throw new Error(`This song uses ${absent.length === 1 ? 'an effect that is' : 'effects that are'} not available here (${[...new Set(absent.map((i) => effectOf(i.type)?.name ?? i.type))].join(', ')}), so the export would not sound like the song. Bypass or remove ${absent.length === 1 ? 'it' : 'them'} and try again.`);
   player.patches = patches;
+  player.setMoves(arr.moves);
   const skip = Math.round(player.desk.latency * o.sampleRate);
   player.out.connect(ctx.destination);
   const at0 = tempo.seconds(from), timeOf = (tick: number) => tempo.seconds(tick) - at0;
-  player.desk.prime(from, 0);
+  player.prime(from, 0);
   for (const c of clips) {
     const time = timeOf(c.start), into = Math.max(0, -time), buffer = sounds.get(c);
     if (buffer) player.clip(c, buffer, Math.max(0, time), into, seconds - Math.max(0, time));
@@ -139,7 +141,7 @@ export async function renderPcm(arr: Arrangement, o: RenderOptions): Promise<Flo
   let next = 0;
   const schedule = (until: number) => {
     const to = Math.min(end, tempo.after(from, until));
-    player.desk.automate(lined, to, timeOf);
+    player.automate(lined, to, timeOf);
     lined = to;
     while (next < notes.length && timeOf(notes[next].tick) < until) {
       const n = notes[next++], time = timeOf(n.tick);
@@ -188,8 +190,8 @@ export async function renderPcm(arr: Arrangement, o: RenderOptions): Promise<Flo
 export interface WavResult { blob: Blob; seconds: number; /** Highest sample before conversion, where 1 is full scale. */ peak: number; /** Samples above full scale, which 16 and 24 bits cut off. */ over: number }
 
 /** Peak of a finished render. Rejects sound that no file can hold. */
-export function measure(pcm: readonly Float32Array[]) {
-  const m = peakOf(pcm);
+export const measure = (pcm: readonly Float32Array[]) => valid(peakOf(pcm));
+export function valid<T extends { peak: number }>(m: T): T {
   if (!Number.isFinite(m.peak)) throw new Error('An effect produced sound that is not valid, so nothing was saved. Bypass the effects one by one to find it.');
   return m;
 }

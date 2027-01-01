@@ -9,9 +9,10 @@ import { pitchName } from '../pianoroll/names';
 import { chopSample } from './actions';
 import { Dial, Toggle } from './Dial';
 import { Keyboard } from './Keyboard';
-import { importSounds, touchSound } from './library';
+import { fileSays, importSounds, touchSound } from './library';
 import { LEAST } from './make';
-import { panName, paramDef, SAMPLER_PARAMS, withParams } from './params';
+import { MicButton } from './MicButton';
+import { panName, paramDef, paramsFrom, SAMPLER_PARAMS, saysParams, withParams } from './params';
 import { hasTrack, sayImport, setPatch } from './patch';
 import { Head, MissingSound } from './shared';
 import { useNotes } from './useNotes';
@@ -25,19 +26,20 @@ const HANDLES = [['start', 'Start', 'start'], ['end', 'End', 'end'], ['loopStart
 /** One sound played over the keyboard. */
 export function KeysEditor({ track, patch }: { track: Track; patch: SamplerPatch }) {
   const studio = useStudio(), { toast, api, flats } = studio, assetId = assetIn(patch.sound), sound = useWave(assetId);
-  const [armed, setArmed] = useState(false), [snap, setSnap] = useState(true), [draft, setDraft] = useState<Record<string, number> | null>(null);
-  const snapTo = useSnap(sound.buffer, snap), notes = useNotes(studio, track, patch, armed), seconds = sound.info?.seconds ?? 0, least = seconds ? Math.min(0.5, LEAST / seconds) : 0.0005;
+  const [snap, setSnap] = useState(true), [draft, setDraft] = useState<Record<string, number> | null>(null);
+  const snapTo = useSnap(sound.buffer, snap), notes = useNotes(patch), seconds = sound.info?.seconds ?? 0, least = seconds ? Math.min(0.5, LEAST / seconds) : 0.0005;
   const p = useMemo(() => fillParams(SAMPLER_PARAMS, (draft ? withParams(patch, draft, least) : patch).params), [patch, draft, least]);
   const set = (change: Record<string, number>, key?: string) => setPatch(studio, track.id, (x) => (x.type === 'sampler' ? withParams(x, change, least) : x), key);
 
-  const change = (id: string) => {
+  const change = async (id: string) => {
+    const said = await fileSays(id).catch(() => ({}));
     if (!hasTrack(studio, track.id)) return;
-    const after = setPatch(studio, track.id, (x) => (x.type === 'sampler' ? withParams({ ...x, sound: `asset:${id}` }, { start: 0, end: 1, loopStart: 0, loopEnd: 1 }) : x));
+    const after = setPatch(studio, track.id, (x) => (x.type === 'sampler' ? withParams({ ...x, sound: `asset:${id}` }, { start: 0, end: 1, loopStart: 0, loopEnd: 1, ...paramsFrom(said) }) : x));
     void touchSound(id);
-    toast('Changed the sound of this instrument', { label: 'Undo', run: () => { api.undoIfLatest(after); } });
+    toast(`Changed the sound of this instrument${saysParams(said)}`, { label: 'Undo', run: () => { api.undoIfLatest(after); } });
   };
-  const files = async (list: File[]) => { const r = await importSounds(list.slice(0, 1)); sayImport(toast, r); const got = r.added[0] ?? r.known[0]; if (got) change(got.id); };
-  const { on: over, drop } = useSoundDrop((d) => { if (d.assetId) change(d.assetId); else if (d.files) void files(d.files); });
+  const files = async (list: File[]) => { const r = await importSounds(list.slice(0, 1)); sayImport(toast, r); const got = r.added[0] ?? r.known[0]; if (got) await change(got.id); };
+  const { on: over, drop } = useSoundDrop((d) => { if (d.assetId) void change(d.assetId); else if (d.files) void files(d.files); });
   const { start, end, loop, loopStart, loopEnd } = p;
   // What does not play is covered, and the part that repeats is marked.
   const paint = useCallback((view: View) => (ctx: CanvasRenderingContext2D, w: number, h: number, token: (n: string) => string) => {
@@ -54,10 +56,10 @@ export function KeysEditor({ track, patch }: { track: Track; patch: SamplerPatch
   };
   return (
     <div className="sm" tabIndex={-1} aria-label="Sampler editor" role="region">
-      <Head track={track} patch={patch} assetId={assetId} armed={armed} onArm={setArmed} items={[{ id: 'chop', label: 'Cut this sound into pads', hint: 'New track', rule: true, disabled: sound.state !== 'ready', run: () => { if (assetId) chopSample(assetId); } }]} />
+      <Head track={track} patch={patch} assetId={assetId} items={[{ id: 'chop', label: 'Cut this sound into pads', hint: 'New track', rule: true, disabled: sound.state !== 'ready', run: () => { if (assetId) chopSample(assetId); } }]} />
       <div className={`sm-body keys ${over ? 'over' : ''}`} {...drop}>
         <div className="sm-main">
-          {!assetId || sound.state === 'missing' ? <MissingSound name={sound.info?.name ?? null} onPick={change} onFiles={(f) => void files(f)} /> : !sound.wave ? <div className="pane-loading" role="status">Loading the sound…</div> : (
+          {!assetId || sound.state === 'missing' ? <MissingSound name={sound.info?.name ?? null} onPick={(id) => void change(id)} onFiles={(f) => void files(f)} /> : !sound.wave ? <div className="pane-loading" role="status">Loading the sound…</div> : (
             <WaveView key={assetId} wave={sound.wave} label="Sound" over={paint}
               tools={<>
                 <Toggle on={p.loop >= 0.5} label="Loop" title="Repeat the marked part for as long as the key is down" onChange={(on) => set({ loop: on ? 1 : 0 })} />
@@ -70,6 +72,8 @@ export function KeysEditor({ track, patch }: { track: Track; patch: SamplerPatch
               ))}
             </WaveView>
           )}
+          <MicButton owner={`keys ${track.id}`} label="Record a new sound" title="Record the microphone and play it over the keyboard" onTake={({ sound: s }) => { if (hasTrack(studio, track.id)) void change(s.id); else toast(`“${s.name}” is stored in My Sounds. Its track is not in the open song.`, undefined, true); }}
+            replaces={assetId ? { title: 'Record a new sound', text: 'The recording takes the place of the sound of this instrument. The old sound is not deleted.' } : null} />
           <Keyboard key={track.id} notes={notes} root={Math.round(p.root)} flats={flats} />
           <div className="sm-groups">
             {GROUPS.map((g) => (

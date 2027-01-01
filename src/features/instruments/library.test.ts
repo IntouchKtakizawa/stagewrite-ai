@@ -18,6 +18,14 @@ describe('the list of instruments', () => {
     expect(names('organ')[0].startsWith('Organ')).toBe(true);
     expect(search(FACTORY, '  ')).toBe(FACTORY);
   });
+  it('is also searched by common names that are not shown', () => {
+    expect(names('supersaw').sort()).toEqual(['Dark seven-saw lead', 'Seven-saw lead', 'Seven-saw pad']);
+    expect(names('303')).toEqual(['Squelching saw bass', 'Squelching square bass']);
+    expect(names('reese')).toEqual(['Slow beating bass', 'Phasing dark bass']);
+    expect(names('contrabass')).toContain('Synth solo double bass');
+    expect(names('upright bass')).toEqual(expect.arrayContaining(['Modelled upright bass', 'Synth solo double bass']));
+    expect(names('fm bass')).toContain('Solid digital bass');
+  });
   it('reads presets of the user, and leaves out what is damaged', () => {
     const o = { id: 'a', name: 'Mine', created: 1, home: 48, patch: entry('piano-tape').patch };
     expect(parseOwn(JSON.parse(JSON.stringify(o)))).toEqual(o);

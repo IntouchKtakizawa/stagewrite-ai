@@ -4,9 +4,10 @@ import { useSyncExternalStore } from 'react';
 import { analyse } from '../../audio/analysis/run';
 import type { Analysis } from '../../audio/analysis';
 import { engine } from '../../audio/engine';
+import { readWavInfo, type WavInfo } from '../../audio/loops/wavInfo';
 import { forgetAsset, importAudio, loadAsset } from '../../audio/clips/buffers';
 import { uid } from '../../music/theory';
-import { deleteAssets, dropAudio, getAsset, listAssets, listAudio, onAssets, readAudio, writeAudio, type AssetInfo } from '../../state/assets';
+import { assetBytes, deleteAssets, dropAudio, getAsset, listAssets, listAudio, onAssets, readAudio, writeAudio, type AssetInfo } from '../../state/assets';
 import { parsePatch, type Patch } from '../../state/daw';
 import { otherTabsOpen } from '../../state/library';
 import type { Project } from '../../state/project';
@@ -30,6 +31,11 @@ export interface SoundMeta {
   key: MusicalKey | null;
   /** What was found by listening. Null when that has not been done. */
   heard: Analysis | null;
+  /** What the file itself says, and whether anyone has looked. */
+  said: WavInfo | null;
+  read: boolean;
+  /** The user does not want what the file says. */
+  ignored: boolean;
 }
 export interface Sound { info: AssetInfo; meta: SoundMeta }
 
@@ -37,6 +43,12 @@ const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 
 const text = (x: unknown, max: number) => (typeof x === 'string' ? x.trim().slice(0, max) : '');
 const number = (x: unknown, lo: number, hi: number) => (typeof x === 'number' && Number.isFinite(x) && x >= lo && x <= hi ? x : null);
 const keyFrom = (x: unknown): MusicalKey | null => (isObj(x) && Number.isInteger(x.tonic) && number(x.tonic, 0, 11) !== null && (x.mode === 'major' || x.mode === 'minor') ? { tonic: x.tonic as number, mode: x.mode } : null);
+
+function saidFrom(x: unknown): WavInfo | null {
+  if (!isObj(x)) return null;
+  const root = number(x.root, 0, 127), bpm = number(x.bpm, 20, 400), a = isObj(x.loop) ? number(x.loop.start, 0, 1) : null, b = isObj(x.loop) ? number(x.loop.end, 0, 1) : null, cues = Array.isArray(x.cues) ? x.cues.filter((c): c is number => number(c, 0, 1) !== null) : [];
+  return { ...(root !== null ? { root } : {}), ...(bpm !== null ? { bpm } : {}), ...(a !== null && b !== null && a < b ? { loop: { start: a, end: b } } : {}), ...(cues.length ? { cues } : {}) };
+}
 
 /** Words in a file name that say what it is. Only a first guess, which the user can change. */
 export function guessCategory(info: Pick<AssetInfo, 'name' | 'seconds' | 'source'>): Category | '' {
@@ -58,11 +70,14 @@ export function parseMeta(x: unknown, info: Pick<AssetInfo, 'id' | 'name' | 'sec
     category: r.category === '' || CATEGORIES.includes(r.category as Category) ? r.category as Category | '' : guessCategory(info),
     folder: text(r.folder, 40), tags: Array.isArray(r.tags) ? [...new Set(r.tags.map((t) => text(t, 24)).filter(Boolean))].slice(0, 20) : [],
     favourite: r.favourite === true, used: number(r.used, 0, Infinity) ?? 0, bpm: number(r.bpm, 20, 400), key: keyFrom(r.key), heard,
+    said: saidFrom(r.said), read: r.read === true, ignored: r.ignored === true,
   };
 }
 
-/** Tempo and key as they are shown: the user's word, or an estimate that says it is one. */
-export const tempoOfSound = (m: SoundMeta) => (m.bpm !== null ? { bpm: m.bpm, estimated: false } : m.heard?.tempo ? { bpm: m.heard.tempo.bpm, estimated: true } : null);
+/** What the file says, unless the user does not want it. */
+export const saidOf = (m: SoundMeta): WavInfo => (m.ignored ? {} : m.said ?? {});
+/** Tempo and key as they are shown: the user's word, what the file says, or an estimate that says it is one. */
+export const tempoOfSound = (m: SoundMeta) => (m.bpm !== null ? { bpm: m.bpm, estimated: false } : saidOf(m).bpm ? { bpm: saidOf(m).bpm!, estimated: false } : m.heard?.tempo ? { bpm: m.heard.tempo.bpm, estimated: true } : null);
 export const keyOfSound = (m: SoundMeta) => (m.key ? { ...m.key, estimated: false } : m.heard?.key ? { tonic: m.heard.key.tonic, mode: m.heard.key.mode, estimated: true } : null);
 
 // ---------- the list on screen ----------
@@ -162,6 +177,17 @@ export async function deleteSound(id: string, open: Project, undo: readonly Proj
 
 // ---------- listening ----------
 
+/** What the file says about itself. Looked up once for each sound, also for those that were here before the app could read it. */
+export async function fileSays(id: string): Promise<WavInfo> {
+  const info = await getAsset(id);
+  if (!info) return {};
+  const kept = parseMeta(await readAudio('sounds', `sound:${id}`), info);
+  if (kept.read) return saidOf(kept);
+  const bytes = await assetBytes(id), said = bytes ? readWavInfo(bytes) : null;
+  await changeSound(id, () => ({ said, read: true })).catch(() => { /* looked up again next time */ });
+  return said ?? {};
+}
+
 const listening = new Map<string, Promise<Analysis | null>>();
 /** What can be heard in a sound. Done once for each sound and then remembered with it. Null when the sound is not here. */
 export function listenTo(id: string): Promise<Analysis | null> {
@@ -170,6 +196,7 @@ export function listenTo(id: string): Promise<Analysis | null> {
     p = (async () => {
       const info = await getAsset(id);
       if (!info) return null;
+      await fileSays(id);
       const kept = parseMeta(await readAudio('sounds', `sound:${id}`), info).heard;
       if (kept) return kept;
       const buffer = await loadAsset(id, engine.ensure().sampleRate);

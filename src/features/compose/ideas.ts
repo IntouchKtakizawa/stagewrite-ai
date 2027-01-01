@@ -10,7 +10,7 @@ import type { NoteEvent } from '../../music/notes';
 import { barTicks, type TimeSignature } from '../../music/timing';
 import { noteName, prefersFlats, uid, type Chord, type Complexity } from '../../music/theory';
 import { pitchName } from '../pianoroll/names';
-import { LIMITS, partNotes, sectionSig, sectionTicks, updatePlayback, type Project, type Section, type Track } from '../../state/project';
+import { LIMITS, partNotes, sectionKey, sectionSig, sectionTicks, updatePlayback, withChords, type Project, type Section, type Track } from '../../state/project';
 
 export type WriteKind = 'chords' | 'melody' | 'harmony' | 'bass' | 'accompaniment' | 'variation';
 export type Where = 'section' | 'loop' | 'selection';
@@ -70,7 +70,7 @@ export function pitchRange(r: ComposeRequest, track: Track): [number, number] {
 export function writeIdea(p: Project, r: ComposeRequest, seed: number): Written {
   const s = p.sections[sectionIndex(p, r.sectionId)];
   if (!s) return { reason: 'This section is no longer in the song.' };
-  const { tonic, mode } = p, ts = sectionSig(p, s), o = r.options, bar = barTicks(ts);
+  const { tonic, mode } = sectionKey(p, s), ts = sectionSig(p, s), o = r.options, bar = barTicks(ts);
   if (r.kind === 'chords') {
     const melody = o.fit ? partNotes(s, o.fit) : undefined;
     const written = writeChords(s.chords, {
@@ -143,7 +143,7 @@ export function applyIdea(p: Project, r: ComposeRequest, idea: Idea, how: Placin
   const into = (fn: (s: Section) => Section): Project => ({ ...p, sections: p.sections.map((s, i) => (i === at ? fn(s) : s)) });
   if (isChordIdea(idea)) {
     const chords = idea.chords.map((c): Chord => (c.id ? (c as Chord) : { ...c, id: uid() }));
-    return { project: into((s) => ({ ...s, chords, bars: r.where === 'section' ? idea.bars : s.bars })), noteIds: [], chordId: chords[idea.fresh.indexOf(true)]?.id ?? null };
+    return { project: withChords(p, into((s) => ({ ...s, chords, bars: r.where === 'section' ? idea.bars : s.bars }))), noteIds: [], chordId: chords[idea.fresh.indexOf(true)]?.id ?? null };
   }
   const known = p.tracks.some((t) => t.id === r.trackId);
   if (!known && !r.newTrack) return { reason: 'That track is no longer in the song.' };
@@ -173,7 +173,7 @@ export const bandIsPlaying = (p: Project, kind: WriteKind): boolean => {
 export function basis(p: Project, r: ComposeRequest): string {
   const s = p.sections[sectionIndex(p, r.sectionId)];
   if (!s) return 'gone';
-  const { tonic, mode, timeSig } = p, ts = sectionSig(p, s);
+  const { timeSig } = p, { tonic, mode } = sectionKey(p, s), ts = sectionSig(p, s);
   const slim = (n: NoteEvent) => [n.start, n.dur, n.pitch];
   const harmony = s.chords.map((c) => [c.root, c.quality, c.bass ?? null, c.beats]);
   const base = [tonic, mode, ts.num, ts.den];
@@ -196,8 +196,9 @@ export function basis(p: Project, r: ComposeRequest): string {
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** What an idea holds, in words that can be checked against the notes. */
-export function describe(p: Project, r: ComposeRequest, idea: Idea, flats = prefersFlats(p.tonic, p.mode)): string {
-  const key = { tonic: p.tonic, mode: p.mode };
+export function describe(p: Project, r: ComposeRequest, idea: Idea, flats?: boolean): string {
+  const s = p.sections[sectionIndex(p, r.sectionId)], key = sectionKey(p, s);
+  flats ??= prefersFlats(key.tonic, key.mode);
   if (isChordIdea(idea)) {
     const fit = idea.fit === null ? '' : `${Math.round(idea.fit * 100)}% of the melody is on chord notes. `;
     const kept = idea.fresh.filter((f) => !f).length;
@@ -205,7 +206,7 @@ export function describe(p: Project, r: ComposeRequest, idea: Idea, flats = pref
   }
   const { notes } = idea, pitches = notes.map((n) => n.pitch);
   const lo = Math.min(...pitches), hi = Math.max(...pitches);
-  const s = p.sections[sectionIndex(p, r.sectionId)], spans = chordSpans(s?.chords ?? []);
+  const spans = chordSpans(s?.chords ?? []);
   const compass = lo === hi ? `all on ${pitchName(lo, flats)}` : `${pitchName(lo, flats)} to ${pitchName(hi, flats)}`;
   const onChord = notes.filter((n) => tonesOf(chordAt(spans, n.start), key).has(pcOf(n.pitch))).length;
   const last = [...notes].sort((a, b) => a.start - b.start || a.pitch - b.pitch).at(-1)!;

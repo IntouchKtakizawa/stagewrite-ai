@@ -55,7 +55,9 @@ describe('where the bars are', () => {
     expect(snapToGrid(metres, AT3 + 1000, 'bar')).toBe(AT3 + SHORT);
     expect(snapToGrid(metres, AT6 + 500, 'pulse')).toBe(AT6 + 720);
     const cut = metresFrom([{ start: 0, ts: COMMON_TIME }, { start: BAR + 960, ts: THREE_FOUR }], COMMON_TIME);
-    expect(snapToGrid(cut, BAR + 959, 'bar')).toBe(BAR);
+    // The change is a line of the grid, also when it is nearer than the bar line before it.
+    expect(snapToGrid(cut, BAR + 959, 'bar')).toBe(BAR + 960);
+    expect(snapToGrid(cut, BAR + 400, 'bar')).toBe(BAR);
     expect(snapToGrid(cut, BAR + 959, 'pulse')).toBe(BAR + 960);
     // The bar that was cut short still has a number.
     expect(barAt(cut, BAR + 960).bar).toBe(2);
@@ -90,19 +92,34 @@ describe('what is played', () => {
 });
 
 describe('changing a metre', () => {
-  it('refills whole-bar chords and leaves notes where they are', () => {
-    let p = song();
-    const track = p.tracks[0].id, note = makeNote({ vel: 90, pitch: 60, start: 1900, dur: 240 });
-    p = setPart(p, 0, track, [note]);
-    const q = setSectionTimeSignature(p, 0, THREE_FOUR);
+  it('refills whole-bar chords, and takes them back', () => {
+    const p = song(), q = setSectionTimeSignature(p, 0, THREE_FOUR);
     expect(q.sections[0].chords.map((c) => c.beats)).toEqual([3, 3]);
-    expect(q.sections[0].notes[track]).toEqual([note]);
     expect(sectionTicks(q.sections[0], q.timeSig)).toBe(2 * SHORT);
     const back = setSectionTimeSignature(q, 0, null);
     expect('timeSig' in back.sections[0]).toBe(false);
-    expect(back.sections[0].chords).toEqual(p.sections[0].chords);
+    expect(back.sections[0]).toEqual(p.sections[0]);
     expect(setSectionTimeSignature(p, 0, null)).toBe(p);
     expect(setSectionTimeSignature(p, 1, { num: 3, den: 4 })).toBe(p);
+  });
+  /** Eight bars of 4/4 with a chord on every bar and a melody whose last note is held to the end. */
+  const theme = (): Project => {
+    const p = song(), chords = Array.from({ length: 8 }, (_, i) => ({ ...chord(i, 4), id: `t${i}` }));
+    const notes = [...chords.flatMap((_, i) => (i < 7 ? [{ start: i * BAR, dur: 1440 }, { start: i * BAR + 1440, dur: 480 }] : [])), { start: 7 * BAR, dur: BAR }].map((n) => makeNote({ vel: 90, pitch: 60, ...n }));
+    return setPart({ ...p, sections: p.sections.map((s, i) => (i ? s : { ...s, bars: 8, chords })) }, 0, p.tracks[0].id, notes);
+  };
+  it.each([[7, 8, 10], [5, 8, 13], [3, 4, 11], [6, 8, 11], [2, 4, 16]] as const)('keeps chords and written notes together in %i/%i, and holds the last note to its end', (num, den, bars) => {
+    const p = theme(), was = renderArrangement(p), track = p.tracks[0].id;
+    const sounds = (a: typeof was) => a.notes.filter((n) => n.channel === track).map((n) => [n.tick, n.dur]);
+    for (const q of [setSectionTimeSignature(p, 0, { num, den }), setTimeSignature(p, { num, den })]) {
+      const [s] = q.sections, { timeSig: _own, ...rest } = s, length = bars * barTicks({ num, den });
+      expect(rest).toEqual({ ...p.sections[0], bars });
+      expect(sectionTicks(s, q.timeSig)).toBe(length);
+      // Every note, also the last one, sounds when and as long as it did.
+      expect(sounds(renderArrangement(q))).toEqual(sounds(was));
+      expect(layoutSong(q).segments[1].start).toBe(length);
+    }
+    expect(setSectionTimeSignature(setSectionTimeSignature(p, 0, { num, den }), 0, null).sections).toEqual(p.sections);
   });
   it('leaves a section with its own metre alone when the song changes', () => {
     const q = setTimeSignature(song(), SIX_EIGHT);

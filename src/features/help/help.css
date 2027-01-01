@@ -1,0 +1,51 @@
+.keys { padding: 0 16px 16px; }
+.keys-top { padding-top: 12px; background: var(--surface); }
+/* What has just changed, and the way back, stay in sight while the list moves under them. */
+@media (min-width: 768px) and (min-height: 600px) { .keys-top { position: sticky; top: 50px; z-index: 1; } }
+.keys-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.keys-bar .input { flex: 1 1 220px; }
+.keys-news { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: max(30px, var(--ctl)); margin: 6px 0; color: var(--muted); }
+.keys-list { columns: 2 320px; column-gap: 32px; }
+.keys-list section { margin-bottom: 18px; }
+.keys-list h3 { font-size: var(--t-lg); break-after: avoid; }
+.keys-list h3 + p { margin: 2px 0 0; break-after: avoid; }
+.keys-group { margin-top: 8px; }
+.keys-group h4 { margin: 0 0 4px; font-size: var(--t-sm); color: var(--muted); font-weight: 600; break-after: avoid; }
+.keys-group ul { list-style: none; margin: 0; padding: 0; }
+.keys-group li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 12px; border-top: 1px solid var(--line); break-inside: avoid; }
+.keys-group small { margin-left: 8px; font-size: var(--t-xs); }
+.keys-key { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; min-width: 44px; min-height: var(--ctl); align-items: center; padding: 2px 4px; border-radius: var(--r-1); }
+.keys-key:hover { background: var(--surface-2); }
+.keys-chooser { grid-column: 1 / -1; display: grid; gap: 8px; padding: 6px 0 12px; }
+.keys-chooser p { margin: 0; }
+.keys-chooser p:empty { display: none; }
+.keys-catch { justify-self: stretch; min-height: 44px; border: 1px dashed var(--control-line); border-radius: var(--r-2); background: var(--paper); }
+.keys-catch kbd { font-size: var(--t-md); }
+.keys-choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.keys-foot { margin: 0; }
+.keys-bar .btn[aria-pressed='true'] { background: var(--accent-soft); color: var(--accent-text); border-color: currentColor; }
+
+/* Help that stays beside the work */
+.help { position: fixed; z-index: 60; right: calc(12px + var(--safe-r)); bottom: calc(12px + var(--tabbar-h) + var(--safe-b)); width: 320px; max-width: calc(100vw - 24px); max-height: min(460px, 60dvh); overflow: auto; overscroll-behavior: contain; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-3); box-shadow: var(--lift); padding: 0 12px 12px; }
+.help[data-away] { right: auto; left: calc(12px + var(--safe-l)); }
+.help header { display: flex; align-items: center; gap: 6px; position: sticky; top: 0; padding: 8px 0; background: var(--surface); }
+.help h2 { flex: 1; font-size: var(--t-lg); }
+.help h2:focus { outline: none; }
+.help h3 { margin: 8px 0 2px; font-size: var(--t-sm); color: var(--muted); }
+.help-topics { list-style: none; margin: 0; padding: 0; }
+.help-topics li { border-top: 1px solid var(--line); }
+.help-topics button { width: 100%; min-height: max(32px, var(--ctl)); padding: 4px 6px; text-align: left; }
+.help-topics button:hover { background: var(--surface-2); }
+.help-steps { margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.help-steps li { counter-increment: step; display: grid; grid-template-columns: 20px 1fr auto; gap: 4px 8px; align-items: start; padding: 8px 0; border-top: 1px solid var(--line); }
+.help-steps li::before { content: counter(step); color: var(--muted); font: 500 var(--t-sm)/1.6 var(--font-mono); }
+.help-steps p { margin: 0; }
+.help-steps p[role='status'] { grid-column: 2 / -1; }
+[data-shown] { outline: 3px solid var(--accent) !important; outline-offset: -3px; }
+/* Messages come up in the same corner, so they make room. Not written with :has() on the body: then every change of the page would be a reason to style all of it again. */
+.help:not([data-away]) ~ .toasts { left: calc(16px + var(--safe-l)); right: auto; }
+@media (max-width: 767px) {
+  .help { left: 12px; right: 12px; width: auto; max-height: 42dvh; }
+  .help[data-away] { left: 12px; right: 12px; bottom: auto; top: calc(8px + var(--safe-t)); }
+  .help:not([data-away]) ~ .toasts { left: 12px; right: 12px; bottom: auto; top: calc(8px + var(--safe-t)); }
+}

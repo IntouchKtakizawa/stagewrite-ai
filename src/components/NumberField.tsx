@@ -1,4 +1,5 @@
-import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { flushSync } from 'react-dom';
 
 interface Props {
   value: number;
@@ -23,6 +24,9 @@ export function NumberField({ value, min, max, step = 1, label, onChange, format
   const input = useRef<HTMLInputElement>(null);
   /** What the field showed when typing began. The text is rounded, so leaving it alone must not write it back. */
   const shown = useRef('');
+  /** Just reached. The text it shows then is another one, so it is selected once that is there: typing replaces it. */
+  const reached = useRef(false);
+  useLayoutEffect(() => { if (reached.current && text !== null) { reached.current = false; input.current?.select(); } }, [text]);
   const clamp = (v: number) => Math.min(max, Math.max(min, Math.round(v / step) * step));
 
   const down = (e: PointerEvent<HTMLInputElement>) => {
@@ -41,7 +45,8 @@ export function NumberField({ value, min, max, step = 1, label, onChange, format
   const up = () => {
     const d = drag.current;
     drag.current = null;
-    if (d && !d.moved) { input.current?.focus(); input.current?.select(); }
+    // What it shows changes with the focus, which would undo the selection if that came later.
+    if (d && !d.moved) { flushSync(() => input.current?.focus()); input.current?.select(); }
   };
   const key = (e: KeyboardEvent<HTMLInputElement>) => {
     const dir = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0;
@@ -59,6 +64,6 @@ export function NumberField({ value, min, max, step = 1, label, onChange, format
       aria-valuenow={value} aria-valuemin={min} aria-valuemax={max} aria-valuetext={format(value)} value={text ?? format(value)} autoComplete="off"
       onMouseDown={(e) => { if (document.activeElement !== e.currentTarget) e.preventDefault(); }}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; }}
-      onFocus={() => { shown.current = parse ? format(value) : String(value); setText(shown.current); }} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={key} />
+      onFocus={() => { reached.current = true; shown.current = parse ? format(value) : String(value); setText(shown.current); }} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={key} />
   );
 }

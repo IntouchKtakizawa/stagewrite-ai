@@ -31,5 +31,5 @@ export async function measureDelay(input: Input, to: AudioNode = input.ctx.desti
   const first = ctx.currentTime + 0.3, times = Array.from({ length: CLICKS }, (_, i) => first + i * GAP);
   for (const t of times) { const s = ctx.createBufferSource(); s.buffer = buffer; s.connect(to); s.start(t); }
   await new Promise((r) => { setTimeout(r, (first - ctx.currentTime + CLICKS * GAP + 0.1) * 1000); });
-  return agree(findClicks(await input.take(), times));
+  return agree(findClicks([...(await input.take()).values()][0] ?? { channels: [], from: 0, sampleRate: ctx.sampleRate, lost: 0, gaps: [] }, times));
 }

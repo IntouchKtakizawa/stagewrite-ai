@@ -1,17 +1,17 @@
 import { useMemo, useState } from 'react';
 import { keyLabel, useAllCommands } from './commands';
+import { findCommands } from './find';
+import { levelName, shows } from './levels';
+import { useLevel } from './studio';
 
 export function CommandPalette({ onClose }: { onClose: () => void }) {
-  const all = useAllCommands();
+  const all = useAllCommands(), level = useLevel();
   const [q, setQ] = useState('');
   const [at, setAt] = useState(0);
-  const hits = useMemo(() => {
-    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-    return all.filter((c) => c.enabled !== false && c.id !== 'help.palette' && words.every((w) => `${c.menu} ${c.label}`.toLowerCase().includes(w)));
-  }, [all, q]);
+  const hits = useMemo(() => findCommands(all, q, level), [all, q, level]);
   const cur = Math.min(at, hits.length - 1);
   // Close first: the command may open another dialog.
-  const pick = (i: number) => { const c = hits[i]; if (c) { onClose(); setTimeout(c.run, 0); } };
+  const pick = (i: number) => { const c = hits[i]; if (c && c.enabled !== false) { onClose(); setTimeout(() => (c.search ? c.search(q) : c.run()), 0); } };
   return (
     <div className="palette">
       <input data-autofocus className="palette-input" placeholder="Type a command" aria-label="Command" role="combobox" aria-expanded aria-controls="palette-list" aria-activedescendant={hits[cur] ? `cmd-${hits[cur].id}` : undefined}
@@ -23,11 +23,16 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
           else if (e.key === 'Enter') { e.preventDefault(); pick(cur); }
         }} />
       <ul id="palette-list" role="listbox" aria-label="Commands">
-        {hits.map((c, i) => (
-          <li key={c.id} id={`cmd-${c.id}`} role="option" aria-selected={i === cur} onPointerMove={() => setAt(i)} onClick={() => pick(i)}>
-            <span className="muted">{c.menu}</span><span>{c.label}</span>{c.keys?.[0] && <kbd>{keyLabel(c.keys[0])}</kbd>}
-          </li>
-        ))}
+        {hits.map((c, i) => {
+          const off = c.enabled === false, home = c.level ?? 'simple';
+          return (
+            <li key={c.id} id={`cmd-${c.id}`} role="option" aria-selected={i === cur} aria-disabled={off || undefined} onPointerMove={() => setAt(i)} onClick={() => pick(i)}>
+              <span className="muted">{c.menu}</span><span>{c.label}{off && c.why && <small className="muted">{c.why}</small>}</span>
+              {home !== 'simple' && <small className="palette-level" title={shows(level, home) ? `Part of ${levelName(home)}` : `Part of ${levelName(home)}. Choosing it shows more controls`}>{levelName(home)}</small>}
+              {c.keys?.[0] && <kbd>{keyLabel(c.keys[0])}</kbd>}
+            </li>
+          );
+        })}
         {!hits.length && <li className="muted" role="presentation">No command matches "{q}".</li>}
       </ul>
     </div>

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { IconX } from './Icons';
 
-export function Seg<T extends string | number>({ value, options, onChange, label }: { value: T; options: { value: T; label: ReactNode }[]; onChange: (v: T) => void; label?: string }) {
+export function Seg<T extends string | number>({ value, options, onChange, label }: { value: T; options: { value: T; label: ReactNode; title?: string }[]; onChange: (v: T) => void; label?: string }) {
   return (
     <div className="seg" role="group" aria-label={label}>
       {options.map((o) => (
-        <button key={String(o.value)} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>{o.label}</button>
+        <button key={String(o.value)} type="button" aria-pressed={o.value === value} title={o.title} onClick={() => onChange(o.value)}>{o.label}</button>
       ))}
     </div>
   );
@@ -13,10 +13,11 @@ export function Seg<T extends string | number>({ value, options, onChange, label
 
 export function Switch({ checked, onChange, label, desc }: { checked: boolean; onChange: (v: boolean) => void; label: string; desc?: string }) {
   return (
-    <div className="switch-row">
-      <div><div className="t">{label}</div>{desc && <div className="d">{desc}</div>}</div>
+    // A label, so that a click on the words counts as well.
+    <label className="switch-row">
+      <span><span className="t">{label}</span>{desc && <span className="d">{desc}</span>}</span>
       <button type="button" role="switch" aria-checked={checked} aria-label={label} className="switch" onClick={() => onChange(!checked)} />
-    </div>
+    </label>
   );
 }
 

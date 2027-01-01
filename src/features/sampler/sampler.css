@@ -31,6 +31,12 @@
 .sm-pad.empty kbd { color: inherit; }
 .sm-pad.lit kbd { color: inherit; }
 .sm-pad-name { font-size: var(--t-xs); line-height: 1.2; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sm-mic { display: flex; align-items: center; gap: var(--s-2); font-size: var(--t-sm); }
+.sm-mic .btn svg { flex: none; }
+.sm-mic .btn:not(.on) svg { color: var(--accent); }
+.sm-mic-level { flex: 1; min-width: 40px; max-width: 120px; height: 6px; overflow: hidden; background: var(--surface-3); border-radius: var(--r-1); }
+.sm-mic-level i { display: block; height: 100%; background: var(--text); transform: scaleX(0); transform-origin: left; }
+.sm-main > .sm-mic { padding: 0 var(--s-3) var(--s-2); }
 .sm-banks { display: flex; gap: 4px; }
 .sm-banks button { min-width: 32px; min-height: var(--ctl); font-size: var(--t-sm); border-radius: var(--r-1); color: var(--muted); border: 1px solid var(--control-line); padding: 0 8px; }
 .sm-banks button[aria-pressed='true'] { background: var(--text); color: var(--paper); border-color: var(--text); }
@@ -66,7 +72,9 @@
 .wv-handle.start::after, .wv-handle.end::after { background: var(--text); }
 .wv-handle.loop::before, .wv-handle.loop::after { background: var(--accent); }
 .wv-handle.loop span { top: auto; bottom: 14px; color: var(--accent-text); }
-@media (pointer: coarse) { .wv-handle { width: 32px; margin-left: -16px; } .wv-handle::before { left: 15px; } .wv-handle::after { left: 9px; width: 14px; height: 18px; } }
+@media (pointer: coarse) { .wv { flex: 1 0 auto; } .wv-handle { width: 32px; margin-left: -16px; } .wv-handle::before { left: 15px; } .wv-handle::after { left: 9px; width: 14px; height: 18px; }
+  /* The loop often begins and ends where the sound does. Each has its own half to hold. */
+  .wv-handle.loop { top: 50%; } .wv-handle.loop::before { top: -100%; pointer-events: none; } }
 
 .sm-slice { position: absolute; inset-block: 0; pointer-events: none; }
 .sm-slice span { position: absolute; top: 2px; left: 4px; font-size: var(--t-xs); color: var(--muted); }

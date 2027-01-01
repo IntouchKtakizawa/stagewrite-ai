@@ -28,3 +28,8 @@ export function noteOpened(id: string) {
   const all = { ...readOpened(), [id]: Date.now() };
   write(OPENED, Object.fromEntries(Object.entries(all).sort((a, b) => b[1] - a[1]).slice(0, KEEP)));
 }
+
+const TOLD = 'sw4:told-damaged';
+/** Songs that cannot be read and that the user has been told of. */
+export const readTold = (): string[] => { const ids = read(TOLD).ids; return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === 'string') : []; };
+export const writeTold = (ids: string[]) => write(TOLD, { ids: ids.slice(-KEEP) });

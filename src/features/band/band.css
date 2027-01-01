@@ -2,7 +2,8 @@
 .fader { position: relative; height: 18px; cursor: pointer; touch-action: pan-y; border-radius: var(--r-1); }
 .fader-track { position: absolute; left: 0; right: 0; top: 50%; height: 3px; margin-top: -1.5px; border-radius: 1.5px; background: var(--line-strong); }
 .fader-track::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--muted); clip-path: inset(0 calc(100% - var(--pos) * 100%) 0 0); }
-.fader-cap { position: absolute; top: 3px; bottom: 3px; left: calc(var(--pos) * (100% - 6px)); width: 6px; border-radius: 2px; background: var(--text); touch-action: none; }
+.fader-cap { position: absolute; top: 3px; bottom: 3px; left: calc(var(--pos) * (100% - 6px)); width: 6px; border-radius: 2px; background: var(--text); touch-action: pan-y; }
+.vertical > .fader-cap { touch-action: pan-x; }
 .fader.held, .knob.held { opacity: 0.5; cursor: default; }
 .inline-name { min-width: 0; width: calc(100% - 4px); height: 20px; padding: 0 4px; border: 0; border-radius: var(--r-1); background: var(--paper); box-shadow: 0 0 0 1.5px var(--accent); font-weight: 600; user-select: text; -webkit-user-select: text; }
 .inline-name:focus { outline: none; }
@@ -25,8 +26,8 @@
 .voice-name:hover { background: var(--surface-2); }
 .voice-name:active { background: var(--surface-3); }
 .voice .icon-btn { width: 24px; height: 24px; opacity: 0.75; }
-.step { position: relative; min-width: 0; border-radius: 2px; background: var(--surface-2); touch-action: pan-y; transition: background var(--fast); }
-.step.alt { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.step { position: relative; min-width: 0; border-radius: 2px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--control-line); touch-action: pan-y; transition: background var(--fast); }
+.step.alt { background: var(--surface); }
 .step:hover { background: var(--surface-3); }
 .step.on { background: color-mix(in srgb, var(--text) 68%, var(--paper)); box-shadow: none; }
 .step.on.strong { background: var(--text); }
@@ -48,3 +49,5 @@
   .step-pages { align-self: stretch; }
 }
 .band-note { margin: 0; padding: 8px 12px 0; font-size: var(--t-sm); line-height: 1.4; color: var(--muted); }
+/* High contrast takes the colours away, so an empty step needs a line and a hit needs to be filled. */
+@media (forced-colors: active) { .step { border: 1px solid GrayText; } .step.on, .step.on.strong { background: CanvasText; } }

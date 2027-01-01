@@ -37,6 +37,11 @@ export const eq3Fx: KernelEffect = {
     { id: 'midHz', name: 'Mid frequency', min: 200, max: 6000, def: 1000, unit: 'Hz', scale: 'log' },
     { id: 'highHz', name: 'High frequency', min: 2000, max: 16000, def: 8000, unit: 'Hz', scale: 'log' },
   ],
+  presets: [
+    { name: 'Warm', params: { low: 3, mid: -1.5, high: -3 } },
+    { name: 'Clear', params: { low: -3, mid: 1, high: 4, midHz: 2500 } },
+    { name: 'Less box', params: { mid: -5, midHz: 450 } },
+  ],
   create(sr) {
     const low = new Biquad(sr), mid = new Biquad(sr), high = new Biquad(sr), gains = [0, 1, 2].map(() => new Knob(sr)), hz = [0, 1, 2].map(() => new Knob(sr, true));
     return {
@@ -60,6 +65,8 @@ export const compressorFx: KernelEffect = {
     { id: 'knee', name: 'Knee', min: 0, max: 24, def: 6, unit: 'dB' },
     { id: 'makeup', name: 'Make-up', min: 0, max: 24, def: 0, unit: 'dB' },
     { id: 'mix', name: 'Mix', min: 0, max: 100, def: 100, unit: '%' },
+    // Lets the kick of a whole kit move it, and not the snare and the cymbals.
+    { id: 'highcut', name: 'Ignore above', min: 40, max: 20000, def: 20000, unit: 'Hz', scale: 'log' },
   ],
   presets: [
     { name: 'Gentle vocal', params: { threshold: -22, ratio: 2.5, attack: 12, release: 150, makeup: 3 } },
@@ -70,13 +77,15 @@ export const compressorFx: KernelEffect = {
   meter: { name: 'Gain reduction', unit: 'dB', min: 0, max: 24 }, sidechain: true,
   create(sr) {
     // Reduction in dB, smoothed after the curve, so attack and release are the times printed on them.
-    const wet = new Smooth(sr), make = new Smooth(sr);
+    const wet = new Smooth(sr), make = new Smooth(sr), hi = new Biquad(sr), steep = new Biquad(sr);
     let gr = 0;
     return {
       process(inL, inR, outL, outR, n, p, keyL = inL, keyR = inR) {
-        const at = glide(p.attack / 1000, sr), rel = glide(p.release / 1000, sr), slope = 1 - 1 / p.ratio, half = p.knee / 2, makeup = dbToGain(p.makeup);
+        const at = glide(p.attack / 1000, sr), rel = glide(p.release / 1000, sr), slope = 1 - 1 / p.ratio, half = p.knee / 2, makeup = dbToGain(p.makeup), low = p.highcut < 20000, top = Math.min(p.highcut, sr * 0.45);
+        if (low) { hi.set('lowpass', top); steep.set('lowpass', top); }
         for (let i = 0; i < n; i++) {
-          const over = gainToDb(Math.max(Math.abs(keyL[i]), Math.abs(keyR[i]))) - p.threshold;
+          const l = low ? steep.left(hi.left(keyL[i])) : keyL[i], r = low ? steep.right(hi.right(keyR[i])) : keyR[i];
+          const over = gainToDb(Math.max(Math.abs(l), Math.abs(r))) - p.threshold;
           const want = over <= -half ? 0 : over >= half ? over * slope : (slope * (over + half) ** 2) / (2 * p.knee);
           gr = flush(gr + (want - gr) * (want > gr ? at : rel));
           const m = wet.next(p.mix / 100), g = dbToGain(-gr) * make.next(makeup) * m + 1 - m;

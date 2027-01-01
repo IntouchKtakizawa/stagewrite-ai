@@ -3,7 +3,7 @@
 import { prefersCalm as calm } from '../../app/motion';
 import { isMac } from '../../app/commands';
 import { MIN_NOTE_TICKS, PITCH_MAX, placeNotes, rampVelocity, snapDown, snapNear, type NoteEvent } from '../../music/notes';
-import { uid, type ModeId } from '../../music/theory';
+import { uid, type Chord, type ModeId } from '../../music/theory';
 import { barAt, type Metres } from '../../music/metre';
 import type { TimeSignature } from '../../music/timing';
 import type { Segment } from '../../audio/arrange';
@@ -12,6 +12,9 @@ import {
   clampView, drawEnd, fitView, hitTest, indexNotes, locate, lowerBound, MOUSE, notesInRect, PITCHES, pitchToY, tickToX, TOUCH, xToTick, yToPitch, zoomAt,
   type Hit, type NoteIndex, type SnapGrid, type View,
 } from './geometry';
+import { stampPitches, type Stamp } from './tools/chords';
+import { nearestInScale } from './tools/scale';
+import type { SongKey } from '../../state/schema';
 import { lengthName, pitchName, placeName } from './names';
 import { paintGrid, paintKeys, paintRuler, paintVelocity, readTheme, RULER_H, velToY, yToVel, type Scene, type Theme } from './paint';
 
@@ -28,12 +31,16 @@ export interface Model {
   ts: TimeSignature; bar: number; beat: number;
   length: number; content: number;
   segments: readonly Segment[]; metres: Metres; sectionIndex: number;
-  chords: { start: number; length: number; label: string }[];
+  chords: { start: number; length: number; label: string; chord: Chord }[];
   loop: { start: number; end: number } | null;
   grid: number; snap: boolean;
   /** Length of a new note in ticks, or null to use the grid. */
   newLength: number | null;
   scale: { tonic: number; mode: ModeId } | null;
+  /** Drawn and dragged notes keep to this scale. */
+  stay: SongKey | null;
+  /** What the pencil adds. Chords are built in `key`. */
+  stamp: Stamp; inversion: number; key: SongKey;
   flats: boolean;
   tool: Tool;
   velocityOpen: boolean;
@@ -64,7 +71,7 @@ type Gesture = Common & (
   | { kind: 'press'; hit: Hit | null; extend: boolean; was: boolean }
   | { kind: 'move'; grab: NoteEvent; ids: ReadonlySet<string>; t0: number; p0: number; copyId: (id: string) => string; heard: number }
   | { kind: 'resize'; grab: NoteEvent; ids: ReadonlySet<string>; edge: 'start' | 'end'; t0: number }
-  | { kind: 'create'; note: NoteEvent }
+  | { kind: 'create'; notes: NoteEvent[] }
   | { kind: 'marquee'; t0: number; c0: number; add: boolean }
   | { kind: 'erase'; last: Pt; gone: Set<string> }
   | { kind: 'pan'; view: View; track: { x: number; y: number; at: number }[] }
@@ -387,6 +394,8 @@ export class Roll {
   }
   private point(e: PointerEvent, el: HTMLElement): Pt { const r = el.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
   private snapping(): SnapGrid | null { return this.m.snap && !this.last.mod ? { grid: this.m.grid, bar: this.m.bar } : null; }
+  /** The key that places notes freely leaves the scale too. */
+  private staying(): SongKey | null { return this.last.mod ? null : this.m.stay; }
   private reach(touch: boolean) { return touch ? TOUCH : MOUSE; }
 
   private down(e: PointerEvent, el: HTMLCanvasElement, surface: Surface) {
@@ -439,12 +448,12 @@ export class Roll {
     if (e.button !== 0) return;
 
     if (m.tool === 'draw' && !hit) {
-      const note = this.newNote(xToTick(v, p.x), yToPitch(v, p.y));
-      if (!note) return;
-      this.g = { ...common, kind: 'create', note };
-      this.setDraft({ notes: placeNotes(m.notes, [note]), ids: new Set([note.id]) });
-      this.sound(note.pitch, note.vel);
-      this.showTip(note);
+      const notes = this.newNotes(xToTick(v, p.x), yToPitch(v, p.y));
+      if (!notes) return;
+      this.g = { ...common, kind: 'create', notes };
+      this.setDraft({ notes: placeNotes(m.notes, notes), ids: new Set(notes.map((n) => n.id)) });
+      for (const n of notes) this.sound(n.pitch, n.vel);
+      this.showTip(notes[0]);
       this.schedule();
       return;
     }
@@ -520,7 +529,7 @@ export class Roll {
         if (last.shift) { if (Math.abs(dx) >= Math.abs(dPitch) * v.row) dPitch = 0; else dx = 0; }
         // A hand that only means to change the pitch is never perfectly still sideways.
         const dTicks = Math.abs(dx) < 4 ? 0 : dx / v.ppt;
-        const args = { base: g.base, ids: g.ids, grab: g.grab, dTicks, dPitch, snap, end: m.content };
+        const args = { base: g.base, ids: g.ids, grab: g.grab, dTicks, dPitch, snap, end: m.content, key: this.staying() };
         let d = dragMove(args), now = d.notes.find((n) => n.id === g.grab.id);
         // A copy that has not gone anywhere yet is not a copy.
         if (last.alt && now && (now.start !== g.grab.start || now.pitch !== g.grab.pitch)) {
@@ -539,11 +548,11 @@ export class Roll {
         break;
       }
       case 'create': {
-        const { note } = g;
+        const [note] = g.notes;
         const end = Math.min(note.start < m.length ? m.length : m.content, drawEnd(note.start, tick, snap, MIN_NOTE_TICKS));
-        g.note = { ...note, dur: Math.max(MIN_NOTE_TICKS, end - note.start) };
-        this.setDraft({ notes: placeNotes(g.base, [g.note]), ids: new Set([note.id]) });
-        this.showTip(g.note);
+        g.notes = g.notes.map((n) => ({ ...n, dur: Math.max(MIN_NOTE_TICKS, end - n.start) }));
+        this.setDraft({ notes: placeNotes(g.base, g.notes), ids: new Set(g.notes.map((n) => n.id)) });
+        this.showTip(g.notes[0]);
         break;
       }
       case 'marquee': {
@@ -611,7 +620,7 @@ export class Roll {
     switch (g.kind) {
       case 'press': if (!wasHeld) this.click(g, p); break;
       case 'move': case 'resize': if (draft && draft.notes !== g.base) this.cb.commit(settle(draft), draft.ids); break;
-      case 'create': this.cb.commit(placeNotes(g.base, [g.note]), new Set([g.note.id])); break;
+      case 'create': this.cb.commit(placeNotes(g.base, g.notes), new Set(g.notes.map((n) => n.id))); break;
       case 'marquee': if (draft) this.cb.select(draft.ids); break;
       case 'erase': if (g.gone.size) this.cb.commit(g.base.filter((n) => !g.gone.has(n.id)), null); break;
       case 'velocity': case 'ramp': if (g.moved && draft) this.cb.commit(draft.notes, null); break;
@@ -634,8 +643,8 @@ export class Roll {
     const { hit } = g;
     if (double && hit) { this.cb.commit(m.notes.filter((n) => n.id !== hit.note.id), EMPTY); return; }
     if (double) {
-      const note = this.newNote(xToTick(v, p.x), yToPitch(v, p.y));
-      if (note) { this.sound(note.pitch, note.vel); this.cb.commit(placeNotes(m.notes, [note]), new Set([note.id])); }
+      const notes = this.newNotes(xToTick(v, p.x), yToPitch(v, p.y), 'note');
+      if (notes) { this.sound(notes[0].pitch, notes[0].vel); this.cb.commit(placeNotes(m.notes, notes), new Set([notes[0].id])); }
       return;
     }
     if (!hit) { if (!g.extend && m.selected.size) this.cb.select(EMPTY); return; }
@@ -666,13 +675,16 @@ export class Roll {
 
   // ---------- parts of gestures ----------
 
-  private newNote(tick: number, pitch: number): NoteEvent | null {
+  private newNotes(tick: number, pitch: number, stamp = this.m.stamp): NoteEvent[] | null {
     const { m } = this;
     const snap = this.snapping();
     const start = Math.max(0, snap ? snapDown(tick, snap.grid, snap.bar) : Math.round(tick));
     if (start >= m.content) return null;
+    const under = m.chords.find((c) => start >= c.start && start < c.start + c.length)?.chord, key = this.staying();
+    const pitches = stampPitches(stamp, key ? nearestInScale(pitch, key) : pitch, m.key, m.inversion, under);
+    if (!pitches.length) return null;
     const dur = m.newLength ?? (snap ? drawEnd(start, start, snap, MIN_NOTE_TICKS) - start : m.grid);
-    return { id: uid(), pitch, start, dur: Math.max(MIN_NOTE_TICKS, Math.min(dur, (start < m.length ? m.length : m.content) - start)), vel: 90 };
+    return pitches.map((p) => ({ id: uid(), pitch: p, start, dur: Math.max(MIN_NOTE_TICKS, Math.min(dur, (start < m.length ? m.length : m.content) - start)), vel: 90 }));
   }
 
   private rulerTick(x: number) {
@@ -686,7 +698,7 @@ export class Roll {
     if (g?.kind !== 'erase') return;
     const v = this.view, to = { x: p.x + v.x, y: p.y + v.y };
     for (const q of along(g.last, to, 4)) {
-      const hit = hitTest(this.index, v, q.x - v.x, q.y - v.y, { edge: 0, slop: 0 });
+      const hit = hitTest(this.index, v, q.x - v.x, q.y - v.y, { edge: 0, slop: 0, whole: 0 });
       if (hit) g.gone.add(hit.note.id);
     }
     g.last = to;

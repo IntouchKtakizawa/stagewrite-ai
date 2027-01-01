@@ -5,8 +5,8 @@ import { Accidental, Barline, Beam, Dot, Element as VexElement, Font, Formatter,
 import musicFontUrl from './font/Bravura.woff2?url';
 import type { VoiceItem } from '../../music/measures';
 import { staffStep, type Spelled } from '../../music/spelling';
-import { isCompound, tsLabel } from '../../music/timing';
-import type { ScoreBar } from './model';
+import { tsLabel } from '../../music/timing';
+import { slashTicks, type ScoreBar } from './model';
 import { STAFF_H, STEP_H, topStep, type ScoreStaff, type SystemLayout } from './layout';
 
 const MUSIC = 'Bravura';
@@ -49,9 +49,8 @@ export interface EngraveInput {
   system: SystemLayout;
   bars: ScoreBar[];
   staves: ScoreStaff[];
-  fifths: number;
-  /** Shown over the first system. */
-  tempo: number | null;
+  /** Whether tempo marks are written. */
+  tempo: boolean;
   narrow: boolean;
   width: number;
 }
@@ -71,16 +70,9 @@ function put<K extends keyof SVGElementTagNameMap>(parent: Element, tag: K, attr
 }
 export const glyph = (parent: Element, char: string, x: number, y: number, cls: string, size = 40) => put(parent, 'text', { x, y, class: `score-glyph ${cls}`, 'font-size': size, fill: 'currentColor', stroke: 'none' }, char);
 
-/** Where each beat of a slash bar falls: beats in simple time, beat groups in compound time. */
-const slashTicks = (bar: ScoreBar) => {
-  const { ts } = bar;
-  const step = isCompound(ts) ? 720 : ts.den === 2 ? 960 : ts.den >= 8 && bar.ticks <= 720 ? 240 : 480;
-  return Array.from({ length: Math.ceil(bar.ticks / step) }, (_, i) => i * step);
-};
-
 interface Placed { note: StaveNote; item: VoiceItem; bar: number; order: number[]; stem: number | null }
 
-export function engraveSystem(host: HTMLElement, { system: s, bars, staves, fifths, tempo, narrow, width }: EngraveInput): DrawnSystem {
+export function engraveSystem(host: HTMLElement, { system: s, bars, staves, tempo, narrow, width }: EngraveInput): DrawnSystem {
   host.replaceChildren();
   const ctx = new SVGContext(host as HTMLDivElement);
   const svg = ctx.svg as SVGSVGElement;
@@ -107,11 +99,16 @@ export function engraveSystem(host: HTMLElement, { system: s, bars, staves, fift
       stave.setStyle({ lineWidth: 1 }).setDefaultLedgerLineStyle({ lineWidth: 1.3 });
       if (isFirst) {
         stave.addClef(staff.clef, 'default', staff.octave ? '8vb' : undefined);
-        if (fifths) stave.addKeySignature(keySpec(fifths));
+        if (bar.fifths) stave.addKeySignature(keySpec(bar.fifths));
         if (bar.signed) stave.addTimeSignature(tsLabel(ts));
       }
       if (bar.first && bar.repeat > 1) stave.setBegBarType(Barline.type.REPEAT_BEGIN);
       stave.setEndBarType(bar.last && bar.repeat > 1 ? Barline.type.REPEAT_END : b === bars.length - 1 ? Barline.type.END : bar.last ? Barline.type.DOUBLE : Barline.type.SINGLE);
+      if (bar.caution) {
+        const { fifths, was, ts: next } = bar.caution;
+        if (fifths !== undefined) stave.setEndKeySignature(keySpec(fifths), keySpec(was));
+        if (next) stave.addEndTimeSignature(tsLabel(next));
+      }
       return stave.setContext(ctx);
     });
     Stave.formatBegModifiers(rows);
@@ -225,7 +222,7 @@ export function engraveSystem(host: HTMLElement, { system: s, bars, staves, fift
   });
   if (s.from > 0) put(svg, 'text', { x: s.left + (narrow && bars[s.from].first ? -8 : 0), y: s.tops[0] - 20, class: 'score-number', 'data-bar': s.from }, String(bars[s.from].number));
 
-  let chordEnd = -Infinity;
+  let chordEnd = -Infinity, markEnd = -Infinity;
   for (let b = s.from; b < s.to; b++) {
     const bar = bars[b], line = points[b - s.from];
     if (bar.first) {
@@ -233,10 +230,14 @@ export function engraveSystem(host: HTMLElement, { system: s, bars, staves, fift
       const label = put(g, 'text', { x: s.left + 6, y: s.markY }, bar.name);
       const w = textWidth(label.textContent ?? '', '600 13px "Instrument Sans Variable"');
       put(g, 'rect', { x: s.left + 0.5, y: s.markY - 13.5, width: Math.round(w + 12), height: 19 });
-      if (tempo !== null && s.index === 0) {
-        glyph(svg, '\uECA5', s.left + w + 28, s.markY, 'score-tempo-note', 22);
-        put(svg, 'text', { x: s.left + w + 40, y: s.markY, class: 'score-tempo' }, `= ${tempo}`);
-      }
+      markEnd = s.left + w + 14;
+    }
+    if (tempo) for (const m of bar.tempi) {
+      const x = Math.max(bar.first && !m.tick ? 0 : xAt(line, m.tick), markEnd + 14);
+      const text = m.word ?? `= ${Math.round(m.bpm! * 10) / 10}`;
+      if (!m.word) glyph(svg, '\uECA5', x, s.markY, 'score-tempo-note', 22);
+      put(svg, 'text', { x: x + (m.word ? 0 : 12), y: s.markY, class: 'score-tempo' }, text);
+      markEnd = x + (m.word ? 0 : 12) + textWidth(text, '600 13px "Instrument Sans Variable"');
     }
     if (bar.last && bar.repeat > 2) put(svg, 'text', { x: line.at(-1)!.x + 6, y: s.markY, class: 'score-times', 'text-anchor': 'end' }, `×${bar.repeat}`);
     for (const c of bar.chords) {

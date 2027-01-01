@@ -5,19 +5,25 @@ import { setUi, useStudio, type Studio } from '../../app/studio';
 import { renderArrangement } from '../../audio/arrange';
 import { buildMidi } from '../../audio/midi';
 import { uid } from '../../music/theory';
-import { asCopy, getSong, patchSongs, purgeSongs, removeSongs, restoreSongs, saveFolders, takenIds, upsertSong } from '../../state/library';
+import { asCopy, getSong, loadTrash, patchSongs, purgeSongs, removeSongs, restoreSongs, saveFolders, takenIds, upsertSong } from '../../state/library';
 import { isTouched, newProject, type Project } from '../../state/project';
 import { assetsOf } from '../../state/daw';
+import { forVersion4 } from '../../state/format';
 import { packSong } from '../io/package';
 import { FILE_KINDS, saveFile, saveWork, type FileKind, type SaveOutcome } from '../io/saveFile';
 import { allSongs, backupJson, slug, songJson } from '../io/songFiles';
 import { toMusicXml } from '../io/musicxmlBridge';
 import { backupName, fullBackup, soundBackup } from './backup';
+import { noteBackup } from './autoBackup';
 import { storageProblem } from './storage';
 import { noteOpened } from './prefs';
+import { forgetSteps, noteStep, takeBack, type SongStep } from './songUndo';
 
 export const songCount = (n: number) => `${n.toLocaleString('en-GB')} song${n === 1 ? '' : 's'}`;
 const NOT_SAVED = 'That could not be saved. This browser\'s storage is full or blocked.';
+const WITH_SOUND = 'Backup with sound files';
+/** How a message names songs. */
+const named = (songs: readonly Pick<Project, 'name'>[]) => (songs.length === 1 ? `"${songs[0].name}"` : songCount(songs.length));
 export type SongFile = 'package' | 'json' | 'midi' | 'musicxml';
 
 export function makeActions({ api, toast }: Pick<Studio, 'api' | 'toast'>) {
@@ -30,11 +36,55 @@ export function makeActions({ api, toast }: Pick<Studio, 'api' | 'toast'>) {
     if (!ok) toast(NOT_SAVED);
     return ok;
   };
+  const sayGone = (ids: readonly string[]) => {
+    if (!ids.some((id) => songOf(id) || loadTrash().some((t) => t.project.id === id))) toast(ids.length === 1 ? 'This song was deleted permanently.' : 'These songs were deleted permanently.');
+  };
+  /** Take away songs that were made or brought back, unless they have been worked on since. */
+  const unmake = async (songs: readonly Project[]): Promise<boolean> => {
+    const now = songs.flatMap((p) => songOf(p.id) ?? []);
+    if (now.some((p) => p.updatedAt !== songs.find((x) => x.id === p.id)!.updatedAt)) { toast(`${named(now)} ${now.length === 1 ? 'has' : 'have'} been changed since, so nothing was undone.`); return false; }
+    return now.length > 0 && !!await bin(now);
+  };
+  /** Remember how to take something back, and say so when that is done. Returns the Undo button for its message. */
+  const step = (what: string, ids: readonly string[], back: () => Promise<boolean>) => {
+    const s: SongStep = { what, ids, back: async () => { const ok = await back(); if (ok) toast(`Undone: ${what}`); return ok; } };
+    noteStep(s);
+    return { label: 'Undo', run: () => { void takeBack(s).then((done) => { if (done === null && ids.length) sayGone(ids); }); } };
+  };
+  const songOf = (id: string) => (id === api.current().id ? api.current() : getSong(id));
+  /** Why songs that were in the bin did not come out of it. */
+  const notBack = (ids: readonly string[], back: Project[] | null) => {
+    const waiting = loadTrash().some((t) => ids.includes(t.project.id));
+    if (!back || waiting) toast('That could not be brought back just now. It is in Recently deleted.');
+    else sayGone(ids);
+  };
+  /** Move songs to the bin. Null when that failed, or else how to get them out again. */
+  const bin = async (songs: readonly Project[]): Promise<(() => Promise<boolean>) | null> => {
+    const ids = songs.map((p) => p.id), wasOpen = songs.find((p) => p.id === api.current().id);
+    if (wasOpen) {
+      // The last edits go into the bin with the song, then the editor lets go of it.
+      await api.flush();
+      api.switchTo(newProject());
+    }
+    if (!await removeSongs(ids)) {
+      if (wasOpen) api.switchTo(getSong(wasOpen.id) ?? wasOpen);
+      toast('The songs could not be deleted. Nothing has changed.');
+      return null;
+    }
+    const blank = api.current().id;
+    return async () => {
+      const back = await restoreSongs(ids);
+      if (!back?.length) { notBack(ids, back); return false; }
+      const reopened = wasOpen && back.find((p) => p.id === wasOpen.id);
+      if (reopened && api.current().id === blank) api.switchTo(reopened);
+      return true;
+    };
+  };
   const written = (outcome: SaveOutcome, what: string) => {
     if (outcome !== 'cancelled') toast(`${what} ${outcome === 'saved' ? 'saved' : outcome === 'shared' ? 'shared' : 'downloaded'}`);
   };
   const file = async (make: () => string | Uint8Array<ArrayBuffer> | Promise<string>, name: string, kind: FileKind, what: string) => {
-    try { written(await saveFile(await make(), name, kind), what); } catch (e) { toast(`The file could not be made. ${(e as Error)?.message ?? ''}`.trim()); }
+    try { const outcome = await saveFile(await make(), name, kind); written(outcome, what); return outcome !== 'cancelled'; } catch (e) { toast(`The file could not be made. ${(e as Error)?.message ?? ''}`.trim()); return false; }
   };
 
   /** Files other than packages hold no sound, and that has to be said while there is still time to do something about it. */
@@ -45,6 +95,7 @@ export function makeActions({ api, toast }: Pick<Studio, 'api' | 'toast'>) {
     try {
       const outcome = await saveWork(name, FILE_KINDS.package, async () => { toast('Collecting the sound files'); const r = await make(); lacks = r.missing.length; return r.blob; });
       written(outcome, what);
+      if (outcome !== 'cancelled' && what === WITH_SOUND) noteBackup();
       if (lacks && outcome !== 'cancelled') toast(`${what} made, without ${lacks} sound file${lacks === 1 ? '' : 's'} not on this device`);
     } catch (e) { toast(`The file could not be made. ${storageProblem(e)}`); }
   };
@@ -64,12 +115,20 @@ export function makeActions({ api, toast }: Pick<Studio, 'api' | 'toast'>) {
       noteOpened(p.id);
       setUi({ mode: 'studio' });
     },
-    rename: (p: Project, name: string) => patch([p.id], (x) => ({ ...x, name, updatedAt: Math.max(Date.now(), x.createdAt + 1) })),
-    favourite: (ids: string[], on: boolean) => patch(ids, (x) => (x.favourite === on ? x : { ...x, favourite: on })),
+    async rename(p: Project, name: string) {
+      if (p.name === name) return;
+      const call = (from: string, to: string) => patch([p.id], (x) => (x.name === from ? { ...x, name: to, updatedAt: Math.max(Date.now(), x.createdAt + 1) } : x));
+      if (await call(p.name, name)) step(`rename "${p.name}"`, [p.id], () => call(name, p.name));
+    },
+    async favourite(ids: string[], on: boolean) {
+      const changed = ids.flatMap((id) => songOf(id) ?? []).filter((p) => p.favourite !== on), set = (to: boolean) => patch(changed.map((p) => p.id), (x) => (x.favourite === to ? x : { ...x, favourite: to }));
+      if (changed.length && await set(on)) step(`${on ? 'add' : 'remove'} ${named(changed)} ${on ? 'to' : 'from'} favourites`, changed.map((p) => p.id), () => set(!on));
+    },
     async duplicate(p: Project): Promise<string | null> {
       const now = Date.now();
       const copy = { ...asCopy(p, 'copy'), createdAt: now, updatedAt: now + 1 };
       if (!await upsertSong(copy)) { toast(NOT_SAVED); return null; }
+      step(`duplicate "${p.name}"`, [copy.id], () => unmake([copy]));
       toast(`Copied to "${copy.name}"`, { label: 'Open', run: () => open(getSong(copy.id) ?? copy) });
       return copy.id;
     },
@@ -80,55 +139,38 @@ export function makeActions({ api, toast }: Pick<Studio, 'api' | 'toast'>) {
       if (folder) await saveFolders((f) => [...f, folder]);
       const ids = [...before.keys()];
       if (!await patch(ids, (p) => ({ ...p, folder }))) return;
-      toast(`${songCount(ids.length)} moved ${folder ? `to "${folder}"` : 'out of the folder'}`, {
-        label: 'Undo', run: () => { void patch(ids, (p) => (p.folder === folder ? { ...p, folder: before.get(p.id) ?? '' } : p)); },
-      });
+      toast(`${songCount(ids.length)} moved ${folder ? `to "${folder}"` : 'out of the folder'}`,
+        step(`move ${named(songs.filter((p) => before.has(p.id)))}`, ids, () => patch(ids, (p) => (p.folder === folder ? { ...p, folder: before.get(p.id) ?? '' } : p))));
     },
     async renameFolder(from: string, to: string, songs: Project[]) {
-      await saveFolders((f) => [...f.filter((x) => x !== from), to]);
-      await patch(songs.filter((p) => p.folder === from).map((p) => p.id), (p) => (p.folder === from ? { ...p, folder: to } : p));
+      const ids = songs.filter((p) => p.folder === from).map((p) => p.id);
+      const call = async (a: string, b: string) => { await saveFolders((f) => [...f.filter((x) => x !== a), b]); return !ids.length || patch(ids, (p) => (p.folder === a ? { ...p, folder: b } : p)); };
+      if (await call(from, to)) step(`rename folder "${from}"`, ids, () => call(to, from));
     },
     /** The songs stay; only the folder goes. */
     async deleteFolder(name: string, songs: Project[]) {
       const ids = songs.filter((p) => p.folder === name).map((p) => p.id);
       if (ids.length && !await patch(ids, (p) => (p.folder === name ? { ...p, folder: '' } : p))) return;
       await saveFolders((f) => f.filter((x) => x !== name));
-      toast(ids.length ? `Folder "${name}" deleted. Its ${songCount(ids.length)} ${ids.length === 1 ? 'is' : 'are'} in All songs.` : `Folder "${name}" deleted`, {
-        label: 'Undo', run: () => { void saveFolders((f) => [...f, name]).then(() => (ids.length ? patch(ids, (p) => (p.folder ? p : { ...p, folder: name })) : undefined)); },
-      });
+      toast(ids.length ? `Folder "${name}" deleted. Its ${songCount(ids.length)} ${ids.length === 1 ? 'is' : 'are'} in All songs.` : `Folder "${name}" deleted`,
+        step(`delete folder "${name}"`, ids, async () => { await saveFolders((f) => [...f, name]); return !ids.length || patch(ids, (p) => (p.folder ? p : { ...p, folder: name })); }));
     },
 
     async remove(songs: Project[]): Promise<boolean> {
-      const ids = songs.map((p) => p.id);
-      const wasOpen = songs.find((p) => p.id === api.current().id);
-      if (wasOpen) {
-        // The last edits go into the bin with the song, then the editor lets go of it.
-        await api.flush();
-        api.switchTo(newProject());
-      }
-      if (!await removeSongs(ids)) {
-        if (wasOpen) api.switchTo(getSong(wasOpen.id) ?? wasOpen);
-        toast('The songs could not be deleted. Nothing has changed.');
-        return false;
-      }
-      const blank = api.current().id;
-      toast(songs.length === 1 ? `"${songs[0].name}" deleted` : `${songCount(songs.length)} deleted`, {
-        label: 'Undo', run: () => {
-          void restoreSongs(ids).then((back) => {
-            if (!back?.length) { toast('The songs could not be brought back just now. They are in Recently deleted.'); return; }
-            const reopened = wasOpen && back.find((p) => p.id === wasOpen.id);
-            if (reopened && api.current().id === blank) api.switchTo(reopened);
-          });
-        },
-      });
-      return true;
+      const back = await bin(songs);
+      if (back) toast(`${named(songs)} deleted`, step(`delete ${named(songs)}`, songs.map((p) => p.id), back));
+      return !!back;
     },
     async restore(songs: Project[]) {
       const back = await restoreSongs(songs.map((p) => p.id));
-      toast(back?.length ? (back.length === 1 ? `"${back[0].name}" is back` : `${songCount(back.length)} are back`) : NOT_SAVED);
+      if (!back?.length) { notBack(songs.map((p) => p.id), back); return; }
+      step(`restore ${named(back)}`, back.map((p) => p.id), () => unmake(back));
+      toast(`${named(back)} ${back.length === 1 ? 'is' : 'are'} back`);
     },
     async purge(songs: Project[]) {
-      toast(await purgeSongs(songs.map((p) => p.id)) ? `${songCount(songs.length)} deleted permanently` : 'The songs could not be deleted.');
+      const ids = songs.map((p) => p.id), gone = await purgeSongs(ids);
+      if (gone) forgetSteps(ids);
+      toast(gone ? `${songCount(songs.length)} deleted permanently` : 'The songs could not be deleted.');
     },
 
     exportSong(p: Project, as: SongFile) {
@@ -138,11 +180,14 @@ export function makeActions({ api, toast }: Pick<Studio, 'api' | 'toast'>) {
       if (as === 'midi') return file(() => buildMidi(renderArrangement(p), p) as Uint8Array<ArrayBuffer>, name, FILE_KINDS.midi, 'MIDI file');
       return file(() => toMusicXml(p), name, FILE_KINDS.musicxml, 'Score');
     },
+    exportForVersion4: (p: Project) => packed(`${slug(p.name)}-version-4${FILE_KINDS.package.extension}`, 'Copy for version 4', () => packSong(forVersion4(p))),
     exportSongs: (songs: Project[]) => file(() => backupJson(songs), `stagewrite-${songs.length}-songs.json`, FILE_KINDS.json, `Backup of ${songCount(songs.length)}${noSound(songs) && ', without sound files'}`),
-    backUpWithSound: () => packed(backupName().replace('.json', FILE_KINDS.package.extension), 'Backup with sound files', () => soundBackup(api.current())),
+    backUpWithSound: () => packed(backupName().replace('.json', FILE_KINDS.package.extension), WITH_SOUND, () => soundBackup(api.current())),
     async backUpAll() {
       const b = await fullBackup(api.current()), lacks = noSound(allSongs(api.current())) && ', without sound files';
-      await file(() => b.json, backupName(), FILE_KINDS.json, `Backup of ${songCount(b.songs)}${b.templates ? ` and ${b.templates} template${b.templates === 1 ? '' : 's'}` : ''}${lacks}`);
+      const ok = await file(() => b.json, backupName(), FILE_KINDS.json, `Backup of ${songCount(b.songs)}${b.templates ? ` and ${b.templates} template${b.templates === 1 ? '' : 's'}` : ''}${lacks}`);
+      // Without its sound, a song is only half kept.
+      if (ok && !lacks) noteBackup();
     },
     /** Keep an older version, or a template, as a song of its own. */
     async keepAsSong(p: Project, suffix: string): Promise<Project | null> {

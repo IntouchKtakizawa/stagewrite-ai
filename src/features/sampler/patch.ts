@@ -18,7 +18,7 @@ export const keyName = (k: MusicalKey, flats: boolean) => `${noteName(k.tonic, f
 /** A sound of the library with what is known about it. Listens to it when nobody has yet. */
 export function useFacts(id: string | null): { sound: Sound | null; busy: boolean } {
   const { sounds } = useLibrary(), sound = sounds.find((s) => s.info.id === id) ?? null;
-  const [busy, setBusy] = useState(false), ask = !!sound && !sound.meta.heard;
+  const [busy, setBusy] = useState(false), ask = !!sound && !(sound.meta.heard && sound.meta.read);
   useEffect(() => {
     if (!id || !ask) return;
     let gone = false;

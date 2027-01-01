@@ -74,10 +74,8 @@ test.describe('the instrument browser', () => {
     await expect(page.getByText('My Sunday organ is saved with your presets')).toBeVisible();
 
     await page.reload();
-    // The letter is a shortcut only once the workspace is there.
-    await expect(page.locator('.steps-grid')).toBeVisible();
-    await page.keyboard.press('b');
-    await page.getByRole('tab', { name: 'Instruments' }).click();
+    // The browser comes back as it was left.
+    await expect(page.getByRole('tab', { name: 'Instruments' })).toHaveAttribute('aria-selected', 'true');
     await inst(page).getByLabel('Show', { exact: true }).selectOption({ label: 'Favourites (1)' });
     await expect(inst(page).locator('.inst-name')).toHaveText([name]);
     await inst(page).getByLabel('Show', { exact: true }).selectOption({ label: 'Your presets (1)' });
@@ -88,6 +86,16 @@ test.describe('the instrument browser', () => {
     await expect(inst(page).locator('.inst-name')).toHaveText(['My Sunday organ']);
   });
 
+  test('narrows the list to one kind of instrument', async ({ page }) => {
+    await openInstruments(page);
+    const show = inst(page).getByLabel('Show', { exact: true });
+    await expect(show.locator('optgroup[label="Kinds"] option')).toHaveCount(20);
+    await show.selectOption('kind:808 bass');
+    await expect(inst(page).locator('.inst-name')).toHaveCount(6);
+    await expect(inst(page).getByRole('button', { name: 'Sliding boom bass', exact: true })).toBeVisible();
+    await show.selectOption('kind:Piano');
+    await expect(inst(page).getByRole('button', { name: 'Grand piano', exact: true })).toBeVisible();
+  });
   test('says when nothing is found', async ({ page }) => {
     await openInstruments(page);
     await inst(page).getByLabel('Search instruments').fill('zzz');
@@ -125,7 +133,7 @@ test.describe('the drum studio', () => {
     await page.keyboard.press('ArrowDown');
     await expect(bar).toHaveAttribute('aria-valuenow', '84');
 
-    await drums(page).getByRole('button', { name: '32', exact: true }).click();
+    await drums(page).getByRole('button', { name: '2 bars', exact: true }).click();
     await expect(step(page, 'Kick', 17)).toHaveAttribute('aria-pressed', 'true');
     await drums(page).getByRole('button', { name: 'Place at playhead' }).click();
     await drums(page).getByRole('button', { name: 'Add to the end' }).click();

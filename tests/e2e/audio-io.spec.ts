@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
+import { returning } from './studio';
 
 const PPQ = 480;
 interface Note { pitch: number; start: number; dur: number; vel: number }
@@ -17,6 +18,7 @@ const pick = (name: string, data: string | Buffer) => ({ name, mimeType: 'applic
 async function open(page: Page) {
   // The system save dialog cannot be driven from a test, so use the download route.
   await page.addInitScript(() => { delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker; });
+  await returning(page);
   await page.goto('/');
   // Shortcuts work once the song library has loaded.
   await expect(page.locator('main')).toBeVisible();
@@ -43,7 +45,9 @@ async function exportAs(page: Page, format: RegExp, prepare?: () => Promise<void
 function readWav(b: Buffer) {
   expect(b.toString('latin1', 0, 4) + b.toString('latin1', 8, 12)).toBe('RIFFWAVE');
   const channels = b.readUInt16LE(22), rate = b.readUInt32LE(24), bits = b.readUInt16LE(34), size = b.readUInt32LE(40);
-  expect(b.length).toBe(44 + size);
+  // The title and the like come after the sound.
+  expect(b.readUInt32LE(4) + 8).toBe(b.length);
+  expect(b.length).toBeGreaterThanOrEqual(44 + size);
   const width = bits / 8, frames = size / width / channels;
   const data = Array.from({ length: channels }, () => new Float32Array(frames));
   for (let i = 0; i < frames; i++) for (let c = 0; c < channels; c++) data[c][i] = b.readIntLE(44 + (i * channels + c) * width, width) / 2 ** (bits - 1);
@@ -187,6 +191,7 @@ test('saves through the system dialog, and leaves no empty file when cancelled',
     } });
   });
   const saved = () => page.evaluate(() => (window as unknown as { saved: { name: string; bytes: number; head: string; removed: boolean }[] }).saved);
+  await returning(page);
   await page.goto('/');
   await expect(page.locator('main')).toBeVisible();
   for (const format of [/MIDI/, /Audio/]) {

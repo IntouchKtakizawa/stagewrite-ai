@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { NoteEvent } from './notes';
-import { barTicks, PPQ, TIME_SIGNATURES, type TimeSignature } from './timing';
-import { baseTicks, displayNotes, notatePart, pulseGroups, sectionBars, type StaffBar, type VoiceLine } from './measures';
+import { barTicks, PPQ, TIME_SIGNATURES, usualGroups, type TimeSignature } from './timing';
+import { baseTicks, displayNotes, notatePart, sectionBars, type StaffBar, type VoiceLine } from './measures';
 
 const C44: TimeSignature = { num: 4, den: 4 };
 let serial = 0;
@@ -65,7 +65,7 @@ describe('compound and irregular time', () => {
   });
 
   it('beams seven-eight as two, two and three', () => {
-    expect(pulseGroups(7)).toEqual([2, 2, 3]);
+    expect(usualGroups(7)).toEqual([2, 2, 3]);
     const ts: TimeSignature = { num: 7, den: 8 };
     const v = write(Array.from({ length: 7 }, (_, i) => n(60 + i, i * E8, E8)), ts)[0].voices[0];
     expect(v.beams.map((b) => b.items.length)).toEqual([2, 2, 3]);
@@ -73,7 +73,7 @@ describe('compound and irregular time', () => {
   });
 
   it('gives every metre groups that add up', () => {
-    for (let num = 1; num <= 16; num++) expect(pulseGroups(num).reduce((a, b) => a + b, 0)).toBe(num);
+    for (let num = 1; num <= 16; num++) expect(usualGroups(num).reduce((a, b) => a + b, 0)).toBe(num);
   });
 });
 

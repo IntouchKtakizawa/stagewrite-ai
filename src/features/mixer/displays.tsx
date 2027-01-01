@@ -1,9 +1,10 @@
 import { useEffect, useRef, type PointerEvent } from 'react';
 import { engine } from '../../audio/engine';
 import type { FxNode } from '../../audio/fx/host';
+import { knowsNoise, NOISE_HZ, NOISE_KEYS } from '../../audio/fx/kernels/denoise';
 import { formatParam, type EffectBase, type Params } from '../../audio/fx/types';
 import type { Insert } from '../../state/daw';
-import { compressorOut, F_HIGH, F_LOW, hzToX, pitchOf, xToHz, type EqShape, type Handle } from './curves';
+import { F_HIGH, F_LOW, hzToX, pitchOf, xToHz, type EqShape, type Handle } from './curves';
 
 /**
  * Runs `draw` on every frame while the song plays and for a moment after it, and then sleeps. `node`
@@ -89,11 +90,17 @@ export function EqDisplay({ insert, channel, params: p, shape, selected, onSelec
   });
   useEffect(() => () => { if (analyser.current) release(analyser.current); analyser.current = null; }, []);
 
-  const path = Array.from({ length: W / 2 + 1 }, (_, k) => { const x = k * 2; return `${k ? 'L' : 'M'}${x} ${y(shape.response(p, Math.min(rate / 2 - 1, xToHz(x / W)), rate)).toFixed(1)}`; }).join('');
+  const trace = (f: (hz: number) => number) => Array.from({ length: W / 2 + 1 }, (_, k) => { const x = k * 2; return `${k ? 'L' : 'M'}${x} ${y(f(Math.min(rate / 2 - 1, xToHz(x / W)))).toFixed(1)}`; }).join('');
+  const path = trace((hz) => shape.response(p, hz, rate));
+  const live = useRef<SVGPathElement>(null), drawn = useRef(NaN);
+  // Only drawn again when a band has moved. The still curve lies under it while nothing does.
+  useMeterValue(channel, insert, (v) => { if (shape.now && v !== drawn.current) { drawn.current = v; live.current?.setAttribute('d', v ? trace((hz) => shape.now!(p, v, hz, rate)) : ''); } });
+  const furthest = shape.reach ? trace((hz) => shape.reach!(p, hz, rate)) : '';
+  useEffect(() => { drawn.current = NaN; }, [path, furthest]);
   const isOn = (h: Handle) => !h.on || p[h.on] >= 0.5;
   const change = (e: PointerEvent, h: Handle): Record<string, number> => {
     const r = svg.current!.getBoundingClientRect(), patch: Record<string, number> = {};
-    if (!held(h.hz)) patch[h.hz] = Number(xToHz((e.clientX - r.left) / r.width).toPrecision(3));
+    if (typeof h.hz === 'string' && !held(h.hz)) patch[h.hz] = Number(xToHz((e.clientX - r.left) / r.width).toPrecision(3));
     if (h.gain && !held(h.gain)) patch[h.gain] = Math.round((0.5 - (e.clientY - r.top) / r.height) * 2 * shape.range * 10) / 10;
     // Taking hold of a band that is off turns it on.
     if (h.on && !isOn(h) && !held(h.on)) patch[h.on] = 1;
@@ -112,16 +119,18 @@ export function EqDisplay({ insert, channel, params: p, shape, selected, onSelec
         {LINES.map((hz) => <g key={hz}><path className="grid" d={`M${hzToX(hz) * W} 0V${H}`} />{[100, 1000, 10000].includes(hz) && <text x={hzToX(hz) * W + 2} y={H - 3}>{short(hz)}</text>}</g>)}
         {[-12, 0, 12].map((db) => <g key={db}><path className={db ? 'grid' : 'zero'} d={`M0 ${y(db)}H${W}`} />{db !== 0 && <text x={2} y={y(db) - 2}>{db > 0 ? `+${db}` : db}</text>}</g>)}
         <path className="curve-fill" d={`${path}L${W} ${H / 2}L0 ${H / 2}Z`} />
-        <path className="curve" d={path} />
+        {furthest && <path className="reach" d={furthest} />}
+        <path className={`curve ${shape.now ? 'still' : ''}`} d={path} />
+        {shape.now && <path className="curve" ref={live} />}
         {handles.map((h, i) => {
-          const cx = Math.min(W - 6, Math.max(6, hzToX(Math.min(F_HIGH, Math.max(F_LOW, p[h.hz]))) * W)), cy = h.gain ? Math.min(H - 8, Math.max(8, y(p[h.gain]))) : H / 2;
+          const cx = Math.min(W - 6, Math.max(6, hzToX(Math.min(F_HIGH, Math.max(F_LOW, typeof h.hz === 'number' ? h.hz : p[h.hz]))) * W)), cy = h.gain ? Math.min(H - 8, Math.max(8, y(p[h.gain]))) : H / 2;
           return (
             <g key={h.label} data-handle={i} className={`handle ${isOn(h) ? '' : 'off'} ${selected === i ? 'selected' : ''}`} transform={`translate(${cx} ${cy})`}
               onPointerDown={(e) => { if (e.button) return; e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); drag.current = { i, patch: null }; onSelect?.(i); }}
               onPointerMove={(e) => { const d = drag.current; if (!d || d.i !== i) return; d.patch = change(e, h); onPreview(d.patch); }}
               onPointerUp={up} onPointerCancel={() => { drag.current = null; onPreview({}); }}
               onDoubleClick={() => { if (h.on) onCommit({ [h.on]: isOn(h) ? 0 : 1 }); else if (h.gain) onCommit({ [h.gain]: 0 }); }}>
-              <circle className="hit" r={13} /><circle r={7} /><text textAnchor="middle" dy="3">{h.label}</text>
+              <circle className="hit" r={13} /><circle r={7} /><text textAnchor="middle" dy={h.label.length > 2 ? 2 : 3} className={h.label.length > 2 ? 'long' : undefined}>{h.label}</text>
             </g>
           );
         })}
@@ -134,15 +143,16 @@ export function EqDisplay({ insert, channel, params: p, shape, selected, onSelec
 
 const SIDE = 120, FLOOR = -60;
 /** What goes in, across, against what comes out, upwards. The bar beside it shows how much is being taken off now. */
-export function CompressorDisplay({ effect, insert, channel, params: p }: { effect: EffectBase; insert: Insert; channel: string; params: Params }) {
+export function LevelDisplay({ effect, insert, channel, params: p, curve }: { effect: EffectBase; insert: Insert; channel: string; params: Params; curve: (p: Params, db: number) => number }) {
+  const threshold = p.threshold ?? p.ceiling - p.gain;
   const at = (db: number) => (1 - db / FLOOR) * SIDE;
-  const path = Array.from({ length: 61 }, (_, k) => { const db = FLOOR + k; return `${k ? 'L' : 'M'}${at(db).toFixed(1)} ${(SIDE - at(Math.max(FLOOR, compressorOut(p, db)))).toFixed(1)}`; }).join('');
+  const path = Array.from({ length: 61 }, (_, k) => { const db = FLOOR + k; return `${k ? 'L' : 'M'}${at(db).toFixed(1)} ${(SIDE - at(Math.max(FLOOR, curve(p, db)))).toFixed(1)}`; }).join('');
   return (
     <div className="fx-screen comp-screen">
-      <svg viewBox={`0 0 ${SIDE} ${SIDE}`} role="img" aria-label={`Curve of the compressor: above ${formatParam(effect.params[0], p.threshold)} the level rises ${p.ratio.toFixed(1)} times more slowly`}>
+      <svg viewBox={`0 0 ${SIDE} ${SIDE}`} role="img" aria-label={effect.id === 'compressor' ? `Curve of the compressor: above ${formatParam(effect.params[0], p.threshold)} the level rises ${p.ratio.toFixed(1)} times more slowly` : `Level that comes out for each level that goes in. The ${effect.name.toLowerCase()} works ${effect.id === 'limiter' ? 'above' : 'below'} ${threshold.toFixed(1)} dB`}>
         {[-48, -36, -24, -12].map((db) => <path key={db} className="grid" d={`M${at(db)} 0V${SIDE}M0 ${SIDE - at(db)}H${SIDE}`} />)}
         <path className="same" d={`M0 ${SIDE}L${SIDE} 0`} />
-        <path className="threshold" d={`M${at(p.threshold)} 0V${SIDE}`} />
+        <path className="threshold" d={`M${at(Math.max(FLOOR, Math.min(0, threshold)))} 0V${SIDE}`} />
         <path className="curve" d={path} />
       </svg>
       <FxMeter effect={effect} insert={insert} channel={channel} />
@@ -161,6 +171,23 @@ export function FxMeter({ effect, insert, channel }: { effect: EffectBase; inser
     if (time - h.wrote > 120 && text.current) { h.wrote = time; text.current.textContent = `${h.value.toFixed(1)}${m.unit && ` ${m.unit}`}`; }
   });
   return <div className="fx-meter"><span>{m.name}</span><div ref={bar} className="fx-meter-bar" aria-hidden><i /></div><output ref={text} aria-label={m.name}>{`0.0${m.unit && ` ${m.unit}`}`}</output></div>;
+}
+
+// ---------- noise ----------
+
+/** The noise that was learned, louder upwards. Drawn 3 dB steeper for each octave, like the spectrum of the equaliser. */
+export function NoiseDisplay({ params: p }: { params: Params }) {
+  const known = knowsNoise(p), high = 60;
+  const y = (i: number) => high - Math.min(1, Math.max(0, (p[NOISE_KEYS[i]] + 3 * Math.log2(NOISE_HZ[i] / 1000) + 140) / 90)) * (high - 4);
+  const path = NOISE_HZ.map((hz, i) => `${i ? 'L' : 'M'}${(hzToX(hz) * W).toFixed(1)} ${y(i).toFixed(1)}`).join('');
+  return (
+    <div className="fx-screen noise-screen">
+      <svg viewBox={`0 0 ${W} ${high}`} role="img" aria-label={known ? 'The noise that was learned, from low to high' : 'No noise has been learned yet'}>
+        {[100, 1000, 10000].map((hz) => <g key={hz}><path className="grid" d={`M${hzToX(hz) * W} 0V${high}`} /><text x={hzToX(hz) * W + 2} y={8}>{short(hz)}</text></g>)}
+        {known ? <path className="curve" d={path} /> : <text className="none" x={W / 2} y={high / 2 + 4} textAnchor="middle">No noise learned yet, so nothing is changed</text>}
+      </svg>
+    </div>
+  );
 }
 
 // ---------- pitch ----------

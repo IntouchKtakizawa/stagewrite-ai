@@ -5,14 +5,16 @@ import { getQuality, maxVoices } from './quality';
 import { onAssets } from '../state/assets';
 import { bassNote } from '../music/voicings';
 import type { Chord } from '../music/theory';
-import { metreAt } from '../music/metre';
+import { clicksIn, countInOf, metreAt, type Click } from '../music/metre';
 import { barTicks, COMMON_TIME, pulseTicks, STEP_TICKS, type TimeSignature } from '../music/timing';
 import { TempoMap } from '../music/tempo';
 import type { AudioClip, Insert, Patch } from '../state/daw';
-import { loadShapes, readyBuffer } from './clips/buffers';
+import { loadShapes, readySound } from './clips/buffers';
 import { loadPatches, prepareNotes } from './instruments';
+import type { PatchNote } from './instruments/types';
 import type { DeskSpec } from './mix';
-import type { Level } from './desk';
+import { NO_LEVEL, type Level } from './desk';
+import { MasterTap, type MasterListener } from './metering/tap';
 import { chordSpanAt, firstAt, segmentAt, voicingFor, type Arrangement, type RenderedNote } from './arrange';
 import { Player, type ChannelMix } from './player';
 import { drumPaths, instrumentPaths, loadSamples, nearestSamples, pathsFor, type LoadResult } from './samples';
@@ -59,6 +61,9 @@ export interface Anchor { time: number; tick: number; tempo: TempoMap }
 /** End of a song that is being recorded onto. */
 const FAR = 1e9;
 
+/** 20 dB down. */
+const DIM = 0.1;
+
 /** Longest a live key can sound; released well before that in practice. */
 const HOLD_SECONDS = 60;
 
@@ -69,6 +74,17 @@ class Engine {
   analyser: AnalyserNode | null = null;
   /** How loud this device plays. Comes after everything, so it is not part of the song or of an export. */
   private monitor: GainNode | null = null;
+  // Also between the song and this device only: the song itself, which gives way to a reference; both
+  // sides made one; and turned down for a moment.
+  private song: GainNode | null = null;
+  private fold: GainNode | null = null;
+  private dimmer: GainNode | null = null;
+  private songLevel = 1;
+  private mono = false;
+  private dim = false;
+  private masterTap = new MasterTap();
+  private reopened = new Set<() => void>();
+  private opened = new Set<(ctx: AudioContext) => void>();
   private timer: number | null = null;
   private raf = 0;
   private listeners = new Set<Listener>();
@@ -104,7 +120,11 @@ class Engine {
     if (!ctx) return;
     this.stop();
     ctx.removeEventListener('statechange', this.onContextState);
-    this.player = null; this.analyser = null; this.monitor = null; this.ctx = null;
+    this.player = null; this.analyser = null; this.monitor = null; this.song = null; this.fold = null; this.dimmer = null; this.ctx = null;
+    // Whatever stood in for the song went with the old output.
+    this.songLevel = 1;
+    this.masterTap.attach(null, null);
+    this.reopened.forEach((l) => l());
     void ctx.close().catch(() => { /* it is gone either way */ });
   }
 
@@ -123,9 +143,15 @@ class Engine {
       this.monitor.gain.value = this.monitorLevel;
       this.analyser = ctx.createAnalyser();
       this.analyser.fftSize = 1024;
-      this.player.out.connect(this.analyser).connect(this.monitor).connect(ctx.destination);
+      this.song = ctx.createGain(); this.fold = ctx.createGain(); this.dimmer = ctx.createGain();
+      this.song.gain.value = this.songLevel;
+      this.dimmer.gain.value = this.dim ? DIM : 1;
+      this.foldSides();
+      this.player.out.connect(this.analyser).connect(this.song).connect(this.fold).connect(this.dimmer).connect(this.monitor).connect(ctx.destination);
+      this.masterTap.attach(ctx, this.player.out);
       ctx.addEventListener('statechange', this.onContextState);
       this.ctx = ctx;
+      this.opened.forEach((l) => l(ctx));
     }
     this.resume();
     return this.ctx;
@@ -151,6 +177,23 @@ class Engine {
     if (this.ctx) this.monitor?.gain.setTargetAtTime(level, this.ctx.currentTime, 0.02);
   }
 
+  /** Turn this device down for a moment, to talk or to hear the balance quietly. */
+  setDim(on: boolean) { this.dim = on; if (this.ctx) this.dimmer?.gain.setTargetAtTime(on ? DIM : 1, this.ctx.currentTime, 0.02); }
+  /** Hear both sides added up, as on a phone or in a shop. */
+  setMono(on: boolean) { this.mono = on; this.foldSides(); }
+  private foldSides() { if (this.fold) { this.fold.channelCount = this.mono ? 1 : 2; this.fold.channelCountMode = this.mono ? 'explicit' : 'max'; } }
+  /** How much of the song this device plays, while another sound is compared with it. */
+  setSongLevel(level: number) { this.songLevel = level; if (this.ctx) this.song?.gain.setTargetAtTime(level, this.ctx.currentTime, 0.01); }
+  /** Where a sound goes in that is heard on this device and is no part of the song. */
+  get aside(): AudioNode { this.ensure(); return this.fold!; }
+  /** Told when the output was closed, and everything that sounded with it. */
+  onReopen(l: () => void) { this.reopened.add(l); return () => { this.reopened.delete(l); }; }
+  /** Told when an output is opened, before anything sounds. */
+  onOpen(l: (ctx: AudioContext) => void) { this.opened.add(l); return () => { this.opened.delete(l); }; }
+  /** Readings of the finished song, before anything that belongs to this device. Costs nothing while nobody listens. */
+  listenMaster(l: MasterListener): () => void { return this.masterTap.listen(l); }
+  spectrum(out: Float32Array) { return this.masterTap.spectrum(out); }
+
   private failures = new Set<(insert: string, message: string) => void>();
   /** Told when an effect had to be taken out of the path. */
   onEffectFailure(l: (insert: string, message: string) => void) { this.failures.add(l); return () => { this.failures.delete(l); }; }
@@ -171,7 +214,17 @@ class Engine {
     return Math.min(1, this.levels(id).peak);
   }
   /** Both sides, and not cut off at 1, so that too loud can be told from loud. */
-  levels(id: string): Level { return this.player?.level(id) ?? { peak: 0, left: 0, right: 0 }; }
+  levels(id: string, seconds?: number): Level { return this.player?.desk.level(id, seconds) ?? NO_LEVEL; }
+  /** Nobody looks at the meter of this channel any more. */
+  unmeter(id: string) { this.player?.desk.unmeter(id); }
+
+  /** A hand moves a control, whatever its line or the song says. `value` is 0..1 as lines are kept. */
+  grip(channel: string, target: string, value: number) { this.player?.desk.hold(channel, target, value); }
+  letGo(channel: string, target: string) {
+    this.player?.desk.letGo(channel, target);
+    if (!this.ctx) return;
+    if (this.playing) this.refitLines(); else this.rest();
+  }
 
   preload(instrument: InstrumentId, drums = false): Promise<LoadResult> {
     return loadSamples([...instrumentPaths(instrument), ...instrumentPaths('bass'), ...(drums ? drumPaths() : [])], this.ensure());
@@ -193,7 +246,7 @@ class Engine {
 
   playDrum(voice: DrumVoice | 'crash', time: number, vel = 0.9) { this.desk.drum(voice, time, vel); }
 
-  click(time: number, accent: boolean) { this.desk.click(time, accent); }
+  click(time: number, level: Click) { this.desk.click(time, level); }
 
   /** Audition a single chord immediately. */
   async audition(chord: Chord, instrument: ChordInstrument): Promise<LoadResult> {
@@ -217,8 +270,10 @@ class Engine {
   }
 
   /** Start a note that sounds until the returned function is called, for playing live from a keyboard. */
-  hold(instrument: InstrumentId, pitch: number, vel = 0.8, channel = 'preview', patch: Patch | null = null): () => void {
+  hold(instrument: InstrumentId, pitch: number, vel = 0.8, channel = 'preview', patch: Patch | null = null, bend?: number): () => void {
     const ctx = this.ensure();
+    // Given how far it bends, the note follows the wheels of a keyboard: see `wheel`.
+    if (bend !== undefined) this.desk.performer(channel, bend);
     if (patch) {
       void loadPatches([patch], ctx);
       const voices = this.desk.patchNote(patch, { pitch, time: ctx.currentTime, dur: HOLD_SECONDS, vel }, channel);
@@ -228,6 +283,17 @@ class Engine {
     if (isSampled(instrument)) void loadSamples([nearestSamples(instrument, pitch)[0].path], ctx);
     const voice = this.desk.note({ instrument, pitch, time: ctx.currentTime, dur: HOLD_SECONDS, vel }, channel);
     return () => voice?.stop(ctx.currentTime, 0.14);
+  }
+
+  /** One note of a patch at a moment of the audio clock, for repeats that have to be even. */
+  strike(channel: string, patch: Patch, n: PatchNote) {
+    void loadPatches([patch], this.ensure());
+    this.desk.patchNote(patch, n, channel);
+  }
+
+  /** Move a wheel under what is played by hand. */
+  wheel(control: number, value: number, bend: number, channel = 'preview') {
+    if (this.ctx) this.desk.performer(channel, bend).set(control, value, this.ctx.currentTime);
   }
 
   subscribe(l: Listener) { this.listeners.add(l); return () => { this.listeners.delete(l); }; }
@@ -262,6 +328,8 @@ class Engine {
 
   /** How the song has run against the audio clock since playback started: every loop, jump and tempo change. */
   get journey(): readonly Anchor[] { return this.trail; }
+  /** Time of the audio clock whose sound was heard at a moment of the page clock, in milliseconds. */
+  heardAt(ms: number): number { return this.ctx ? this.heardTime() - (performance.now() - ms) / 1000 : 0; }
 
   /** Move the playhead. While playing, the music jumps there at once. */
   seek(tick: number) {
@@ -271,13 +339,14 @@ class Engine {
   }
 
   /** While nothing plays, automated controls stand where their lines are at the playhead. */
-  private rest() { if (this.ctx && this.player) this.player.desk.prime(this.restTick, this.ctx.currentTime); }
+  private rest() { if (this.ctx && this.player) this.player.prime(this.restTick, this.ctx.currentTime); }
 
   /** Drop everything that is sounding or due, and carry on from `tick`. */
   private jump(tick: number) {
     const time = this.ctx!.currentTime + START_DELAY;
     this.player!.silence();
     this.anchorAt(tick, time);
+    this.player!.prime(tick, time);
     this.chase(tick, time);
     this.schedule();
   }
@@ -308,6 +377,9 @@ class Engine {
     return a.time + a.tempo.between(a.tick, tick);
   }
 
+  /** What playback goes round at the moment, or null when it goes straight on. */
+  get round(): { start: number; end: number } | null { return this.opts ? this.boundary().loop : null; }
+
   /** The loop as it can be played now: a region that has fallen off the end of a shorter song is ignored. */
   private loop(): { start: number; end: number } | null {
     const l = this.opts.loop;
@@ -331,14 +403,15 @@ class Engine {
   update(opts: Partial<TransportOptions>, arr?: Arrangement) {
     const changed = !!arr && arr !== this.arr;
     const looping = this.playing && this.boundary().loop !== null;
+    const moves = changed && arr.moves !== this.arr.moves;
     const before = this.arr.clips, wasFrozen = this.arr.frozen ?? [];
     if (arr) this.arr = arr;
     if (opts.mix) this.setMix(opts.mix);
     if (!this.opts) { if (opts.desk && opts.bpm !== undefined) this.opts = opts as TransportOptions; return; }
-    const was = this.tempo, desk = opts.desk && opts.desk !== this.opts.desk ? opts.desk : null, lanes = desk && desk.lanes !== this.opts.desk?.lanes;
+    const was = this.tempo, desk = opts.desk && opts.desk !== this.opts.desk ? opts.desk : null, lanes = (desk && desk.lanes !== this.opts.desk?.lanes) || moves;
     this.opts = { ...this.opts, ...opts };
     const tempoChanged = !this.tempo.same(was);
-    if (this.player) this.player.patches = this.arr.patches ?? {};
+    if (this.player) { this.player.patches = this.arr.patches ?? {}; if (moves) this.player.setMoves(this.arr.moves); }
     if (desk) this.player?.desk.apply(desk);
     if (!this.playing || !this.ctx) { if (lanes) this.rest(); return; }
     if (tempoChanged) {
@@ -391,9 +464,9 @@ class Engine {
 
   /** After an edit of the automation: follow the new lines from here. */
   private refitLines() {
-    const now = this.ctx!.currentTime + 0.005, tick = this.tickAt(now), { desk } = this.player!;
-    desk.prime(Math.min(tick, this.cursor), now);
-    if (tick < this.cursor) desk.automate(tick, this.cursor, (t) => this.timeOf(t));
+    const now = this.ctx!.currentTime + 0.005, tick = this.tickAt(now), player = this.player!;
+    player.prime(Math.min(tick, this.cursor), now);
+    if (tick < this.cursor) player.automate(tick, this.cursor, (t) => this.timeOf(t));
   }
 
   /** After an edit: the end may have moved past the playhead, or to behind it. */
@@ -420,7 +493,7 @@ class Engine {
   private wrap(start: number, time: number) {
     this.anchor(start, time);
     this.cursor = start;
-    this.player!.desk.prime(start, time);
+    this.player!.prime(start, time);
     this.chase(start, Math.max(time, this.ctx!.currentTime));
   }
 
@@ -435,6 +508,7 @@ class Engine {
     if (typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', this.onVisibility);
       document.removeEventListener('pointerdown', this.onContextState, true);
+      document.removeEventListener('pointerup', this.onContextState, true);
     }
     this.player?.silence();
     this.rest();
@@ -461,6 +535,7 @@ class Engine {
     if (this.last <= 0) return { started: false, failed: 0 };
     this.player!.prune(opts.mix);
     this.player!.patches = arr.patches ?? {};
+    this.player!.setMoves(arr.moves);
     // The levels go first: the desk connects an effect only to a channel it knows.
     this.setMix(opts.mix);
     if (opts.desk) this.player!.desk.apply(opts.desk);
@@ -484,20 +559,21 @@ class Engine {
     let t0 = ctx.currentTime + START_DELAY;
     const { countIn } = this.opts;
     if (countIn) {
-      const { ts } = metreAt(this.arr.metres, tick), pulse = pulseTicks(ts), bar = barTicks(ts), spt = this.tempo.spt(tick);
-      for (let k = 0; k < bar; k += pulse) this.click(t0 + k * spt, k === 0);
-      t0 += bar * spt;
+      const count = countInOf(this.arr.metres, tick), spt = this.tempo.spt(tick);
+      for (const c of count.clicks) this.click(t0 + c.at * spt, c.level);
+      t0 += count.ticks * spt;
     }
     this.trail = [];
     this.anchorAt(tick, t0);
     this.countInEnd = countIn ? t0 : 0;
     this.countInSpt = this.tempo.spt(tick);
-    this.player!.desk.prime(tick, Math.max(ctx.currentTime, t0 - 0.01));
+    this.player!.prime(tick, Math.max(ctx.currentTime, t0 - 0.01));
     this.playing = true;
     this.lookahead = document.hidden ? LOOKAHEAD_HIDDEN : LOOKAHEAD_VISIBLE;
     document.addEventListener('visibilitychange', this.onVisibility);
-    // iOS may only hand the audio back after a touch.
+    // iOS may only hand the audio back after a touch, and that counts when the finger is lifted.
     document.addEventListener('pointerdown', this.onContextState, true);
+    document.addEventListener('pointerup', this.onContextState, true);
     this.timer = window.setInterval(this.schedule, 25);
     this.chase(tick, t0);
     this.schedule();
@@ -530,11 +606,12 @@ class Engine {
     this.chaseClips(tick, time);
     this.chaseNotes(tick, time);
   }
-  private chaseNotes(tick: number, time: number, only?: ReadonlySet<string>) {
+  /** `since` leaves out what began before it. */
+  private chaseNotes(tick: number, time: number, only?: ReadonlySet<string>, since = 0) {
     const { notes } = this.arr, { tempo } = this, { end } = this.boundary();
     for (let i = 0; i < notes.length && notes[i].tick < tick; i++) {
       const n = notes[i];
-      if (n.instrument === 'drums' || (only && !only.has(n.channel))) continue;
+      if (n.tick < since || n.instrument === 'drums' || (only && !only.has(n.channel))) continue;
       const left = tempo.between(tick, Math.min(n.tick + n.dur, end));
       if (left < MIN_CHASE) continue;
       this.player!.perform(n, time, { seconds: left, humanize: false, earliest: time, offset: tempo.between(n.tick, tick) });
@@ -559,7 +636,7 @@ class Engine {
     }
   }
   private startClip(c: AudioClip, time: number, into: number, seconds: number) {
-    const buffer = readyBuffer(c, this.ctx!.sampleRate);
+    const buffer = readySound(c, this.ctx!.sampleRate);
     if (buffer) this.player!.clip(c, buffer, time, into, seconds);
   }
 
@@ -591,24 +668,27 @@ class Engine {
 
   /** Move the cursor to where the music should be by now, going round the loop as often as needed. */
   private catchUp(now: number) {
-    const { loop, end } = this.boundary();
+    const { loop, end } = this.boundary(), was = this.cursor;
     let tick = this.tempo.after(this.cursor, now - this.timeOf(this.cursor));
-    if (tick >= end) {
+    const round = tick >= end;
+    if (round) {
       if (!loop) { this.cursor = end; return; }
       tick = loop.start + ((tick - end) % (loop.end - loop.start));
     }
     this.anchor(tick, now);
     this.cursor = tick;
-    this.player!.dropClips(new Set());
-    this.player!.desk.prime(tick, now);
-    this.chase(tick, now);
+    this.player!.prime(tick, now);
+    if (round) { this.player!.dropClips(new Set()); this.chase(tick, now); return; }
+    // What had been started goes on sounding while the page is held up. Started again, it would be heard twice.
+    this.chaseClips(tick, now, this.player!.playing());
+    this.chaseNotes(tick, now, undefined, was);
   }
 
   private scheduleRange(from: number, to: number, now: number, end: number) {
     const { notes, metres } = this.arr;
     const { humanize, metronome } = this.opts;
     const { tempo } = this;
-    this.player!.desk.automate(from, to, (t) => this.timeOf(t));
+    this.player!.automate(from, to, (t) => this.timeOf(t));
     this.scheduleClips(from, to, now, end);
     for (let i = firstAt(notes, from); i < notes.length && notes[i].tick < to; i++) {
       const n = notes[i];
@@ -618,14 +698,13 @@ class Engine {
     if (!metronome) return;
     let seg = segmentAt(this.arr, from);
     while (seg && seg.start < to) {
-      const { ts } = metreAt(metres, seg.start), pulse = pulseTicks(ts), bar = barTicks(ts);
-      for (let k = Math.max(0, Math.ceil((from - seg.start) / pulse)) * pulse; k < seg.length && seg.start + k < to; k += pulse) this.click(Math.max(now, this.timeOf(seg.start + k)), k % bar === 0);
+      const { start, length } = seg;
+      for (const c of clicksIn(metreAt(metres, start).ts, from - start, Math.min(length, to - start))) this.click(Math.max(now, this.timeOf(start + c.at)), c.level);
       seg = this.arr.segments[this.arr.segments.indexOf(seg) + 1];
     }
     // After the last section there may still be recordings, and bars to record into.
     const { segments } = this.arr, tail = segments.length ? segments[segments.length - 1].start + segments[segments.length - 1].length : 0;
-    const { ts } = metreAt(metres, tail), pulse = pulseTicks(ts), bar = barTicks(ts);
-    for (let t = tail + Math.max(0, Math.ceil((from - tail) / pulse)) * pulse; t < to; t += pulse) this.click(Math.max(now, this.timeOf(t)), (t - tail) % bar === 0);
+    for (const c of clicksIn(metreAt(metres, tail).ts, from - tail, to - tail)) this.click(Math.max(now, this.timeOf(tail + c.at)), c.level);
   }
 
   private publish(force = false) {
@@ -633,9 +712,9 @@ class Engine {
     if (this.playing && this.ctx) {
       const left = this.countInEnd - this.heardTime();
       if (left > 0) {
-        const { ts } = metreAt(this.arr.metres, this.restTick);
-        const at = barTicks(ts) - left / this.countInSpt;
-        next = { sectionIndex: -1, chordIndex: -1, pass: 0, bar: 0, beat: Math.max(0, Math.floor(at / pulseTicks(ts))), step: 0, countIn: true };
+        const { ts, ticks } = countInOf(this.arr.metres, this.restTick);
+        const at = Math.max(0, ticks - left / this.countInSpt) % barTicks(ts);
+        next = { sectionIndex: -1, chordIndex: -1, pass: 0, bar: 0, beat: Math.floor(at / pulseTicks(ts)), step: 0, countIn: true };
       } else {
         const tick = this.tick;
         const seg = segmentAt(this.arr, tick);

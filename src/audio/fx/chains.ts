@@ -1,7 +1,11 @@
 // Ready-made rows of effects for a channel. Plain data: put them on a channel with `newInsert`.
 // Correction of the pitch stays chromatic here, because a chain cannot know the key of the song.
 
-export interface Chain { id: string; name: string; for: 'voice' | 'guitar' | 'bass'; about: string; inserts: readonly { type: string; params: Readonly<Record<string, number>> }[] }
+import type { MacroRecipe } from '../../state/macros';
+import { effectOf } from './registry';
+import { fillParams, toUnit } from './types';
+
+export interface Chain { id: string; name: string; for: 'voice' | 'guitar' | 'bass' | 'keys' | 'drums'; about: string; inserts: readonly { type: string; params: Readonly<Record<string, number>> }[] }
 
 /** Kinds of band in the eight-band equaliser. */
 const CUT = 0, LOW = 1, BELL = 2, HIGH = 4, TOP = 5;
@@ -37,7 +41,7 @@ export const CHAINS: readonly Chain[] = [
     eq([CUT, 150], [BELL, 1200, 2, 0.8], [TOP, 6500]), fx('compressor', { threshold: -26, ratio: 4, attack: 8, release: 120, makeup: 11.5 }), fx('lofi', { mix: 60 }), fx('reverb', { size: 40, decay: 0.7, predelay: 0, damp: 3500, lowcut: 200, mix: 14 })] },
   { id: 'voice-wide-backing', name: 'Wide Backing Vocal', for: 'voice', about: 'Several takes at the sides, leaving the middle to the lead.', inserts: [
     eq([CUT, 170], [BELL, 350, -3, 0.9], [BELL, 2800, -1.5, 0.8], [HIGH, 10000, 3]), fx('compressor', { threshold: -30, ratio: 5, attack: 4, release: 100, makeup: 14 }), fx('doubler', { voices: 1, mix: 80, detune: 15, drift: 70, time: 24, width: 100 }), fx('reverb', { size: 100, decay: 2, predelay: 15, lowcut: 300, mix: 20 })] },
-  { id: 'voice-spoken', name: 'Spoken Voice', for: 'voice', about: 'For speech and podcasts: every word at the same level, no reverb.', inserts: [
+  { id: 'voice-spoken', name: 'Spoken Voice', for: 'voice', about: 'For speech and podcasts: every word at the same level, close and dry.', inserts: [
     eq([CUT, 80], [LOW, 160, 1], [BELL, 380, -2.5, 1], [BELL, 3200, 2, 0.9]), fx('expander'), fx('compressor', { threshold: -26, ratio: 4, attack: 6, release: 140, makeup: 6 }), fx('deesser'), fx('limiter', { gain: 2, ceiling: -1.5 })] },
 
   // ----------------------------------------------------------------------------------------------- guitar
@@ -67,4 +71,44 @@ export const CHAINS: readonly Chain[] = [
     fx('octaver', { down: 75, dry: 80, tone: 20 }), fx('compressor', { threshold: -24, ratio: 4, attack: 10, release: 120, makeup: 3 }), eq([CUT, 30], [LOW, 80, 2], [BELL, 300, -2, 1]), fx('limiter', { gain: 0, ceiling: -1 })] },
   { id: 'bass-funk', name: 'Auto-wah Bass', for: 'bass', about: 'A filter that opens with every hard note.', inserts: [
     fx('compressor', { threshold: -22, ratio: 3, attack: 15, release: 100, makeup: 5 }), fx('wah', { mode: 1, position: 0, sense: 75, low: 170, high: 1200, q: 3, mix: 65 }), eq([CUT, 35], [LOW, 90, 2.5])] },
+  // ------------------------------------------------------------------------------------------------- keys
+  { id: 'keys-room', name: 'Small Room', for: 'keys', about: 'Piano, organ or synth as if played in the room with you.', inserts: [
+    eq([CUT, 40], [BELL, 300, -1.5, 0.9], [HIGH, 9000, 1]), fx('reverb', { size: 35, decay: 0.6, predelay: 4, damp: 7500, early: 75, lowcut: 150, mix: 22 })] },
+  { id: 'keys-hall', name: 'Concert Hall', for: 'keys', about: 'A long, open reverb behind a piano or strings.', inserts: [
+    eq([CUT, 40], [BELL, 320, -1.5, 0.9]), fx('reverb', { size: 150, decay: 3, predelay: 26, damp: 5500, early: 30, lowcut: 180, mix: 30 })] },
+  { id: 'keys-warm', name: 'Warm Keys', for: 'keys', about: 'Round and soft, with the edge taken off.', inserts: [
+    eq([CUT, 35], [LOW, 180, 1.5], [BELL, 3200, -2, 0.8], [HIGH, 8000, -2]), fx('tape', { mix: 60 }), fx('compressor', { threshold: -20, ratio: 2, attack: 20, release: 180, makeup: 2 })] },
+  { id: 'keys-dream', name: 'Floating Keys', for: 'keys', about: 'Wide and slow, with echoes from side to side.', inserts: [
+    eq([CUT, 90], [HIGH, 8000, 1]), fx('gain', { gain: 5 }), fx('chorus', { mix: 35 }), fx('pingpong', { mix: 16 }), fx('reverb', { size: 160, decay: 4, predelay: 30, damp: 5000, lowcut: 220, mix: 32 })] },
+  // ------------------------------------------------------------------------------------------------ drums
+  { id: 'drums-room', name: 'Drum Room', for: 'drums', about: 'A beat with a live room around it.', inserts: [
+    fx('compressor', { threshold: -20, ratio: 2.5, attack: 20, release: 120, makeup: 4 }), fx('reverb', { size: 60, decay: 0.8, predelay: 5, damp: 7000, early: 70, lowcut: 180, mix: 20 })] },
+  { id: 'drums-punch', name: 'Punchy Drums', for: 'drums', about: 'Sharper hits that stand in front of the band.', inserts: [
+    fx('transient', { attack: 35, sustain: -15 }), eq([CUT, 30], [LOW, 80, 2], [BELL, 400, -3, 1], [HIGH, 8000, 1.5]), fx('compressor', { threshold: -18, ratio: 3, attack: 25, release: 90, makeup: 1 }), fx('limiter', { gain: 0, ceiling: -1 })] },
+  { id: 'drums-lofi', name: 'Dusty Beat', for: 'drums', about: 'Soft and worn, like a beat from an old record.', inserts: [
+    eq([CUT, 45], [LOW, 110, 2], [TOP, 7500]), fx('tape', { mix: 80 }), fx('compressor', { threshold: -24, ratio: 4, attack: 12, release: 140, makeup: 6 })] },
 ];
+
+// ---------- a few knobs for each ----------
+
+/** Name of the knob, the controls it moves, and how far up from where the chain has them, as a share of their way. Below 0 is down. */
+const KNOBS: readonly { name: string; moves: readonly (readonly [type: string, param: string, by: number])[] }[] = [
+  { name: 'Space', moves: [['reverb', 'mix', 0.3], ['delay', 'mix', 0.3], ['pingpong', 'mix', 0.3], ['slapback', 'mix', 0.3]] },
+  { name: 'Drive', moves: [['amp', 'drive', 0.25], ['tape', 'mix', 0.4], ['tube', 'mix', 0.4], ['lofi', 'mix', 0.4]] },
+  { name: 'Width', moves: [['chorus', 'mix', 0.3], ['doubler', 'mix', 0.3]] },
+  { name: 'Wah', moves: [['wah', 'sense', 0.25]] },
+  { name: 'Low octave', moves: [['octaver', 'down', 0.25]] },
+  { name: 'Evenness', moves: [['compressor', 'threshold', -0.15]] },
+];
+/** Knobs for a chain. In the middle each leaves the chain as it is, and it moves as far one way as the other. */
+export function chainMacros(chain: { inserts: readonly { type: string; params?: Readonly<Record<string, number>> }[] }): MacroRecipe[] {
+  return KNOBS.flatMap(({ name, moves }) => {
+    const maps = chain.inserts.flatMap((i, at) => moves.filter((m) => m[0] === i.type).flatMap(([, param, by]) => {
+      const d = effectOf(i.type)?.params.find((x) => x.id === param);
+      if (!d) return [];
+      const now = toUnit(d, fillParams([d], i.params)[param]), far = Math.min(Math.abs(by), now, 1 - now) * Math.sign(by);
+      return Math.abs(far) < 0.01 ? [] : [{ at, param, from: now - far, to: now + far }];
+    }));
+    return maps.length ? [{ name, value: 0.5, maps }] : [];
+  });
+}

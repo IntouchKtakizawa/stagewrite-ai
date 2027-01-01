@@ -1,7 +1,9 @@
 // The song's chords as plain text, bar by bar, in the metre of each section.
 import { chordSymbol, MODES, noteName, romanNumeral, type Chord } from '../../music/theory';
-import { barTicks, PPQ, pulseTicks, sameTs, tsLabel, type TimeSignature } from '../../music/timing';
-import { sectionSig, sectionTicks, type Project } from '../../state/schema';
+import { barTicks, PPQ, pulseTicks, sameTs, tsFullLabel, type TimeSignature } from '../../music/timing';
+import { namesIn, sameKey } from '../../state/keys';
+import { partsOf } from '../lyrics/lyrics';
+import { sectionKey, sectionSig, sectionTicks, type Project } from '../../state/schema';
 
 const BARS_PER_LINE = 4;
 
@@ -36,21 +38,27 @@ export function chartBars(chords: readonly Pick<Chord, 'root' | 'quality' | 'bas
   return bars;
 }
 
-/** With `key`, chords from outside the key are named as musicians write them. */
+/** The key, tempo and metre of a song in a line. */
+export const songLine = (p: Project, flats: boolean) => `${noteName(p.tonic, flats)} ${MODES[p.mode].label} · ${p.bpm} BPM · ${tsFullLabel(p.timeSig)}`;
+
+/** The chords with the words of each section under them. With `key`, chords from outside the key are named as musicians write them. */
 export function chordChart(p: Project, flats: boolean, key?: Pick<Project, 'tonic' | 'mode'>): string {
-  const lines = [p.name, `${noteName(p.tonic, flats)} ${MODES[p.mode].label} · ${p.bpm} BPM · ${tsLabel(p.timeSig)}`, ''];
-  let last = p.timeSig;
-  for (const s of p.sections) {
-    const ts = sectionSig(p, s);
-    lines.push(`[${s.name}]${s.repeat > 1 ? ` x${s.repeat}` : ''}${sameTs(ts, last) ? '' : ` ${tsLabel(ts)}`}`);
-    last = ts;
-    const bars = chartBars(s.chords, sectionTicks(s, p.timeSig), ts, flats, key);
+  const lines = [p.name, songLine(p, flats), ''];
+  let last = p.timeSig, lastKey = sectionKey(p, undefined);
+  for (const { heading, section: s, lines: words } of partsOf(p.notes, p.sections)) {
+    if (!s) { lines.push(...(heading === null ? [] : [`[${heading}]`]), ...words, ''); continue; }
+    const ts = sectionSig(p, s), names = namesIn(p, s, { flats, spell: key }), now = names.key;
+    lines.push(`[${s.name}]${s.repeat > 1 ? ` x${s.repeat}` : ''}${sameTs(ts, last) ? '' : ` ${tsFullLabel(ts)}`}${sameKey(now, lastKey) ? '' : ` ${noteName(now.tonic, names.flats)} ${MODES[now.mode].label}`}`);
+    last = ts; lastKey = now;
+    const bars = chartBars(s.chords, sectionTicks(s, p.timeSig), ts, names.flats, names.spell);
+    // Empty bars at the end say nothing to somebody who plays from this.
+    if (s.chords.length) while (bars.at(-1) === 'N.C.') bars.pop();
+    if (!s.chords.length) { lines.push(`  ${bars.length} ${bars.length === 1 ? 'bar' : 'bars'} without chords`, ...words, ''); continue; }
     const width = Math.max(8, ...bars.map((b) => b.length));
     for (let i = 0; i < bars.length; i += BARS_PER_LINE) lines.push(`| ${bars.slice(i, i + BARS_PER_LINE).map((b) => b.padEnd(width)).join(' | ')} |`);
-    if (s.chords.length) lines.push(`  ${s.chords.map((c) => romanNumeral(c, p.tonic, p.mode)).join('  ')}`);
-    lines.push('');
+    if (s.chords.length) lines.push(`  ${s.chords.map((c) => romanNumeral(c, now.tonic, now.mode)).join('  ')}`);
+    lines.push(...(words.length ? ['', ...words] : []), '');
   }
-  if (p.notes.trim()) lines.push('Notes', p.notes.trim(), '');
   lines.push('Made with StageWrite');
   return lines.join('\n');
 }

@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { assetsPersist } from './state/assets';
-import { BAND_CHANNELS, decodeShare, isTouched, newProject, useProject, type Project } from './state/project';
+import { addBand, BAND_CHANNELS, decodeShare, emptyProject, isTouched, newProject, silentChords, useProject, type Project } from './state/project';
 import { getSong, upsertSong, writeJournal, type StartReport } from './state/library';
 import { engine, type LoadResult, type TransportOptions } from './audio/engine';
 import { renderArrangement } from './audio/arrange';
-import { connectRecorder, disarm, getRecording, recoverTake, stopRecording, strandedTakes, useRecording } from './app/recording';
+import { connectRecorder, disarm, followSong, getRecording, heardMeanwhile, putBackTakes, stopRecording, strandedTakes, type Taking } from './app/recording';
 import type { AudioClip } from './state/daw';
-import { withoutUnder } from './state/recording';
 import { missingAssets, onAssets } from './state/assets';
 import { holds, unfreeze } from './state/freeze';
 import { channelName } from './state/mixer';
@@ -21,13 +20,17 @@ import { useGlobalCommands } from './app/globalCommands';
 import { installEscape, installShortcuts } from './app/commands';
 import { audition, useAudition } from './app/audition';
 import { getTransport, setTransportStatus, useTransport } from './app/transport';
-import { setUi, showEditor, StudioContext, useUi, type DialogId, type Spelling, type Studio, type ThemePref } from './app/studio';
+import { getLive } from './features/perform/live';
+import { releaseSong } from './app/health/release';
+import { connectLevels, getUi, setUi, showEditor, StudioContext, useUi, type DialogId, type Spelling, type Studio, type ThemePref } from './app/studio';
 import { useMediaQuery } from './components/ui';
 import type { DiagramKind } from './features/chords/ChordEditor';
 import { clampLoop } from './features/arrange/layout';
 import { SongGuard } from './features/projects/SongGuard';
+import { LivePlaying } from './features/perform/LivePlaying';
+import { HelpHost } from './features/help/HelpHost';
 import { Dialogs } from './app/Dialogs';
-import { LearnView, ProjectsView, TuneView } from './app/parts';
+import { LearnView, ProjectsView, StartView, TuneView } from './app/parts';
 import { Toasts, useToasts } from './app/Toasts';
 import { watchForUpdates } from './app/updates';
 
@@ -36,10 +39,10 @@ const pref = <T extends string>(k: string, d: T, allowed: readonly T[]): T => {
 };
 const setPref = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } };
 
-const PLACES = { projects: 'Projects', studio: 'Studio', learn: 'Learn', tune: 'Tuner' };
+const PLACES = { start: 'First screen', projects: 'Projects', studio: 'Song', learn: 'Learn', tune: 'Tuner' };
 
 export default function App({ report }: { report: StartReport }) {
-  const api = useProject();
+  const api = useProject(getUi().fresh === 'empty' ? emptyProject : newProject);
   const { project: p, switchTo } = api;
   const mode = useUi((s) => s.mode);
   const trackId = useUi((s) => s.trackId);
@@ -49,7 +52,7 @@ export default function App({ report }: { report: StartReport }) {
   const [spelling, setSpelling] = useState<Spelling>(() => pref<Spelling>('sw2:spelling', 'auto', ['auto', 'sharps', 'flats']));
   const [diagram, setDiagram] = useState<DiagramKind>(() => pref<DiagramKind>('sw2:diagram', 'guitar', ['guitar', 'ukulele', 'piano']));
   const [dialog, setDialog] = useState<DialogId>(null);
-  const { toasts, toast, dismiss } = useToasts();
+  const { toasts, toast, untoast, dismiss } = useToasts();
   const [installUpdate, setInstallUpdate] = useState<(() => void) | null>(null);
 
   const flats = spelling === 'auto' ? prefersFlats(p.tonic, p.mode) : spelling === 'flats';
@@ -69,7 +72,7 @@ export default function App({ report }: { report: StartReport }) {
   // Selections belong to a song and section; clear them when either changes.
   const sectionId = section.id;
   useEffect(() => { setUi({ noteIds: new Set(), chordId: null }); }, [p.id, sectionId]);
-  useEffect(() => { setUi({ trackId: null, loopRegion: null, clipIds: new Set(), insertId: null }); void stopRecording().then(disarm); engine.stop(); engine.seek(0); }, [p.id]);
+  useEffect(() => { setUi({ trackId: null, loopRegion: null, clipIds: new Set(), insertId: null }); void stopRecording().then(() => disarm()); engine.stop(); engine.seek(0); releaseSong(); }, [p.id]);
 
   // Shared songs open as a new song in the library; the song that was open stays saved.
   const openShared = useRef<(shared: Project) => void>(() => {});
@@ -112,8 +115,8 @@ export default function App({ report }: { report: StartReport }) {
 
   // ---------- transport ----------
   // Names, lyrics and the open section do not change the sound, so they do not re-render it.
-  const { sections, tracks, playback, timeSig, bpm, tempo, clips, blocks, patterns, freezes } = p;
-  const arrangement = useMemo(() => liveArrangement({ sections, tracks, playback, timeSig, bpm, tempo, clips, blocks, patterns, freezes } as Project), [sections, tracks, playback, timeSig, bpm, tempo, clips, blocks, patterns, freezes]);
+  const { sections, tracks, playback, timeSig, bpm, tempo, clips, blocks, patterns, freezes, band } = p;
+  const arrangement = useMemo(() => liveArrangement({ sections, tracks, playback, timeSig, bpm, tempo, clips, blocks, patterns, freezes, band, tonic: p.tonic, mode: p.mode }), [sections, tracks, playback, timeSig, bpm, tempo, clips, blocks, patterns, freezes, band, p.tonic, p.mode]);
   const { strips, buses, master, automation } = p;
   const desk = useMemo(() => liveDesk({ tracks, strips, buses, master, automation, freezes }), [tracks, strips, buses, master, automation, freezes]);
   const arrRef = useRef(arrangement);
@@ -159,7 +162,7 @@ export default function App({ report }: { report: StartReport }) {
     if (auditioning) return;
     const clips = getRecording().status === 'recording' ? replacing.current?.(p) : undefined;
     const o = options();
-    engine.update(clips ? { ...o, open: true, loop: looping.current ? o.loop : null } : o, clips ? { ...arrangement, clips } : arrangement);
+    engine.update(clips ? { ...o, open: true, loop: looping.current ? o.loop : null } : { ...o, open: false }, clips ? { ...arrangement, clips } : arrangement);
   }, [options, arrangement, auditioning, p]);
 
   // Decide from refs, not render state, so rapid taps can never leave audio running behind a "Play" button.
@@ -174,6 +177,10 @@ export default function App({ report }: { report: StartReport }) {
     setTransportStatus('loading');
     try {
       const opts = optRef.current();
+      if (!arrRef.current.notes.length && !arrRef.current.clips?.length && !opts.metronome && !getLive().armed) {
+        if (silentChords(api.current())) toast('No track plays the chords of this song.', { label: 'Play them', run: () => { api.update((q) => addBand(q, 'chords')); } });
+        else toast('This song is empty. Add a chord, a note or a recording.');
+      }
       const seg = arrRef.current.segments.find((s) => s.sectionIndex === api.current().activeSection);
       const inSection = seg && engine.tick >= seg.start && engine.tick < seg.start + seg.length;
       const r = await engine.start(arrRef.current, opts, getTransport().scope === 'section' && seg && !inSection ? seg.start : undefined);
@@ -183,39 +190,42 @@ export default function App({ report }: { report: StartReport }) {
     finally { if (mine === seq.current) starting.current = false; }
   }, [api, reportLoad, toast]);
   // Recording runs the same song, but past its end, once through, and without what it is about to replace.
-  useEffect(() => connectRecorder({
-    api, toast,
+  useEffect(() => {
+    /** The recordings of the song that are heard meanwhile. */
+    const aside = (r: Taking) => { looping.current = r.loop; return (replacing.current = (x: Project) => thinArrangement({ ...renderArrangement(x), clips: heardMeanwhile(x, r).filter((c) => !c.mute).sort((a, b) => a.start - b.start) }, x.freezes).clips!.slice()); };
+    connectRecorder({
+    api, toast, untoast, explain: () => setDialog('recording'),
     halt: () => { engine.stop(); setTransportStatus('stopped'); },
     begin: async (from, r) => {
       const mine = ++seq.current;
       setTransportStatus('loading');
       try {
         const opts = optRef.current(), song = api.current();
-        looping.current = r.loop;
-        const kept = (x: Project) => thinArrangement({ ...renderArrangement(x), clips: withoutUnder(x, r.trackId, r.from, r.to).filter((c) => !c.mute).sort((a, b) => a.start - b.start) }, x.freezes).clips!.slice();
-        replacing.current = kept;
+        const kept = aside(r);
         const res = await engine.start({ ...liveArrangement(song), clips: kept(song) }, { ...opts, open: true, loop: r.loop ? opts.loop : null }, from);
         reportLoad(res);
         if (mine === seq.current) setTransportStatus(res.started && engine.playing ? 'playing' : 'stopped');
         return res.started && mine === seq.current;
       } catch { toast('Audio could not start on this device.'); setTransportStatus('stopped'); return false; }
     },
-  }), [api, toast, reportLoad]);
+    join: (r) => { const o = optRef.current(), song = api.current(); engine.update({ ...o, open: true, loop: r.loop ? o.loop : null }, { ...liveArrangement(song), clips: aside(r)(song) }); },
+    leave: () => { const song = api.current(); engine.update({ ...optRef.current(), open: false }, liveArrangement(song)); },
+    });
+  }, [api, toast, untoast, reportLoad]);
   // A crash or a closed tab may have cut off a recording. What reached the disk can still be had.
   useEffect(() => {
     void strandedTakes().then((takes) => {
       if (!takes.length) return;
       toast(takes.length === 1 ? `The recording "${takes[0].name}" was cut off when StageWrite closed.` : `${takes.length} recordings were cut off when StageWrite closed.`, { label: 'Recover', run: () => {
-        void Promise.all(takes.map(recoverTake)).then(
-          (ids) => { const n = ids.filter(Boolean).length; toast(n ? 'Recovered. You will find it under Sounds in the browser.' : 'Nothing had been written of it yet.'); },
+        void putBackTakes(takes).then(
+          ({ saved, placed }) => toast(!saved ? 'Nothing had been written of it yet.' : placed === saved ? 'Recovered, and back on its track. It is under Sounds in the browser too.' : placed ? 'Recovered. What belongs to this song is back on its track, and everything is under Sounds in the browser.' : 'Recovered. You will find it under Sounds in the browser.'),
           () => toast('It could not be recovered. It is kept, so you can try again.'),
         );
       } }, true);
     }).catch(() => { /* asked again next time */ });
   }, [toast]);
-  // The input belongs to a track: when that is gone, so is the reason to listen.
-  const armed = useRecording((r) => (r.status === 'ready' || r.status === 'opening' ? r.armed : null));
-  useEffect(() => { if (armed && !api.current().tracks.some((t) => t.id === armed)) disarm(); }, [api, armed, p.id, p.tracks]);
+  // The input belongs to a track: when that is gone, so is the reason to listen. What is heard of it follows the knobs.
+  useEffect(() => followSong(p), [p]);
   // Without a database, sounds are gone when the page closes, and nothing else would say so.
   useEffect(() => { void assetsPersist().then((ok) => { if (!ok) toast('Sounds cannot be stored on this device right now. Recordings and imports are lost when this page closes, unless you export the song as a package.', undefined, true); }); }, [toast]);
   const goToStart = useCallback(() => {
@@ -224,6 +234,7 @@ export default function App({ report }: { report: StartReport }) {
   }, [api]);
   useEffect(() => () => { audition.stop(); engine.stop(); }, []);
   useEffect(() => { if (mode !== 'tune') return; if (getRecording().status === 'recording') void stopRecording(); else if (engine.playing) engine.stop(); }, [mode]);
+  useEffect(() => connectLevels(toast, untoast), [toast, untoast]);
   useEffect(installShortcuts, []);
   useEffect(installEscape, []);
 
@@ -244,8 +255,10 @@ export default function App({ report }: { report: StartReport }) {
     api, project: p, section, track, flats, spell, diagram, setDiagram, toast, openDialog: setDialog, togglePlay: () => { void togglePlay(); }, auditionChord,
   }), [api, p, section, track, flats, spell, diagram, toast, togglePlay, auditionChord]);
 
-  const newSong = useCallback(() => { switchTo(newProject()); setUi({ mode: 'studio' }); }, [switchTo]);
-  useGlobalCommands({ studio, goToStart, newSong, theme, dark, setTheme, update: installUpdate });
+  // With few controls, a new song begins on the first screen, where the ways to begin are explained.
+  const newSong = useCallback(() => { if (getUi().level === 'simple') { setUi({ mode: 'start' }); return; } switchTo(newProject()); setUi({ mode: 'studio', fresh: 'chords' }); }, [switchTo]);
+  const newEmpty = useCallback(() => { switchTo(emptyProject()); setUi({ mode: 'studio', trackId: null, fresh: 'empty' }); }, [switchTo]);
+  useGlobalCommands({ studio, goToStart, newSong, newEmpty, theme, dark, setTheme, update: installUpdate });
 
   return (
     <StudioContext.Provider value={studio}>
@@ -253,8 +266,9 @@ export default function App({ report }: { report: StartReport }) {
         <TopBar />
         {(mode === 'studio' || mode === 'learn') && <TransportBar onStart={goToStart} />}
         <main className="stage" id="main" aria-label={PLACES[mode]}>
-          {mode === 'studio' && <h1 className="sr-only">Studio</h1>}
+          {mode === 'studio' && <h1 className="sr-only">Song</h1>}
           <SongGuard report={report} />
+          {mode === 'start' && <div className="page"><StartView /></div>}
           {mode === 'studio' && <Workspace arrangement={arrangement} />}
           {mode === 'projects' && <ProjectsView />}
           {mode === 'learn' && <div className="page"><LearnView api={api} flats={flats} diagram={diagram} onDiagram={setDiagram} toast={toast} onGoWrite={() => showEditor('chords')} /></div>}
@@ -262,7 +276,9 @@ export default function App({ report }: { report: StartReport }) {
         </main>
         <MobileNav />
         <Dialogs open={dialog} onClose={() => setDialog(null)} prefs={{ theme, setTheme, spelling, setSpelling, diagram, setDiagram }} arrangement={arrangement} />
+        <HelpHost />
         <Toasts toasts={toasts} dismiss={dismiss} />
+        <LivePlaying />
       </div>
     </StudioContext.Provider>
   );

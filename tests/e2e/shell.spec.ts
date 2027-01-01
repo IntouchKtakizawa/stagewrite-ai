@@ -4,7 +4,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
-import { axe, openStudio, overflow, weakControls } from './studio';
+import { axe, openStudio, overflow, returning, weakControls } from './studio';
 
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
 
@@ -185,7 +185,7 @@ test('landmarks, headings and names', async ({ page }) => {
   await expect(page.getByRole('banner')).toHaveCount(1);
   await expect(page.getByRole('main')).toHaveCount(1);
   await expect(page.getByRole('navigation', { name: 'Workspace' })).toBeVisible();
-  for (const place of ['Studio', 'Learn', 'Tuner', 'Projects']) {
+  for (const place of ['Song', 'Learn', 'Tuner', 'Projects']) {
     await page.locator('.modes').getByRole('button', { name: place }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
   }
@@ -317,6 +317,7 @@ test.describe('offline', () => {
   const installed = (page: Page) => page.evaluate(async () => { await navigator.serviceWorker.ready; return (await caches.keys()).filter((k) => k.includes('shell')); });
 
   test('opens without a network, with editors never visited before', async ({ page }) => {
+    await returning(page);
     await page.goto(url);
     await installed(page);
     root = 'nowhere';
@@ -333,6 +334,7 @@ test.describe('offline', () => {
     test.slow();
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
+    await returning(page);
     await page.goto(url);
     const old = await installed(page);
     expect(old).toHaveLength(1);

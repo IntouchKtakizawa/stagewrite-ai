@@ -69,7 +69,7 @@ test('a file is cut into sixteen pads, a cut is moved, and the sound is there af
   await page.reload();
   await page.getByRole('region', { name: 'Arrangement' }).getByText('Dusty beat').first().click();
   await expect(page.getByRole('button', { name: 'Pad 16, Slice 16' })).toBeVisible();
-  await page.keyboard.press('b');
+  // The list is still open, as it was left.
   await expect(page.getByRole('button', { name: 'Play Dusty beat.wav' })).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -197,6 +197,8 @@ test('My Sounds sorts, corrects, recognises copies and never deletes what a song
   await page.getByRole('button', { name: 'Show all' }).click();
 
   const menu = async (name: string, item: string) => { await page.getByRole('button', { name: `Actions for ${name}` }).click(); await page.getByRole('menuitem', { name: item }).click(); };
+  // As it is, so that the song uses this very file and not a copy in its own tempo.
+  await page.getByRole('switch', { name: 'In time with the song' }).click();
   await menu('Beat one.wav', 'Add to timeline');
   await expect.poll(async () => (await kept<{ clips: unknown[] }>(page)).clips.length).toBe(1);
   await menu('Beat one.wav', 'Delete…');

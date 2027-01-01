@@ -93,7 +93,7 @@ export function print(ch: Float32Array[]): number[] {
 const rounded = (x: number, d = 2) => Number(x.toFixed(d));
 /** Everything about one preset. The key is down for 1.2 s. */
 export async function check(id: string) {
-  const preset = getPreset(id), patch = presetPatch(preset), p = fillParams(synthParams(patch), {});
+  const preset = getPreset(id), patch = { ...presetPatch(preset), params: {} }, p = fillParams(synthParams(patch), {});
   const seconds = 1.2 + Math.max(0.3, p.release) + 0.3, ch = await play(patch, [{ pitch: preset.home, time: 0, dur: 1.2, vel: 0.8 }], seconds);
   const loud = await play(patch, [0, 4, 7].map((i) => ({ pitch: preset.home + i, time: 0, dur: 1.2, vel: 1 })), 1.4);
   const all = [...ch[0], ...ch[1]];

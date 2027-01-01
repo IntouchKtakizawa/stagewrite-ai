@@ -106,7 +106,7 @@ test.describe('arrangement', () => {
     await expect(undo(page)).toBeDisabled();
   });
 
-  test('deletes a section with undo, and keeps the last one', async ({ page }) => {
+  test('deletes a section with undo, and leaves an empty one in place of the last', async ({ page }) => {
     await open(page, { sections: 2 });
     await page.locator('[data-section="1"] .arr-section-name').click();
     await page.keyboard.press('Alt+Backspace');
@@ -115,16 +115,16 @@ test.describe('arrangement', () => {
     expect(await sectionNames(page)).toEqual(['Intro', 'Verse']);
     await page.keyboard.press('Alt+Backspace');
     await expect(page.locator('.arr-section')).toHaveCount(1);
-    await page.getByRole('button', { name: 'Intro menu' }).click();
-    await expect(page.getByRole('menuitem', { name: /Delete section/ })).toBeDisabled();
-    await expect(page.getByRole('menuitem', { name: /A song needs one section/ })).toBeVisible();
-    await page.keyboard.press('Escape');
+    await page.keyboard.press('Alt+Backspace');
+    expect(await sectionNames(page)).toEqual(['Section 1']);
+    await page.locator('.toast button').last().click();
+    expect(await sectionNames(page)).toEqual(['Intro']);
   });
 
   test('sets exact repeats and length', async ({ page }) => {
     await open(page);
     await page.getByRole('button', { name: 'Intro menu' }).click();
-    await page.getByRole('menuitem', { name: /Repeats and length/ }).click();
+    await page.getByRole('menuitem', { name: /Length, metre and key/ }).click();
     await page.getByLabel('Shortest length in bars').click();
     await page.keyboard.type('6');
     await page.keyboard.press('Enter');
@@ -135,6 +135,7 @@ test.describe('arrangement', () => {
   test('adds, renames, moves, duplicates and deletes tracks', async ({ page }) => {
     await open(page);
     await page.getByRole('button', { name: 'Add track' }).click();
+    await page.getByRole('menuitem', { name: 'Instrument', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Ukulele' }).click();
     expect(await headers(page)).toEqual(['Chords', 'Bass', 'Drums', 'Lead', 'Pad', 'Ukulele']);
     await page.locator('[data-channel="t0"] .arr-head-name').dblclick();
@@ -265,7 +266,7 @@ test.describe('mixer', () => {
     await pan.focus();
     await page.keyboard.press('End');
     await expect(pan).toHaveAttribute('aria-valuetext', '50 right');
-    await expect(page.locator('.strip[data-channel="bass"]').getByRole('slider')).toHaveCount(1);
+    await expect(page.locator('.strip[data-channel="bass"]').getByRole('slider', { name: 'Bass pan' })).toBeVisible();
   });
 
   test('mutes and solos the same channel everywhere, and keeps the master level', async ({ page }) => {
@@ -307,8 +308,9 @@ test.describe('drums', () => {
     await undo(page).click();
     await expect(step(5)).toHaveAttribute('aria-pressed', 'false');
     await expect(undo(page)).toBeDisabled();
+    // Space plays the song from here, so it is Enter that turns a step on.
     await step(1).focus();
-    await page.keyboard.press('Space');
+    await page.keyboard.press('Enter');
     await expect(step(1)).toHaveAttribute('aria-pressed', 'true');
     await page.keyboard.press('ArrowRight');
     await expect(step(2)).toBeFocused();

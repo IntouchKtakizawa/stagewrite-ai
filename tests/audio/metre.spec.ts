@@ -16,6 +16,8 @@ test('the click is accented on the first beat of every bar, through 4/4, 3/4 and
     tap.port.onmessage = (e) => { got.push(e.data); };
     /** Clicks heard from this place on: seconds after the first, and whether the pitch is that of an accent. */
     const listen = async (from: number, seconds: number, countIn: boolean) => {
+      // What the last round left on its way must not count as a click of this one.
+      await new Promise((ok) => { setTimeout(ok, 300); });
       got.length = 0;
       await engine.start(renderArrangement(p), { bpm: 200, humanize: false, metronome: true, countIn, loop: null, mix: mix.mixLevels(p), desk: mix.deskOf(p) }, from);
       await new Promise((ok) => { setTimeout(ok, seconds * 1000); });
@@ -30,7 +32,18 @@ test('the click is accented on the first beat of every bar, through 4/4, 3/4 and
     const whole = await listen(0, 7.1, false);
     // Two bars of 4/4 and one bar of 3/4 in: the count-in is one bar of the metre that is about to be heard.
     const counted = await listen(2 * 1920, 1.9, true);
-    return { whole, counted };
+    const inside = await listen(2 * 1920 + 480, 2.1, true);
+    /** 7/8 in 3+2+2, with the height of each click. */
+    const odd = schema.parseProject({ ...p, timeSig: { num: 7, den: 8, groups: [3, 2, 2] }, sections: [part('a')] });
+    await new Promise((ok) => { setTimeout(ok, 300); });
+    got.length = 0;
+    await engine.start(renderArrangement(odd), { bpm: 100, humanize: false, metronome: true, countIn: false, loop: null, mix: mix.mixLevels(odd), desk: mix.deskOf(odd) }, 0);
+    await new Promise((ok) => { setTimeout(ok, 2400); });
+    engine.stop();
+    const first = got[0][0], x = new Float32Array(got[got.length - 1][0] - first + 128), heights: number[] = [];
+    for (const [at, block] of got) x.set(block, at - first);
+    for (let i = 0; i < x.length; i++) if (Math.abs(x[i]) > 0.02) { let h = 0; for (let k = 0; k < rate * 0.02; k++) h = Math.max(h, Math.abs(x[i + k] ?? 0)); heights.push(h); i += Math.round(rate * 0.12); }
+    return { whole, counted, inside, heights };
   });
   const marks = (l: { accent: boolean }[]) => l.map((h) => (h.accent ? '1' : '.')).join('');
   console.log(marks(r.whole), marks(r.counted), JSON.stringify(r.whole.map((h) => +h.at.toFixed(3))));
@@ -39,4 +52,9 @@ test('the click is accented on the first beat of every bar, through 4/4, 3/4 and
   const beat = 60 / 200, expected = [...Array.from({ length: 14 }, (_, i) => i * beat), ...Array.from({ length: 4 }, (_, i) => (14 + i * 1.5) * beat)];
   r.whole.forEach((h, i) => expect(Math.abs(h.at - expected[i]), `click ${i + 1}`).toBeLessThan(0.004));
   expect(marks(r.counted).slice(0, 5)).toBe('1..1.');
+  // From the second beat of that bar: three beats and one more are counted, and the song goes on with its second beat.
+  expect(marks(r.inside).slice(0, 7)).toBe('1..1..1');
+  console.log(r.heights.map((h) => h.toFixed(2)).join(' '));
+  const strong = Math.max(...r.heights);
+  expect(r.heights.slice(0, 7).map((h) => (h > strong * 0.6 ? '+' : '.')).join('')).toBe('+..+.+.');
 });

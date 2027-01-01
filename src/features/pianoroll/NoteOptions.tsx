@@ -1,39 +1,57 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import { createPortal } from 'react-dom';
+import { useStudio, useUi } from '../../app/studio';
+import type { Segment } from '../../audio/arrange';
+import { IconTrash } from '../../components/Icons';
 import { NumberField } from '../../components/NumberField';
 import { Switch } from '../../components/ui';
+import { uid } from '../../music/theory';
+import { gridTicks } from '../../music/timing';
+import type { NoteEvent } from '../../music/notes';
 import { LengthSelect } from './LengthSelect';
+import { unswing } from './record';
 import { setRoll, useRoll } from './store';
+import { MAX_GROOVES, takeGroove } from './tools/groove';
+import { otherParts } from './tools/parts';
+import { Popover } from './tools/Popover';
 
-interface Props { anchor: DOMRect; opener: RefObject<HTMLElement | null>; gridLabel: string; count: number; showLength: boolean; onQuantise: () => void; onClose: (refocus: boolean) => void }
+interface Props {
+  anchor: DOMRect; gridLabel: string; count: number; total: number; showLength: boolean; onQuantise: () => void; onClose: (refocus: boolean) => void;
+  sectionIndex: number; trackId: string; notes: NoteEvent[]; pass: Segment | undefined; bar: number;
+}
 
 /** How Quantise behaves. Settings apply to the Q key too. */
-export function NoteOptions({ anchor, opener, gridLabel, count, showLength, onQuantise, onClose }: Props) {
-  const r = useRoll();
-  const ref = useRef<HTMLDivElement>(null);
-  const [at, setAt] = useState<{ left: number; top: number } | null>(null);
-  useLayoutEffect(() => {
-    const el = ref.current!;
-    const top = anchor.bottom + 4 + el.offsetHeight <= innerHeight - 8 ? anchor.bottom + 4 : Math.max(8, anchor.top - el.offsetHeight - 4);
-    setAt({ left: Math.max(8, Math.min(anchor.left, innerWidth - el.offsetWidth - 8)), top });
-  }, [anchor]);
-  const placed = at !== null;
-  useEffect(() => { if (placed) ref.current?.focus({ preventScroll: true }); }, [placed]);
-  useEffect(() => {
-    const down = (e: PointerEvent) => { const at = e.target as Node; if (!ref.current?.contains(at) && !opener.current?.contains(at)) onClose(false); };
-    const away = () => onClose(false);
-    document.addEventListener('pointerdown', down, true);
-    window.addEventListener('resize', away);
-    return () => { document.removeEventListener('pointerdown', down, true); window.removeEventListener('resize', away); };
-  }, [onClose, opener]);
+export function NoteOptions({ anchor, gridLabel, count, total, showLength, onQuantise, onClose, sectionIndex, trackId, notes, pass, bar }: Props) {
+  const r = useRoll(), { project: p } = useStudio(), grid = useUi((s) => s.grid), groove = r.grooves.find((g) => g.id === r.groove);
+  const own = p.tracks.find((t) => t.id === trackId), parts = [...(own && notes.length ? [{ id: own.id, name: own.name, written: notes, hits: [] }] : []), ...otherParts(p, sectionIndex, pass, trackId)];
+  const take = (id: string) => {
+    const part = parts.find((x) => x.id === id);
+    if (!part) return;
+    const step = Math.min(bar, gridTicks(grid));
+    // Written notes swing with the song when they are played, and pattern hits swing by themselves. Both are read as they would be written.
+    const hits = [...part.written, ...part.hits.map((n) => ({ ...n, start: unswing(n.start, p.playback.swing, bar) }))].map((n) => ({ tick: n.start, vel: n.vel }));
+    const made = { id: uid(), name: `${part.name}, ${p.sections[sectionIndex].name}, ${gridLabel}`, step, steps: takeGroove(hits, step, bar) };
+    setRoll({ grooves: [...r.grooves, made].slice(-MAX_GROOVES), groove: made.id });
+  };
+  const forget = () => setRoll({ grooves: r.grooves.filter((g) => g !== groove), groove: null });
 
-  return createPortal(
-    <div ref={ref} className="menu pr-options" role="dialog" aria-label="Quantise options" tabIndex={-1} style={at ? { left: at.left, top: at.top } : { visibility: 'hidden' }}
-      onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(true); } }}>
+  return (
+    <Popover anchor={anchor} label="Quantise options" onClose={onClose} leaves={(to) => !to.closest('[data-panel~="quantise"]')}>
       {showLength && <label className="prop"><span className="label">New notes</span><LengthSelect /></label>}
       <div className="prop"><span className="label">Strength</span><NumberField label="Quantise strength" value={r.strength} min={5} max={100} step={5} format={(v) => `${v}%`} onChange={(strength) => setRoll({ strength })} /></div>
-      <div className="prop"><span className="label">Swing</span><NumberField label="Quantise swing" value={r.swing} min={0} max={100} step={5} format={(v) => `${v}%`} onChange={(swing) => setRoll({ swing })} /></div>
-      <Switch label="Note ends too" checked={r.ends} onChange={(ends) => setRoll({ ends })} />
-      <button type="button" className="btn primary block" disabled={!count} onClick={() => { onQuantise(); onClose(true); }}>{count ? `Quantise to ${gridLabel}` : 'Select notes to quantise'}</button>
-    </div>, document.body);
+      {!groove && <>
+        <div className="prop"><span className="label">Swing</span><NumberField label="Quantise swing" value={r.swing} min={0} max={100} step={5} format={(v) => `${v}%`} onChange={(swing) => setRoll({ swing })} /></div>
+        <Switch label="Note ends too" checked={r.ends} onChange={(ends) => setRoll({ ends })} />
+      </>}
+      {r.grooves.length > 0 && <label className="prop"><span className="label">Groove</span><select className="select" aria-label="Groove" value={r.groove ?? ''} onChange={(e) => setRoll({ groove: e.target.value || null })}>
+        <option value="">None</option>{r.grooves.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+      </select></label>}
+      {groove && <>
+        <div className="prop"><span className="label">Its velocity</span><NumberField label="Velocity from the groove" value={r.touch} min={0} max={100} step={5} format={(v) => `${v}%`} onChange={(touch) => setRoll({ touch })} /></div>
+        <button type="button" className="btn ghost block" onClick={forget}><IconTrash size={16} />Remove this groove</button>
+      </>}
+      {parts.length > 0 && <label className="prop"><span className="label">Take a groove</span><select className="select" aria-label="Take a groove from a track" value="" onChange={(e) => take(e.target.value)}>
+        <option value="" disabled>From…</option>{parts.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+      </select></label>}
+      <button type="button" className="btn primary block" disabled={!total} onClick={() => { onQuantise(); onClose(true); }}>{!total ? 'No notes to quantise' : `Quantise ${count || total} note${(count || total) === 1 ? '' : 's'} to ${groove ? 'the groove' : gridLabel}`}</button>
+    </Popover>
+  );
 }

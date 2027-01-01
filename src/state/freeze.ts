@@ -3,8 +3,8 @@
 // edit goes through `thawChanged`, which lets go of the ones that are not true any more.
 import { keysOf } from '../audio/mix';
 import type { Freeze } from './daw';
-import { pansStereo, stripOf } from './mixer';
-import { channelVolume, isBand, type Project } from './project';
+import { channelPan, pansStereo, stripOf } from './mixer';
+import { channelVolume, hasBand, isBand, type Project } from './project';
 import { sectionSig, sectionTicks } from './schema';
 
 const NONE: Record<string, Freeze> = {};
@@ -22,8 +22,8 @@ export const withoutFreezes = (p: Project): Project => (Object.keys(p.freezes).l
 function played(p: Project, id: string): unknown[] {
   const t = p.tracks.find((x) => x.id === id), pb = p.playback, blocks = p.blocks.filter((b) => b.trackId === id);
   return [
-    stripOf(p, id).inserts, t?.kind, t?.instrument, t?.patch, blocks.length ? p.patterns : null, ...blocks, '|', ...p.clips.filter((c) => c.trackId === id), '|',
-    ...(isBand(id) ? [...p.sections.map((s) => s.chords), pb.instrument, pb.comp, pb.bass, pb.drumsOn, pb.drums, pb.drumPreset, pb.humanize] : p.sections.map((s) => (s.notes[id]?.length ? s.notes[id] : null))),
+    stripOf(p, id).inserts, stripOf(p, id).trim, stripOf(p, id).invert, t?.kind, t?.instrument, t?.patch, blocks.length ? p.patterns : null, ...blocks, '|', ...p.clips.filter((c) => c.trackId === id), '|',
+    ...(isBand(id) ? [...p.sections.map((s) => s.chords), pb.instrument, pb.comp, pb.bass, pb.drumsOn, pb.drums, pb.drumPreset, pb.humanize, ...p.sections.map((s) => s.drums)] : [t?.arp, t?.bend, ...p.sections.map((s) => (s.notes[id]?.length ? s.notes[id] : null)), ...p.sections.map((s) => s.controls?.[id])]),
   ];
 }
 /** Everything a freeze of this channel depends on. */
@@ -35,16 +35,16 @@ function basis(p: Project, id: string): unknown[] {
     return [s.output, ...s.sends.map((x) => x.bus)].some((b) => keys.includes(b)) && (isBand(k) ? p.playback.mute[k] : (p.tracks.find((t) => t.id === k) ?? p.buses.find((b) => b.id === k))?.mute);
   };
   return [
-    p.bpm, p.tempo, p.playback.swing, ...p.sections.flatMap((s) => [s.id, s.repeat, sectionTicks(s, p.timeSig), sectionSig(p, s).num, sectionSig(p, s).den]), p.timeSig.num, p.timeSig.den,
+    p.bpm, p.tempo, p.playback.swing, ...p.sections.flatMap((s) => [s.id, s.repeat, sectionTicks(s, p.timeSig), sectionSig(p, s).num, sectionSig(p, s).den, sectionSig(p, s).groups?.join()]), p.timeSig.num, p.timeSig.den,
     // A mono recording follows the pan of a mono channel only.
     pansStereo(p, id), ...played(p, id), ...p.automation.filter((l) => l.channel === id && /^(fx|inst):/.test(l.target)),
     // Channels that move its effects, with their way through the buses.
-    ...keys.flatMap((k) => ['|', k, p.strips[k], muted(k), channelVolume(p, k), p.tracks.find((t) => t.id === k)?.pan ?? p.buses.find((b) => b.id === k)?.pan, ...p.automation.filter((l) => l.channel === k), ...played(p, k)]),
+    ...keys.flatMap((k) => ['|', k, p.strips[k], muted(k), channelVolume(p, k), channelPan(p, k), ...p.automation.filter((l) => l.channel === k), ...played(p, k)]),
   ];
 }
 /** Whether a freeze made of `then` is still true of `now`. */
 export function holds(then: Project, now: Project, id: string): boolean {
-  if (!isBand(id) && !now.tracks.some((t) => t.id === id)) return false;
+  if (!hasBand(now, id) && !now.tracks.some((t) => t.id === id)) return false;
   const a = basis(then, id), b = basis(now, id);
   return a.length === b.length && a.every((x, i) => Object.is(x, b[i]));
 }

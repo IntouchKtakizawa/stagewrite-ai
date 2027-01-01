@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useStudio } from '../../app/studio';
+import { setUi, showEditor, useStudio } from '../../app/studio';
 import { IconPlay, IconStop } from '../../components/Icons';
 import { INSTRUMENT_INFO } from '../../audio/presets';
 import { LIMITS, type Project } from '../../state/project';
@@ -38,9 +38,11 @@ export function TemplateDialog({ onClose }: { onClose: () => void }) {
 
   const pick = (id: string) => { preview.stop(); setError(null); setPicked(id); };
   const create = () => {
+    const bare = choice.id === 'blank' || choice.id === 'empty';
     preview.stop();
-    const song = songFrom(choice.song, choice.id === 'blank' ? 'Untitled song' : choice.name);
-    void act.start(choice.id === 'blank' ? { ...song, updatedAt: song.createdAt } : song);
+    const song = songFrom(choice.song, bare ? 'Untitled song' : choice.name);
+    if (bare) setUi({ fresh: choice.id === 'empty' ? 'empty' : 'chords' });
+    void act.start(bare ? { ...song, updatedAt: song.createdAt } : song).then(() => { if (choice.audio) showEditor('audio'); });
     onClose();
   };
   const saveCurrent = () => setAsking({

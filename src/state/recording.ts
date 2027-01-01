@@ -1,9 +1,10 @@
 // From a stretch of recorded sound to clips in the song. Pure, so that where a note lands can be tested.
-import type { TempoMap } from '../music/tempo';
+import { tempoOf, type TempoMap } from '../music/tempo';
 import { uid } from '../music/theory';
-import { clipEnd, splitClips } from './clips';
+import { clipEnd, splitClips, withTakes } from './clips';
 import { DAW_LIMITS, MIN_CLIP_SECONDS, newClip, type AudioClip } from './daw';
 import type { Project } from './project';
+import { over, readComp, writeComp, type Comp } from './takes';
 
 /** From `time` of the audio clock on, the song ran from `tick`. */
 export interface Leg { time: number; tick: number; tempo: TempoMap }
@@ -60,18 +61,51 @@ export function clipsFrom(r: Recorded): AudioClip[] {
   const takes = uid() + uid(), longest = Math.max(...clips.map((c) => c.length));
   // The last round that was sung to the end is the one to hear.
   const chosen = clips.filter((c) => c.length > longest * 0.8).pop()!;
-  return clips.map((c, i) => ({ ...c, name: `${r.name} ${i + 1}`, takes, mute: c !== chosen }));
+  return clips.map((c, i) => ({ ...c, name: `${r.name} round ${i + 1}`, takes, mute: c !== chosen }));
 }
 
 const legTicks = (r: Recorded, c: AudioClip) => r.legs[0].tempo.after(c.start, c.length) - c.start;
 
-/** Add new recordings, unless the song has no room for them. What was there on the track before stays as another take, silent under the new one. */
-export function addRecording(p: Project, clips: readonly AudioClip[]): Project {
+/** A recording that starts within this many seconds of an older one is another go at the same thing. */
+const SAME_START = 0.25;
+/** When the same thing is sung again, less than this many seconds left over of the older take only means that Stop was pressed a little sooner. */
+const LEFT_OVER = 0.5;
+
+/**
+ * Add new recordings, unless the song has no room for them. Whatever was under them stays as another take.
+ * It is heard where it was recorded, and what was there goes on around it. With `exact`, for one that was
+ * punched in, that holds to the last moment; otherwise crumbs of the older take at either end are left out.
+ */
+export function addRecording(p: Project, clips: readonly AudioClip[], exact = false): Project {
   if (!clips.length) return p;
-  const { trackId } = clips[0], start = Math.min(...clips.map((c) => c.start)), end = Math.max(...clips.map((c) => clipEnd(p, c)));
+  const tempo = tempoOf(p), { trackId } = clips[0], start = Math.min(...clips.map((c) => c.start)), end = Math.max(...clips.map((c) => clipEnd(p, c)));
+  const under = p.clips.filter((c) => c.trackId === trackId && tempo.between(c.start, end) > MIN_CLIP_SECONDS && tempo.between(start, clipEnd(p, c)) > MIN_CLIP_SECONDS);
+  if (p.clips.length + clips.length > DAW_LIMITS.clips) return p;
+  if (!under.length) return { ...p, clips: [...p.clips, ...clips] };
+  if (withTakes(p, under.map((c) => c.id)).some((id) => p.clips.find((c) => c.id === id)!.loopLength)) return overLoops(p, clips, trackId, start, end);
+  // Everything it touches becomes one passage, with every recording in it as a take.
+  const takes = under.find((c) => c.takes)?.takes ?? clips[0].takes ?? uid() + uid(), comp: Comp = { takes, lanes: [], parts: [], joints: new Map() };
+  for (const c of under) {
+    if (c.takes && comp.lanes.some((l) => l.takes === c.takes)) continue;
+    const old = c.takes ? readComp(p, c.takes) : { lanes: [c], parts: c.mute ? [] : [{ start: c.start, end: clipEnd(p, c), from: c, id: null, take: 1 }], joints: [] }, now = new Map(old.lanes.map((l, i) => [l.take ?? 1, comp.lanes.length + i + 1]));
+    comp.lanes.push(...old.lanes.map((l) => ({ ...l, take: now.get(l.take ?? 1) })));
+    for (const q of old.parts) comp.parts = over(tempo, comp.parts, { ...q, take: now.get(q.take) ?? q.take });
+    for (const [tick, seconds] of old.joints) comp.joints.set(tick, seconds);
+  }
+  const fresh = clips.map((c, i) => ({ ...c, take: comp.lanes.length + i + 1 })), chosen = fresh.find((c) => !c.mute) ?? fresh[fresh.length - 1];
+  const part = { start: chosen.start, end: clipEnd(p, chosen), from: { ...chosen, mute: false }, id: null, take: chosen.take }, first = Math.min(...comp.parts.map((q) => q.start));
+  const passages = new Set(under.map((c) => c.takes ?? c.id));
+  const last = Math.max(...comp.parts.map((q) => q.end)), again = !exact && passages.size === 1, crumb = (from: number, to: number, most: number) => again && to > from && tempo.between(from, to) < most;
+  const head = crumb(first, part.start, SAME_START), tail = crumb(part.end, last, LEFT_OVER);
+  const parts = over(tempo, comp.parts, part).filter((q) => !(head && q.end <= part.start) && !(tail && q.start >= Math.floor(part.end) && q.take !== part.take));
+  const members = new Set(withTakes(p, under.map((c) => c.id)));
+  return writeComp(p, { ...comp, lanes: [...comp.lanes, ...fresh], parts }, members);
+}
+/** Under a loop there is no single take to come back to, so it is cut where the new recording is. */
+function overLoops(p: Project, clips: readonly AudioClip[], trackId: string, start: number, end: number): Project {
   const under = (x: Project) => x.clips.filter((c) => c.trackId === trackId && c.start < end - 1 && clipEnd(x, c) > start + 1);
   let next = p;
-  if (under(p).length) for (const at of [start, end]) next = splitClips(next, under(next).map((c) => c.id), at).project;
+  for (const at of [start, end]) next = splitClips(next, under(next).map((c) => c.id), at).project;
   const covered = new Set(under(next).filter((c) => c.start >= start - 2 && clipEnd(next, c) <= end + 2).map((c) => c.id));
   const takes = covered.size ? clips[0].takes ?? uid() + uid() : clips[0].takes;
   if (next.clips.length + clips.length > DAW_LIMITS.clips) return p;

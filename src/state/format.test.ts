@@ -1,0 +1,115 @@
+// A song is saved in the oldest format that holds it, and never loses anything without saying so.
+import { newInsert } from '../audio/fx/registry';
+import 'fake-indexeddb/auto';
+import { IDBFactory } from 'fake-indexeddb';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ALL_EFFECTS, effectOf } from '../audio/fx/registry';
+import { isPreset, PRESETS } from '../audio/instruments/presets';
+import { FORMAT, formatOf, forVersion4, NEW_EFFECTS, NEW_SOUNDS, newerParts, OLD_FORMAT, stamped } from './format';
+import { newClip } from './daw';
+import { newProject, newTrack } from './project';
+import { decodeShare, encodeShare, parseProject, type Project } from './schema';
+
+const plain = (): Project => ({ ...newProject(), id: 'song', createdAt: 1, updatedAt: 10, tracks: [{ ...newTrack('piano', 'Keys'), id: 'keys' }] });
+const section = (over: object) => (p: Project): Project => ({ ...p, sections: [{ ...p.sections[0], ...over }] });
+/** Every single thing version 5 added, on an otherwise plain song. */
+const NEWER: Record<string, (p: Project) => Project> = {
+  kickOnly: (p) => ({ ...p, strips: { ...p.strips, keys: { inserts: [newInsert('compressor', { highcut: 90 })], sends: [], output: 'master' } } }),
+  band: (p) => ({ ...p, band: ['bass'] }), gone: (p) => ({ ...p, band: ['bass'], gone: ['drums'] }), order: (p) => ({ ...p, order: ['keys', 'chords', 'bass', 'drums'] }),
+  looks: (p) => ({ ...p, looks: { keys: { hidden: true } } }), stacks: (p) => ({ ...p, stacks: [{ id: 'f', name: 'F', colour: 1, closed: false }] }), linked: (p) => ({ ...p, stacks: [{ id: 'f', name: 'F', colour: 1, closed: false, linked: true }] }),
+  stackBus: (p) => ({ ...p, buses: [{ id: 'g', name: 'G', colour: 0, volume: 1, pan: 0, mute: false, solo: false }], stacks: [{ id: 'f', name: 'F', colour: 1, closed: true, bus: 'g' }] }), memo: (p) => ({ ...p, memo: 'x' }),
+  bandPan: (p) => ({ ...p, playback: { ...p.playback, pan: { drums: -0.4 } } }),
+  glide: (p) => ({ ...p, tempo: [{ id: 't', tick: 960, bpm: 90, glide: true }] }),
+  trim: (p) => ({ ...p, strips: { keys: { inserts: [], sends: [], output: 'master', trim: -6 } } }), invert: (p) => ({ ...p, strips: { keys: { inserts: [], sends: [], output: 'master', invert: true } } }),
+  macros: (p) => ({ ...p, strips: { keys: { inserts: [{ id: 'i', type: 'reverb', on: true, params: { mix: 20 } }], sends: [], output: 'master', macros: [{ id: 'm', name: 'Space', value: 0.5, maps: [{ insert: 'i', param: 'mix', from: 0, to: 0.4 }] }] } } }),
+  effect: (p) => ({ ...p, strips: { keys: { inserts: [{ id: 'i', type: 'reverb', on: true, params: { out: 0 } }, { id: 'j', type: 'graphiceq', on: true, params: { out: 3 } }], sends: [], output: 'master' } }, automation: [{ id: 'l', channel: 'keys', target: 'fx:j:out', on: true, points: [{ id: 'q', tick: 0, value: 1, curve: 'linear' }] }] }),
+  sound: (p) => ({ ...p, tracks: [{ ...p.tracks[0], patch: { type: 'synth', preset: 'fx-siren', name: 'Siren', params: {} } }] }),
+  curve: (p) => ({ ...p, automation: [{ id: 'l', channel: 'keys', target: 'volume', on: true, points: [{ id: 'q', tick: 0, value: 1, curve: 'slow' }] }] }),
+  grid: (p) => ({ ...p, patterns: [{ id: 'x', name: 'x', steps: 12, grid: 160, swing: 0, humanize: 0, lanes: [] }] }),
+  shift: (p) => ({ ...p, patterns: [{ id: 'x', name: 'x', steps: 16, swing: 0, humanize: 0, lanes: [{ note: 36, steps: [{ at: 0, vel: 100, prob: 1, shift: -7 }] }] }] }),
+  pitch: (p) => ({ ...p, patterns: [{ id: 'x', name: 'x', steps: 16, swing: 0, humanize: 0, lanes: [{ note: 36, steps: [{ at: 0, vel: 100, prob: 1, pitch: 3.5 }] }] }] }),
+  pan: (p) => ({ ...p, patterns: [{ id: 'x', name: 'x', steps: 16, swing: 0, humanize: 0, lanes: [{ note: 36, steps: [{ at: 0, vel: 100, prob: 1, pan: -0.5 }] }] }] }),
+  laneSwing: (p) => ({ ...p, patterns: [{ id: 'x', name: 'x', steps: 16, swing: 0.5, humanize: 0, lanes: [{ note: 36, swing: 0, steps: [{ at: 1, vel: 100, prob: 1 }] }] }] }),
+  ramp: (p) => ({ ...p, patterns: [{ id: 'x', name: 'x', steps: 16, swing: 0, humanize: 0, lanes: [{ note: 36, steps: [{ at: 0, vel: 100, prob: 1, roll: 4, ramp: 1 }] }] }] }),
+  roll: (p) => ({ ...p, patterns: [{ id: 'x', name: 'x', steps: 16, swing: 0, humanize: 0, lanes: [{ note: 36, steps: [{ at: 0, vel: 100, prob: 1, roll: 3 }] }] }] }),
+  lead: (p) => ({ ...p, patterns: [{ id: 'x', name: 'x', steps: 16, swing: 0, humanize: 0, lanes: [] }], blocks: [{ id: 'b', trackId: 'keys', patternId: 'x', start: 0, length: 960, lead: 480 }] }),
+  bend: (p) => ({ ...p, tracks: [{ ...p.tracks[0], bend: 12 }] }),
+  arp: (p) => ({ ...p, tracks: [{ ...p.tracks[0], arp: { order: 'up', rate: 240, octaves: 2, gate: 0.5 } }] }),
+  zones: (p) => ({ ...p, tracks: [{ ...p.tracks[0], patch: { type: 'zones', name: 'z', params: {}, zones: [{ sound: 'asset:a', low: 0, high: 60, soft: 0, loud: 127, root: 50, tune: 0, gain: 1, pan: 0, loopStart: 0, loopEnd: 0, params: { decay: 2, choke: 1 } }] } }] }),
+  groups: (p) => ({ ...p, timeSig: { num: 8, den: 8, groups: [3, 3, 2] } }), sectionGroups: section({ timeSig: { num: 5, den: 8, groups: [2, 3] } }),
+  key: section({ key: { tonic: 2, mode: 'dorian' } }), colour: section({ colour: 3 }), controls: section({ controls: { keys: [{ tick: 0, control: 64, value: 1 }] } }),
+  comp: (p) => ({ ...p, clips: [{ take: 1, mute: true }, { take: 2, mute: true }, { take: 2, piece: true }].map((o, i) => newClip({ id: `c${i}`, trackId: 'keys', name: 'V', asset: 'a', start: 0, length: 2, takes: 'g', ...o })) }),
+  ...Object.fromEntries(Object.entries({ hits: [{ at: 0.5 }, { at: 1, hand: true }, { at: 1.5, off: true }], character: 'drums', formants: 0, dips: [{ start: 0.2, end: 0.5, db: -10 }] }).map(([k, v]) => [k, (p: Project) => ({ ...p, clips: [newClip({ id: 'c', trackId: 'keys', name: 'V', asset: 'a', start: 0, length: 2, [k]: v })] })])),
+  drums: (p) => section({ drums: { ...p.playback.drums, kick: p.playback.drums.kick.map((x) => !x) } })(p),
+};
+
+describe('the format of a song', () => {
+  it('stays that of version 4 for a song that version 4 can hold', () => {
+    expect(plain().schemaVersion).toBe(OLD_FORMAT);
+    expect(parseProject(plain())!.schemaVersion).toBe(OLD_FORMAT);
+    expect(newerParts(plain())).toEqual([]);
+  });
+  it.each(Object.entries(NEWER))('is the new one with %s, which is kept, named and left out of a copy for version 4', (_name, make) => {
+    const p = stamped(make(plain())), read = parseProject(JSON.parse(JSON.stringify(p)))!;
+    expect(p.schemaVersion).toBe(FORMAT);
+    expect(read).toEqual(p);
+    expect(newerParts(p)).toHaveLength(1);
+    const old = forVersion4(p);
+    expect(formatOf(old)).toBe(OLD_FORMAT);
+    expect(newerParts(old)).toEqual([]);
+    expect(parseProject(JSON.parse(JSON.stringify(old)))).toEqual(old);
+  });
+  it('knows every effect and sound that version 4 lacks', () => {
+    // Version 4 had 41 effects with the one hosted plugin, and 291 sounds. One that is added later has to be put in the lists in format.ts.
+    expect(ALL_EFFECTS.filter((e) => !NEW_EFFECTS.has(e.id))).toHaveLength(41);
+    expect(PRESETS.filter((x) => !NEW_SOUNDS.has(x.id))).toHaveLength(291);
+    for (const id of NEW_EFFECTS) expect(effectOf(id)?.id).toBe(id);
+    for (const id of NEW_SOUNDS) expect(isPreset(id), id).toBe(true);
+  });
+  it('takes only the new effects away from a channel, with their automation', () => {
+    const old = forVersion4(NEWER.effect(plain()));
+    expect(old.strips.keys.inserts.map((i) => i.type)).toEqual(['reverb']);
+    expect(old.automation).toEqual([]);
+  });
+  it('goes back when the new thing is taken out again', () => {
+    expect(stamped({ ...NEWER.memo(plain()), schemaVersion: FORMAT, memo: '' }).schemaVersion).toBe(OLD_FORMAT);
+  });
+  it('mutes the deleted channels in a copy for version 4, which always has them', () => {
+    expect(forVersion4(NEWER.band(plain())).playback.mute).toEqual({ chords: true, bass: false, drums: true });
+  });
+  it('reads a song without the new fields as one with the whole band', () => {
+    const p = plain(), { band: _b, order: _o, looks: _l, stacks: _s, memo: _m, ...old } = p;
+    expect(parseProject(old)).toEqual(p);
+  });
+  it('keeps deleted channels away in a link, and the key of a section', () => {
+    const p = decodeShare(encodeShare(section({ key: { tonic: 5, mode: 'minor' } })({ ...plain(), band: [] })))!;
+    expect(p.band).toEqual([]);
+    expect(p.sections[0].key).toEqual({ tonic: 5, mode: 'minor' });
+    expect(p.sections[0].timeSig).toBeUndefined();
+    expect(decodeShare(encodeShare(plain()))!.band).toEqual(['chords', 'bass', 'drums']);
+  });
+});
+
+describe('the library', () => {
+  const page = async () => { vi.resetModules(); const lib = await import('./library'); await lib.initLibrary(); return lib; };
+  beforeEach(() => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('indexedDB', new IDBFactory());
+    vi.stubGlobal('BroadcastChannel', undefined);
+    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); }, removeItem: (k: string) => { store.delete(k); }, key: () => null, length: 0 });
+    vi.stubGlobal('sessionStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} });
+    vi.stubGlobal('navigator', { locks: { query: async () => ({ held: [] }), request: async () => {} } });
+  });
+
+  it('keeps the last version that version 4 opens, once, when a song first needs the new format', async () => {
+    const lib = await page(), p = plain();
+    await lib.upsertSong(p);
+    await lib.upsertSong({ ...p, name: 'Later', updatedAt: 20 });
+    expect(await lib.listSnapshots('song')).toEqual([]);
+    await lib.upsertSong({ ...p, name: 'New', memo: 'x', updatedAt: 30 });
+    await lib.upsertSong({ ...p, name: 'Newer', memo: 'xy', updatedAt: 40 });
+    const kept = await lib.listSnapshots('song');
+    expect(kept.map((s) => [s.label, s.kind, s.project.name, s.project.schemaVersion])).toEqual([[lib.OLDER_LABEL, 'named', 'Later', OLD_FORMAT]]);
+    expect((await page()).getSong('song')).toMatchObject({ name: 'Newer', memo: 'xy', schemaVersion: FORMAT });
+  });
+});

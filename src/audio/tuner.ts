@@ -12,14 +12,21 @@ export class Tuner {
   private raf = 0;
   /** Increments on every start and stop, so that an answer to the permission question can tell it came too late. */
   private run = 0;
+  /** What the browser calls the input that is listened to. */
+  get input(): string { return this.stream?.getAudioTracks()[0]?.label ?? ''; }
 
   /**
    * Resolves true once it is listening, or false if stop() was called first. `onLost` is called when the
-   * microphone goes away by itself, such as when it is unplugged.
+   * microphone goes away by itself, such as when it is unplugged. `device` is the input that was chosen for
+   * recording. When it is not there, the browser takes another one.
    */
-  async start(onReading: (r: PitchReading | null, level: number) => void, onLost?: () => void): Promise<boolean> {
+  async start(onReading: (r: PitchReading | null, level: number) => void, onLost?: () => void, device: string | null = null): Promise<boolean> {
     const mine = ++this.run;
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    const listen = (from: object) => navigator.mediaDevices.getUserMedia({ audio: { ...from, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    const stream = await (device ? listen({ deviceId: { exact: device } }).catch((e: unknown) => {
+      if (/^(OverconstrainedError|NotFoundError)$/.test((e as Error)?.name)) return listen({});
+      throw e;
+    }) : listen({}));
     if (mine !== this.run) { stream.getTracks().forEach((t) => t.stop()); return false; }
     this.stream = stream;
     try {

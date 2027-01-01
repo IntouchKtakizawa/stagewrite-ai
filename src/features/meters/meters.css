@@ -1,0 +1,59 @@
+/* Peak behind, average in front, both sides. The rest of the channel meter is in mixer.css. */
+
+/* The highest level, beside the level of the fader */
+.strip-read .strip-db { flex: 1 1 0; }
+.strip-read .clip-light { flex: 0 0 29px; width: 29px; height: 20px; padding: 0; display: grid; place-items: center; font: 400 var(--t-xs)/1 var(--font-mono); letter-spacing: -0.03em; color: var(--muted); cursor: pointer; }
+.strip-read .clip-light[data-lit='true'] { color: var(--stage-well); }
+@media (pointer: coarse), (max-width: 767px) { .strip-read .clip-light { flex-basis: 34px; width: 34px; height: 24px; } .strip-read .clip-light::after { inset: -14px 0 -6px; } }
+
+/* Ways to listen */
+.mon-btn { padding: 0 8px; }
+.mon-btn[aria-pressed='true'], .mon-btn[aria-pressed='true']:hover { background: var(--warn); border-color: var(--warn); color: var(--paper); }
+
+/* The meters of the whole song, beside the strips; on a phone in their place */
+.meters { flex: 0 0 248px; box-sizing: border-box; overflow: hidden auto; border-left: 1px solid var(--line-strong); background: var(--paper); }
+.meters > section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 10px 12px 12px; border-bottom: 1px solid var(--line); }
+.meters h2 { margin: 0; font: 600 var(--t-md)/1.3 var(--font-ui); }
+.meters small { font-weight: 400; font-size: var(--t-xs); color: var(--muted); }
+.meters p { margin: 0; font-size: var(--t-sm); line-height: 1.4; color: var(--muted); }
+.meters p strong { color: var(--text); overflow-wrap: anywhere; }
+.meters .mt-bad { color: var(--bad); }
+.meters > .mt-bad { padding: 12px; }
+.meters .btn { justify-self: start; }
+.meters dl, .meters dd, .meters dt { margin: 0; }
+.mt-head { display: flex; align-items: center; justify-content: space-between; min-height: 24px; }
+.mt-head .btn { height: max(24px, calc(var(--ctl) - 4px)); }
+.mt-bars { display: grid; gap: 5px; }
+.mt-bars > div { display: grid; grid-template-columns: 62px minmax(0, 1fr); align-items: center; font-size: var(--t-sm); }
+.mt-bars dd { display: grid; grid-template-columns: minmax(0, 1fr) 42px; align-items: center; }
+.mt-bars [data-reading], .mt-pairs dd { font: 400 var(--t-md)/1.2 var(--font-mono); text-align: right; }
+.mt-bar { position: relative; height: 8px; border-radius: 2px; background: var(--stage-well); overflow: hidden; }
+.mt-bar i { position: absolute; inset: 0; width: var(--v); background: var(--meter-low); }
+.mt-bar b { position: absolute; top: 0; bottom: 0; left: var(--t); width: 1.5px; background: var(--stage-text); }
+.mt-line { display: flex; align-items: center; gap: 8px; font-size: var(--t-sm); }
+.mt-line > :last-child { flex: 1; min-width: 0; }
+.mt-line input[type='range'] { height: var(--ctl); accent-color: var(--text); }
+.mt-pairs { display: grid; gap: 3px; }
+.mt-pairs > div { display: flex; justify-content: space-between; font-size: var(--t-sm); }
+.meters [data-hot] { color: var(--bad); font-weight: 600; }
+.mt-scope { position: relative; }
+.meters canvas { display: block; width: 100%; height: 104px; box-sizing: border-box; border: 0 solid var(--stage-3); border-radius: var(--r-1); background: var(--stage-well); color: var(--meter-low); }
+.mt-scope span { position: absolute; top: 6px; left: 8px; font: 400 var(--t-xs)/1 var(--font-mono); color: var(--stage-muted); }
+.mt-scope span:last-child { left: auto; right: 8px; }
+.mt-corr { position: relative; height: 8px; border-radius: 2px; background: var(--stage-well); }
+.mt-corr::before { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--stage-muted); }
+.mt-corr i, .mt-corr b { position: absolute; top: 0; bottom: 0; width: 5px; margin-left: -2.5px; background: var(--meter-low); }
+.mt-corr b { width: 2px; margin-left: -1px; background: var(--meter-hot); }
+.mt-axis { position: relative; height: 12px; margin-top: -4px; }
+.mt-axis span { position: absolute; translate: -50% 0; font: 400 10px/12px var(--font-mono); color: var(--muted); }
+.mt-overs { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: var(--t-sm); }
+.mt-overs div { display: flex; flex-wrap: wrap; gap: 2px 4px; }
+.mt-overs button { min-height: max(20px, calc(var(--ctl) - 6px)); padding: 0 4px; border-radius: var(--r-1); font-size: var(--t-xs); color: var(--accent-text); }
+.mt-overs button:hover { background: var(--surface-2); }
+.mt-buttons { display: flex; gap: 6px; }
+.mix-desk > .mastering { min-width: 0; }
+@media (max-width: 767px) { .mix-desk:has(> .meters) > :not(.meters) { display: none; } .meters { flex: 1; border-left: 0; } }
+@media (pointer: coarse) { .mt-head .btn, .mt-overs button { min-width: 44px; min-height: 44px; } }
+.strip-link { flex: none; color: var(--muted); }
+.strip-link[aria-pressed='true'], .strip-link[aria-pressed='true']:hover { background: var(--text); color: var(--paper); }
+.mix-meters[aria-pressed='true'], .mix-meters[aria-pressed='true']:hover { background: var(--text); border-color: var(--text); color: var(--paper); }

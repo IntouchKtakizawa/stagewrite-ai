@@ -55,9 +55,11 @@ describe('sections', () => {
     expect(removeSection(p, 2).activeSection).toBe(1);
     expect(removeSection({ ...p, activeSection: 0 }, 0).activeSection).toBe(0);
   });
-  it('never removes the last section', () => {
-    const p = newProject();
-    expect(removeSection(p, 0)).toBe(p);
+  it('puts an empty section in the place of the last one', () => {
+    const p = newProject(), { sections } = removeSection(p, 0);
+    expect(sections).toHaveLength(1);
+    expect(sections[0]).toMatchObject({ chords: [], notes: {}, bars: p.sections[0].bars });
+    expect(sections[0].id).not.toBe(p.sections[0].id);
   });
   it('clamps repeats and bars', () => {
     const p = three();

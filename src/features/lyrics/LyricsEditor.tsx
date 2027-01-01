@@ -1,22 +1,22 @@
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useStudio } from '../../app/studio';
 import { IconPlus } from '../../components/Icons';
 import { Seg } from '../../components/ui';
-import { chordSymbol } from '../../music/theory';
-import { barTicks, PPQ } from '../../music/timing';
-import { LIMITS, sectionSig, type Section } from '../../state/project';
-import { Sym } from '../../components/Sym';
-import { blocks, changeEnd, heading, headingOf, insertHeading, matchSections, plain, syllables } from './lyrics';
+import { LIMITS, type Section } from '../../state/project';
+import { changeEnd, heading, headings, insertHeading, partsOf, plain, syllables } from './lyrics';
+import { printSheet } from './printSheet';
+import { Sheet } from './Sheet';
 import './lyrics.css';
 
 export function LyricsEditor() {
-  const { project: p } = useStudio();
+  const { project: p, flats, spell } = useStudio();
   const [view, setView] = useState<'write' | 'read'>('write');
   return (
     <div className="ly">
       <div className="ly-bar">
         <Seg label="View" value={view} onChange={setView} options={[{ value: 'write', label: 'Write' }, { value: 'read', label: 'Read with chords' }]} />
         {p.notes.length > LIMITS.notes * 0.9 && <span className="ly-limit">{p.notes.length.toLocaleString('en-GB')} of {LIMITS.notes.toLocaleString('en-GB')} characters</span>}
+        {view === 'read' && <button type="button" className="btn" onClick={() => printSheet(p, flats, spell)}>Print</button>}
       </div>
       {view === 'write' ? <Writer key={p.id} /> : <Reader onWrite={() => setView('write')} />}
     </div>
@@ -27,7 +27,8 @@ function Writer() {
   const { api, project: p } = useStudio();
   const area = useRef<HTMLTextAreaElement>(null);
   const text = p.notes, lines = useMemo(() => text.split('\n'), [text]);
-  const counts = useMemo(() => lines.map(syllables), [lines]);
+  const heads = useMemo(() => headings(lines, p.sections), [lines, p.sections]);
+  const counts = useMemo(() => lines.map((l, i) => (heads[i] === null ? syllables(l) : null)), [lines, heads]);
   const [line, setLine] = useState(0);
   const caret = useRef<number | null>(null);
   const { update, undo, redo, current } = api;
@@ -93,7 +94,7 @@ function Writer() {
   const found = p.sections.map((s) => {
     const name = plain(s.name), n = used.get(name) ?? 0;
     used.set(name, n + 1);
-    return lines.flatMap((l, i) => (plain(headingOf(l) ?? '') === name && headingOf(l) !== null ? [i] : []))[n] ?? -1;
+    return heads.flatMap((h, i) => (h !== null && plain(h) === name ? [i] : []))[n] ?? -1;
   });
   const missing = p.sections.filter((_, i) => found[i] < 0);
   const putAll = () => update((now) => {
@@ -120,7 +121,7 @@ function Writer() {
         <div className="ly-paper">
           {/* The same text, laid out line by line behind the field, keeps each count beside its line however the text wraps. */}
           <div className="ly-mirror" aria-hidden>
-            {lines.map((l, i) => <div key={i} className={`ly-line ${headingOf(l) !== null ? 'head' : ''} ${i === line ? 'here' : ''}`}><i>{counts[i] ?? ''}</i>{l || '\u200b'}</div>)}
+            {lines.map((l, i) => <div key={i} className={`ly-line ${heads[i] !== null ? 'head' : ''} ${i === line ? 'here' : ''}`}><i>{counts[i] ?? ''}</i>{l || '\u200b'}</div>)}
           </div>
           <textarea ref={area} aria-label="Lyrics and notes" aria-describedby="ly-count" placeholder="Write lyrics or notes. They are saved with the song." maxLength={LIMITS.notes} spellCheck value={text}
             onChange={(e) => type(e.target.value, e.target.selectionStart)} onSelect={track} onFocus={track} />
@@ -131,33 +132,16 @@ function Writer() {
   );
 }
 
-/** The chords of a section, bar by bar. A bar without a new chord carries the last one on. */
-function chordBars(section: Section, bar: number, name: (c: Section['chords'][number]) => string): string[] {
-  const out: string[][] = [];
-  let at = 0;
-  for (const c of section.chords) { const b = Math.floor(at / bar); (out[b] ??= []).push(name(c)); at += c.beats * PPQ; }
-  return Array.from({ length: Math.ceil(at / bar) }, (_, i) => out[i]?.join(' ') ?? '%');
-}
-
 function Reader({ onWrite }: { onWrite: () => void }) {
   const { project: p, flats, spell } = useStudio();
-  const list = useMemo(() => blocks(p.notes), [p.notes]), sections = matchSections(list, p.sections);
-  if (!list.length) return <div className="ly-empty"><p>There are no lyrics yet.</p><button type="button" className="btn" onClick={onWrite}>Write some</button></div>;
+  const parts = useMemo(() => partsOf(p.notes, p.sections), [p.notes, p.sections]);
+  if (!p.notes.trim()) return <div className="ly-empty"><p>There are no lyrics yet.</p><button type="button" className="btn" onClick={onWrite}>Write some</button></div>;
+  /** Words that no chords can be put above, because nothing says which section they belong to. */
+  const loose = !parts.some((x) => x.section && x.lines.length) && p.sections.some((s) => s.chords.length);
   return (
     <div className="ly-read">
-      <article>
-        {list.map((b, i) => {
-          const s = sections[i], bars = s ? chordBars(s, barTicks(sectionSig(p, s)), (c) => chordSymbol(c, flats, spell)) : [];
-          return (
-            <section key={i}>
-              {b.heading && <h2>{b.heading}</h2>}
-              {b.heading && !s && <p className="ly-none">No section of this song has this name.</p>}
-              {bars.length > 0 && <p className="ly-chords" aria-label={`Chords, bar by bar: ${bars.map((x) => (x === '%' ? 'same' : x)).join(', ')}`}>{bars.map((x, k) => <span key={k} aria-hidden>{x.split(' ').map((y, j) => <Fragment key={j}>{j > 0 && ' '}<Sym symbol={y} /></Fragment>)}</span>)}</p>}
-              {b.lines.map((l, k) => <p key={k}>{l || '\u00a0'}</p>)}
-            </section>
-          );
-        })}
-      </article>
+      {loose && <p className="ly-loose">To see chords above the words, write the name of their section on the line before them, such as {p.sections[0].name}. <button type="button" className="btn" onClick={onWrite}>Write</button></p>}
+      <Sheet song={p} flats={flats} spell={spell} />
       <p className="ly-count">Chords are shown by bar above the words of their section. The song does not store which word a chord falls on.</p>
     </div>
   );

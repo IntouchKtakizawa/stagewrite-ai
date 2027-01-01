@@ -5,6 +5,7 @@ import { useTransport } from '../../app/transport';
 import { LIMITS } from '../../state/project';
 import { InlineName } from '../band/InlineName';
 import { dropEdge, dropIndex, visible, type SectionBlock, type Span } from './layout';
+import { onSecondFinger } from './useClipDrag';
 import type { useSectionActions } from './useSectionActions';
 
 interface Props {
@@ -38,10 +39,12 @@ export function SectionLane({ blocks, names, active, ppt, span, total, actions, 
   const order = blocks.map((b) => b.id).join();
   useEffect(() => { drag.current = null; pull.current = null; setDrop(null); setRepeats(null); }, [order]);
 
+  useEffect(() => onSecondFinger(() => { drag.current = null; setDrop(null); }), []);
+
   const tick = (e: PointerEvent) => (e.clientX - lane.current!.getBoundingClientRect().left) / ppt;
   const onDown = (e: PointerEvent, index: number) => {
-    // Touch pans the timeline; the menu moves sections there.
-    if (e.button || e.pointerType === 'touch') return;
+    // A finger scrolls over sections. Only the open one moves with it.
+    if (e.button || (e.pointerType === 'touch' && (!e.isPrimary || index !== active))) return;
     drag.current = { index, x: e.clientX, moved: false };
     e.currentTarget.setPointerCapture(e.pointerId);
   };

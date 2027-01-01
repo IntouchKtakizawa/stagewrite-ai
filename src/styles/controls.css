@@ -53,6 +53,7 @@ input[type='range'] { width: 100%; height: var(--ctl); accent-color: var(--accen
 
 /* Switch */
 .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: calc(var(--ctl) + 6px); }
+.switch-row .t, .switch-row .d { display: block; }
 .switch-row .d { font-size: var(--t-xs); color: var(--muted); }
 /* The frame around the choices responds too, so each is a full 44px on touch screens. */
 .seg button { position: relative; }
@@ -114,19 +115,16 @@ html.modal-open { overflow: hidden; }
   .dialog.bare { margin-top: 0; }
 }
 
-/* Command palette and shortcut list */
+/* Command palette */
 .palette-input { width: 100%; border: 0; border-bottom: 1px solid var(--line); background: transparent; padding: 14px 16px; font-size: var(--t-lg); }
-.palette-input:focus { outline: none; }
+.palette-input:focus { outline: none; border-bottom-color: var(--accent); }
 .palette ul { list-style: none; margin: 0; padding: 6px; max-height: 50dvh; overflow: auto; }
-.palette li { display: grid; grid-template-columns: 74px 1fr auto; align-items: center; min-height: max(30px, var(--ctl)); padding: 0 10px; border-radius: var(--r-1); cursor: pointer; }
+.palette li { display: grid; grid-template-columns: 74px 1fr auto auto; gap: 0 8px; align-items: center; min-height: max(30px, var(--ctl)); padding: 0 10px; border-radius: var(--r-1); cursor: pointer; }
 .palette li[aria-selected='true'] { background: var(--accent-soft); }
+.palette li[aria-disabled] { cursor: default; color: var(--muted); }
+.palette li span small { margin-left: 8px; font-size: var(--t-xs); }
+.palette-level { font-size: var(--t-xs); color: var(--muted); }
 .palette li[role='presentation'] { display: block; padding: 10px; cursor: default; }
-.shortcuts { padding: 16px; columns: 2 300px; column-gap: 32px; }
-.shortcuts section { break-inside: avoid; margin-bottom: 18px; }
-.shortcuts h3 { font-size: var(--t-lg); margin-bottom: 6px; }
-.shortcuts dl { margin: 0; }
-.shortcuts dl div { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 0; border-top: 1px solid var(--line); }
-.shortcuts dd { margin: 0; display: flex; gap: 4px; }
 
 
 /* Messages */
@@ -135,6 +133,8 @@ html.modal-open { overflow: hidden; }
 .toast span { flex: 1; padding: 6px 8px 6px 0; }
 .toast button { font-weight: 600; color: var(--stage-accent); min-height: max(30px, var(--ctl)); padding: 0 10px; border-radius: var(--r-2); }
 .toast button:hover { background: var(--stage-3); }
+/* Fingers go through the words of a message to what is under it, such as a key that is being played. */
+@media (pointer: coarse) { .toast { pointer-events: none; } .toast button { pointer-events: auto; } }
 .toast .toast-close { display: grid; place-items: center; color: var(--stage-muted); }
 .toast :focus-visible { outline-color: var(--stage-accent); }
 

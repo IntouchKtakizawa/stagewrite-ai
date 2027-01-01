@@ -1,6 +1,10 @@
+import { useStudio } from '../../app/studio';
+import { plainName } from '../../state/clips';
 import type { Pad, PadsPatch } from '../../state/daw';
-import { bankNotes, PAD_BASE } from '../../state/slices';
+import { bankNotes, newPad, PAD_BASE, putPad } from '../../state/slices';
 import { pitchName } from '../pianoroll/names';
+import { MicButton } from './MicButton';
+import { hasTrack, setPatch } from './patch';
 import type { Notes } from './useNotes';
 import { PAD_KEYS } from './usePadKeys';
 import { useSoundDrop } from './useSoundDrop';
@@ -15,10 +19,20 @@ interface Props {
 }
 
 export function PadGrid({ patch, bank, selected, notes, onSelect, onDropSound }: Props) {
+  const studio = useStudio(), { track, toast, api } = studio, number = selected - PAD_BASE + 1, taken = patch.pads.find((p) => p.note === selected);
+  const record = (trackId: string, note: number) => ({ sound }: { sound: { id: string; name: string } }) => {
+    if (!hasTrack(studio, trackId)) { toast(`“${sound.name}” is stored in My Sounds. Its track is not in the open song.`, undefined, true); return; }
+    const after = setPatch(studio, trackId, (p) => (p.type === 'pads' ? putPad(p, newPad(note, `asset:${sound.id}`, plainName(sound.name))) : p));
+    toast(`Recorded pad ${note - PAD_BASE + 1}. The sound is in My Sounds too`, { label: 'Undo', run: () => { api.undoIfLatest(after); } });
+  };
   return (
+    <>
     <div className="sm-pads" role="group" aria-label="Pads">
       {bankNotes(bank).map((note, i) => <PadButton key={note} note={note} index={i} pad={patch.pads.find((p) => p.note === note) ?? null} selected={note === selected} lit={notes.lit.has(note)} notes={notes} onSelect={onSelect} onDropSound={onDropSound} />)}
     </div>
+    {track && <MicButton owner={`pads ${track.id}`} label={`Record pad ${number}`} title="Record the microphone onto the selected pad" onTake={record(track.id, selected)}
+      replaces={taken ? { title: `Record pad ${number}`, text: `Pad ${number} plays “${taken.name || pitchName(selected, false)}”. The recording takes its place on the pad. The old sound is not deleted.` } : null} />}
+    </>
   );
 }
 

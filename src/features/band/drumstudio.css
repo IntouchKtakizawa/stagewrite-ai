@@ -23,6 +23,8 @@
 .ds-lane-name { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 6px; height: calc(100% - 2px); padding: 0 8px; border-radius: var(--r-1); text-align: left; font-weight: 500; }
 .ds-lane-name span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ds-lane-name kbd { flex: none; min-width: 17px; padding: 1px 4px; border: 1px solid var(--line-strong); border-radius: var(--r-1); font: 400 11px/1.2 var(--font-mono); text-align: center; color: var(--muted); }
+/* Held down to play, so a long press is no selection and a finger that slips does not scroll. */
+.ds-lane-name.plays { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .ds-lane-name:hover { background: var(--surface-2); }
 .ds-lane-name[data-lit] { background: var(--surface-3); }
 .ds-lane.chosen .ds-lane-name { background: var(--surface-3); font-weight: 650; }
@@ -32,6 +34,7 @@
 .ds-lane .icon-btn { width: 24px; height: 24px; }
 .ds-step { position: relative; min-width: 0; touch-action: pan-x pan-y; border: solid var(--paper); border-width: 1px 1.5px; border-radius: 4px; background: var(--surface-2); background-clip: padding-box; }
 .ds-step.alt { background-color: var(--surface); }
+.ds-step:not(.on) { box-shadow: inset 0 0 0 1px var(--control-line); }
 .ds-step:hover { background-color: var(--surface-3); }
 /* A hit is as tall as it is loud, and as solid as it is certain. */
 .ds-step::before { content: ''; position: absolute; inset: auto 0 0; height: calc(18% + var(--v, 0) * 82%); border-radius: 2px; background: var(--c-hit); opacity: calc(0.3 + var(--p, 0) * 0.7); scale: 1 0; transform-origin: bottom; }
@@ -41,6 +44,13 @@
 .ds-step.accent::after { content: ''; position: absolute; inset: 0 0 auto; height: 4px; border-radius: 2px 2px 0 0; background: var(--accent); }
 .ds-step.maybe { box-shadow: inset 0 0 0 1px var(--control-line); }
 .ds-lane.off .ds-step { opacity: 0.45; }
+/* A roll shows its strikes, and a step that is moved lies where it sounds. */
+.ds-step::before { translate: calc(var(--shift, 0) * 100%); }
+.ds-step.roll::before { mask-image: repeating-linear-gradient(90deg, #000 0 calc(100% / var(--roll) - 1.5px), transparent 0 calc(100% / var(--roll))); }
+.ds-step.rise::before { clip-path: polygon(0 75%, 100% 0, 100% 100%, 0 100%); }
+.ds-step.fall::before { clip-path: polygon(0 0, 100% 75%, 100% 100%, 0 100%); }
+/* It has a pitch or pan of its own. */
+.ds-step i { position: absolute; top: 3px; right: 3px; width: 5px; height: 5px; border-radius: 50%; background: var(--text); outline: 1px solid var(--surface); }
 .ds-step:focus-visible { z-index: 1; outline-offset: -1px; }
 .ds-now { position: absolute; z-index: 1; top: 0; bottom: 0; width: calc((100% - var(--head)) / var(--n)); left: calc(var(--head) + var(--at) * (100% - var(--head)) / var(--n)); pointer-events: none; border-radius: 3px; box-shadow: inset 0 3px var(--accent); background: var(--accent-soft); }
 .ds-add { position: sticky; left: 4px; grid-column: 1; justify-content: flex-start; min-height: 24px; margin: 2px 4px; padding: 0 8px; font-size: var(--t-sm); }
@@ -49,7 +59,12 @@
 .ds-bars { position: relative; margin: 3px 0; background: var(--surface); cursor: ns-resize; touch-action: none; }
 .ds-bars p { margin: 0; padding: 0 10px; font-size: var(--t-sm); line-height: 60px; color: var(--muted); }
 .ds-value { position: absolute; left: calc(var(--at) * 100% / var(--n)); width: calc(100% / var(--n)); top: 0; bottom: 0; }
-.ds-value::before { content: ''; position: absolute; left: calc(50% - 5px); width: 10px; bottom: 0; height: max(3px, var(--v) * 100%); border-top: 3px solid var(--text); background: color-mix(in srgb, var(--text) 26%, transparent); }
+.ds-bars.middle::before { content: ''; position: absolute; inset: 50% 0 auto; border-top: 1px solid var(--line-strong); }
+.ds-values .ds-values-head { flex-direction: column; align-items: stretch; justify-content: center; gap: 1px; }
+.ds-values-head .select { height: 26px; }
+.ds-values-head span { height: 16px; overflow: hidden; font-size: 11px; line-height: 16px; white-space: nowrap; color: var(--muted); }
+.ds-still span { padding: 0 6px; color: var(--muted); }
+.ds-value::before { content: ''; position: absolute; left: calc(50% - 5px); width: 10px; bottom: calc(var(--from, 0) * 100%); height: max(3px, var(--v) * 100%); border-top: 3px solid var(--text); background: color-mix(in srgb, var(--text) 26%, transparent); }
 
 .ds-side { min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 8px 10px; border-left: 1px solid var(--line); background: var(--surface); }
 .ds-kit { padding-bottom: 10px; }
@@ -92,7 +107,9 @@
   .ds-lane .ms, .ds-lane .icon-btn { width: 100%; height: 26px; }
   .ds-hint { visibility: hidden; }
   .ds-values .ds-lane-head { padding: 0; }
-  .ds-values .seg button { padding: 0 4px; font-size: 12px; }
   .ds-side { border-left: 0; border-top: 1px solid var(--line); }
   .ds-line { flex-wrap: wrap; padding-bottom: 12px; }
 }
+@media (pointer: coarse) { .ds-values-head .select { height: 44px; } .ds-values-head span { height: 14px; line-height: 14px; } }
+/* High contrast takes the colours away, so a step needs a line and a hit needs to be filled. */
+@media (forced-colors: active) { .ds-step { border-color: GrayText; } .ds-step.on::before { background: CanvasText; } .ds-step.accent::after { background: Highlight; } }

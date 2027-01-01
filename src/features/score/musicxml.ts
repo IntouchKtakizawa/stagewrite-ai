@@ -1,19 +1,20 @@
 // MusicXML 4.0 (partwise): write a song for Dorico, MuseScore, Sibelius or Finale, and read one back.
 // Export reads the same bars as the score on screen. Import turns written music into sections, tracks and
 // chords, and says in plain words what could not be carried over.
-import { INSTRUMENT_INFO, instrumentForProgram, instrumentLabel, isBassInstrument, TRACK_INSTRUMENT_IDS, type InstrumentId } from '../../audio/presets';
+import { soundOf } from '../../audio/instruments/programs';
+import { instrumentForProgram, instrumentLabel, isBassInstrument, TRACK_INSTRUMENT_IDS, type InstrumentId } from '../../audio/presets';
 import type { Head, VoiceItem, VoiceLine } from '../../music/measures';
 import type { NoteEvent } from '../../music/notes';
+import type { TempoPoint } from '../../music/tempo';
+import { DAW_LIMITS } from '../../state/daw';
+import { sameKey } from '../../state/keys';
 import { spellRoot, tonicOf } from '../../music/spelling';
-import { BPM_MAX, BPM_MIN, MODES, prefersFlats, uid, type Chord, type ModeId, type Quality } from '../../music/theory';
-import { barTicks, COMMON_TIME, PPQ, sameTs, type TimeSignature } from '../../music/timing';
-import { LIMITS, MAX_CHORD_BEATS, noteTracks, parseProject, TRACK_BASE, type Project, type Section, type Track } from '../../state/schema';
-import { partBars, scoreBars, scoreKey, writtenOctave, type ScoreBar, type ScoreChord } from './model';
+import { BPM_MAX, BPM_MIN, clampBpm as bounded, MODES, prefersFlats, uid, type Chord, type ModeId, type Quality } from '../../music/theory';
+import { barTicks, COMMON_TIME, groupsLabel, PPQ, sameTs, tsFullLabel, tsLabel, usualGroups, type TimeSignature } from '../../music/timing';
+import { LIMITS, MAX_CHORD_BEATS, noteTracks, parseProject, sectionTicks, TRACK_BASE, type Project, type Section, type SongKey, type Track } from '../../state/schema';
+import { partBars, scoreBars, sectionScoreKey, songMarks, tempoMarks, writtenOctave, type ScoreBar, type ScoreChord, type TempoMark } from './model';
 
 // ---------- what both directions agree on ----------
-
-/** General MIDI program, counted from 1 as MusicXML does. */
-const programOf = (id: InstrumentId) => INSTRUMENT_INFO[id].gm + 1;
 
 type Degree = [value: number, alter: number, type: 'add' | 'alter' | 'subtract'];
 /** The standard kind for each chord quality, plus the degrees MusicXML adds to it. */
@@ -100,38 +101,54 @@ function voiceXml(voice: VoiceLine, number: number, vel: Map<string, number>, be
   return xml;
 }
 
+/** A key and a metre, each only when it is written. Beats grouped in an unusual way are written as "3+2+2". */
+function signatureXml(key: { fifths: number; mode: ModeId } | null, ts: TimeSignature | null): string {
+  return (key ? `<key><fifths>${key.fifths}</fifths><mode>${key.mode === 'harmonic' ? 'minor' : key.mode}</mode></key>` : '')
+    + (ts ? `<time><beats>${ts.groups && tsFullLabel(ts) !== tsLabel(ts) ? groupsLabel(ts.groups) : ts.num}</beats><beat-type>${ts.den}</beat-type></time>` : '');
+}
+
+const tempoXml = (m: TempoMark) => {
+  const place = m.tick ? `<offset sound="yes">${m.tick}</offset>` : '';
+  if (m.word) return `<direction placement="above"><direction-type><words>${m.word}</words></direction-type>${place}</direction>`;
+  return `<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>${m.bpm}</per-minute></metronome></direction-type>${place}<sound tempo="${m.bpm}"/></direction>`;
+};
+
 /** The song as a MusicXML 4.0 partwise score. Melody tracks become parts, and chords become chord symbols. */
 export function exportMusicXml(project: Project): string {
   const p = { ...project, tracks: noteTracks(project) }, ts = p.timeSig;
-  const key = scoreKey(p, prefersFlats(p.tonic, p.mode));
-  const bars = scoreBars(p.sections, ts, key.fifths);
+  const keys = p.sections.map((s) => sectionScoreKey(p, s, prefersFlats(p.tonic, p.mode), false));
+  const bars = scoreBars(p.sections, ts, keys.map((k) => k.fifths), tempoMarks(p));
   // A song without tracks still has harmony to write, on a staff of rests.
   const chordsOnly: Track = { ...TRACK_BASE, id: 'chords', name: 'Chords', instrument: p.playback.instrument, volume: 0.8, pan: 0, mute: false, solo: false, clef: 'treble' };
-  const tracks = p.tracks.length ? p.tracks : [chordsOnly];
+  const tracks = p.tracks.length ? p.tracks : [chordsOnly], marks = songMarks(p);
   const partId = (i: number) => (p.tracks.length ? `P${i + 1}` : 'chords');
 
   const list = tracks.map((t, i) => {
-    const id = partId(i), channel = i % 15 + 1 + (i % 15 >= 9 ? 1 : 0);
-    return `<score-part id="${id}"><part-name>${esc(t.name)}</part-name><score-instrument id="${id}-I1"><instrument-name>${esc(instrumentLabel(t.instrument))}</instrument-name></score-instrument>`
-      + `<midi-instrument id="${id}-I1"><midi-channel>${channel}</midi-channel><midi-program>${programOf(t.instrument)}</midi-program><volume>${Math.round(t.volume * 100)}</volume><pan>${Math.round(t.pan * 90)}</pan></midi-instrument></score-part>`;
+    // Programs are counted from 1 here. A kit is the first one on the channel for drums.
+    const id = partId(i), sound = soundOf(t), channel = sound.program === null ? 10 : i % 15 + 1 + (i % 15 >= 9 ? 1 : 0);
+    return `<score-part id="${id}"><part-name>${esc(t.name)}</part-name><score-instrument id="${id}-I1"><instrument-name>${esc(sound.name)}</instrument-name></score-instrument>`
+      + `<midi-instrument id="${id}-I1"><midi-channel>${channel}</midi-channel><midi-program>${(sound.program ?? 0) + 1}</midi-program><volume>${Math.round(t.volume * 100)}</volume><pan>${Math.round(t.pan * 90)}</pan></midi-instrument></score-part>`;
   }).join('\n    ');
 
-  const mode = p.mode === 'harmonic' ? 'minor' : p.mode;
   const parts = tracks.map((t, i) => {
     const octave = writtenOctave(t);
-    const written = p.sections.map((s) => partBars(s, t.id, ts, key));
+    const written = p.sections.map((s, k) => partBars(s, t.id, ts, keys[k]));
     const measures = bars.map((bar, b) => {
-      const section = p.sections[bar.sectionIndex];
+      const section = p.sections[bar.sectionIndex], key = keys[bar.sectionIndex], old = bars[b - 1];
       const vel = new Map((section.notes[t.id] ?? []).map((n) => [n.id, n.vel]));
       let xml = '';
       if (bar.first && bar.repeat > 1) xml += '<barline location="left"><bar-style>heavy-light</bar-style><repeat direction="forward"/></barline>';
       if (b === 0) {
-        xml += `<attributes><divisions>${PPQ}</divisions><key><fifths>${key.fifths}</fifths><mode>${mode}</mode></key><time><beats>${bar.ts.num}</beats><beat-type>${bar.ts.den}</beat-type></time>`
+        xml += `<attributes><divisions>${PPQ}</divisions>${signatureXml(key, bar.ts)}`
           + `<clef><sign>${t.clef === 'bass' ? 'F' : 'G'}</sign><line>${t.clef === 'bass' ? 4 : 2}</line>${octave ? `<clef-octave-change>${-octave}</clef-octave-change>` : ''}</clef></attributes>`;
       }
-      else if (bar.signed) xml += `<attributes><time><beats>${bar.ts.num}</beats><beat-type>${bar.ts.den}</beat-type></time></attributes>`;
+      else if (bar.first) {
+        const was = keys[old.sectionIndex], signs = signatureXml(was.fifths === key.fifths && was.mode === key.mode ? null : key, sameTs(old.ts, bar.ts) ? null : bar.ts);
+        if (signs) xml += `<attributes>${signs}</attributes>`;
+      }
       if (i === 0) {
-        if (b === 0) xml += `<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>${p.bpm}</per-minute></metronome></direction-type><sound tempo="${p.bpm}"/></direction>`;
+        for (const m of bar.tempi) xml += tempoXml(m);
+        for (const m of marks[bar.sectionIndex]) if (m.tick >= bar.start && m.tick < bar.start + bar.ticks) xml += `<direction placement="above"><direction-type><words>${esc(m.text)}</words></direction-type>${m.tick > bar.start ? `<offset>${m.tick - bar.start}</offset>` : ''}</direction>`;
         if (bar.first) xml += `<direction placement="above"><direction-type><rehearsal>${esc(section.name)}</rehearsal></direction-type></direction>`;
       }
       const harmony = i === 0 ? harmonyEvents(bar, section, bars[b - 1]) : [];
@@ -190,10 +207,12 @@ const numOf = (el: Element | undefined) => number(textOf(el));
 interface RawNote { start: number; end: number; pitch: number; vel: number; staff: number; tieIn: boolean; tieOut: boolean }
 interface RawHarmony { at: number; chord: { root: number; quality: Quality; bass?: number } | null }
 interface RawBar {
-  notes: RawNote[]; harmony: RawHarmony[]; ticks: number; time: TimeSignature;
+  notes: RawNote[]; harmony: RawHarmony[]; ticks: number; time: TimeSignature; key?: SongKey;
+  /** Tempo marks, and the words that say the next one is reached gradually. */
+  tempi: { at: number; bpm?: number; gradual?: boolean }[];
   mark?: string; forward?: boolean; backward?: number; endingStart?: number[]; endingStop?: boolean;
 }
-interface RawPart { bars: RawBar[]; staves: number; clefs: Map<number, 'treble' | 'bass'>; key?: { tonic: number; mode: ModeId }; time?: TimeSignature; tempo?: number }
+interface RawPart { bars: RawBar[]; staves: number; clefs: Map<number, 'treble' | 'bass'>; key?: SongKey; time?: TimeSignature; tempo?: number }
 
 const PITCH: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
@@ -210,6 +229,8 @@ export function importMusicXmlDetailed(xml: string): ImportResult {
   if (root.tagName === 'score-timewise') throw new Error('This score is stored bar by bar (timewise MusicXML). Export it again as partwise MusicXML, which is the usual kind.');
   if (root.tagName !== 'score-partwise') throw new Error('This is not a MusicXML score.');
 
+  /** Only our own words are known to mean that the next tempo is reached gradually. */
+  const ours = textOf(path(root, 'identification', 'encoding', 'software')).startsWith('StageWrite');
   const warnings = new Set<string>();
   const warn = (s: string) => { warnings.add(s); };
   const partEls = kids(root, 'part');
@@ -222,12 +243,14 @@ export function importMusicXmlDetailed(xml: string): ImportResult {
   if (parts.some((p) => p.raw.bars.length !== count)) warn('Some parts have fewer bars than others. The missing bars are empty.');
   const timeSig = lead.time ?? COMMON_TIME;
   const times = Array.from({ length: count }, (_, i) => (lead.bars[i] ?? parts.find((p) => p.raw.bars[i])!.raw.bars[i]).time);
+  const songKey: SongKey = lead.key ?? { tonic: 0, mode: 'major' };
+  const keys = Array.from({ length: count }, (_, i) => lead.bars[i]?.key ?? songKey);
   const barLengths = times.map((t, i) => Math.max(...parts.map((p) => p.raw.bars[i]?.ticks ?? 0)) || barTicks(t));
   // Repeats, marks and endings may be written in any part; most programs repeat them in all of them.
   const flags = Array.from({ length: count }, (_, i) => {
     const all = parts.map((p) => p.raw.bars[i]).filter((b): b is RawBar => !!b);
     const pickOne = <T,>(f: (b: RawBar) => T | undefined) => { for (const b of all) { const v = f(b); if (v !== undefined) return v; } return undefined; };
-    return { metre: i > 0 && !sameTs(times[i], times[i - 1]), mark: pickOne((b) => b.mark), forward: pickOne((b) => b.forward) ?? false, backward: pickOne((b) => b.backward), endingStart: pickOne((b) => b.endingStart), endingStop: pickOne((b) => b.endingStop) ?? false };
+    return { change: i > 0 && (!sameTs(times[i], times[i - 1]) || !sameKey(keys[i], keys[i - 1])), mark: pickOne((b) => b.mark), forward: pickOne((b) => b.forward) ?? false, backward: pickOne((b) => b.backward), endingStart: pickOne((b) => b.endingStart), endingStop: pickOne((b) => b.endingStop) ?? false };
   });
   const runs = playOrder(flags, warn);
 
@@ -326,7 +349,7 @@ export function importMusicXmlDetailed(xml: string): ImportResult {
     }
     // When chords end inside a bar the section ends there too, so its bar count must not reach past them.
     const filled = chords.reduce((t, c) => t + c.beats * PPQ, 0) === length && length > bar;
-    return { id: uid(), name: seen > 1 ? `${base.slice(0, LIMITS.sectionName - 3)} ${seen}` : base, ...(sameTs(ts, timeSig) ? {} : { timeSig: ts }), chords, repeat: run.repeat, bars: Math.max(1, filled ? Math.floor(length / bar) : Math.ceil(length / bar)), notes };
+    return { id: uid(), name: seen > 1 ? `${base.slice(0, LIMITS.sectionName - 3)} ${seen}` : base, ...(sameTs(ts, timeSig) ? {} : { timeSig: ts }), ...(sameKey(keys[run.from], songKey) ? {} : { key: keys[run.from] }), chords, repeat: run.repeat, bars: Math.max(1, filled ? Math.floor(length / bar) : Math.ceil(length / bar)), notes };
   });
 
   if (uneven) warn('Some bars are longer or shorter than the time signature. The notes keep their timing, but later barlines may move.');
@@ -335,16 +358,39 @@ export function importMusicXmlDetailed(xml: string): ImportResult {
   if (holes) warn('Bars marked "no chord" keep the chord before them.');
   if (rounded) warn('Some chord changes were moved to the nearest half beat.');
 
-  if (lead.tempo !== undefined && (lead.tempo < BPM_MIN || lead.tempo > BPM_MAX)) warn(`The tempo of ${Math.round(lead.tempo)} is outside ${BPM_MIN} to ${BPM_MAX}, so the nearest one is used.`);
+  const odd = parts.flatMap((p) => p.raw.bars.flatMap((b) => b.tempi)).find((t) => t.bpm !== undefined && (t.bpm < BPM_MIN || t.bpm > BPM_MAX));
+  if (odd) warn(`The tempo of ${Math.round(odd.bpm!)} is outside ${BPM_MIN} to ${BPM_MAX}, so the nearest one is used.`);
+  // Marks may stand in any part. Each is placed where it is played, so a repeat brings its tempo again.
+  const marked = Array.from({ length: count }, (_, i) => parts.map((p) => p.raw.bars[i]?.tempi ?? []).find((t) => t.length) ?? []);
+  const tempo: TempoPoint[] = [], first = parts.map((p) => p.raw.tempo).find((t) => t !== undefined) ?? 120;
+  let place = 0, going = bounded(first), gradual = false;
+  sections.forEach((s, r) => {
+    const run = runs[r], ts = times[run.from], pickup = run.from === 0 && run.to - run.from > 1 && barLengths[0] < barTicks(ts) ? barTicks(ts) - barLengths[0] : 0;
+    for (let pass = 0; pass < s.repeat; pass++) {
+      let at = place + pickup;
+      for (let i = run.from; i < run.to; i++) {
+        for (const m of marked[i]) {
+          if (m.bpm === undefined) { gradual = ours; continue; }
+          const bpm = bounded(m.bpm), tick = Math.round(at + m.at);
+          if (bpm !== going) tempo.push({ id: uid(), tick, bpm, ...(gradual ? { glide: true } : {}) });
+          going = bpm; gradual = false;
+        }
+        at += barLengths[i];
+      }
+      place += sectionTicks(s, timeSig);
+    }
+  });
+  if (tempo[0]?.tick === 0) tempo.shift();
+  if (tempo.length > DAW_LIMITS.tempo) warn(`The score has more than ${DAW_LIMITS.tempo} tempo changes. The rest was left out.`);
   const title = textOf(path(root, 'work', 'work-title')) || textOf(kid(root, 'movement-title')) || 'Imported score';
   const now = Date.now();
   const project = parseProject({
-    id: uid(), name: title, tonic: lead.key?.tonic ?? 0, mode: lead.key?.mode ?? 'major', timeSig, bpm: lead.tempo ?? 120,
+    id: uid(), name: title, ...songKey, timeSig, bpm: bounded(first),
     // A written score already has its own rhythm section, or wants none.
     playback: { drumsOn: false }, tracks: kept.map((s) => s.track), sections, createdAt: now, updatedAt: now,
   });
   if (!project) throw new Error('No music could be read from this file.');
-  return { project, warnings: [...warnings] };
+  return { project: { ...project, tempo: tempo.slice(0, DAW_LIMITS.tempo) }, warnings: [...warnings] };
 }
 
 function instrumentFor(program: number | undefined, name: string): InstrumentId {
@@ -358,7 +404,7 @@ function instrumentFor(program: number | undefined, name: string): InstrumentId 
   return 'piano';
 }
 
-interface Flags { /** The metre changes here, so a section must begin. */ metre: boolean; mark?: string; forward: boolean; backward?: number; endingStart?: number[]; endingStop: boolean }
+interface Flags { /** The metre or the key changes here, so a section must begin. */ change: boolean; mark?: string; forward: boolean; backward?: number; endingStart?: number[]; endingStop: boolean }
 
 /** Follow the repeats, then describe what was played as runs of bars. A run played several times in a row is one repeated section. */
 function playOrder(flags: Flags[], warn: (s: string) => void): { from: number; to: number; repeat: number }[] {
@@ -395,7 +441,7 @@ function playOrder(flags: Flags[], warn: (s: string) => void): { from: number; t
     i++;
   }
 
-  const cut = flags.map((f, i) => f.metre || !!f.mark || f.forward || (i > 0 && flags[i - 1].backward !== undefined && !f.endingStart));
+  const cut = flags.map((f, i) => f.change || !!f.mark || f.forward || (i > 0 && flags[i - 1].backward !== undefined && !f.endingStart));
   const runs: { from: number; to: number; repeat: number }[] = [];
   order.forEach((i, k) => {
     const r = runs.at(-1);
@@ -414,12 +460,12 @@ function playOrder(flags: Flags[], warn: (s: string) => void): { from: number; t
 function readPart(part: Element, warn: (s: string) => void): RawPart {
   const out: RawPart = { bars: [], staves: 1, clefs: new Map() };
   let divisions = 1;
-  let time: TimeSignature = COMMON_TIME;
+  let time: TimeSignature = COMMON_TIME, keyNow: SongKey | undefined;
   let chromatic = 0;
   const unpitched = { seen: false };
 
   for (const measure of kids(part, 'measure')) {
-    const bar: RawBar = { notes: [], harmony: [], ticks: 0, time };
+    const bar: RawBar = { notes: [], harmony: [], ticks: 0, time, key: keyNow, tempi: [] };
     let at = 0, end = 0, chordStart = 0;
     const ticks = (d: number) => (d * PPQ) / divisions;
     const go = (to: number) => { at = Math.max(0, to); end = Math.max(end, at); };
@@ -437,15 +483,15 @@ function readPart(part: Element, warn: (s: string) => void): RawPart {
             if (name && name !== 'none' && name !== 'ionian' && name !== 'aeolian' && !(name in MODES)) warn(`The mode "${name.slice(0, 20)}" is not available, so the key is read as major.`);
             // Transposing instruments are written in their own key; songs are kept at concert pitch.
             const key = { tonic: (tonicOf(Math.max(-7, Math.min(7, Math.round(fifths))), mode) + chromatic % 12 + 12) % 12, mode };
-            if (!out.key) out.key = key;
-            else if (out.key.tonic !== key.tonic || out.key.mode !== key.mode) warn('The key changes during the score. The song keeps the first key signature, and every note keeps its pitch.');
+            out.key ??= key;
+            if (at > 0 && keyNow && !sameKey(key, keyNow)) warn('A key that changes inside a bar starts with the bar.');
+            bar.key = keyNow = key;
           }
           const t = kid(el, 'time');
           if (t && !kid(t, 'senza-misura')) {
-            const num = kids(t, 'beats').reduce((a, b) => a + textOf(b).split('+').reduce((x, y) => x + (Number(y) || 0), 0), 0);
-            const den = numOf(kid(t, 'beat-type'));
-            if ((den === 2 || den === 4 || den === 8 || den === 16) && num >= 1 && num <= 16 && Number.isInteger(num)) time = { num, den };
-            else warn(`The time signature ${num}/${den ?? '?'} is not available, so ${time.num}/${time.den} is used.`);
+            const read = readTime(t);
+            if ('num' in read) time = read;
+            else warn(`The time signature ${read.text} is not available, so ${time.num}/${time.den} is used.`);
             out.time ??= time;
             bar.time = time;
           }
@@ -483,7 +529,7 @@ function readPart(part: Element, warn: (s: string) => void): RawPart {
           break;
         }
         case 'direction':
-        case 'sound': readDirection(el, bar, out, warn); break;
+        case 'sound': readDirection(el, bar, out, warn, at + ticks(numOf(kid(el, 'offset')) ?? 0)); break;
         case 'barline': {
           const rep = kid(el, 'repeat');
           if (rep?.getAttribute('direction') === 'forward') bar.forward = true;
@@ -504,12 +550,25 @@ function readPart(part: Element, warn: (s: string) => void): RawPart {
   return out;
 }
 
-function readDirection(el: Element, bar: RawBar, out: RawPart, warn: (s: string) => void) {
+/** A metre, also one written as a sum: 3+2+2/8, or 2/4 + 3/8, which is counted in its smallest unit. */
+function readTime(t: Element): TimeSignature | { text: string } {
+  const types = kids(t, 'beat-type').map((x) => numOf(x) ?? 0), counts = kids(t, 'beats').map((x) => textOf(x).split('+').map((n) => Number(n) || 0));
+  const den = Math.max(0, ...types), text = counts.map((c, i) => `${c.join('+')}/${types[i] || '?'}`).join(' + ');
+  if ((den !== 2 && den !== 4 && den !== 8 && den !== 16) || types.some((d) => !d || den % d)) return { text };
+  const single = counts.length === 1 && counts[0].length === 1;
+  // A larger unit is a beat of its own; a lone number of small ones is felt as usual.
+  const units = counts.flatMap((c, i) => { const by = den / types[i]; return c.flatMap((n) => (by > 1 ? Array<number>(Math.max(0, Math.min(n, 16))).fill(by) : c.length > 1 || n < 5 ? [n] : [...usualGroups(n)])); });
+  const num = single ? counts[0][0] : units.reduce((a, b) => a + b, 0);
+  if (num < 1 || num > 16 || !Number.isInteger(num)) return { text };
+  return single || den < 8 || units.some((n) => n < 1 || !Number.isInteger(n)) ? { num, den } : { num, den, groups: units };
+}
+
+function readDirection(el: Element, bar: RawBar, out: RawPart, warn: (s: string) => void, at: number) {
   const sound = el.tagName === 'sound' ? el : kid(el, 'sound');
   const tempo = (bpm: number | undefined) => {
     if (bpm === undefined || bpm <= 0) return;
-    if (out.tempo === undefined) out.tempo = bpm;
-    else if (Math.abs(out.tempo - bpm) > 0.5) warn('The tempo changes during the score. The song keeps the first tempo.');
+    out.tempo ??= bpm;
+    bar.tempi.push({ at: Math.max(0, at), bpm });
   };
   const bySound = number(sound?.getAttribute('tempo'));
   tempo(bySound);
@@ -517,6 +576,7 @@ function readDirection(el: Element, bar: RawBar, out: RawPart, warn: (s: string)
   for (const type of kids(el, 'direction-type')) {
     const r = textOf(kid(type, 'rehearsal'));
     if (r && !bar.mark) bar.mark = r;
+    if (/^(accel|rit)\.$/.test(textOf(kid(type, 'words')))) bar.tempi.push({ at: Math.max(0, at) });
     const m = kid(type, 'metronome');
     if (m && bySound === undefined) {
       const unit = UNIT_TICKS[textOf(kid(m, 'beat-unit'))];

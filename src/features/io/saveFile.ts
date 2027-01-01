@@ -41,11 +41,14 @@ export async function chooseDestination(name: string, kind: FileKind): Promise<D
       // Not allowed here, for instance inside a frame: download instead.
     }
   }
-  return {
-    write(data) { download(data, name, kind.mime); return Promise.resolve('downloaded'); },
-    discard: () => Promise.resolve(),
-  };
+  return toDownloads(name, kind);
 }
+
+/** Straight into the folder for downloads, without a question. */
+export const toDownloads = (name: string, kind: FileKind): Destination => ({
+  write(data) { download(data, name, kind.mime); return Promise.resolve('downloaded'); },
+  discard: () => Promise.resolve(),
+});
 
 /** Open the share sheet. Must run straight from a click. Falls back to a download. */
 export async function shareFile(data: Blob, name: string, kind: FileKind): Promise<SaveOutcome> {
@@ -68,6 +71,9 @@ export const FILE_KINDS = {
   midi: { description: 'MIDI file', mime: 'audio/midi', extension: '.mid' },
   musicxml: { description: 'MusicXML score', mime: 'application/vnd.recordare.musicxml+xml', extension: '.musicxml' },
   wav: { description: 'WAV audio', mime: 'audio/wav', extension: '.wav' },
+  flac: { description: 'FLAC audio', mime: 'audio/flac', extension: '.flac' },
+  m4a: { description: 'M4A audio', mime: 'audio/mp4', extension: '.m4a' },
+  opus: { description: 'Opus audio', mime: 'audio/ogg', extension: '.opus' },
   zip: { description: 'ZIP archive', mime: 'application/zip', extension: '.zip' },
   package: { description: 'StageWrite package', mime: 'application/vnd.stagewrite+zip', extension: '.stagewrite' },
   chart: { description: 'Text file', mime: 'text/plain', extension: '.txt' },

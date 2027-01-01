@@ -2,6 +2,9 @@
 // `analyse` in `run.ts` does the slow ones in a worker, so the interface never stops.
 import { levels, type Levels } from './levels';
 import { detectOnsets, spectralFlux, type Onset } from './onsets';
+import { align, type Alignment } from './align';
+import { findBreaths, type Breath, type Voicing } from './breaths';
+import { spectrum, type Spectrum, type SpectrumPart } from './spectrum';
 import { estimateTempo, type TempoEstimate } from './tempo';
 import { estimateKey, type KeyEstimate } from './key';
 
@@ -19,7 +22,10 @@ export interface Analysis {
 }
 export type Task =
   | { kind: 'describe' }
-  | { kind: 'attacks'; sensitivity: number };
+  | { kind: 'attacks'; sensitivity: number }
+  | { kind: 'align'; /** One channel at the same rate, from the same moment of the song. */ guide: Float32Array }
+  | ({ kind: 'breaths' } & Voicing)
+  | ({ kind: 'spectrum' } & SpectrumPart);
 
 const share = (list: readonly Onset[], length: number): Attack[] => list.map((o) => ({ at: o.at / (length || 1), strength: o.strength }));
 
@@ -30,8 +36,17 @@ export function describe(x: Float32Array, rate: number): Analysis {
 }
 export const attacks = (x: Float32Array, rate: number, sensitivity: number): Attack[] => share(detectOnsets(x, rate, sensitivity), x.length);
 
-export interface Answers { describe: Analysis; attacks: Attack[] }
+export interface Answers { describe: Analysis; attacks: Attack[]; align: Alignment; breaths: Breath[]; spectrum: Spectrum }
 export function perform<K extends Task['kind']>(x: Float32Array, rate: number, asked: Extract<Task, { kind: K }>): Answers[K] {
   const task: Task = asked;
-  return (task.kind === 'attacks' ? attacks(x, rate, task.sensitivity) : describe(x, rate)) as Answers[K];
+  const answer = (): Answers[Task['kind']] => {
+    switch (task.kind) {
+      case 'attacks': return attacks(x, rate, task.sensitivity);
+      case 'align': return align(task.guide, x, rate);
+      case 'breaths': return findBreaths(x, rate, task);
+      case 'spectrum': return spectrum(x, rate, task);
+      default: return describe(x, rate);
+    }
+  };
+  return answer() as Answers[K];
 }

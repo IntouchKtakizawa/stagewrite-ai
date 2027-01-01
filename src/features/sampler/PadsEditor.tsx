@@ -6,14 +6,16 @@ import { IconPiano, IconTrash } from '../../components/Icons';
 import { NumberField } from '../../components/NumberField';
 import { plainName } from '../../state/clips';
 import type { Pad, PadsPatch } from '../../state/daw';
-import type { Track } from '../../state/project';
+import { placeAll, renewPatterns } from '../../state/patterns';
+import { updateTrack, type Project, type Track } from '../../state/project';
 import { addMarker, bankNotes, banksOf, dropPad, freeNote, markersOf, MAX_PADS, moveMarker, newPad, PAD_BASE, padsFromSlices, putPad, removeMarker, renderSlice, withPad, type Slice } from '../../state/slices';
+import { openPattern } from '../band/openPattern';
 import { gainToDb } from '../band/taper';
 import { FILE_KINDS, saveFile } from '../io/saveFile';
 import { ChopBar } from './ChopBar';
 import { Dial, Toggle } from './Dial';
 import { changeSound, importSounds, tempoOfSound, touchSound, useLibrary } from './library';
-import { chopToPads, LEAST } from './make';
+import { chopToPads, LEAST, replayOf, timingOf, type Timing } from './make';
 import { PadGrid } from './PadGrid';
 import { panName } from './params';
 import { hasTrack, sayImport, setPatch, useFacts } from './patch';
@@ -34,7 +36,7 @@ const TONE: ParamDef = { id: 'lowpass', name: 'Tone', min: 20, max: 20000, def: 
 export function PadsEditor({ track, patch }: { track: Track; patch: PadsPatch }) {
   const studio = useStudio(), { toast, api } = studio;
   const root = useRef<HTMLDivElement>(null);
-  const [chosen, setChosen] = useState(PAD_BASE), [bankChosen, setBank] = useState(0), [always, setAlways] = useState(false), [armed, setArmed] = useState(false), [snap, setSnap] = useState(true);
+  const [chosen, setChosen] = useState(PAD_BASE), [bankChosen, setBank] = useState(0), [always, setAlways] = useState(false), [snap, setSnap] = useState(true);
   const [plan, setPlan] = useState<Slice[] | null>(null), [draft, setDraft] = useState<{ at: number; to: number } | null>(null), [saving, setSaving] = useState(false);
   const banks = banksOf(patch), bank = banks.includes(bankChosen) || bankChosen <= Math.max(...banks) + 1 ? bankChosen : 0;
   // The pad may have gone with an undo.
@@ -42,7 +44,7 @@ export function PadsEditor({ track, patch }: { track: Track; patch: PadsPatch })
   const pad = patch.pads.find((p) => p.note === selected) ?? null;
   const ref = pad?.sound ?? patch.pads[0]?.sound, assetId = assetIn(ref);
   const sound = useWave(assetId), { sound: known } = useFacts(assetId), snapTo = useSnap(sound.buffer, snap);
-  const notes = useNotes(studio, track, patch, armed);
+  const notes = useNotes(patch);
   const select = useCallback((note: number) => { setChosen(note); setBank(Math.floor((note - PAD_BASE) / 16)); }, []);
   usePadKeys(root, always, bank, notes, select);
 
@@ -54,12 +56,38 @@ export function PadsEditor({ track, patch }: { track: Track; patch: PadsPatch })
   const shown = useMemo(() => (draft && ref ? moveMarker(patch, ref, draft.at, draft.to, least) : patch), [patch, draft, ref, least]);
   const mine = shown.pads.filter((p) => p.sound === ref), markers = ref ? markersOf(shown, ref) : [];
 
+  const tempo = known && tempoOfSound(known.meta), timing: Timing = { seconds, bpm: tempo?.bpm ?? null, estimated: !!tempo?.estimated };
+  /**
+   * Put other cuts on the pads. The pattern that replayed the old ones replays the new ones. One that was
+   * changed by hand is left alone.
+   */
+  const recut = (next: PadsPatch, t: Timing) => {
+    let left = false;
+    const change = (p: Project): Project => {
+      const recutOnly = updateTrack(p, track.id, { patch: next }), { patterns, start } = replayOf(p, next, t);
+      const used = p.blocks.some((b) => b.trackId === track.id), done = used ? renewPatterns(recutOnly, track.id, replayOf(p, patch, timing).patterns, patterns) : patterns.length ? placeAll(recutOnly, track.id, patterns, start) : null;
+      left = used && !done;
+      return done ?? recutOnly;
+    };
+    const after = api.update(change);
+    return { after, says: left ? '. The pattern on the timeline was changed by hand, so it stays as it is' : '' };
+  };
+  /** Write a new pattern that plays the cuts in their order, from the bar the playhead is in. */
+  const writePattern = () => {
+    const { patterns, start } = replayOf(api.current(), { ...patch, pads: patch.pads.filter((p) => p.sound === ref) }, timing);
+    const done = patterns.length ? placeAll(api.current(), track.id, patterns, start) : null;
+    if (!done) { toast(patterns.length ? 'The song has no room for more patterns.' : 'Cut the sound first.'); return; }
+    const after = api.update(() => done);
+    openPattern(track.id, patterns[0].id);
+    toast('The cuts are on the timeline in their order, as a pattern', { label: 'Undo', run: () => { api.undoIfLatest(after); } });
+  };
+
   const replace = (slices: readonly Slice[]) => {
     if (!ref) return;
     const had = patch.pads.length, made = padsFromSlices(ref, patch.name, slices.map((s) => ({ start: snapTo(s.start), end: snapTo(s.end) })).filter((s) => s.end > s.start));
-    const after = edit(() => made.patch);
+    const { after, says } = recut(made.patch, timing);
     setChosen(PAD_BASE); setBank(0);
-    toast(`Cut into ${made.patch.pads.length} pads${made.left ? `. ${made.left} more did not fit` : ''}`, had ? { label: 'Undo', run: () => { api.undoIfLatest(after); } } : undefined);
+    toast(`Cut into ${made.patch.pads.length} pads${made.left ? `. ${made.left} more did not fit` : ''}${says}`, had ? { label: 'Undo', run: () => { api.undoIfLatest(after); } } : undefined);
   };
   const addCut = (at: number) => {
     if (!ref) return;
@@ -69,13 +97,13 @@ export function PadsEditor({ track, patch }: { track: Track; patch: PadsPatch })
     else { edit(() => r.patch); select(r.note); }
   };
   const chopOther = async (id: string) => {
-    const made = await chopToPads(id).catch(() => null);
-    if (!made) { toast('This sound cannot be played.'); return; }
+    const made = await chopToPads(id).catch(() => null), time = made && await timingOf(id);
+    if (!made || !time) { toast('This sound cannot be played.'); return; }
     if (!hasTrack(studio, track.id)) return;
-    const after = edit(() => made.patch);
+    const { after, says } = recut(made.patch, time);
     void touchSound(id);
     setChosen(PAD_BASE); setBank(0);
-    toast(`Cut “${made.patch.name}” into ${made.patch.pads.length} pads`, { label: 'Undo', run: () => { api.undoIfLatest(after); } });
+    toast(`Cut “${made.patch.name}” into ${made.patch.pads.length} pads${says}`, { label: 'Undo', run: () => { api.undoIfLatest(after); } });
   };
   /** Put whole sounds on pads, from one pad on. */
   const load = (note: number, sounds: { id: string; name: string }[]) => {
@@ -119,7 +147,7 @@ export function PadsEditor({ track, patch }: { track: Track; patch: PadsPatch })
 
   return (
     <div ref={root} className="sm" tabIndex={-1} aria-label="Pads editor" role="region">
-      <Head track={track} patch={patch} assetId={assetId} armed={armed} onArm={setArmed}>
+      <Head track={track} patch={patch} assetId={assetId}>
         <button type="button" className={`sm-toggle ${always ? 'on' : ''}`} aria-pressed={always} title="Play the pads with 1 to 4, Q to R, A to F and Z to V wherever you are in the workspace. Without this they play while the sampler has the focus" onClick={() => setAlways(!always)}><IconPiano size={15} />Pad play</button>
       </Head>
       <div className="sm-body">
@@ -134,15 +162,17 @@ export function PadsEditor({ track, patch }: { track: Track; patch: PadsPatch })
         <div className={`sm-main ${over ? 'over' : ''}`} {...drop}>
           {ref && sound.state === 'missing' ? <MissingSound name={sound.info?.name ?? null} onPick={(id) => void chopOther(id)} onFiles={(f) => void files(f.slice(0, 1), ([s]) => void chopOther(s.id))} />
             : !ref ? <div className="sm-missing"><p>These pads are empty. Drop a sound here to cut it, or drop sounds on single pads.</p><div><FileButton label="Choose a file" onFiles={(f) => void files(f.slice(0, 1), ([s]) => void chopOther(s.id))} /><SoundSelect label="Cut one of your sounds" onPick={(id) => void chopOther(id)} /></div></div>
+              : !assetId ? <div className="sm-missing"><p>{pad ? `“${pad.name}” plays a sound that is built in, so there is no recording to cut.` : 'This kit plays sounds that are built in.'} Its settings are below. Choose a recording to cut into new pads.</p><div><FileButton label="Choose a file" onFiles={(f) => void files(f.slice(0, 1), ([s]) => void chopOther(s.id))} /><SoundSelect label="Cut one of your sounds" onPick={(id) => void chopOther(id)} /></div></div>
               : !sound.wave ? <div className="pane-loading" role="status">Loading the sound…</div> : (
                 <>
-                  <ChopBar key={assetId} sound={sound} tempo={known && tempoOfSound(known.meta)} heard={known?.meta.heard?.tempo ?? null} onTempo={(bpm) => { if (assetId) void changeSound(assetId, () => ({ bpm })); }} onPlan={setPlan} onChop={replace} />
+                  <ChopBar key={assetId} sound={sound} tempo={tempo} heard={known?.meta.heard?.tempo ?? null} onTempo={(bpm) => { if (assetId) void changeSound(assetId, () => ({ bpm })); }} onPlan={setPlan} onChop={replace} />
                   <WaveView key={`${assetId}`} wave={sound.wave} label="Slices" over={paint}
                     onPress={(at, e) => { const hit = mine.find((p) => at >= p.start && at < p.end); if (hit) { select(hit.note); pressed.current = hit.note; notes.press(hit.note, 100, e.timeStamp); } }}
                     onLift={() => { if (pressed.current !== null) { notes.lift(pressed.current); pressed.current = null; } }} onDouble={addCut}
                     tools={<>
                       <Toggle on={snap} label="Snap to zero" title="Put cuts where the wave crosses zero, so they do not click" onChange={setSnap} />
                       <button type="button" className="btn" disabled={!pad} onClick={() => { if (pad) addCut((pad.start + pad.end) / 2); }}>Cut this slice in two</button>
+                      <button type="button" className="btn" disabled={mine.length < 2} title={mine.length < 2 ? 'Cut the sound first' : 'Put a pattern on the timeline that plays the slices in their order, from the bar the playhead is in'} onClick={writePattern}>Write a pattern</button>
                       <span className="sm-hint">Double-click the waveform to cut</span>
                     </>}>
                     {(place) => (

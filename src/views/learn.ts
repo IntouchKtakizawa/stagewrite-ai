@@ -1,13 +1,17 @@
 // What Learn says about a song. Plain rules from music theory, worked out from the chords as they are now.
 import {
-  chordFunction, chordSymbol, detectCadence, detectKey, MODES, noteName, QUALITIES, scalePitchClasses,
+  chordFunction, chordRole, chordSymbol, detectCadence, detectKey, MODES, noteName, QUALITIES, scalePitchClasses,
   type Chord, type ChordFunction, type Quality,
 } from '../music/theory';
-import { updateSection, type Project, type Section } from '../state/project';
+import { sectionKey, updateSection, type Project, type Section } from '../state/project';
+import { namesIn, type Names } from '../state/keys';
 
 export const FUNCTIONS: Record<ChordFunction, string> = {
   tonic: 'Home', subdominant: 'Away', dominant: 'Tension', borrowed: 'Borrowed', secondary: 'Applied', chromatic: 'Outside',
 };
+
+/** What a chord is called. A chord that only sounds like home is not called home. */
+export const roleName = (c: Chord, key: Pick<Project, 'tonic' | 'mode'>): string => { const fn = chordFunction(c, key.tonic, key.mode); return fn === 'tonic' ? chordRole(c, key.tonic, key.mode).label : FUNCTIONS[fn]; };
 
 const ENDINGS: Record<string, string> = {
   'Authentic cadence': 'V to I, the strongest way to arrive home.',
@@ -48,12 +52,12 @@ export interface Summary {
   detected: { tonic: number; mode: Project['mode']; confidence: number } | null;
 }
 
-export function summarise(p: Pick<Project, 'sections' | 'tonic' | 'mode'>, flats: boolean, spell?: Pick<Project, 'tonic' | 'mode'>): Summary {
+export function summarise(p: Pick<Project, 'sections' | 'tonic' | 'mode'>, flats: boolean, spell?: Names['spell']): Summary {
   const chords = p.sections.flatMap((s, sectionIndex) => s.chords.map((chord, chordIndex) => ({ chord, section: s.name, sectionIndex, chordIndex })));
   const unique = new Map<string, Chord>();
   const counts: Summary['counts'] = {};
-  for (const { chord } of chords) {
-    const name = chordSymbol(chord, flats, spell), fn = chordFunction(chord, p.tonic, p.mode);
+  for (const { chord, sectionIndex } of chords) {
+    const home = namesIn(p, p.sections[sectionIndex], { flats, spell }), name = chordSymbol(chord, home.flats, home.spell), fn = chordFunction(chord, home.key.tonic, home.key.mode);
     if (!unique.has(name)) unique.set(name, chord);
     counts[fn] = (counts[fn] ?? 0) + 1;
   }
@@ -68,15 +72,15 @@ export function summarise(p: Pick<Project, 'sections' | 'tonic' | 'mode'>, flats
 const SEVENTHS: Partial<Record<Quality, Quality>> = { m: 'm7', dim: 'm7b5' };
 /** The same chords with the seventh that belongs to the key added to each plain triad. Locked chords stay as they are. */
 export function withSevenths(p: Project, sectionIndex: number): Project {
-  const scale = scalePitchClasses(p.tonic, p.mode);
-  const seventh = (c: Chord): Quality => (c.quality !== '' ? SEVENTHS[c.quality] ?? c.quality : (c.root - p.tonic + 12) % 12 !== 7 && scale.includes((c.root + 11) % 12) ? 'maj7' : '7');
+  const { tonic, mode } = sectionKey(p, p.sections[sectionIndex]), scale = scalePitchClasses(tonic, mode);
+  const seventh = (c: Chord): Quality => (c.quality !== '' ? SEVENTHS[c.quality] ?? c.quality : (c.root - tonic + 12) % 12 !== 7 && scale.includes((c.root + 11) % 12) ? 'maj7' : '7');
   return updateSection(p, sectionIndex, (s) => ({ ...s, chords: s.chords.map((c) => (c.locked ? c : { ...c, quality: seventh(c) })) }));
 }
 
 /** The last chord replaced by the one a deceptive cadence goes to. */
 export function withDeceptiveEnding(p: Project, sectionIndex: number): Project {
-  const minor = MODES[p.mode].minorish;
+  const { tonic, mode } = sectionKey(p, p.sections[sectionIndex]), minor = MODES[mode].minorish;
   return updateSection(p, sectionIndex, (s) => ({
-    ...s, chords: s.chords.map((c, i) => (i === s.chords.length - 1 ? { ...c, root: (p.tonic + (minor ? 8 : 9)) % 12, quality: minor ? '' : 'm', bass: undefined } : c)),
+    ...s, chords: s.chords.map((c, i) => (i === s.chords.length - 1 ? { ...c, root: (tonic + (minor ? 8 : 9)) % 12, quality: minor ? '' : 'm', bass: undefined } : c)),
   }));
 }

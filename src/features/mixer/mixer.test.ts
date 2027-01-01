@@ -3,7 +3,12 @@ import { effectOf, ALL_EFFECTS } from '../../audio/fx/registry';
 import type { ParamDef } from '../../audio/fx/types';
 import { measure } from './bs1770';
 import { findEffects } from './catalog';
-import { compressorOut, eq3Response, hzToX, pitchOf, xToHz } from './curves';
+import { chainsFor } from './chains';
+import { dbToGain } from '../../audio/fx/dsp';
+import { KERNELS } from '../../audio/fx/kernels';
+import { dB, peak, run, tone as wave } from '../../audio/fx/testing';
+import { fillParams } from '../../audio/fx/types';
+import { compressorOut, eq3Response, hzToX, levelCurve, pitchOf, xToHz } from './curves';
 import { matchTrim, measureLoudness } from './loudness';
 import { MASTER_PRESETS, masterChain } from './masterPresets';
 import { parsePresets } from './presets';
@@ -49,9 +54,12 @@ it('every master preset works in this version, with values its effects know, and
 });
 
 describe('finding effects', () => {
+  it('gives no dry sound for words that ask for space', () => { for (const w of ['reverb', 'room']) { const found = chainsFor(w, 'voice').map((c) => c.id); expect(found.length).toBeGreaterThan(1); expect(found, w).not.toContain('voice-spoken'); } });
   it('by name, use and other words', () => {
     const first = (words: string) => findEffects(words, new Set())[0]?.effects[0]?.id;
-    expect([first('limi'), first('echo'), first('vocal zzz')]).toEqual(['limiter', 'reverb', undefined]);
+    expect(first('delay')).toBe('delay');
+    expect([first('limi'), first('echo'), first('vocal zzz')]).toEqual(['limiter', 'delay', undefined]);
+    expect(['bass boost', 'autotune', 'auto-tune', 'pan', 'robot', 'muffled', 'compresor', 'equalizer', 'reverb'].map(first)).toEqual(['eq3', 'tune', 'tune', 'gain', 'tune', 'eq3', 'compressor', 'eq3', 'reverb']);
   });
   it('shows all, favourites first', () => {
     const shelves = findEffects('', new Set(['gain']));
@@ -81,6 +89,12 @@ describe('pictures', () => {
     const c = { threshold: -20, ratio: 4, knee: 6 };
     expect([compressorOut(c, -40), compressorOut(c, 0)]).toEqual([-40, -15]);
     expect(compressorOut({ ...c, knee: 0 }, -20)).toBe(-20);
+  });
+  it('draw the levels a gate, an expander and a limiter give', () => {
+    for (const [id, set] of [['expander', { threshold: -30, ratio: 3, knee: 6, range: 20 }], ['gate', { threshold: -30, range: 24 }], ['limiter', { gain: 12, ceiling: -3 }]] as const) {
+      const fx = KERNELS.find((k) => k.id === id)!, p = fillParams(fx.params, set), curve = levelCurve(id)!;
+      for (const level of [-55, -42, -34, -24, -6]) { const x = wave(1000, dbToGain(level), 1.5); expect(Math.abs(dB(peak(run(fx, set, x).l, 1.2, 1.45)) - curve(p, level)), `${id} ${level}`).toBeLessThan(0.7); }
+    }
   });
   it('name notes', () => expect([pitchOf(69), pitchOf(60.4), pitchOf(0)]).toEqual([{ name: 'A4', cents: 0 }, { name: 'C4', cents: 40 }, null]));
 });

@@ -165,7 +165,7 @@ test('locked chords stay where they are when chords are written', async ({ page 
   await block(page, 'c1').click();
   await page.keyboard.press('Alt+k');
   await expect.poll(async () => (await chords(page)).filter((c) => c.locked).map((c) => c.id)).toEqual(['c1', 'c3']);
-  await page.getByRole('button', { name: 'Write ideas' }).first().click();
+  await page.getByRole('button', { name: 'Chord ideas…' }).click();
   await kind(page, 'Chords');
   await write(page);
   for (let i = 0; i < 4; i++) {
@@ -321,7 +321,7 @@ test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   test('ideas can be written and applied, and nothing is wider than the screen', async ({ page }) => {
     await open(page);
-    await page.getByRole('button', { name: 'Write ideas' }).first().click();
+    await page.getByRole('button', { name: 'Chord ideas…' }).click();
     await write(page);
     await expect(ideas(page)).toHaveCount(4);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);

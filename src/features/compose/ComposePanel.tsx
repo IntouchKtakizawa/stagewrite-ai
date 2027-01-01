@@ -8,12 +8,13 @@ import { instrumentLabel, isBassInstrument, type InstrumentId } from '../../audi
 import { IconPlay, IconPlus, IconRedo, IconStar, IconStop, IconX } from '../../components/Icons';
 import { NumberField } from '../../components/NumberField';
 import { selectNotes, setUi, useNoteTrack, useStudio, useUi } from '../../app/studio';
+import { useNames } from '../../app/names';
 import { audition, useAudition } from '../../app/audition';
 import { chordSymbol, MODES, noteName } from '../../music/theory';
 import { barTicks, tsLabel, type TimeSignature } from '../../music/timing';
 import { ceilBar, floorBar } from '../../music/compose/meter';
 import { noteTracks } from '../../state/schema';
-import { LIMITS, newTrack, partNotes, sectionSig, sectionTicks, type Project } from '../../state/project';
+import { addBand, LIMITS, newTrack, partNotes, sectionSig, sectionTicks, silentChords, type Project } from '../../state/project';
 import { InstrumentOptions } from '../inspector/InstrumentOptions';
 import { IdeaPreview } from './IdeaPreview';
 import {
@@ -55,7 +56,7 @@ const CHOICES = {
 } satisfies { [K in Exclude<keyof ComposeOptions, 'fit'>]: Choice<ComposeOptions[K]> };
 type ChoiceKey = keyof typeof CHOICES;
 const FIELDS: Record<WriteKind, [ChoiceKey, string][]> = {
-  chords: [['cadence', 'Ending'], ['harmonicRhythm', 'Chords change'], ['complexity', 'Colour']],
+  chords: [['cadence', 'Ending'], ['harmonicRhythm', 'Chords change'], ['complexity', 'Richness']],
   melody: [['density', 'Notes'], ['contour', 'Shape'], ['spread', 'Range'], ['ending', 'Ends']],
   harmony: [['side', 'Voice']], bass: [['bass', 'Style']], accompaniment: [['comp', 'Pattern']], variation: [['vary', 'Change']],
 };
@@ -82,7 +83,7 @@ async function hear(p: Project, c: Candidate, how: 'replace' | 'add', muteBand: 
   let temp = made.project;
   // An idea on a muted track, or beside a soloed one, would be silent.
   const soloing = temp.tracks.some((t) => t.solo) || Object.values(temp.playback.solo).some(Boolean);
-  if (c.request.kind === 'chords') temp = { ...temp, playback: { ...temp.playback, mute: { ...temp.playback.mute, chords: false }, solo: { ...temp.playback.solo, chords: soloing } } };
+  if (c.request.kind === 'chords') { temp = addBand(temp, 'chords'); temp = { ...temp, playback: { ...temp.playback, mute: { ...temp.playback.mute, chords: false }, solo: { ...temp.playback.solo, chords: soloing } } }; }
   else temp = { ...temp, tracks: temp.tracks.map((t) => (t.id === c.request.trackId ? { ...t, mute: false, solo: soloing } : t)) };
   temp = thawChanged(p, temp);
   const arrangement = liveArrangement(temp);
@@ -98,7 +99,7 @@ async function hear(p: Project, c: Candidate, how: 'replace' | 'add', muteBand: 
 }
 
 export function ComposePanel() {
-  const { api, project: p, section, flats, toast } = useStudio(), track = useNoteTrack();
+  const { api, project: p, section, toast } = useStudio(), track = useNoteTrack(), { key, flats } = useNames();
   const { settings: s, candidates } = useTable(p.id);
   const noteIds = useUi((u) => u.noteIds);
   const loopRegion = useUi((u) => u.loopRegion);
@@ -180,6 +181,7 @@ export function ComposePanel() {
     if (isChordIdea(written)) setUi({ chordId: made.chordId });
     else { setUi({ trackId: c.request.trackId }); selectNotes(made.noteIds); if (c.request.newTrack) set({ newInstrument: null, harmonyTo: harmony ? c.request.trackId : s.harmonyTo }); }
     const name = p.sections[sectionIndex(p, c.request.sectionId)]?.name;
+    if (isChordIdea(written) && silentChords(done)) { toast(`Idea ${c.seed} is in ${name}, but no track plays chords.`, { label: 'Play them', run: () => { api.update((q) => addBand(q, 'chords')); } }); return; }
     toast(`Idea ${c.seed} is in ${name}.`, { label: 'Undo', run: () => { if (!api.undoIfLatest(done)) toast('The song has changed since then. Use Undo to step back.'); } });
   };
 
@@ -199,7 +201,7 @@ export function ComposePanel() {
         ]} />}
         {variation && <div className="cmp-row"><span>Notes</span><span className="cmp-fact">{picked && track ? `${chosen.length} selected on ${track.name}, ${barsLabel(picked, ts)}` : 'None selected'}</span></div>}
         {kind === 'chords' && where === 'section' && <Row label="Bars"><NumberField className="cmp-num" label="Bars to write" value={bars} min={1} max={64} onChange={(v) => set({ bars: v })} /></Row>}
-        {kind === 'chords' && <Pick label="Fit to" value={fit ?? ''} onChange={(v) => setOptions(p.id, { fit: v || null })} options={[{ value: '', label: melodies.length ? 'No melody' : 'No melody here' }, ...melodies.map((t) => ({ value: t.id, label: `Notes of ${t.name}` }))]} />}
+        {kind === 'chords' && melodies.length > 0 && <Pick label="Fit to" value={fit ?? ''} onChange={(v) => setOptions(p.id, { fit: v || null })} options={[{ value: '', label: 'No melody' }, ...melodies.map((t) => ({ value: t.id, label: `Notes of ${t.name}` }))]} />}
         {harmony && track && <Pick label="Melody" value={track.id} onChange={(v) => setUi({ trackId: v, noteIds: new Set() })} options={noteTracks(p).map((t) => ({ value: t.id, label: t.name }))} />}
         {harmony && <Pick label="Write on" value={making ? 'new' : other ? other.id : 'same'} onChange={(v) => set({ harmonyTo: v, newInstrument: null })} options={[{ value: 'same', label: 'The same track' }, ...p.tracks.filter((t) => t.id !== track?.id).map((t) => ({ value: t.id, label: t.name })), { value: 'new', label: 'A new track' }]} />}
         {kind !== 'chords' && !variation && !harmony && where !== 'selection' && (
@@ -234,13 +236,13 @@ export function ComposePanel() {
           {list.map((c) => <IdeaRow key={c.id} c={c} p={p} how={howFor(c)} heard={playingId === c.id ? phase : null} onPlay={() => play(c)} onApply={() => apply(c)} />)}
         </ol>
       )}
-      <p className="cmp-foot">Built from music theory rules on this device, in {noteName(p.tonic, flats)} {MODES[p.mode].label.toLowerCase()} and {tsLabel(ts)}. The same number and settings give the same idea. Nothing changes in the song until you choose Apply.</p>
+      <p className="cmp-foot">Built from music theory rules on this device, in {noteName(key.tonic, flats)} {MODES[key.mode].label.toLowerCase()} and {tsLabel(ts)}. The same number and settings give the same idea. Nothing changes in the song until you choose Apply.</p>
     </div>
   );
 }
 
 function IdeaRow({ c, p, how, heard, onPlay, onApply }: { c: Candidate; p: Project; how: 'replace' | 'add'; heard: 'loading' | 'playing' | null; onPlay: () => void; onApply: () => void }) {
-  const { flats, spell } = useStudio();
+  const { flats, spell } = useNames();
   const { written } = c, name = `Idea ${c.seed}`;
   const stale = useMemo(() => basis(p, c.request) !== c.basis, [p, c]);
   if (!isIdea(written)) {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeNote } from '../music/notes';
+import { SOUNDS } from './instruments/presets';
 import { barTicks, PPQ, type TimeSignature } from '../music/timing';
 import { addTrack, duplicateSection, emptySection, newProject, newTrack, setPart, setTimeSignature, type Project } from '../state/project';
 import { LIMITS, parseProject } from '../state/schema';
@@ -140,6 +141,27 @@ describe('importMidi', () => {
     expect(again.sections).toEqual(q.sections);
     expect(again.tracks).toEqual(q.tracks);
   });
+  it('keeps the key of each section and every change of tempo', () => {
+    const p0 = newProject(), p: Project = {
+      ...p0, tonic: 0, mode: 'major', playback: { ...p0.playback, swing: 0 },
+      sections: [{ ...p0.sections[0], repeat: 1 }, { ...p0.sections[0], id: 'b', repeat: 1, name: 'Up', key: { tonic: 2, mode: 'minor' } }, { ...p0.sections[0], id: 'c', repeat: 1, name: 'Home' }],
+    };
+    const one = layoutSong(p).segments[1].start;
+    const song = { ...p, tempo: [{ id: 'a', tick: 960, bpm: 90 }, { id: 'b', tick: one, bpm: 132 }] };
+    const { project: q, warnings } = importMidi(buildMidi(renderArrangement(song), song));
+    expect([q.tonic, q.mode, q.sections.map((s) => s.key)]).toEqual([0, 'major', [undefined, { tonic: 2, mode: 'minor' }, undefined]]);
+    expect(q.tempo.map((t) => [t.tick, t.bpm])).toEqual([[960, 90], [one, 132]]);
+    expect(warnings.join(' ')).not.toMatch(/tempo|key/);
+  });
+  it('starts a section where the key changes, and says so when it cannot', () => {
+    const bar = 1920, sig = (sharps: number) => meta(0x59, sharps & 255, 0);
+    const file = (...notes: number[]) => importMidi(smf(1, PPQ, [0, ...sig(0), ...vlq(bar), ...sig(-3), ...vlq(bar), ...sig(2)], [0, ...notes]));
+    const clean = file(0x90, 60, 80, ...vlq(bar), 0x80, 60, 0, 0, 0x90, 62, 80, ...vlq(bar), 0x80, 62, 0, 0, 0x90, 64, 80, ...vlq(bar), 0x80, 64, 0);
+    expect(clean.project.sections.map((s) => s.key?.tonic)).toEqual([undefined, 3, 2]);
+    const held = file(0x90, 60, 80, ...vlq(bar + 480), 0x80, 60, 0, ...vlq(bar - 480), 0x90, 64, 80, ...vlq(bar), 0x80, 64, 0);
+    expect(held.project.sections.map((s) => s.key?.tonic)).toEqual([undefined, 2]);
+    expect(held.warnings.join()).toMatch(/1 change of key could not/);
+  });
   it('converts other tick resolutions from absolute time, without drift', () => {
     const { project: q } = importMidi(smf(0, 7, Array.from({ length: 200 }, () => [0, 0x90, 60, 80, 1, 0x80, 60, 0]).flat()));
     const notes = Object.values(q.sections[0].notes)[0];
@@ -157,7 +179,8 @@ describe('importMidi', () => {
     ));
     expect([q.bpm, q.timeSig, q.playback.drumsOn]).toEqual([120, { num: 3, den: 4 } satisfies TimeSignature, false]);
     const all = warnings.join('\n');
-    for (const re of [/tempo changes/, /time signature changes/, /Trumpet plays as Synth lead/, /drums were not imported \(2 hits\)/, /pedal/i, /Pitch bends/]) expect(all).toMatch(re);
+    expect(q.tempo.map((x) => [x.tick, x.bpm])).toEqual([[1440, 150]]);
+    for (const re of [/time signature changes/, /Trumpet plays as Synth lead/, /drums were not imported \(2 hits\)/]) expect(all).toMatch(re);
   });
   it('lines the bars up after a pickup in another metre', () => {
     const { project: q } = importMidi(smf(0, 480, [
@@ -174,7 +197,9 @@ describe('importMidi', () => {
       [0, 0x90, 60, 80, ...vlq(bar), 0x80, 60, 0, 0, 0x90, 62, 80, ...vlq(bar + 480), 0x80, 62, 0],
     ));
     expect(q.sections.map((s) => [s.name, s.bars])).toEqual([['One', 1], ['Two', 2]]);
-    expect(warnings.join()).toMatch(/1 marker could not start/);
+    // The one under the held note stays a marker.
+    expect(q.markers.map((m) => [m.tick, m.name])).toEqual([[2 * bar, 'Three']]);
+    expect(warnings.join()).not.toMatch(/marker/);
   });
   it('keeps as many tracks as fit, the busiest first, and names the rest', () => {
     const tracks = Array.from({ length: LIMITS.tracks + 3 }, (_, i) => [0, ...meta(0x03, ...ascii(`Part ${i}`)), ...quarter(120, i < 3 ? [60] : [60, 62])]);
@@ -222,5 +247,27 @@ describe('faults found in review', () => {
     const one: Project = { ...p, playback: { ...p.playback, bass: 'walk', swing: 0 }, sections: [{ ...p.sections[0], chords: [{ id: 'c', root: 11, quality: 'dim', beats: 4 }] }] };
     const line = renderArrangement(one).notes.filter((n) => n.channel === 'bass').map((n) => n.pitch % 12);
     expect(line.slice(0, 3)).toEqual([11, 2, 5]);
+  });
+});
+
+describe('a film cue', () => {
+  const sound = (id: string) => SOUNDS.find((s) => s.id === id)!.patch;
+  /** Two bars played twice, with a hit point in the middle of the second pass. */
+  function cue(): Project {
+    const ids = ['horn', 'violin', 'flute', 'timpani', 'trumpet', 'harp', 'kit-orchestra'], tracks = ids.map((id) => ({ ...newTrack('piano', id), patch: sound(id) }));
+    const p = { ...newProject(), tracks, sections: [{ ...emptySection('Theme', 2), repeat: 2 }], markers: [{ id: 'm', tick: 3 * 1920 + 960, name: 'Hit: door slams' }] };
+    return tracks.reduce<Project>((q, t) => setPart(q, 0, t.id, [makeNote({ vel: 90, pitch: 60, start: 0, dur: 480 })]), p);
+  }
+  it('names the instruments of the library, and writes a kit as drums', () => {
+    const p = cue(), f = parseMidi(buildMidi(renderArrangement(p), p, { band: false }));
+    expect(f.parts.map((x) => [x.name, x.channel === 9 ? 'drums' : x.programs[0].program])).toEqual([['horn', 60], ['violin', 40], ['flute', 73], ['timpani', 47], ['trumpet', 56], ['harp', 46], ['kit-orchestra', 'drums']]);
+  });
+  it('carries the markers beside the names of the sections, and reads them back', () => {
+    const p = cue(), bytes = buildMidi(renderArrangement(p), p, { band: false });
+    expect(parseMidi(bytes).markers).toEqual([{ tick: 0, text: 'Theme' }, { tick: 2 * 1920, text: 'Theme' }, { tick: 3 * 1920 + 960, text: 'Hit: door slams' }]);
+    const { project: q, warnings } = importMidi(bytes);
+    expect(q.sections.map((s) => s.name)).toEqual(['Theme', 'Theme']);
+    expect(q.markers.map((m) => [m.tick, m.name])).toEqual([[3 * 1920 + 960, 'Hit: door slams']]);
+    expect(warnings.join()).not.toMatch(/marker/);
   });
 });

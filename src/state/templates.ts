@@ -1,12 +1,14 @@
 // Starting points for new songs. Each one is an ordinary song: real sections, chords, metre, tempo,
 // drums and tracks, all of it editable. Written out as short text so the music can be read here.
+import { formatOf, OLD_FORMAT } from './format';
+import { emptyProject } from './project';
 import { DRUM_PRESETS, DRUM_VOICES, fitDrums, type DrumPattern, type DrumVoice, type InstrumentId } from '../audio/presets';
 import { parseChordSymbol, uid, type Chord, type GenreId, type ModeId, type MoodId } from '../music/theory';
 import { makeNote, sortNotes, type NoteEvent } from '../music/notes';
 import { barQuarters, barTicks, COMMON_TIME, PPQ, STEP_TICKS, stepsPerBar, type TimeSignature } from '../music/timing';
 import type { Bus, ChannelStrip, Insert } from './daw';
 import { listUserTemplates, putUserTemplates, type UserTemplate } from './library';
-import { emptyDaw, playbackForGenre, TRACK_BASE, SCHEMA_VERSION, type PlaybackSettings, type Project, type Section, type Track } from './schema';
+import { emptyDaw, playbackForGenre, TRACK_BASE, type PlaybackSettings, type Project, type Section, type Track } from './schema';
 
 export { listUserTemplates, putUserTemplates, removeUserTemplate, type UserTemplate } from './library';
 
@@ -95,7 +97,7 @@ function song({ name, tonic, mode = 'major', genre, mood = mode === 'minor' ? 's
   const now = Date.now();
   const base = playbackForGenre(genre, undefined, timeSig);
   return {
-    ...emptyDaw(), schemaVersion: SCHEMA_VERSION, id: uid() + uid(), name, tonic, mode, genre, mood, complexity: 'standard', length: 4, bpm, timeSig, tracks,
+    ...emptyDaw(), schemaVersion: OLD_FORMAT, id: uid() + uid(), name, tonic, mode, genre, mood, complexity: 'standard', length: 4, bpm, timeSig, tracks,
     sections: sections.map((s) => section(timeSig, s)), activeSection: 0, notes: '',
     playback: { ...base, ...(drums ? { drumPreset: 'custom', drums: kit(drums, timeSig) } : {}), ...playback },
     folder: '', favourite: false, createdAt: now, updatedAt: now,
@@ -323,7 +325,9 @@ interface Recording {
 /** One empty section with the band silent and nothing on the master, so what is recorded comes out as it went in. */
 function recording({ name, genre, bpm, bars = 16, section: part = 'Song', tonic = 0, mode = 'major', tracks, buses = [], strips = {} }: Recording): Project {
   const p = song({ name, tonic, mode, genre, bpm, tracks, sections: [{ name: part, bars }], playback: { drumsOn: false } });
-  return { ...p, ...emptyDaw('clean'), buses, strips };
+  // Someone who records does not want a band that they never asked for. The Add menu has it.
+  const made = { ...p, ...emptyDaw('clean'), band: [], buses, strips };
+  return { ...made, schemaVersion: formatOf(made) };
 }
 
 function overBeat() {
@@ -372,6 +376,7 @@ function remix() {
 const emptyAudio = () => recording({ name: 'Audio project', genre: 'pop', bpm: 120, tracks: [audioTrack('Audio 1')] });
 
 export const TEMPLATES: Template[] = [
+  { id: 'empty', name: 'Empty project', about: 'No tracks, no chords and no band. Add only what you want.', build: () => ({ ...emptyProject(), name: 'Untitled song' }) },
   { id: 'blank', name: 'Blank song', about: 'One empty section of eight bars and one track. The drums are off.', build: blank },
   { id: 'pop', name: 'Pop song', about: 'Verse, pre-chorus and chorus twice, a bridge and a double last chorus, in D major.', build: pop },
   { id: 'songwriter', name: 'Singer-songwriter', about: 'A slow 6/8 in G major for voice and nylon guitar, with a quiet kit.', build: songwriter },

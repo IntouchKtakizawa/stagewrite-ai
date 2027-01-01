@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { TempoMap } from '../music/tempo';
-import { chooseTake, clipEnd, crossfade, duplicateClips, moveClips, placeAssets, removeClips, reverseClip, splitClips, stretchClips, trimEnd, trimStart, updateClips } from './clips';
+import { chooseTake, crossfade, placeAssets, reverseClip, splitClips, stretchClips, trimEnd, trimStart, updateClips } from './clips';
 import { newClip, type AudioClip } from './daw';
 import { newProject } from './project';
 import { addRecording, clipsFrom, withoutUnder, type Leg } from './recording';
+import { clearRegions, duplicateRegions, moveRegions } from './regions';
 import type { Project } from './schema';
 
 // At 120 bpm a second is 960 ticks.
@@ -35,7 +36,7 @@ describe('editing clips', () => {
     near(trimEnd(song(clip({ loopLength: 2 })), 'a', 960 * 21, 6).clips[0].length, 20);
   });
   it('moves together and stops at the start of the song', () => {
-    const p = moveClips(song(clip(), clip({ id: 'b', start: 2000 })), ['a', 'b'], -5000);
+    const p = moveRegions(song(clip(), clip({ id: 'b', start: 2000 })), new Set(['a', 'b']), -5000);
     expect(p.clips.map((c) => c.start)).toEqual([0, 1040]);
   });
   it('stretches what is heard, and reverses it in place', () => {
@@ -49,10 +50,10 @@ describe('editing clips', () => {
     near(p.clips[0].fadeOut, 1); near(p.clips[1].fadeIn, 1);
   });
   it('duplicates after the originals, shortens fades to fit, and removes', () => {
-    const r = duplicateClips(song(clip()), ['a']);
+    const r = duplicateRegions(song(clip()), new Set(['a']));
     expect(r.project.clips[1].start).toBe(960 * 5);
     expect(updateClips(song(clip({ fadeOut: 3 })), ['a'], { length: 2 }).clips[0].fadeOut).toBe(2);
-    expect(removeClips(r.project, r.ids).clips).toHaveLength(1);
+    expect(clearRegions(r.project, new Set(r.ids)).clips).toHaveLength(1);
   });
   it('gives every imported file a track, or lines them up on one', () => {
     const files = ['kick.wav', 'snare.wav'].map((name, i) => ({ id: `f${i}`, name, type: '', size: 1, seconds: 2, sampleRate: 48000, channels: 2, source: 'import' as const, created: 0 }));
@@ -92,10 +93,11 @@ describe('placing recordings', () => {
     const old = song(clip({ start: 0, length: 8 })), fresh = [clip({ id: 'n', start: 1920, length: 2, asset: 'y' })];
     const p = addRecording(old, fresh), heard = p.clips.filter((c) => !c.mute).sort((a, b) => a.start - b.start);
     expect(heard.map((c) => [c.start, c.asset])).toEqual([[0, 'x'], [1920, 'y'], [3840, 'x']]);
-    const under = p.clips.find((c) => c.mute)!;
+    const under = p.clips.find((c) => c.id === 'a')!;
     expect(under.takes).toBe(p.clips.find((c) => c.id === 'n')!.takes);
     expect(chooseTake(p, under.id).clips.find((c) => c.id === 'n')!.mute).toBe(true);
-    near(clipEnd(p, under), 3840);
+    // The old take stays whole, so its joints with the new one can be moved.
+    expect(under).toMatchObject({ start: 0, length: 8, mute: true });
   });
   it('plays the lead-in but not what is being replaced', () => {
     const c = withoutUnder(song(clip({ start: 0, length: 8 })), 't', 1920, 3840);

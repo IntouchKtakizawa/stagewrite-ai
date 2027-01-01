@@ -22,7 +22,9 @@ export interface AssetInfo {
 export interface Peaks { per: number; channels: Int8Array[]; }
 
 /** A recording being made, so that a crash loses a second at most. */
-export interface TakeInfo { id: string; name: string; sampleRate: number; channels: number; started: number; songId: string; trackId: string; start: number; /** Seconds to skip at the front. */ skip: number }
+export interface TakeInfo { id: string; name: string; sampleRate: number; channels: number; started: number; songId: string; trackId: string; start: number; /** Seconds to skip at the front. */ skip: number;
+  /** Where in the song it was at which time of the audio clock, for putting it back after a crash. */
+  legs?: { time: number; tick: number }[]; latency?: number; punch?: { start: number; end: number } | null }
 
 const DB_NAME = 'stagewrite-audio';
 const STORES = ['info', 'data', 'peaks', 'takes', 'chunks', 'sounds'] as const;

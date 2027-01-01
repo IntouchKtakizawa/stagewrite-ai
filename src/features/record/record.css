@@ -1,5 +1,5 @@
 .rec-panel { display: grid; gap: 12px; padding: 16px 18px 18px; }
-.rec-error { margin: 0; padding: 8px 10px; border: 1px solid var(--rec); border-radius: var(--r-1); background: color-mix(in srgb, var(--rec) 10%, var(--surface)); }
+.rec-error { padding: 8px 10px; border: 1px solid var(--rec); border-radius: var(--r-1); background: color-mix(in srgb, var(--rec) 10%, var(--surface)); }
 .rec-gain, .rec-delay { display: flex; align-items: center; gap: 8px; }
 .rec-gain input { flex: 1; min-width: 90px; accent-color: var(--accent); }
 .rec-gain output { width: 62px; text-align: right; font-family: var(--font-mono); font-size: 12px; }
@@ -7,7 +7,26 @@
 .rec-note { margin: 0; }
 .in-meter { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 60px; }
 .in-meter-bar { flex: 1; height: 8px; border-radius: 2px; overflow: hidden; background: var(--surface-3); }
-.in-meter-bar i { display: block; height: 100%; transform: scaleX(0); transform-origin: left; background: linear-gradient(90deg, var(--ok) 0 78%, var(--accent) 92%, var(--rec)); }
+.in-meter-bar i { display: block; height: 100%; transform: scaleX(0); transform-origin: left; background: var(--ok); }
 .in-clip { width: 24px; height: 24px; display: grid; place-items: center; }
 .in-clip::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--line-strong); }
 .in-clip[data-on]::before { background: var(--rec); box-shadow: none; }
+.rec-error p, .rec-warn { margin: 0; }
+.rec-error ol { margin: 6px 0; padding-left: 20px; }
+.rec-start, .rec-got { display: grid; gap: 8px; justify-items: start; }
+.rec-warn { padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: var(--r-1); }
+.rec-lane { display: grid; gap: 12px; }
+.rec-lane-head { display: flex; align-items: center; justify-content: space-between; padding-top: 10px; border-top: 1px solid var(--line); }
+.rec-lane-head h3 { margin: 0; font-size: 13px; }
+.rec-keep { justify-self: start; }
+.in-armed { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.in-armed .in-device { background: none; border-color: var(--stage-muted); color: inherit; display: block; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The transport is dark in both themes. */
+.in-armed .in-device:hover { background: none; text-decoration: underline; }
+.in-levels { display: grid; width: 90px; }
+.in-levels .in-clip { height: 18px; }
+@media (pointer: coarse) { .in-clip { width: 44px; height: 44px; } .in-levels .in-clip { width: 44px; height: 22px; } }
+/* Where the bar has no room for both, the input is watched while a track is armed, and the master meter is in the mixer.
+   On a tablet held upright the level is at the edge of the armed track, and the settings are in the menu. */
+@media (max-width: 1240px) { .in-armed ~ .meter { display: none; } .in-armed .in-device { max-width: 112px; } }
+@media (max-width: 1023px) { .transport-end > .in-armed { display: none; } }

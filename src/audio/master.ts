@@ -15,6 +15,12 @@ export interface ChannelMix {
 
 /** Seconds by which the two compressors delay everything they pass. */
 export const MASTER_LATENCY = 0.012;
+/**
+ * Seconds of silence an export plays into the output chain first. The browser's compressor wakes up some
+ * 8 dB too quiet and needs about 0.2 s to settle, which made a drum on the first beat of a file far too weak.
+ */
+export const WARM_UP = 0.25;
+export const warmUp = (ctx: BaseAudioContext): number => ('startRendering' in ctx ? WARM_UP : 0);
 const CEILING = 0.97;
 const KNEE = 0.8;
 
@@ -48,6 +54,12 @@ export function buildMaster(ctx: BaseAudioContext, level: number): { input: Gain
   trim.gain.value = 10 ** (-(0.6 * 3 * (1 - 1 / 20)) / 20) / range;
   const ceiling = ctx.createWaveShaper();
   ceiling.curve = ceilingCurve(range);
-  input.connect(glue).connect(limit).connect(trim).connect(ceiling);
+  const wait = warmUp(ctx);
+  if (wait) {
+    // Two channels throughout. Else the browser empties it when the last voice ends and the input turns mono.
+    const late = new DelayNode(ctx, { maxDelayTime: wait, delayTime: wait, channelCount: 2, channelCountMode: 'explicit' });
+    input.connect(late).connect(glue);
+  } else input.connect(glue);
+  glue.connect(limit).connect(trim).connect(ceiling);
   return { input, out: ceiling };
 }

@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { newProject, newTrack, sectionTicks, type Project } from '../../state/project';
 import { QUALITIES, uid, type Quality } from '../../music/theory';
 import type { TimeSignature } from '../../music/timing';
+import { SOUNDS } from '../../audio/instruments/presets';
 import { TRACK_INSTRUMENT_IDS } from '../../audio/presets';
 import { readImportFile } from '../io/importFile';
 import { exportMusicXml, importMusicXml, importMusicXmlDetailed } from './musicxml';
@@ -73,6 +74,20 @@ describe('round trip', () => {
     expect(xml.match(/<beats>/g)).toHaveLength(3 * p.tracks.length);
     expect(project.sections.map((s) => s.timeSig)).toEqual([undefined, { num: 3, den: 4 }, undefined]);
     expect(shape(project)).toEqual(shape(p));
+    expect(warnings).toEqual([]);
+  });
+
+  it('keeps the key of a section, how its beats are grouped, and every change of tempo', () => {
+    const p = song();
+    p.sections[1] = { ...p.sections[1], repeat: 2, bars: 2, key: { tonic: 3, mode: 'major' }, timeSig: { num: 7, den: 8, groups: [3, 2, 2] }, chords: [chord(3, '', 3.5), chord(10, '', 3.5)], notes: {} };
+    const last = sectionTicks(p.sections[0], p.timeSig) * 3 + sectionTicks(p.sections[1], p.timeSig) * 2;
+    p.tempo = [{ id: 'a', tick: 720, bpm: 80 }, { id: 'b', tick: 1920, bpm: 97 }, { id: 'c', tick: last, bpm: 60 }, { id: 'd', tick: last + 960, bpm: 90, glide: true }];
+    const xml = exportMusicXml(p), { project, warnings } = importMusicXmlDetailed(xml);
+    expect(xml).toContain('<key><fifths>-3</fifths><mode>major</mode></key><time><beats>3+2+2</beats><beat-type>8</beat-type></time>');
+    expect(project.sections.map((s) => [s.key, s.timeSig])).toEqual([[undefined, undefined], [{ tonic: 3, mode: 'major' }, { num: 7, den: 8, groups: [3, 2, 2] }], [undefined, undefined]]);
+    // The first section plays three times, and paper says the same each time.
+    const bars = 3840, first = [0, 1, 2].flatMap((k) => [[k * bars + 720, 80, false], [k * bars + 1920, 97, false]]);
+    expect(project.tempo.map((x) => [x.tick, x.bpm, !!x.glide])).toEqual([...first, [last, 60, false], [last + 960, 90, true]]);
     expect(warnings).toEqual([]);
   });
 
@@ -163,10 +178,21 @@ describe('import', () => {
   });
 
   it('warns about what it leaves out', () => {
-    const { warnings } = importMusicXmlDetailed(score(`<measure>${ATT}<note><grace/><pitch><step>C</step><octave>4</octave></pitch></note><note><unpitched/><duration>8</duration></note></measure><measure><attributes><time><beats>3</beats><beat-type>4</beat-type></time><key><fifths>3</fifths></key></attributes>${N('C', 4, 6)}</measure>`));
+    const { warnings, project } = importMusicXmlDetailed(score(`<measure>${ATT}<note><grace/><pitch><step>C</step><octave>4</octave></pitch></note><note><unpitched/><duration>8</duration></note></measure><measure><attributes><time><beats>3</beats><beat-type>4</beat-type></time><key><fifths>3</fifths></key></attributes>${N('C', 4, 6)}</measure>`));
     expect(warnings.join(' ')).toMatch(/Grace notes/);
-    expect(warnings.join(' ')).toMatch(/key changes/);
+    expect(project.sections.map((s) => s.key)).toEqual([undefined, { tonic: 9, mode: 'major' }]);
     expect(warnings.join(' ')).toMatch(/percussion/);
+  });
+
+  it.each([
+    ['<beats>2</beats><beat-type>4</beat-type><beats>3</beats><beat-type>8</beat-type>', { num: 7, den: 8, groups: [2, 2, 3] }],
+    ['<beats>3+2</beats><beat-type>8</beat-type>', { num: 5, den: 8, groups: [3, 2] }],
+    ['<beats>3+2</beats><beat-type>4</beat-type>', { num: 5, den: 4 }],
+    ['<beats>7</beats><beat-type>16</beat-type>', { num: 7, den: 16 }],
+  ])('reads the metre %s', (xml, ts) => {
+    const { project, warnings } = importMusicXmlDetailed(score(`<measure number="1"><attributes><divisions>4</divisions><time>${xml}</time></attributes>${N('C', 5, 4)}</measure>`));
+    expect(project.timeSig).toEqual(ts);
+    expect(warnings).toEqual([]);
   });
 
   it('refuses what is not a score it can read', () => {
@@ -197,5 +223,18 @@ describe('faults found in review', () => {
     const t = performance.now();
     try { importMusicXml(xml); } catch { /* refusing it is fine */ }
     expect(performance.now() - t).toBeLessThan(2000);
+  });
+});
+
+describe('a film cue', () => {
+  it('names the instruments of the library and the markers, also one in a later pass of a repeat', () => {
+    const tracks = ['horn', 'violin', 'kit-orchestra'].map((id) => ({ ...newTrack('piano', id), patch: SOUNDS.find((s) => s.id === id)!.patch }));
+    const p: Project = { ...newProject(), tracks, sections: [{ id: uid(), name: 'Theme', repeat: 2, bars: 2, chords: [], notes: { [tracks[0].id]: [note(60, 0, 480)] } }], markers: [{ id: 'a', tick: 0, name: 'Start' }, { id: 'b', tick: 1920 + 960, name: 'Hit: <door> slams' }, { id: 'c', tick: 2 * 1920 + 480, name: 'Cut' }] };
+    const xml = exportMusicXml(p), doc = new DOMParser().parseFromString(xml, 'text/xml') as unknown as Document;
+    expect([...doc.querySelectorAll('score-part')].map((e) => ['instrument-name', 'midi-program', 'midi-channel'].map((t) => e.querySelector(t)!.textContent))).toEqual([['Synth French horn', '61', '1'], ['Synth solo violin', '41', '2'], ['Concert percussion', '1', '10']]);
+    const words = [...doc.querySelectorAll('direction')].filter((e) => e.querySelector('words')).map((e) => [e.parentElement!.getAttribute('number'), e.querySelector('offset')?.textContent ?? '0', e.querySelector('words')!.textContent]);
+    expect(words).toEqual([['1', '0', 'Start'], ['1', '480', 'Cut (2nd time)'], ['2', '960', 'Hit: <door> slams']]);
+    // Text over the staff does not begin a section when the file is read.
+    expect(importMusicXml(xml).sections.map((s) => [s.name, s.repeat])).toEqual([['Theme', 2]]);
   });
 });

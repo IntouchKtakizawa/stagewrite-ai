@@ -30,8 +30,10 @@ const NO_WRITTEN: DisplayNote[] = [];
 /** A place on a staff, found from a point on the page. */
 interface Place { system: SystemLayout; drawn: DrawnSystem; staff: ScoreStaff; staffIndex: number; bar: number; x: number; y: number }
 
+const AROUND = 900;
+
 export function ScoreView({ arrangement }: { arrangement: Arrangement }) {
-  const { api, project: p, section, flats, toast } = useStudio(), track = useNoteTrack();
+  const { api, project: p, section, flats, spell, toast } = useStudio(), track = useNoteTrack();
   const prefs = usePrefs();
   const noteIds = useUi((s) => s.noteIds);
   const [ready, setReady] = useState<'loading' | 'ready' | 'failed'>('loading');
@@ -48,9 +50,9 @@ export function ScoreView({ arrangement }: { arrangement: Arrangement }) {
   const [caret, setCaret] = useState(0);
   const [printing, setPrinting] = useState(false);
 
-  const { key, bars, staves, chordStaff } = useScore(p, flats, { all: prefs.all, chords: prefs.chords, track });
+  const { keys, bars, staves, chordStaff } = useScore(p, flats, !spell, { all: prefs.all, chords: prefs.chords, track });
   const ts = sectionSig(p, section);
-  const sectionIndex = p.sections.indexOf(section);
+  const sectionIndex = p.sections.indexOf(section), key = keys[sectionIndex];
   const length = sectionTicks(section, ts);
   const notes = partNotes(section, track?.id ?? null);
   const written = useMemo(() => (notes.length ? displayNotes(notes, length, ts) : NO_WRITTEN), [notes, length, ts]);
@@ -76,13 +78,16 @@ export function ScoreView({ arrangement }: { arrangement: Arrangement }) {
   const scale = SCALE[prefs.size] * (narrow ? 0.94 : 1);
   const margin = narrow ? 10 : 28;
   const width = Math.max(240, (view.width - margin * 2) / scale);
-  const tempo = prefs.tempo ? p.bpm : null;
-  const systems = useMemo(() => layoutScore(bars, staves, key.fifths, { width, narrow, tempo: tempo !== null }), [bars, staves, key, width, narrow, tempo]);
+  const { tempo } = prefs;
+  const systems = useMemo(() => layoutScore(bars, staves, { width, narrow, tempo }), [bars, staves, width, narrow, tempo]);
   const tops = useMemo(() => topsOf(systems), [systems]);
   const total = systems.length ? tops.at(-1)! + systems.at(-1)!.height : 0;
   const drawnRef = useRef(new Map<number, DrawnSystem>());
   const register = useCallback((i: number, d: DrawnSystem | null) => { if (d) drawnRef.current.set(i, d); else drawnRef.current.delete(i); }, []);
-  const near = systems.filter((s, i) => tops[i] * scale < view.top + view.height + 900 && (tops[i] + s.height) * scale > view.top - 700);
+  /** Pixels past the view that are drawn too. What can be seen comes first and the rest in steps, so that opening a long score does not hold up the page. */
+  const [around, setAround] = useState(0);
+  useEffect(() => { if (ready !== 'ready' || around >= AROUND) return; const t = setTimeout(() => setAround(around + AROUND / 3), 30); return () => clearTimeout(t); }, [ready, around]);
+  const near = systems.filter((s, i) => tops[i] * scale < view.top + view.height + around && (tops[i] + s.height) * scale > view.top - around * 0.8);
 
   // ---- marks laid over the engraving: selection, caret, playhead. Written straight to the page. ----
   const caretEl = useRef<HTMLDivElement>(null);
@@ -464,7 +469,7 @@ export function ScoreView({ arrangement }: { arrangement: Arrangement }) {
     if (input) {
       if (at.staff.kind !== 'notes') { toast('Click a staff with a clef to write notes. This one shows the chords.'); return; }
       const t = target(at);
-      const pitch = ops.pitchAtStep(t.step - at.staff.octave * 7, key.fifths, accidental);
+      const pitch = ops.pitchAtStep(t.step - at.staff.octave * 7, bar.fifths, accidental);
       if (at.staff.id !== track?.id || bar.sectionIndex !== sectionIndex) {
         // The first click on another staff moves the caret there, so nothing is written by surprise.
         select(bar.sectionIndex, at.staff.id, []);
@@ -500,7 +505,7 @@ export function ScoreView({ arrangement }: { arrangement: Arrangement }) {
   }, [ready, toast]);
   useEffect(() => {
     // Also when the browser's own Print is used.
-    const before = () => { if (ready === 'ready') flushSync(() => setPrinting(true)); };
+    const before = () => { if (ready === 'ready' && !document.documentElement.classList.contains('ly-printing')) flushSync(() => setPrinting(true)); };
     const after = () => setPrinting(false);
     window.addEventListener('beforeprint', before);
     window.addEventListener('afterprint', after);
@@ -523,8 +528,8 @@ export function ScoreView({ arrangement }: { arrangement: Arrangement }) {
     { ...g, id: 'score.flat', label: 'Flat', group: 'mark', keys: ['-'], enabled: active, run: () => alter(-1) },
     { ...g, id: 'score.tie', label: 'Tie or extend', group: 'mark', keys: ['T'], enabled: some, run: tie },
     { ...g, id: 'score.rest', label: input ? 'Write a rest' : 'Turn into rests', group: 'mark', keys: ['0', 'R'], enabled: active, run: writeRest },
-    { ...g, id: 'score.up', label: 'Up a step', group: 'move', keys: ['ArrowUp'], enabled: some, repeat: true, run: () => move((n) => ops.stepNotes(n, noteIds, 1, p.tonic, p.mode)) },
-    { ...g, id: 'score.down', label: 'Down a step', group: 'move', keys: ['ArrowDown'], enabled: some, repeat: true, run: () => move((n) => ops.stepNotes(n, noteIds, -1, p.tonic, p.mode)) },
+    { ...g, id: 'score.up', label: 'Up a step', group: 'move', keys: ['ArrowUp'], enabled: some, repeat: true, run: () => move((n) => ops.stepNotes(n, noteIds, 1, key.tonic, key.mode)) },
+    { ...g, id: 'score.down', label: 'Down a step', group: 'move', keys: ['ArrowDown'], enabled: some, repeat: true, run: () => move((n) => ops.stepNotes(n, noteIds, -1, key.tonic, key.mode)) },
     { ...g, id: 'score.semiup', label: 'Up a semitone', group: 'move', keys: ['Shift+ArrowUp'], enabled: some, repeat: true, run: () => move((n) => ops.shiftNotes(n, noteIds, 1)) },
     { ...g, id: 'score.semidown', label: 'Down a semitone', group: 'move', keys: ['Shift+ArrowDown'], enabled: some, repeat: true, run: () => move((n) => ops.shiftNotes(n, noteIds, -1)) },
     { ...g, id: 'score.octaveup', label: 'Up an octave', group: 'move', keys: ['Mod+ArrowUp'], enabled: some, repeat: true, run: () => move((n) => ops.shiftNotes(n, noteIds, 12)) },
@@ -559,7 +564,7 @@ export function ScoreView({ arrangement }: { arrangement: Arrangement }) {
   return (
     <div className="score" data-input={input}>
       <ScoreToolbar input={input} shown={shown} keepTriplet={value.triplet && input} accidental={accidental} some={some} chordStaff={chordStaff}
-        actions={{ toggleInput, setLength, dot, triplet, alter, tie, writeRest, remove, letter: (l) => typeLetter(l, false), move: (n) => move((x) => ops.stepNotes(x, noteIds, n, p.tonic, p.mode)), sideways: (d) => sideways(d, false), print }} />
+        actions={{ toggleInput, setLength, dot, triplet, alter, tie, writeRest, remove, letter: (l) => typeLetter(l, false), move: (n) => move((x) => ops.stepNotes(x, noteIds, n, key.tonic, key.mode)), sideways: (d) => sideways(d, false), print }} />
       <div className="score-scroll" ref={scroller} tabIndex={0} role="group" aria-label="Score" aria-describedby="score-status" onBlur={(e) => { if (e.target === e.currentTarget) delete e.currentTarget.dataset.clicked; }}>
         {ready === 'failed' ? (
           <div className="score-message" role="alert"><p>The music font could not be loaded, so the score cannot be drawn. Check your connection.</p><button type="button" className="btn" onClick={() => { setReady('loading'); setAttempt(attempt + 1); }}>Try again</button></div>
@@ -570,7 +575,7 @@ export function ScoreView({ arrangement }: { arrangement: Arrangement }) {
           onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={() => { drag.current = null; marqueeEl.current!.hidden = true; }}
           onPointerLeave={() => { ghostEl.current!.style.display = 'none'; }} onClick={onClick}>
           {ready === 'ready' && near.map((s) => (
-            <SystemView key={s.index} system={s} bars={bars} staves={staves} fifths={key.fifths} tempo={tempo} narrow={narrow} width={width} top={tops[s.index]} scale={scale} register={register} />
+            <SystemView key={s.index} system={s} bars={bars} staves={staves} tempo={tempo} narrow={narrow} width={width} top={tops[s.index]} scale={scale} register={register} />
           ))}
           <div className="score-playhead" ref={headEl} hidden />
           <div className="score-caret" ref={caretEl} hidden />
@@ -583,7 +588,7 @@ export function ScoreView({ arrangement }: { arrangement: Arrangement }) {
         </div>
       </div>
       <p id="score-status" className="sr-only" role="status">{describe()}</p>
-      {printing && createPortal(<PrintedScore project={p} bars={bars} staves={staves} fifths={key.fifths} tempo={tempo} header={prefs.header} composer={prefs.composer} />, document.body)}
+      {printing && createPortal(<PrintedScore project={p} bars={bars} staves={staves} tempo={tempo} header={prefs.header} composer={prefs.composer} />, document.body)}
     </div>
   );
 }

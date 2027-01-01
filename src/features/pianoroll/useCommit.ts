@@ -1,7 +1,7 @@
-import { useCallback, useRef } from 'react';
+import { useCallback } from 'react';
 import { selectNotes, type Studio } from '../../app/studio';
 import { LIMITS, partNotes, setPart, type Project } from '../../state/project';
-import { placeNotes, sameNotes, type NoteEvent } from '../../music/notes';
+import { sameNotes, type NoteEvent } from '../../music/notes';
 
 export type Commit = (fn: (notes: NoteEvent[]) => NoteEvent[], opts?: { key?: string; select?: Iterable<string> }) => boolean;
 
@@ -12,7 +12,7 @@ export type Commit = (fn: (notes: NoteEvent[]) => NoteEvent[], opts?: { key?: st
  */
 export function useCommit({ api, toast }: Pick<Studio, 'api' | 'toast'>, sectionId: string, trackId: string | null) {
   const { update, current } = api;
-  const write = useCallback((fn: (n: NoteEvent[]) => NoteEvent[], opts: { key?: string; record?: boolean }): Project | null => {
+  const write = useCallback((fn: (n: NoteEvent[]) => NoteEvent[], opts: { key?: string }): Project | null => {
     let full = false;
     const before = current();
     const after = update((p) => {
@@ -33,12 +33,5 @@ export function useCommit({ api, toast }: Pick<Studio, 'api' | 'toast'>, section
     return done;
   }, [write]);
 
-  /** The song as the current take last left it. While it is still the newest, the take goes on in the same undo step. */
-  const take = useRef<Project | null>(null);
-  const record = useCallback((n: NoteEvent) => {
-    const going = take.current !== null && take.current === current();
-    take.current = write((list) => placeNotes(list, [n]), { record: !going }) ?? take.current;
-  }, [write, current]);
-  const endTake = useCallback(() => { take.current = null; }, []);
-  return { commit, record, endTake };
+  return { commit };
 }

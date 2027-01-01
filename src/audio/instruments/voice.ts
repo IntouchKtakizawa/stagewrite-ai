@@ -1,6 +1,7 @@
 // What every patch voice shares: its envelope, its ending, and the memory of a channel that lets notes
 // cut each other off. All of it is worked out from note times, never from the order of the calls, so
 // live playback and export agree.
+import type { Bendable } from '../perform';
 import type { Voice } from '../voices';
 
 export interface Shape { attack: number; decay: number; /** 0..1 */ sustain: number; release: number }
@@ -40,6 +41,7 @@ export interface Built {
   oneShot?: boolean;
   /** What to start, where a plain start(time) is not right. */
   begin?: (s: AudioScheduledSourceNode, time: number) => void;
+  bends?: Bendable;
 }
 
 /** Close a gain from 1, whatever was planned for it before. */
@@ -58,7 +60,7 @@ export function makePatchVoice(ctx: BaseAudioContext, dest: AudioNode, b: Built,
   last.connect(dest);
   const length = Math.max(EDGE, b.gates[0]?.release ?? 0);
   const voice: Voice = {
-    start: time, end: b.end, onended: null,
+    start: time, end: b.end, onended: null, bends: b.bends,
     stop(at, fade = 0.03) {
       const t = Math.max(at, 0);
       if (t + fade >= voice.end) return;

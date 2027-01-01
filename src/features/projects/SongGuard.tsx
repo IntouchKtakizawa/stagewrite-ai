@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { getUi, setUi, useStudio } from '../../app/studio';
+import { getUi, setUi, useStudio, useUi } from '../../app/studio';
 import { Dialog } from '../../components/ui';
-import { onNotice, storageProblem, subscribeLibrary, waitingSong, type Recovered, type StartReport, type StorageProblem } from '../../state/library';
+import { damagedSongs, listSnapshots, onNotice, storageProblem, subscribeLibrary, waitingSong, type Recovered, type StartReport, type StorageProblem } from '../../state/library';
 import type { ConflictChoice, Project } from '../../state/project';
+import { useActions } from './actions';
 import { describeChanges } from './diff';
+import { readTold, writeTold } from './prefs';
+import { BackupStrip } from './FolderBackup';
 import { MissingFiles } from './MissingFiles';
 import './guard.css';
 
@@ -75,11 +78,43 @@ export function SongGuard({ report }: { report: StartReport }) {
           <button type="button" className="btn" onClick={() => setRecovered([])}>OK</button>
         </Strip>
       )}
+      <DamagedStrip />
       <MissingFiles />
+      <BackupStrip />
       <Dialog open={!!conflict && putOff !== conflict} onClose={() => setPutOff(conflict)} title={conflict?.theirs ? 'Changed in another tab' : 'Deleted in another tab'}>
         {conflict && <ConflictChoices mine={p} theirs={conflict.theirs} onChoose={api.resolveConflict} />}
       </Dialog>
     </>
+  );
+}
+
+/** Songs that could not be opened, until the user has seen it. Projects has a place of its own for them. */
+function DamagedStrip() {
+  const { toast } = useStudio();
+  const act = useActions();
+  const songs = useSyncExternalStore(subscribeLibrary, damagedSongs), away = useUi((s) => s.mode !== 'projects');
+  const [told, setTold] = useState(readTold), [busy, setBusy] = useState(false);
+  const news = songs.filter((s) => !told.includes(s.id));
+  if (!news.length || !away) return null;
+  const [one] = news, single = news.length === 1;
+  const seen = () => { const next = [...told, ...news.map((s) => s.id)]; writeTold(next); setTold(next); };
+  const openLast = async () => {
+    setBusy(true);
+    const [v] = await listSnapshots(one.id).catch(() => []);
+    const copy = v && await act.keepAsSong({ ...v.project, name: one.name }, 'last version');
+    setBusy(false);
+    if (!v) toast('Its versions could not be read just now. Try again in a moment.');
+    if (!copy) return;
+    act.open(copy);
+    seen();
+  };
+  return (
+    <Strip alert>
+      <p>{single ? `"${one.name}"` : `${news.map((s) => `"${s.name}"`).slice(0, 3).join(', ')}${news.length > 3 ? ` and ${news.length - 3} more` : ''}`} could not be opened, because {single ? 'its' : 'their'} stored data cannot be read. {single ? 'It is' : 'They are'} still in this browser, untouched.{single && !one.versions ? ' There is no saved version of it.' : ''}</p>
+      {single && one.versions > 0 && <button type="button" className="btn primary" disabled={busy} onClick={() => { void openLast(); }}>Open its last version</button>}
+      <button type="button" className="btn" onClick={() => setUi({ mode: 'projects' })}>Show in Projects</button>
+      <button type="button" className="btn" onClick={seen}>OK</button>
+    </Strip>
   );
 }
 

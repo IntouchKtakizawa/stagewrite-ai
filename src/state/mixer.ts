@@ -5,11 +5,10 @@ import { effectOf } from '../audio/fx/registry';
 import { fillParams, toUnit } from '../audio/fx/types';
 import { uid } from '../music/theory';
 import { keysOf } from '../audio/mix';
-import { DAW_LIMITS, EMPTY_STRIP, newClip, wouldFeedBack, type AutomationLane, type AutoPoint, type Bus, type ChannelStrip, type Curve, type Insert, type MasterStyle, type Send } from './daw';
-import { BAND_CHANNELS, channelVolume, isBand, LIMITS, newTrack, updateTrack, type Project, type Track } from './project';
+import { DAW_LIMITS, EMPTY_STRIP, newClip, TRIM_RANGE, wouldFeedBack, type AutomationLane, type AutoPoint, type Bus, type ChannelStrip, type Curve, type Insert, type MasterStyle, type Send } from './daw';
+import { bandName, channelOrder, channelVolume, hasBand, isBand, LIMITS, newTrack, updateTrack, type Project, type Track } from './project';
 
 const MASTER = 'master';
-const BAND_NAMES: Record<string, string> = { chords: 'Chords', bass: 'Bass', drums: 'Drums', click: 'Click', master: 'Master' };
 const freshId = () => uid() + uid();
 const unit = (v: number) => Math.min(1, Math.max(0, v));
 const within = (i: number, max: number) => Math.min(max, Math.max(0, Math.round(i)));
@@ -18,21 +17,32 @@ const within = (i: number, max: number) => Math.min(max, Math.max(0, Math.round(
 
 export const busOf = (p: Pick<Project, 'buses'>, id: string): Bus | undefined => p.buses.find((b) => b.id === id);
 /** Channels that may have effects: the band, tracks, buses and the master. */
-export const hasStrip = (p: Project, id: string) => id === MASTER || isBand(id) || p.tracks.some((t) => t.id === id) || !!busOf(p, id);
-export const channelName = (p: Project, id: string): string => BAND_NAMES[id] ?? p.tracks.find((t) => t.id === id)?.name ?? busOf(p, id)?.name ?? 'Channel';
+export const hasStrip = (p: Project, id: string) => id === MASTER || hasBand(p, id) || p.tracks.some((t) => t.id === id) || !!busOf(p, id);
+export const channelName = (p: Project, id: string): string => (isBand(id) ? bandName(p, id) : id === 'click' ? 'Click' : id === MASTER ? 'Master' : null) ?? p.tracks.find((t) => t.id === id)?.name ?? busOf(p, id)?.name ?? 'Channel';
 export const stripOf = (p: Pick<Project, 'strips'>, id: string): ChannelStrip => p.strips[id] ?? EMPTY_STRIP;
 
-const setStrip = (p: Project, id: string, patch: Partial<ChannelStrip>): Project => ({ ...p, strips: { ...p.strips, [id]: { ...stripOf(p, id), ...patch } } });
+/** A macro lets go of effects that are not on the channel any more, and goes with the last of them. */
+function pruned(s: ChannelStrip): ChannelStrip {
+  const here = new Set(s.inserts.map((i) => i.id));
+  if (!s.macros || s.macros.every((m) => m.maps.every((x) => here.has(x.insert)))) return s;
+  const { macros, ...rest } = s, left = macros.map((m) => ({ ...m, maps: m.maps.filter((x) => here.has(x.insert)) })).filter((m) => m.maps.length);
+  return left.length ? { ...rest, macros: left } : rest;
+}
+const setStrip = (p: Project, id: string, patch: Partial<ChannelStrip>): Project => ({ ...p, strips: { ...p.strips, [id]: pruned({ ...stripOf(p, id), ...patch }) } });
 const dropLanes = (lanes: AutomationLane[], gone: (l: AutomationLane) => boolean) => (lanes.some(gone) ? lanes.filter((l) => !gone(l)) : lanes);
 
-/** Pan of a track or a bus, -1..1. Band channels have none. */
+/** Pan of a channel, -1..1. */
 export function setChannelPan(p: Project, id: string, pan: number): Project {
   const v = Math.min(1, Math.max(-1, pan));
+  if (isBand(id)) {
+    const { pan: was, ...rest } = p.playback, { [id]: _now, ...others } = was ?? {}, next = v ? { ...others, [id]: v } : others;
+    return { ...p, playback: Object.keys(next).length ? { ...rest, pan: next } : rest };
+  }
   if (busOf(p, id)) return { ...p, buses: p.buses.map((b) => (b.id === id ? { ...b, pan: v } : b)) };
   return updateTrack(p, id, { pan: v });
 }
 /** Null for channels without a pan. */
-export const channelPan = (p: Project, id: string): number | null => (p.tracks.find((t) => t.id === id) ?? busOf(p, id))?.pan ?? null;
+export const channelPan = (p: Project, id: string): number | null => (isBand(id) ? p.playback.pan?.[id] ?? 0 : (p.tracks.find((t) => t.id === id) ?? busOf(p, id))?.pan ?? null);
 
 /** The level that suits each style. The older chain expects to be fed a little lower. */
 const STYLE_LEVEL: Record<MasterStyle, number> = { classic: 0.9, clean: 1 };
@@ -199,7 +209,8 @@ export function restoreBus(p: Project, before: Project, id: string): Project {
   let next: Project = { ...p, buses: [...p.buses.slice(0, at), before.buses[at], ...p.buses.slice(at)] };
   const own = before.strips[id];
   if (own) {
-    next = setStrip(next, id, { inserts: own.inserts.map(({ side: _side, ...i }) => i) });
+    const { sends: _sends, output: _output, ...rest } = own;
+    next = setStrip(next, id, { ...rest, inserts: own.inserts.map(({ side: _side, ...i }) => i) });
     next = setOutput(next, id, own.output);
     for (const s of own.sends) next = addSend(next, id, s.bus, s.level, s.pre);
   }
@@ -242,10 +253,12 @@ export function freshInserts(inserts: readonly Insert[], lanes: readonly Automat
 export function pasteStrip(p: Project, id: string, copy: StripCopy): Project {
   if (!hasStrip(p, id)) return p;
   const fresh = freshInserts(copy.strip.inserts.slice(0, DAW_LIMITS.inserts), copy.lanes, id);
+  // The new effects are in the order of the old ones, which is how a macro finds the ones it moves.
+  const order = copy.strip.inserts.map((i) => i.id), macros = copy.strip.macros?.map((m) => ({ ...m, id: freshId(), maps: m.maps.flatMap((x) => { const i = fresh.inserts[order.indexOf(x.insert)]; return i ? [{ ...x, insert: i.id }] : []; }) })).filter((m) => m.maps.length);
   const old = new Set(stripOf(p, id).inserts.map((i) => i.id));
   const wanted = new Set(copy.strip.sends.map((s) => s.bus));
   const kept = p.automation.filter((l) => l.channel !== id || !(old.has(l.target.split(':')[1]) || (l.target.startsWith('send:') && !wanted.has(l.target.slice(5)))));
-  let next: Project = { ...p, strips: { ...p.strips, [id]: { inserts: fresh.inserts.map(({ side: _side, ...i }) => i), sends: [], output: MASTER } } };
+  let next: Project = { ...p, strips: { ...p.strips, [id]: { inserts: fresh.inserts.map(({ side: _side, ...i }) => i), sends: [], output: MASTER, ...(macros?.length ? { macros } : {}) } } };
   if (id !== MASTER) {
     next = setOutput(next, id, copy.strip.output);
     for (const s of copy.strip.sends) next = addSend(next, id, s.bus, s.level, s.pre);
@@ -342,8 +355,9 @@ export function bounceSong(p: Project, id: string): Project {
   const baked = !pansStereo(p, id), own = { [id]: { ...stripOf(p, id), sends: [], output: MASTER } };
   // Channels that move its effects are at work too, without being heard.
   const keys = keysOf({ buses: p.buses, strips: { ...p.strips, ...own, [MASTER]: EMPTY_STRIP } }, [id]);
+  const { pan: sides, ...playback } = p.playback, side = baked && isBand(id) ? sides?.[id] : undefined;
   return {
-    ...p, buses: p.buses.filter((b) => keys.has(b.id)), master: { style: 'clean', volume: 1 },
+    ...p, buses: p.buses.filter((b) => keys.has(b.id)), master: { style: 'clean', volume: 1 }, playback: side ? { ...playback, pan: { [id]: side } } : playback,
     strips: { ...Object.fromEntries(Object.entries(p.strips).filter(([k]) => keys.has(k))), ...own },
     automation: p.automation.filter((l) => keys.has(l.channel) || l.channel === id && (l.target.startsWith('fx:') || (baked && l.target === 'pan'))),
     tracks: p.tracks.map((t) => ({ ...t, volume: 1, mute: false, solo: false, pan: t.id === id && baked ? t.pan : 0 })),
@@ -354,9 +368,9 @@ export interface Bounced { asset: string; /** Seconds of the song. */ seconds: n
 
 /** Put the recording of a channel on a new audio track that takes over its level, sends and output, and mute the original. */
 export function placeBounce(p: Project, id: string, b: Bounced, trackId = freshId()): Project {
-  if (p.tracks.length >= LIMITS.tracks || (!isBand(id) && !p.tracks.some((t) => t.id === id))) return p;
+  if (p.tracks.length >= LIMITS.tracks || (!hasBand(p, id) && !p.tracks.some((t) => t.id === id))) return p;
   const at = p.tracks.findIndex((t) => t.id === id), was = p.tracks[at], live = pansStereo(p, id), { mute, solo } = isBand(id) ? { mute: p.playback.mute[id], solo: p.playback.solo[id] } : was;
-  const track: Track = { ...newTrack('piano', `${channelName(p, id).slice(0, LIMITS.trackName - 10)} (bounced)`), id: trackId, kind: 'audio', volume: channelVolume(p, id), pan: live ? was?.pan ?? 0 : 0, clef: was?.clef ?? 'treble', colour: was?.colour ?? null, mute, solo };
+  const track: Track = { ...newTrack('piano', `${channelName(p, id).slice(0, LIMITS.trackName - 10)} (bounced)`), id: trackId, kind: 'audio', volume: channelVolume(p, id), pan: live ? channelPan(p, id) ?? 0 : 0, clef: was?.clef ?? 'treble', colour: was?.colour ?? null, mute, solo };
   const s = stripOf(p, id);
   const lanes = p.automation.filter((l) => l.channel === id && (l.target === 'volume' || l.target.startsWith('send:') || (live && l.target === 'pan'))).slice(0, DAW_LIMITS.lanes - p.automation.length);
   const tracks = [...p.tracks.slice(0, at + 1), track, ...p.tracks.slice(at + 1)];
@@ -371,4 +385,10 @@ export function placeBounce(p: Project, id: string, b: Bounced, trackId = freshI
 }
 
 /** Every channel in the order the mixer shows them. */
-export const mixerOrder = (p: Project): string[] => [...BAND_CHANNELS, ...p.tracks.map((t) => t.id), ...p.buses.map((b) => b.id), MASTER];
+/** Decibels before the first effect, and whether the wave is turned upside down there. */
+export function setInput(p: Project, id: string, patch: { trim?: number; invert?: boolean }): Project {
+  const { trim, invert, ...rest } = { ...stripOf(p, id), ...patch }, db = Math.min(TRIM_RANGE, Math.max(-TRIM_RANGE, trim ?? 0));
+  return { ...p, strips: { ...p.strips, [id]: { ...rest, ...(db ? { trim: db } : {}), ...(invert ? { invert } : {}) } } };
+}
+
+export const mixerOrder = (p: Project): string[] => [...channelOrder(p), ...p.buses.map((b) => b.id), MASTER];

@@ -1,18 +1,27 @@
+import { useEffect } from 'react';
 import { IconArrange, IconInspector, IconLibrary, IconMixer, IconPencil } from '../components/Icons';
-import { setUi, useUi } from './studio';
+import { editorOf, groupOf, shows } from './levels';
+import { setUi, useEditor, useLevel, useUi, type EditorId } from './studio';
+
+/** The editor that each of the two buttons goes back to. */
+const last: Record<'write' | 'band', EditorId | null> = { write: null, band: null };
 
 /** Bottom navigation on phones, where one pane is visible at a time. */
 export function MobileNav() {
   const mode = useUi((s) => s.mode);
   const pane = useUi((s) => s.pane);
-  const editor = useUi((s) => s.editor);
-  const studio = mode === 'studio';
-  const band = editor === 'drums' || editor === 'mixer';
+  const editor = useEditor(), level = useLevel();
+  const studio = mode === 'studio', group = groupOf(editor);
+  useEffect(() => { last[groupOf(editor)] = editor; }, [editor]);
+  const open = (to: 'write' | 'band') => {
+    const kept = last[to], home: EditorId = to === 'write' ? 'chords' : shows(level, 'studio') ? 'mixer' : 'drums';
+    setUi({ mode: 'studio', pane: 'editor', ...(group !== to && { editor: kept && shows(level, editorOf(kept).level) ? kept : home }) });
+  };
   const items = [
     { id: 'projects', label: 'Projects', Icon: IconLibrary, on: mode === 'projects', go: () => setUi({ mode: 'projects' }) },
     { id: 'arrange', label: 'Arrange', Icon: IconArrange, on: studio && pane === 'arrange', go: () => setUi({ mode: 'studio', pane: 'arrange' }) },
-    { id: 'edit', label: 'Write', Icon: IconPencil, on: studio && pane === 'editor' && !band, go: () => setUi({ mode: 'studio', pane: 'editor', ...(band && { editor: 'chords' }) }) },
-    { id: 'band', label: 'Band', Icon: IconMixer, on: studio && pane === 'editor' && band, go: () => setUi({ mode: 'studio', pane: 'editor', ...(!band && { editor: 'mixer' }) }) },
+    { id: 'edit', label: 'Write', Icon: IconPencil, on: studio && pane === 'editor' && group === 'write', go: () => open('write') },
+    { id: 'band', label: 'Band', Icon: IconMixer, on: studio && pane === 'editor' && group === 'band', go: () => open('band') },
     { id: 'inspect', label: 'Inspect', Icon: IconInspector, on: studio && pane === 'inspector', go: () => setUi({ mode: 'studio', pane: 'inspector' }) },
   ];
   return (

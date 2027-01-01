@@ -3,6 +3,7 @@ import { barTicks } from '../../music/timing';
 import { sectionSig } from '../../state/schema';
 import { chordFunction, chordSymbol, type ChordFunction } from '../../music/theory';
 import { Sym } from '../../components/Sym';
+import { useNames } from '../../app/names';
 import { useStudio } from '../../app/studio';
 import { isChordIdea, place, sectionIndex, type ComposeRequest, type Idea, type Placing } from './ideas';
 
@@ -11,7 +12,7 @@ const TINT: Record<ChordFunction, string> = { tonic: 'tonic', subdominant: 'subd
 
 /** A drawing of the idea itself, to scale: every note or chord that would be written, and faintly what stays. */
 export function IdeaPreview({ request: r, idea, placing }: { request: ComposeRequest; idea: Idea; placing: Placing }) {
-  const { project: p, flats, spell } = useStudio();
+  const { project: p } = useStudio(), { key, flats, spell } = useNames();
   const bar = barTicks(sectionSig(p, p.sections[sectionIndex(p, r.sectionId)]));
   if (isChordIdea(idea)) {
     const chords = idea.chords.map((c) => ({ ...c, id: c.id ?? '' }));
@@ -26,7 +27,7 @@ export function IdeaPreview({ request: r, idea, placing }: { request: ComposeReq
               const from = Math.max(s.start, k * row), to = Math.min(s.end, (k + 1) * row);
               if (to <= from) return [];
               const name = chordSymbol(chords[i], flats, spell);
-              return [<span key={i} data-fn={TINT[chordFunction(chords[i], p.tonic, p.mode)]} data-kept={!idea.fresh[i]} style={{ left: `${((from - k * row) / row) * 100}%`, width: `${((to - from) / row) * 100}%` }}>{from === s.start && <Sym symbol={name} />}</span>];
+              return [<span key={i} data-fn={TINT[chordFunction(chords[i], key.tonic, key.mode)]} data-kept={!idea.fresh[i]} style={{ left: `${((from - k * row) / row) * 100}%`, width: `${((to - from) / row) * 100}%` }}>{from === s.start && <Sym symbol={name} />}</span>];
             })}
           </div>
         ))}
