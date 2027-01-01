@@ -87,6 +87,21 @@ The keys are those of Windows and Linux. On a Mac, `Ctrl` is `Cmd` and `Alt` is 
 2. Press Generate new song. Every part gets its own track, and your other songs stay in Projects.
 3. To change one instrument, press New take beside it. The rest stays as it is, and `Ctrl+Z` takes it back.
 
+### Play with recorded instruments
+
+New songs use 44 recorded instruments, and each plays in a manner of its own: a guitar strums across its strings, a pianist uses the pedal, a violinist joins notes under one bow.
+
+1. Select a track or a part of the band and find *Playing* in the inspector.
+2. *Recordings* chooses the instrument that was recorded. *Style* chooses how it is played, for example how a guitar is strummed or picked.
+3. *Human* says how far the timing and loudness stray from what is written. A section can have more or less of it.
+4. To give one note an articulation, such as pizzicato or a muted string, select it in the piano roll.
+
+Your notes are never changed by this. *Write performance into the notes* turns what you hear into notes that you can edit, and can be undone.
+
+Songs from before version 6 sound as they did. *Play with the recorded instruments* changes them, and *Sound as before version 6* takes it back.
+
+Recordings load when a song needs them. Settings can save any instrument for use without the internet.
+
 ### Make a kit out of a recording
 
 1. Open the sampler and choose a sound file, or a sound you recorded.
