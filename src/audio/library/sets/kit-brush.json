@@ -1,0 +1,50 @@
+{
+ "id": "kit-brush",
+ "rev": 1,
+ "name": "Brush kit",
+ "short": "Brushes",
+ "family": "drums",
+ "about": "A large old kit played with brushes, heard from above. The key above the snare stirs the brushes round on the head.",
+ "tags": [
+  "acoustic",
+  "jazz",
+  "ballad",
+  "brushes"
+ ],
+ "range": [
+  35,
+  59
+ ],
+ "home": 38,
+ "like": "drums",
+ "gm": 0,
+ "limits": "The side stick and the bell of the ride are played with sticks. There are no hand claps or cowbell: their keys play the nearest thing in the kit.",
+ "articulations": [
+  "sustain"
+ ],
+ "layers": 4,
+ "robins": 4,
+ "recordings": 96,
+ "spacing": 1,
+ "bytes": [
+  3121940,
+  12823313,
+  13487170
+ ],
+ "source": {
+  "title": "Big Rusty Drums",
+  "author": "Karoryfer Samples",
+  "url": "https://github.com/sfzinstruments/karoryfer.big-rusty-drums",
+  "version": "f07ce00df34a",
+  "licence": "CC0-1.0",
+  "credit": "Big Rusty Drums by Karoryfer Samples",
+  "changes": "The brushes from the pair of microphones above the kit. Shortened, evened out and stored as FLAC with 14 bits."
+ },
+ "sound": {
+  "level": 0,
+  "release": 0.25,
+  "rings": true,
+  "sense": 24,
+  "voices": 32
+ }
+}
