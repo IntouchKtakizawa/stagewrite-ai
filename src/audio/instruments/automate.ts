@@ -8,7 +8,7 @@ import { SAMPLER_PARAMS } from './samplerParams';
 import { synthParams } from './synth/params';
 import { MODAL_IDS } from './synth/modal';
 import { PLUCK_IDS } from './synth/pluck';
-import { getSet } from './sets';
+import { RECORDED } from './recorded';
 import { CENTRE_HZ } from './voice';
 
 const ZONE_PARAMS = SAMPLER_PARAMS.filter((d) => ['Envelope', 'Filter', 'Output'].includes(d.group ?? '') || ['tune', 'glide', 'xfade'].includes(d.id));
@@ -22,7 +22,7 @@ export function paramsOf(patch: Patch): readonly ParamDef[] {
     case 'synth': return synthParams(patch);
     case 'sampler': return SAMPLER_PARAMS;
     // Recordings die away by themselves, so there is no decay to set.
-    case 'samples': { const own = getSet(patch.set)?.params ?? {}; return SAMPLER_PARAMS.filter((d) => ['Envelope', 'Filter', 'Output'].includes(d.group ?? '') && d.id !== 'decay' && d.id !== 'sustain').map((d) => (own[d.id] === undefined ? d : { ...d, def: own[d.id] })); }
+    case 'samples': { const own = RECORDED.find((r) => r.set.id === patch.set)?.set.params ?? {}; return SAMPLER_PARAMS.filter((d) => ['Envelope', 'Filter', 'Output'].includes(d.group ?? '') && d.id !== 'decay' && d.id !== 'sustain').map((d) => (own[d.id] === undefined ? d : { ...d, def: own[d.id] })); }
     // A part may have settings of its own. Until one is set for all of them, the control shows that of the middle key.
     case 'zones': { const own = partAt(patch, 60)?.params ?? {}; return ZONE_PARAMS.map((d) => (own[d.id] === undefined ? d : { ...d, def: own[d.id] })); }
     case 'pads': return [];
