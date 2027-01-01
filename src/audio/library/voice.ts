@@ -25,8 +25,8 @@ const CURVE_HZ = 50;
 
 interface Found extends Sound { pick: Pick; /** How much faster than it was recorded it sounds, whoever made it so. */ real: number }
 /** Recordings of a note that are ready, for so many seconds. One that is missing is replaced by the nearest that is there, and asked for. */
-function ready(info: LibraryInfo, list: readonly LibraryZone[], ask: Ask, rate: number, tune: number | undefined, seconds: number): Found[] {
-  const find = (p: Pick): Found | null => { const real = speedOf(p.zone, ask.pitch, tune), s = soundFor(info.id, p.zone, rate, real, seconds); return s && { ...s, pick: p, real }; };
+function ready(info: LibraryInfo, list: readonly LibraryZone[], ask: Ask, rate: number, tune: number | undefined, seconds: number, live: boolean): Found[] {
+  const find = (p: Pick): Found | null => { const real = speedOf(p.zone, ask.pitch, tune), s = soundFor(info.id, p.zone, rate, real, seconds, live); return s && { ...s, pick: p, real }; };
   const wanted = pick(list, ask), here = wanted.flatMap((p) => { const s = find(p); if (!s) fetchLate(info.id, p.zone.file, rate); return s ?? []; });
   if (here.length === wanted.length && here.length) return here;
   if (here.length) return [{ ...here[0], pick: { ...here[0].pick, gain: 1 } }];
@@ -71,6 +71,9 @@ class LibraryVoice implements Voice {
   bends: Voice['bends'];
   sources: AudioBufferSourceNode[] = [];
   out: GainNode;
+  /** Stands at 1 until a fade has to be quicker than it was begun. */
+  private hurry: GainNode;
+  private hurried = false;
   /** Level that `out` stands at. */
   level: number;
   onrelease: ((at: number) => void) | null = null;
@@ -78,22 +81,29 @@ class LibraryVoice implements Voice {
   private done: () => void;
   /** The way down it is on, or will be: levels as shares of `level`, with straight lines between them. */
   down: [at: number, share: number][] = [];
-  constructor(out: GainNode, level: number, start: number, end: number, done: () => void) { this.out = out; this.level = level; this.start = start; this.end = end; this.done = done; }
+  constructor(out: GainNode, hurry: GainNode, level: number, start: number, end: number, done: () => void) { this.out = out; this.hurry = hurry; this.level = level; this.start = start; this.end = end; this.done = done; }
   add(s: AudioBufferSourceNode) {
     this.sources.push(s);
     this.going++;
     s.onended = () => { if (--this.going) return; this.done(); this.onended?.(); };
   }
   stop(at: number, fade = 0.03) {
-    const t = Math.max(at, 0);
-    if (t + fade >= this.end) return;
+    const now = this.out.context.currentTime, t = Math.max(at, now), { down } = this, begun = down[0]?.[0] < now;
+    if (t + fade >= this.end || this.hurried) return;
     this.end = t + fade;
-    // Silenced twice, it goes on from where the first time has brought it. Jumping back up would click.
-    const i = this.down.findIndex((d) => d[0] > t), [t0, a] = this.down[i - 1] ?? [t, 1], [t1, z] = this.down[i] ?? [t, a];
-    this.down = [...this.down.filter((d) => d[0] < t), [t, i > 0 ? a + ((z - a) * (t - t0)) / (t1 - t0) : 1], [t + fade, 0]];
-    const { gain } = this.out;
-    gain.cancelScheduledValues(0);
-    this.down.forEach(([at, share], k) => { if (k) gain.linearRampToValueAtTime(this.level * share, at); else gain.setValueAtTime(this.level * share, at); });
+    if (begun) {
+      // A fade that is being heard cannot be drawn anew: Chrome lets one sample through at full level. So another goes on top of it.
+      this.hurried = true;
+      this.hurry.gain.setValueAtTime(1, t);
+      this.hurry.gain.linearRampToValueAtTime(0, t + fade);
+    } else {
+      // Silenced twice ahead of time, the second goes on from where the first will have brought it. Jumping back up would click.
+      const i = down.findIndex((d) => d[0] > t), [t0, a] = down[i - 1] ?? [t, 1], [t1, z] = down[i] ?? [t, a];
+      this.down = [...down.filter((d) => d[0] < t), [t, i > 0 ? a + ((z - a) * (t - t0)) / (t1 - t0) : 1], [t + fade, 0]];
+      const { gain } = this.out;
+      gain.cancelScheduledValues(0);
+      this.down.forEach(([at, share], k) => { if (k) gain.linearRampToValueAtTime(this.level * share, at); else gain.setValueAtTime(this.level * share, at); });
+    }
     for (const s of this.sources) try { s.stop(t + fade + 0.005); } catch { /* already finished */ }
   }
   release(at: number) { this.onrelease?.(at); }
@@ -122,16 +132,16 @@ export function startLibrary(ctx: BaseAudioContext, dest: AudioNode, patch: Samp
   const { sound } = info, p = fillParams(LIBRARY_PARAMS, patch.params), play = n.play, offset = n.offset ?? 0, rate = ctx.sampleRate;
   // A source that begins between two samples is interpolated from there on, which dulls it.
   const onFrame = (t: number) => Math.round(t * rate) / rate, start = onFrame(n.time);
-  const tier = n.tier ?? liveTier(), noise = play?.noise;
+  const tier = n.tier ?? liveTier(), noise = play?.noise, live = n.tier === undefined;
   const ask = askFor(info, n, tier), heard = offset + n.dur + ringOf(info, n) * (p.release / 100);
   if (noise && p.noise <= 0) return [];
-  const found = ready(info, list, ask, rate, n.tune, heard);
+  const found = ready(info, list, ask, rate, n.tune, heard, live);
   if (!found.length) return [];
   const drum = info.family === 'drums';
   const slurred = !!play?.from && !offset, [skip, fadeIn] = sound.legato ?? [0.06, 0.04];
   const ties = new Ties(n.led);
 
-  const out = ctx.createGain(), amp = ctx.createGain(), gate = ctx.createGain();
+  const out = ctx.createGain(), amp = ctx.createGain(), gate = ctx.createGain(), hurry = ctx.createGain();
   const level = touchGain(n.vel, sound.sense, p.dynamics / 100) * db(sound.level + p.gain) * (noise ? p.noise / 100 : 1);
   out.gain.value = level;
   let head: AudioNode = amp;
@@ -142,7 +152,7 @@ export function startLibrary(ctx: BaseAudioContext, dest: AudioNode, patch: Samp
     if (ties.has(id)) { f.frequency.value = CENTRE_HZ; ties.tie(id, 1, f.detune); } else f.frequency.value = Math.min(p[id], rate * 0.45);
     head.connect(f); head = f;
   }
-  ties.level(head).connect(gate).connect(out);
+  ties.level(head).connect(gate).connect(hurry).connect(out);
   let last: AudioNode = out;
   const pan = Math.min(1, Math.max(-1, p.pan + (play?.pan ?? n.pan ?? 0) + (found[0].pick.zone.pan ?? 0)));
   if (pan) { const s = ctx.createStereoPanner(); s.pan.value = pan; out.connect(s); last = s; }
@@ -185,7 +195,7 @@ export function startLibrary(ctx: BaseAudioContext, dest: AudioNode, patch: Samp
   }
   if (!sources.length) return [];
   const whole = sources.every((s) => !s.loop) ? longest : 3600;
-  const voice = new LibraryVoice(out, level, start, start + whole, () => { last.disconnect(); ties.untie(); shake?.stop(); });
+  const voice = new LibraryVoice(out, hurry, level, start, start + whole, () => { last.disconnect(); ties.untie(); shake?.stop(); });
   let shake: OscillatorNode | null = null;
   if (vib && vib.cents > 0) {
     shake = ctx.createOscillator();
@@ -220,7 +230,7 @@ export function startLibrary(ctx: BaseAudioContext, dest: AudioNode, patch: Samp
     if (sound.releaseLevel === undefined || loud <= 0 || p.noise <= 0 || noise) return;
     // The longer it has sounded, the less is left to be heard when the damper falls.
     const since = at - start + offset, fallen = Math.min(30, since * (3 + Math.max(0, n.pitch - 40) * 0.12));
-    for (const { pick: { zone, gain }, buffer, speed } of ready(info, list, { ...ask, art: 'release' }, rate, n.tune, LIFT_SECONDS)) {
+    for (const { pick: { zone, gain }, buffer, speed } of ready(info, list, { ...ask, art: 'release' }, rate, n.tune, LIFT_SECONDS, live)) {
       const s = ctx.createBufferSource(), g = ctx.createGain();
       s.buffer = buffer;
       s.playbackRate.value = speed;
@@ -245,7 +255,7 @@ export function startLibrary(ctx: BaseAudioContext, dest: AudioNode, patch: Samp
   };
   // What ends the note early also takes back the sound of letting go that was planned for later.
   const { stop } = voice;
-  voice.stop = (t, fade) => { const was = voice.end; stop.call(voice, t, fade); if (voice.end < was && off > t) { for (const s of after) try { s.onended = null; s.stop(0); s.disconnect(); } catch { /* not started */ } after = []; } };
+  voice.stop = (t, fade) => { const was = voice.end; stop.call(voice, t, fade); if (voice.end < was && off > Math.max(t, ctx.currentTime)) { for (const s of after) try { s.onended = null; s.stop(0); s.disconnect(); } catch { /* not started */ } after = []; } };
   voice.release(start + n.dur);
   voice.bends = { detunes: [], speeds: sources.map((s) => ({ param: s.src.playbackRate, rate: s.speed })) };
   const choke = found[0].pick.zone.choke, group = choke ?? (sound.mono === 'all' ? 1 : sound.mono === 'string' && play?.string !== undefined ? play.string + 1 : 0);

@@ -73,13 +73,16 @@ export function dropUnused(): number { const was = total; for (const [k, x] of h
 const used = (key: string): Held | undefined => { const h = held.get(key); if (h) { held.delete(key); held.set(key, h); } return h; };
 /** A recording as it is to be played: `speed` is 1 when it was made for its pitch. Times of the loop are those of the buffer. */
 export interface Sound { buffer: AudioBuffer; speed: number; loop: readonly [number, number] | null }
-/** What there is of a recording for a note that plays it at `speed` for `seconds`. The one used last is dropped last. */
-export function soundFor(set: string, z: LibraryZone, rate: number, speed: number, seconds: number): Sound | null {
+/**
+ * What there is of a recording for a note that plays it at `speed` for `seconds`. The one used last is dropped last.
+ * With `later`, one that is not made for this speed yet will be: for playback, where more notes of this key may come.
+ */
+export function soundFor(set: string, z: LibraryZone, rate: number, speed: number, seconds: number, later: boolean): Sound | null {
   const plain = used(keyOf(set, z.file, rate)), made = used(madeKey(set, z.file, rate, speed));
-  // Made for a shorter note, it would end too early.
-  if (made && (made.whole || made.buffer.duration >= Math.min(seconds, plain ? plain.buffer.duration / speed - 0.05 : Infinity))) return { buffer: made.buffer, speed: 1, loop: made.loop ?? null };
+  // Made for a shorter note, it would end too early. Where it is all there is, that is still better than nothing.
+  if (made && (made.whole || !plain || made.buffer.duration >= Math.min(seconds, plain.buffer.duration / speed - 0.05))) return { buffer: made.buffer, speed: 1, loop: made.loop ?? null };
   if (!plain) return null;
-  if (liveTier() === 3) makeLate(set, z, rate, speed, plain);
+  if (later && liveTier() === 3) makeLate(set, z, rate, speed, plain);
   return { buffer: plain.buffer, speed, loop: z.loop && z.loop[1] <= plain.buffer.duration + 0.001 ? z.loop : null };
 }
 

@@ -13,16 +13,16 @@ async function setup() {
   const give = async (zones: { file: string; root: number; lo: number; hi: number; x: Float32Array }[], sound = {}) => {
     for (const z of zones) files.set(z.file, await (await encodeWav([z.x, z.x], RATE, 32)).arrayBuffer());
     catalogue.addInfo({ ...catalogue.LIBRARY[0], id: 'test', rev: 1, sound: { level: 0, release: 0.1, sense: 0, voices: 32, ...sound } });
-    lib.giveZones('test', zones.map(({ x: _, ...z }) => z));
+    lib.giveZones('test', zones.map((z) => ({ ...z, x: undefined })));
   };
   const sine = (hz: number, seconds: number, loud = 0.5) => Float32Array.from({ length: Math.round(seconds * RATE) }, (_, i) => loud * Math.sin((2 * Math.PI * hz * i) / RATE));
   const patch = { type: 'samples', set: 'test', name: 'test', params: {} };
   /** Notes straight from the voices, without a desk. `made` says whether they are brought to their pitch beforehand, as in an export. */
-  const play = async (list: object[], seconds: number, made: boolean, then?: (voices: { stop(t: number, fade?: number): void; release(t: number): void }[]) => void) => {
+  const play = async (list: object[], seconds: number, made: boolean, then?: (voices: { stop(t: number, fade?: number): void; release(t: number): void }[], ctx: OfflineAudioContext) => void) => {
     const ctx = new OfflineAudioContext(2, seconds * RATE, RATE), all = list.map((n) => ({ tick: 0, dur: 9600, vel: 1, channel: 't', instrument: 'piano', ...n })), owner = {};
     const needs = await lib.prepareLibrary({ notes: all, patches: { t: patch } }, new tempo.TempoMap(120), ctx, owner, { full: true, ...(made ? {} : { room: 0 }) });
     const voices = all.flatMap((n) => voice.startLibrary(ctx, ctx.destination, patch, { time: 0, tier: 3, ...n, dur: (n as { seconds?: number }).seconds ?? 2 }));
-    then?.(voices);
+    then?.(voices, ctx);
     const out = (await ctx.startRendering()).getChannelData(0);
     lib.unpin(owner); lib.dropUnused();
     return { out, needs };
@@ -95,11 +95,15 @@ test('nothing clicks when a note is silenced, silenced again, let go or struck a
   const r = await inPage(page, async (T) => {
     await T.give([{ file: 'low.wav', root: 48, lo: 0, hi: 127, x: T.sine(110, 4).map((v: number, i: number) => v * Math.min(1, i / 2400)) }]);
     const one = [{ pitch: 48, time: 0 }], at = async (then: unknown, list: object[] = one) => T.corner((await T.play(list, 2, true, then)).out, 0.05, 1.95);
+    /** Silenced a second time while it sounds and the first has begun, as playback does it. */
+    const under = (by: number) => ([v]: V, ctx: OfflineAudioContext) => { v.stop(1, 0.07); void ctx.suspend(1.02).then(() => { v.stop(1.02 + by, 0.018); return ctx.resume(); }); };
     type V = { stop(t: number, fade?: number): void; release(t: number): void }[];
     return {
       plain: 0.5 * (2 * Math.PI * 110 / T.RATE) ** 2,
       silenced: await at(([v]: V) => v.stop(1, 0.03)),
       twice: await at(([v]: V) => { v.stop(1, 0.07); v.stop(1.035, 0.018); }),
+      'twice, a little ahead': await at(under(0.01)),
+      'twice, at once': await at(under(0)),
       sooner: await at(([v]: V) => { v.stop(1, 0.07); v.stop(0.6, 0.018); }),
       'let go while it is silenced': await at(([v]: V) => { v.stop(1, 0.3); v.release(1.1); }),
       'let go and silenced': await at(([v]: V) => { v.release(1); v.stop(1.04, 0.018); }),
@@ -167,4 +171,54 @@ test('in the lighter qualities playback makes nothing, and lets go of what an ex
   expect(r.high).toBeGreaterThan(r.light * 1.3);
   expect(r.bytes).toBe(r.high);
   expect(r.end).toBe(0);
+});
+
+test('the concert grand is exported from what was made for its notes, and played from the same recordings', async ({ page }) => {
+  const r = await inPage(page, async (T) => {
+    T.quality.setQuality({ sounds: 'high' });
+    const base = T.project.emptyProject(), t = { ...T.project.newTrack('piano', 'T'), patch: { type: 'samples', set: 'grand-salamander', name: 'Grand', params: {} } };
+    // The hammers of three loudnesses, and keys between those that were recorded. The pedal is down for the first bar.
+    const list = [[40, 40], [47, 70], [55, 100], [59, 30], [62, 90], [64, 64], [71, 120], [74, 80], [79, 50], [86, 110], [50, 92], [67, 36]].map(([pitch, vel], i) => T.notes.makeNote({ pitch, vel, start: i * 300, dur: 280 }));
+    const pedal = [{ control: 64, tick: 0, value: 1 }, { control: 64, tick: 1800, value: 0 }];
+    const p = { ...base, bpm: 120, tracks: [t], sections: [{ ...T.project.emptySection('A', 2), notes: { [t.id]: list }, controls: { [t.id]: pedal } }] }, arr = T.arrange.renderArrangement(p);
+    let heard: string[] = [], plain = 0;
+    const { start } = AudioBufferSourceNode.prototype;
+    AudioBufferSourceNode.prototype.start = function (this: AudioBufferSourceNode, ...a: [number?, number?, number?]) {
+      const b = this.buffer!, x = b.getChannelData(0);
+      // Long ones are notes and sounds of letting go. A few of its samples tell a recording from every other.
+      if (b.length > 4000) { heard.push([500, 1500, 3000].map((i) => x[i].toFixed(5)).join(' ')); if (this.playbackRate.value !== 1) plain++; }
+      return start.apply(this, a);
+    };
+    await T.render.renderPcm(arr, { bpm: 120, humanize: true, mix: T.mix.mixLevels(p), project: p, sampleRate: 48000, bits: 24 });
+    const exported = heard, left = plain, runs: { heard: string[]; plain: number }[] = [];
+    // The player of the page may run at another rate than the file, and then its recordings have other samples.
+    const rate = T.engine.ensure().sampleRate;
+    for (let i = 0; i < 2; i++) {
+      heard = []; plain = 0;
+      await T.engine.start(arr, { bpm: 120, loop: false, countIn: false, humanize: true, mix: T.mix.mixLevels(p), metronome: false }, 0);
+      await new Promise((ok) => { setTimeout(ok, 4300); });
+      T.engine.stop();
+      runs.push({ heard, plain });
+    }
+    AudioBufferSourceNode.prototype.start = start;
+    return { exported, left, runs, rate };
+  });
+  expect(r.exported.length).toBeGreaterThan(20);
+  expect(r.left).toBe(0);
+  expect(r.rate).toBe(48000);
+  expect(r.runs[1].plain).toBe(0);
+  expect(r.runs[1].heard).toEqual(r.exported);
+});
+
+test('a note that turns out longer than planned is still heard when its recording is gone', async ({ page }) => {
+  const r = await inPage(page, async (T) => {
+    await T.give([{ file: 'long.wav', root: 60, lo: 0, hi: 127, x: T.sine(300, 20) }]);
+    const ctx = new OfflineAudioContext(2, 48000, 48000), owner = {}, notes = [{ tick: 0, dur: 480, pitch: 63, vel: 1, channel: 't', instrument: 'piano' }], zone = T.lib.zonesOf('test')[0], speed = 2 ** (3 / 12);
+    await T.lib.prepareLibrary({ notes, patches: { t: T.patch } }, new T.tempo.TempoMap(120), ctx, owner, { full: true });
+    T.lib.dropUnused();
+    const s = T.lib.soundFor('test', zone, 48000, speed, 9, false);
+    return s && { speed: s.speed, seconds: s.buffer.duration };
+  });
+  expect(r?.speed).toBe(1);
+  expect(r!.seconds).toBeLessThan(3);
 });
