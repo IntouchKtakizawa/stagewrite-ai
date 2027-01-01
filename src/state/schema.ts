@@ -11,10 +11,11 @@ import {
 } from '../audio/presets';
 import { barTicks, COMMON_TIME, PPQ, stepsPerBar, type TimeSignature } from '../music/timing';
 import { clampPitch, clampVel, MIN_NOTE_TICKS, sortNotes, type NoteEvent } from '../music/notes';
-import { parsePerformance, parseTouch, type Performance } from './performance';
+import { parsePerformance, parseTouch, type Performance, type PlayStyle } from './performance';
 import { bool, isObj, listOf, num, oneOf, str, unit, within } from './parse';
 import { BAND_CHANNELS, cleanDaw, emptyDaw, parseDaw, parsePatch, type BandChannel, type DawState, type Patch } from './daw';
 import { formatOf, FORMAT } from './format';
+import { infoOf } from '../audio/library/catalogue';
 
 export * from './daw';
 export * from './performance';
@@ -393,9 +394,25 @@ export function parseProject(x: unknown): Project | null {
 const packTs = (ts: TimeSignature) => [ts.num, ts.den, ...(ts.groups ? [ts.groups] : [])];
 const unpackTs = (x: unknown) => (Array.isArray(x) ? { num: x[0], den: x[1], groups: x[2] } : undefined);
 
+/** A style without the names of its parts: preset, recordings, settings. What is missing at the end is left out. */
+const packStyle = ({ preset, set, params }: PlayStyle) => { const all = [preset ?? 0, set ?? 0, params ?? 0]; while (all.length && !all.at(-1)) all.pop(); return all; };
+const unpackStyle = (x: unknown) => { const [preset, set, params] = Array.isArray(x) ? x : []; return { preset, set, params }; };
+/** The performance, with the tracks and the sections by their number. */
+const packPerformance = (p: Project, f: Performance, tracks: readonly Track[]) => [
+  f.seed, packStyle(f.song),
+  [...BAND_CHANNELS, ...tracks.map((t) => t.id)].flatMap((id, i) => (f.channels[id] ? [[i, packStyle(f.channels[id])]] : [])),
+  p.sections.flatMap((s, i) => (f.sections[s.id] === undefined ? [] : [[i, f.sections[s.id]]])),
+];
+/** As it is kept in a song, for `parsePerformance` to look through. A link without one is from before version 6. */
+function unpackPerformance(x: unknown, tracks: readonly string[], sections: readonly string[]) {
+  if (!Array.isArray(x)) return undefined;
+  const ids = [...BAND_CHANNELS, ...tracks], by = (list: unknown, names: readonly string[]) => (Array.isArray(list) ? list.slice(0, names.length) : []).flatMap((e: unknown): [string, unknown][] => (Array.isArray(e) && typeof e[0] === 'number' && names[e[0]] ? [[names[e[0]], e[1]]] : []));
+  return { seed: x[0], song: unpackStyle(x[1]), channels: Object.fromEntries(by(x[2], ids).map(([id, s]) => [id, unpackStyle(s)])), sections: Object.fromEntries(by(x[3], sections)) };
+}
+
 /**
- * Compact share payload: chords, melody tracks, metre and lyrics. Band settings follow the genre on
- * the other side. Links from every earlier version still open.
+ * Compact share payload: chords, melody tracks, metre, lyrics and how the song is performed. Band settings
+ * follow the genre on the other side. Links from every earlier version still open.
  */
 export function encodeShare(p: Project): string {
   // Recordings cannot travel in a link.
@@ -403,12 +420,13 @@ export function encodeShare(p: Project): string {
   const compact = {
     v: 3, n: p.name, t: p.tonic, m: p.mode, g: p.genre, b: p.bpm, o: p.notes.slice(0, 2000) || undefined,
     q: packTs(p.timeSig),
-    k: noted.length ? noted.map((t) => [t.name, t.instrument, t.volume, t.pan, t.clef]) : undefined,
+    k: noted.length ? noted.map((t) => [t.name, t.instrument, t.volume, t.pan, t.clef, ...(t.kind === 'instrument' && t.patch?.type === 'samples' ? [t.patch.set, ...(Object.keys(t.patch.params).length ? [t.patch.params] : [])] : [])]) : undefined,
     s: p.sections.map((s) => [
       s.name, s.repeat, s.chords.map((c) => [c.root, c.quality, c.beats, c.bass ?? -1]), s.bars,
       noted.map((t) => (s.notes[t.id] ?? []).flatMap((n) => [n.pitch, n.start, n.dur, n.vel])), ...(s.timeSig || s.key ? [s.timeSig ? packTs(s.timeSig) : null] : []), ...(s.key ? [[s.key.tonic, s.key.mode]] : []),
     ]),
     ...(p.band.length < 3 ? { x: p.band, y: p.gone } : {}),
+    ...(p.performance ? { f: packPerformance(p, p.performance, noted) } : {}),
   };
   const bytes = new TextEncoder().encode(JSON.stringify(compact));
   let bin = '';
@@ -423,12 +441,12 @@ export function decodeShare(code: string): Project | null {
     const c: unknown = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (ch) => ch.charCodeAt(0))));
     if (!isObj(c) || !Array.isArray(c.s)) return null;
     const now = Date.now();
-    const trackIds: string[] = [];
+    const trackIds: string[] = [], sectionIds = c.s.map(() => uid());
     const tracks = (Array.isArray(c.k) ? c.k : []).map((t: unknown) => {
-      const [name, instrument, volume, pan, clef] = Array.isArray(t) ? t : [];
+      const [name, instrument, volume, pan, clef, set, params] = Array.isArray(t) ? t : [], info = typeof set === 'string' ? infoOf(set) : undefined;
       const id = uid();
       trackIds.push(id);
-      return { id, name, instrument, volume, pan, clef };
+      return { id, name, instrument, volume, pan, clef, ...(info ? { patch: { type: 'samples', set, name: info.name, params } } : {}) };
     });
     const unpack = (flat: unknown) => {
       const out = [];
@@ -438,12 +456,12 @@ export function decodeShare(code: string): Project | null {
     return parseProject({
       // Links from before the band could be deleted do not mention it. The rest of the studio half never travels in a link.
       ...(Array.isArray(c.x) ? { ...emptyDaw(), schemaVersion: SCHEMA_VERSION, band: c.x, gone: c.y } : {}),
-      timeSig: unpackTs(c.q), tracks,
+      timeSig: unpackTs(c.q), tracks, performance: unpackPerformance(c.f, trackIds, sectionIds),
       id: uid(), name: typeof c.n === 'string' ? c.n : 'Shared song', tonic: c.t, mode: c.m, genre: c.g, bpm: c.b, notes: c.o,
-      sections: c.s.map((s: unknown) => {
+      sections: c.s.map((s: unknown, i) => {
         const [name, repeat, chords, bars, parts, sig, key] = Array.isArray(s) ? s : [];
         return {
-          name, repeat, bars, timeSig: unpackTs(sig), key: Array.isArray(key) ? { tonic: key[0], mode: key[1] } : undefined,
+          id: sectionIds[i], name, repeat, bars, timeSig: unpackTs(sig), key: Array.isArray(key) ? { tonic: key[0], mode: key[1] } : undefined,
           notes: Object.fromEntries(trackIds.map((id, i) => [id, unpack(Array.isArray(parts) ? parts[i] : undefined)])),
           chords: Array.isArray(chords) ? chords.map((ch: unknown) => {
             const [root, quality, beats, bass] = Array.isArray(ch) ? ch : [];
