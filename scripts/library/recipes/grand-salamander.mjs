@@ -19,5 +19,5 @@ export default {
     tags: ['acoustic', 'classical', 'cinematic', 'jazz', 'pop'], range: [21, 108], home: 60, like: 'piano', gm: 0,
   },
   source: { title: 'Salamander Grand Piano V3', author: 'Alexander Holm', url: 'https://rytmenpinne.wordpress.com/sounds-and-such/salamander-grandpiano/', version: SHA.slice(0, 12), licence: 'Public domain', credit: 'Salamander Grand Piano by Alexander Holm', changes: 'Five of sixteen loudnesses, shortened, evened out and stored as 16-bit FLAC.' },
-  sound: { level: 0, release: 0.22, undamped: 90, sense: 30, releaseLevel: -4, resonance: -26, voices: 64 },
+  sound: { level: -5, release: 0.22, undamped: 90, sense: 30, releaseLevel: -4, resonance: -26, voices: 64 },
 };

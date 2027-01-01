@@ -4,7 +4,7 @@ import { newProject, newTrack, withPlayers, type Project } from '../../state/pro
 import { renderArrangement } from '../arrange';
 import { recordedFor, soundsOf } from '../library/assign';
 import { deskOf } from '../mix';
-import { performed } from '.';
+import { performed, type PerformedNote } from '.';
 
 const song = (performance?: Performance): Project => {
   const p = newProject(), t = { ...newTrack('piano', 'Keys'), id: 'keys' };
@@ -12,7 +12,7 @@ const song = (performance?: Performance): Project => {
   const made = { ...p, tracks: [t], sections: p.sections.map((s) => ({ ...s, notes: { keys: notes } })) };
   return performance ? withPlayers({ ...made, performance }) : made;
 };
-const heard = (p: Project) => performed(renderArrangement(p)).notes;
+const heard = (p: Project): readonly PerformedNote[] => performed(renderArrangement(p)).notes;
 
 describe('how a song is performed', () => {
   it('leaves a song from before version 6 exactly as it was', () => {
