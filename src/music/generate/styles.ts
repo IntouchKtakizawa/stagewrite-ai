@@ -1,0 +1,396 @@
+// What makes each style what it is, in one table: tempo, keys, form, harmony, sounds, grooves and mix. The
+// writers in this folder read it and hold no style of their own apart from the drum grammars in drums.ts.
+import type { GenreId, ModeId } from '../theory';
+import type { GenMood, GenSettings, Role, SectionKind, StyleId } from './types';
+
+/** An effect with the settings that differ from its defaults. */
+export type Fx = [type: string, params?: Record<string, number>];
+/** How much energy a part needs to join in, 0..1. A part that is not named stays out of that kind of section. */
+export type Plays = Partial<Record<Role, number>>;
+export type BassGrammar = 'boom' | 'slide' | 'live' | 'offbeat' | 'rolling' | 'pulse' | 'bounce' | 'driven' | 'odd';
+/** Ways of playing a chord, by name. They are written out in keys.ts. */
+export type Comp = 'held' | 'halves' | 'broken' | 'ballad' | 'lowhigh' | 'chops' | 'chopsTwo' | 'laidback' | 'rhodes' | 'offbeat' | 'stabs' | 'organ' | 'dub' | 'dubTwo' | 'push' | 'anthem' | 'gated' | 'eighths' | 'spread' | 'rootless' | 'odd' | 'oddTwo' | 'hits' | 'hitsTwo';
+
+export interface Style {
+  label: string;
+  about: string;
+  genre: GenreId;
+  bpm: [low: number, high: number, usual: number];
+  tonics: readonly number[];
+  /** For moods that are heavy, and for light ones. The first is the usual one. */
+  dark: readonly ModeId[];
+  light: readonly ModeId[];
+  usual: Pick<GenSettings, 'mood' | 'energy' | 'complexity' | 'swing' | 'seconds' | 'bassWeight' | 'drumVariation' | 'melodyComplexity'>;
+  roles: readonly Role[];
+  /** 'id:mood,mood id id:mood'. A sound fits the moods that are named, or any when none is. */
+  sounds: Record<Role, string>;
+  /** Whole songs as sections and bars, from short to long, and what is put in again for a longer one. */
+  forms: readonly string[];
+  cycle: string;
+  plays: Partial<Record<SectionKind, Plays>>;
+  harmony: {
+    /** Progressions as degrees of the scale. */
+    minor: readonly string[];
+    major: readonly string[];
+    /** Bars for each chord. */
+    bars: number;
+    /** 0 triads, 1 sevenths, 2 ninths. */
+    rich: number;
+    /** The verse goes another way than the hook. Otherwise one loop carries the song. */
+    contrast?: boolean;
+    /** A real dominant may lead back to the beginning. */
+    dominant?: boolean;
+  };
+  /** Sixteenths of two bars on which the backbeat falls. */
+  backbeat: readonly number[];
+  /** How loosely the drummer plays, 0..1, and how many ticks behind the beat the snare and the hats are. */
+  loose: number;
+  late: { snare: number; hat: number };
+  bass: BassGrammar;
+  comp: { verse: readonly Comp[]; hook: readonly Comp[] };
+  /** Ticks from one note of the arpeggio to the next. */
+  arp: number;
+  lead: {
+    /** Half bars in sixteenths: a number is a note, a number below zero a rest. */
+    cells: readonly string[];
+    /** Middle of the range, and the share of its time that a note sounds. */
+    middle: number;
+    gate: number;
+  };
+  /** How far chords and pads give way to the kick, 0..1. */
+  duck: number;
+  /** Parts whose filter opens and closes with the song. */
+  sweep: readonly Role[];
+  reverb: Record<string, number>;
+  /** Length of an echo in sixteenths, and how much of it comes back. */
+  delay: { steps: number; feedback: number };
+  fx: Partial<Record<Role | 'master', readonly Fx[]>>;
+}
+
+// ---------- what most styles of a kind share ----------
+
+const SONG: Style['plays'] = {
+  intro: { chords: 0, texture: 0, pad: 0.15, lead: 0.35, arp: 0.55, drums: 0.8, transitions: 0 },
+  verse: { drums: 0, bass: 0, chords: 0, texture: 0, pad: 0.55, percussion: 0.5, arp: 0.65, transitions: 0 },
+  hook: { drums: 0, bass: 0, chords: 0, lead: 0, texture: 0, pad: 0.1, counter: 0.2, percussion: 0.2, arp: 0.25, transitions: 0 },
+  bridge: { chords: 0, pad: 0, lead: 0.3, counter: 0, texture: 0, bass: 0.4, drums: 0.55, arp: 0.5, transitions: 0 },
+  breakdown: { chords: 0, pad: 0, texture: 0, lead: 0.3, arp: 0.5, transitions: 0 },
+  build: { drums: 0, chords: 0, pad: 0.2, bass: 0.3, arp: 0.3, texture: 0, transitions: 0 },
+  drop: { drums: 0, bass: 0, chords: 0, lead: 0, pad: 0.3, counter: 0.3, percussion: 0.2, arp: 0.25, texture: 0, transitions: 0 },
+  outro: { chords: 0, pad: 0, texture: 0, lead: 0.5, drums: 0.45, bass: 0.6, transitions: 0 },
+};
+/** Made to be mixed: drums carry it in and out. */
+const CLUB: Style['plays'] = {
+  ...SONG,
+  intro: { drums: 0, percussion: 0.25, texture: 0, pad: 0.6, arp: 0.6, bass: 0.75, transitions: 0 },
+  verse: { drums: 0, bass: 0, percussion: 0.25, chords: 0.1, texture: 0, arp: 0.55, pad: 0.7, transitions: 0 },
+  outro: { drums: 0, bass: 0.35, percussion: 0.2, texture: 0, pad: 0.4, transitions: 0 },
+};
+
+const RAP_FORMS = ['h4', 'h8', 'i4 h8', 'i4 v8 h8', 'i4 v8 h8 o4', 'i4 h8 v8 h8 o4', 'i4 v16 h8 v8 h8 o4', 'i4 v16 h8 v16 h8 o4', 'i8 v16 h8 v16 h8 b8 h8 o4', 'i8 h8 v16 h8 v16 h8 b8 h8 o8'] as const;
+const SONG_FORMS = ['h4', 'h8', 'i4 h8', 'i4 v8 h8', 'i4 v8 h8 o4', 'i4 v8 h8 v8 h8 o4', 'i4 v8 h8 v8 h8 b4 h8 o4', 'i8 v16 h8 v8 h8 b8 h8 o4', 'i8 v16 h8 v16 h8 b8 h16 o8'] as const;
+const DANCE_FORMS = ['d4', 'd8', 'u4 d8', 'i4 u4 d8', 'i4 v8 u4 d8 o4', 'i8 v8 u4 d16 o8', 'i8 v8 u8 d16 k8 u4 d16 o8', 'i16 v16 u8 d16 k16 u8 d16 o16'] as const;
+
+const MINOR_LOOPS = ['1 6 3 7', '1 7 6 7', '1 6 4 5', '1 4 6 5', '1 3 7 6', '6 7 1 1', '1 5 6 4', '1 6 7 5'] as const;
+const MAJOR_LOOPS = ['1 5 6 4', '6 4 1 5', '1 6 4 5', '4 5 3 6', '4 1 5 6', '1 3 4 5'] as const;
+
+const ALL: Role[] = ['drums', 'percussion', 'bass', 'chords', 'pad', 'lead', 'counter', 'arp', 'texture', 'transitions'];
+const without = (...out: Role[]) => ALL.filter((r) => !out.includes(r));
+
+export const STYLE: Record<StyleId, Style> = {
+  rap: {
+    label: 'Rap', about: 'Hard drums on two and four, short stabs and a heavy sub, with the middle left free for a voice.', genre: 'rnb',
+    bpm: [80, 105, 92], tonics: [0, 2, 5, 7, 9, 11], dark: ['minor', 'phrygian', 'harmonic'], light: ['dorian', 'mixolydian'],
+    usual: { mood: 'aggressive', energy: 0.7, complexity: 0.4, swing: 0.12, seconds: 150, bassWeight: 0.7, drumVariation: 0.5, melodyComplexity: 0.35 },
+    roles: without('arp', 'texture'),
+    sounds: {
+      drums: 'deepboom:dark,mysterious,chill trap:aggressive,energetic studio', percussion: 'hands deepboom', bass: 'bass-boom-short bass-sub-warm:chill,romantic,dreamy bass-boom-bright:aggressive,energetic',
+      chords: 'strings-short:dark,cinematic,aggressive brass-stab:aggressive,energetic,uplifting piano-staccato:dark,mysterious keys-poly', pad: 'strings-low:dark,cinematic choir-low:dark,mysterious pad-hollow strings-warm:uplifting,romantic',
+      lead: 'strings-pluck:dark,mysterious,cinematic piano-upright brass-eighties:aggressive,energetic lead-square', counter: 'horn:cinematic,uplifting cello bell-fm-dark:dark,mysterious', arp: 'harpsi-single pluck-square', texture: 'pad-tremble fx-wind', transitions: 'kit-orchestra kit-studio',
+    },
+    forms: RAP_FORMS, cycle: 'v16 h8', plays: SONG,
+    harmony: { minor: ['1 1 6 5', '1 6 1 5', '1 1 4 5', '1 7 6 5', '1 6'], major: ['1 1 4 5', '1 7 4 1', '6 4 1 5'], bars: 1, rich: 0 },
+    backbeat: [4, 12, 20, 28], loose: 0.08, late: { snare: 0, hat: 0 }, bass: 'boom',
+    comp: { verse: ['hits', 'hitsTwo'], hook: ['stabs', 'hitsTwo', 'eighths'] }, arp: 120,
+    lead: { cells: ['3 3 2', '2 2 4', '-2 2 2 2', '2 1 1 4', '4 4', '4 -4', '1 1 2 4'], middle: 69, gate: 0.7 },
+    duck: 0, sweep: ['chords'], reverb: { size: 70, decay: 1.1, damp: 5000 }, delay: { steps: 3, feedback: 22 },
+    fx: { drums: [['compressor', { threshold: -16, ratio: 2.5, attack: 22, release: 90, makeup: 1.5 }]], chords: [['tube', { drive: 6, mix: 40 }]], master: [['compressor', { threshold: -14, ratio: 1.6, attack: 30, release: 180 }]] },
+  },
+  trap: {
+    label: 'Trap', about: 'Half-time snare on three, rolling hi-hats and a long 808 that moves with the kick.', genre: 'rnb',
+    bpm: [125, 170, 142], tonics: [0, 1, 2, 4, 5, 6, 7], dark: ['minor', 'harmonic', 'phrygian'], light: ['minor', 'dorian', 'major'],
+    usual: { mood: 'dark', energy: 0.65, complexity: 0.45, swing: 0, seconds: 150, bassWeight: 0.75, drumVariation: 0.6, melodyComplexity: 0.45 },
+    roles: without('arp'),
+    sounds: {
+      drums: 'trap deepboom:chill,dreamy,melancholic,romantic', percussion: 'hands trap', bass: 'bass-boom bass-boom-deep:dreamy,chill,melancholic,cinematic bass-boom-dirty:aggressive,energetic',
+      chords: 'piano-felt:melancholic,dreamy,chill,cinematic piano-drone:dark,mysterious,cinematic ep-glass:dreamy,chill,romantic strings-warm:cinematic,uplifting ep-bell-keys', pad: 'pad-dark:dark,aggressive pad-hollow choir-oo:dreamy,cinematic,mysterious pad-air:chill,dreamy',
+      lead: 'bell-fm-dark:dark,mysterious,aggressive music-box:dark,dreamy,melancholic flute:chill,mysterious,romantic gtr-nylon:melancholic,romantic pluck-glass celesta:cinematic', counter: 'strings-ensemble:cinematic,uplifting,dark lead-whistle:aggressive,energetic choir-ee:mysterious,dark vibraphone-bowed',
+      arp: 'harp pluck-fm-soft', texture: 'fx-wind:dark,mysterious,cinematic pad-space fx-surf:chill,dreamy', transitions: 'kit-trap kit-orchestra:cinematic,dark',
+    },
+    forms: RAP_FORMS, cycle: 'v16 h8', plays: SONG,
+    harmony: { minor: ['1 6 1 5', '1 6', '1 1 6 5', '1 4 6 5', '1 7 6 5', '1 3 6 5', '6 7 1 1'], major: ['1 6 4 5', '4 5 6 6', '6 4 1 5'], bars: 2, rich: 0 },
+    backbeat: [8, 24], loose: 0, late: { snare: 0, hat: 0 }, bass: 'boom',
+    comp: { verse: ['broken', 'held', 'ballad'], hook: ['broken', 'ballad', 'lowhigh'] }, arp: 240,
+    lead: { cells: ['3 3 2', '2 2 4', '2 2 2 2', '4 2 2', '-2 2 2 2', '6 2', '8', '3 1 4', '4 -4'], middle: 76, gate: 0.85 },
+    duck: 0, sweep: ['chords', 'pad'], reverb: { size: 130, decay: 2.6, predelay: 24, damp: 5200 }, delay: { steps: 6, feedback: 34 },
+    fx: { bass: [['tube', { drive: 8, mix: 35 }]], lead: [['chorus', { mix: 18 }]], master: [['compressor', { threshold: -13, ratio: 1.5, attack: 35, release: 150 }]] },
+  },
+  drill: {
+    label: 'Drill', about: 'Gliding 808s, hats in threes that never sit on the beat, and a second snare that comes late.', genre: 'rnb',
+    bpm: [136, 150, 142], tonics: [0, 1, 2, 3, 5, 7, 8], dark: ['phrygian', 'minor', 'harmonic'], light: ['minor', 'dorian'],
+    usual: { mood: 'dark', energy: 0.75, complexity: 0.5, swing: 0, seconds: 150, bassWeight: 0.8, drumVariation: 0.6, melodyComplexity: 0.45 },
+    roles: without('arp'),
+    sounds: {
+      drums: 'trap deepboom:mysterious,melancholic', percussion: 'trap hands', bass: 'bass-boom-slide',
+      chords: 'piano-warm strings-short:dark,aggressive,cinematic piano-staccato:aggressive,energetic choir-oo:mysterious,melancholic,cinematic gtr-nylon:melancholic,romantic', pad: 'choir-low:dark,mysterious,aggressive strings-tremolo:cinematic,dark pad-dark pad-voices:melancholic,dreamy',
+      lead: 'strings-spiccato:dark,aggressive,cinematic piano-glassy bell-fm-dark:dark,mysterious violin:melancholic,cinematic kalimba:chill,mysterious', counter: 'choir-ee cello:melancholic,cinematic,romantic bell-fm-ice:dark,mysterious', arp: 'harpsi-single pluck-glass', texture: 'fx-wind pad-tremble:dark,mysterious', transitions: 'kit-trap kit-orchestra',
+    },
+    forms: RAP_FORMS, cycle: 'v16 h8', plays: SONG,
+    harmony: { minor: ['1 6 1 2', '1 2 1 7', '1 6 4 5', '1 4 1 5', '1 1 6 7', '1 6'], major: ['6 4 1 5', '1 6 4 5'], bars: 2, rich: 0 },
+    backbeat: [8, 28], loose: 0, late: { snare: 0, hat: 0 }, bass: 'slide',
+    comp: { verse: ['ballad', 'held', 'hits'], hook: ['lowhigh', 'ballad', 'hitsTwo'] }, arp: 240,
+    lead: { cells: ['3 3 2', '2 2 2 2', '3 2 3', '-2 3 3', '2 3 3', '4 4', '3 3 1 1'], middle: 74, gate: 0.7 },
+    duck: 0, sweep: ['chords', 'pad'], reverb: { size: 110, decay: 2, damp: 4800 }, delay: { steps: 3, feedback: 28 },
+    fx: { bass: [['tube', { drive: 10, mix: 40 }]], master: [['compressor', { threshold: -13, ratio: 1.5, attack: 35, release: 150 }]] },
+  },
+  freestyle: {
+    label: 'Freestyle', about: 'One steady loop that changes little, with plenty of room to rap or sing over.', genre: 'rnb',
+    bpm: [78, 104, 88], tonics: [0, 2, 3, 5, 7, 9, 10], dark: ['minor', 'dorian'], light: ['dorian', 'mixolydian', 'major'],
+    usual: { mood: 'chill', energy: 0.5, complexity: 0.35, swing: 0.3, seconds: 180, bassWeight: 0.6, drumVariation: 0.25, melodyComplexity: 0.25 },
+    roles: ['drums', 'percussion', 'bass', 'chords', 'pad', 'lead', 'texture'],
+    sounds: {
+      drums: 'seventies studio:energetic,uplifting deepboom:dark,mysterious', percussion: 'hands', bass: 'bass-finger bass-round:dark,mysterious bass-sub-warm:chill,dreamy',
+      chords: 'ep-tine ep-reed:dark,aggressive piano-warm:melancholic,romantic,uplifting gtr-jazzbox:chill,mysterious', pad: 'strings-machine pad-warm organ-flutes:uplifting,chill',
+      lead: 'gtr-clean vibraphone:chill,dreamy trumpet-muted:mysterious,dark,melancholic flute:uplifting,romantic', counter: 'sax-tenor ep-mellow', arp: 'pluck-fm-soft', texture: 'fx-surf fx-wind', transitions: 'kit-seventies kit-studio',
+    },
+    forms: ['v4', 'v8', 'i4 v8', 'i4 v16', 'i4 v16 h4', 'i4 v16 h4 v16 h4', 'i4 v16 h4 v16 h4 v16 o4', 'i4 v16 h8 v16 h8 v16 h8 v16 o4'], cycle: 'v16 h4',
+    plays: { ...SONG, intro: { chords: 0, texture: 0, drums: 0.35, lead: 0.7 }, verse: { drums: 0, bass: 0, chords: 0, texture: 0, pad: 0.6, percussion: 0.45 }, hook: { drums: 0, bass: 0, chords: 0, lead: 0, pad: 0.2, counter: 0.5, percussion: 0.3, texture: 0, transitions: 0 }, outro: { chords: 0, drums: 0.2, texture: 0, bass: 0.5 } },
+    harmony: { minor: ['1 4', '1 7', '1 6 4 5', '1 4 1 7'], major: ['1 4', '2 5', '1 6 2 5'], bars: 1, rich: 1 },
+    backbeat: [4, 12, 20, 28], loose: 0.2, late: { snare: 6, hat: 2 }, bass: 'live',
+    comp: { verse: ['chops', 'laidback'], hook: ['chops', 'rhodes'] }, arp: 240,
+    lead: { cells: ['-4 4', '-2 2 4', '3 3 2', '4 -4', '-4 2 2', '8'], middle: 70, gate: 0.8 },
+    duck: 0, sweep: [], reverb: { size: 60, decay: 1, damp: 5000 }, delay: { steps: 6, feedback: 24 },
+    fx: { drums: [['tape', { drive: 6, mix: 60 }]], master: [['compressor', { threshold: -14, ratio: 1.6, attack: 30, release: 200 }]] },
+  },
+  boombap: {
+    label: 'Boom bap', about: 'Swung sixteenths on a dusty kit, chopped keys and an upright bass.', genre: 'rnb',
+    bpm: [82, 98, 90], tonics: [0, 2, 3, 5, 7, 9, 10], dark: ['minor', 'dorian'], light: ['dorian', 'mixolydian'],
+    usual: { mood: 'chill', energy: 0.6, complexity: 0.5, swing: 0.55, seconds: 160, bassWeight: 0.55, drumVariation: 0.5, melodyComplexity: 0.4 },
+    roles: without('arp', 'pad'),
+    sounds: {
+      drums: 'dusty seventies:uplifting,energetic,romantic', percussion: 'hands', bass: 'bass-upright bass-mute:dark,aggressive bass-finger:uplifting,energetic',
+      chords: 'piano-upright ep-bark:energetic,aggressive ep-reed:dark,mysterious organ-jazz:uplifting,chill vibraphone-dry:mysterious,dreamy', pad: 'strings-machine strings-muted:dark,melancholic',
+      lead: 'trumpet-muted:mysterious,melancholic,dark flute sax-tenor:romantic,chill vibraphone:chill,dreamy gtr-jazzbox', counter: 'trombone:energetic,uplifting horn strings-pluck:dark,mysterious', arp: 'harp', texture: 'fx-surf fx-static:dark,mysterious', transitions: 'kit-dusty',
+    },
+    forms: RAP_FORMS, cycle: 'v16 h8', plays: SONG,
+    harmony: { minor: ['1 4', '1 6 4 5', '1 4 7 3', '1 1 4 5', '4 1'], major: ['1 4', '2 5 1 6', '1 6 2 5'], bars: 1, rich: 1, dominant: true },
+    backbeat: [4, 12, 20, 28], loose: 0.25, late: { snare: 8, hat: 2 }, bass: 'live',
+    comp: { verse: ['chops', 'chopsTwo'], hook: ['chopsTwo', 'chops', 'stabs'] }, arp: 240,
+    lead: { cells: ['-2 2 4', '3 1 4', '1 1 2 4', '-4 2 2', '2 2 4', '3 3 2', '6 2'], middle: 70, gate: 0.75 },
+    duck: 0, sweep: ['chords'], reverb: { size: 45, decay: 0.8, damp: 4000, early: 65 }, delay: { steps: 4, feedback: 18 },
+    fx: { drums: [['tape', { drive: 12, mix: 80 }], ['compressor', { threshold: -20, ratio: 3, attack: 18, release: 110, makeup: 3 }]], chords: [['lofi', { mix: 45, hiss: 12, crackle: 20, wow: 25, highcut: 8500 }]], master: [['tape', { drive: 4, mix: 50 }], ['compressor', { threshold: -14, ratio: 1.7, attack: 30, release: 180 }]] },
+  },
+  hiphop: {
+    label: 'Hip-hop', about: 'Warm electric keys, a live bass and a groove with ghost notes.', genre: 'rnb',
+    bpm: [84, 110, 95], tonics: [0, 2, 3, 5, 7, 8, 10], dark: ['minor', 'dorian'], light: ['major', 'dorian', 'mixolydian'],
+    usual: { mood: 'uplifting', energy: 0.6, complexity: 0.5, swing: 0.32, seconds: 160, bassWeight: 0.6, drumVariation: 0.5, melodyComplexity: 0.45 },
+    roles: without('texture'),
+    sounds: {
+      drums: 'seventies studio:uplifting,energetic deepboom:dark,chill,mysterious', percussion: 'hands', bass: 'bass-funk-synth:energetic,aggressive bass-finger bass-round:dark,chill,mysterious',
+      chords: 'ep-bark ep-tine:chill,romantic,dreamy clav-funk:energetic,aggressive organ-jazz:uplifting piano-warm:melancholic,cinematic', pad: 'strings-warm organ-flutes:uplifting,chill pad-warm',
+      lead: 'brass-section:energetic,uplifting,aggressive lead-saw-high:dark,chill,mysterious gtr-funk flute:dreamy,romantic,melancholic', counter: 'sax-tenor strings-pluck gtr-neck:chill,romantic', arp: 'ep-glass pluck-tropical:uplifting', texture: 'fx-surf', transitions: 'kit-seventies kit-studio',
+    },
+    forms: RAP_FORMS, cycle: 'v16 h8', plays: SONG,
+    harmony: { minor: ['1 4 7 3', '1 7 6 5', '1 4', '6 7 1 1', '1 6 3 7'], major: ['1 6 2 5', '4 3 2 1', '1 4', '2 5 1 6'], bars: 1, rich: 1, dominant: true },
+    backbeat: [4, 12, 20, 28], loose: 0.18, late: { snare: 4, hat: 0 }, bass: 'live',
+    comp: { verse: ['laidback', 'chops'], hook: ['rhodes', 'chopsTwo', 'laidback'] }, arp: 240,
+    lead: { cells: ['3 3 2', '1 1 2 4', '-2 2 2 2', '2 1 1 4', '3 1 4', '4 -4', '2 2 1 1 2'], middle: 72, gate: 0.65 },
+    duck: 0, sweep: ['chords'], reverb: { size: 60, decay: 1.2, damp: 6000 }, delay: { steps: 6, feedback: 24 },
+    fx: { drums: [['compressor', { threshold: -18, ratio: 2.5, attack: 22, release: 110, makeup: 2 }]], chords: [['phaser', { mix: 16, rate: 0.2 }]], master: [['compressor', { threshold: -14, ratio: 1.6, attack: 30, release: 180 }]] },
+  },
+  lofi: {
+    label: 'Lo-fi', about: 'Jazzy sevenths, lazy drums behind the beat, and the wear of an old tape.', genre: 'lofi',
+    bpm: [66, 92, 78], tonics: [0, 2, 3, 5, 7, 8, 10], dark: ['dorian', 'minor'], light: ['major', 'dorian', 'lydian'],
+    usual: { mood: 'chill', energy: 0.35, complexity: 0.55, swing: 0.45, seconds: 130, bassWeight: 0.5, drumVariation: 0.35, melodyComplexity: 0.35 },
+    roles: without('arp', 'counter'),
+    sounds: {
+      drums: 'dusty brushes:romantic,dreamy', percussion: 'hands dusty', bass: 'bass-upright bass-mute bass-sub-warm:dark,dreamy',
+      chords: 'ep-lofi piano-tape:melancholic,romantic,cinematic ep-mellow gtr-jazzbox:chill,romantic', pad: 'pad-tape pad-nylon strings-muted:melancholic,cinematic',
+      lead: 'pluck-fm-soft vibraphone:dreamy,chill kalimba:chill,mysterious gtr-nylon:romantic,melancholic flute-alto piano-felt:melancholic', counter: 'clarinet ep-toy', arp: 'harp kalimba', texture: 'fx-surf fx-static:mysterious,dark bowl-drone:dreamy', transitions: 'kit-dusty',
+    },
+    forms: SONG_FORMS, cycle: 'v8 h8', plays: { ...SONG, verse: { drums: 0, bass: 0, chords: 0, texture: 0, pad: 0.55, percussion: 0.45 }, outro: { chords: 0, texture: 0, pad: 0, lead: 0.2, drums: 0.5 } },
+    harmony: { minor: ['1 4 7 3', '1 6 4 5', '4 1', '1 3 4 5', '4 5 1 1'], major: ['2 5 1 6', '4 3 2 1', '1 6 2 5', '4 3 6 2', '1 3 4 4'], bars: 1, rich: 2, dominant: true },
+    backbeat: [4, 12, 20, 28], loose: 0.4, late: { snare: 16, hat: 6 }, bass: 'live',
+    comp: { verse: ['rhodes', 'laidback'], hook: ['laidback', 'rhodes', 'chops'] }, arp: 240,
+    lead: { cells: ['-2 2 4', '6 2', '-4 4', '3 3 2', '8', '-4 2 2', '4 -4'], middle: 74, gate: 0.9 },
+    duck: 0.25, sweep: ['chords'], reverb: { size: 50, decay: 1.3, damp: 3800 }, delay: { steps: 6, feedback: 30 },
+    fx: { drums: [['tape', { drive: 12, mix: 85 }], ['eq3', { high: -4, highHz: 7000 }]], chords: [['lofi', { mix: 70, hiss: 14, crackle: 30, wow: 40, flutter: 22 }]], lead: [['vibrato', { depth: 0.12, rate: 3.6 }]], master: [['tape', { drive: 7, speed: 0, mix: 65 }], ['compressor', { threshold: -16, ratio: 1.8, attack: 25, release: 220 }], ['eq3', { high: -2.5, highHz: 9000 }]] },
+  },
+  edm: {
+    label: 'EDM', about: 'Wide synths, a build with a speeding snare and a riser, and a drop that pumps.', genre: 'edm',
+    bpm: [122, 132, 128], tonics: [0, 2, 4, 5, 6, 7, 9], dark: ['minor', 'harmonic'], light: ['major', 'minor', 'mixolydian'],
+    usual: { mood: 'energetic', energy: 0.85, complexity: 0.45, swing: 0, seconds: 170, bassWeight: 0.65, drumVariation: 0.5, melodyComplexity: 0.55 },
+    roles: ALL,
+    sounds: {
+      drums: 'house electro:aggressive,mysterious', percussion: 'house hands', bass: 'bass-wide bass-growl:aggressive bass-trance:uplifting,dreamy,energetic',
+      chords: 'lead-super pluck-saw:uplifting,energetic stab-rave:aggressive,energetic lead-super-dark:dark,aggressive,cinematic', pad: 'pad-super pad-sweep:cinematic,mysterious,dark pad-glass:dreamy,chill',
+      lead: 'lead-super:uplifting,energetic lead-octave lead-sync:aggressive,dark pluck-trance:dreamy,romantic,melancholic lead-fm-bite:aggressive', counter: 'pluck-glass lead-voice:mysterious,energetic strings-octaves:cinematic,uplifting', arp: 'pluck-trance pluck-square pluck-comb:aggressive,dark', texture: 'pad-gate fx-surf pad-space:dark,mysterious', transitions: 'fx-riser fx-sweep',
+    },
+    forms: DANCE_FORMS, cycle: 'k8 u4 d16',
+    plays: { ...CLUB, intro: { drums: 0.3, chords: 0, pad: 0.2, arp: 0.2, texture: 0, transitions: 0 }, verse: { drums: 0, bass: 0, chords: 0, arp: 0.35, texture: 0, pad: 0.4, percussion: 0.5 }, build: { ...SONG.build, arp: 0.1, lead: 0.6 } },
+    harmony: { minor: ['6 7 1 1', '1 6 3 7', '6 4 1 7', '1 3 7 6', '4 6 1 7'], major: ['6 4 1 5', '1 5 6 4', '4 5 6 6', '4 1 5 6'], bars: 1, rich: 0 },
+    backbeat: [4, 12, 20, 28], loose: 0, late: { snare: 0, hat: 0 }, bass: 'driven',
+    comp: { verse: ['held', 'halves'], hook: ['anthem', 'push', 'gated'] }, arp: 120,
+    lead: { cells: ['3 3 2', '2 2 2 2', '2 1 1 4', '3 1 4', '1 1 2 2 2', '3 3 1 1', '4 2 2'], middle: 76, gate: 0.75 },
+    duck: 0.9, sweep: ['chords', 'pad', 'arp'], reverb: { size: 140, decay: 2.8, damp: 8000, lowcut: 250 }, delay: { steps: 3, feedback: 38 },
+    fx: { bass: [['tube', { drive: 6, mix: 30 }]], chords: [['imager', { width: 130, bassTo: 200 }]], master: [['compressor', { threshold: -13, ratio: 1.8, attack: 20, release: 100 }]] },
+  },
+  house: {
+    label: 'House', about: 'Four on the floor, open hats between the beats, a bass off the beat and chord stabs.', genre: 'edm',
+    bpm: [118, 128, 123], tonics: [0, 2, 4, 5, 7, 9, 10], dark: ['minor', 'dorian'], light: ['dorian', 'major', 'mixolydian'],
+    usual: { mood: 'uplifting', energy: 0.7, complexity: 0.5, swing: 0.18, seconds: 190, bassWeight: 0.6, drumVariation: 0.5, melodyComplexity: 0.4 },
+    roles: without('counter'),
+    sounds: {
+      drums: 'house', percussion: 'hands', bass: 'bass-house bass-garage:chill,uplifting,romantic bass-fm-hollow:dark,mysterious,melancholic',
+      chords: 'keys-house-stab organ-house:uplifting,energetic ep-bell-keys:chill,dreamy,romantic organ-nineties:energetic,aggressive piano-honky:uplifting,energetic stab-techno:dark,mysterious', pad: 'strings-machine pad-warm pad-hollow:dark,mysterious',
+      lead: 'pluck-square lead-voice:mysterious,energetic,dark lead-octave:energetic,uplifting,aggressive flute:chill,romantic,dreamy vibraphone:chill', counter: 'strings-pluck ep-glass', arp: 'pluck-fm-ping pluck-tropical:uplifting,chill,romantic', texture: 'fx-surf pad-air', transitions: 'fx-sweep fx-riser:energetic,aggressive',
+    },
+    forms: ['d4', 'd8', 'i4 d8', 'i8 d16', 'i8 v8 d16 o8', 'i8 v8 k8 d16 o8', 'i8 v16 d16 k8 u4 d16 o8', 'i16 v16 d16 k16 u8 d16 o16'], cycle: 'v16 k8 d16', plays: CLUB,
+    harmony: { minor: ['1 4', '1 7 4 1', '1 6 4 5', '1 1 4 7', '4 5 1 1'], major: ['1 6 2 5', '4 3 2 1', '1 4', '6 4 1 5'], bars: 2, rich: 1 },
+    backbeat: [4, 12, 20, 28], loose: 0.05, late: { snare: 0, hat: 0 }, bass: 'offbeat',
+    comp: { verse: ['offbeat', 'organ'], hook: ['organ', 'stabs', 'push'] }, arp: 120,
+    lead: { cells: ['-2 2 2 2', '3 3 2', '-2 1 1 2 2', '-4 2 2', '2 1 1 4', '-1 2 1 4'], middle: 73, gate: 0.55 },
+    duck: 0.6, sweep: ['chords', 'pad', 'arp'], reverb: { size: 80, decay: 1.5, damp: 7000, lowcut: 220 }, delay: { steps: 3, feedback: 36 },
+    fx: { drums: [['compressor', { threshold: -16, ratio: 2, attack: 25, release: 90, makeup: 1 }]], master: [['compressor', { threshold: -14, ratio: 1.7, attack: 25, release: 110 }]] },
+  },
+  techno: {
+    label: 'Techno', about: 'A driven kick, a rolling bass and hardly any chords, changing slowly over long sections.', genre: 'edm',
+    bpm: [126, 145, 133], tonics: [0, 2, 4, 5, 7, 9, 11], dark: ['phrygian', 'minor'], light: ['minor', 'dorian'],
+    usual: { mood: 'dark', energy: 0.8, complexity: 0.3, swing: 0, seconds: 220, bassWeight: 0.65, drumVariation: 0.45, melodyComplexity: 0.3 },
+    roles: without('counter'),
+    sounds: {
+      drums: 'techno industrial:aggressive house:uplifting,chill', percussion: 'techno industrial:dark,aggressive hands:chill,uplifting,mysterious', bass: 'bass-techno bass-acid-saw:aggressive,energetic bass-fm-donk:uplifting,energetic',
+      chords: 'stab-techno', pad: 'pad-dark pad-space:mysterious,dreamy,cinematic pad-fm-metal:dark,aggressive', lead: 'pluck-fm-ping pluck-resonant:energetic,uplifting,chill bass-acid-square:aggressive,energetic lead-resonant', counter: 'fx-sonar bell-fm-dark',
+      arp: 'pluck-fm-ping pluck-comb:dark,aggressive pluck-square', texture: 'pad-fm-metal:dark,aggressive fx-wind bowl-drone:mysterious,dreamy', transitions: 'fx-sweep fx-riser',
+    },
+    forms: ['d4', 'd8', 'i8 d8', 'i8 d16', 'i16 v16 u8 d16', 'i16 v16 k8 u8 d16 o8', 'i16 v16 u8 d16 k16 u8 d16 o16', 'i16 v16 v16 u8 d16 k16 u16 d16 d16 o16'], cycle: 'k16 u8 d16',
+    plays: { ...CLUB, verse: { drums: 0, bass: 0, percussion: 0.2, texture: 0, arp: 0.6, transitions: 0 }, drop: { drums: 0, bass: 0, percussion: 0.1, chords: 0, lead: 0.15, arp: 0.35, texture: 0, pad: 0.75, transitions: 0 }, build: { drums: 0, chords: 0.3, texture: 0, bass: 0, arp: 0.3, pad: 0.4, transitions: 0 }, breakdown: { pad: 0, chords: 0.1, texture: 0, arp: 0.3, lead: 0.5, transitions: 0 } },
+    harmony: { minor: ['1', '1 1 1 2', '1 1 1 7', '1 1 6 6'], major: ['1', '1 1 7 7', '1 1 1 2'], bars: 4, rich: 0 },
+    backbeat: [4, 12, 20, 28], loose: 0, late: { snare: 0, hat: 0 }, bass: 'rolling',
+    comp: { verse: ['dub'], hook: ['dub', 'dubTwo'] }, arp: 120,
+    lead: { cells: ['3 3 2', '-2 1 1 2 2', '2 1 2 1 2', '-3 1 4', '1 2 1 2 2', '-1 1 2 4'], middle: 64, gate: 0.5 },
+    duck: 0.6, sweep: ['chords', 'pad', 'arp', 'lead'], reverb: { size: 180, decay: 3.6, damp: 4200, lowcut: 300 }, delay: { steps: 3, feedback: 52 },
+    fx: { drums: [['tube', { drive: 8, mix: 35 }]], lead: [['overdrive', { drive: 8, mix: 25, level: -2 }]], master: [['compressor', { threshold: -13, ratio: 1.8, attack: 25, release: 100 }]] },
+  },
+  electropop: {
+    label: 'Electropop', about: 'Bright synths, a bouncing bass and a tune you can sing, in verses and choruses.', genre: 'pop',
+    bpm: [98, 126, 112], tonics: [0, 2, 4, 5, 7, 9, 11], dark: ['minor', 'dorian'], light: ['major', 'mixolydian', 'lydian'],
+    usual: { mood: 'uplifting', energy: 0.7, complexity: 0.45, swing: 0, seconds: 180, bassWeight: 0.55, drumVariation: 0.45, melodyComplexity: 0.5 },
+    roles: without('texture'),
+    sounds: {
+      drums: 'electro studio:romantic,chill,uplifting house:energetic,uplifting', percussion: 'house hands', bass: 'bass-pulse bass-funk-synth:energetic,uplifting bass-rubber:chill,mysterious',
+      chords: 'keys-poly keys-square:dreamy,mysterious,melancholic stab-synthwave:energetic,aggressive,dark ep-ballad:romantic,melancholic', pad: 'pad-pulse pad-warm:romantic,chill pad-polar:dreamy,melancholic,mysterious',
+      lead: 'lead-square lead-saw:energetic,aggressive lead-fm-clean:uplifting,dreamy lead-soft:romantic,chill,melancholic pluck-saw:energetic,uplifting', counter: 'pluck-glass keys-digital lead-whistle:dreamy,romantic', arp: 'pluck-square pluck-fm-string keys-chip:energetic,uplifting', texture: 'pad-air', transitions: 'fx-sweep fx-riser',
+    },
+    forms: SONG_FORMS, cycle: 'v8 h8', plays: { ...SONG, verse: { ...SONG.verse, arp: 0.35 } },
+    harmony: { minor: MINOR_LOOPS, major: MAJOR_LOOPS, bars: 1, rich: 0, contrast: true },
+    backbeat: [4, 12, 20, 28], loose: 0, late: { snare: 0, hat: 0 }, bass: 'bounce',
+    comp: { verse: ['eighths', 'halves', 'held'], hook: ['push', 'anthem', 'eighths'] }, arp: 120,
+    lead: { cells: ['2 2 4', '3 3 2', '2 2 2 2', '4 2 2', '3 1 4', '2 1 1 4', '-2 2 2 2', '6 2'], middle: 74, gate: 0.85 },
+    duck: 0.4, sweep: ['chords', 'arp'], reverb: { size: 90, decay: 1.7, damp: 8500, lowcut: 220 }, delay: { steps: 6, feedback: 30 },
+    fx: { chords: [['chorus', { mix: 24 }]], lead: [['doubler', { mix: 18 }]], master: [['compressor', { threshold: -14, ratio: 1.7, attack: 25, release: 120 }]] },
+  },
+  synthwave: {
+    label: 'Synthwave', about: 'A pulsing bass in eighths, a huge gated snare and glowing analogue chords.', genre: 'edm',
+    bpm: [80, 118, 100], tonics: [0, 2, 4, 5, 6, 7, 9], dark: ['minor', 'phrygian'], light: ['minor', 'major', 'dorian'],
+    usual: { mood: 'dreamy', energy: 0.65, complexity: 0.4, swing: 0, seconds: 190, bassWeight: 0.6, drumVariation: 0.4, melodyComplexity: 0.5 },
+    roles: without('percussion', 'texture'),
+    sounds: {
+      drums: 'gated', percussion: 'gated hands', bass: 'bass-pulse bass-three-osc:dark,aggressive,cinematic bass-fm-solid:uplifting,energetic',
+      chords: 'stab-synthwave pad-super:dreamy,cinematic,uplifting keys-digital:romantic,chill brass-eighties:energetic,aggressive,uplifting', pad: 'pad-pulse pad-warm pad-sweep:dark,mysterious,cinematic',
+      lead: 'lead-solo lead-fm-bite:energetic,aggressive lead-saw lead-brassy:uplifting,cinematic,romantic', counter: 'bell-fm pad-polar:dreamy', arp: 'pluck-fm-string pluck-saw keys-square:dark,mysterious', texture: 'pad-space fx-wind', transitions: 'fx-sweep fx-riser',
+    },
+    forms: SONG_FORMS, cycle: 'v8 h8', plays: { ...SONG, intro: { chords: 0, pad: 0, arp: 0, bass: 0.5, texture: 0, drums: 0.75, transitions: 0 }, verse: { ...SONG.verse, arp: 0.25, pad: 0.3 } },
+    harmony: { minor: ['1 6 3 7', '1 7 6 7', '6 7 1 1', '1 6 7 5', '4 6 1 7'], major: ['1 5 6 4', '4 5 6 6', '1 3 4 5'], bars: 2, rich: 0, contrast: true },
+    backbeat: [4, 12, 20, 28], loose: 0, late: { snare: 0, hat: 0 }, bass: 'pulse',
+    comp: { verse: ['held', 'halves'], hook: ['anthem', 'gated', 'spread'] }, arp: 120,
+    lead: { cells: ['4 4', '6 2', '3 3 2', '4 2 2', '8', '2 2 4', '2 1 1 4'], middle: 74, gate: 0.95 },
+    duck: 0.35, sweep: ['arp', 'pad', 'chords'], reverb: { size: 150, decay: 2.9, damp: 7500, lowcut: 200 }, delay: { steps: 3, feedback: 40 },
+    fx: { bass: [['chorus', { mix: 12, width: 30 }]], chords: [['chorus', { mix: 40 }]], lead: [['chorus', { mix: 25 }]], master: [['tape', { drive: 4, mix: 50 }], ['compressor', { threshold: -14, ratio: 1.7, attack: 25, release: 140 }]] },
+  },
+  rnb: {
+    label: 'R&B', about: 'Ninth chords on soft keys, a deep bass and light, late drums.', genre: 'rnb',
+    bpm: [62, 98, 76], tonics: [1, 3, 5, 6, 8, 10, 0], dark: ['minor', 'dorian'], light: ['major', 'dorian', 'lydian'],
+    usual: { mood: 'romantic', energy: 0.45, complexity: 0.65, swing: 0.28, seconds: 170, bassWeight: 0.6, drumVariation: 0.5, melodyComplexity: 0.5 },
+    roles: without('texture', 'arp'),
+    sounds: {
+      drums: 'deepboom studio:uplifting,energetic', percussion: 'hands deepboom', bass: 'bass-sub-warm bass-boom-deep:dark,dreamy,mysterious bass-fretless:romantic,chill bass-round',
+      chords: 'ep-ballad ep-glass:dreamy,chill ep-mellow ep-phase:mysterious,dark piano-warm:romantic,melancholic,uplifting', pad: 'pad-nylon strings-warm:romantic,cinematic,melancholic choir-oo:dreamy,mysterious pad-air',
+      lead: 'gtr-neck lead-soft:dreamy,chill sax-soprano:romantic lead-whistle:mysterious,dark ep-bell-keys gtr-nylon:romantic,melancholic', counter: 'vibraphone strings-pluck flute-alto:romantic,chill', arp: 'harp pluck-fm-soft', texture: 'fx-surf', transitions: 'kit-deepboom kit-studio',
+    },
+    forms: SONG_FORMS, cycle: 'v8 h8', plays: SONG,
+    harmony: { minor: ['1 4 7 3', '6 7 1 1', '4 5 1 1', '1 6 4 5', '6 5 1 4'], major: ['4 3 2 1', '2 5 1 6', '4 5 3 6', '1 3 4 5', '4 3 6 2'], bars: 1, rich: 2, contrast: true, dominant: true },
+    backbeat: [4, 12, 20, 28], loose: 0.2, late: { snare: 10, hat: 0 }, bass: 'live',
+    comp: { verse: ['rhodes', 'rootless'], hook: ['laidback', 'rootless', 'spread'] }, arp: 120,
+    lead: { cells: ['-2 2 4', '1 1 2 4', '3 3 2', '-2 1 1 4', '6 2', '2 1 1 2 2', '4 -4'], middle: 74, gate: 0.9 },
+    duck: 0.15, sweep: ['pad'], reverb: { size: 110, decay: 2.1, predelay: 30, damp: 6000 }, delay: { steps: 6, feedback: 30 },
+    fx: { chords: [['tremolo', { rate: 3.2, depth: 18, pan: 60 }], ['chorus', { mix: 20 }]], master: [['compressor', { threshold: -15, ratio: 1.6, attack: 30, release: 200 }]] },
+  },
+  experimental: {
+    label: 'Experimental', about: 'Uneven rhythms, odd sounds and unexpected chords around one steady pulse.', genre: 'cinematic',
+    bpm: [84, 150, 108], tonics: [0, 1, 3, 4, 6, 8, 10, 11], dark: ['phrygian', 'harmonic', 'minor'], light: ['lydian', 'dorian'],
+    usual: { mood: 'mysterious', energy: 0.6, complexity: 0.7, swing: 0, seconds: 160, bassWeight: 0.55, drumVariation: 0.7, melodyComplexity: 0.6 },
+    roles: ALL,
+    sounds: {
+      drums: 'industrial:dark,aggressive electro chip:uplifting,energetic deepboom:chill,dreamy,melancholic', percussion: 'orchestra:cinematic,mysterious industrial chip:energetic hands', bass: 'bass-noise bass-reese-notch:dark,aggressive bass-log:chill,mysterious bass-pwm',
+      chords: 'glass-harp bell-fm-ice:cinematic,dark gtr-harmonics:chill,dreamy,romantic ep-hollow stab-techno:dark,aggressive', pad: 'pad-fm-metal:dark,aggressive pad-space pad-notch pad-voices:dreamy,romantic,cinematic',
+      lead: 'gamelan lead-theremin:mysterious,dreamy,cinematic pluck-reversed kalimba-buzz:chill,mysterious lead-chip-arp:energetic,aggressive', counter: 'singing-bowl pluck-resonant voice-solo:dreamy,cinematic', arp: 'pluck-wood pluck-comb:aggressive,dark glockenspiel', texture: 'fx-robot:energetic,aggressive bowl-drone fx-static:dark,aggressive fx-sonar', transitions: 'fx-drop fx-sweep',
+    },
+    forms: SONG_FORMS, cycle: 'v8 h8', plays: { ...SONG, verse: { ...SONG.verse, arp: 0.35, pad: 0.35 } },
+    harmony: { minor: ['1 2', '1 4 2 1', '1 7 2 6', '1 6 2 5', '1 3 2 6'], major: ['1 2', '1 2 7 2', '1 3 2 6', '1 7 2 5'], bars: 2, rich: 1, contrast: true },
+    backbeat: [12, 28], loose: 0.1, late: { snare: 0, hat: 0 }, bass: 'odd',
+    comp: { verse: ['odd', 'held'], hook: ['oddTwo', 'odd'] }, arp: 120,
+    lead: { cells: ['3 2 3', '-1 3 4', '5 3', '-3 2 3', '1 2 2 3', '7 1', '3 -2 3'], middle: 75, gate: 0.8 },
+    duck: 0.3, sweep: ['pad', 'arp', 'texture'], reverb: { size: 190, decay: 4.5, damp: 6000, lowcut: 200 }, delay: { steps: 5, feedback: 48 },
+    fx: { percussion: [['bitcrusher', { bits: 10, rate: 16000, mix: 30 }]], arp: [['phaser', { mix: 35, rate: 0.15 }]], chords: [['flanger', { mix: 25, rate: 0.08 }]], master: [['compressor', { threshold: -14, ratio: 1.6, attack: 30, release: 160 }]] },
+  },
+};
+
+// ---------- moods ----------
+
+export interface MoodSound {
+  /** Wants the chords of a dark or of a light key. */
+  light: boolean;
+  /** Semitones the tune lies above or below where the style has it. */
+  lift: number;
+  /** Octaves the filters are opened or closed by. */
+  open: number;
+  /** How much more or less goes to the reverb, as a factor. */
+  space: number;
+  /** Added to the loudness of every struck note. */
+  touch: number;
+  /** Share of major chords that is liked in a progression. */
+  major: number;
+  contour: 'arch' | 'rise' | 'fall' | 'wave' | 'level';
+}
+export const MOOD: Record<GenMood, MoodSound> = {
+  dark: { light: false, lift: -4, open: -0.9, space: 1, touch: 0, major: 0.3, contour: 'fall' },
+  melancholic: { light: false, lift: -1, open: -0.5, space: 1.2, touch: -7, major: 0.45, contour: 'fall' },
+  chill: { light: true, lift: -2, open: -0.4, space: 1, touch: -9, major: 0.5, contour: 'wave' },
+  dreamy: { light: true, lift: 3, open: -0.1, space: 1.7, touch: -8, major: 0.6, contour: 'wave' },
+  romantic: { light: true, lift: 0, open: 0, space: 1.3, touch: -5, major: 0.6, contour: 'arch' },
+  uplifting: { light: true, lift: 3, open: 0.5, space: 1.1, touch: 4, major: 0.9, contour: 'rise' },
+  energetic: { light: true, lift: 2, open: 0.7, space: 0.8, touch: 8, major: 0.7, contour: 'rise' },
+  aggressive: { light: false, lift: -3, open: 0.6, space: 0.55, touch: 12, major: 0.3, contour: 'level' },
+  cinematic: { light: false, lift: 0, open: 0.1, space: 1.8, touch: 0, major: 0.55, contour: 'arch' },
+  mysterious: { light: false, lift: 1, open: -0.4, space: 1.6, touch: -5, major: 0.4, contour: 'wave' },
+};
+
+/** What the interface says about a style. */
+export const STYLE_INFO = Object.fromEntries(Object.entries(STYLE).map(([id, s]) => [id, { label: s.label, about: s.about, bpm: { low: s.bpm[0], high: s.bpm[1], usual: s.bpm[2] } }])) as Record<StyleId, { label: string; about: string; bpm: { low: number; high: number; usual: number } }>;
+
+/** The settings a style starts with. Another mood also chooses another kind of key. */
+export function defaultsFor(style: StyleId, mood: GenMood = STYLE[style].usual.mood): GenSettings {
+  const s = STYLE[style];
+  return { style, bpm: s.bpm[2], tonic: s.tonics[0], mode: (MOOD[mood].light ? s.light : s.dark)[0], ...s.usual, mood, roles: [...s.roles], sounds: {}, wants: [] };
+}
