@@ -41,7 +41,7 @@ describe('the save dialog', () => {
     const outcome = await saveFile('x', 'Other', FILE_KINDS.wav), name = typed === 'My Song v1.2' ? 'My Song v1.2.wav' : 'My Song.wav';
     expect(downloads).toEqual([name]);
     expect(file.removed).toBe(true);
-    expect(outcome).toBe(`downloaded as "${name}", because the name in the save dialog did not end in .wav`);
+    expect(outcome).toBe(`downloaded as "${name}" to your downloads, because the name in the save dialog did not end in .wav`);
   });
   it.each([['LOUD.WAV', FILE_KINDS.wav], ['a.midi', FILE_KINDS.midi], ['a.xml', FILE_KINDS.musicxml]] as const)('takes %s as it is', async (typed, kind) => {
     dialog(typed);

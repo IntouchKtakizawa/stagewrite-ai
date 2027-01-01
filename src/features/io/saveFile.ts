@@ -75,7 +75,7 @@ export async function chooseDestination(name: string, kind: FileKind): Promise<D
       download(data, right, kind);
       // It cannot be taken away, so it gets the contents too: an empty file looks like a failed export.
       if (!gone) await fill(handle, data).catch(() => { /* the download has everything */ });
-      return `downloaded as "${right}", because the name in the save dialog did not end in ${kind.extension}`;
+      return `downloaded as "${right}" to your downloads, because the name in the save dialog did not end in ${kind.extension}`;
     },
     async discard() { if (!gone) await removeEmpty(handle); },
   };

@@ -88,7 +88,8 @@ test('every other file is named after the song and is what its name says', async
     if (name.endsWith('.mxl')) {
       await page.keyboard.press('ControlOrMeta+i');
       await page.getByLabel('File to import').setInputFiles({ name: 'other.mxl', mimeType: 'application/octet-stream', buffer: data });
-      await expect(page.getByRole('heading', { name: 'My Song' })).toBeVisible();
+      await expect(page.locator('dialog[open]').getByRole('heading', { name: 'My Song' })).toBeVisible();
+      await expect(page.locator('dialog[open]').getByRole('button', { name: 'Import', exact: true })).toBeEnabled();
       await page.keyboard.press('Escape');
       await expect(page.locator('dialog[open]')).toHaveCount(0);
     }
@@ -129,7 +130,7 @@ test('a name typed without its ending in the save dialog still arrives with it, 
   await pick(page, /Audio/);
   const { name, data } = await save(page);
   expect([name, text(data, 0, 4)]).toEqual(['My Song.wav', 'RIFF']);
-  await expect(page.getByText('Audio downloaded as "My Song.wav", because the name in the save dialog did not end in .wav')).toBeVisible();
+  await expect(page.getByText('Audio downloaded as "My Song.wav" to your downloads, because the name in the save dialog did not end in .wav')).toBeVisible();
   expect(await files()).toEqual([['My Song.wav', 4]]);
   await page.evaluate(() => { (window as unknown as { typed: string }).typed = 'Kept.midi'; });
   await pick(page, /MIDI/);

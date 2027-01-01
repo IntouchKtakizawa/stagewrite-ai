@@ -31,7 +31,8 @@ The browser can also rename a file with `move()`. It is not used: in Chrome 159 
 | MusicXML | `.musicxml` | `.xml` | root element `score-partwise` |
 | Compressed MusicXML | `.mxl` | | `mimetype` first and stored, imported again |
 | Chord chart | `.txt` | | text |
-| Package, backup with sound | `.stagewrite` | | `PK`, `project.json` first |
+| Package of a song | `.stagewrite` | | `PK`, `project.json` first |
+| Backup with sound | `.stagewrite` | | name, and restored again |
 | Song file, backup | `.json` | | parsed |
 
 A browser makes either M4A or Opus, and the dialog offers the one it makes. There is no Ogg Vorbis, raw AAC or PDF export. Scores and lyrics can be printed, and "Save as PDF" in that window belongs to the browser, which also names the file.
