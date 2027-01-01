@@ -1,3 +1,6 @@
+import { afterAll, beforeAll } from 'vitest';
+import { BEHAVIOURS } from './behaviours';
+import { countTakes, humanise as touch } from './human';
 import { describe, expect, it } from 'vitest';
 import type { Family } from '../library/types';
 import { BAR, arrangement, everyBar, follows, mean, play, spread, type Setup, type Written } from './testSong';
@@ -8,6 +11,10 @@ import { EARLIEST } from './types';
 const ms = (n: PerformedNote) => n.play!.shift * 1000;
 const eighths = (bars: number, pitch = (i: number) => 60 + (i * 5) % 12): Written[] => Array.from({ length: bars * 8 }, (_, i) => ({ pitch: pitch(i), tick: i * 240, dur: 200 }));
 // A family that adds nothing of its own, so that only what all share is measured.
+// The shared touch by itself, without what any instrument adds to it.
+const table = BEHAVIOURS as Record<string, (typeof BEHAVIOURS)['electronic']>, was = BEHAVIOURS.electronic;
+beforeAll(() => { table.electronic = { id: 'electronic', params: [], presets: [], perform(part) { const notes = touch(part); countTakes(notes); return notes; } }; });
+afterAll(() => { table.electronic = was; });
 const line = (notes: readonly Written[], o: Setup = {}, family: Family = 'electronic') => play(family, notes, o);
 
 describe('the touch that all players share', () => {

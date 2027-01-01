@@ -24,7 +24,7 @@ function play(list: N[], params: Record<string, number> = {}, o: How = {}): Perf
   const arr: Arrangement = {
     notes, segments: [{ sectionIndex: 0, sectionId: 's', pass: 0, start: 0, length: total }], chords: [], total, timeSig: ts, metres: [{ tick: 0, ts, bar: 0 }],
     ...(o.info && { patches: { t: { type: 'samples', set: `test-${family}`, name: '', params: {} } } }),
-    played: { performance: { ...newPerformance(o.seed ?? 7), channels: { t: { params, ...(o.preset && { preset: o.preset }) } } }, tempo: new TempoMap(o.bpm ?? 110), swing: 0, human: o.human ?? true },
+    played: { performance: { ...newPerformance(o.seed ?? 7), channels: { t: { params, ...(o.preset && { preset: o.preset }) } } }, tempo: new TempoMap(o.bpm ?? 110), swing: 0, pedals: {}, human: o.human ?? true },
   };
   try { return performed(arr).notes; } finally { out?.(); expect(JSON.stringify(notes)).toBe(before); }
 }

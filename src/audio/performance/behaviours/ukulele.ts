@@ -4,7 +4,7 @@ import type { Behaviour } from '../types';
 import { playChords } from './strum';
 
 export const ukulele: Behaviour = {
-  id: 'ukulele',
+  id: 'ukulele', without: ['articulation'],
   params: [
     { id: 'tuning', name: 'Tuning', min: 0, max: UKULELE_TUNINGS.length - 1, def: 0, unit: '', step: 1, options: UKULELE_TUNINGS.map((t) => t.name), group: 'Neck' },
     { id: 'capo', name: 'Capo at fret', min: 0, max: 5, def: 0, unit: '', step: 1, group: 'Neck' },

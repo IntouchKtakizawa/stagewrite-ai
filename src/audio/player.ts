@@ -154,7 +154,7 @@ export class Player {
    */
   perform(n: PerformedNote, time: number, o: { seconds: number; humanize: boolean; earliest: number; offset?: number }) {
     const patch = this.patches[n.channel], { play } = n;
-    if (play && o.offset && (play.noise || play.stroke && o.offset < 0.05)) return;
+    if (play?.noise && o.offset) return;
     const band = !play && o.humanize && !o.offset && (n.channel === 'chords' || n.channel === 'bass' || n.channel === 'drums');
     // A note that is performed says itself when it falls. Joined half way, it is already where it is.
     const t = Math.max(o.earliest, time + (o.offset ? 0 : play ? play.shift : n.delay ?? 0) + (band ? (this.random() - 0.5) * 0.014 : 0));
