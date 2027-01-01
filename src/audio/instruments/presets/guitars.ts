@@ -14,6 +14,7 @@ export const GUITARS: PresetData[] = [
     ['mandolin', 'Modelled mandolin', 'folk double', { ring: 1.4, tone: 80, pick: 86, pluck: 10, course: 0.14, body: B.small, bodyMix: 60, scrape: 30 }, 72],
     ['banjo', 'Modelled banjo', 'bluegrass twang', { ring: 0.8, tone: 74, pick: 92, pluck: 8, body: B.skin, bodyMix: 100, scrape: 30 }, 62],
     ['gtr-resonator', 'Modelled resonator guitar', 'blues metal', { ring: 3, tone: 84, pick: 80, pluck: 9, body: B.gourd, bodyMix: 90, scrape: 20, stiff: 14 }],
+    ['gtr-dust', 'Worn nylon guitar', 'lo-fi boom_bap trap sampled_style', { ring: 1.7, tone: 42, pick: 48, pluck: 24, body: B.classical, bodyMix: 70, cutoff: 1400, drive: 42, course: 0.06, lfoPitch: 0.1, lfoRate: 0.8 }],
   ]),
   ...family(CAT, 'string', 'guitar electric modelled', { release: 0.1, velocity: 75, fvel: 30, pickup: 12, body: B.none }, 55, [
     ['gtr-clean', 'Modelled clean electric', 'clean pop', { ring: 6, tone: 70, pick: 66, pluck: 20, pickup: 26, cutoff: 5200 }],

@@ -17,6 +17,12 @@ export const NEW_EFFECTS: ReadonlySet<string> = new Set(['graphiceq', 'dynamiceq
 export const NEW_SOUNDS: ReadonlySet<string> = new Set([
   'bass-boom-deep', 'bass-boom-short', 'bass-boom-bright', 'bass-boom-slide', 'fx-faller', 'fx-impact', 'fx-drop', 'fx-sweep', 'fx-siren', 'fx-sonar', 'fx-surf', 'fx-static',
   'perc-taiko', 'perc-hand-drum', 'perc-temple', 'perc-pipe',
+  'bass-dust', 'bass-boom-clean', 'bass-boom-punch', 'bass-boom-knock', 'bass-boom-fuzz', 'bass-boom-tear', 'bass-boom-hold', 'bass-boom-stub', 'bass-boom-warm', 'bass-sub-octave', 'bass-sub-short',
+  'bass-deep', 'bass-rumble', 'bass-hard', 'bass-neon', 'bass-silk', 'gtr-dust', 'piano-dust', 'piano-night', 'piano-dance', 'ep-dust', 'ep-silk', 'ep-velvet', 'chords-future',
+  'chords-future-soft', 'chords-deep', 'chords-neon', 'strings-marcato', 'strings-dust', 'strings-night', 'brass-neon', 'brass-dust', 'brass-menace', 'flute-dust', 'choir-stab', 'choir-night', 'voice-cut',
+  'bell-dust', 'bell-night', 'bell-haunt', 'bell-tiny', 'bell-neon', 'lead-buzz', 'lead-neon', 'lead-silk', 'lead-gloss', 'lead-future', 'lead-hoover', 'lead-acid', 'pad-night', 'pad-neon', 'pad-silk',
+  'pad-dust', 'pad-haze', 'pad-gloss', 'pluck-night', 'pluck-drill', 'pluck-future', 'pluck-click', 'arp-neon', 'arp-crystal', 'arp-dark', 'arp-dust', 'arp-silk', 'stab-minor', 'stab-hard', 'stab-orchestra',
+  'fx-riser-noise', 'fx-riser-pulse', 'fx-fall-noise', 'fx-tape-stop', 'fx-swell', 'fx-hit-hard', 'fx-hit-far', 'fx-hiss', 'fx-room', 'fx-rain', 'fx-glitch',
 ]);
 /** Kits that version 4 does not have, each with one of its kits that is nearest. A drum it does not know would be silent there. */
 export const NEW_KITS: Readonly<Record<string, string>> = { drill: 'trap', hardtrap: 'trap', boombap: 'dusty', lofi: 'dusty', rnb: 'deepboom', deephouse: 'house', hardtechno: 'techno', synthwave: 'gated', glitch: 'electro', festival: 'house', motion: 'rock' };

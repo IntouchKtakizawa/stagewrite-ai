@@ -25,6 +25,9 @@ describe('the starter library', () => {
     expect(starterOf('d-pop')).toBeNull();
     expect(starterOf('loop:nothing')).toBeNull();
   });
+  it('has a beat, a bass, chords and a melody for every style a song can be made in', () => {
+    for (const style of ['Drill', 'Trap', 'Hip-hop', 'Lo-fi', 'House', 'Techno', 'EDM', 'Synthwave', 'R&B']) for (const kind of ['Drums', 'Bass', 'Chords', 'Melody'] as const) expect(STARTER.some((l) => l.style === style && l.kind === kind), `${style} ${kind}`).toBe(true);
+  });
   it('has each kind in several styles, written in whole bars', () => {
     for (const kind of ['Drums', 'Percussion', 'Bass', 'Chords', 'Melody'] as const) expect(new Set(STARTER.filter((l) => l.kind === kind).map((l) => l.style)).size, kind).toBeGreaterThanOrEqual(4);
     for (const l of drums) for (const line of Object.values(l.lanes)) { expect(line, l.id).toMatch(/^[Xxo.-]+$/); expect(l.bars * 16 % line.length, l.id).toBe(0); expect(line.length % 16, l.id).toBe(0); }
