@@ -1,0 +1,51 @@
+{
+ "id": "kalimba",
+ "rev": 1,
+ "name": "Kalimba",
+ "family": "mallet",
+ "about": "A thumb piano from Tanzania. Its metal tongues are plucked with the thumbs, and the others buzz along. It was brought into the tuning of a piano.",
+ "tags": [
+  "acoustic",
+  "african",
+  "world",
+  "lo-fi"
+ ],
+ "range": [
+  41,
+  86
+ ],
+ "home": 67,
+ "like": "vibraphone",
+ "gm": 108,
+ "limits": "One loudness was recorded.",
+ "articulations": [
+  "sustain"
+ ],
+ "layers": 1,
+ "robins": 2,
+ "recordings": 18,
+ "spacing": 4,
+ "bytes": [
+  1964061,
+  1964061,
+  1964061
+ ],
+ "source": {
+  "title": "Versilian Community Sample Library: Kalimba, Tanzania",
+  "author": "Versilian Studios",
+  "url": "https://github.com/sgossner/VCSL",
+  "version": "7f9e4b50cf48",
+  "licence": "CC0-1.0",
+  "credit": "Kalimba from the Versilian Community Sample Library",
+  "changes": "Tuned to equal temperament, evened out and stored as 16-bit FLAC."
+ },
+ "sound": {
+  "level": 0,
+  "release": 0.5,
+  "rings": true,
+  "sense": 22,
+  "dark": 4,
+  "borrow": true,
+  "voices": 24
+ }
+}
