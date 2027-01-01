@@ -13,11 +13,11 @@ What a browser cannot do, what was left out, and what was never tried. The state
 
 ## Left out
 
-- MP3 export. No browser makes MP3, and an encoder would be a new dependency. FLAC, WAV, AAC and Opus are there, where the browser can make them.
-- Exchange with other studios as a DAWproject file, compressed SoundFonts (SF3), folders in folders, parallel effect chains.
+- MP3 export has constant bit rates only, at 44.1 and 48 kHz. Its encoder is fetched the first time, so that needs a connection once.
+- Exchange with other studios as a DAWproject file, compressed SoundFonts (SF3), folders in folders, and parallel chains inside one channel. An effect can be blended with its own input, and a send to a bus makes a parallel path.
 - A generated drummer that follows a song, a launcher for loops, and stutter effects to perform with.
 - Editing inside the spectrum, and turning recorded chords into notes.
-- Automation of mute, bypass and instrument knobs. For a filter sweep the automation list offers a Filter effect.
+- Automation of drum pads, choices, voices, unison and the string and struck-sound models of instruments.
 - Parts for transposing instruments (horn, trumpet, clarinet) and the alto and tenor clefs.
 - MIDI brought into the open song. It opens as a new one.
 
@@ -27,7 +27,7 @@ What a browser cannot do, what was left out, and what was never tried. The state
 - "Follow the kick" on a compressor listens to the low end of the whole kit. The chip kit has none, so nothing ducks. It was measured in exports only.
 - Pulling the bars or repeats of a middle section down and up again in one drag can leave later recordings at the end of that section. Undo puts them back.
 - MIDI and MusicXML files were read back only by the app itself, not by other programs.
-- A synth's own cutoff and envelope cannot be automated, only a Filter effect after it.
+- Attack, decay, tuning and similar instrument knobs are read at the start of a note, so a line on them does not bend a note that is already sounding. Cutoff, resonance and level do.
 - A song holds up to 64 tracks. How many play without skipping depends on the computer and on their effects, see [BENCHMARKS.md](BENCHMARKS.md). Freezing tracks helps.
 - Copied and moved regions leave their automation behind. Cutting out or inserting time takes it along.
 - "Keep formants" helps up to about A3.
@@ -44,3 +44,14 @@ What a browser cannot do, what was left out, and what was never tried. The state
 ## Never tried
 
 Everything was tested in headless Chrome on one Apple computer, with generated sound. Not with a real microphone, guitar or interface, a real MIDI keyboard, Safari, Firefox, a real phone or tablet, or a slow computer. Nobody has listened to the result. [MANUAL-TESTS.md](MANUAL-TESTS.md) lists what a person should try.
+
+## The generator, new sounds and new effects (5.1)
+
+- **Nobody has listened yet.** Generated songs, the new kits, sounds, loops and effect chains were judged by measurement only.
+- The generator writes by rules. It is not a trained model, it does not know songs or artists, and it does not sing. A request is read by looking for known words in English.
+- Generated songs are in 4/4. Loops have no triplets or 32nds, so hi-hat rolls in the starter loops are simpler than in the style.
+- Echo times can be set as note lengths, but are kept in milliseconds. After a change of tempo they have to be chosen again.
+- The pitch and formant shifter does its work in bursts, and delays its channel by 85 ms at 48 kHz, which playback makes up for. It is not meant for singing through live. Several at once with a small buffer were not tried.
+- The vocoder is the heaviest effect, at about 7% of one core with 32 bands.
+- Which tracks are voices, for the instrumental and the vocals, is a guess that can be corrected. A voice and a guitar on one track cannot be taken apart.
+- An MP3 can have higher peaks than the mix. The export plays the finished file back to itself and warns from 0.5 dB over, for a whole song in one file up to 40 MB. Single sections and stems are not checked.

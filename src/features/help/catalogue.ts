@@ -52,6 +52,7 @@ export const CATALOGUE: readonly Row[] = [
   ['app', 'view.sampler', 'View', 'Sampler', ['8']],
   ['app', 'view.play', 'View', 'Play by hand', ['9']],
   ['app', 'view.master', 'View', 'Mastering', []],
+  ['app', 'view.generate', 'View', 'Beat generator', []],
   ['app', 'view.side', 'View', 'Two editors side by side', ['Shift+D']],
   ['app', 'view.inspector', 'View', 'Inspector', ['I']],
   ['app', 'view.browser', 'View', 'Sounds, instruments and effects', ['B']],

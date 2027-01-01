@@ -14,6 +14,7 @@ It can be installed: on iPhone use *Share, Add to Home Screen*; in Chrome use *I
 
 - **Arrange.** Sections and tracks on one timeline. Move, copy, repeat and transpose sections, loop a region, and set level, pan, mute and solo per track.
 - **Record.** Choose a microphone or interface, set the level, count in, punch in and out, and keep every take. Lateness is measured and corrected.
+- **Beat Generator.** Describe a beat in words or choose style, mood, tempo and key. It writes a whole song of editable tracks by rules, on your device, and can write any one part anew.
 - **Import.** WAV, MP3, FLAC, AIFF, M4A, AAC and OGG, several at once, onto tracks of their own.
 - **Audio editor.** Split, trim, fade, stretch, change the pitch, move single sung notes, reverse, and fit to the beat, always without touching the original.
 - **Sampler.** Cut a recording into slices, play them on 16 pads or across the keys, record what you play, and keep it as an instrument.
@@ -22,7 +23,7 @@ It can be installed: on iPhone use *Share, Add to Home Screen*; in Chrome use *I
 - **Score.** Engraved notation that can be edited with the mouse, the keyboard or a thumb, with triplets, ties, accidentals and chord symbols, and a print view.
 - **Chords.** Type them (`F#m7b5`, `G/B`), pick them by function, swap them for suggested alternatives, and see them on guitar, ukulele or piano.
 - **Compose.** Ideas for chords, melodies, harmonies, bass, backing and variations. Each idea can be heard in the song before it is applied, locked chords stay, and applying is one undo step.
-- **Band.** Sampled and synthesised instruments with 291 presets, 15 drum kits, a step sequencer for drums, chord rhythms, bass styles, swing and a mixer.
+- **Band.** Sampled and synthesised instruments with 385 synthesiser presets, 27 drum kits, a recorded electric piano and guitar, a step sequencer for drums, chord rhythms, bass styles, swing and a mixer.
 - **Lyrics.** Line numbers, syllable estimates, and a reading view with the chords.
 - **Projects.** Search, folders, favourites, templates, versions that can be restored, and a bin.
 - **Learn and Tuner.** What each chord does in the song, and a microphone tuner for guitar, bass and ukulele.
@@ -50,7 +51,7 @@ Songs from versions 2 and 3 open in version 5. Songs of version 2 are copied, an
 | --- | --- | --- |
 | MIDI (`.mid`) | Up to 24 tracks; the first tempo is kept | All tracks, chords, bass and drums |
 | MusicXML | `.musicxml`, `.xml`, `.mxl` | `.musicxml` |
-| Audio | WAV, MP3, FLAC, AIFF, M4A, AAC, OGG | WAV at 16, 24 or 32 bit, up to 20 minutes, whole or as stems |
+| Audio | WAV, MP3, FLAC, AIFF, M4A, AAC, OGG | WAV at 16, 24 or 32 bit, FLAC, MP3, and AAC or Opus where the browser makes them, whole, as an instrumental, as vocals or as stems |
 | Package (`.stagewrite`) | Yes | A song with every sound in it |
 | Backup (`.json`) | Yes | Yes, without recordings, old versions and deleted songs |
 | Share link | Yes | Yes, without recordings |
