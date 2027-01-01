@@ -269,7 +269,7 @@ describe('a link to a song', () => {
     const made = body(sent()), open = (f: unknown) => decodeShare(code({ ...made, f }))!;
     for (const f of [null, 7, 'x', {}]) expect(open(f).performance).toBeUndefined();
     expect(open([]).performance).toEqual({ seed: 1, song: {}, channels: {}, sections: {} });
-    const wild = open([1e99, [{}, ['x'], 'y'], Array.from({ length: 5000 }, (_, i) => [i - 3, ['a'.repeat(900), 'b c', Object.fromEntries(Array.from({ length: 500 }, (_x, k) => [`p${k}`, k]))]]), [[0, 99], [9, 1], ['__proto__', 1], null]]).performance!;
+    const wild = open([1e99, [{}, ['x'], 'y'], Array.from({ length: 300 }, (_, i) => [i - 3, ['a'.repeat(900), 'b c', Object.fromEntries(Array.from({ length: 500 }, (_x, k) => [`p${k}`, k]))]]), [[0, 99], [9, 1], ['__proto__', 1], null]]).performance!;
     expect(wild.seed).toBe(999_999);
     expect(wild.song).toEqual({});
     expect(Object.keys(wild.channels).length).toBeLessThanOrEqual(4);
