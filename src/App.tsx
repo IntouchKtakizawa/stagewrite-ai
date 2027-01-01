@@ -4,7 +4,6 @@ import { addBand, BAND_CHANNELS, decodeShare, emptyProject, isTouched, newProjec
 import { getSong, upsertSong, writeJournal, type StartReport } from './state/library';
 import { engine, type LoadResult, type TransportOptions } from './audio/engine';
 import { renderArrangement } from './audio/arrange';
-import { soundsOf } from './audio/library/assign';
 import { missingWords } from './audio/library/facts';
 import { connectRecorder, disarm, followSong, getRecording, heardMeanwhile, putBackTakes, stopRecording, strandedTakes, type Taking } from './app/recording';
 import type { AudioClip } from './state/daw';
@@ -168,6 +167,8 @@ export default function App({ report }: { report: StartReport }) {
   const replacing = useRef<((song: Project) => AudioClip[]) | null>(null);
   /** Whether that recording goes round the loop. Punching in goes straight through. */
   const looping = useRef(false);
+  // Before anything of the song is heard, also by hand.
+  useEffect(() => { engine.performance = p.performance; }, [p.performance]);
   useEffect(() => {
     if (auditioning) return;
     const clips = getRecording().status === 'recording' ? replacing.current?.(p) : undefined;
@@ -259,7 +260,7 @@ export default function App({ report }: { report: StartReport }) {
     });
   }, [api, toast]);
 
-  const auditionChord = useCallback((c: Chord) => { void engine.audition(c, api.current().playback.instrument, soundsOf(api.current())).then(reportLoad); }, [api, reportLoad]);
+  const auditionChord = useCallback((c: Chord) => { void engine.audition(c, api.current().playback.instrument).then(reportLoad); }, [api, reportLoad]);
 
   const studio: Studio = useMemo(() => ({
     api, project: p, section, track, flats, spell, diagram, setDiagram, toast, openDialog: setDialog, togglePlay: () => { void togglePlay(); }, auditionChord,

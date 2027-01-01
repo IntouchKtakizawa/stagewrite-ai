@@ -41,7 +41,7 @@
   "changes": "Five of sixteen loudnesses, shortened, evened out and stored as 16-bit FLAC."
  },
  "sound": {
-  "level": 0,
+  "level": -5,
   "release": 0.22,
   "undamped": 90,
   "sense": 30,

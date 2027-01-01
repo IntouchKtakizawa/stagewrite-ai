@@ -6,7 +6,6 @@ import { setUi, useNoteTrack, useStudio, useUi } from '../../app/studio';
 import { useTransport, usePlayhead } from '../../app/transport';
 import { segmentAt, type Arrangement } from '../../audio/arrange';
 import { engine } from '../../audio/engine';
-import { soundOfTrack } from '../../audio/library/assign';
 import { useMediaQuery } from '../../components/ui';
 import { baseTicks, displayNotes, type DisplayNote, type NoteBase } from '../../music/measures';
 import { LETTERS, pitchOf, spokenName, type Letter, type Spelled } from '../../music/spelling';
@@ -197,7 +196,7 @@ export function ScoreView({ arrangement }: { arrangement: Arrangement }) {
     return written.filter((w) => w.start >= lo && w.start <= hi).map((w) => w.id);
   };
   const chosen = useMemo(() => written.filter((w) => noteIds.has(w.id)).sort((a, b) => a.start - b.start || b.pitch - a.pitch), [written, noteIds]);
-  const audition = (t: Track | null, pitches: number[]) => { if (t && !engine.playing) for (const pitch of pitches.slice(0, 6)) void engine.preview(t.instrument, pitch, 0.7, undefined, undefined, soundOfTrack(api.current(), t)); };
+  const audition = (t: Track | null, pitches: number[]) => { if (t && !engine.playing) for (const pitch of pitches.slice(0, 6)) void engine.preview(t.instrument, pitch, 0.7, undefined, undefined, engine.soundOf(t)); };
 
   // ---- editing ----
   const burst = useRef(0);

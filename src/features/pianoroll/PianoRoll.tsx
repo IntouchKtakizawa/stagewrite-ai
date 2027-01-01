@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Arrangement } from '../../audio/arrange';
 import { engine } from '../../audio/engine';
-import { soundOfTrack } from '../../audio/library/assign';
 import { MenuPopup } from '../../components/Menu';
 import { useLive } from '../perform/live';
 import { ControlLane } from '../perform/ControlLane';
@@ -113,7 +112,7 @@ function Editor({ arrangement, track }: { arrangement: Arrangement; track: Track
   const callbacks: Callbacks = {
     commit: (list, select) => { commit(() => list, { select: select ?? undefined }); },
     select: (ids) => selectNotes(ids),
-    audition: (pitch, vel = 90) => { void engine.preview(track.instrument, pitch, vel / 127, undefined, undefined, soundOfTrack(p, track)); },
+    audition: (pitch, vel = 90) => { void engine.preview(track.instrument, pitch, vel / 127, undefined, undefined, engine.soundOf(track)); },
     chord: (i) => auditionChord(section.chords[i]),
     seek: (tick) => { const pass = activePass(segments, sectionIndex, engine.tick); if (pass) engine.seek(pass.start + Math.min(tick, pass.length - 1)); },
     loop: (range) => { const pass = activePass(segments, sectionIndex, engine.tick); if (pass) setLoop(studio, pass, range); },

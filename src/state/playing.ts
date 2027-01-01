@@ -4,7 +4,7 @@ import { renderArrangement, segmentAt } from '../audio/arrange';
 import { BUILT_IN, patchOf, soundOfTrack } from '../audio/library/assign';
 import { infoOf } from '../audio/library/catalogue';
 import type { Family } from '../audio/library/types';
-import { asPlayed } from '../audio/performance/played';
+import { asPlayed, pedalUnder } from '../audio/performance/played';
 import type { NoteEvent } from '../music/notes';
 import { tempoOf } from '../music/tempo';
 import { uid } from '../music/theory';
@@ -13,7 +13,7 @@ import { unswing } from '../features/pianoroll/record';
 import type { Patch } from './daw';
 import { freshSeed, newPerformance, OLD_SOUND, withStyle, type Performance, type PlayStyle } from './performance';
 import { isBand, LIMITS, updateTrack, withPlayers } from './project';
-import { sectionSig, type Project, type Track } from './schema';
+import { CONTROL, sectionSig, type ControlPoint, type Project, type Track } from './schema';
 
 /** Play an older song with the recorded instruments. */
 export const addPlayers = withPlayers;
@@ -91,31 +91,37 @@ export type Written = { project: Project; notes: number } | { reason: string };
 export const canWrite = (p: Project, t: Track) => !!p.performance && t.kind !== 'audio' && p.sections.some((s) => s.notes[t.id]?.length);
 /**
  * Write how a track is played into its notes: when they fall, how strong and long they are, and the notes that the
- * player added. After that nothing is added to them any more. A section that repeats keeps what its first pass plays.
+ * player added. The pedal that the player used is drawn under them. After that nothing is added to them any more. A section that repeats keeps what its first pass plays.
  * An arpeggiator is written out with them. Patterns of a drum track are left as they are.
  */
 export function writePerformance(p: Project, id: string): Written {
   const t = p.tracks.find((x) => x.id === id);
   if (!t || !canWrite(p, t)) return { reason: 'There are no performed notes on this track.' };
-  const arr = asPlayed(renderArrangement({ ...p, tracks: [t], band: [], blocks: [], clips: [] }), tempoOf(p)), sections = new Map<string, NoteEvent[]>();
+  const arr = asPlayed(renderArrangement({ ...p, tracks: [t], band: [], blocks: [], clips: [] }), tempoOf(p)), sections = new Map<string, NoteEvent[]>(), pedals = new Map<string, ControlPoint[]>();
   let count = 0;
   for (const seg of arr.segments) {
     if (seg.pass > 0 || sections.has(seg.sectionId)) continue;
     // A note that is played early at the start of a section belongs to it, and not to the end of the one before.
     const own = arr.notes.filter((n) => n.channel === id && segmentAt(arr, n.written) === seg), bar = barTicks(sectionSig(p, p.sections[seg.sectionIndex]));
+    const place = (tick: number) => Math.max(0, Math.round(unswing(Math.max(0, tick - seg.start), p.playback.swing, bar)));
     const notes = own.map((n): NoteEvent => {
-      const start = Math.min(seg.length - 1, Math.max(0, Math.round(unswing(Math.max(0, n.tick - seg.start), p.playback.swing, bar)))), { art, string, stroke } = n.play ?? n.touch ?? {};
+      const start = Math.min(seg.length - 1, place(n.tick)), { art, string, stroke } = n.play ?? n.touch ?? {};
       return {
         id: uid() + uid(), pitch: n.pitch, start, dur: Math.max(1, Math.round(Math.min(n.held ?? n.dur, seg.length - start))), vel: Math.min(127, Math.max(1, Math.round(n.vel * 127))),
         ...(art && art !== 'sustain' ? { art } : {}), ...(string === undefined ? {} : { string }), ...(stroke ? { stroke } : {}),
       };
     }).sort((a, b) => a.start - b.start || a.pitch - b.pitch);
     if (notes.length > LIMITS.notesPerPart) return { reason: `${p.sections[seg.sectionIndex].name} would have more than ${LIMITS.notesPerPart.toLocaleString('en-GB')} notes on this track, which is as many as it can hold.` };
+    const old = p.sections[seg.sectionIndex].controls?.[id] ?? [];
+    if (!old.some((x) => x.control === CONTROL.sustain)) {
+      const made = pedalUnder(own).flatMap(([down, up]) => [{ tick: place(down), control: CONTROL.sustain, value: 1 }, { tick: place(up), control: CONTROL.sustain, value: 0 }]).filter((x) => x.tick < seg.length);
+      if (made.length && old.length + made.length <= LIMITS.controls) pedals.set(seg.sectionId, [...old, ...made].sort((a, b) => a.tick - b.tick));
+    }
     sections.set(seg.sectionId, notes);
     count += notes.length;
   }
   const { arp: _arp, ...plain } = t;
-  const next: Project = { ...p, tracks: p.tracks.map((x) => (x.id === id ? plain : x)), sections: p.sections.map((s) => (sections.has(s.id) && (s.notes[id]?.length || sections.get(s.id)!.length) ? { ...s, notes: { ...s.notes, [id]: sections.get(s.id)! } } : s)) };
+  const next: Project = { ...p, tracks: p.tracks.map((x) => (x.id === id ? plain : x)), sections: p.sections.map((s) => (sections.has(s.id) && (s.notes[id]?.length || sections.get(s.id)!.length) ? { ...s, notes: { ...s.notes, [id]: sections.get(s.id)! }, ...(pedals.has(s.id) ? { controls: { ...s.controls, [id]: pedals.get(s.id)! } } : {}) } : s)) };
   // Ahead or behind and the extra swing are in the notes now, and would be added to them again.
   return { project: changeStyle(next, id, ({ params }) => ({ params: { ...params, human: 0, push: 0, swing: 0 } })), notes: count };
 }

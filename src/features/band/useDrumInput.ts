@@ -83,7 +83,7 @@ export function useDrumInput(input: Input) {
     if (!pads.some((x) => x.note === note)) return () => {};
     if (repeat && pattern) return strikeOn(ref, note, vel);
     // On the channel of the track, so its effects are heard and choke groups work against the pattern.
-    const release = engine.hold(track.instrument, note, vel / 127, track.id, track.patch);
+    const release = engine.hold(track.instrument, note, vel / 127, track.id, engine.soundOf(track));
     onHit(note);
     if (recording && pattern && engine.playing && !getTransport().pos?.countIn) {
       // Just after a loop begins again, the key may have gone down before the block does.

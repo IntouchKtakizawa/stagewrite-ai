@@ -3,8 +3,8 @@ import { runCommand } from '../../app/commands';
 import { setUi, useNoteTrack, useStudio } from '../../app/studio';
 import { useTransport } from '../../app/transport';
 import { engine } from '../../audio/engine';
-import { soundOfTrack } from '../../audio/library/assign';
 import { warmPatch } from '../../audio/instruments';
+import { soundOfChannel } from '../../audio/library/assign';
 import { IconArrowLeft, IconMinus, IconMore, IconPlus, IconRecord } from '../../components/Icons';
 import { MenuButton, type MenuItem } from '../../components/Menu';
 import { Sym } from '../../components/Sym';
@@ -58,7 +58,7 @@ function Surface({ track }: { track: Track }) {
   }, []);
   // A sound that is fetched when the key is hit comes too late.
   const { instrument, patch } = track;
-  const sound = soundOfTrack(p, track);
+  const sound = soundOfChannel(p, track.id);
   useEffect(() => { if (sound) void warmPatch(sound, engine.ensure()); else void engine.preload(instrument); }, [instrument, sound]);
   const pedal = (on: boolean) => { setSustain(on); turn(CONTROL.sustain, on ? 127 : 0); };
   const held = useRef(false);

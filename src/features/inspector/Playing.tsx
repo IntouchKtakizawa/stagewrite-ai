@@ -115,7 +115,7 @@ export function PlayingGroup({ channel }: { channel: string }) {
       {p.performance ? <StyleFields channel={channel} family={family} /> : <p className="insp-note">This song is played as it was before version 6. Choose recordings for this track, or change the whole song under Performance.</p>}
       {track && canWrite(p, track) && (asking ? (
         <div className="insp-ask" role="group" aria-label="Write performance into the notes">
-          <p>The notes of {track.name} move to where you hear them, with the strength and length they are played with. Notes the player adds become written ones{track.arp ? ', and the arpeggiator is written out' : ''}. Its human touch is then set to 0. Where a section repeats, its first time is written. You can undo this.</p>
+          <p>The notes of {track.name} move to where you hear them, with the strength and length they are played with, and the pedal is drawn where it is used. Notes the player adds become written ones{track.arp ? ', and the arpeggiator is written out' : ''}. Its human touch is then set to 0. Where a section repeats, its first time is written. You can undo this.</p>
           <button type="button" className="btn primary" autoFocus onClick={write}>Write into the notes</button>
           <button type="button" className="btn ghost" onClick={() => setAsking(false)}>Cancel</button>
         </div>

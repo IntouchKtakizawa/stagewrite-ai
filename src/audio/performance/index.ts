@@ -32,7 +32,7 @@ export function familyOf(arr: Pick<Arrangement, 'patches'>, channel: string, ins
   return patch.type === 'pads' ? 'drums' : 'electronic';
 }
 /** Every parameter a family has: its own after the shared ones. */
-export const paramsFor = (family: Family): readonly ParamDef[] => [...SHARED_PARAMS, ...BEHAVIOURS[family].params];
+export const paramsFor = (family: Family): readonly ParamDef[] => [...SHARED_PARAMS.filter((d) => !BEHAVIOURS[family].without?.includes(d.id)), ...BEHAVIOURS[family].params];
 /** Styles to choose from, the ones of the family first. */
 export const presetsFor = (family: Family): readonly StylePreset[] => [...BEHAVIOURS[family].presets, ...SHARED_PRESETS];
 export const presetOf = (family: Family, id: string | undefined): StylePreset | undefined => (id ? presetsFor(family).find((x) => x.id === id) : undefined);
@@ -53,7 +53,8 @@ export function performed(arr: Arrangement): Arrangement {
   if (out) return out;
   const perf = played.performance ?? AS_WRITTEN, tempo = played.tempo ?? new TempoMap(120), lists = new Map<string, RenderedNote[]>();
   for (const n of arr.notes) { const l = lists.get(n.channel); if (l) l.push(n); else lists.set(n.channel, [n]); }
-  const notes: PerformedNote[] = [];
+  const notes: PerformedNote[] = [], kicks = new Set<number>();
+  for (const [channel, list] of lists) if (familyOf(arr, channel, list[0].instrument) === 'drums') for (const n of list) if (n.drum === 'kick' || (!n.drum && (n.pitch === 36 || n.pitch === 35))) kicks.add(Math.round(n.tick));
   for (const [channel, list] of lists) {
     const patch = arr.patches?.[channel], info = patch?.type === 'samples' ? infoOf(patch.set) : undefined;
     // Without a performance, only recorded instruments need their notes prepared.
@@ -63,7 +64,7 @@ export function performed(arr: Arrangement): Arrangement {
     const place = (n: RenderedNote): [string, number, number] => { const s = segmentAt(arr, n.tick); return s && n.tick < s.start + s.length ? [s.sectionId, s.pass, n.tick - s.start] : ['', 0, n.tick]; };
     const part: Part = {
       channel, family, info, params: { ...params, human: human * 100 }, band: channel === 'chords' || channel === 'bass' || channel === 'drums',
-      notes: list.map((n) => ({ ...n })), chords: arr.chords, segments: arr.segments, metres: arr.metres, tempo, swing: played.swing,
+      notes: list.map((n) => ({ ...n })), chords: arr.chords, segments: arr.segments, metres: arr.metres, tempo, swing: played.swing, pedalled: new Set(played.pedals[channel]), kicks,
       chance: (n, what) => hash01(perf.seed, channel, ...place(n), n.drum ?? n.pitch, what),
       lean: (n, what) => bell(perf.seed, channel, ...place(n), n.drum ?? n.pitch, what),
       touch: (n) => human * (n.touch?.human ?? 1) * (perf.sections[place(n)[0]] ?? 1),

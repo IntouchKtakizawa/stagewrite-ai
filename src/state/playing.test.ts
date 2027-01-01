@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { renderArrangement } from '../audio/arrange';
 import { soundsOf } from '../audio/library/assign';
+import { buildMidi } from '../audio/midi';
 import { asPlayed } from '../audio/performance/played';
 import { tempoOf } from '../music/tempo';
 import type { NoteEvent } from '../music/notes';
 import { newPerformance } from './performance';
 import { newProject, newTrack, withPlayers } from './project';
-import type { Project } from './schema';
+import { CONTROL, type Project } from './schema';
 import { addPlayers, changeStyle, chooseSet, chosenSet, choosePreset, newTake, setPlayParam, setSectionTouch, withoutPlayers, writePerformance } from './playing';
 
 const SET = 'grand-salamander';
@@ -41,6 +42,32 @@ describe('writing the performance into the notes', () => {
       expect(now[i].pitch).toBe(n.pitch);
     });
     expect(was.some((n) => Math.abs(n.tick - n.written) > 1)).toBe(true);
+  });
+  /** Chords that are let go before the next one, so that the pedal has something to join. */
+  const chords = (change: (p: Project) => Project = (p) => p) => song((p) => change(chooseSet({ ...p, sections: [{ ...p.sections[0], repeat: 1, notes: { keys: [0, 960, 1920, 2880].flatMap((start, i) => [60, 64, 67].map((pitch, k) => note(i * 3 + k, { start, dur: 700, pitch: pitch + i }))) } }] }, 'keys', SET)));
+  it('draws the pedal under the keys, which are written as long as they are held', () => {
+    const p = chords(), was = heard(p), next = write(p), pedal = next.sections[0].controls!.keys, now = heard(next);
+    expect(was.some((n) => n.play?.pedal && n.dur > n.held! + 50)).toBe(true);
+    expect(pedal.map((x) => x.value).slice(0, 4)).toEqual([1, 0, 1, 0]);
+    expect(now.length).toBe(was.length);
+    for (const n of was) {
+      const same = now.filter((x) => x.pitch === n.pitch).sort((a, b) => Math.abs(a.tick - n.tick) - Math.abs(b.tick - n.tick))[0];
+      expect(Math.abs((same.held ?? same.dur) - (n.held ?? n.dur))).toBeLessThanOrEqual(2);
+      // The pedal goes up for all keys at once, where a pedal pressed part of the way lets some of them fade before.
+      expect(Math.abs(same.tick + same.dur - n.tick - n.dur)).toBeLessThanOrEqual(40);
+    }
+    expect(renderArrangement(next).notes.some((n) => n.held)).toBe(true);
+  });
+  it('leaves a pedal alone that somebody drew', () => {
+    const own = [{ tick: 0, control: CONTROL.sustain, value: 1 }, { tick: 900, control: CONTROL.sustain, value: 0 }], p = chords((x) => ({ ...x, sections: [{ ...x.sections[0], controls: { keys: own } }] }));
+    expect(write(p).sections[0].controls!.keys).toEqual(own);
+    expect(asPlayed(renderArrangement(p), tempoOf(p)).moves!.controls.keys).toEqual(renderArrangement(p).moves!.controls.keys);
+  });
+  it('puts the pedal into a MIDI file of what is played, and no sounds of playing', () => {
+    const p = chords(), plain = renderArrangement(p), played = asPlayed(plain, tempoOf(p)), count = (bytes: Uint8Array, a: number, b: number) => bytes.reduce((n, x, i) => n + (x === a && bytes[i + 1] === b ? 1 : 0), 0);
+    expect(count(buildMidi(plain, p, { band: false }), 0xb0, 64)).toBe(0);
+    expect(count(buildMidi(played, p, { band: false }), 0xb0, 64)).toBeGreaterThanOrEqual(6);
+    expect(played.notes.some((n) => n.play?.noise)).toBe(false);
   });
   it('writes an arpeggiator out and takes it away', () => {
     const p = song((x) => ({ ...x, tracks: [{ ...x.tracks[0], arp: { pattern: 'up', rate: '1/16', octaves: 2, gate: 0.8, hold: false } as never }], sections: [{ ...x.sections[0], notes: { keys: [note(0, { dur: 960, pitch: 60 }), note(1, { start: 0, dur: 960, pitch: 64 })] } }] }));
