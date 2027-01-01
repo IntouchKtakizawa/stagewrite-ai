@@ -5,6 +5,7 @@ import { getSong, upsertSong, writeJournal, type StartReport } from './state/lib
 import { engine, type LoadResult, type TransportOptions } from './audio/engine';
 import { renderArrangement } from './audio/arrange';
 import { missingWords } from './audio/library/facts';
+import { anyOf } from './audio/library/load';
 import { connectRecorder, disarm, followSong, getRecording, heardMeanwhile, putBackTakes, stopRecording, strandedTakes, type Taking } from './app/recording';
 import type { AudioClip } from './state/daw';
 import { missingAssets, onAssets } from './state/assets';
@@ -65,7 +66,7 @@ export default function App({ report }: { report: StartReport }) {
   const warnedLoad = useRef(false), again = useRef(() => {});
   /** Recorded instruments that did not all arrive, by name, with the way to ask for them again. */
   const reportMissing = useCallback((ids: readonly string[]) => {
-    if (ids.length) toast(`${missingWords(ids)} Check your connection.`, { label: 'Try again', run: () => again.current() }, true);
+    if (ids.length) toast(`${missingWords(ids, (id) => !anyOf(id))} Check your connection.`, { label: 'Try again', run: () => again.current() }, true);
   }, [toast]);
   useEffect(() => { again.current = () => { void engine.fetchAgain().then((ids) => { if (ids.length) reportMissing(ids); else toast('All recordings of this song are here now.'); }); }; }, [reportMissing, toast]);
   useEffect(() => { engine.onmissing = reportMissing; return () => { engine.onmissing = null; }; }, [reportMissing]);

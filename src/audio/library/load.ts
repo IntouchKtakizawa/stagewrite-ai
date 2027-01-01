@@ -68,6 +68,8 @@ function pin(owner: object, keys: ReadonlySet<string>) { pins.set(owner, keys); 
 export function unpin(owner: object) { pins.delete(owner); turns.delete(owner); tidy(); }
 /** Bytes of decoded recordings that are in memory now. */
 export const heldBytes = () => total;
+/** Whether there is any recording of this instrument to play now. */
+export const anyOf = (set: string) => [...held.keys()].some((k) => k.includes(`|${set}/`));
 /** Let go of everything that nothing plays. */
 export function dropUnused(): number { const was = total; for (const [k, x] of held) if (!isPinned(k)) { held.delete(k); total -= size(x.buffer); } return was - total; }
 
