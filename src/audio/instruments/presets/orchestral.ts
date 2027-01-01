@@ -16,6 +16,9 @@ export const ORCHESTRAL: PresetData[] = [
     ['strings-low', 'Synth low strings', 'film dark', { osc1: W.saw, osc2: W.bowed, semi2: 12, mix: 30, sub: 35, cutoff: 1900, attack: 0.16, detune: 0.1 }, 43],
     ['strings-spiccato', 'Synth bouncing strings', 'staccato film', { osc1: W.bowed, osc2: W.saw, mix: 30, unison: 7, detune: 0.2, attack: 0.004, decay: 0.16, sustain: 0, release: 0.09, noise: 30, cutoff: 6500, fenv: 10, fdecay: 0.05 }, 55],
     ['strings-octaves', 'Synth strings in octaves', 'pop big', { osc1: W.bowed, osc2: W.saw, semi2: 12, mix: 50, unison: 5, detune: 0.15, attack: 0.09, cutoff: 7600 }],
+    ['strings-marcato', 'Synth marcato strings', 'drill trap dark short rhythmic', { osc2: W.saw, semi2: 12, mix: 30, attack: 0.012, decay: 0.55, sustain: 22, release: 0.18, cutoff: 1500, fenv: 20, fdecay: 0.16, noise: 14, lfoPitch: 0 }, 55],
+    ['strings-dust', 'Worn synth strings', 'boom_bap lo-fi sampled_style soul', { unison: 3, detune: 0.18, width: 30, ftype: F.lp12, cutoff: 1400, drive: 46, noise: 18, attack: 0.05, release: 0.25, lfoPitch: 0.2, lfoRate: 0.9, lfoDelay: 0 }],
+    ['strings-night', 'Synth high dark strings', 'drill trap film tension', { osc2: W.hollow, semi2: 12, mix: 50, detune: 0.22, cutoff: 2400, attack: 0.3, release: 0.8, lfoPitch: 0.14, lfoAmp: 24, lfoRate: 5.8 }, 72],
   ]),
   ...family(CAT, 'analog', 'strings solo synth', { osc1: W.bowed, attack: 0.08, release: 0.16, velocity: 65, lfoRate: 5.7, lfoPitch: 0.3, lfoDelay: 0.6, noise: 8, voices: 4, glide: 0.03 }, 67, [
     ['violin', 'Synth solo violin', 'expressive', { cutoff: 520, fkey: 50, ftype: F.hp, reso: 4, fvel: 0 }, 74],
@@ -37,6 +40,9 @@ export const ORCHESTRAL: PresetData[] = [
     ['brass-swell', 'Swelling synth brass', 'film slow', { unison: 3, detune: 0.1, cutoff: 420, fenv: 48, fattack: 1.1, fsustain: 90, attack: 0.5, release: 0.4 }],
     ['brass-eighties', 'Eighties poly brass', 'eighties pop', { osc1: W.saw, osc2: W.saw, fine2: 0.11, mix: 50, cutoff: 700, fenv: 42, fattack: 0.045, fdecay: 0.7, fsustain: 55, attack: 0.015, release: 0.3 }],
     ['brass-fall', 'Brass with a fall', 'effect pop', { unison: 4, detune: 0.2, cutoff: 5000, pitchEnv: 5, pitchTime: 0.9, decay: 0.7, sustain: 0, attack: 0.012 }],
+    ['brass-neon', 'Wide synthwave brass', 'synthwave eighties slow', { osc1: W.saw, osc2: W.saw, fine2: 0.14, mix: 50, unison: 5, detune: 0.16, width: 100, cutoff: 480, fenv: 44, fattack: 0.18, fdecay: 1.2, fsustain: 60, attack: 0.04, release: 0.5 }],
+    ['brass-dust', 'Worn synth horns', 'boom_bap sampled_style soul stab', { unison: 3, detune: 0.14, width: 20, ftype: F.lp12, cutoff: 950, fenv: 16, fdecay: 0.2, fsustain: 0, decay: 0.55, sustain: 20, attack: 0.015, drive: 56, noise: 16, lfoPitch: 0.1, lfoRate: 1.1 }],
+    ['brass-menace', 'Menacing synth brass', 'trap hard_trap drill dark low', { osc2: W.square, semi2: -12, mix: 40, unison: 4, detune: 0.14, cutoff: 420, fenv: 32, fattack: 0.04, fdecay: 0.5, fsustain: 30, drive: 64, attack: 0.012, decay: 1.2, sustain: 50 }, 41],
   ]),
   ...family(CAT, 'analog', 'woodwind solo synth', { attack: 0.05, release: 0.1, velocity: 60, voices: 4, lfoRate: 5.1, lfoDelay: 0.5, lfoPitch: 0.1, lfoAmp: 14 }, 72, [
     ['flute', 'Synth flute', 'airy', { osc1: W.tri, osc2: W.oo, mix: 40, noise: 26, cutoff: 5200, fkey: 60 }],
@@ -55,6 +61,7 @@ export const ORCHESTRAL: PresetData[] = [
     ['ocarina', 'Synth ocarina', 'pure small', { osc1: W.sine, noise: 24, attack: 0.03, lfoPitch: 0.14, lfoAmp: 18, lfoRate: 5.8, osc2: W.sine, semi2: 19, mix: 16 }, 76],
     ['whistle', 'Synth tin whistle', 'folk bright', { osc1: W.pipe, osc2: W.tri, semi2: 12, mix: 45, noise: 18, attack: 0.012, lfoPitch: 0.2, lfoRate: 6.3, ftype: F.hp, cutoff: 700 }, 79],
     ['bagpipe', 'Synth bagpipe', 'folk loud', { osc1: W.reed, osc2: W.mixture, mix: 70, attack: 0.008, lfoAmp: 0, lfoPitch: 0, pitchEnv: 2, pitchTime: 0.05, velocity: 0, fvel: 0, drive: 20, unison: 2, detune: 0.07, ftype: F.hp, cutoff: 420 }, 69],
+    ['flute-dust', 'Worn synth flute', 'trap boom_bap lo-fi sampled_style', { osc1: W.tri, osc2: W.oo, mix: 30, noise: 46, ftype: F.bp, cutoff: 1500, reso: 2, drive: 52, lfoPitch: 0.24, lfoRate: 4.6, lfoDelay: 0.2, pitchEnv: -0.6, pitchTime: 0.08, release: 0.16 }, 72],
   ]),
   ...family(CAT, 'analog', 'choir voice synth', { attack: 0.16, release: 0.5, unison: 5, detune: 0.14, width: 80, velocity: 50, lfoRate: 4.8, lfoPitch: 0.08, lfoDelay: 0.6 }, 62, [
     ['choir-ah', 'Synth choir ah', 'classic', { osc1: W.ah, cutoff: 4200, noise: 5 }],
@@ -64,6 +71,9 @@ export const ORCHESTRAL: PresetData[] = [
     ['choir-boys', 'Synth high choir', 'pure church', { osc1: W.oo, osc2: W.tri, mix: 50, unison: 3, detune: 0.08, noise: 12, attack: 0.12, lfoPitch: 0.04 }, 74],
     ['choir-low', 'Synth low choir', 'dark monks', { osc1: W.ah, osc2: W.soft, semi2: -12, mix: 40, cutoff: 1300, attack: 0.3, release: 1.1 }, 45],
     ['voice-solo', 'Synth solo voice', 'solo opera', { osc1: W.ah, osc2: W.oo, mix: 40, unison: 1, attack: 0.09, release: 0.2, lfoPitch: 0.55, lfoRate: 5.7, lfoDelay: 0.5, glide: 0.07, voices: 4, noise: 8, ftype: F.bp, cutoff: 1050, reso: 2 }, 69],
+    ['choir-stab', 'Short dark synth choir', 'drill trap stab', { osc1: W.ah, osc2: W.oo, semi2: -12, mix: 40, attack: 0.02, decay: 0.6, sustain: 0, release: 0.25, cutoff: 2200, noise: 10 }, 57],
+    ['choir-night', 'Distant synth choir', 'drill trap dark ambient', { osc1: W.oo, osc2: W.hollow, mix: 30, ftype: F.bp, cutoff: 760, reso: 4, fkey: 60, attack: 0.35, release: 1.4, noise: 24, detune: 0.2, lfoPitch: 0.14 }, 60],
+    ['voice-cut', 'Chopped synth voice', 'future_bass hyper house vocal', { osc1: W.ah, osc2: W.ee, morph: 100, fdecay: 0.18, attack: 0.006, decay: 0.4, sustain: 20, release: 0.08, unison: 2, detune: 0.08, width: 30, pitchEnv: -3, pitchTime: 0.05, noise: 6, voices: 4, glide: 0.05 }, 67],
   ]),
   ...family(CAT, 'string', 'harp plucked modelled', { body: B.harp, velocity: 80, fvel: 24, release: 1 }, 64, [
     ['harp', 'Modelled concert harp', 'delicate', { ring: 4, tone: 52, pick: 34, pluck: 34, bodyMix: 60, scrape: 2, spread: 60 }],

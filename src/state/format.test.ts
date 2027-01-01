@@ -4,8 +4,9 @@ import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ALL_EFFECTS, effectOf } from '../audio/fx/registry';
+import { DRUMS, KITS, kitPatch } from '../audio/instruments/kits';
 import { isPreset, PRESETS } from '../audio/instruments/presets';
-import { FORMAT, formatOf, forVersion4, NEW_EFFECTS, NEW_SOUNDS, newerParts, OLD_FORMAT, stamped } from './format';
+import { drumForVersion4, FORMAT, formatOf, forVersion4, NEW_EFFECTS, NEW_KITS, NEW_SOUNDS, newerParts, OLD_FORMAT, stamped } from './format';
 import type { GenRecipe } from '../music/generate/types';
 import { newClip } from './daw';
 import { newProject, newTrack } from './project';
@@ -30,6 +31,8 @@ const NEWER: Record<string, (p: Project) => Project> = {
   macros: (p) => ({ ...p, strips: { keys: { inserts: [{ id: 'i', type: 'reverb', on: true, params: { mix: 20 } }], sends: [], output: 'master', macros: [{ id: 'm', name: 'Space', value: 0.5, maps: [{ insert: 'i', param: 'mix', from: 0, to: 0.4 }] }] } } }),
   effect: (p) => ({ ...p, strips: { keys: { inserts: [{ id: 'i', type: 'reverb', on: true, params: { out: 0 } }, { id: 'j', type: 'graphiceq', on: true, params: { out: 3 } }], sends: [], output: 'master' } }, automation: [{ id: 'l', channel: 'keys', target: 'fx:j:out', on: true, points: [{ id: 'q', tick: 0, value: 1, curve: 'linear' }] }] }),
   sound: (p) => ({ ...p, tracks: [{ ...p.tracks[0], patch: { type: 'synth', preset: 'fx-siren', name: 'Siren', params: {} } }] }),
+  kit: (p) => ({ ...p, tracks: [{ ...p.tracks[0], kind: 'drum', patch: kitPatch(KITS.find((k) => k.id === 'drill')!) }] }),
+  drumInSampler: (p) => ({ ...p, tracks: [{ ...p.tracks[0], patch: { type: 'sampler', name: 'Snap', sound: 'drum:rnb-snap', params: {} } }] }),
   curve: (p) => ({ ...p, automation: [{ id: 'l', channel: 'keys', target: 'volume', on: true, points: [{ id: 'q', tick: 0, value: 1, curve: 'slow' }] }] }),
   grid: (p) => ({ ...p, patterns: [{ id: 'x', name: 'x', steps: 12, grid: 160, swing: 0, humanize: 0, lanes: [] }] }),
   shift: (p) => ({ ...p, patterns: [{ id: 'x', name: 'x', steps: 16, swing: 0, humanize: 0, lanes: [{ note: 36, steps: [{ at: 0, vel: 100, prob: 1, shift: -7 }] }] }] }),
@@ -71,6 +74,17 @@ describe('the format of a song', () => {
     expect(PRESETS.filter((x) => !NEW_SOUNDS.has(x.id))).toHaveLength(291);
     for (const id of NEW_EFFECTS) expect(effectOf(id)?.id).toBe(id);
     for (const id of NEW_SOUNDS) expect(isPreset(id), id).toBe(true);
+  });
+  it('knows every kit that version 4 lacks, and a drum it has for each of theirs', () => {
+    // Version 4 had 15 kits. A drum it does not know is silent there.
+    expect(KITS.filter((k) => !Object.hasOwn(NEW_KITS, k.id))).toHaveLength(15);
+    for (const k of KITS) for (const { key } of k.pieces) {
+      const to = drumForVersion4(`drum:${key}`).replace('drum:', '');
+      if (Object.hasOwn(NEW_KITS, k.id)) { expect(to in DRUMS, `${key} ${to}`).toBe(true); expect(Object.keys(NEW_KITS).some((id) => to.startsWith(`${id}-`)), key).toBe(false); } else expect(to).toBe(key);
+    }
+    const p = forVersion4(NEWER.kit(plain())), patch = p.tracks[0].patch;
+    expect(patch?.type === 'pads' && patch.pads.find((x) => x.note === 36)?.sound).toBe('drum:trap-kick');
+    expect(drumForVersion4('asset:drill-kick')).toBe('asset:drill-kick');
   });
   it('takes only the new effects away from a channel, with their automation', () => {
     const old = forVersion4(NEWER.effect(plain()));
