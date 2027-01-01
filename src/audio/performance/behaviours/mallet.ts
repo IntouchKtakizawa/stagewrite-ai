@@ -20,7 +20,7 @@ export function sticking(part: Part, groups: readonly PerformedNote[][]): Map<Pe
 }
 
 /** Most strokes of one roll, and of a whole part: a song of hours would otherwise fill the memory. */
-const ROLL = 1000, ROLLS = 40_000;
+const ROLL = 1000, ROLLS = 20_000;
 /** Long notes as a row of strokes, both hands in turn. Returns the strokes after the first, which is the written note itself. */
 function rolled(part: Part, groups: readonly PerformedNote[][], hands: Map<PerformedNote, Hand>): PerformedNote[] {
   const much = part.params.roll / 100, rate = part.params.rollspeed, { tempo } = part, out: PerformedNote[] = [], again = untilAgain(groups);

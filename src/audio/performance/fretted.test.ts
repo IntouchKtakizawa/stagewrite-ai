@@ -262,3 +262,10 @@ it('is quick enough for a long song', () => {
   play(list.slice(0, 200)); const t = performance.now(); play(list, { lead: 50 }); play(chords, { dead: 30 }); const ms = performance.now() - t;
   expect(ms).toBeLessThan(1500);
 });
+
+it('stops picking in a part of hours, and plays its chords as they are written', () => {
+  const chord = [40, 47, 52, 56, 59, 64], bars = 64, out = play(Array.from({ length: 40 }, (_, k) => chord.map((p): N => [k * bars * 1920, bars * 1920, p])).flat(), { pattern: 5 });
+  expect(out.length).toBeGreaterThan(8_000);
+  expect(out.length).toBeLessThan(25_000);
+  expect(out.filter((n) => n.tick > 39 * bars * 1920 - 500)).toHaveLength(6);
+});

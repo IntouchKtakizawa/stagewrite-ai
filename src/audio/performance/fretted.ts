@@ -10,6 +10,8 @@ import { barAt, playOf, weightAt } from './human';
 import { EARLIEST, type Part, type PerformedNote } from './types';
 
 /** Where a note is held: the string counted from the thumb, and the fret. */
+/** Picked strokes of one part, after which its chords are played as they are written: a song of hours would otherwise fill the memory. */
+const STROKES = 8_000, picked = new WeakMap<Part, number>();
 export interface Spot { s: number; f: number }
 /** What a hand does at once: a chord, or one note of a line. */
 export interface Hit {
@@ -190,6 +192,8 @@ export const PATTERNS: readonly { name: string; unit: number; four: readonly str
  * from the start where the pattern passes it by.
  */
 export function pick(part: Part, board: Board, spots: Spots, chord: readonly PerformedNote[], from: number, until: number, which: number, all: boolean): Hit[] {
+  const before = picked.get(part) ?? 0;
+  if (before > STROKES) return [hitOf([...chord])];
   const { unit, four, three } = PATTERNS[which], { ts } = barAt(part, from), steps = ts.num % 3 === 0 ? three : four, hits: Hit[] = [];
   const list = chord.filter((n) => spots.has(n)).sort((a, b) => spots.get(a)!.s - spots.get(b)!.s), m = list.length, round = board.rank[0] !== 0;
   if (!m) return [hitOf([...chord])];
@@ -221,6 +225,7 @@ export function pick(part: Part, board: Board, spots: Spots, chord: readonly Per
     const silent = late.filter((n) => spots.has(n));
     if (silent.length && hits.length) { const begin = hits[0].notes; for (const n of silent) { const { held: _, delay: __, ...rest } = n, copy: PerformedNote = { ...rest, vel: n.vel * (1 - 0.12 * Math.min(1, part.touch(n))) }; const { s, f } = spots.get(n)!; place(board, spots, copy, s, f); begin.push(copy); } }
   }
+  picked.set(part, before + hits.length);
   return hits;
 }
 

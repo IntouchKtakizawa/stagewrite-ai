@@ -8,7 +8,7 @@ Version 6 is a beta. [What its instruments are, and what they still lack](docs/r
 
 **[Open the app](https://stagewrite.is-local.org/)**
 
-It can be installed: on iPhone use *Share, Add to Home Screen*; in Chrome use *Install app*. After the first visit it works offline. To have every instrument offline, open Settings and save all sounds.
+It can be installed: on iPhone use *Share, Add to Home Screen*; in Chrome use *Install app*. After the first visit it works offline, with the sounds that have been used. To have an instrument offline before it is used, save it in Settings.
 
 ## What it does
 

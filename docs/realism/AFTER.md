@@ -95,5 +95,7 @@ See [COMPARISON.md](COMPARISON.md). The same phrases were rendered with version 
 - Synthesised instruments do not follow bends, slides, vibrato and swells of a performance.
 - *Write into the notes* writes the first pass of a section and cannot keep bends, slides and swells, because notes have no place for them.
 - Recorded kits play on the drums of the band and on instrument tracks, not on pad tracks.
+- Playback keeps every recording that a song needs, also when that is more than the set amount of memory. A song that uses nearly all instruments could be too much for a small device.
+- Drums of the band that are written out to a track play the built-in kit.
 - Exports need more memory than before, about 1 GB at most for three minutes of piano.
 - Safari, Firefox, Edge, phones and the save dialog of the system were not tried.
