@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { renderArrangement } from '../audio/arrange';
 import { soundsOf } from '../audio/library/assign';
+import { addInfo, LIBRARY } from '../audio/library/catalogue';
+import type { Family } from '../audio/library/types';
+import { presetsFor } from '../audio/performance';
+import { BEHAVIOURS } from '../audio/performance/behaviours';
 import { buildMidi } from '../audio/midi';
 import { asPlayed } from '../audio/performance/played';
 import { tempoOf } from '../music/tempo';
@@ -42,6 +46,30 @@ describe('writing the performance into the notes', () => {
       expect(now[i].pitch).toBe(n.pitch);
     });
     expect(was.some((n) => Math.abs(n.tick - n.written) > 1)).toBe(true);
+  });
+  it('sounds the same in every style of every family, and no style is added twice', () => {
+    for (const family of Object.keys(BEHAVIOURS) as Family[]) {
+      const off = addInfo({ ...LIBRARY[0], id: `test-${family}`, family }), low = family === 'bass' ? 28 : family === 'drums' ? 36 : 60;
+      const keys = [...[0, 960].flatMap((start, i) => [0, 4, 7].map((k) => note(i * 3 + k, { id: `c${i}${k}`, start, dur: 900, pitch: low + k + i }))), ...Array.from({ length: 12 }, (_, i) => note(i, { start: 1920 + i * 120, pitch: low + [0, 2, 4, 5, 7, 5][i % 6] }))];
+      try {
+        for (const style of [undefined, ...presetsFor(family).map((x) => x.id)]) {
+          const p = choosePreset(chooseSet(song((x) => ({ ...x, sections: [{ ...x.sections[0], chords: [], repeat: 1, notes: { keys } }] })), 'keys', `test-${family}`), 'keys', style), was = heard(p), left = heard(write(p)), name = `${family}, ${style}`;
+          expect(left.length, name).toBe(was.length);
+          for (const n of was) {
+            const same = left.filter((x) => x.pitch === n.pitch).sort((a, b) => Math.abs(a.tick - n.tick) - Math.abs(b.tick - n.tick))[0];
+            expect(same, name).toBeDefined();
+            left.splice(left.indexOf(same), 1);
+            expect(Math.abs(same.tick - Math.max(0, n.tick)), name).toBeLessThanOrEqual(5);
+            expect(Math.abs(same.vel - n.vel), name).toBeLessThanOrEqual(0.006);
+            expect(Math.abs((same.held ?? same.dur) - (n.held ?? n.dur)), name).toBeLessThanOrEqual(6);
+          }
+        }
+      } finally { off(); }
+    }
+  });
+  it('keeps how the strings are tuned', () => {
+    const off = addInfo({ ...LIBRARY[0], id: 'test-guitar', family: 'guitar' });
+    try { expect(write(setPlayParam(choosePreset(chooseSet(song(), 'keys', 'test-guitar'), 'keys', 'muted'), 'keys', 'capo', 2)).performance!.channels.keys).toEqual({ preset: 'natural', params: { capo: 2, human: 0, push: 0, swing: 0 } }); } finally { off(); }
   });
   /** Chords that are let go before the next one, so that the pedal has something to join. */
   const chords = (change: (p: Project) => Project = (p) => p) => song((p) => change(chooseSet({ ...p, sections: [{ ...p.sections[0], repeat: 1, notes: { keys: [0, 960, 1920, 2880].flatMap((start, i) => [60, 64, 67].map((pitch, k) => note(i * 3 + k, { start, dur: 700, pitch: pitch + i }))) } }] }, 'keys', SET)));

@@ -4,6 +4,7 @@ import { renderArrangement, segmentAt } from '../audio/arrange';
 import { BUILT_IN, patchOf, soundOfTrack } from '../audio/library/assign';
 import { infoOf } from '../audio/library/catalogue';
 import type { Family } from '../audio/library/types';
+import { familyOf, settingsFor } from '../audio/performance';
 import { asPlayed, pedalUnder } from '../audio/performance/played';
 import type { NoteEvent } from '../music/notes';
 import { tempoOf } from '../music/tempo';
@@ -122,6 +123,8 @@ export function writePerformance(p: Project, id: string): Written {
   }
   const { arp: _arp, ...plain } = t;
   const next: Project = { ...p, tracks: p.tracks.map((x) => (x.id === id ? plain : x)), sections: p.sections.map((s) => (sections.has(s.id) && (s.notes[id]?.length || sections.get(s.id)!.length) ? { ...s, notes: { ...s.notes, [id]: sections.get(s.id)! }, ...(pedals.has(s.id) ? { controls: { ...s.controls, [id]: pedals.get(s.id)! } } : {}) } : s)) };
-  // Ahead or behind and the extra swing are in the notes now, and would be added to them again.
-  return { project: changeStyle(next, id, ({ params }) => ({ params: { ...params, human: 0, push: 0, swing: 0 } })), notes: count };
+  // The style is in the notes now: its swing, its damped strings and its patterns would be added to them again. How the
+  // strings are tuned stays, since the notes say which string they are on.
+  const own = settingsFor(familyOf(arr, id, t.instrument), p.performance!.song, p.performance!.channels[id]), params = Object.fromEntries(['tuning', 'capo'].filter((k) => own[k]).map((k) => [k, own[k]]));
+  return { project: changeStyle(next, id, () => ({ preset: 'natural', params: { ...params, human: 0, push: 0, swing: 0 } })), notes: count };
 }

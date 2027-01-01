@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { useShows, useStudio } from '../../app/studio';
 import { useUpgrade } from '../../app/upgrade';
-import { formatParam, type ParamDef } from '../../audio/fx/types';
+import { fillParams, formatParam, type ParamDef } from '../../audio/fx/types';
 import { soundsOf, suits } from '../../audio/library/assign';
 import { infoOf, LIBRARY } from '../../audio/library/catalogue';
 import { FAMILY_NAMES } from '../../audio/library/facts';
@@ -24,6 +24,8 @@ import { useScrub } from './useScrub';
 /** What is shown first. The other shared ones are under More. */
 const BASIC = new Set(['human', 'tight', 'push', 'swing']);
 const NATURAL = 'natural';
+/** Families that play more than notes can say. */
+const BENDING: ReadonlySet<Family> = new Set<Family>(['guitar', 'ukulele', 'bass', 'strings', 'brass', 'woodwind']);
 
 /** A slider whose drag is one undo step. */
 function Amount({ label, value, onChange }: { label: string; value: number; onChange: (v: number, gesture: string) => void }) {
@@ -47,7 +49,7 @@ function Param({ d, value, onChange }: { d: ParamDef; value: number; onChange: (
 /** Style and settings of a channel, or of the song with `channel` null. */
 function StyleFields({ channel, family }: { channel: string | null; family: Family | null }) {
   const { api, project: p, toast } = useStudio(), scrub = useScrub(api), studio = useShows('studio'), perf = p.performance!;
-  const own: PlayStyle = (channel === null ? perf.song : perf.channels[channel]) ?? {}, values = channel === null ? settingsFor(family ?? 'electronic', perf.song) : settingsFor(family!, perf.song, own);
+  const own: PlayStyle = (channel === null ? perf.song : perf.channels[channel]) ?? {}, values = channel === null ? fillParams(SHARED_PARAMS, { ...SHARED_PRESETS.find((x) => x.id === perf.song.preset)?.params, ...perf.song.params }) : settingsFor(family!, perf.song, own);
   const presets: readonly StylePreset[] = family ? presetsFor(family) : SHARED_PRESETS, defs = family ? paramsFor(family) : SHARED_PARAMS, special = defs.filter((d) => !SHARED_PARAMS.includes(d));
   const inherited = (family ? presetOf(family, perf.song.preset) : undefined) ?? SHARED_PRESETS.find((x) => x.id === (perf.song.preset ?? NATURAL))!;
   const now = own.preset ? presets.find((x) => x.id === own.preset) : inherited;
@@ -115,7 +117,7 @@ export function PlayingGroup({ channel }: { channel: string }) {
       {p.performance ? <StyleFields channel={channel} family={family} /> : <p className="insp-note">This song is played as it was before version 6. Choose recordings for this track, or change the whole song under Performance.</p>}
       {track && canWrite(p, track) && (asking ? (
         <div className="insp-ask" role="group" aria-label="Write performance into the notes">
-          <p>The notes of {track.name} move to where you hear them, with the strength and length they are played with, and the pedal is drawn where it is used. Notes the player adds become written ones{track.arp ? ', and the arpeggiator is written out' : ''}. Its human touch is then set to 0. Where a section repeats, its first time is written. You can undo this.</p>
+          <p>The notes of {track.name} move to where you hear them, with the strength and length they are played with, and the pedal is drawn where it is used. Notes the player adds become written ones{track.arp ? ', and the arpeggiator is written out' : ''}. {BENDING.has(family) ? 'Bends, slides and swells have no place in the notes and are left out. ' : ''}The style is then set to Natural and the human touch to 0. Where a section repeats, its first time is written. You can undo this.</p>
           <button type="button" className="btn primary" autoFocus onClick={write}>Write into the notes</button>
           <button type="button" className="btn ghost" onClick={() => setAsking(false)}>Cancel</button>
         </div>

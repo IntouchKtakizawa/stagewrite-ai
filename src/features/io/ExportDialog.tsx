@@ -410,7 +410,7 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
           <>
             <p>Notes, instruments, tempo, metre, section names and markers, for any music software. Muted parts are included.</p>
             <Switch checked={band} onChange={setBand} label="Include the band" desc="Chords, bass and drums as separate tracks" />
-            {p.performance && <Switch checked={played} onChange={setPlayed} label="As played" desc={played ? 'Notes fall where the performance puts them, with its strength and length' : 'Notes are as you wrote them, without the performance'} />}
+            {p.performance && <Switch checked={played} onChange={setPlayed} label="As played" desc={played ? 'Notes fall where the performance puts them, with its strength, length and pedal' : 'Notes are as you wrote them, without the performance'} />}
             {files > 0 && !blocked && <p className="io-note">{recordings} MIDI cannot carry. They are left out, and so are effects.</p>}
           </>
         )}

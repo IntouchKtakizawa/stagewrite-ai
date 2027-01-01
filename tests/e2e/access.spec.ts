@@ -32,7 +32,7 @@ async function command(page: Page, name: string) {
 async function bring(page: Page) {
   await page.keyboard.press('ControlOrMeta+i');
   await page.getByLabel('File to import').setInputFiles(fixture('beat.mp3'));
-  await page.getByRole('button', { name: 'This song' }).click();
+  await page.getByRole('button', { name: 'This song', exact: true }).click();
   await page.getByRole('button', { name: /^Import( \d+ files)?$/ }).click();
   await expect(page.locator('.arr-clip')).toHaveCount(1);
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();

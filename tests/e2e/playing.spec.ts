@@ -1,4 +1,5 @@
 // How a song is played: styles, recordings, writing a performance down, older songs, quality and offline sounds.
+import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { makeNote } from '../../src/music/notes';
 import type { Project } from '../../src/state/schema';
@@ -10,7 +11,7 @@ import { axe, openStudio, overflow } from './studio';
 const CACHE = 'stagewrite-samples-v1', GRAND = 'grand-salamander';
 const notes = [0, 480, 960, 1440].map((start, i) => makeNote({ pitch: 60 + i, start, dur: 400, vel: 90 }));
 function song(old = false): Project {
-  const p = newProject();
+  const made = newProject(), p = { ...made, sections: [{ ...made.sections[0], chords: [0, 5, 7, 0].map((root, i) => ({ ...made.sections[0].chords[i], root })) }] };
   return { ...p, id: 'played', updatedAt: Date.now(), name: 'Played', tracks: [{ ...newTrack('piano', 'Keys'), id: 'keys' }], sections: [{ ...p.sections[0], notes: { keys: notes } }], performance: old ? undefined : newPerformance(7) };
 }
 async function open(page: Page, p: Project, ui: Parameters<typeof openStudio>[1] = {}, theme?: 'light' | 'dark') {
@@ -20,9 +21,9 @@ async function open(page: Page, p: Project, ui: Parameters<typeof openStudio>[1]
 const stored = (page: Page) => storedSong<Project>(page);
 const playing = (page: Page) => page.locator('.insp-group').filter({ has: page.getByRole('button', { name: /^Playing/ }) });
 const shot = async (page: Page, name: string) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }); };
-const undo = (page: Page) => page.keyboard.press('ControlOrMeta+z');
 /** Without the service worker, so that what the page itself asks for can be counted. */
 test.use({ serviceWorkers: 'block' });
+const undo = (page: Page) => page.keyboard.press('ControlOrMeta+z');
 
 test('a style and single settings are chosen for a track, and can be undone', async ({ page }) => {
   await open(page, song());
@@ -163,6 +164,40 @@ test('an instrument is saved for offline and removed, and nothing is fetched bef
   await expect(row.getByRole('alert')).toContainText('Check your connection');
 });
 
+test('recordings that do not come are named, and can be asked for again', async ({ page }) => {
+  await open(page, song());
+  await page.route('**/samples/lib/**/*.flac', (r) => r.abort());
+  await page.getByRole('button', { name: 'Play', exact: true }).first().click();
+  const told = page.getByText(/Concert grand/).filter({ hasText: 'Check your connection' });
+  await expect(told.first()).toBeVisible();
+  await page.unroute('**/samples/lib/**/*.flac');
+  const again = page.waitForResponse((r) => r.url().includes(`/lib/${GRAND}@`) && r.url().endsWith('.flac') && r.ok());
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await again;
+  await expect(page.getByText('All recordings of this song are here now.')).toBeVisible();
+});
+
+test('MIDI is exported as written or as played', async ({ page }) => {
+  // The save dialog of the system cannot be driven from a test.
+  await page.addInitScript(() => { delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker; });
+  await open(page, song());
+  const save = async (played: boolean) => {
+    await page.keyboard.press('ControlOrMeta+e');
+    const box = page.locator('dialog[open]');
+    await box.getByRole('radio', { name: /MIDI/ }).check();
+    if (played) await box.getByRole('switch', { name: /^As played/ }).click();
+    await shot(page, `midi-${played}`);
+    const file = page.waitForEvent('download');
+    await box.getByRole('button', { name: 'Export', exact: true }).click();
+    const d = await file;
+    return { name: d.suggestedFilename(), data: await readFile(await d.path()) };
+  };
+  const plain = await save(false), live = await save(true), pedals = (b: Buffer) => b.reduce((n, x, i) => n + ((x & 0xf0) === 0xb0 && b[i + 1] === 64 ? 1 : 0), 0);
+  expect([plain.name, live.name]).toEqual(['Played.mid', 'Played.mid']);
+  expect(live.data.equals(plain.data)).toBe(false);
+  expect(pedals(live.data)).toBeGreaterThan(pedals(plain.data));
+});
+
 for (const [width, height] of [[1440, 900], [768, 1024], [390, 844]]) for (const theme of ['light', 'dark'] as const) {
   test(`reads well at ${width} in ${theme}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
@@ -186,5 +221,29 @@ for (const [width, height] of [[1440, 900], [768, 1024], [390, 844]]) for (const
     expect(await page.locator('.sheet').evaluateAll((l) => l.flatMap((el) => [el, ...el.querySelectorAll('.set-row, .seg')]).filter((el) => el.scrollWidth > el.clientWidth + 1).length)).toBe(0);
     expect(await overflow(page)).toBe(0);
     expect(await axe(page)).toEqual([]);
+  });
+  test(`offers, browses and sets notes at ${width} in ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+    await open(page, song(true), { inspectorOpen: false }, theme);
+    const look = async (name: string) => { await shot(page, `${name}-${width}-${theme}`); expect(await overflow(page), name).toBe(0); expect(await axe(page), name).toEqual([]); };
+    await expect(page.getByRole('button', { name: 'Play this song with the recorded instruments' })).toBeVisible();
+    await look('offer');
+    await page.getByRole('button', { name: 'Play this song with the recorded instruments' }).click();
+    if (width >= 768) {
+      await page.locator('.pr-scroll').focus();
+      await page.keyboard.press('ControlOrMeta+a');
+      await page.getByRole('button', { name: 'Note tools' }).click();
+      await page.getByRole('menuitem', { name: /^How they are played/ }).click();
+      await expect(page.getByRole('dialog', { name: 'How these notes are played' })).toBeVisible();
+      await look('notes');
+      await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: 'Browser', exact: true }).click();
+      await page.getByRole('tab', { name: 'Instruments' }).click();
+      await page.getByLabel('Search instruments').fill('concert grand');
+      await page.getByRole('button', { name: 'Concert grand', exact: true }).click();
+      await expect(page.getByLabel('About Concert grand')).toBeVisible();
+      await look('browser');
+    }
   });
 }
