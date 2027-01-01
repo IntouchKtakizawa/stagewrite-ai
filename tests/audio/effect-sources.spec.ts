@@ -6,8 +6,8 @@ test.beforeEach(async ({ page }) => { await page.goto('/'); await page.evaluate(
 
 async function setup() {
   const load = (p: string) => import(/* @vite-ignore */ p);
-  const [{ importAudio }, { encodeWav }, schema, project, daw, { renderArrangement }, { renderPcm }, mix, { newInsert }, sets, voices, mixer, { makeFx }] = await Promise.all([
-    '/src/audio/clips/buffers.ts', '/src/audio/wav.ts', '/src/state/schema.ts', '/src/state/project.ts', '/src/state/daw.ts', '/src/audio/arrange.ts', '/src/audio/renderAudio.ts', '/src/audio/mix.ts', '/src/audio/fx/registry.ts', '/src/audio/instruments/sets.ts', '/src/audio/fx/kernels/testVoices.ts', '/src/state/mixer.ts', '/src/audio/fx/host.ts'].map(load));
+  const [{ importAudio }, { encodeWav }, schema, project, daw, { renderArrangement }, { renderPcm }, mix, { newInsert }, sets, voices, mixer, { makeFx }, { formatOf }] = await Promise.all([
+    '/src/audio/clips/buffers.ts', '/src/audio/wav.ts', '/src/state/schema.ts', '/src/state/project.ts', '/src/state/daw.ts', '/src/audio/arrange.ts', '/src/audio/renderAudio.ts', '/src/audio/mix.ts', '/src/audio/fx/registry.ts', '/src/audio/instruments/sets.ts', '/src/audio/fx/kernels/testVoices.ts', '/src/state/mixer.ts', '/src/audio/fx/host.ts', '/src/state/format.ts'].map(load));
   const rate = 48000, wav = async (x: Float32Array) => (await encodeWav([x, x], rate, 24)).arrayBuffer() as Promise<ArrayBuffer>;
   const note = (pitch: number, tick: number, dur: number) => ({ id: `${pitch}-${tick}`, pitch, start: tick, dur, vel: 90 });
   const pluck = voices.pluck(rate, [60], 1.5) as Float32Array, sound = `asset:${(await importAudio(await wav(pluck), 'pluck', 'audio/wav')).info.id}`, take = (await importAudio(await wav(voices.sing(rate, { seconds: 3.5, vowel: 'aFemale', level: 0.4, pitch: (t: number) => (t % 0.9 < 0.1 ? null : 60) })), 'take', 'audio/wav')).info;
@@ -41,7 +41,7 @@ async function setup() {
   const db = (x: Float32Array[], y: Float32Array[]) => 10 * Math.log10((power(x) + 1e-20) / (power(y) + 1e-20));
   /** What is different between two exports, against the first. */
   const apart = (x: Float32Array[], y: Float32Array[]) => db(x.map((c, k) => { const n = Math.max(c.length, y[k].length), d = new Float32Array(n); for (let i = 0; i < n; i++) d[i] = (c[i] ?? 0) - (y[k][i] ?? 0); return d; }), x);
-  Object.assign(window, { T: { names: Object.keys(songs), songs, render, db, apart, power, schema, mixer, makeFx } });
+  Object.assign(window, { T: { names: Object.keys(songs), songs, render, db, apart, power, schema, mixer, makeFx, formatOf } });
 }
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const inPage = <R,>(page: Page, fn: (T: any) => Promise<R>) => page.evaluate(`(${fn.toString()})(window.T)`) as Promise<R>;
@@ -74,16 +74,18 @@ test('an effect changes every kind of source, twice where there are two, and in 
 
 test('an effect from a later version is passed by, and stays in the song with its settings', async ({ page }) => {
   const r = await inPage(page, async (T) => {
-    const { p } = T.songs['recorded clip'], dry = await T.render('recorded clip', []), strange = { id: 'later', type: 'hologram', on: true, params: { depth: 3.5 }, side: 'master2' };
+    const { p } = T.songs['recorded clip'], dry = await T.render('recorded clip', []), strange = { id: 'later', type: 'hologram', on: true, params: { depth: 3.5 }, side: 'chords' };
     const automation = [{ id: 'l', channel: 't', target: 'fx:later:depth', on: true, points: [{ id: 'a', tick: 0, value: 0.2, curve: 'linear' }, { id: 'b', tick: 1920, value: 0.9, curve: 'linear' }] }];
     const q = T.schema.parseProject(JSON.parse(JSON.stringify({ ...p, strips: { t: { inserts: [strange], sends: [], output: 'master' } }, automation }))), back = T.schema.parseProject(JSON.parse(JSON.stringify(q)));
     const off = T.schema.parseProject({ ...q, strips: { t: { ...q.strips.t, inserts: [{ ...q.strips.t.inserts[0], on: false }] } } }), ctx = new OfflineAudioContext(2, 128, 48000);
-    return { refusal: await T.render('recorded clip', [], () => q).then(() => '', (e: Error) => e.message), same: T.apart(dry, await T.render('recorded clip', [], () => off)), node: T.makeFx(ctx, strange, () => {}), kept: back.strips.t.inserts[0], line: back.automation };
+    return { refusal: await T.render('recorded clip', [], () => q).then(() => '', (e: Error) => e.message), same: T.apart(dry, await T.render('recorded clip', [], () => off)), node: T.makeFx(ctx, strange, () => {}), kept: back.strips.t.inserts[0], format: T.formatOf(q), line: back.automation };
   });
   console.log(JSON.stringify(r));
   // While playing there is nothing in its place. An export would not be the song, so it asks for a bypass first.
   expect(r.node).toBeNull(); expect(r.refusal).toContain('hologram'); expect(r.refusal).toContain('Bypass');
   expect(r.same).toBeLessThan(-120);
-  expect(r.kept).toMatchObject({ id: 'later', type: 'hologram', on: true, params: { depth: 3.5 } });
+  expect(r.kept).toMatchObject({ id: 'later', type: 'hologram', on: true, params: { depth: 3.5 }, side: 'chords' });
+  // It is not known to be new, so the song is marked as one that version 4 opens, which passes the effect by in the same way.
+  expect(r.format).toBe(4);
   expect(r.line).toHaveLength(1); expect(r.line[0].points).toHaveLength(2);
 });
