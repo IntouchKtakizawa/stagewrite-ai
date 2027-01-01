@@ -4,7 +4,7 @@ import { IconChevron, IconPlus, IconSearch, IconStar, IconTrash, IconX } from '.
 import { KINDS } from '../../audio/instruments/presets/kinds';
 import { LIMITS, updateTrack } from '../../state/project';
 import { CATEGORIES, deleteOwn, FACTORY, loadOwn, markUsed, ownEntry, restoreOwn, search, toggleFavourite, useMarks, useOwn, type Entry } from '../instruments/library';
-import { chosenTrack, fits, loadEntry, stopTrying, tryEntry } from '../instruments/load';
+import { chosenTrack, fits, loadEntry, soundProblem, stopTrying, tryEntry } from '../instruments/load';
 import { FontDialog } from '../instruments/FontDialog';
 import { makeFromFiles } from '../instruments/make';
 import { PatchPanel } from '../instruments/PatchPanel';
@@ -61,6 +61,8 @@ export function InstrumentsTab() {
     if (!done.added) toast(`${done.track.name} now plays ${e.name}`);
     else if (e.drums && editor !== 'drums') toast(`${e.name} is on a new drum track`, { label: 'Open drums', run: () => showEditor('drums') });
     else toast(`${e.name} is on a new track`);
+    const slow = setTimeout(() => setBusy(e.id), 150);
+    void soundProblem(e.patch).then((said) => { if (said) { toast(said); setFailed(e.id); } }, () => { /* playing it says so again */ }).finally(() => { clearTimeout(slow); setBusy((b) => (b === e.id ? null : b)); });
   };
   const remove = async (e: Entry) => {
     const kept = own.list.find((o) => `own-${o.id}` === e.id);

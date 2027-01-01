@@ -1,6 +1,8 @@
 // Which format a song is saved in. A song only gets the number of a newer format when it holds something
 // that an older StageWrite would lose, so most songs go on opening in version 4, and a copy without the
 // new parts can be made for the rest.
+import { isHit, synthesisedFor } from '../audio/instruments/hits';
+import type { InstrumentId } from '../audio/presets';
 import type { TimeSignature } from '../music/timing';
 import type { AudioClip, DawState, Pattern } from './daw';
 import type { Project, Section, Track } from './schema';
@@ -19,10 +21,21 @@ export const NEW_SOUNDS: ReadonlySet<string> = new Set([
   'perc-taiko', 'perc-hand-drum', 'perc-temple', 'perc-pipe',
 ]);
 
+/** Instruments recorded note by note, with the built-in one that a copy for version 4 plays instead. */
+export const STAND_INS: Readonly<Record<string, InstrumentId>> = { 'recorded-epiano': 'epiano', 'recorded-guitar': 'guitar-clean' };
+
 /** A compressor that listens only to the low end of what moves it. */
 const lowKey = (s: { inserts: Song['strips'][string]['inserts'] }) => s.inserts.some((i) => i.type === 'compressor' && (i.params.highcut ?? 20000) < 20000);
 const newSound = (t: Track) => t.patch?.type === 'synth' && NEW_SOUNDS.has(t.patch.preset);
-const newInTrack = (t: Track) => !!t.arp || t.bend !== undefined || t.patch?.type === 'zones' || newSound(t);
+/** Version 4 knows no recorded instruments or drums. It would be silent, and would refuse to export the song. */
+const newRecording = (t: Track) => t.patch?.type === 'samples' || (t.patch?.type === 'pads' && t.patch.pads.some((x) => isHit(x.sound)));
+/** The sound of a track as near as version 4 comes to it. */
+const plainSound = (t: Track): Partial<Track> => {
+  const { patch } = t;
+  if (patch?.type === 'pads') return newRecording(t) ? { patch: { ...patch, pads: patch.pads.map((x) => ({ ...x, sound: synthesisedFor(x.sound) })) } } : {};
+  return patch?.type === 'samples' ? { patch: null, instrument: STAND_INS[patch.set] ?? t.instrument } : patch?.type === 'zones' || newSound(t) ? { patch: null } : {};
+};
+const newInTrack = (t: Track) => !!t.arp || t.bend !== undefined || t.patch?.type === 'zones' || newSound(t) || newRecording(t);
 const newInSection = (s: Section) => !!(s.key || s.drums || s.controls || s.colour !== undefined || s.timeSig?.groups);
 /** Notes to the editor, and ways of stretching and levels that version 4 does not know. */
 const shapedNew = (c: AudioClip) => !!c.hits || !!c.character || c.formants !== undefined || !!c.dips;
@@ -50,6 +63,7 @@ export function newerParts(p: Song): string[] {
   add(p.tracks.some((t) => !!t.arp), 'arpeggiators');
   add(p.tracks.some((t) => t.patch?.type === 'zones'), 'instruments made of several recordings, which play a plain sound instead');
   add(p.tracks.some(newSound), 'instruments that are new in version 5, which play a plain sound instead');
+  add(p.tracks.some(newRecording), 'recorded instruments and drums, which play a synthesised or an older sound instead');
   add(!!p.timeSig.groups || p.sections.some((s) => !!s.timeSig?.groups), 'how the beats of a bar are grouped');
   add(p.sections.some((s) => !!s.key), 'key changes');
   add(p.sections.some((s) => !!s.drums), 'beats of single sections');
@@ -90,7 +104,7 @@ export function forVersion4({ gone: _taken, ...p }: Project): Project {
     automation: p.automation.filter((l) => !gone.some((g) => l.target.startsWith(g))).map((l) => ({ ...l, points: l.points.map((q) => (q.curve === 'slow' || q.curve === 'fast' ? { ...q, curve: 'linear' as const } : q)) })),
     patterns: p.patterns.filter((x) => !x.grid).map((x) => ({ ...x, lanes: x.lanes.map((l) => ({ note: l.note, steps: l.steps.map(({ at, vel, prob }) => ({ at, vel, prob })) })) })),
     blocks: p.blocks.filter((b) => !p.patterns.find((x) => x.id === b.patternId)?.grid).map(({ lead: _l, ...b }) => b),
-    tracks: p.tracks.map(({ arp: _a, bend: _b, ...t }) => (t.patch?.type === 'zones' || newSound(t) ? { ...t, patch: null } : t)),
+    tracks: p.tracks.map(({ arp: _a, bend: _b, ...t }) => ({ ...t, ...plainSound(t) })),
     // The parts go on sounding as they are. The takes they came from stay with them, muted.
     clips: p.clips.map(({ take: _t, piece: _p, hits: _h, character: _c, formants: _f, dips: _d, ...c }) => c),
     sections: p.sections.map(({ key: _k, drums: _d, controls: _c, colour: _h, ...s }) => (s.timeSig ? { ...s, timeSig: plainTs(s.timeSig) } : s)),

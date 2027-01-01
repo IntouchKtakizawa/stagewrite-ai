@@ -10,7 +10,7 @@ import { barTicks, COMMON_TIME, pulseTicks, STEP_TICKS, type TimeSignature } fro
 import { TempoMap } from '../music/tempo';
 import type { AudioClip, Insert, Patch } from '../state/daw';
 import { loadShapes, readySound } from './clips/buffers';
-import { loadPatches, prepareNotes } from './instruments';
+import { isOfApp, loadPatches, prepareNotes } from './instruments';
 import type { PatchNote } from './instruments/types';
 import type { DeskSpec } from './mix';
 import { NO_LEVEL, type Level } from './desk';
@@ -545,7 +545,7 @@ class Engine {
       // An effect that cannot be loaded is reported by the desk; the song plays without it.
       this.player!.desk.prepare().catch(() => {}), this.resumeOrGiveUp(),
     ]);
-    const loaded = { ...notes, missing: [...new Set([...clips, ...patches])] };
+    const loaded = { failed: notes.failed + patches.filter(isOfApp).length, missing: [...new Set([...clips, ...patches])] };
     if (session !== this.session) return { started: false, ...loaded };
     if ((ctx.state as string) !== 'running') throw new Error('The audio device is not available');
 

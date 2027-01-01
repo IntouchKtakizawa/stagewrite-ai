@@ -1,6 +1,7 @@
 // A sound of its own on every key: drum kits and chopped recordings.
 import type { Pad, PadsPatch } from '../../state/daw';
 import type { Voice } from '../voices';
+import { takeFor } from './hits';
 import { filterIfNeeded } from './sampler';
 import { readySound, reversed } from './sounds';
 import type { PatchNote } from './types';
@@ -19,7 +20,7 @@ export const padSilent = (patch: PadsPatch, pad: Pad) => pad.mute || (table(patc
 export function startPad(ctx: BaseAudioContext, dest: AudioNode, patch: PadsPatch, n: PatchNote): Voice[] {
   const pad = padOf(patch, n.pitch);
   if (!pad || padSilent(patch, pad)) return [];
-  const original = readySound(pad.sound, ctx.sampleRate);
+  const take = takeFor(pad.sound, n.vel), original = readySound(take.sound, ctx.sampleRate);
   if (!original) return [];
   const buffer = pad.reverse ? reversed(original) : original, long = buffer.duration;
   const from = (pad.reverse ? 1 - pad.end : pad.start) * long, to = (pad.reverse ? 1 - pad.start : pad.end) * long;
@@ -37,7 +38,7 @@ export function startPad(ctx: BaseAudioContext, dest: AudioNode, patch: PadsPatc
   const key = ctx.createGain();
   amp.connect(gate).connect(key);
   const voice = makePatchVoice(ctx, dest, { tail: key, sources: [src], gates: [{ gain: key.gain, release: pad.release }], end, oneShot: pad.oneShot, begin: (_s, t) => src.start(t, into) },
-    n.time, n.time + n.dur, pad.gain * Math.max(0, n.vel), Math.min(1, Math.max(-1, pad.pan + (n.pan ?? 0))));
+    n.time, n.time + n.dur, pad.gain * take.gain * Math.max(0, n.vel), Math.min(1, Math.max(-1, pad.pan + (n.pan ?? 0))));
   admit(dest, voice, n.pitch, Infinity, pad.choke);
   return [voice];
 }

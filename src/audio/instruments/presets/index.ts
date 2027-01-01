@@ -1,6 +1,8 @@
 // The built-in sounds of the synthesiser, and the kits.
 import type { Patch, SynthPatch } from '../../../state/daw';
+import { RECORDED_KITS } from '../hits';
 import { KITS, kitPatch } from '../kits';
+import { RECORDED, recordedPatch } from '../recorded';
 import { BASSES, BOOM } from './basses';
 import { GUITARS } from './guitars';
 import { KEYBOARDS } from './keyboards';
@@ -25,6 +27,8 @@ export const presetPatch = (p: Preset): SynthPatch => ({ type: 'synth', preset: 
 /** Something that can be chosen for a track. */
 export interface Sound { id: string; name: string; category: PresetCategory; tags: readonly string[]; about?: string; patch: Patch; /** Note to try it with. */ home: number; drums: boolean }
 export const SOUNDS: readonly Sound[] = [
+  ...RECORDED.map((r): Sound => ({ id: r.set.id, name: r.set.name, category: r.set.category as PresetCategory, tags: r.tags, about: r.about, patch: recordedPatch(r), home: r.home, drums: false })),
   ...PRESETS.map((p): Sound => ({ id: p.id, name: p.name, category: p.category, tags: p.tags, patch: presetPatch(p), home: p.home, drums: false })),
   ...KITS.map((k): Sound => ({ id: `kit-${k.id}`, name: `${k.name} kit`, category: 'Drums and Percussion', tags: ['drum kit', ...k.tags], about: k.about, patch: kitPatch(k), home: 36, drums: true })),
+  ...RECORDED_KITS.map((k): Sound => ({ id: `kit-${k.id}`, name: k.name, category: 'Drums and Percussion', tags: k.tags, about: k.about, patch: k.patch, home: 36, drums: true })),
 ];

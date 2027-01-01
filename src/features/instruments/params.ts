@@ -1,4 +1,5 @@
 import { SAMPLER_PARAMS, synthParams } from '../../audio/instruments';
+import { getSet } from '../../audio/instruments/sets';
 import type { ParamDef } from '../../audio/fx/types';
 import type { Patch, Zone, ZonesPatch } from '../../state/daw';
 
@@ -12,7 +13,8 @@ export function paramsOf(patch: Patch): readonly ParamDef[] {
   switch (patch.type) {
     case 'synth': return synthParams(patch);
     case 'sampler': return SAMPLER_PARAMS;
-    case 'samples': return SAMPLER_PARAMS.filter((d) => ['Envelope', 'Filter', 'Output'].includes(d.group ?? ''));
+    // Recordings die away by themselves, so there is no decay to set.
+    case 'samples': { const own = getSet(patch.set)?.params ?? {}; return SAMPLER_PARAMS.filter((d) => ['Envelope', 'Filter', 'Output'].includes(d.group ?? '') && d.id !== 'decay' && d.id !== 'sustain').map((d) => (own[d.id] === undefined ? d : { ...d, def: own[d.id] })); }
     // A part may have settings of its own. Until one is set for all of them, the control shows that of the middle key.
     case 'zones': { const own = partAt(patch, 60)?.params ?? {}; return ZONE_PARAMS.map((d) => (own[d.id] === undefined ? d : { ...d, def: own[d.id] })); }
     case 'pads': return [];

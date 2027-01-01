@@ -1,7 +1,9 @@
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import { engine } from '../../audio/engine';
 import { warmPatch } from '../../audio/instruments';
+import { RECORDED_KITS } from '../../audio/instruments/hits';
 import { KITS, kitPatch } from '../../audio/instruments/kits';
+import { soundProblem } from '../instruments/load';
 import { keepStep } from '../../app/commands';
 import { showEditor, useStudio } from '../../app/studio';
 import { getTransport, setPlayScope, useTransport } from '../../app/transport';
@@ -33,6 +35,9 @@ import '../instruments/instruments.css';
 import './band.css';
 import './drumstudio.css';
 
+/** Synthesised kits, and the recorded ones after them. */
+const ALL_KITS = [...KITS.map((k) => ({ ...k, patch: kitPatch(k) })), ...RECORDED_KITS];
+
 /** The beat that was copied last, for pasting in any song. */
 let copied: Pattern | null = null;
 
@@ -44,7 +49,7 @@ export function DrumStudio({ track }: { track: Track }) {
     <div className="band ds-none">
       <h2>{track.name} has no kit yet</h2>
       <p>Choose one to begin. You can change it, or any sound in it, at any time.</p>
-      <div>{KITS.map((k) => <button key={k.id} type="button" className="btn" title={k.about} onClick={() => api.update((p) => updateTrack(p, track.id, { patch: kitPatch(k) }))}>{k.name}</button>)}</div>
+      <div>{ALL_KITS.map((k) => <button key={k.id} type="button" className="btn" title={k.about} onClick={() => api.update((p) => updateTrack(p, track.id, { patch: k.patch }))}>{k.name}</button>)}</div>
     </div>
   );
 }
@@ -144,7 +149,13 @@ function Studio({ track, patch }: { track: Track; patch: PadsPatch }) {
   const chain = () => { api.update((now) => chainPattern(withPattern(now), track.id, pattern.id)); setChosen(pattern.id); };
   const mine = blocks.filter((b) => b.patternId === pattern.id);
 
-  const kit = KITS.find((k) => k.name === patch.name);
+  const kit = ALL_KITS.find((k) => k.name === patch.name);
+  const takeKit = (id: string) => {
+    const k = ALL_KITS.find((x) => x.id === id);
+    if (!k) return;
+    api.update((now) => updateTrack(now, track.id, { patch: k.patch }));
+    void soundProblem(k.patch).then((said) => { if (said) toast(said); }, () => { /* playing it says so again */ });
+  };
   const patternItems: MenuItem[] = [
     { id: 'rename', label: 'Rename', disabled: !known, why: 'Write something first', run: () => setNaming(true) },
     { id: 'duplicate', label: 'Duplicate', icon: <IconCopy size={13} />, disabled: !known || full, why: known ? `A song holds ${DAW_LIMITS.patterns} patterns` : 'Write something first', run: () => { const id = newPattern('').id; api.update((now) => duplicatePattern(now, pattern.id, id)); setChosen(id); } },
@@ -186,8 +197,8 @@ function Studio({ track, patch }: { track: Track; patch: PadsPatch }) {
         <Grid pattern={pattern} pads={pads} padNote={pad?.note ?? -1} keys={keys} beats={beats} bpm={p.bpm} press={recording || repeating ? (note, vel, at) => play.current(note, vel, at) : null} edit={edit} here={here} choose={setPad} hear={hear} changePad={changePad} addPad={pads.length < DAW_LIMITS.pads ? addPad : undefined} />
         <div className="ds-side">
           <label className="field ds-kit"><span className="label">Kit</span>
-            <select className="select" aria-label="Kit" value={kit?.id ?? ''} onChange={(e) => { const k = KITS.find((x) => x.id === e.target.value); if (k) api.update((now) => updateTrack(now, track.id, { patch: kitPatch(k) })); }}>
-              {!kit && <option value="">{patch.name}</option>}{KITS.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
+            <select className="select" aria-label="Kit" value={kit?.id ?? ''} onChange={(e) => takeKit(e.target.value)}>
+              {!kit && <option value="">{patch.name}</option>}{ALL_KITS.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
             </select>
           </label>
           {pad && <PadPanel pad={pad} patch={patch} onChange={(c, g) => changePad(pad.note, c, g)} onHear={hear} onRemove={() => { setPads((list) => list.filter((x) => x.note !== pad.note)); setPad(pads.find((x) => x !== pad)?.note ?? 36); }} />}
