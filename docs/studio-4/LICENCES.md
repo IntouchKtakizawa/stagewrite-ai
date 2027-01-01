@@ -23,7 +23,7 @@ Everything else that makes or changes sound (the effects, synthesisers, drum voi
 | --- | --- | --- |
 | Tone.js | MIT | A second scheduler and graph beside the app's own, which already plays live and offline from one description |
 | FluidSynth | LGPL 2.1 | Static linking into WebAssembly has conditions for the whole; needs a SoundFont to be of use |
-| Faust | Compiler GPL, libraries mixed | Generated code can be used freely, but each library function has its own terms. Nothing needed it yet |
+| Faust | Compiler LGPL 2.1 or later, libraries mixed | Generated code can be used freely, but each library function has its own terms. Nothing needed it yet |
 | Surge XT | GPL 3 | Would put the whole app under the GPL |
 | Rubber Band | GPL 2 or commercial | Signalsmith Stretch does the same job under MIT |
 | Demucs (separating a song into parts) | Code MIT, terms of the trained weights unclear | Hundreds of megabytes, and too slow without a graphics processor |
