@@ -1,37 +1,13 @@
 // One recording played over the keyboard.
 import type { SamplerPatch } from '../../state/daw';
-import { fillParams, type ParamDef } from '../fx/types';
+import { fillParams } from '../fx/types';
 import type { Voice } from '../voices';
 import type { PatchNote } from './types';
+import { SAMPLER_PARAMS } from './samplerParams';
 import { crossfaded, readySound, reversed } from './sounds';
-import { admit, glideFrom, levelAt, makePatchVoice, rise } from './voice';
+import { admit, CENTRE_HZ, glideFrom, levelAt, makePatchVoice, rise, Ties } from './voice';
 
-const OFF_ON = ['Off', 'On'] as const;
-
-/** Saved in songs by these ids: never rename one. */
-export const SAMPLER_PARAMS: ParamDef[] = [
-  { id: 'root', name: 'Root note', min: 0, max: 127, def: 60, unit: '', step: 1, group: 'Pitch' },
-  { id: 'tune', name: 'Tune', min: -24, max: 24, def: 0, unit: 'st', step: 0.01, group: 'Pitch' },
-  { id: 'glide', name: 'Glide', min: 0, max: 2, def: 0, unit: 's', step: 0.001, group: 'Pitch' },
-  { id: 'start', name: 'Start', min: 0, max: 1, def: 0, unit: '', group: 'Sample' },
-  { id: 'end', name: 'End', min: 0, max: 1, def: 1, unit: '', group: 'Sample' },
-  { id: 'reverse', name: 'Reverse', min: 0, max: 1, def: 0, unit: '', step: 1, options: OFF_ON, group: 'Sample' },
-  { id: 'oneShot', name: 'One-shot', min: 0, max: 1, def: 0, unit: '', step: 1, options: OFF_ON, group: 'Sample' },
-  { id: 'loop', name: 'Loop', min: 0, max: 1, def: 0, unit: '', step: 1, options: OFF_ON, group: 'Loop' },
-  { id: 'loopStart', name: 'Loop start', min: 0, max: 1, def: 0, unit: '', group: 'Loop' },
-  { id: 'loopEnd', name: 'Loop end', min: 0, max: 1, def: 1, unit: '', group: 'Loop' },
-  { id: 'xfade', name: 'Loop crossfade', min: 0, max: 2, def: 0.01, unit: 's', step: 0.001, group: 'Loop' },
-  { id: 'attack', name: 'Attack', min: 0, max: 10, def: 0.002, unit: 's', step: 0.001, group: 'Envelope' },
-  { id: 'decay', name: 'Decay', min: 0.005, max: 10, def: 0.3, unit: 's', scale: 'log', group: 'Envelope' },
-  { id: 'sustain', name: 'Sustain', min: 0, max: 1, def: 1, unit: '', group: 'Envelope' },
-  { id: 'release', name: 'Release', min: 0.002, max: 10, def: 0.08, unit: 's', scale: 'log', group: 'Envelope' },
-  { id: 'lowpass', name: 'Low-pass', min: 20, max: 20000, def: 20000, unit: 'Hz', scale: 'log', group: 'Filter' },
-  { id: 'highpass', name: 'High-pass', min: 20, max: 20000, def: 20, unit: 'Hz', scale: 'log', group: 'Filter' },
-  { id: 'velocity', name: 'Velocity', min: 0, max: 1, def: 0.8, unit: '', group: 'Output' },
-  { id: 'voices', name: 'Voices', min: 1, max: 32, def: 16, unit: '', step: 1, group: 'Output' },
-  { id: 'gain', name: 'Level', min: -36, max: 24, def: 0, unit: 'dB', group: 'Output' },
-  { id: 'pan', name: 'Pan', min: -1, max: 1, def: 0, unit: '', group: 'Output' },
-];
+export { SAMPLER_PARAMS };
 
 /** Level of a note: 1 is as loud as the key goes. `sense` 0 ignores how hard it was played. */
 export const velocityGain = (vel: number, sense: number) => 1 - sense * (1 - Math.min(1, Math.max(0, vel)) ** 1.5);
@@ -41,6 +17,16 @@ export function filterIfNeeded(ctx: BaseAudioContext, from: AudioNode, type: 'lo
   if (type === 'lowpass' ? hz >= Math.min(19999, ctx.sampleRate * 0.45) : hz <= 20.5) return from;
   const f = ctx.createBiquadFilter();
   f.type = type; f.frequency.value = Math.min(hz, ctx.sampleRate * 0.45); f.Q.value = -3;
+  from.connect(f);
+  return f;
+}
+
+/** The same filter when a line moves it. It is there also while it is open, because a note may sound for longer than that. */
+function ledFilter(ctx: BaseAudioContext, from: AudioNode, type: 'lowpass' | 'highpass', hz: number, ties: Ties): AudioNode {
+  if (!ties.has(type)) return filterIfNeeded(ctx, from, type, hz);
+  const f = ctx.createBiquadFilter();
+  f.type = type; f.frequency.value = CENTRE_HZ; f.Q.value = -3;
+  ties.tie(type, 1, f.detune);
   from.connect(f);
   return f;
 }
@@ -98,8 +84,10 @@ export function samplerVoice(ctx: BaseAudioContext, dest: AudioNode, patch: Samp
   amp.gain.value = 0;
   const shape = { attack: p.attack, decay: p.decay, sustain: p.sustain, release: p.release };
   rise(amp.gain, n.time, shape, offset);
-  let head: AudioNode = filterIfNeeded(ctx, src, 'lowpass', p.lowpass);
-  head = filterIfNeeded(ctx, head, 'highpass', p.highpass);
+  if (p.sustain < 0.0005 && levelAt(shape, offset) < 1e-4 && offset > p.attack) return null;
+  const ties = new Ties(n.led);
+  let head: AudioNode = ledFilter(ctx, src, 'lowpass', p.lowpass, ties);
+  head = ties.level(ledFilter(ctx, head, 'highpass', p.highpass, ties));
   head.connect(amp).connect(gate);
   // The part that is played may stop in the middle of the sound, so its end is always faded for a moment.
   const edge = ctx.createGain();
@@ -107,7 +95,6 @@ export function samplerVoice(ctx: BaseAudioContext, dest: AudioNode, patch: Samp
   // Bent down it takes longer to get to its end, so how much of it is played says when it is over, not the clock.
   const free = !loops && !!n.slack, end = n.time + seconds * (free ? n.slack! : 1);
   if (!loops) { edge.gain.setValueAtTime(1, Math.max(n.time, end - 0.003)); edge.gain.linearRampToValueAtTime(0, end); }
-  if (p.sustain < 0.0005 && levelAt(shape, offset) < 1e-4 && offset > p.attack) return null;
-  return makePatchVoice(ctx, dest, { tail: edge, sources: [src], gates: [{ gain: gate.gain, release: p.release }], end, oneShot, begin: (_s, t) => { if (free) src.start(t, into, to - into); else src.start(t, into); }, bends: { detunes: [], speeds: [{ param: src.playbackRate, rate }] } },
+  return makePatchVoice(ctx, dest, { tail: edge, sources: [src], gates: [{ gain: gate.gain, release: p.release }], end, oneShot, begin: (_s, t) => { if (free) src.start(t, into, to - into); else src.start(t, into); }, bends: { detunes: [], speeds: [{ param: src.playbackRate, rate }] }, ties },
     n.time, n.time + n.dur, velocityGain(n.vel, p.velocity) * 10 ** (p.gain / 20), p.pan);
 }

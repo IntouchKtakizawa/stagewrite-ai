@@ -171,3 +171,64 @@ test('a package opened in an empty database sounds the same, sample for sample',
   expect(r.full).toMatchObject({ assets: 3, warnings: [] });
   expect(r.full.worst).toBeLessThan(1e-4);
 });
+
+test('the instrumental and the vocals add up to the mix when the master is clean, with loose timing and a shared reverb', async ({ page }) => {
+  test.setTimeout(120_000);
+  const r = await inPage(page, async (T) => {
+    const halves = async (p: unknown) => {
+      const arr = T.renderArrangement(p), voice = new Set(['one']), band = new Set(['chords', 'bass', 'drums', 'two', 'three']);
+      const [all, vocals, rest] = [await T.renderMix(p, arr, T.S), await T.renderMix(p, arr, T.S, {}, voice), await T.renderMix(p, arr, T.S, {}, band)];
+      return { frames: [all, vocals, rest].map((m) => m.pcm[0].length), residual: T.against(all.pcm, [vocals.pcm, rest.pcm]), voice: T.db(vocals.peak), rest: T.db(rest.peak) };
+    };
+    return { clean: await halves(await T.song()), classic: await halves(await T.song({ master: { style: 'classic', volume: 1 } })) };
+  });
+  console.log(JSON.stringify(r));
+  expect(new Set(r.clean.frames).size).toBe(1);
+  expect(r.clean.residual).toBeLessThan(-60);
+  expect(r.clean.voice).toBeGreaterThan(-40);
+  // The dialog says that the classic master keeps them from adding up.
+  expect(r.classic.residual).toBeGreaterThan(-40);
+});
+
+test('no voice is left in the instrumental, nothing of the band in the vocals, and ducking stays', async ({ page }) => {
+  test.setTimeout(120_000);
+  const r = await inPage(page, async (T) => {
+    // A voice at 1050 Hz for the first second, and a band at 400 Hz throughout, both sent to one reverb. The band ducks under the voice.
+    const voice = await T.sound('v.wav', 1, (t: number) => 0.3 * Math.sin(2 * Math.PI * 1050 * t)), band = await T.sound('b.wav', 4, (t: number) => 0.2 * Math.sin(2 * Math.PI * 400 * t));
+    const make = async (duck: boolean, style: string, mute = '') => {
+      const p = await T.song({ buses: [{ id: 'verb', name: 'Reverb', colour: 0, volume: 0.7, pan: 0, mute: false, solo: false }], automation: [], master: { style, volume: 0.8 } });
+      p.sections[0].chords = []; p.playback.drumsOn = false; p.tracks = p.tracks.slice(0, 2).map((t: { id: string }) => ({ ...t, pan: 0, mute: t.id === mute }));
+      const send = { inserts: [], sends: [{ bus: 'verb', level: 0.3, pre: false }], output: 'master' };
+      p.strips = { one: send, two: { ...send, inserts: duck ? [{ ...T.fx('compressor', { threshold: -40, ratio: 8, attack: 1, release: 60 }), side: 'one' }] : [] }, verb: p.strips.verb };
+      p.clips = [T.clip({ trackId: 'one', name: 'v', asset: voice.id, start: 0, length: 1 }), T.clip({ trackId: 'two', name: 'b', asset: band.id, start: 0, length: 4 })];
+      return p;
+    };
+    /** Level of one pitch in the left channel between two times. */
+    const at = (m: { pcm: Float32Array[] }, hz: number, from: number, to: number) => {
+      let re = 0, im = 0; const a = Math.round(from * 48000), b = Math.round(to * 48000);
+      for (let i = a; i < b; i++) { const w = 0.5 - 0.5 * Math.cos((2 * Math.PI * (i - a)) / (b - a)); re += m.pcm[0][i] * w * Math.cos((2 * Math.PI * hz * i) / 48000); im += m.pcm[0][i] * w * Math.sin((2 * Math.PI * hz * i) / 48000); }
+      return T.db((4 * Math.hypot(re, im)) / (b - a));
+    };
+    const render = (p: unknown, only?: string) => T.renderMix(p, T.renderArrangement(p), T.S, {}, only ? new Set([only]) : undefined);
+    const p = await make(true, 'clean'), q = await make(true, 'classic'), free = await make(false, 'clean'), muted = await make(true, 'classic', 'two');
+    const [mix, rest, vocals, loudRest, loudVocals, open] = [await render(p), await render(p, 'two'), await render(p, 'one'), await render(q, 'two'), await render(q, 'one'), await render(free, 'two')];
+    return {
+      voice: [at(mix, 1050, 0.2, 0.9), at(rest, 1050, 0.2, 0.9), at(loudRest, 1050, 0.2, 0.9)], band: [at(mix, 400, 0.2, 0.9), at(vocals, 400, 0.2, 0.9), at(loudVocals, 400, 0.2, 0.9)],
+      alone: (await render(muted, 'two')).peak, tail: at(vocals, 1050, 1.05, 1.35),
+      duck: [at(mix, 400, 0.3, 0.9), at(rest, 400, 0.3, 0.9), at(open, 400, 0.3, 0.9), at(rest, 400, 1.8, 2.4), at(open, 400, 1.8, 2.4)],
+    };
+  });
+  console.log(JSON.stringify(r));
+  expect(r.voice[0]).toBeGreaterThan(-20);
+  expect(Math.max(r.voice[1], r.voice[2])).toBeLessThan(-100);
+  expect(r.band[0]).toBeGreaterThan(-45);
+  expect(Math.max(r.band[1], r.band[2])).toBeLessThan(-100);
+  // With the band muted there is nothing left in it at all.
+  expect(r.alone).toBe(0);
+  // The reverb of the voice goes on after it has ended.
+  expect(r.tail).toBeGreaterThan(-60);
+  const [mixed, ducked, open, after, openAfter] = r.duck;
+  expect(Math.abs(ducked - mixed)).toBeLessThan(0.1);
+  expect(open - ducked).toBeGreaterThan(6);
+  expect(Math.abs(after - openAfter)).toBeLessThan(0.3);
+});

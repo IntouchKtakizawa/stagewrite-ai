@@ -7,10 +7,10 @@ import { effectOf } from '../../audio/fx/registry';
 import { fillParams, formatParam, fromUnit, toUnit, type EffectBase, type ParamDef } from '../../audio/fx/types';
 import { useShows, useStudio, useUi } from '../../app/studio';
 import { IconMore, IconTrash, IconX } from '../../components/Icons';
-import type { Insert } from '../../state/daw';
+import { BLEND, SWITCH, type Insert } from '../../state/daw';
 import { MenuButton, type MenuItem } from '../../components/Menu';
 import { Seg, Switch } from '../../components/ui';
-import { channelName, findInsert, hasStrip, insertsFull, isAutomated, keyRefusal, laneOf, loadInsertParams, mixerOrder, moveInsert, removeInsert, removeLane, setInsertKey, setInsertOn, setInsertParams, setInsertState, setLaneOn, type InsertPlace } from '../../state/mixer';
+import { channelName, findInsert, hasStrip, insertsFull, isAutomated, keyRefusal, laneOf, loadInsertParams, mixerOrder, moveInsert, removeInsert, removeLane, setInsertKey, setInsertMix, setInsertOn, setInsertParams, setInsertState, setLaneOn, type InsertPlace } from '../../state/mixer';
 import { tempoOf } from '../../music/tempo';
 import { macrosOf, mapParam, mapRefusal, setRange, unmap } from '../../state/macros';
 import { hasBand, isBand, type Project } from '../../state/project';
@@ -20,13 +20,18 @@ import { clock } from '../projects/facts';
 import { duck } from './catalog';
 import { EqDisplay, FxMeter, LevelDisplay, NoiseDisplay, PitchDisplay } from './displays';
 import { closeInsert, effectName, openInsert, preview, retryEffects, useFailure } from './inserts';
+import { isEchoTime, noteOf, noteTimes } from './noteTimes';
 import { ParamKnob } from './ParamKnob';
-import { letGoOf, moveControl, showLine, useAutomation } from './useAutomation';
+import { letGoOf, moveControl, showLine, useAutomation, useSwitch } from './useAutomation';
 import { dropFxPreset, saveFxPreset, usePresets } from './presets';
 import { tidy } from './values';
-import { targetsOf } from '../arrange/automation';
+import { blends, targetsOf } from '../arrange/automation';
 import './mixer.css';
 import './effect.css';
+
+/** How much of an effect is heard, for those that have no such control of their own. Made like theirs. */
+const BLEND_DEF: ParamDef = { id: BLEND, name: 'Blend', min: 0, max: 100, def: 100, unit: '%', step: 1 };
+const SWITCH_DEF: ParamDef = { id: SWITCH, name: 'On', min: 0, max: 1, def: 1, unit: '' };
 
 /** The settings to load, with what the effect has learned from the sound, unless they bring something learned of their own. */
 const withLearned = (e: EffectBase, params: Record<string, number>, now: Record<string, number>) => {
@@ -86,7 +91,8 @@ function Controls({ place: { insert, channel }, effect, failure }: { place: Inse
   const show = (patch: Record<string, number>) => { setDraft(patch); preview(setInsertParams(api.current(), insert.id, patch)); };
   const commit = (patch: Record<string, number>, key?: string) => { setDraft(null); const next = api.update((q) => setInsertParams(q, insert.id, patch), { key: key && `${key}-${insert.id}` }); preview(next); };
   const heldBy = (param: string) => isAutomated(p, channel, `fx:${insert.id}:${param}`);
-  const lines = effect.params.filter((d) => heldBy(d.id));
+  const all = [SWITCH_DEF, ...(blends(insert.type) ? [BLEND_DEF] : []), ...effect.params], lines = all.filter((d) => heldBy(d.id));
+  const power = useSwitch(channel, `fx:${insert.id}:${SWITCH}`, insert.on, () => api.update((q) => setInsertOn(q, insert.id, !insert.on)));
 
   // After an undo the values may be those of the other side, and then that is the side being heard.
   const slot = slots.get(insert.id) ?? { active: 'A' as const };
@@ -116,7 +122,7 @@ function Controls({ place: { insert, channel }, effect, failure }: { place: Inse
   const chosen = [...(effect.presets ?? []), ...own].find((x) => chosenIs(x.params))?.name;
   const more: MenuItem[] = [
     { id: 'macro', label: 'Add a control to a macro', disabled: !effect.params.some((d) => !d.hidden && !d.options), why: 'this effect has no control that turns', run: () => setMapping(true) },
-    { id: 'auto-show', label: 'Show automation of', items: effect.params.filter((d) => targetsOf(p, channel).some((t) => t.id === `fx:${insert.id}:${d.id}`)).map((d) => ({ id: d.id, label: d.group && /\d$/.test(d.group) ? `${d.group}, ${d.name}` : d.name, run: () => showLine(p.id, channel, `fx:${insert.id}:${d.id}`) })) },
+    { id: 'auto-show', label: 'Show automation of', items: all.filter((d) => targetsOf(p, channel).some((t) => t.id === `fx:${insert.id}:${d.id}`)).map((d) => ({ id: d.id, label: d.group && /\d$/.test(d.group) ? `${d.group}, ${d.name}` : d.name, run: () => showLine(p.id, channel, `fx:${insert.id}:${d.id}`) })) },
     ...(lines.length ? [
       { id: 'auto-off', label: 'Turn its automation off', run: () => api.update((q) => lines.reduce((n, d) => { const l = laneOf(n, channel, `fx:${insert.id}:${d.id}`); return l ? setLaneOn(n, l.id, false) : n; }, q)) },
       { id: 'auto-drop', label: 'Delete its automation', danger: true, run: () => api.update((q) => lines.reduce((n, d) => { const l = laneOf(n, channel, `fx:${insert.id}:${d.id}`); return l ? removeLane(n, l.id) : n; }, q)) },
@@ -126,7 +132,17 @@ function Controls({ place: { insert, channel }, effect, failure }: { place: Inse
   ];
 
   const shape = eqShape(effect.id), levels = levelCurve(effect.id), bands = shape?.bands;
-  const control = (d: ParamDef) => <Turn key={d.id} def={d} channel={channel} insert={insert.id} value={saved[d.id]} onPreview={(v) => show({ [d.id]: v })} onCommit={(v, key) => commit({ [d.id]: v }, key)} />;
+  const knob = (d: ParamDef) => <Turn key={d.id} def={d} channel={channel} insert={insert.id} value={saved[d.id]} onPreview={(v) => show({ [d.id]: v })} onCommit={(v, key) => commit({ [d.id]: v }, key)} />;
+  // The song may change its tempo on the way. The one it starts with is used.
+  const control = (d: ParamDef) => (isEchoTime(effect.id, d) ? (
+    <span key={d.id} className="fx-note">
+      {knob(d)}
+      <select className="select" aria-label={`${d.name} as a note at ${p.bpm} BPM`} value={noteOf(saved[d.id], p.bpm, d)} disabled={isAutomated(p, channel, `fx:${insert.id}:${d.id}`)} onChange={(e) => { const n = noteTimes(p.bpm, d).find((x) => x.label === e.target.value); if (n) commit({ [d.id]: n.ms }); }}>
+        {!noteOf(saved[d.id], p.bpm, d) && <option value="">Free</option>}
+        {noteTimes(p.bpm, d).map((n) => <option key={n.label}>{n.label}</option>)}
+      </select>
+    </span>
+  ) : knob(d));
   const shown = bands ? effect.params.filter((d) => !/\d$/.test(d.id) || d.id.endsWith(String(band + 1))) : effect.params.filter((d) => !d.hidden && !(d.id === 'highcut' && effect.id === 'compressor' && !insert.side && saved.highcut === d.def));
   const groups = [...new Set(shown.map((d) => (bands && /\d$/.test(d.id) ? `Band ${band + 1}` : d.group ?? '')))].map((name) => ({ name, defs: shown.filter((d) => (bands && /\d$/.test(d.id) ? `Band ${band + 1}` : d.group ?? '') === name) }));
   return (
@@ -138,13 +154,13 @@ function Controls({ place: { insert, channel }, effect, failure }: { place: Inse
         </div>
       )}
       <div className="fx-bar">
-        <Switch checked={insert.on} label="On" onChange={(on) => api.update((q) => setInsertOn(q, insert.id, on))} />
+        <Switch checked={power.on} label="On" desc={power.held} onChange={power.press} />
         {advanced && <Seg label="Compare two settings" value={active} options={[{ value: 'A', label: 'A' }, { value: 'B', label: 'B' }]} onChange={compare} />}
         <MenuButton className="btn fx-presets" label={`Presets${chosen ? `: ${chosen}` : ''}`} items={presets}><span>{chosen ?? 'Presets'}</span></MenuButton>
         <MenuButton label="More about this effect" items={more}><IconMore size={16} /></MenuButton>
       </div>
       {naming && <SaveAs label="Name of the preset" onDone={(name) => { setNaming(false); if (name && !saveFxPreset(insert.type, name, saved)) toast('The browser would not keep the preset. It is there until the page closes.'); }} />}
-      <div className="fx-view" data-off={!insert.on || undefined}>
+      <div className="fx-view" data-off={!power.on || undefined}>
         {shape && <EqDisplay insert={insert} channel={channel} params={values} shape={shape} selected={bands ? band : undefined} onSelect={bands ? setBand : undefined} held={heldBy} onPreview={onShow} onCommit={onCommit} />}
         {effect.id === 'denoise' && <Learn insert={insert} channel={channel} params={saved} />}
         {levels ? <LevelDisplay effect={effect} insert={insert} channel={channel} params={values} curve={levels} /> : effect.id === 'tune' ? <PitchDisplay insert={insert} channel={channel} /> : effect.meter && <FxMeter effect={effect} insert={insert} channel={channel} />}
@@ -157,6 +173,13 @@ function Controls({ place: { insert, channel }, effect, failure }: { place: Inse
             {g.defs.map(control)}
           </fieldset>
         ))}
+        {/* Shown at any level once it is in use, or nobody would know why the effect is heard only in part. */}
+        {blends(insert.type) && (studio || insert.mix !== undefined || heldBy(BLEND)) && (
+          <fieldset className="fx-group">
+            <legend>Effect and input</legend>
+            <Turn def={BLEND_DEF} channel={channel} insert={insert.id} value={(insert.mix ?? 1) * 100} onPreview={(v) => preview(setInsertMix(api.current(), insert.id, v / 100))} onCommit={(v, key) => preview(api.update((q) => setInsertMix(q, insert.id, v / 100), { key: key && `${key}-${insert.id}` }))} />
+          </fieldset>
+        )}
       </div>
       <Macros place={{ insert, channel }} effect={effect} adding={mapping} onAdded={() => setMapping(false)} />
       <p className="fx-about">{effect.about}{pluginOf(effect.id) && ` Plugin ${pluginOf(effect.id)!.plugin.version} by ${pluginOf(effect.id)!.plugin.vendor}, ${pluginOf(effect.id)!.plugin.licence} licence.`}{lines.length > 0 && ` Automated: ${lines.map((d) => d.name).join(', ')}.`}</p>
@@ -274,15 +297,17 @@ function Sidechain({ insert, channel }: { insert: Insert; channel: string }) {
   const { api, project: p } = useStudio(), { side } = insert;
   const choices = mixerOrder(p).filter((id) => id !== 'master' && id !== channel).map((id) => ({ id, name: channelName(p, id), why: keyRefusal(p, insert.id, id) }));
   const gone = side !== undefined && !hasStrip(p, side);
+  // Everything else is turned down by the other channel. A vocoder is played by it.
+  const spoken = insert.type === 'vocoder';
   return (
     <label className="fx-side">
-      <span>Sidechain: moved by</span>
+      <span>{spoken ? 'Sidechain: what speaks' : 'Sidechain: moved by'}</span>
       <select className="select" value={side ?? ''} onChange={(e) => api.update((q) => setInsertKey(q, insert.id, e.target.value || null))}>
-        <option value="">Its own sound</option>
+        <option value="">{spoken ? 'The built-in synthesiser' : 'Its own sound'}</option>
         {gone && <option value={side}>A channel that is gone</option>}
         {choices.map((c) => <option key={c.id} value={c.id} disabled={!!c.why} title={c.why ?? undefined}>{c.name}</option>)}
       </select>
-      <small>{side && !gone ? `Follows ${channelName(p, side)} before its fader, also while it is muted.` : 'Choose another channel to make this one step back when that one plays.'}</small>
+      <small>{side && !gone ? spoken ? `The voice here makes ${channelName(p, side)} speak, taken before its fader, also while it is muted. Mute it to hear only the vocoder.` : `Follows ${channelName(p, side)} before its fader, also while it is muted.` : spoken ? 'Choose another channel, such as a synth that plays chords, to make that one speak.' : 'Choose another channel to make this one step back when that one plays.'}</small>
     </label>
   );
 }

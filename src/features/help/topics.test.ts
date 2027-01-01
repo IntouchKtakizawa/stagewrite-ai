@@ -7,8 +7,8 @@ import { TOPICS } from './topics';
 
 const find = (id: string) => CATALOGUE.find((r) => r[1] === id);
 describe('help', () => {
-  it('has ten topics of a few short steps each', () => {
-    expect(new Set(TOPICS.map((t) => t.id)).size).toBe(10);
+  it('has eleven topics of a few short steps each', () => {
+    expect(new Set(TOPICS.map((t) => t.id)).size).toBe(11);
     for (const t of TOPICS) {
       expect(t.steps.length, t.id).toBeLessThanOrEqual(4);
       for (const s of t.steps) expect(s.text.length, s.text).toBeLessThan(150);

@@ -3,6 +3,8 @@
 // the song. Sound itself is never in here, only the ids of files in the asset store (state/assets.ts).
 import { BPM_MAX, BPM_MIN, uid } from '../music/theory';
 import type { TempoPoint } from '../music/tempo';
+import type { GenRecipe } from '../music/generate/types';
+import { parseRecipe } from './generated';
 import { bool, isObj, listOf, num, oneOf, safeId, str, unique, unit, within } from './parse';
 
 export type { TempoPoint } from '../music/tempo';
@@ -115,6 +117,8 @@ export interface Insert {
   on: boolean;
   /** Values in their own units, by parameter id. What is missing has its default. */
   params: Record<string, number>;
+  /** How much of the effect is heard beside its own unprocessed input, 0..1. Missing is all of it, and then nothing is added to the path. */
+  mix?: number;
   /** An impulse response or another file the effect needs. */
   asset?: string;
   /** Channel whose sound moves this effect instead of its own. Taken after that channel's effects and before its fader, so it also works muted. */
@@ -122,6 +126,12 @@ export interface Insert {
   /** State of a hosted plugin, as the plugin gave it. */
   state?: unknown;
 }
+
+/**
+ * What every effect has, whatever its type: `fx:<insert id>:` and one of these names the blend with its input and
+ * the switch. No control of an effect can be meant by them, because those are called by letters and digits.
+ */
+export const BLEND = '~mix', SWITCH = '~on';
 
 /** One control that a macro moves, between two places on the way of its knob, 0..1. `from` may be above `to`. */
 export interface MacroMap { insert: string; param: string; from: number; to: number }
@@ -245,7 +255,7 @@ export interface PatternBlock { id: string; trackId: string; patternId: string; 
 export type Curve = 'linear' | 'smooth' | 'hold' | 'slow' | 'fast';
 export const CURVES: readonly Curve[] = ['linear', 'smooth', 'hold', 'slow', 'fast'];
 export interface AutoPoint { id: string; tick: number; /** 0..1 across the range of the target. */ value: number; curve: Curve }
-/** `target` is volume, pan, `fx:<insert id>:<param>`, `send:<bus id>` or `inst:<param>`. */
+/** `target` is volume, pan, mute, `fx:<insert id>:<param>` with BLEND and SWITCH for what every effect has, `send:<bus id>` or `inst:<param>`. */
 export interface AutomationLane { id: string; channel: string; target: string; on: boolean; points: AutoPoint[] }
 
 export interface Marker { id: string; tick: number; name: string }
@@ -273,6 +283,8 @@ export interface DawState {
   stacks: TrackStack[];
   /** Notes about the song that are not lyrics. */
   memo: string;
+  /** How the song was generated. It makes no sound, and is only there so that one part can be written anew. */
+  recipe?: GenRecipe;
 }
 
 export interface Freeze {
@@ -339,6 +351,9 @@ export function parseInsert(x: unknown): Insert | null {
   const out: Insert = { id: id(x.id), type, on: bool(x.on, true), params: parseParams(x.params) };
   const asset = safeId(x.asset);
   if (asset) out.asset = asset;
+  // All of it is the same as no blend at all, and is not kept.
+  const mix = num(x.mix);
+  if (mix !== undefined && mix < 1) out.mix = Math.max(0, mix);
   const side = safeId(x.side);
   if (side && side !== 'master') out.side = side;
   // Plugins may keep whatever they like, as long as it stays a reasonable size.
@@ -454,6 +469,7 @@ export function parseDaw(x: Record<string, unknown>): DawState {
   }
   const looks: Record<string, ChannelLook> = {};
   if (isObj(x.looks)) for (const [k, v] of Object.entries(x.looks)) { const l = safeId(k) ? parseLook(v) : null; if (l) looks[k] = l; }
+  const recipe = parseRecipe(x.recipe);
   const m = isObj(x.master) ? x.master : {};
   const style = oneOf<MasterStyle>(m.style, ['classic', 'clean'], 'classic');
   return {
@@ -461,7 +477,7 @@ export function parseDaw(x: Record<string, unknown>): DawState {
     markers: unique(listOf(x.markers, DAW_LIMITS.markers, (t): Marker | null => { const at = isObj(t) ? tick(t.tick) : null; return at !== null ? { id: id((t as { id?: unknown }).id), tick: at, name: str((t as { name?: unknown }).name, 40, 'Marker') } : null; })).sort((a, b) => a.tick - b.tick),
     clips: unique(listOf(x.clips, DAW_LIMITS.clips, parseClip)),
     buses: unique(listOf(x.buses, DAW_LIMITS.buses, (b): Bus | null => (isObj(b) ? { id: id(b.id), name: str(b.name, 40, 'Bus'), colour: colour(b.colour) ?? 0, volume: unit(b.volume, 0.8), pan: within(b.pan, -1, 1, 0), mute: bool(b.mute, false), solo: bool(b.solo, false) } : null))),
-    strips, freezes, looks,
+    strips, freezes, looks, ...(recipe ? { recipe } : {}),
     // Songs from before the band could be deleted have all of it.
     ...goneFrom(x),
     band: Array.isArray(x.band) ? BAND_CHANNELS.filter((b) => (x.band as unknown[]).includes(b)) : BAND_CHANNELS,

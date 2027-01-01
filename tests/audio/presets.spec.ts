@@ -1,7 +1,10 @@
 // Every preset of the synthesiser, played and measured: is it heard, in tune, clean, as loud as the
-// others and different from them? Run with LEVELS=1 to write the level of each preset again.
+// others and different from them? Run with LEVELS=1 to write the level of
+// each preset that has none yet. Those that have one keep it, because songs are mixed around it: LEVELS=all measures them anew.
 import { expect, test, type Page } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
+import { NEW_SOUNDS } from '../../src/state/format';
+import { TRIMS } from '../../src/audio/instruments/presets/levels';
 import type * as Measure from './measure';
 
 /** LUFS, momentary, of one note at 80% velocity. About that of the recorded instruments. */
@@ -31,13 +34,15 @@ test('presets sound, in tune, clean, evenly loud and unlike each other', async (
   const pairs = rows.flatMap((a, i) => rows.slice(i + 1).map((b) => ({ a: a.id, b: b.id, d: apart(a.print, b.print) }))).sort((x, y) => x.d - y.d);
   if (process.env.REPORT) writeFileSync(process.env.REPORT, JSON.stringify({ rows: rows.map((r) => r), pairs: pairs.slice(0, 150), middle: pairs[pairs.length >> 1].d }));
   if (process.env.LEVELS) {
-    const trims = rows.map((r) => `  '${r.id}': ${(r.trim + Math.min(TARGET - r.loudness, -1 - r.chordPeak)).toFixed(1)},`).join('\n');
+    const trims = rows.map((r) => `  '${r.id}': ${(process.env.LEVELS !== 'all' && r.id in TRIMS ? TRIMS[r.id] : r.trim + Math.min(TARGET - r.loudness, -1 - r.chordPeak)).toFixed(1)},`).join('\n');
     writeFileSync('src/audio/instruments/presets/levels.ts', `// Written by tests/audio/presets.spec.ts (LEVELS=1), from what it measured. Do not edit by hand.\n/** dB that bring each preset to one loudness. */\nexport const TRIMS: Readonly<Record<string, number>> = {\n${trims}\n};\n`);
     return;
   }
   const wrong = (what: string, bad: (r: Row) => boolean, say: (r: Row) => unknown) => expect.soft(rows.filter(bad).map((r) => `${r.id} ${say(r)}`), what).toEqual([]);
   wrong('broken samples', (r) => r.nan, () => '');
   wrong('loudness within 3 dB', (r) => r.loudness < TARGET - 2.5 || r.loudness > TARGET + 0.5, (r) => r.loudness);
+  // Version 5 holds its sounds closer together.
+  wrong('loudness of the new ones within 1.5 dB', (r) => NEW_SOUNDS.has(r.id) && Math.abs(r.loudness - TARGET) > 1.5, (r) => r.loudness);
   wrong('clipping with three keys at full velocity', (r) => r.chordPeak > -0.3, (r) => r.chordPeak);
   wrong('off centre', (r) => r.dc > -60, (r) => r.dc);
   wrong('sound left at the end', (r) => r.tail > -66 || r.step > -60, (r) => `${r.tail} ${r.step}`);

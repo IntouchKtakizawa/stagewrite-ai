@@ -57,11 +57,12 @@ const tidy = (d: ParamDef, v: number) => { const x = d.step ? Math.round(v / d.s
  * the value it starts with. It changes while it is dragged, so it can be heard; `gesture` stays the same
  * for one drag, which makes it one undo step.
  */
-export function ParamKnob({ def: d, value, reset = d.def, label = d.name, onChange }: { def: ParamDef; value: number; reset?: number; /** Full name for screen readers, when the shown one needs the heading above it. */ label?: string; onChange: (v: number, gesture: string) => void }) {
+export function ParamKnob({ def: d, value, reset = d.def, label = d.name, held, learn, onChange, onLetGo }: { def: ParamDef; value: number; reset?: number; /** Why it cannot be turned now. */ held?: string; /** Address for MIDI learn. */ learn?: string; /** The hand is off it after a drag. */ onLetGo?: () => void; /** Full name for screen readers, when the shown one needs the heading above it. */ label?: string; onChange: (v: number, gesture: string, /** From a key or a click, which nobody lets go of. */ tap: boolean) => void }) {
   const drag = useRef<{ x: number; y: number; from: number; moved: boolean; id: string } | null>(null);
   const text = formatParam(d, value);
   const at = (u: number) => tidy(d, fromUnit(d, u));
-  const set = (v: number, id: string) => { if (v !== value) onChange(v, id); };
+  const set = (v: number, id: string, tap = true) => { if (v !== value && !held) onChange(v, id, tap); };
+  const up = () => { if (drag.current) { drag.current = null; onLetGo?.(); } };
   const down = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button) return;
     e.preventDefault();
@@ -75,7 +76,7 @@ export function ParamKnob({ def: d, value, reset = d.def, label = d.name, onChan
     const px = e.clientX - g.x + g.y - e.clientY;
     if (!g.moved && Math.abs(px) < 3) return;
     g.moved = true;
-    set(at(g.from + px / (e.shiftKey ? 800 : 160)), g.id);
+    set(at(g.from + px / (e.shiftKey ? 800 : 160)), g.id, false);
   };
   const key = (e: KeyboardEvent) => {
     const by = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[e.key];
@@ -88,9 +89,9 @@ export function ParamKnob({ def: d, value, reset = d.def, label = d.name, onChan
   };
   const angle = (toUnit(d, value) * 2 - 1) * SWEEP, zero = d.min < 0 && d.max > 0 && d.scale !== 'log' ? (toUnit(d, 0) * 2 - 1) * SWEEP : -SWEEP;
   return (
-    <div className="param">
-      <div className="knob" role="slider" tabIndex={0} aria-label={label} aria-valuemin={d.min} aria-valuemax={d.max} aria-valuenow={Number(value.toFixed(3))} aria-valuetext={text} title={`${label}: ${text}. Double-click for ${formatParam(d, reset)}`}
-        onPointerDown={down} onPointerMove={move} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }} onDoubleClick={() => set(reset, `${d.id}-reset`)} onKeyDown={key}>
+    <div className="param" data-learn={learn}>
+      <div className={`knob ${held ? 'held' : ''}`} aria-disabled={held ? true : undefined} role="slider" tabIndex={0} aria-label={label} aria-valuemin={d.min} aria-valuemax={d.max} aria-valuenow={Number(value.toFixed(3))} aria-valuetext={text} title={held ?? `${label}: ${text}. Double-click for ${formatParam(d, reset)}`}
+        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onDoubleClick={() => set(reset, `${d.id}-reset`)} onKeyDown={key}>
         <svg viewBox="0 0 40 40" aria-hidden>
           <path className="rail" d={arc(-SWEEP, SWEEP)} />
           {Math.abs(angle - zero) > 1 && <path className="value" d={arc(Math.min(zero, angle), Math.max(zero, angle))} />}

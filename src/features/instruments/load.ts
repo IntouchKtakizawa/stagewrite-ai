@@ -1,7 +1,8 @@
 // Putting an instrument on a track, and trying one out first.
 import { engine } from '../../audio/engine';
 import { instrumentLabel } from '../../audio/presets';
-import { loadPatches } from '../../audio/instruments';
+import { isOfApp, loadPatches } from '../../audio/instruments';
+import type { Patch } from '../../state/daw';
 import { addTrack, isBand, LIMITS, newTrack, updateTrack, type Project, type Track } from '../../state/project';
 import type { Entry } from './library';
 
@@ -23,6 +24,13 @@ export function loadEntry(p: Project, e: Entry, on: string | null): { project: P
   if (p.tracks.length >= LIMITS.tracks) return null;
   const track: Track = { ...newTrack(e.instrument, e.name.slice(0, LIMITS.trackName)), ...sound, kind: e.drums ? 'drum' : 'instrument', clef: !e.drums && e.home < 48 ? 'bass' : 'treble' };
   return { project: addTrack(p, track), track, added: true };
+}
+
+/** Get the sound of an instrument that was put on a track. What to tell the user when it does not come, or null. */
+export async function soundProblem(patch: Patch | null): Promise<string | null> {
+  if (!patch || patch.type === 'synth') return null;
+  const gone = await loadPatches([patch], engine.ensure());
+  return gone.some(isOfApp) ? `${patch.name} could not be loaded, so its notes are silent for now. Check your connection, then press play.` : null;
 }
 
 // ---------- trying out ----------

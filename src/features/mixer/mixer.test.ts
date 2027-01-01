@@ -3,13 +3,17 @@ import { effectOf, ALL_EFFECTS } from '../../audio/fx/registry';
 import type { ParamDef } from '../../audio/fx/types';
 import { measure } from './bs1770';
 import { findEffects } from './catalog';
-import { chainsFor } from './chains';
+import { chainsFor, kindOf } from './chains';
+import { newProject, newTrack } from '../../state/project';
 import { dbToGain } from '../../audio/fx/dsp';
 import { KERNELS } from '../../audio/fx/kernels';
 import { dB, peak, run, tone as wave } from '../../audio/fx/testing';
 import { fillParams } from '../../audio/fx/types';
 import { compressorOut, eq3Response, hzToX, levelCurve, pitchOf, xToHz } from './curves';
 import { matchTrim, measureLoudness } from './loudness';
+import { replaceInserts, setInsertParams, setMasterStyle } from '../../state/mixer';
+import { finishOf } from './finish';
+import { fromRecipes } from './inserts';
 import { MASTER_PRESETS, masterChain } from './masterPresets';
 import { parsePresets } from './presets';
 import { nudge, parseValue, tidy } from './values';
@@ -53,6 +57,15 @@ it('every master preset works in this version, with values its effects know, and
   }
 });
 
+it('a finish keeps its name when the user sets the drive or the ceiling, and every preset has a sound of its own', () => {
+  for (const preset of MASTER_PRESETS) {
+    const inserts = fromRecipes(masterChain(preset)), p = setMasterStyle(replaceInserts(newProject(), 'master', inserts), 'clean');
+    expect(finishOf(p)).toBe(preset.id);
+    expect(finishOf(setInsertParams(p, inserts.at(-1)!.id, { gain: 11, ceiling: -2 }))).toBe(preset.id);
+    expect(finishOf(setInsertParams(p, inserts.at(-1)!.id, { release: 300 }))).toBe('own');
+  }
+});
+
 describe('finding effects', () => {
   it('gives no dry sound for words that ask for space', () => { for (const w of ['reverb', 'room']) { const found = chainsFor(w, 'voice').map((c) => c.id); expect(found.length).toBeGreaterThan(1); expect(found, w).not.toContain('voice-spoken'); } });
   it('by name, use and other words', () => {
@@ -61,6 +74,14 @@ describe('finding effects', () => {
     expect([first('limi'), first('echo'), first('vocal zzz')]).toEqual(['limiter', 'delay', undefined]);
     expect(['bass boost', 'autotune', 'auto-tune', 'pan', 'robot', 'muffled', 'compresor', 'equalizer', 'reverb'].map(first)).toEqual(['eq3', 'tune', 'tune', 'gain', 'tune', 'eq3', 'compressor', 'eq3', 'reverb']);
   });
+  it('offers a channel the chains for what it plays', () => {
+    const p = newProject(), kind = (over: object) => kindOf({ ...p, tracks: [{ ...newTrack('piano', 'T'), id: 't', ...over }] }, 't'), synth = (preset: string) => ({ patch: { type: 'synth' as const, preset, name: '', params: {} } });
+    expect([kind({}), kind({ instrument: 'strings' }), kind({ instrument: 'lead' }), kind({ instrument: 'bass' }), kind({ instrument: 'ukulele' }), kind({ kind: 'audio' })]).toEqual(['keys', 'strings', 'synth', 'bass', 'guitar', null]);
+    // The sound that was chosen counts, not the instrument the track was made with.
+    expect([kind(synth('bass-acid-saw')), kind(synth('ep-tine')), kind(synth('gtr-steel'))]).toEqual(['bass', 'keys', 'guitar']);
+    for (const k of ['voice', 'guitar', 'bass', 'keys', 'synth', 'strings', 'drums']) expect(chainsFor('', k)[0].for).toBe(k);
+  });
+  it('finds the new effects by what people call them', () => { for (const [w, id] of [['vocoder', 'vocoder'], ['talkbox', 'vocoder'], ['chipmunk', 'shifter'], ['formant', 'shifter'], ['tape delay', 'tapedelay'], ['dub', 'tapedelay']]) expect(findEffects(w, new Set()).flatMap((s) => s.effects.map((e) => e.id)), w).toContain(id); });
   it('shows all, favourites first', () => {
     const shelves = findEffects('', new Set(['gain']));
     expect(shelves[0]).toMatchObject({ title: 'Favourites', effects: [{ id: 'gain' }] });

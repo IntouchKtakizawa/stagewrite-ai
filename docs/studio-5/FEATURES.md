@@ -74,7 +74,7 @@ and licences are in [LICENCES.md](LICENCES.md).
 
 | Feature | State | Notes |
 | --- | --- | --- |
-| Piano, electric piano, organ, strings, brass, woodwind, choir | Partly implemented | Recorded piano and others, plus synthesised brass, woodwind and choir. There are no recorded orchestral samples |
+| Piano, electric piano, organ, strings, brass, woodwind, choir | Partly implemented | Recorded piano and electric piano, plus synthesised brass, woodwind and choir. There are no recorded orchestral samples |
 | Synth lead, pad, bass, 808, plucked, bells, mallets | Verified |  |
 | Drum kits, percussion, guitar, world, effects | Verified |  |
 | Envelope, filter, velocity, polyphony, modulation | Partly implemented | Synths have all of it; sampler and SoundFont instruments have no LFO |
@@ -92,7 +92,7 @@ and licences are in [LICENCES.md](LICENCES.md).
 | Chord detection, scale highlight and snap | Verified |  |
 | Arpeggiator | Verified |  |
 | Controller automation (CC) | Verified |  |
-| MIDI learn | Partly implemented | Faders, pan, sends and continuous effect settings. Not switches, choices or instrument knobs |
+| MIDI learn | Partly implemented | Faders, pan, sends, blend, continuous effect settings and instrument knobs. Not switches or choices |
 | MIDI import and export | Verified | As a new song. Import into the open song is deferred |
 | Drum patterns and step sequencer | Verified | Rolls, shift, pitch, pan, triplets, swing for a lane |
 | Chords made for you stay optional | Verified |  |
@@ -167,7 +167,7 @@ and licences are in [LICENCES.md](LICENCES.md).
 | Project notes | Verified |  |
 | Region and pattern arrangement | Partly implemented | Copied and moved regions leave their automation behind; cutting or inserting time takes it along |
 | Automation curves | Partly implemented | Lines, steps, slow and fast curves; the bend cannot be adjusted |
-| Automation recording | Partly implemented | Volume, pan, sends and effect settings. Not mute, bypass or instrument knobs |
+| Automation recording | Verified | Volume, pan, sends, mute, effect settings with bypass and blend, and instrument knobs. Not drum pads, choices and voices |
 
 ## Modes (section 12)
 
@@ -212,11 +212,31 @@ and licences are in [LICENCES.md](LICENCES.md).
 | Packages and missing media | Verified |  |
 | WAV with rate and depth | Verified |  |
 | FLAC | Verified | 16 and 24 bit, by an encoder of our own, checked sample by sample |
-| MP3 | Deferred | No browser makes it, and an encoder is a new dependency that needs the owner's approval. AAC, Opus and FLAC are there |
+| MP3 | Verified | 128 to 320 kbps, by LAME in WebAssembly, fetched when first used. Tested in Chrome only |
 | MIDI, MusicXML | Verified |  |
 | Stems, master, chosen region | Verified | A ringing note runs into the next section's file |
 | Migration from version 4 with a kept copy | Verified | Workflow H |
 | Save a copy for version 4 | Verified |  |
+
+## Beat generation and production (version 5.1)
+
+| Part | State | Notes |
+| --- | --- | --- |
+| Beat Generator workspace | Verified | 14 styles, 10 moods, tempo, key, scale, length, energy, complexity, swing, bass, drum variation, melody, instruments and their sounds |
+| Request in words | Verified | Shows what each phrase did, and which words had no effect. English only |
+| Whole arrangements | Verified | Intro, verses, hooks or drops, breakdowns and outro, with each part on its own track, and effects, sends and automation |
+| One part or one section anew | Verified | Other tracks stay the same, and a part changed by hand is asked about first |
+| Vocoder, pitch and formant shifter, tape delay | Verified | Measured, not listened to |
+| Vocal and instrument chains | Verified | 57 chains, each within 2 LU of its input |
+| Blend for every effect | Verified | The dry sound is delayed by the latency of the effect |
+| Echo times as notes | Verified | Worked out at the tempo of the song when they are chosen |
+| Any effect on any source | Verified | 12 kinds of source, buses and the master among them |
+| Kits, sounds and loops | Verified | 11 kits, 78 sounds, 37 loops and 14 single sounds more, all synthesised |
+| Recorded electric piano, clean guitar, drum kit, claps and shaker | Verified | Part of the app, credited in `SAMPLE-LICENSES.md` |
+| Mastering workspace | Verified | New starting points for rap, trap and hip-hop. No preset has a target loudness |
+| Instrumental and vocals only | Verified | Their sum is the mix where the master does not compress |
+| Checks and credits in the export | Verified | Missing files, clipping, and where the sounds are from |
+| Generation by a trained model | Not built | No model with cleared training data and a licence for commercial use was found. See `docs/beat-studio/RESEARCH-GENERATION.md` |
 
 ## Known problems (section 18)
 

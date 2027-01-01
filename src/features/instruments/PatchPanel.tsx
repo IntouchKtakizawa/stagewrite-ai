@@ -1,12 +1,15 @@
-// The controls of an instrument, drawn from the definitions in audio/instruments. It knows nothing of
-// tracks: it is given a patch and hands back a changed one.
+// The controls of an instrument, drawn from the definitions in audio/instruments. It is given
+// a patch and hands back a changed one; of tracks it only knows whose lines may move a knob, if any.
 import { useId, useState, type FormEvent } from 'react';
 import { getPreset, presetPatch } from '../../audio/instruments/presets';
-import type { ParamDef } from '../../audio/fx/types';
+import { movable } from '../../audio/instruments';
+import { fromUnit, toUnit, type ParamDef } from '../../audio/fx/types';
 import type { Patch } from '../../state/daw';
 import { useStudio } from '../../app/studio';
 import { IconChevron } from '../../components/Icons';
 import { ParamKnob } from '../band/Knob';
+import { useAutomation } from '../mixer/useAutomation';
+import { tidy } from '../mixer/values';
 import { saveOwn } from './library';
 import { paramsOf, withParam } from './params';
 import './instruments.css';
@@ -22,12 +25,18 @@ function Control({ d, value, group, onChange }: { d: ParamDef; value: number; gr
   );
 }
 
+/** A knob that a line may move, in the hand or on its line. */
+function Led({ d, value, group, channel, onChange }: { d: ParamDef; value: number; group: string; channel: string; onChange: (v: number, gesture: string) => void }) {
+  const target = `inst:${d.id}`, line = useAutomation(channel, target), now = line.value === null ? value : tidy(d, fromUnit(d, line.value));
+  return <ParamKnob def={d} value={now} label={`${group}: ${d.name}`} held={line.held} learn={`${channel}|${target}`} onLetGo={line.letGo} onChange={(v, gesture, tap) => { if (!(tap ? line.tap : line.move)(toUnit(d, v))) onChange(v, gesture); }} />;
+}
+
 /** Groups that are open when a sound is first shown: what gives it its character. */
 const FIRST = new Set(['Oscillators', 'Operators', 'String', 'Struck', 'Filter', 'Sample', 'Envelope']);
 
 /** Controls of a patch in groups. `onChange` gets a key that stays the same for one gesture, for undo. */
-export function PatchPanel({ patch, onChange, onSaved }: { patch: Patch; onChange: (patch: Patch, gesture: string) => void; onSaved?: (name: string) => void }) {
-  const defs = paramsOf(patch), groups = [...new Set(defs.map((d) => d.group ?? 'Sound'))];
+export function PatchPanel({ patch, channel, onChange, onSaved }: { patch: Patch; /** The channel that plays it, whose lines may move its knobs. */ channel?: string; onChange: (patch: Patch, gesture: string) => void; onSaved?: (name: string) => void }) {
+  const defs = paramsOf(patch), led = new Set(channel ? movable(patch).map((d) => d.id) : []), groups = [...new Set(defs.map((d) => d.group ?? 'Sound'))];
   const [shut, setShut] = useState<Readonly<Record<string, boolean>>>({});
   const id = useId();
   const params: Readonly<Record<string, number>> = patch.type === 'pads' ? {} : patch.params, first: typeof params = patch.type === 'synth' && 'gain' in patch.params ? presetPatch(getPreset(patch.preset)).params : {};
@@ -39,7 +48,7 @@ export function PatchPanel({ patch, onChange, onSaved }: { patch: Patch; onChang
         return (
           <section key={g} className="patch-group">
             <h3><button type="button" aria-expanded={open} aria-controls={open ? `${id}${g}` : undefined} onClick={() => setShut({ ...shut, [g]: open })}><IconChevron size={12} />{g}</button></h3>
-            {open && <div className="patch-controls" id={`${id}${g}`}>{defs.filter((d) => (d.group ?? 'Sound') === g).map((d) => <Control key={d.id} d={d} group={g} value={params[d.id] ?? d.def} onChange={(v, gesture) => onChange(withParam(patch, d, v), gesture)} />)}</div>}
+            {open && <div className="patch-controls" id={`${id}${g}`}>{defs.filter((d) => (d.group ?? 'Sound') === g).map((d) => { const props = { d, group: g, value: params[d.id] ?? d.def, onChange: (v: number, gesture: string) => onChange(withParam(patch, d, v), gesture) }; return channel && led.has(d.id) ? <Led key={d.id} {...props} channel={channel} /> : <Control key={d.id} {...props} />; })}</div>}
           </section>
         );
       })}

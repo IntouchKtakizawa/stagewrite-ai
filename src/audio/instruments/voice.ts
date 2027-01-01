@@ -3,6 +3,10 @@
 // live playback and export agree.
 import type { Bendable } from '../perform';
 import type { Voice } from '../voices';
+import type { Led } from './types';
+
+/** Filters that a line moves stand here, and everything that moves them is added up in cents. */
+export const CENTRE_HZ = 1000;
 
 export interface Shape { attack: number; decay: number; /** 0..1 */ sustain: number; release: number }
 
@@ -28,6 +32,34 @@ export function rise(p: AudioParam, t: number, e: Shape, offset: number, depth =
   if (e.sustain < 1) p.setTargetAtTime(e.sustain * depth, t + left, Math.max(0.001, e.decay / 3));
 }
 
+/** What the voice of one note hangs on. Let go of when it is over, or it would be kept for as long as the song is open. */
+export class Ties {
+  private led: Led | undefined;
+  private ends: (() => void)[] = [];
+  constructor(led?: Led) { this.led = led; }
+  has(id: string): boolean { return !!this.led?.ids.has(id); }
+  /** Lean parameters on a knob, each on `by` times its signal. Nothing happens, and it says so, when no line moves the knob. */
+  tie(id: string, by: number, ...to: AudioParam[]): boolean {
+    if (!this.led?.ids.has(id)) return false;
+    const from = this.led.signal(id), g = from.context.createGain();
+    g.gain.value = by;
+    from.connect(g);
+    to.forEach((p) => g.connect(p));
+    this.ends.push(() => { try { from.disconnect(g); } catch { /* the channel is gone already */ } });
+    return true;
+  }
+  /** Put a level that a line moves behind `from`. */
+  level(from: AudioNode): AudioNode {
+    if (!this.has('gain')) return from;
+    const g = from.context.createGain();
+    g.gain.value = 0;
+    this.tie('gain', 1, g.gain);
+    from.connect(g);
+    return g;
+  }
+  readonly untie = () => { this.ends.forEach((end) => end()); this.ends = []; };
+}
+
 /** A voice that knows when its key goes up. */
 export interface Built {
   /** Last node before the level of the voice. */
@@ -42,6 +74,8 @@ export interface Built {
   /** What to start, where a plain start(time) is not right. */
   begin?: (s: AudioScheduledSourceNode, time: number) => void;
   bends?: Bendable;
+  /** What it hangs on, to be let go of at the end. */
+  ties?: Ties;
 }
 
 /** Close a gain from 1, whatever was planned for it before. */
@@ -83,7 +117,7 @@ export function makePatchVoice(ctx: BaseAudioContext, dest: AudioNode, b: Built,
   voice.release!(off);
   // The voice is over when the last of its sources is: some, such as the strike of a bell, end early.
   let going = b.sources.length;
-  for (const s of b.sources) s.onended = () => { if (--going) return; last.disconnect(); voice.onended?.(); };
+  for (const s of b.sources) s.onended = () => { if (--going) return; last.disconnect(); b.ties?.untie(); voice.onended?.(); };
   return voice;
 }
 

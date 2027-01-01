@@ -2,6 +2,7 @@
 // frequency that is no louder than the noise it was taught is turned down. What the noise is like is
 // kept in the settings of the effect, as its level in 32 bands, so it is saved, undone and exported
 // like any other setting.
+import { Fourier } from '../fourier';
 import { type KernelEffect, type ParamDef, type Params } from '../types';
 
 const BANDS = 32, LOW = 40, HIGH = 18000, NONE = -160;
@@ -14,29 +15,6 @@ export const knowsNoise = (p: Params) => NOISE_KEYS.some((k) => (p[k] ?? NONE) >
 /** Samples in a piece, about 40 ms at any rate. */
 const sizeOf = (sampleRate: number) => (sampleRate > 64000 ? 4096 : 2048);
 
-/** Fourier transform in place, for one size. Tables are made once and nothing is allocated afterwards. */
-class Fourier {
-  private cos: Float64Array; private sin: Float64Array; private swap: Uint32Array; private size: number;
-  constructor(size: number) {
-    this.size = size;
-    this.cos = Float64Array.from({ length: size / 2 }, (_, i) => Math.cos((2 * Math.PI * i) / size));
-    this.sin = Float64Array.from({ length: size / 2 }, (_, i) => Math.sin((2 * Math.PI * i) / size));
-    const bits = Math.log2(size);
-    this.swap = Uint32Array.from({ length: size }, (_, i) => { let r = 0; for (let b = 0; b < bits; b++) if (i & (1 << b)) r |= 1 << (bits - 1 - b); return r; });
-  }
-  /** `way` -1 goes to frequencies, 1 back, without dividing by the size. */
-  run(re: Float64Array, im: Float64Array, way: 1 | -1) {
-    const { size, cos, sin, swap } = this;
-    for (let i = 0; i < size; i++) { const j = swap[i]; if (j > i) { const a = re[i], b = im[i]; re[i] = re[j]; im[i] = im[j]; re[j] = a; im[j] = b; } }
-    for (let half = 1; half < size; half *= 2) {
-      const step = size / (2 * half);
-      for (let k = 0; k < half; k++) {
-        const c = cos[k * step], s = way * sin[k * step];
-        for (let i = k; i < size; i += 2 * half) { const j = i + half, a = re[j] * c - im[j] * s, b = re[j] * s + im[j] * c; re[j] = re[i] - a; im[j] = im[i] - b; re[i] += a; im[i] += b; }
-      }
-    }
-  }
-}
 /** Root of a raised cosine: used once before and once after, four pieces over each other add up to 2. */
 const windowOf = (size: number) => Float64Array.from({ length: size }, (_, i) => Math.sin((Math.PI * i) / size));
 /** Power of a bin for a noise of one unit of power for each hertz, summed over both sides. */

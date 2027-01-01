@@ -36,7 +36,6 @@ const FIND: { id: string; label: string; menu: Command['menu']; run: () => void;
   { id: 'print', label: 'Open the score to print it', menu: 'File', run: () => showEditor('score') },
   { id: 'meters', label: 'Loudness and spectrum meters', menu: 'View', run: () => { showEditor('mixer'); setView({ meters: true }); } },
   { id: 'bus', label: 'Buses, sends and groups', menu: 'View', run: () => showEditor('mixer') },
-  { id: 'master', label: 'Mastering', menu: 'View', run: () => { showEditor('mixer'); setView({ page: 'mastering' }); } },
 ];
 
 /** Commands that work anywhere. Editors add their own while they are open. */
@@ -96,7 +95,7 @@ export function useGlobalCommands({ studio, goToStart, newSong, newEmpty, theme,
     { id: 'play.countin', label: 'Count-in', menu: 'Playback', group: 'options', checked: pb.countIn, run: () => flip('countIn') },
     { id: 'play.humanize', label: 'Humanise the band', menu: 'Playback', group: 'options', checked: pb.humanize, run: () => flip('humanize') },
 
-    ...EDITORS.map(({ id, label, command = label }, i): Command => ({ id: `view.${id}`, label: command, menu: 'View', group: 'editor', keys: [String(i + 1)], checked: mode === 'studio' && (editor === id || side === id), run: () => showEditor(id) })),
+    ...EDITORS.map(({ id, label, command = label }, i): Command => ({ id: `view.${id}`, label: command, menu: 'View', group: 'editor', keys: i < 9 ? [String(i + 1)] : [], checked: mode === 'studio' && (editor === id || side === id), run: () => showEditor(id) })),
     { id: 'view.side', label: side ? 'Close the second editor' : 'Two editors side by side', menu: 'View', group: 'panels', keys: ['Shift+D'], enabled: desk, why: 'it needs a wider window', checked: mode === 'studio' && !!side, run: () => setUi({ mode: 'studio', side: side ? null : editor === 'mixer' ? 'piano' : 'mixer' }) },
     { id: 'view.inspector', label: 'Inspector', menu: 'View', group: 'panels', keys: ['I'], checked: mode === 'studio' && (phone ? pane === 'inspector' : inspectorOpen), run: toggleInspector },
     { id: 'view.browser', label: 'Sounds, instruments and effects', menu: 'View', group: 'panels', keys: ['B'], checked: mode === 'studio' && browser !== null, run: toggleBrowser },

@@ -58,3 +58,18 @@ export function mp4Tags(t: Tags): Uint8Array<ArrayBuffer> {
   if (t.bpm) items.push(item('tmpo', 21, [(Math.round(t.bpm) >> 8) & 255, Math.round(t.bpm) & 255]));
   return atom('udta', atom('meta', u32be(0), atom('hdlr', u32be(0), u32be(0), latin('mdirappl'), u32be(0), u32be(0), [0]), atom('ilst', ...items)));
 }
+
+/** ID3, version 2.3 because every player knows that one, to go before the sound of an MP3 file. */
+export function id3Tags(t: Tags): Uint8Array<ArrayBuffer> {
+  // Latin letters in one byte each, anything else as UTF-16: this version has no UTF-8. C1 controls are no letters.
+  const wide = (s: string) => /[^\0-\x7f\xa0-\xff]/.test(s);
+  const utf16 = (s: string) => joined([[0xff, 0xfe], Uint8Array.from({ length: s.length * 2 }, (_, i) => (s.charCodeAt(i >> 1) >> (i % 2 ? 8 : 0)) & 255)]);
+  const frame = (id: string, ...parts: (Uint8Array | readonly number[])[]) => { const data = joined(parts); return joined([latin(id), u32be(data.length), [0, 0], data]); };
+  const written = (s: string) => (wide(s) ? utf16(s) : latin(s));
+  const frames = Object.entries({ TIT2: t.title, TPE1: t.artist, TBPM: t.bpm ? `${Math.round(t.bpm)}` : '', TSSE: MADE_WITH }).filter(([, v]) => v).map(([id, v]) => frame(id, [wide(v!) ? 1 : 0], written(v!)));
+  // A comment has a language and a short name, which is empty here and ends in a zero of its own width.
+  if (t.comment) { const w = wide(t.comment); frames.push(frame('COMM', [w ? 1 : 0], latin('eng'), w ? [0xff, 0xfe, 0, 0] : [0], written(t.comment))); }
+  const size = frames.reduce((n, f) => n + f.length, 0);
+  // Only this size is written in sevens of bits, so that no player takes it for sound.
+  return joined([latin('ID3'), [3, 0, 0], [21, 14, 7, 0].map((k) => (size >> k) & 127), ...frames]);
+}

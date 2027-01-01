@@ -19,6 +19,7 @@ import { LinkButton } from '../meters/LinkButton';
 import { ClipLight, StereoMeter } from './Meter';
 import { Rack } from './Rack';
 import { modeItems, showLine, useAutomation, useMode, useWriting } from './useAutomation';
+import { MuteButton } from './MuteButton';
 import { isWide, turnStrip, useView } from './view';
 
 /** Levels of a new song, which a double-click goes back to. */
@@ -127,7 +128,7 @@ export function Strip({ channel: c, pan, selected, actions: a, chosen, arm }: { 
       </div>
       {master ? <div className="strip-ms" /> : (
         <div className="strip-ms">
-          <button type="button" className="ms mute" aria-pressed={c.mute} aria-label={`Mute ${c.name}`} title="Mute" onClick={() => a.toggle(c.id, 'mute')}>M</button>
+          <MuteButton id={c.id} name={c.name} muted={c.mute} onToggle={() => a.toggle(c.id, 'mute')} />
           <button type="button" className="ms solo" aria-pressed={c.solo} aria-label={`Solo ${c.name}`} title="Solo" onClick={() => a.toggle(c.id, 'solo')}>S</button>
           {arm && <button type="button" className="ms arm" aria-pressed={arm.armed} disabled={!!arm.disabled} aria-label={`Arm ${c.name} for recording`} title={arm.disabled ?? 'Record on this track'} onClick={arm.toggle}>R</button>}
         </div>

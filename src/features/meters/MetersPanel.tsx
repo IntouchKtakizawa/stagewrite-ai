@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { layoutSong } from '../../audio/arrange';
 import { engine } from '../../audio/engine';
 import { SPECTRUM_BINS } from '../../audio/metering/tap';
@@ -11,6 +11,7 @@ import { gainToDb } from '../band/taper';
 import { analyse, cancelAnalysis, sameSound, useAnalysis } from '../mixer/analysis';
 import { onPairs, restartLoudness, useLive, useMeasuring } from './live';
 import { dropReference, enterReference, getReference, hearReference, leaveReference, loadReference, moveReference, referencePlace, setMatch, songMeasures, trims, useReference } from './reference';
+import { chooseTarget, TARGETS, useTarget } from './target';
 import { AXIS, BOTTOM, spectrumLine, xOf } from './spectrum';
 import './meters.css';
 
@@ -18,35 +19,41 @@ const minus = (s: string) => s.replace('-', '−');
 const number = (v: number, digits = 1) => (Number.isFinite(v) ? minus(v.toFixed(digits)) : '–');
 const FLOOR = -40;
 const place = (v: number) => `${Math.min(1, Math.max(0, 1 - v / FLOOR)) * 100}%`;
-const KEY = 'sw5:loudness-target';
-const TARGETS = [{ value: -14, label: '−14, streaming' }, { value: -16, label: '−16, podcasts' }, { value: -23, label: '−23, television' }];
-const readTarget = () => { try { const v = Number(localStorage.getItem(KEY)); return TARGETS.some((t) => t.value === v) ? v : -14; } catch { return -14; } };
 
 /** Everything there is to read about the finished song while it plays. */
 export function MetersPanel() {
-  useMeasuring();
-  const { failed } = useLive(), { id } = useStudio().project;
+  const { id } = useStudio().project;
   return (
     <aside className="meters" aria-label="Meters">
-      {failed ? <p className="mt-bad" role="alert">This browser cannot measure sound while it plays. The Mastering page measures the whole song.</p> : <><Loudness /><Sides /><Spectrum /></>}
+      <LoudnessMeters />
+      <ShapeMeters />
       <Overs />
       <ReferenceTrack key={id} />
     </aside>
   );
 }
+/** How loud it is. Says so when this browser cannot measure. */
+export function LoudnessMeters() {
+  useMeasuring();
+  return useLive().failed ? <p className="mt-bad" role="alert">This browser cannot measure sound while it plays. The Mastering page measures the whole song.</p> : <Loudness />;
+}
+/** What its sides and frequencies look like. */
+export function ShapeMeters() {
+  useMeasuring();
+  return useLive().failed ? null : <><Sides /><Spectrum /></>;
+}
 
 function Loudness() {
-  const m = useLive(), { project: p } = useStudio(), [target, setTarget] = useState(readTarget), over = m.integrated - target;
-  const choose = (v: number) => { setTarget(v); try { localStorage.setItem(KEY, `${v}`); } catch { /* kept until the page closes */ } };
+  const m = useLive(), { project: p } = useStudio(), target = useTarget(), over = m.integrated - target, heading = useId();
   const rows = [['Now', 'The last 0.4 seconds', m.momentary], ['3 seconds', 'The last three seconds', m.shortTerm], ['Since Play', 'Everything since the song was started, without its pauses', m.integrated]] as const;
   return (
-    <section aria-labelledby="mt-loud">
-      <div className="mt-head"><h2 id="mt-loud">Loudness <small>LUFS</small></h2><button type="button" className="btn ghost" onClick={restartLoudness}>Restart</button></div>
+    <section aria-labelledby={heading}>
+      <div className="mt-head"><h2 id={heading}>Loudness <small>LUFS</small></h2><button type="button" className="btn ghost" onClick={restartLoudness}>Restart</button></div>
       <dl className="mt-bars">{rows.map(([name, about, v]) => <div key={name} title={about}><dt>{name}</dt><dd><span className="mt-bar" style={{ '--v': place(v), '--t': place(target) } as React.CSSProperties} aria-hidden><i /><b /></span><span data-reading={name}>{number(v)}</span></dd></div>)}</dl>
-      <label className="mt-line"><span>Target</span><select className="select" value={target} onChange={(e) => choose(Number(e.target.value))}>{TARGETS.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</select></label>
+      <label className="mt-line"><span>Target</span><select className="select" value={target} onChange={(e) => chooseTarget(Number(e.target.value))}>{TARGETS.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</select></label>
       <p>{Number.isFinite(m.integrated) ? Math.abs(over) < 0.5 ? 'On target so far.' : `${Math.abs(over).toFixed(1)} LU ${over > 0 ? 'over' : 'under'} the target so far.` : 'Play the song to measure it.'}{p.playback.metronome && ' The click is measured too. An export has no click.'}</p>
       <dl className="mt-pairs">
-        <div title="Highest point of the wave, also between the samples"><dt>True peak <small>dBTP</small></dt><dd data-reading="True peak" data-hot={m.truePeak > -1 || undefined}>{number(m.truePeak)}</dd></div>
+        <div title="Highest point of the wave, also between the samples"><dt>True peak <small>dBTP</small></dt><dd data-reading="True peak" data-hot={m.truePeak > -0.95 || undefined}>{number(m.truePeak)}</dd></div>
         <div title="Distance between the quiet and the loud passages"><dt>Range <small>LU</small></dt><dd data-reading="Range">{m.range ? m.range.toFixed(1) : '–'}</dd></div>
       </dl>
     </section>
@@ -62,7 +69,7 @@ function sharp(c: HTMLCanvasElement) {
 }
 
 function Sides() {
-  const canvas = useRef<HTMLCanvasElement>(null), { correlation: c, lowest } = useLive();
+  const heading = useId(), canvas = useRef<HTMLCanvasElement>(null), { correlation: c, lowest } = useLive();
   useEffect(() => {
     let reach = 0.05, blank = false;
     return onPairs((p) => {
@@ -84,8 +91,8 @@ function Sides() {
   }, []);
   const at = (v: number) => `${(v + 1) * 50}%`;
   return (
-    <section aria-labelledby="mt-sides">
-      <h2 id="mt-sides">Left and right</h2>
+    <section aria-labelledby={heading}>
+      <h2 id={heading}>Left and right</h2>
       <div className="mt-scope"><canvas ref={canvas} role="img" aria-label="Picture of the stereo sound. Upright is mono, lying flat is out of phase" /><span aria-hidden>L</span><span aria-hidden>R</span></div>
       <div className="mt-corr" aria-hidden>{c !== null && <i style={{ left: at(c) }} />}{lowest !== null && <b style={{ left: at(lowest) }} />}</div>
       <dl className="mt-pairs">
@@ -97,7 +104,7 @@ function Sides() {
 }
 
 function Spectrum() {
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const heading = useId(), canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const bins = new Float32Array(SPECTRUM_BINS);
     return onPairs(() => {
@@ -116,8 +123,8 @@ function Spectrum() {
     });
   }, []);
   return (
-    <section aria-labelledby="mt-spec">
-      <h2 id="mt-spec">Spectrum</h2>
+    <section aria-labelledby={heading}>
+      <h2 id={heading}>Spectrum</h2>
       <canvas ref={canvas} className="mt-spec" role="img" aria-label="How loud every frequency is, from 20 Hz to 20 kHz, down to −80 dB" />
       <div className="mt-axis" aria-hidden>{AXIS.map((hz) => <span key={hz} style={{ left: `${xOf(hz) * 100}%` }}>{hz < 1000 ? hz : `${hz / 1000}k`}</span>)}</div>
     </section>
@@ -125,15 +132,15 @@ function Spectrum() {
 }
 
 /** Which channels went over full level, and where in the song. */
-function Overs() {
-  const clips = useClips(), { project: p } = useStudio(), { metres } = useMemo(() => layoutSong(p), [p]);
+export function Overs() {
+  const heading = useId(), clips = useClips(), { project: p } = useStudio(), { metres } = useMemo(() => layoutSong(p), [p]);
   // Strips that are not on the page, such as those of hidden tracks, are listened to as well.
   const all = [...p.band, ...p.tracks.map((t) => t.id), ...p.buses.map((b) => b.id), 'master'].join('|');
   useEffect(() => noteChannels(all.split('|')), [all]);
   const list = Object.entries(clips).sort((a, b) => b[1].peak - a[1].peak);
   return (
-    <section aria-labelledby="mt-over">
-      <div className="mt-head"><h2 id="mt-over">Over full level</h2>{list.length > 0 && <button type="button" className="btn ghost" onClick={() => clearClip()}>Clear</button>}</div>
+    <section aria-labelledby={heading}>
+      <div className="mt-head"><h2 id={heading}>Over full level</h2>{list.length > 0 && <button type="button" className="btn ghost" onClick={() => clearClip()}>Clear</button>}</div>
       {!list.length && <p>No channel has gone over since the meters were opened.</p>}
       {list.length > 0 && <ul className="mt-overs">{list.map(([id, c]) => (
         <li key={id}>
@@ -147,8 +154,8 @@ function Overs() {
 
 const time = (s: number) => `${Math.floor(s / 60)}:${Math.floor(s % 60).toString().padStart(2, '0')}`;
 
-function ReferenceTrack() {
-  const { project: p } = useStudio(), r = useReference(), { phase, share, result } = useAnalysis();
+export function ReferenceTrack() {
+  const heading = useId(), { project: p } = useStudio(), r = useReference(), { phase, share, result } = useAnalysis();
   const input = useRef<HTMLInputElement>(null), [at, setAt] = useState(referencePlace);
   // A measurement of the whole song is right. Until there is one, what has played so far has to do.
   const whole = result && sameSound(result.song, p) ? result.after.integrated : null, live = useLive().integrated;
@@ -162,8 +169,8 @@ function ReferenceTrack() {
   const hear = (on: boolean) => { if (whole === null) songMeasures(last.current); hearReference(on); };
   const { file } = r, t = trims(r), down = (v: number) => `${Math.abs(20 * Math.log10(v)).toFixed(1)} dB`;
   return (
-    <section aria-labelledby="mt-ref">
-      <h2 id="mt-ref">Reference track</h2>
+    <section aria-labelledby={heading}>
+      <h2 id={heading}>Reference track</h2>
       <input ref={input} type="file" accept="audio/*,.aif,.aiff,.flac" hidden aria-label="Reference file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void loadReference(f); }} />
       {!file && r.phase !== 'loading' && <p>Compare the song with a finished recording from this device. It is not uploaded, saved or exported, and is forgotten when the page closes.</p>}
       {r.phase === 'loading' && <p role="status">Reading and measuring the file.</p>}

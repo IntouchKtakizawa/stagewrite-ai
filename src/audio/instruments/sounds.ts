@@ -5,6 +5,7 @@ import { assetsOf, type Patch, type SoundRef } from '../../state/daw';
 import { loadAsset } from '../clips/buffers';
 import { loadSample } from '../samples';
 import { drumBuffer, isDrumSound } from './drums';
+import { isHit, takesOf } from './hits';
 
 const BUDGET = 384 * 2 ** 20;
 const held = new Map<string, AudioBuffer>();
@@ -29,9 +30,10 @@ export function refsOf(patch: Patch): SoundRef[] {
   return patch.type === 'pads' ? [...new Set(patch.pads.map((p) => p.sound).filter(Boolean))] : [];
 }
 
-/** The sound if it is there now. Synthesised drums always are. */
+/** The sound if it is there now. Synthesised drums always are. Of a recorded hit it is the loudest recording. */
 export function readySound(ref: SoundRef, rate: number): AudioBuffer | null {
   if (ref.startsWith('drum:')) return drumBuffer(ref.slice(5), rate);
+  if (isHit(ref)) return readySound(takesOf(ref).at(-1)!, rate);
   const key = keyOf(ref, rate), hit = held.get(key);
   // The one used last is dropped last.
   if (hit) { held.delete(key); held.set(key, hit); }
@@ -41,6 +43,7 @@ export function readySound(ref: SoundRef, rate: number): AudioBuffer | null {
 /** False when the sound is missing or cannot be read. */
 export async function loadSound(ref: SoundRef, ctx: BaseAudioContext): Promise<boolean> {
   const rate = ctx.sampleRate;
+  if (isHit(ref)) return (await Promise.all(takesOf(ref).map((t) => loadSound(t, ctx)))).every(Boolean);
   if (readySound(ref, rate)) return true;
   if (ref.startsWith('drum:')) return isDrumSound(ref.slice(5));
   const got = await (ref.startsWith('asset:') ? loadAsset(ref.slice(6), rate) : ref.startsWith('sample:') ? loadSample(ref.slice(7), ctx) : Promise.resolve(null)).catch(() => null);
@@ -48,8 +51,10 @@ export async function loadSound(ref: SoundRef, ctx: BaseAudioContext): Promise<b
   return !!got;
 }
 
-/** What is missing, as the user knows it: the id of a file, or the name of a sound. */
+/** What is missing: the id of a file of the user, or the name of a sound of the app, which has a colon in it. */
 export const nameOfRef = (ref: SoundRef) => ref.replace(/^asset:/, '');
+/** Of what loadPatches missed, whether it belongs to the app. Then it is the connection that failed, and there is no file to import again. */
+export const isOfApp = (missed: string) => /^(sample|hit|set):/.test(missed);
 
 /** Files of these patches that belong to the user. */
 export const filesOf = (patches: readonly Patch[]) => assetsOf({ clips: [], strips: {}, tracks: patches.map((patch) => ({ patch })) });

@@ -81,7 +81,7 @@ export async function copyAt(id: string, fit: Pick<Fit, 'from' | 'pitch' | 'beat
   if (!got || !file) return null;
   const { info, meta } = got, b = await stretchWhole(file, fit.from / bpm, fit.pitch, fit.beats !== null), whole = fit.beats === null ? b : cut(b, 0, Math.round(((fit.beats * 60) / bpm) * b.sampleRate));
   const tempo = Math.round(bpm * 100) / 100, name = `${plainName(info.name).replace(/ \(\d[^()]* BPM[^()]*\)$/, '')} (${tempo} BPM${fit.pitch ? `, ${fit.pitch > 0 ? '+' : '−'}${Math.abs(fit.pitch)}` : ''}).wav`;
-  const made = await importAudio(await (await encodeWav(Array.from({ length: whole.numberOfChannels }, (_, c) => whole.getChannelData(c)), whole.sampleRate, 24)).arrayBuffer(), name, 'audio/wav');
+  const made = await importAudio(await (await encodeWav(Array.from({ length: whole.numberOfChannels }, (_, c) => whole.getChannelData(c)), whole.sampleRate, 24)).arrayBuffer(), name, 'audio/wav', info.source === 'starter' ? 'starter' : 'import');
   const key = meta.key ?? (meta.heard?.key ? { tonic: meta.heard.key.tonic, mode: meta.heard.key.mode } : null);
   await changeSound(made.info.id, () => ({ category: meta.category, folder: meta.folder, tags: meta.tags, bpm: tempo, ...(key && (meta.key || fit.pitch) ? { key: { ...key, tonic: (((key.tonic + fit.pitch) % 12) + 12) % 12 } } : {}) }));
   return made.info;

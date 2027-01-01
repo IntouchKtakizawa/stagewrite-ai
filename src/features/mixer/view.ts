@@ -1,9 +1,9 @@
 // How the mixer looks on this device, and which channels are chosen together, here and on the timeline. Not part of the song.
 import { useSyncExternalStore } from 'react';
 
-interface View { wide: boolean; /** Strips that differ from the rest. */ turned: ReadonlySet<string>; picked: ReadonlySet<string>; page: 'strips' | 'mastering'; /** The meters of the whole song are open. */ meters: boolean }
+interface View { wide: boolean; /** Strips that differ from the rest. */ turned: ReadonlySet<string>; picked: ReadonlySet<string>; /** The meters of the whole song are open. */ meters: boolean }
 const KEY = 'sw4:strips';
-let view: View = { wide: (() => { try { return localStorage.getItem(KEY) !== 'narrow'; } catch { return true; } })(), turned: new Set(), picked: new Set(), page: 'strips', meters: false };
+let view: View = { wide: (() => { try { return localStorage.getItem(KEY) !== 'narrow'; } catch { return true; } })(), turned: new Set(), picked: new Set(), meters: false };
 const listeners = new Set<() => void>();
 export const getView = () => view;
 export function setView(patch: Partial<View>) { view = { ...view, ...patch }; listeners.forEach((l) => l()); }

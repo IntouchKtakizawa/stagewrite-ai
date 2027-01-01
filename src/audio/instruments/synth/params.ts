@@ -1,6 +1,8 @@
 // Every control of the synthesiser. A preset is a list of values for these, and a song keeps only what
 // was changed from the preset.
+import type { SynthPatch } from '../../../state/daw';
 import type { ParamDef } from '../../fx/types';
+import { getPreset, type Preset } from '../presets';
 import { MODELS } from './modal';
 import { BODIES } from './pluck';
 import { WAVES } from './waves';
@@ -59,3 +61,12 @@ export const ENGINE_PARAMS: Record<Engine, readonly ParamDef[]> = {
   string: [...STRING, ...FILTER, ...AMP, ...MOTION, ...VOICE],
   modal: [...MODAL, ...FILTER, ...AMP, ...MOTION, ...VOICE],
 };
+
+const defsOf = new WeakMap<Preset, ParamDef[]>();
+/** The controls of a patch. Their defaults are the values of its preset, so a control that was not touched shows what is heard. */
+export function synthParams(patch: SynthPatch): ParamDef[] {
+  const preset = getPreset(patch.preset);
+  let defs = defsOf.get(preset);
+  if (!defs) defsOf.set(preset, (defs = ENGINE_PARAMS[preset.engine].map((d) => (d.id in preset.params ? { ...d, def: preset.params[d.id] } : d))));
+  return defs;
+}

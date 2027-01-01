@@ -1,16 +1,16 @@
 import { useEffect, useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import type { Arrangement } from '../audio/arrange';
-import { IconAudio, IconChords, IconDrums, IconLyrics, IconMixer, IconPiano, IconPlayByHand, IconSampler, IconScore, IconX } from '../components/Icons';
+import { IconAudio, IconChords, IconDrums, IconGenerate, IconLyrics, IconMaster, IconMixer, IconPiano, IconPlayByHand, IconSampler, IconScore, IconX } from '../components/Icons';
 import { ArrangeView } from '../features/arrange/ArrangeView';
 import { EditorPlaceContext, tipOf, useAllCommands, workIn, type EditorPlace } from './commands';
 import { HiddenLine } from './HiddenLine';
 import { useLayout } from './layout';
 import { EDITORS, editorOf, shows } from './levels';
-import { AudioEditor, Browser, ChordsEditor, DrumEditor, Inspector, LyricsEditor, Mixer, PianoRoll, PlayEditor, SamplerEditor, ScoreView } from './parts';
+import { AudioEditor, BeatGenerator, Browser, ChordsEditor, DrumEditor, Inspector, LyricsEditor, Mastering, Mixer, PianoRoll, PlayEditor, SamplerEditor, ScoreView } from './parts';
 import { arm, disarm, useRecording } from './recording';
 import { LIMITS, setUi, useEditor, useLevel, useSide, useStudio, useUi, within, type EditorId } from './studio';
 
-const ICONS: Record<EditorId, typeof IconChords> = { chords: IconChords, piano: IconPiano, score: IconScore, drums: IconDrums, mixer: IconMixer, lyrics: IconLyrics, audio: IconAudio, sampler: IconSampler, play: IconPlayByHand };
+const ICONS: Record<EditorId, typeof IconChords> = { chords: IconChords, piano: IconPiano, score: IconScore, drums: IconDrums, mixer: IconMixer, lyrics: IconLyrics, audio: IconAudio, sampler: IconSampler, play: IconPlayByHand, master: IconMaster, generate: IconGenerate };
 
 function EditorTabs({ editor }: { editor: EditorId }) {
   const commands = useAllCommands(), level = useLevel();
@@ -148,6 +148,8 @@ export function Workspace({ arrangement }: { arrangement: Arrangement }) {
       {id === 'audio' && <AudioEditor />}
       {id === 'sampler' && <SamplerEditor />}
       {id === 'play' && <PlayEditor />}
+      {id === 'master' && <Mastering />}
+      {id === 'generate' && <BeatGenerator />}
     </>
   );
   const use = (place: EditorPlace) => ({ onPointerDownCapture: () => workIn(place), onFocusCapture: () => workIn(place) });

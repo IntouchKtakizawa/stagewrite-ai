@@ -5,7 +5,8 @@ import { effectOf } from '../audio/fx/registry';
 import { fillParams, toUnit } from '../audio/fx/types';
 import { uid } from '../music/theory';
 import { keysOf } from '../audio/mix';
-import { DAW_LIMITS, EMPTY_STRIP, newClip, TRIM_RANGE, wouldFeedBack, type AutomationLane, type AutoPoint, type Bus, type ChannelStrip, type Curve, type Insert, type MasterStyle, type Send } from './daw';
+import { movable } from '../audio/instruments/automate';
+import { BLEND, DAW_LIMITS, EMPTY_STRIP, newClip, SWITCH, TRIM_RANGE, wouldFeedBack, type AutomationLane, type AutoPoint, type Bus, type ChannelStrip, type Curve, type Insert, type MasterStyle, type Send } from './daw';
 import { bandName, channelOrder, channelVolume, hasBand, isBand, LIMITS, newTrack, updateTrack, type Project, type Track } from './project';
 
 const MASTER = 'master';
@@ -110,6 +111,11 @@ const editInsert = (p: Project, insertId: string, fn: (i: Insert) => Insert): Pr
   return next === at.insert ? p : setStrip(p, at.channel, { inserts: stripOf(p, at.channel).inserts.map((i) => (i.id === insertId ? next : i)) });
 };
 export const setInsertOn = (p: Project, insertId: string, on: boolean) => editInsert(p, insertId, (i) => (i.on === on ? i : { ...i, on }));
+/** How much of an effect is heard beside its own input, 0..1. */
+export const setInsertMix = (p: Project, insertId: string, mix: number) => editInsert(p, insertId, (i) => {
+  const { mix: was = 1, ...rest } = i, next = Number.isFinite(mix) ? unit(mix) : 1;
+  return next === was ? i : next < 1 ? { ...rest, mix: next } : rest;
+});
 /** Change some controls of an effect. Values are kept within the limits of each control. */
 export const setInsertParams = (p: Project, insertId: string, patch: Readonly<Record<string, number>>) => editInsert(p, insertId, (i) => {
   const defs = effectOf(i.type)?.params, next = { ...i.params };
@@ -286,11 +292,15 @@ export const laneOf = (p: Pick<Project, 'automation'>, channel: string, target: 
 /** True when a line moves this control, so that turning the control itself would do nothing. */
 export const isAutomated = (p: Pick<Project, 'automation'>, channel: string, target: string) => { const l = laneOf(p, channel, target); return !!l && l.on && l.points.length > 0; };
 
+/** A control that is only on or off. Its line goes in steps. */
+export const isSwitch = (target: string) => target === 'mute' || (target.startsWith('fx:') && target.endsWith(`:${SWITCH}`));
+const mutedOf = (p: Project, id: string) => (isBand(id) ? p.playback.mute[id] : (busOf(p, id) ?? p.tracks.find((t) => t.id === id))?.mute ?? false);
+
 /** Whether the thing a line moves is still in the song. Lines of instruments are left to the instruments. */
 export function targetExists(p: Project, channel: string, target: string): boolean {
   if (!hasStrip(p, channel)) return false;
   if (target === 'volume' || target.startsWith('inst:')) return true;
-  if (target === 'pan') return channel !== MASTER;
+  if (target === 'pan' || target === 'mute') return channel !== MASTER;
   const [kind, id] = target.split(':'), s = stripOf(p, channel);
   return kind === 'send' ? s.sends.some((x) => x.bus === id) : kind === 'fx' && s.inserts.some((i) => i.id === id);
 }
@@ -299,16 +309,24 @@ export function targetExists(p: Project, channel: string, target: string): boole
 export function targetValue(p: Project, channel: string, target: string): number {
   if (target === 'volume') return channelVolume(p, channel);
   if (target === 'pan') return ((channelPan(p, channel) ?? 0) + 1) / 2;
+  if (target === 'mute') return mutedOf(p, channel) ? 1 : 0;
+  if (target.startsWith('inst:')) {
+    const patch = p.tracks.find((t) => t.id === channel)?.patch, d = patch && movable(patch).find((x) => x.id === target.slice(5));
+    return d && patch.type !== 'pads' ? toUnit(d, patch.params[d.id] ?? d.def) : 0.5;
+  }
   const [kind, id, param] = target.split(':'), s = stripOf(p, channel);
   if (kind === 'send') return s.sends.find((x) => x.bus === id)?.level ?? 0;
-  const i = s.inserts.find((x) => x.id === id), d = i && effectOf(i.type)?.params.find((x) => x.id === param);
+  const i = s.inserts.find((x) => x.id === id);
+  if (param === BLEND) return i?.mix ?? 1;
+  if (param === SWITCH) return i?.on === false ? 0 : 1;
+  const d = i && effectOf(i.type)?.params.find((x) => x.id === param);
   return d ? toUnit(d, i.params[param] ?? d.def) : 0.5;
 }
 
 /** Start a line for a control, with one point where the control stands now. The line that is there already stays as it is. */
 export function addLane(p: Project, channel: string, target: string, tick = 0): Project {
   if (laneOf(p, channel, target) || p.automation.length >= DAW_LIMITS.lanes || !targetExists(p, channel, target)) return p;
-  return { ...p, automation: [...p.automation, { id: freshId(), channel, target, on: true, points: [{ id: freshId(), tick: Math.max(0, Math.round(tick)), value: unit(targetValue(p, channel, target)), curve: 'linear' }] }] };
+  return { ...p, automation: [...p.automation, { id: freshId(), channel, target, on: true, points: [{ id: freshId(), tick: Math.max(0, Math.round(tick)), value: unit(targetValue(p, channel, target)), curve: isSwitch(target) ? 'hold' : 'linear' }] }] };
 }
 const editLane = (p: Project, laneId: string, fn: (l: AutomationLane) => AutomationLane): Project => {
   const was = p.automation.find((l) => l.id === laneId), next = was && fn(was);
@@ -354,12 +372,12 @@ export const pansStereo = (p: Project, id: string) => { const t = p.tracks.find(
 export function bounceSong(p: Project, id: string): Project {
   const baked = !pansStereo(p, id), own = { [id]: { ...stripOf(p, id), sends: [], output: MASTER } };
   // Channels that move its effects are at work too, without being heard.
-  const keys = keysOf({ buses: p.buses, strips: { ...p.strips, ...own, [MASTER]: EMPTY_STRIP } }, [id]);
+  const keys = keysOf({ buses: p.buses, automation: p.automation, strips: { ...p.strips, ...own, [MASTER]: EMPTY_STRIP } }, [id]);
   const { pan: sides, ...playback } = p.playback, side = baked && isBand(id) ? sides?.[id] : undefined;
   return {
     ...p, buses: p.buses.filter((b) => keys.has(b.id)), master: { style: 'clean', volume: 1 }, playback: side ? { ...playback, pan: { [id]: side } } : playback,
     strips: { ...Object.fromEntries(Object.entries(p.strips).filter(([k]) => keys.has(k))), ...own },
-    automation: p.automation.filter((l) => keys.has(l.channel) || l.channel === id && (l.target.startsWith('fx:') || (baked && l.target === 'pan'))),
+    automation: p.automation.filter((l) => keys.has(l.channel) || l.channel === id && (l.target.startsWith('fx:') || l.target.startsWith('inst:') || (baked && l.target === 'pan'))),
     tracks: p.tracks.map((t) => ({ ...t, volume: 1, mute: false, solo: false, pan: t.id === id && baked ? t.pan : 0 })),
   };
 }
@@ -372,7 +390,7 @@ export function placeBounce(p: Project, id: string, b: Bounced, trackId = freshI
   const at = p.tracks.findIndex((t) => t.id === id), was = p.tracks[at], live = pansStereo(p, id), { mute, solo } = isBand(id) ? { mute: p.playback.mute[id], solo: p.playback.solo[id] } : was;
   const track: Track = { ...newTrack('piano', `${channelName(p, id).slice(0, LIMITS.trackName - 10)} (bounced)`), id: trackId, kind: 'audio', volume: channelVolume(p, id), pan: live ? channelPan(p, id) ?? 0 : 0, clef: was?.clef ?? 'treble', colour: was?.colour ?? null, mute, solo };
   const s = stripOf(p, id);
-  const lanes = p.automation.filter((l) => l.channel === id && (l.target === 'volume' || l.target.startsWith('send:') || (live && l.target === 'pan'))).slice(0, DAW_LIMITS.lanes - p.automation.length);
+  const lanes = p.automation.filter((l) => l.channel === id && (l.target === 'volume' || l.target === 'mute' || l.target.startsWith('send:') || (live && l.target === 'pan'))).slice(0, DAW_LIMITS.lanes - p.automation.length);
   const tracks = [...p.tracks.slice(0, at + 1), track, ...p.tracks.slice(at + 1)];
   return {
     ...p,
@@ -380,7 +398,8 @@ export function placeBounce(p: Project, id: string, b: Bounced, trackId = freshI
     playback: isBand(id) ? { ...p.playback, mute: { ...p.playback.mute, [id]: true }, solo: { ...p.playback.solo, [id]: false } } : p.playback,
     strips: s.sends.length || s.output !== MASTER ? { ...p.strips, [trackId]: { inserts: [], sends: s.sends, output: s.output } } : p.strips,
     clips: [...p.clips, newClip({ trackId, name: track.name, asset: b.asset, start: 0, length: b.seconds, gain: b.gain })],
-    automation: [...p.automation, ...lanes.map((l) => ({ ...l, id: freshId(), channel: trackId, points: l.points.map((q) => ({ ...q, id: freshId() })) }))],
+    // A line that mutes the original would also open it again.
+    automation: [...p.automation.map((l) => (l.channel === id && l.target === 'mute' && l.on ? { ...l, on: false } : l)), ...lanes.map((l) => ({ ...l, id: freshId(), channel: trackId, points: l.points.map((q) => ({ ...q, id: freshId() })) }))],
   };
 }
 

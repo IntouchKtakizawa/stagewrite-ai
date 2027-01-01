@@ -39,8 +39,9 @@ try {
     };
     const round = (x) => Math.max(0.1, +x.toFixed(1)), effects = {}, engines = {}, skipped = [];
     const empty = await time(chain([])), kernels = await time(chain([registry.newInsert('gain')])).catch(() => empty);
+    // The shifter only copies the sound until it is told to move it.
     for (const e of registry.EFFECTS) try {
-      const ms = await time(chain(Array.from({ length: COPIES }, () => registry.newInsert(e.id))));
+      const ms = await time(chain(Array.from({ length: COPIES }, () => registry.newInsert(e.id, e.id === 'shifter' ? { pitch: 5 } : {}))));
       effects[e.id] = round((ms - Math.min(empty, kernels)) / COPIES / SECONDS);
     } catch { skipped.push(e.id); }
     const none = await time(async (ctx) => { const s = ctx.createBufferSource(); s.buffer = noise; s.connect(ctx.destination); s.start(); });

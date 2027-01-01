@@ -25,7 +25,7 @@ test('808 basses are about as loud as a kit, and do not clip on their own', asyn
     return { kit, out };
   });
   console.log(JSON.stringify(r.kit)); console.log(r.out.map((x) => JSON.stringify(x)).join('\n'));
-  expect(r.out).toHaveLength(6);
+  expect(r.out).toHaveLength(14);
   for (const x of r.out) {
     expect.soft(x.peak, x.id).toBeGreaterThan(r.kit.peak - 12);
     expect.soft(x.rms, x.id).toBeGreaterThan(r.kit.rms - 4);

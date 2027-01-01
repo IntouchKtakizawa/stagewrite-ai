@@ -1,8 +1,9 @@
 // Puts effects into an audio graph, live or offline.
-import type { Insert } from '../../state/daw';
+import { SWITCH, type Insert } from '../../state/daw';
 import { onAssets } from '../../state/assets';
 import { loadAsset } from '../clips/buffers';
 import { KERNELS } from './kernels';
+import { asIs, gang, rest } from './gang';
 import { NATIVE, type NativeEffect } from './native';
 import { fillParams, type KernelEffect } from './types';
 import { getQuality } from '../quality';
@@ -17,6 +18,7 @@ export interface FxNode {
   latency: number;
   /** Apply the values, except for parameters in `held`, which automation is moving. */
   apply(i: Insert, held: ReadonlySet<string>): void;
+  /** A control of the effect, or its switch. */
   param(id: string): Driven | null;
   /** Where the channel goes in that moves this effect, and whether one does. */
   key?: { input: AudioNode; index: number; use(on: boolean): void };
@@ -122,9 +124,10 @@ function kernelNode(ctx: BaseAudioContext, fx: KernelEffect, i: Insert, failed: 
         if (heldBefore.delete(d.id)) { p.cancelScheduledValues(0); now.delete(d.id); }
         if (now.get(d.id) !== values[d.id]) { p.value = values[d.id]; now.set(d.id, values[d.id]); }
       }
-      if (next.on !== on) { on = next.on; params.get('on')!.value = on ? 1 : 0; }
+      if (held.has(SWITCH)) heldBefore.add(SWITCH);
+      else if (heldBefore.delete(SWITCH) || next.on !== on) { const p = params.get('on')!; p.cancelScheduledValues(0); on = next.on; p.value = on ? 1 : 0; }
     },
-    param: (id) => (id === 'on' || id === 'keyed' ? null : params.get(id) ?? null),
+    param: (id) => (id === SWITCH ? params.get('on')! : id === 'on' || id === 'keyed' ? null : params.get(id) ?? null),
     ...(fx.sidechain && { key: { input: node, index: 1, use: (on: boolean) => { params.get('keyed')!.value = on ? 1 : 0; } } }),
     watch(fn) { watchers.add(fn); if (watchers.size === 1) node.port.postMessage('watch'); return () => { watchers.delete(fn); if (!watchers.size) node.port.postMessage('unwatch'); }; },
     dispose() { node.port.postMessage('close'); node.port.onmessage = null; node.disconnect(); },
@@ -140,11 +143,12 @@ function nativeNode(ctx: BaseAudioContext, fx: NativeEffect, i: Insert, file: Au
   if (latency) { const d = ctx.createDelay(1); d.delayTime.value = latency; input.connect(d).connect(dry); } else input.connect(dry);
   input.connect(parts.input); parts.output.connect(wet).connect(output); dry.connect(output);
   let on = i.on, last = i.params;
-  const heldBefore = new Set<string>();
+  const heldBefore = new Set<string>(), turn = gang(ctx, [[wet.gain, asIs], [dry.gain, rest]], true);
   return {
     input, output, latency,
     apply(next, held) {
-      if (next.on !== on) { on = next.on; dry.gain.setTargetAtTime(on ? 0 : 1, ctx.currentTime, 0.005); wet.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.005); }
+      if (held.has(SWITCH)) heldBefore.add(SWITCH);
+      else if (heldBefore.delete(SWITCH) || next.on !== on) { on = next.on; turn.cancelScheduledValues(0); dry.gain.setTargetAtTime(on ? 0 : 1, ctx.currentTime, 0.005); wet.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.005); }
       const p = fillParams(fx.params, next.params), moved = parts.automatable ?? {};
       let released = false;
       for (const id of Object.keys(moved)) {
@@ -156,7 +160,7 @@ function nativeNode(ctx: BaseAudioContext, fx: NativeEffect, i: Insert, file: Au
       last = next.params;
       parts.update(p, ctx.currentTime, held);
     },
-    param: (id) => parts.automatable?.[id] ?? null,
+    param: (id) => (id === SWITCH ? turn : parts.automatable?.[id] ?? null),
     watch: () => () => {},
     dispose() { parts.dispose?.(); for (const n of [input, output, dry, wet, parts.output]) n.disconnect(); },
   };

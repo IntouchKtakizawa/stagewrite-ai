@@ -10,7 +10,7 @@ import { laneValue } from '../../audio/automation';
 import { engine } from '../../audio/engine';
 import { effectOf } from '../../audio/fx/registry';
 import { addSample, GLIDE, writeStroke, type Mode, type Sample } from '../../state/automate';
-import { addPoint, channelName, isAutomated, laneOf, stripOf, targetExists, targetValue } from '../../state/mixer';
+import { addPoint, channelName, isAutomated, isSwitch, laneOf, stripOf, targetExists, targetValue } from '../../state/mixer';
 import { setChannelVolume, type Project, type ProjectApi } from '../../state/project';
 import { linkedWith, setFader } from '../../state/stacks';
 import { heightOf, targetsOf } from '../arrange/automation';
@@ -101,8 +101,8 @@ function begin(p: Project, channel: string, target: string, mode: Mode, by: stri
     was.phase = 'hand'; was.by = by;
     return was;
   }
-  const [, insert, param] = target.split(':'), options = !!param && !!effectOf(stripOf(p, channel).inserts.find((i) => i.id === insert)?.type ?? '')?.params.find((d) => d.id === param)?.options;
-  const s: Stroke = { channel, target, mode, value, samples: engine.playing && mode !== 'read' ? [] : null, phase: 'hand', jumps: options, by };
+  const [, insert, param] = target.split(':'), options = !!insert && !!param && !!effectOf(stripOf(p, channel).inserts.find((i) => i.id === insert)?.type ?? '')?.params.find((d) => d.id === param)?.options;
+  const s: Stroke = { channel, target, mode, value, samples: engine.playing && mode !== 'read' ? [] : null, phase: 'hand', jumps: options || isSwitch(target), by };
   // The clock is looked at before it is there, or a jump of long ago would end it.
   watch();
   strokes.set(key, s);
@@ -180,7 +180,8 @@ function release(s: Stroke) {
     drop(s); tell();
     return;
   }
-  if (s.samples && s.mode !== 'touch') { s.phase = 'latched'; tell(); return; }
+  // A switch is pressed and not held, so what it was set to stays, in Touch too.
+  if (s.samples && (s.mode !== 'touch' || isSwitch(s.target))) { s.phase = 'latched'; tell(); return; }
   if (s.samples) keep(s, engine.tick, true);
   else if (!told && known && s.mode === 'read') {
     told = true;
@@ -222,7 +223,7 @@ function watch() {
     // Up to the end of the loop when it turned there, and else to where it was last seen.
     const round = engine.round, end = !was ? tick : playing ? (round && tick < was.tick && round.end >= was.tick && round.end - was.tick < GLIDE * 2 ? round.end : was.tick) : off > LEAP ? was.tick : Math.max(was.tick, tick);
     const wrote = new Set<string>();
-    for (const s of strokes.values()) { keep(s, end, s.mode === 'touch'); if (s.samples && s.mode === 'write') wrote.add(s.channel); }
+    for (const s of strokes.values()) { keep(s, end, s.mode === 'touch' && !isSwitch(s.target)); if (s.samples && s.mode === 'write') wrote.add(s.channel); }
     flush();
     for (const s of [...strokes.values()]) {
       // What is still in the hand goes on in the next round.
@@ -274,6 +275,8 @@ export interface Control {
   tap: (value: number) => boolean;
   letGo: () => void;
 }
+/** Why a control cannot be moved now, or null. Its line is in charge while the song stands still. */
+export const heldBy = (p: Project, channel: string, target: string): string | null => (isAutomated(p, channel, target) && !engine.playing && modeOf(p.id, channel) === 'read' ? LOCKED : null);
 /** One control of a channel, and what automation has to do with it. */
 export function useAutomation(channel: string, target: string): Control {
   const { api, project: p, toast: say } = useStudio();
@@ -283,4 +286,13 @@ export function useAutomation(channel: string, target: string): Control {
     value, automated, held: automated && locked ? LOCKED : undefined,
     move: (v) => moveControl(api, channel, target, v, false, say), tap: (v) => moveControl(api, channel, target, v, true, say), letGo: () => letGoOf(channel, target),
   };
+}
+
+/**
+ * A control that is only on or off, in the hand or on its line. `stands` is how the song has it without a line,
+ * and `flip` is what a press does when automation has no part in it.
+ */
+export function useSwitch(channel: string, target: string, stands: boolean, flip: () => void): { on: boolean; held?: string; press: () => void } {
+  const line = useAutomation(channel, target), on = line.value === null ? stands : line.value >= 0.5;
+  return { on, held: line.held, press: () => { if (!line.held && !line.tap(on ? 0 : 1)) flip(); } };
 }

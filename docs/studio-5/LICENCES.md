@@ -11,7 +11,7 @@
 
 | What | Why |
 | --- | --- |
-| LAME and other MP3 encoders | LGPL, and a new dependency. The owner has to decide |
+| LAME and other MP3 encoders | LGPL, and a new dependency. Added in version 5.1 with the owner's approval: see [its audit](../beat-studio/LICENCES.md) |
 | libFLAC in WebAssembly | An encoder of our own is small, and is checked sample by sample |
 | FluidSynth | LGPL, as in version 4 |
 | Free sample libraries | A download, which the owner has not approved |

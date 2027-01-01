@@ -1,11 +1,12 @@
 // Small files, made by the encoder that is part of the browser. Which one that is differs: AAC in Chrome,
 // Edge and Safari on most computers and phones, only Opus in Firefox, and none in older browsers.
 import { AAC_FRAME, aacConfig, m4aFile } from './m4a';
+import { SOUND_FORMATS, type Kbps } from './formats';
 import { OPUS_RATE, oggFile, opusHead } from './ogg';
 import type { Tags } from './tags';
 
+/** The kinds that a browser may be able to make by itself. */
 export type LossyType = 'm4a' | 'opus';
-export type Kbps = 128 | 192 | 256;
 const CODEC = { m4a: 'mp4a.40.2', opus: 'opus' } as const;
 
 const configOf = (type: LossyType, rate: number, channels: number, kbps: Kbps): AudioEncoderConfig => ({ codec: CODEC[type], sampleRate: rate, numberOfChannels: channels, bitrate: kbps * 1000 });
@@ -15,7 +16,7 @@ let known: Promise<LossyType | null> | null = null;
 export const lossyType = () => (known ??= (async () => {
   if (typeof AudioEncoder === 'undefined') return null;
   for (const [type, rates] of [['m4a', [44100, 48000]], ['opus', [OPUS_RATE]]] as const) {
-    const can = await Promise.all(rates.flatMap((rate) => ([128, 192, 256] as const).map((kbps) => AudioEncoder.isConfigSupported(configOf(type, rate, 2, kbps)).then((r) => r.supported === true, () => false))));
+    const can = await Promise.all(rates.flatMap((rate) => SOUND_FORMATS[type].kbps.map((kbps) => AudioEncoder.isConfigSupported(configOf(type, rate, 2, kbps)).then((r) => r.supported === true, () => false))));
     if (can.every(Boolean)) return type;
   }
   return null;

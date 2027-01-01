@@ -1,7 +1,7 @@
 // Audio exports as the dialog offers them: one mix, one file for each section, or one for each part of it.
 import { layoutSong, type Arrangement } from '../../audio/arrange';
-import type { FileOptions, Level, SoundType } from '../../audio/encode';
-import type { Kbps } from '../../audio/encode/lossy';
+import type { FileOptions, Level } from '../../audio/encode';
+import { isSmall, SOUND_FORMATS, type Kbps, type SoundType } from '../../audio/encode/formats';
 import { process } from '../../audio/encode/run';
 import type { Tags } from '../../audio/encode/tags';
 import { gainToTarget } from '../../audio/fx/loudness';
@@ -9,8 +9,8 @@ import { buildMidi } from '../../audio/midi';
 import { metresLabel } from '../../music/metre';
 import { mixLevels } from '../../audio/mix';
 import { renderPcm, tailOf, valid, type RenderOptions } from '../../audio/renderAudio';
-import { busesThatReact, stemNames, stemsOf, type StemKind } from '../../audio/stems';
-import { wavBytes, type BitDepth } from '../../audio/wav';
+import { busesThatReact, partMix, stemNames, stemsOf, type StemKind } from '../../audio/stems';
+import { peakOf, wavBytes, type BitDepth } from '../../audio/wav';
 import { tempoOf } from '../../music/tempo';
 import { MODES, noteName, prefersFlats } from '../../music/theory';
 import { sectionKey, type Project, type SongKey } from '../../state/schema';
@@ -25,7 +25,7 @@ export interface AudioSettings {
   ring: boolean;
   /** WAV unless something else is asked for. */
   type?: SoundType;
-  /** For M4A and Opus. */
+  /** For the kinds that have rates to choose from. */
   kbps?: Kbps;
   artist?: string;
 }
@@ -61,8 +61,8 @@ export function lengthOf(p: Project, arr: Pick<Arrangement, 'total'>, s: Pick<Au
 
 /** Bytes a file takes. FLAC takes this at most and usually much less. */
 export const soundBytes = (seconds: number, { type = 'wav', rate, bits, kbps = 192 }: Pick<AudioSettings, 'type' | 'rate' | 'bits' | 'kbps'>) =>
-  (type === 'wav' || type === 'flac' ? wavBytes(seconds, rate, type === 'flac' && bits === 32 ? 24 : bits) : seconds * kbps * 125);
-export const extensionOf = (type: SoundType = 'wav') => `.${type}`;
+  (isSmall(type) ? seconds * kbps * 125 : wavBytes(seconds, rate, type === 'flac' && bits === 32 ? 24 : bits));
+export const extensionOf = (type: SoundType = 'wav') => SOUND_FORMATS[type].extension;
 
 /** A sound that is ready to be written, as often as one likes. */
 export interface Mix extends Level { pcm: Float32Array<ArrayBuffer>[] }
@@ -70,7 +70,8 @@ async function levelled(pcm: Float32Array<ArrayBuffer>[], rate: number, work: Wo
   const { answer, channels } = await process<'level'>(pcm, { kind: 'level', rate }, { signal: work.signal });
   return { pcm: channels, ...valid(answer) };
 }
-export const renderMix = async (p: Project, arr: Arrangement, s: AudioSettings, work: Work = {}): Promise<Mix> => levelled(await renderPcm(arr, optionsOf(p, s, work)), s.rate, work);
+/** The finished song, or with `only` what these channels are in it: through the same buses, sends and master. It is as long as the whole song either way. */
+export const renderMix = async (p: Project, arr: Arrangement, s: AudioSettings, work: Work = {}, only?: ReadonlySet<string>): Promise<Mix> => levelled(await renderPcm(arr, { ...optionsOf(p, s, work), ...(only && partMix(p, only)) }), s.rate, work);
 
 /** Too quiet to hear after a song: 66 dB under full scale. */
 const SILENT = 0.0005;
@@ -108,6 +109,22 @@ export async function mixFile(mix: Mix, s: AudioSettings, gain = 1, work: Work =
   return answer;
 }
 
+/** The most sound that is played back to itself to look for overloads, in bytes. It is about nine minutes, and has to fit in memory beside the mix. */
+const LOOK_BACK = 200_000_000;
+/**
+ * How far over full scale an MP3 goes once it is played, where 1 is not at all. MP3 puts a wave together again
+ * from parts, so its peaks can end up higher than those of the mix. Null for other formats, and when that could not be found out.
+ */
+export async function playedPeak(file: Blob, { type, rate, kbps = 192 }: AudioSettings): Promise<number | null> {
+  if (type !== 'mp3' || ((file.size * 8) / (kbps * 1000)) * rate * 8 > LOOK_BACK) return null;
+  try {
+    const b = await new OfflineAudioContext(1, 1, rate).decodeAudioData(await file.arrayBuffer());
+    return peakOf(Array.from({ length: b.numberOfChannels }, (_, i) => b.getChannelData(i))).peak;
+  } catch { return null; }
+}
+/** What to say about it. Less than half a decibel over is not heard. */
+export const overloadNote = (peak: number | null, type: SoundType): string => (peak !== null && dB(peak) > 0.5 ? `. As ${SOUND_FORMATS[type].label} its peaks reach ${dbText(peak)} over full scale, which some players distort. Turn the song down by that much, or use WAV or FLAC` : '');
+
 /** One section with all its repeats. */
 export interface Stretch { id: string; name: string; start: number; end: number }
 /** The song cut at its sections, without gaps. What comes before the first belongs to it, and what comes after the last to that one. */
@@ -121,17 +138,20 @@ export function sectionsOf(p: Pick<Project, 'sections'>, arr: Pick<Arrangement, 
  * One file for each of these sections, cut from the whole mix, so that put one after another they are the mix
  * again. A single one comes as it is, several in an archive.
  */
-export async function sectionFiles(mix: Mix, p: Project, arr: Arrangement, s: AudioSettings, only: ReadonlySet<string>, gain = 1, work: Work = {}): Promise<{ blob: Blob; count: number }> {
+export async function sectionFiles(mix: Mix, p: Project, arr: Arrangement, s: AudioSettings, only: ReadonlySet<string>, gain = 1, work: Work = {}): Promise<{ blob: Blob; count: number; peak: number | null }> {
+  let peak: number | null = null;
   const all = sectionsOf(p, arr), names = stemNames(all, p.name, extensionOf(s.type)), tempo = tempoOf(p), frame = (tick: number) => Math.round(tempo.seconds(tick) * s.rate);
   const chosen = all.map((x, i) => ({ ...x, i })).filter((x) => only.has(x.id)), zip = new ArchiveWriter();
   for (const [n, x] of chosen.entries()) {
     const to = x.i === all.length - 1 ? mix.pcm[0].length : frame(x.end), pcm = mix.pcm.map((c) => c.slice(frame(x.start), to));
     const tags = tagsOf(p, arr, { ...s, range: { start: x.start, end: x.end } }, `${p.name} - ${x.name}`);
     const { answer } = await process<'file'>(pcm, { kind: 'file', file: fileOptions(s, tags, gain) }, { signal: work.signal, onProgress: (d) => work.onProgress?.((n + d) / chosen.length) });
-    if (chosen.length === 1) return { blob: answer, count: 1 };
+    const played = await playedPeak(answer, s);
+    if (played !== null) peak = Math.max(peak ?? 0, played);
+    if (chosen.length === 1) return { blob: answer, count: 1, peak };
     await zip.add(names[x.i], answer, work.signal);
   }
-  return { blob: zip.finish(), count: chosen.length };
+  return { blob: zip.finish(), count: chosen.length, peak };
 }
 
 export interface StemSettings extends AudioSettings {

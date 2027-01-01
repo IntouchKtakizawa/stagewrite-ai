@@ -48,7 +48,7 @@ export function EffectsTab() {
   };
   const save = (title: string | null) => {
     setNaming(false);
-    if (title && !saveChannelPreset({ id: uid() + uid(), name: title, inserts: strip.inserts.map(({ type, on, params }) => ({ type, on, params })), macros: macroRecipes(p, channel) })) toast('The browser would not keep the preset. It is there until the page closes.');
+    if (title && !saveChannelPreset({ id: uid() + uid(), name: title, inserts: strip.inserts.map(({ type, on, params, mix }) => ({ type, on, params, ...(mix !== undefined && { mix }) })), macros: macroRecipes(p, channel) })) toast('The browser would not keep the preset. It is there until the page closes.');
   };
   return (
     <div className="effects-tab">

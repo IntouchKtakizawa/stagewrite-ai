@@ -1,5 +1,27 @@
 # StageWrite Studio 5
 
+## 5.1.0-beta.1
+
+Not released yet. Everything here is on the branch `feat/beat-studio`.
+
+### New
+
+- **Beat Generator.** A few words or settings become a whole song: drums, percussion, bass, chords, pads, melodies and transitions, each on its own track with notes that can be edited. Single parts and sections can be written anew. It works by rules on the device, without a service.
+- **Effects.** A vocoder, a pitch and formant shifter for chords, and a tape delay. Every effect can be blended with the dry sound, and echoes can be set as note lengths.
+- **Chains.** 28 more, among them Modern Rap Vocal, Melodic Trap Vocal, Airy Pop Vocal, Robotic Vocal, Hard 808 and Lo-Fi Keys.
+- **Sounds.** 11 drum kits, 78 synthesiser sounds, 37 loops and 14 single sounds, a recorded electric piano, a clean guitar, an acoustic drum kit, claps and a shaker.
+- **Automation** of instrument knobs, bypass and mute.
+- **Mastering** has a workspace of its own, with starting points for rap, trap and hip-hop.
+- **Export** as MP3, as an instrumental and as vocals only, with a check for clipping and a list of where the sounds are from.
+
+### Changed
+
+- About a dozen effect chains were set to an even loudness, so adding one sounds a little different than before. Songs that have them already are not touched.
+- "Share song" makes an MP3 in browsers that cannot make AAC. It was a FLAC.
+- Mastering moved from a page of the mixer to a tab. A key of your own for it has to be set again.
+
+## 5.0.0-beta.1
+
 Version 5.0.0-beta.1. Not released yet. Everything here is on the branch `feat/studio-5`.
 
 ## New

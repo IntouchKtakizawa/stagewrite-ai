@@ -81,6 +81,12 @@ The keys are those of Windows and Linux. On a Mac, `Ctrl` is `Cmd` and `Alt` is 
 2. Press squares to place hits, and play with `Space` while you work.
 3. Let only this section go round with `Alt+L`, to hear it again and again.
 
+### Generate a beat or a whole song
+
+1. Open Generator and describe the beat: style, mood, tempo, key and instruments. Or choose them in the lists.
+2. Press Generate new song. Every part gets its own track, and your other songs stay in Projects.
+3. To change one instrument, press New take beside it. The rest stays as it is, and `Ctrl+Z` takes it back.
+
 ### Make a kit out of a recording
 
 1. Open the sampler and choose a sound file, or a sound you recorded.

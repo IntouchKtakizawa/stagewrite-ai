@@ -99,12 +99,12 @@ describe('what keeps a song from being heard', () => {
 
 describe('finding commands', () => {
   const c = (id: string, label: string, more: Partial<Command> = {}): Command => ({ id, label, menu: 'View', run: () => {}, words: WORDS[id], level: levelOfCommand(id), ...more });
-  const all = [c('find.effects', 'Add an effect to the track'), c('view.mixer', 'Mixer'), c('find.master', 'Mastering'), c('edit.undo', 'Undo', { enabled: false, why: 'nothing to undo' }), c('song.undoable', 'Undo everything')];
-  it.each([['reverb', 'find.effects'], ['mixer', 'view.mixer'], ['lufs', 'find.master'], ['mast', 'find.master']])('%s', (q, id) => { expect(findCommands(all, q)[0].id).toBe(id); });
+  const all = [c('find.effects', 'Add an effect to the track'), c('view.mixer', 'Mixer'), c('view.master', 'Mastering'), c('edit.undo', 'Undo', { enabled: false, why: 'nothing to undo' }), c('song.undoable', 'Undo everything')];
+  it.each([['reverb', 'find.effects'], ['mixer', 'view.mixer'], ['lufs', 'view.master'], ['mast', 'view.master']])('%s', (q, id) => { expect(findCommands(all, q)[0].id).toBe(id); });
   it('puts what cannot be used now last, and does not leave it out', () => { expect(findCommands(all, 'undo').map((x) => x.id)).toEqual(['song.undoable', 'edit.undo']); });
   it.each([
     ['save', 'find.save'], ['tempo', 'find.tempo'], ['bpm', 'find.tempo'], ['rename track', 'song.trackrename'], ['snap', 'view.snap'], ['dark mode', 'view.theme'], ['time signature', 'song.length'],
-    ['delete', 'edit.delete'], ['delete track', 'song.trackdelete'], ['tempoo', 'find.tempo'], ['mastring', 'find.master'],
+    ['delete', 'edit.delete'], ['delete track', 'song.trackdelete'], ['tempoo', 'find.tempo'], ['mastring', 'view.master'],
   ])('%s, in Simple', (q, id) => {
     const more = [...all, c('find.save', 'Save a version (songs save by themselves)…'), c('find.tempo', 'Tempo of the song…'), c('song.tempo', 'Change tempo at the playhead…'), c('song.trackrename', 'Rename track: Drums'), c('song.trackdelete', 'Delete track: Drums'), c('song.freeze', 'Freeze track: Drums'),
       c('song.delete', 'Delete section'), c('edit.delete', 'Delete'), c('view.snap', 'Snap to the grid'), c('view.theme', 'Theme'), c('song.length', 'Length, metre and key…')];
@@ -125,6 +125,6 @@ describe('finding commands', () => {
 });
 
 it('every editor has one level and one place', () => {
-  expect(new Set(EDITORS.map((e) => e.id)).size).toBe(9);
-  expect(EDITORS.filter((e) => shows('simple', e.level)).map((e) => e.id)).toEqual(['chords', 'piano', 'drums', 'lyrics', 'audio', 'play']);
+  expect(new Set(EDITORS.map((e) => e.id)).size).toBe(11);
+  expect(EDITORS.filter((e) => shows('simple', e.level)).map((e) => e.id)).toEqual(['chords', 'piano', 'drums', 'lyrics', 'audio', 'play', 'generate']);
 });

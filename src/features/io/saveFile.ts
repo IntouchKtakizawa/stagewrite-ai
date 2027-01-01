@@ -1,5 +1,6 @@
 // Getting a finished file to the user: the share sheet on phones, a save dialog where the browser
 // has one, and an ordinary download everywhere else.
+import { SOUND_FORMATS } from '../../audio/encode/formats';
 import { download } from '../../audio/midi';
 
 export interface FileKind { description: string; mime: string; extension: string }
@@ -70,10 +71,7 @@ export async function saveFile(data: string | Uint8Array<ArrayBuffer> | Blob, na
 export const FILE_KINDS = {
   midi: { description: 'MIDI file', mime: 'audio/midi', extension: '.mid' },
   musicxml: { description: 'MusicXML score', mime: 'application/vnd.recordare.musicxml+xml', extension: '.musicxml' },
-  wav: { description: 'WAV audio', mime: 'audio/wav', extension: '.wav' },
-  flac: { description: 'FLAC audio', mime: 'audio/flac', extension: '.flac' },
-  m4a: { description: 'M4A audio', mime: 'audio/mp4', extension: '.m4a' },
-  opus: { description: 'Opus audio', mime: 'audio/ogg', extension: '.opus' },
+  ...SOUND_FORMATS,
   zip: { description: 'ZIP archive', mime: 'application/zip', extension: '.zip' },
   package: { description: 'StageWrite package', mime: 'application/vnd.stagewrite+zip', extension: '.stagewrite' },
   chart: { description: 'Text file', mime: 'text/plain', extension: '.txt' },

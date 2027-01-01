@@ -1,6 +1,6 @@
 # Studio 5 in short
 
-Version 5.0.0-beta.1, built on `feat/studio-5` from version 4 (`69b7527`). It is not pushed, not merged and not live.
+Version 5.0.0-beta.1, built on `feat/studio-5` from version 4 (`69b7527`). It is a draft pull request, not merged and not live. Version 5.1 builds on it: see [its plan](../beat-studio/PLAN.md) and the [changelog](CHANGELOG.md).
 
 ## How it was made
 

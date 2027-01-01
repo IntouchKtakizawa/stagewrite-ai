@@ -62,9 +62,11 @@ export function setMatch(match: boolean) { set({ match }); level(); }
 /** Tell how loud the song is, once that is known. */
 export function songMeasures(song: number | null) { if (song === state.song) return; set({ song }); if (state.file) level(); }
 export function dropReference() { token++; hearReference(false); from = 0; set({ phase: 'none', file: null, message: '' }); level(); }
-/** Nobody can see it any more, so it must not go on sounding, nor keep the song turned down. */
-export function leaveReference() { hearReference(false); set({ song: null }); engine.setSongLevel(1); }
-export const enterReference = () => level();
+/** Places that show it. The mixer and the Mastering page can be open side by side. */
+let shown = 0;
+/** When nobody can see it any more, it must not go on sounding, nor keep the song turned down. */
+export function leaveReference() { if (--shown > 0) return; hearReference(false); set({ song: null }); engine.setSongLevel(1); }
+export const enterReference = () => { shown++; level(); };
 
 const measure = (b: AudioBuffer) => new Promise<Measured>((ok, no) => {
   const w = new Worker(new URL('./measureWorker.ts', import.meta.url), { type: 'module' }), channels = Array.from({ length: Math.min(2, b.numberOfChannels) }, (_, i) => b.getChannelData(i).slice());

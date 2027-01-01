@@ -142,3 +142,14 @@ test('the inspector says that a line moves the volume, and shows it', async ({ p
   await shown.click();
   await expect(page.getByRole('slider', { name: /^Volume automation of Melody\./ })).toBeVisible();
 });
+
+test('while Touch is on, M reaches every chosen channel', async ({ page }) => {
+  await choose(page, 'Touch');
+  await page.locator('.mix-strips .strip-name').filter({ hasText: 'Bass' }).click();
+  await page.locator('.mix-strips .strip-name').filter({ hasText: 'Drums' }).click({ modifiers: ['ControlOrMeta'] });
+  await play(page); await page.waitForTimeout(500);
+  await page.locator('.mix-strips').getByRole('button', { name: 'Mute Bass' }).click();
+  await page.waitForTimeout(900);
+  await play(page);
+  await expect.poll(async () => (await lanes(page)).filter((l) => l.target === 'mute').map((l) => l.channel).sort()).toEqual(['bass', 'drums']);
+});

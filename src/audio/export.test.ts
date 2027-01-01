@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { newInsert } from './fx/registry';
 import { renderArrangement } from './arrange';
-import { busesThatReact, stemNames, stemsOf } from './stems';
+import { busesThatReact, partMix, partsDiffer, sourcesOf, stemNames, stemsOf } from './stems';
 import { encodePcm, encodeWav, peakOf, wavBytes } from './wav';
 import { newClip } from '../state/daw';
 import { newProject, newTrack } from '../state/project';
@@ -70,5 +70,20 @@ describe('stems', () => {
     const names = stemNames(stemsOf(p, renderArrangement(p), 'tracks'), 'My/song');
     expect(new Set(names.map((n) => n.toLowerCase())).size).toBe(3);
     for (const n of names) expect(n).toMatch(/^\d\d [^<>:"/\\|?*]+\.wav$/);
+  });
+  it('can be a half of the song: its channels, their buses, and what ducks under the other half', () => {
+    const p = song({ strips: { 'Lead 2': { inserts: [{ ...newInsert('compressor'), side: 'Lead' }], sends: [], output: 'master' }, Lead: { inserts: [], sends: [{ bus: 'verb', level: 0.5, pre: false }], output: 'master' } } });
+    expect(sourcesOf(p, renderArrangement(p)).map((x) => x.id)).toEqual(['Lead', 'Lead 2']);
+    const band = partMix(p, new Set(['Lead 2'])), voice = partMix(p, new Set(['Lead']));
+    expect([!!band.mix['Lead 2'].silent, band.mix.verb.silent, band.mix.Lead.key, band.mix.Lead.only]).toEqual([false, true, true, []]);
+    expect([!!voice.mix.Lead.silent, !!voice.mix.verb.silent, voice.mix['Lead 2'].silent]).toEqual([false, false, true]);
+    expect(band.whole).toEqual(voice.whole);
+  });
+  it('say what keeps two halves from being the whole', () => {
+    const one = new Set(['Lead']), other = new Set(['Lead 2']), clean = { ...song().master, style: 'clean' as const };
+    expect(partsDiffer(song(), one, other)).toEqual({ master: song().master.style === 'classic', buses: [] });
+    expect(partsDiffer(song({ master: clean }), one, other).master).toBe(false);
+    const both = { inserts: [], sends: [{ bus: 'verb', level: 0.5, pre: false }], output: 'master' };
+    expect(partsDiffer(song({ master: clean, strips: { Lead: both, 'Lead 2': both, verb: { inserts: [newInsert('compressor')], sends: [], output: 'master' }, master: { inserts: [newInsert('limiter')], sends: [], output: 'master' } } }), one, other)).toEqual({ master: true, buses: ['Reverb'] });
   });
 });

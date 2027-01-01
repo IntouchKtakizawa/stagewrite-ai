@@ -1,13 +1,13 @@
 # Test results
 
-The last full runs, on 1 January 2027, on a MacBook with an M1 Pro, in Chrome 159 without a window.
+The last full runs, of version 5.1.0-beta.1 on 1 January 2027, on a MacBook with an M1 Pro, in Chrome 159 without a window.
 
 | Suite | Result | What it covers |
 | --- | --- | --- |
 | Types (`npx tsc -b`) | Clean | Strict mode |
-| Unit tests (`npx vitest run`) | 2493 passed, 1 left out | Songs, music, mixing, file formats, effects as pure calculation. The one left out asks whether the bit crusher clicks when a knob moves, which it does by nature |
-| Browser tests (`npx playwright test`) | 625 passed | The built app: clicks, keys, touch, files |
-| Sound tests (`npx playwright test -c playwright.audio.config.ts`) | 150 passed | Exported and played sound, measured: level, pitch, time, noise, loudness, sameness of playback and export |
+| Unit tests (`npx vitest run`) | 2899 passed, 1 left out | Songs, music, mixing, file formats, effects as pure calculation. The one left out asks whether the bit crusher clicks when a knob moves, which it does by nature |
+| Browser tests (`npx playwright test`) | 657 passed | The built app: clicks, keys, touch, files |
+| Sound tests (`npx playwright test -c playwright.audio.config.ts`) | 199 passed | Exported and played sound, measured: level, pitch, time, noise, loudness, sameness of playback and export |
 | Lint (`npx oxlint`) | No errors | Warnings remain |
 | `npm audit` of what is shipped | 0 known weaknesses | |
 
