@@ -121,7 +121,7 @@ export function splitRun(x, count, { gapDb = -34, least = 0.35 } = {}) {
 export function splitStruck(x, lo, count, { apart = 0.45, sharp = 0.12 } = {}) {
   const m = mono(x), hop = 220, hp = highpass([m], 500)[0], e = envelope(hp, hop, 441), rise = [];
   for (let k = 4; k < e.length - 2; k++) rise.push([k, e[k] / (Math.max(e[k - 3], e[k - 4]) + 1e-6)]);
-  const blows = rise.filter(([k, r], i) => r > 1.35 && rise.slice(Math.max(0, i - 8), i + 9).every(([, q]) => q <= r)).map(([k]) => k * hop);
+  const blows = rise.filter(([, r], i) => r > 1.35 && rise.slice(Math.max(0, i - 8), i + 9).every(([, q]) => q <= r)).map(([k]) => k * hop);
   const size = (i) => Math.round(Math.min(0.7, Math.max(0.02, 1 / (hzOf(lo + i) * 0.022))) * RATE);
   /** How strongly the pitch of a key sounds from `at` on. */
   const strength = (i, at) => {
