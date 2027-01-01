@@ -83,7 +83,7 @@ describe.each(FAMILIES)('%s', (f) => {
   it('never plays one recording twice in a row, also when it was not recorded for both strokes', () => {
     for (const set of [`${f}-all`, `${f}-plain`]) {
       const last = new Map<string, number>();
-      for (const n of play(songOf(f), { set })) { const k = `${n.pitch}|${n.play!.art ?? ''}`; if (last.has(k)) expect(n.play!.rr).toBe(last.get(k)! + 1); last.set(k, n.play!.rr); }
+      for (const n of play(songOf(f), { set })) { const k = `${n.pitch}|${n.play!.art === 'sustain' ? '' : n.play!.art ?? ''}`; if (last.has(k)) expect(n.play!.rr).toBe(last.get(k)! + 1); last.set(k, n.play!.rr); }
     }
   });
 });
@@ -294,6 +294,16 @@ describe('a drummer', () => {
     const roll: Line[] = Array.from({ length: 8 }, (_, i) => [i * 40, 20, 42, 0.8]), ends = (by: number) => { const o = play(written(roll), { patch: 'pads', style: { params: { roll: by, hats: 0 } } }); return o[0].vel / o[7].vel; };
     expect(ends(100)).toBeLessThan(0.55); expect(ends(-100)).toBeGreaterThan(1.8);
   });
+  it('does not take a steady pattern for a roll or a fill, however fast or long it is', () => {
+    const steady = (pitch: number, step: number, o: object) => {
+      const out = play(written(Array.from({ length: (16 * BAR) / step }, (_, i) => [i * step, 30, pitch, 0.7] as const)), o), bar = (b: number) => mean(out.filter((n) => Math.floor(n.tick / BAR) === b).map((n) => n.vel));
+      return (bar(0) + bar(1)) / (bar(14) + bar(15));
+    };
+    for (const x of [steady(70, S, { set: 'percussion-all', bpm: 140 }), steady(42, S, { set: 'drums-all', bpm: 140, style: { params: { roll: 100 } } }), steady(42, S / 2, { patch: 'pads', bpm: 70, style: { params: { roll: 100 } } }), steady(45, 240, { set: 'drums-all' })]) { expect(x).toBeGreaterThan(0.93); expect(x).toBeLessThan(1.07); }
+    // A short roll in the middle of fast sixteenths is still one.
+    const inside = play(written([...[0, 1, 2, 3].map((i): Line => [i * S, 30, 42, 0.8]), ...[0, 1, 2, 3, 4, 5].map((i): Line => [Q + i * 40, 20, 42, 0.8])]), { patch: 'pads', bpm: 140, style: { params: { roll: 100, hats: 0 } } });
+    expect(inside.find((n) => n.tick === Q)!.vel).toBeLessThan(inside.at(-1)!.vel * 0.6); expect(inside[0].vel).toBeGreaterThan(inside.find((n) => n.tick === Q)!.vel * 1.4);
+  });
   it('finds the beat in six eight', () => {
     const six = Array.from({ length: 24 }, (_, i): RenderedNote => ({ ...band(1, [[0, 'hat', 0.8]])[0], tick: i * 240 })), out = play(six, { set: 'drums-all', ts: { num: 6, den: 8 } });
     expect(mean(out.filter((n) => n.tick % 720 === 0).map((n) => n.vel))).toBeGreaterThan(mean(out.filter((n) => n.tick % 720).map((n) => n.vel)) * 1.1);
@@ -329,6 +339,5 @@ it('plays ten tracks of eight minutes quickly', () => {
   for (let i = 0; i < 6; i++) time(i);
   const ms = Array.from({ length: 10 }, (_, i) => time(i)).reduce((a, x) => a + x, 0);
   // Meant to be 150 ms. The limit leaves room for a busy machine, and still finds a loop inside a loop.
-  console.log(`ten tracks: ${ms.toFixed(0)} ms`);
   expect(ms).toBeLessThan(1000);
 });

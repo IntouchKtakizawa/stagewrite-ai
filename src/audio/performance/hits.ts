@@ -25,14 +25,17 @@ export function depthAt(part: Pick<Part, 'metres'>, tick: number): 0 | 1 | 2 {
 
 /** Seconds between strokes below which a hand does not play single notes any more. */
 const ROLL = 0.11;
-/** Strokes of one key that follow each other as a roll, each list in order of time. */
+/**
+ * Strokes of one key that follow each other as a roll, each list in order of time. Plain sixteenths are never one,
+ * however fast the song, and what goes on for more than two beats is a pattern.
+ */
 export function rolls(part: Part, notes: readonly PerformedNote[]): PerformedNote[][] {
   const open = new Map<number | string, PerformedNote[]>(), out: PerformedNote[][] = [];
-  const close = (l: PerformedNote[] | undefined) => { if (l && l.length > 2) out.push(l); };
+  const close = (l: PerformedNote[] | undefined) => { if (l && l.length > 2 && l.at(-1)!.tick - l[0].tick <= PPQ * 2) out.push(l); };
   for (const n of notes) {
     const key = n.drum ?? n.pitch, run = open.get(key), last = run?.at(-1);
     if (run && last!.tick === n.tick) continue;
-    if (run && n.tick - last!.tick < PPQ && part.tempo.between(last!.tick, n.tick) < ROLL) { run.push(n); continue; }
+    if (run && n.tick - last!.tick < STEP_TICKS * 0.9 && part.tempo.between(last!.tick, n.tick) < ROLL) { run.push(n); continue; }
     close(run);
     open.set(key, [n]);
   }

@@ -76,7 +76,7 @@ export const swellOf = (points: readonly (readonly [number, number])[]): NotePla
 export function countAcross(part: Part, notes: readonly PerformedNote[]): void {
   const seen = new Map<string, number>();
   for (const n of [...notes].sort((a, b) => a.tick - b.tick || a.pitch - b.pitch || (a.play?.shift ?? 0) - (b.play?.shift ?? 0))) {
-    const p = playOf(n), key = `${n.drum && !part.info ? n.drum : n.pitch}|${p.noise ?? (p.art && has(part, p.art) ? p.art : '')}|${p.string ?? ''}`, k = seen.get(key) ?? 0;
+    const p = playOf(n), key = `${n.drum && !part.info ? n.drum : n.pitch}|${p.noise ?? (p.art && p.art !== 'sustain' && has(part, p.art) ? p.art : '')}|${p.string ?? ''}`, k = seen.get(key) ?? 0;
     p.rr = k; seen.set(key, k + 1);
   }
 }

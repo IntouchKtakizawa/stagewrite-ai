@@ -50,14 +50,14 @@ function giveHands(part: Part, hits: readonly PerformedNote[][]): Set<PerformedN
   return weak;
 }
 
-/** Runs over the drums with nothing else in the hands. */
-function fills(hits: readonly PerformedNote[][]): PerformedNote[][] {
-  const out: PerformedNote[][] = [];
+/** Runs over the drums with nothing else in the hands. One that is longer than a bar is a groove and not a fill. */
+function fills(part: Part, hits: readonly PerformedNote[][]): PerformedNote[][] {
+  const out: PerformedNote[][] = [], borders = new Set(part.segments.map((s) => s.start));
   let run: PerformedNote[][] = [];
-  const close = () => { if (run.length > 2 && (run.length > 4 || run.some((g) => g.some((n) => kindOf(n) === 'tom')))) out.push(run.map((g) => g[0])); run = []; };
+  const close = () => { if (run.length > 2 && run.at(-1)![0].tick - run[0][0].tick <= barTicks(barAt(part, run[0][0].tick).ts) && (run.length > 4 || run.some((g) => g.some((n) => kindOf(n) === 'tom')))) out.push(run.map((g) => g[0])); run = []; };
   for (const g of hits) {
     const drums = g.every((n) => { const k = kindOf(n); return k === 'snare' || k === 'tom'; });
-    if (!drums || run.length && g[0].tick - run.at(-1)![0].tick > PPQ * 0.6) close();
+    if (!drums || borders.has(g[0].tick) || run.length && g[0].tick - run.at(-1)![0].tick > PPQ * 0.6) close();
     if (drums) run.push(g);
   }
   close();
@@ -131,7 +131,7 @@ export const drums: Behaviour = {
     const feel = byHand ? 1 : 0.35, much = (n: PerformedNote) => Math.min(1.5, part.touch(n)) * feel;
     const written = gather(notes.filter((n) => byStick(kindOf(n)))), extra = p.ghost > 0 ? ghosts(part, written, p.ghost / 100) : [];
     const all = extra.length ? [...notes, ...extra].sort((a, b) => a.tick - b.tick) : notes, hits = extra.length ? gather(all.filter((n) => byStick(kindOf(n)))) : written, ghostly = new Set(extra);
-    const weak = giveHands(part, hits), runs = fills(hits), long = p.roll ? rolls(part, all) : [];
+    const weak = giveHands(part, hits), runs = fills(part, hits), long = p.roll ? rolls(part, all) : [];
 
     for (const n of all) {
       const t = much(n), play = playOf(n), k = kindOf(n);

@@ -50,7 +50,7 @@ export const strings: Behaviour = {
   ],
   perform(part) {
     heed(part.notes);
-    const p = part.params, line = readLine(part), bows = bowing(part, line), solo = !!part.info?.tags.includes('solo'), apart = solo ? 0 : p.ensemble / 100;
+    const p = part.params, line = readLine(part), bows = bowing(part, line), solo = !!part.info?.tags.includes('solo'), apart = (p.ensemble / 100) * (solo ? 0.2 : 1), few = solo || apart < 0.5;
     const plucked = firstOf(part, 'pizzicato', 'staccato', 'spiccato');
     line.forEach((s, i) => {
       const { slur, down, short } = bows[i], arts = s.touch > 0 && p.articulation > 0;
@@ -88,11 +88,11 @@ export const strings: Behaviour = {
         if (play.from && p.slide > 0 && Math.abs(s.pitch - play.from.pitch) >= 3) play.from.glide = Math.min(0.18 * (p.slide / 100) * t, s.seconds * 0.4);
         if (long > 0.02) play.swell = swellOf([[0, 1 - soft - 0.05 * long], [Math.min(0.3, 0.45 / s.seconds), 1 - soft * 0.25], [0.62, 1 + 0.15 * long], [1, last ? 1 - 0.3 * long : 1 + 0.03 * long]]);
         // Recorded players shake already, a section most of all, so this only adds to it.
-        if (p.manner === BOWED && s.seconds > 0.35 && p.vibrato > 0) shake(n, (apart < 0.5 ? 11 : 5) * (p.vibrato / 100) * t * (0.5 + 0.5 * grows(s.seconds, 0.35, 1.4)), 5.4 + part.lean(n, 'vibrato') * 0.5, slur ? 0.12 : Math.min(0.55, 0.12 + s.seconds * 0.22));
+        if (p.manner === BOWED && s.seconds > 0.35 && p.vibrato > 0) shake(n, (few ? 11 : 5) * (p.vibrato / 100) * t * (0.5 + 0.5 * grows(s.seconds, 0.35, 1.4)), 5.4 + part.lean(n, 'vibrato') * 0.5, slur ? 0.12 : Math.min(0.55, 0.12 + s.seconds * 0.22));
       }
       // One player has to turn the bow in a note that is longer than it. A section turns at different times, unheard.
       const bowsNeeded = Math.ceil(s.seconds / p.bow - 0.35);
-      if (part.info && apart < 0.5 && p.manner === BOWED && held && bowsNeeded > 1) for (const n of s.notes) if (n.held === undefined) more.push(...turned(part, n, bowsNeeded));
+      if (part.info && few && p.manner === BOWED && held && bowsNeeded > 1) for (const n of s.notes) if (n.held === undefined) more.push(...turned(part, n, bowsNeeded));
     });
     part.notes.push(...more);
     countAcross(part, part.notes);
