@@ -14,7 +14,7 @@
  ],
  "range": [
   40,
-  82
+  80
  ],
  "home": 52,
  "strings": [
@@ -33,12 +33,12 @@
  ],
  "layers": 1,
  "robins": 1,
- "recordings": 14,
+ "recordings": 13,
  "spacing": 4,
  "bytes": [
-  1032068,
-  1032068,
-  1032068
+  982858,
+  982858,
+  982858
  ],
  "source": {
   "title": "Martin HD28 of the Discord SFZ GM Bank",
