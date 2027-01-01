@@ -15,7 +15,7 @@ const command = async (page: Page, name: string) => {
 /** Paths and sizes of everything in the folder. */
 const inFolder = (page: Page) => page.evaluate(async () => {
   const out: [string, number][] = [];
-  const walk = async (d: FileSystemDirectoryHandle, at: string) => { for await (const [n, h] of (d as unknown as { entries(): AsyncIterable<[string, FileSystemHandle]> }).entries()) if (h.kind === 'directory') await walk(h as FileSystemDirectoryHandle, `${at}${n}/`); else out.push([at + n, (await (h as FileSystemFileHandle).getFile()).size]); };
+  const walk = async (d: FileSystemDirectoryHandle, at: string) => { for await (const [n, h] of (d as unknown as { entries(): AsyncIterable<[string, FileSystemHandle]> }).entries()) if (h.kind === 'directory') await walk(h as FileSystemDirectoryHandle, `${at}${n}/`); else await (h as FileSystemFileHandle).getFile().then((f) => { out.push([at + n, f.size]); }, () => { /* A file that is being written is swapped for the finished one, and was gone again. */ }); };
   await walk(await (await navigator.storage.getDirectory()).getDirectoryHandle('My backups', { create: true }), '');
   return out;
 });

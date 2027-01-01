@@ -8,6 +8,7 @@ export const CATALOGUE: readonly Row[] = [
   ['app', 'help.melody', 'Help', 'How to: Write a melody with notes', []],
   ['app', 'help.chords', 'Help', 'How to: Make a chord progression', []],
   ['app', 'help.drums', 'Help', 'How to: Make a drum beat', []],
+  ['app', 'help.generate', 'Help', 'How to: Generate a beat or a whole song', []],
   ['app', 'help.sampler', 'Help', 'How to: Make a kit out of a recording', []],
   ['app', 'help.takes', 'Help', 'How to: Keep the best of several takes', []],
   ['app', 'help.mix', 'Help', 'How to: Mix with levels and effects', []],
