@@ -108,12 +108,13 @@ export function makeActions({ api, toast }: Pick<Studio, 'api' | 'toast'>) {
 
   return {
     open,
-    /** Start a song that is not in the library yet. An empty one is only kept once something is done to it. */
-    async start(p: Project) {
-      if (isTouched(p)) await upsertSong(p);
+    /** Start a song that is not in the library yet. An empty one is only kept once something is done to it. False when it could not be saved: it is open all the same. */
+    async start(p: Project): Promise<boolean> {
+      const kept = !isTouched(p) || await upsertSong(p).then((ok) => ok !== false, () => false);
       api.switchTo(p);
       noteOpened(p.id);
       setUi({ mode: 'studio' });
+      return kept;
     },
     async rename(p: Project, name: string) {
       if (p.name === name) return;

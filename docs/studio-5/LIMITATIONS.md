@@ -56,4 +56,4 @@ Everything was tested in headless Chrome on one Apple computer, with generated s
 - The pitch and formant shifter does its work in bursts, and delays its channel by 85 ms at 48 kHz, which playback makes up for. It is not meant for singing through live. Several at once with a small buffer were not tried.
 - The vocoder is the heaviest effect, at about 7% of one core with 32 bands.
 - Which tracks are voices, for the instrumental and the vocals, is a guess that can be corrected. A voice and a guitar on one track cannot be taken apart.
-- An MP3 can have higher peaks than the mix. The export plays the finished file back to itself and warns from 0.5 dB over, for a whole song in one file up to 40 MB. Single sections and stems are not checked.
+- An MP3 can have higher peaks than the mix. The export plays the finished file back to itself and warns from 0.5 dB over, for songs of up to about nine minutes. Stems are not checked.

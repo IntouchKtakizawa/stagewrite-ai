@@ -205,6 +205,17 @@ test.describe('lines that move an instrument', () => {
     expect(r[1]).toBeGreaterThan(r[0] * 3); expect(r[2]).toBeLessThan(r[0] * 1.3); expect(r[3]).toBeGreaterThan(r[0] * 2.5); expect(r[4]).toBeLessThan(r[0] * 1.3);
   });
 
+  test('the instrument can be changed after one of its knobs had a line', async ({ page }) => {
+    const r = await inPage(page, async (T) => {
+      const notes = [T.n(36, 0, 3800)], patch = T.synth('bass-reese', { ...T.clean, cutoff: 300 }), other = { type: 'samples', name: 'x', set: 'piano', params: {} };
+      const led = T.song({ patch, notes, automation: [T.line('inst:cutoff', [[0, 0.9]])] }), bare = T.song({ patch, notes }), swapped = T.song({ patch: other, notes }), said: string[] = [];
+      const change = (p: never) => { try { T.engine.update(T.opts(p), T.arrange(p)); } catch (e) { said.push(String(e)); } };
+      const got = await T.live(led, 1.6, { during: async () => { await T.until(0.4); change(bare); await T.until(0.8); change(swapped); change(swapped); await T.until(1.2); change(bare); } });
+      return { said, end: T.centroid(got.x, 0.2) };
+    });
+    expect(r.said).toEqual([]); expect(r.end).toBeGreaterThan(0);
+  });
+
   test('what only a beginning can take is read there, and tempo, freezing and bouncing keep the line', async ({ page }) => {
     const r = await inPage(page, async (T) => {
       const base = { ...T.clean, cutoff: 2000, decay: 0.1, release: 0.05 }, notes = [T.n(48, 0, 800), T.n(48, 1920, 800)], id = 'bass-reese', go = async (o: object, r = {}) => (await T.render(T.song({ patch: T.synth(id, base), notes, ...o }), r))[0];

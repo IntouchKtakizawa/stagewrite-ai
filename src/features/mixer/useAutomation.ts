@@ -275,6 +275,8 @@ export interface Control {
   tap: (value: number) => boolean;
   letGo: () => void;
 }
+/** Why a control cannot be moved now, or null. Its line is in charge while the song stands still. */
+export const heldBy = (p: Project, channel: string, target: string): string | null => (isAutomated(p, channel, target) && !engine.playing && modeOf(p.id, channel) === 'read' ? LOCKED : null);
 /** One control of a channel, and what automation has to do with it. */
 export function useAutomation(channel: string, target: string): Control {
   const { api, project: p, toast: say } = useStudio();

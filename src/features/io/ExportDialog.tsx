@@ -102,7 +102,7 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState('');
   /** A finished recording waiting for a tap: phones only open the share sheet straight from one. */
-  const [ready, setReady] = useState<{ blob: Blob; name: string; kind: FileKind; what: string } | null>(null);
+  const [ready, setReady] = useState<{ blob: Blob; name: string; kind: FileKind; what: string; after: string } | null>(null);
   const [loud, setLoud] = useState<Loud | null>(null);
   /** Where the file goes, kept while a decision is awaited. */
   const to = useRef<Destination | null>(null);
@@ -166,7 +166,7 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
   const deliver = async (blob: Blob, file: string, kind: FileKind, what: string, after = '') => {
     const d = to.current;
     to.current = null;
-    if (d) finish(await d.write(blob), what, after); else setReady({ blob, name: file, kind, what });
+    if (d) finish(await d.write(blob), what, after); else setReady({ blob, name: file, kind, what, after });
   };
   /** Do something slow with progress and Cancel. */
   const work = async <T,>(fn: (w: { signal: AbortSignal; onProgress: (x: number) => void }) => Promise<T>): Promise<T> => {
@@ -201,9 +201,9 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
   const saveMix = (mix: Mix, s: AudioSettings, gain: number, missing = 0) => work(async (w) => {
     if (each) {
       const r = await sectionFiles(mix, titled, arrangement, s, wanted, gain, w);
-      return deliver(r.blob, file, fileKind, many(r.count, 'section'), levelNote(mix, gain, s, missing));
+      return deliver(r.blob, file, fileKind, many(r.count, 'section'), `${levelNote(mix, gain, s, missing)}${overloadNote(r.peak, s.type ?? 'wav')}`);
     }
-    const blob = await mixFile(mix, s, gain, w, tagsOf(titled, arrangement, s)), over = s.type === 'mp3' ? overloadNote(await playedPeak(blob, s.rate), s.type) : '';
+    const blob = await mixFile(mix, s, gain, w, tagsOf(titled, arrangement, s)), over = overloadNote(await playedPeak(blob, s), s.type ?? 'wav');
     await deliver(blob, file, fileKind, half === 'mix' ? 'Audio' : half === 'vocals' ? 'Vocals' : 'Instrumental', `${levelNote(mix, gain, s, missing)}${over}`);
   });
   const exportMix = async () => {
@@ -229,7 +229,10 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
     if (!sharesFiles(file, as)) to.current = toDownloads(file, as);
     const mix = await mixOf(s), gain = Math.min(1, gainFor(mix, 'peak').gain);
     const heard = withoutSilence(mix, s.rate, lengthOf(p, arrangement, s).music);
-    await work(async (w) => deliver(await mixFile(heard, s, gain, w, tagsOf(p, arrangement, s)), file, as, 'Song', gain < 0.999 ? `, turned down ${dbText(gain)} so that no player distorts it` : ''));
+    await work(async (w) => {
+      const blob = await mixFile(heard, s, gain, w, tagsOf(p, arrangement, s)), over = overloadNote(await playedPeak(blob, s), shareType);
+      await deliver(blob, file, as, 'Song', over || (gain < 0.999 ? `, turned down ${dbText(gain)} so that no player distorts it` : ''));
+    });
   };
 
   /** Run an export, and show what went wrong. */
@@ -446,7 +449,7 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
           </>
         ) : ready ? (
           <>
-            <span className="io-ready" role="status">Your audio is ready, {sizeLabel(ready.blob.size)}.</span>
+            <span className="io-ready" role="status">Your audio is ready, {sizeLabel(ready.blob.size)}{ready.after}.</span>
             <button type="button" className="btn primary" onClick={() => { void shareFile(ready.blob, ready.name, ready.kind).then((r) => finish(r, ready.what)); }}>Save or share</button>
           </>
         ) : <>{blocked && <span className="io-ready">{blocked}{unplayed && <> <button type="button" className="io-inline" onClick={() => api.update((q) => addBand(q, 'chords'))}>Play them</button></>}</span>}<button type="button" className="btn primary" disabled={!!blocked} onClick={() => { void attempt(run); }}>{format === 'link' ? 'Copy link' : 'Export'}</button></>}

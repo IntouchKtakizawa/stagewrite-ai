@@ -58,6 +58,18 @@ test('each song that is generated is kept, and another take asks before it repla
   const kept = await page.evaluate(() => new Promise<string[]>((done) => { const open = indexedDB.open('stagewrite3'); open.onsuccess = () => { const q = open.result.transaction('songs').objectStore('songs').getAllKeys(); q.onsuccess = () => done(q.result.map(String)); }; }));
   expect(kept).toContain(first.id);
 
+  // A take that was undone does not come back, and Undo in the message takes back nothing else.
+  const lead = async () => { const s = await song(page), t = s.recipe.parts.find((x: any) => x.role === 'lead'); return t.seed as number; };
+  const before = await lead(), again = panel(page).getByRole('button', { name: 'New take of Lead' });
+  await again.click();
+  await expect.poll(lead).not.toBe(before);
+  const refused = await lead();
+  await page.getByRole('status').getByRole('button', { name: 'Undo' }).or(page.locator('.toasts').getByRole('button', { name: 'Undo' })).first().click();
+  await expect.poll(lead).toBe(before);
+  await again.click();
+  await expect.poll(lead).not.toBe(before);
+  expect(await lead()).not.toBe(refused);
+
   // Take the chords of the intro away by hand.
   const chords = (await song(page)).recipe.parts.find((x: any) => x.role === 'chords').trackId;
   const now = await song(page), name = now.tracks.find((t: any) => t.id === chords).name;
@@ -84,6 +96,21 @@ test('settings are filled in before anything is written, words without effect ar
   for (const b of await panel(page).getByRole('checkbox').all()) await b.uncheck();
   await panel(page).getByRole('button', { name: 'Generate new song' }).click();
   await expect(panel(page).getByRole('alert')).toContainText('Choose at least one instrument');
+});
+
+test('words keep the length and key that were set by hand, and other words begin from there again', async ({ page }) => {
+  await start(page);
+  const box = panel(page).getByRole('textbox', { name: 'Describe a beat' }), fill = panel(page).getByRole('button', { name: 'Fill in settings' });
+  await panel(page).getByRole('combobox', { name: 'Length' }).selectOption('300');
+  await panel(page).getByRole('combobox', { name: 'Key' }).selectOption('6');
+  await box.fill('dark trap at 150 BPM');
+  await fill.click();
+  await expect(panel(page).getByRole('combobox', { name: 'Length' })).toHaveValue('300');
+  await expect(panel(page).getByRole('combobox', { name: 'Key' })).toHaveValue('6');
+  await expect(panel(page).getByRole('spinbutton', { name: 'Tempo' })).toHaveValue('150');
+  await box.fill('dark trap');
+  await fill.click();
+  await expect(panel(page).getByRole('spinbutton', { name: 'Tempo' })).not.toHaveValue('150');
 });
 
 test('on a phone everything fits', async ({ page }, info) => {

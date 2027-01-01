@@ -1,6 +1,7 @@
 import { useId, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { KITS } from '../../audio/instruments/kits';
 import { PRESET_CATEGORIES, PRESETS } from '../../audio/instruments/presets';
+import { useRecording } from '../../app/recording';
 import { useStudio } from '../../app/studio';
 import { asNewSong, canPlay, defaultsFor, generateSong, GEN_MOODS, readRequest, regeneratePart, regenerateSection, ROLE_LABEL, ROLES, STYLE_INFO, STYLES, wasEdited, type GenMood, type GenSettings, type ReadRequest, type Role, type StyleId } from '../../music/generate';
 import { MODES, noteName, prefersFlats, type ModeId } from '../../music/theory';
@@ -9,7 +10,7 @@ import { useActions } from '../projects/actions';
 import { ConfirmDialog, type Question } from '../projects/NameDialog';
 import './generate.css';
 
-interface Form { set: GenSettings; text: string; /** What was made of the words, until they are changed. */ read: ReadRequest | null; song: string }
+interface Form { set: GenSettings; text: string; /** What was made of the words, until they are changed. */ read: ReadRequest | null; song: string; /** The settings before the words were read, until one is changed by hand. */ from?: GenSettings }
 
 const EXAMPLE = 'Dark melodic trap at 145 BPM with atmospheric piano, deep 808s, fast hi-hat rolls and a cinematic introduction';
 const LENGTHS = [60, 90, 120, 150, 180, 210, 240, 300];
@@ -25,6 +26,7 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${`${Math.round(s % 60)}`.pa
 const title = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 /** What a song says about itself now, or null when the generator did not write it. */
+const chance = () => Math.floor(Math.random() * 2 ** 31);
 const settingsOf = (p: Project): GenSettings | null => (p.recipe ? { ...p.recipe.settings, bpm: p.bpm, tonic: p.tonic, mode: p.mode } : null);
 /** The form outlives its tab, so that a look at the mixer does not clear it. */
 let kept: Form | null = null;
@@ -41,37 +43,39 @@ function Field({ label, children }: { label: string; children: (id: string) => R
 export function BeatGenerator() {
   const { api, project: p, toast, togglePlay } = useStudio();
   const act = useActions(), ids = useId();
+  const recording = useRecording((r) => r.status === 'recording' || r.status === 'saving');
   const saved = useSyncExternalStore(watch, () => kept);
-  // When another generated song is opened, the form shows how that one was made.
-  const form: Form = saved?.song === p.id ? saved : { text: '', read: null, ...saved, song: p.id, set: settingsOf(p) ?? saved?.set ?? defaultsFor('trap') };
+  // When another generated song is opened, the form shows how that one was made, and the words for the last one go.
+  const made = settingsOf(p), form: Form = saved?.song === p.id ? saved : made ? { text: '', read: null, song: p.id, set: made } : { text: '', read: null, set: defaultsFor('trap'), ...saved, song: p.id };
   const [only, setOnly] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [question, setQuestion] = useState<Question | null>(null);
 
   const { set, text, read } = form, flats = prefersFlats(set.tonic, set.mode);
-  const change = (x: Partial<GenSettings>) => { setError(null); put({ ...form, set: { ...set, ...x } }); };
+  const change = (x: Partial<GenSettings>) => { setError(null); put({ ...form, from: undefined, set: { ...set, ...x } }); };
   const sound = (role: Role, id: string) => { const { [role]: _old, ...rest } = set.sounds; change({ sounds: id ? { ...rest, [role]: id } : rest }); };
   const style = (id: StyleId) => change({ ...defaultsFor(id), seconds: set.seconds, sounds: {} });
   const unread = !!text.trim() && !read;
   const understand = (): GenSettings => {
-    const r = readRequest(text);
-    put({ ...form, read: r, set: r.settings });
+    // Words that were changed are read from where the last ones began, so nothing of those is left over.
+    const from = form.from ?? set, r = readRequest(text, from);
+    put({ ...form, from, read: r, set: r.settings });
     return r.settings;
   };
 
   const generate = () => {
     setError(null);
+    if (recording) { setError('Stop the recording first. It belongs to the song that is open now.'); return; }
     const wanted = unread ? understand() : set;
     if (!wanted.roles.length) { setError('Choose at least one instrument.'); return; }
     try {
-      const made = asNewSong(generateSong(wanted, Math.floor(Math.random() * 2 ** 31)));
+      const made = asNewSong(generateSong(wanted, chance()));
       // Only a song that was worked on is kept in the library, and this one is worth keeping as it is.
       const song = { ...made, updatedAt: made.createdAt + 1 };
       put({ ...(kept ?? form), set: wanted, song: song.id });
       setOnly('');
       void act.start(song).then(
-        () => toast(`${song.name} is open. Your other songs are in Projects`, { label: 'Play', run: togglePlay }),
-        () => setError('The song could not be saved. The storage of this browser may be full.'),
+        (kept) => (kept ? toast(`${song.name} is open. Your other songs are in Projects`, { label: 'Play', run: togglePlay }) : setError(`${song.name} is open, but it could not be saved. The storage of this browser may be full.`)),
       );
     } catch { setError('This song could not be written. Change a setting and try again.'); }
   };
@@ -79,14 +83,14 @@ export function BeatGenerator() {
   const places = p.sections.filter((s) => p.recipe?.sections[s.id]), place = places.find((s) => s.id === only);
   const partOf = (role: Role) => { const part = p.recipe?.parts.find((x) => x.role === role); return part && p.tracks.find((t) => t.id === part.trackId); };
   const rewrite = (role: Role) => {
-    const { energy, complexity, bassWeight, drumVariation, melodyComplexity, mood } = set, own = set.sounds[role];
+    const { energy, complexity, bassWeight, drumVariation, melodyComplexity, mood } = set, own = set.sounds[role], feel = { energy, complexity, bassWeight, drumVariation, melodyComplexity, mood };
     const now = api.current(), had = now.recipe?.settings.sounds[role];
-    const r = place ? regenerateSection(now, place.id, undefined, [role])
-      : regeneratePart(now, role, undefined, { energy, complexity, bassWeight, drumVariation, melodyComplexity, mood, ...(own && own !== had ? { sounds: { [role]: own } } : {}) });
+    const r = place ? regenerateSection(now, place.id, chance(), [role], feel)
+      : regeneratePart(now, role, chance(), { ...feel, ...(own !== had ? { sounds: { [role]: own } } : {}) });
     if (!r.ok) { setError(r.reason); return; }
     setError(null);
-    api.update(() => r.project);
-    toast(`${ROLE_LABEL[role]} written anew${place ? ` in ${place.name}` : ''}`, { label: 'Undo', run: api.undo });
+    const after = api.update(() => r.project);
+    toast(`${ROLE_LABEL[role]} written anew${place ? ` in ${place.name}` : ''}`, { label: 'Undo', run: () => { if (!after || !api.undoIfLatest(after)) toast('The song was changed since. Use Undo to step back through the changes.'); } });
   };
   const ask = (role: Role) => {
     if (!wasEdited(api.current(), role)) { rewrite(role); return; }
@@ -141,11 +145,12 @@ export function BeatGenerator() {
       <div className="gn-col gn-wide">
         <section aria-labelledby={`${ids}d`}>
           <h2 id={`${ids}d`}>Instruments</h2>
-          {p.recipe ? (
+          {p.recipe ? (<>
             <div className="prop"><label className="label" htmlFor={`${ids}e`}>New takes in</label>
               <select id={`${ids}e`} className="select" value={place ? only : ''} onChange={(e) => setOnly(e.target.value)}><option value="">The whole song</option>{places.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
             </div>
-          ) : <p>Once a song is generated, each of its parts can be written anew here while the others stay.</p>}
+            <p>{place ? 'A take in one section keeps the sound of the part. Change the sound with a take in the whole song.' : 'A new take follows Feel and the chosen sound. It keeps the key, tempo and swing of the song.'}</p>
+          </>) : <p>Once a song is generated, each of its parts can be written anew here while the others stay.</p>}
           <ul className="gn-parts">
             {ROLES.map((role) => {
               const on = set.roles.includes(role), track = partOf(role), label = ROLE_LABEL[role];

@@ -92,18 +92,20 @@ export const vocoderFx: KernelEffect = {
     };
     return {
       process(inL, inR, outL, outR, n, p, keyL, keyR) {
+        // A line of automation passes through what lies between two choices.
+        const play = Math.round(p.play), want = Math.round(p.bands);
         listen(inL, inR, mid, n);
         if (tracker.push(mid, n) && tracker.voiced) sung = sr / tracker.period;
         // A new phrase after a long rest starts afresh and not on the last note of the one before.
         still = memory.some((m) => m[LOUD] > 0) ? 0 : still + n;
         if (still > sr) sung = 0;
-        const up = glide(p.attack / 1000, sr), down = glide(p.release / 1000, sr), { steps } = PLAY[p.play], base = 12 * (p.octave + 1) + p.key;
+        const up = glide(p.attack / 1000, sr), down = glide(p.release / 1000, sr), { steps } = PLAY[play], base = 12 * (p.octave + 1) + p.key;
         for (let v = 0; v < NOTES; v++) notes[v] = midiToHz(base + (steps[v] ?? 0));
-        const own = p.play === 0 ? (sung || 110) * 2 ** (p.octave - 3) : 0;
+        const own = play === 0 ? (sung || 110) * 2 ** (p.octave - 3) : 0;
         for (let from = 0; from < n; from += CHUNK) {
           const size = Math.min(CHUNK, n - from);
           // With another number of bands it goes silent for a moment and starts again.
-          if (bands !== p.bands && (bands < 0 || ready === 0)) { bands = p.bands; count = BANDS[bands]; for (const m of memory) m.fill(0); known = 0; lay(p, true); } else lay(p, false);
+          if (bands !== want && (bands < 0 || ready === 0)) { bands = want; count = BANDS[bands]; for (const m of memory) m.fill(0); known = 0; lay(p, true); } else lay(p, false);
           split[0].set('highpass', HISS, 0.54); split[1].set('highpass', HISS, 1.31);
 
           for (let j = 0; j < size; j++) {
@@ -145,7 +147,7 @@ export const vocoderFx: KernelEffect = {
 
           for (let j = 0; j < size; j++) {
             const i = from + j, x = mid[i];
-            ready = bands !== p.bands ? Math.max(0, ready - step) : Math.min(1, ready + step);
+            ready = bands !== want ? Math.max(0, ready - step) : Math.min(1, ready + step);
             // An s has no pitch, so no carrier of notes can say it. Where hiss outweighs the rest, the voice's own is let through.
             const s = split[1].left(split[0].left(x)), sa = Math.abs(s), ra = Math.abs(x - s);
             ofHiss += (sa - ofHiss) * (sa > ofHiss ? quick : slow); ofRest += (ra - ofRest) * (ra > ofRest ? quick : slow);

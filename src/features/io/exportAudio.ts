@@ -109,14 +109,14 @@ export async function mixFile(mix: Mix, s: AudioSettings, gain = 1, work: Work =
   return answer;
 }
 
-/** Longest file that is played back to itself to look for overloads, in bytes. Its sound has to fit in memory once more. */
-const LOOK_BACK = 40_000_000;
+/** The most sound that is played back to itself to look for overloads, in bytes. It is about nine minutes, and has to fit in memory beside the mix. */
+const LOOK_BACK = 200_000_000;
 /**
  * How far over full scale an MP3 goes once it is played, where 1 is not at all. MP3 puts a wave together again
- * from parts, so its peaks can end up higher than those of the mix. Null when that could not be found out.
+ * from parts, so its peaks can end up higher than those of the mix. Null for other formats, and when that could not be found out.
  */
-export async function playedPeak(file: Blob, rate: number): Promise<number | null> {
-  if (file.size > LOOK_BACK) return null;
+export async function playedPeak(file: Blob, { type, rate, kbps = 192 }: AudioSettings): Promise<number | null> {
+  if (type !== 'mp3' || ((file.size * 8) / (kbps * 1000)) * rate * 8 > LOOK_BACK) return null;
   try {
     const b = await new OfflineAudioContext(1, 1, rate).decodeAudioData(await file.arrayBuffer());
     return peakOf(Array.from({ length: b.numberOfChannels }, (_, i) => b.getChannelData(i))).peak;
@@ -138,17 +138,20 @@ export function sectionsOf(p: Pick<Project, 'sections'>, arr: Pick<Arrangement, 
  * One file for each of these sections, cut from the whole mix, so that put one after another they are the mix
  * again. A single one comes as it is, several in an archive.
  */
-export async function sectionFiles(mix: Mix, p: Project, arr: Arrangement, s: AudioSettings, only: ReadonlySet<string>, gain = 1, work: Work = {}): Promise<{ blob: Blob; count: number }> {
+export async function sectionFiles(mix: Mix, p: Project, arr: Arrangement, s: AudioSettings, only: ReadonlySet<string>, gain = 1, work: Work = {}): Promise<{ blob: Blob; count: number; peak: number | null }> {
+  let peak: number | null = null;
   const all = sectionsOf(p, arr), names = stemNames(all, p.name, extensionOf(s.type)), tempo = tempoOf(p), frame = (tick: number) => Math.round(tempo.seconds(tick) * s.rate);
   const chosen = all.map((x, i) => ({ ...x, i })).filter((x) => only.has(x.id)), zip = new ArchiveWriter();
   for (const [n, x] of chosen.entries()) {
     const to = x.i === all.length - 1 ? mix.pcm[0].length : frame(x.end), pcm = mix.pcm.map((c) => c.slice(frame(x.start), to));
     const tags = tagsOf(p, arr, { ...s, range: { start: x.start, end: x.end } }, `${p.name} - ${x.name}`);
     const { answer } = await process<'file'>(pcm, { kind: 'file', file: fileOptions(s, tags, gain) }, { signal: work.signal, onProgress: (d) => work.onProgress?.((n + d) / chosen.length) });
-    if (chosen.length === 1) return { blob: answer, count: 1 };
+    const played = await playedPeak(answer, s);
+    if (played !== null) peak = Math.max(peak ?? 0, played);
+    if (chosen.length === 1) return { blob: answer, count: 1, peak };
     await zip.add(names[x.i], answer, work.signal);
   }
-  return { blob: zip.finish(), count: chosen.length };
+  return { blob: zip.finish(), count: chosen.length, peak };
 }
 
 export interface StemSettings extends AudioSettings {

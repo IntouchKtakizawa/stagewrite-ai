@@ -144,6 +144,21 @@ describe.each(STYLES)('%s', (style) => {
     // Asking again gives something else. A held note or one crash may be all there is to choose, so this looks at the parts that move.
     for (const role of ['drums', 'bass', 'lead'] as const) { const r = regeneratePart(p, role); const mine = (x: Project) => JSON.stringify([notesOf(x, role), hits(x, role)]); expect(r.ok && mine(r.project)).not.toBe(mine(p)); }
   });
+  it('takes a sound of its own, and that of the style again', () => {
+    const { p } = songs[0], soundOf = (x: Project) => JSON.stringify(x.tracks.find((t) => t.id === 'gen-bass')!.patch), other = ['bass-reese', 'bass-sub'].find((id) => canPlay('bass', id))!;
+    const own = regeneratePart(p, 'bass', 5, { sounds: { bass: other } });
+    if (!own.ok) throw new Error(own.reason);
+    expect(soundOf(own.project)).not.toBe(soundOf(p)); expect(own.project.recipe!.settings.sounds.bass).toBe(other);
+    const back = regeneratePart(own.project, 'bass', 5, { sounds: { bass: undefined } });
+    if (!back.ok) throw new Error(back.reason);
+    expect(back.project.recipe!.settings.sounds.bass).toBeUndefined(); expect(soundOf(back.project)).not.toBe(soundOf(own.project));
+  });
+  it('lets a take in one section follow other settings, and keeps those of the song', () => {
+    const { p } = songs[0], id = p.sections[1].id, take = (drumVariation: number, complexity: number) => { const r = regenerateSection(p, id, 7, ['drums'], { drumVariation, complexity }); if (!r.ok) throw new Error(r.reason); return r.project; };
+    const calm = take(0, 0), busy = take(1, 1);
+    expect(JSON.stringify(hits(calm, 'drums'))).not.toBe(JSON.stringify(hits(busy, 'drums')));
+    expect(busy.recipe!.settings).toEqual(p.recipe!.settings);
+  });
 });
 
 describe('what belongs to one style', () => {

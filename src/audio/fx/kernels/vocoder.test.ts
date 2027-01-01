@@ -21,6 +21,11 @@ describe('the built-in synthesiser', () => {
     const y = run(vocoderFx, { ...plain, play: 1, key: 9, octave: 3 }, voice({ pitch: () => 51.5 })).l, f = midiHz(57);
     for (const k of [1, 2, 3]) expect(dB(levelAt(y, k * f, 0.5, 1.4) / levelAt(y, k * midiHz(51.5), 0.5, 1.4))).toBeGreaterThan(25);
   });
+  it('takes the nearest choice where a line stands between two', () => {
+    const at = (play: number, bands: number) => run(vocoderFx, { ...plain, play, bands, key: 9, octave: 3 }, voice()).l;
+    expect(at(3.4, 1.6)).toEqual(at(3, 2));
+    expect(peak(at(3.5, 1.5))).toBeGreaterThan(0.01);
+  });
   it('plays every note of a chord', () => {
     const y = run(vocoderFx, { ...plain, play: 6, key: 9, octave: 3 }, voice()).l;
     // Third overtones of the four notes, where the vowel is strong, against a place between them.

@@ -536,7 +536,8 @@ export class Desk {
     const patch = this.spec.patches?.[c.id];
     for (const [id, k] of c.knobs) {
       if (held.has(`inst:${id}`)) { k.rest = undefined; continue; }
-      const to = patch ? k.live.value(this.standing(patch, id)) : k.rest ?? k.source.offset.value;
+      // Another instrument may not have this knob. Notes of the last one that still sound then keep what they have.
+      const own = patch && movable(patch).some((d) => d.id === id) ? k.live.value(this.standing(patch, id)) : NaN, to = Number.isFinite(own) ? own : k.rest ?? k.source.offset.value;
       if (k.rest === to) continue;
       if (k.rest === undefined) k.source.offset.cancelScheduledValues(0);
       k.source.offset.setTargetAtTime(to, this.ctx.currentTime, 0.015);

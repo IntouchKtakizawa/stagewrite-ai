@@ -15,7 +15,7 @@ import { writeForm, writeHarmony } from './form';
 import { writeArpPart, writeChordPart, writePadPart, writeTexturePart, writeTransitionPart } from './keys';
 import { writeCounterPart, writeLeadPart } from './melody';
 import { choose, contextOf, S, sub, type Ctx, type Place } from './place';
-import { busesFor, canPlay, homeOf, movesFor, patchFor, ROLE_LABEL, stripsFor, trackFor } from './sound';
+import { busesFor, canPlay, homeOf, movesFor, patchFor, soundFor, ROLE_LABEL, stripsFor, trackFor } from './sound';
 import { defaultsFor, STYLE } from './styles';
 import { ROLES, type GenMood, type GenRecipe, type GenSettings, type Role, type SectionKind } from './types';
 
@@ -246,22 +246,26 @@ export function regeneratePart(p: Project, role: Role, seed?: number, changes: P
   const why = refusal(p, role);
   if (why) return no(why);
   const recipe = p.recipe!, part = recipe.parts.find((x) => x.role === role)!, next = seed === undefined ? sub(part.seed, 'next') : Math.abs(Math.round(seed)) % 2147483647;
-  const merged = parseSettings({ ...current(p, recipe), ...changes, sounds: { ...recipe.settings.sounds, ...changes.sounds } })!, sound = changes.sounds?.[role], good = sound !== undefined && canPlay(role, sound);
-  const song: Project = good ? { ...p, tracks: p.tracks.map((t) => (t.id === part.trackId ? { ...t, patch: patchFor(role, sound, merged), kind: patchFor(role, sound, merged).type === 'pads' ? 'drum' : 'instrument' } : t)), recipe: { ...recipe, settings: { ...recipe.settings, sounds: { ...recipe.settings.sounds, [role]: sound } } } } : p;
+  const asked = { ...recipe.settings.sounds, ...changes.sounds };
+  // Asked for without a name: the sound that fits the style, as it was when the song was written.
+  const fits = !!changes.sounds && role in changes.sounds && !changes.sounds[role];
+  if (fits) delete asked[role];
+  const merged = parseSettings({ ...current(p, recipe), ...changes, sounds: asked })!, sound = fits ? soundFor(role, merged, recipe.seed) : changes.sounds?.[role], good = sound !== undefined && canPlay(role, sound);
+  const song: Project = good ? { ...p, tracks: p.tracks.map((t) => (t.id === part.trackId ? { ...t, patch: patchFor(role, sound, merged), kind: patchFor(role, sound, merged).type === 'pads' ? 'drum' : 'instrument' } : t)), recipe: { ...recipe, settings: { ...recipe.settings, sounds: fits ? asked : { ...asked, [role]: sound } } } } : p;
   // The part was asked for now, even if it was not among the settings.
   return { ok: true, project: stamped(writeParts(song, [{ ...part, seed: next }], { ...merged, roles: merged.roles.includes(role) ? merged.roles : [...merged.roles, role] })) };
 }
 
 /**
  * Write one section anew: every generated part in it, or only the given ones. The rest of the song stays as
- * it is, and so do the chords. Parts whose track was deleted are left out.
+ * it is, and so do the chords. Parts whose track was deleted are left out. `changes` only count for this take.
  */
-export function regenerateSection(p: Project, sectionId: string, seed?: number, roles: readonly Role[] = ROLES): Regenerated {
+export function regenerateSection(p: Project, sectionId: string, seed?: number, roles: readonly Role[] = ROLES, changes: Partial<Omit<GenSettings, 'sounds'>> = {}): Regenerated {
   if (!p.recipe) return no(NOT_MADE);
   if (!p.sections.some((s) => s.id === sectionId)) return no('This section is no longer in the song.');
   const parts = p.recipe.parts.filter((x) => roles.includes(x.role) && !refusal(p, x.role));
   if (!parts.length) return no('None of the generated parts is left in the song.');
   const marks = JSON.stringify(parts.map((x) => readMark(x.mark).get(sectionId) ?? '')), from = seed ?? sub(marks, sectionId, 'next');
-  return { ok: true, project: stamped(writeParts(p, parts.map((x) => ({ ...x, seed: sub(from, x.role, sectionId) })), {}, new Set([sectionId]))) };
+  return { ok: true, project: stamped(writeParts(p, parts.map((x) => ({ ...x, seed: sub(from, x.role, sectionId) })), changes, new Set([sectionId]))) };
 }
 
