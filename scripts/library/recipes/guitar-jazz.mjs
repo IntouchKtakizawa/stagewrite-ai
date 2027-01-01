@@ -7,5 +7,5 @@ export default {
     tags: ['electric', 'jazz', 'soul', 'lofi', 'clean'], range: [40, 84], home: 52,
     strings: [40, 45, 50, 55, 59, 64], like: 'guitar-jazz', gm: 26, limits: 'Palm mutes were not recorded.',
   },
-  sound: { level: 0, release: 0.14, sense: 22, releaseLevel: 4, voices: 24, mono: 'string' },
+  sound: { level: -9, release: 0.14, sense: 22, releaseLevel: 4, voices: 24, mono: 'string' },
 };

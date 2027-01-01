@@ -14,5 +14,5 @@ export default {
     tags: ['acoustic', 'folk', 'pop', 'island'], range: [60, 84], home: 67, strings: [60, 64, 67, 69], like: 'ukulele', gm: 24, limits: 'Recorded at one loudness, with one take for each note.',
   },
   source: { title: 'FreePats Ukulele 1', author: 'Mateusz Dąbrowski', url: 'https://github.com/freepats/ukulele1', version: SHA.slice(0, 12), licence: 'CC0-1.0', changes: 'Tuned, evened out and stored as 16-bit FLAC at 44.1 kHz.' },
-  sound: { level: 0, release: 0.12, sense: 18, dark: 10, voices: 12, mono: 'string' },
+  sound: { level: -8, borrow: true, release: 0.12, sense: 18, dark: 10, voices: 12, mono: 'string' },
 };

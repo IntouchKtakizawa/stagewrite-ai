@@ -50,7 +50,7 @@
   "changes": "The black bass at every third key, two of four takes, tuned, shortened, evened out and stored as 16-bit FLAC."
  },
  "sound": {
-  "level": 0,
+  "level": -2.5,
   "release": 0.12,
   "sense": 22,
   "releaseLevel": -3,

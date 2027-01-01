@@ -50,7 +50,8 @@
   "changes": "Single notes cut from longer takes, every second fret, tuned, shortened, evened out and stored as 16-bit FLAC."
  },
  "sound": {
-  "level": 0,
+  "level": -6.5,
+  "borrow": true,
   "release": 0.16,
   "sense": 26,
   "voices": 24,

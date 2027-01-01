@@ -21,5 +21,5 @@ export default {
     tags: ['electric', 'clean', 'pop', 'indie', 'rock'], range: [40, 85], home: 52, strings: [40, 45, 50, 55, 59, 64], like: 'guitar-clean', gm: 27, limits: 'The softest notes die away after about two seconds. Palm mutes were not recorded.',
   },
   source: { title: 'Black And Green Guitars', author: 'Karoryfer Lecolds', url: 'https://github.com/sfzinstruments/karoryfer.black-and-green-guitars', version: SHA.slice(0, 12), licence: 'CC0-1.0', changes: 'The black guitar at every third key, up to four takes, tuned, evened out and stored as 16-bit FLAC.' },
-  sound: { level: 0, release: 0.14, sense: 20, releaseLevel: 0, voices: 24, mono: 'string' },
+  sound: { level: -7, release: 0.14, sense: 20, releaseLevel: 0, voices: 24, mono: 'string' },
 };

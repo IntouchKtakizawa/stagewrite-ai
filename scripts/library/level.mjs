@@ -10,7 +10,7 @@ const here = dirname(fileURLToPath(import.meta.url)), root = resolve(here, '../.
 /** LUFS of a line of the built-in instruments, which differ less than these borders. Drums are measured with a beat. */
 const LOW = -30.5, HIGH = -27, KIT = -24, PERCUSSION = -27, PEAK = -6;
 for (const x of JSON.parse(readFileSync(join(process.argv[2], 'levels.json'), 'utf8'))) {
-  const aim = x.family === 'drums' ? KIT : x.family === 'percussion' ? PERCUSSION : Math.min(HIGH, Math.max(LOW, x.was ?? -28));
+  const aim = x.family === 'drums' ? KIT : x.family === 'percussion' ? PERCUSSION : Math.min(x.family === 'bass' ? HIGH + 3 : HIGH, Math.max(LOW, x.was ?? -28));
   // Short hard strokes have little loudness and high peaks: the peaks decide.
   const change = Math.min(aim - x.lufs, PEAK - x.peak), level = Math.round((x.level + change) * 2) / 2;
   if (Math.abs(level - x.level) < 0.75) continue;

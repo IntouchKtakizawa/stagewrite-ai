@@ -39,7 +39,7 @@
   "changes": "Every third key cut out of runs, tuned, cut after five seconds, in mono, evened out and stored as 16-bit FLAC."
  },
  "sound": {
-  "level": -5,
+  "level": -6,
   "borrow": true,
   "release": 0.8,
   "rings": true,

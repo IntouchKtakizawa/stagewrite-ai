@@ -13,5 +13,5 @@ export default {
     limits: 'Recorded at one loudness, with one take. Low notes last two to five seconds, and high ones about one second.',
   },
   source: { title: 'Martin HD28 of the Discord SFZ GM Bank', author: 'Jeff Learman', url: 'https://github.com/sfzinstruments/Discord-SFZ-GM-Bank', version: SHA.slice(0, 12), licence: 'CC0-1.0', changes: 'Tuned, evened out, faded at the end in place of a loop, and stored as 16-bit FLAC.' },
-  sound: { level: 0, release: 0.14, sense: 20, dark: 10, voices: 24, mono: 'string' },
+  sound: { level: -6.5, borrow: true, release: 0.14, sense: 20, dark: 10, voices: 24, mono: 'string' },
 };

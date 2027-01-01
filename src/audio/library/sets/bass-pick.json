@@ -48,7 +48,7 @@
   "changes": "The blue bass at every third key, up to four takes, tuned, shortened, evened out and stored as 16-bit FLAC."
  },
  "sound": {
-  "level": 0,
+  "level": -1,
   "release": 0.12,
   "sense": 20,
   "voices": 8,

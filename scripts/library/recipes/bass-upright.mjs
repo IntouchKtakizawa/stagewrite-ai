@@ -15,5 +15,5 @@ export default {
     tags: ['acoustic', 'jazz', 'folk', 'swing', 'blues'], range: [24, 62], home: 36, strings: [24, 31, 38, 45], like: 'bass', gm: 32,
   },
   source: { title: 'Meatbass', author: 'Karoryfer Lecolds, played by D. Smolken, recorded by Ludwik Zamenhof', url: 'https://github.com/sfzinstruments/karoryfer.meatbass', version: SHA.slice(0, 12), licence: 'CC0-1.0', changes: 'The plucked notes, up to four takes, tuned, shortened, evened out and stored as 16-bit FLAC.' },
-  sound: { level: 0, release: 0.16, sense: 24, voices: 8, mono: 'all' },
+  sound: { level: -4.5, release: 0.16, sense: 24, voices: 8, mono: 'all' },
 };

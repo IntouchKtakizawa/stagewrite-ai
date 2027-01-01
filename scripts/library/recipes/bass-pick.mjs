@@ -15,5 +15,5 @@ export default {
     tags: ['electric', 'rock', 'punk', 'metal', 'pop'], range: [23, 63], home: 33, strings: [23, 28, 33, 38, 43], like: 'bass', gm: 34, limits: 'A note lasts four and a half seconds at most. Soft notes were not recorded: the quietest layer is a firm stroke.',
   },
   source: { title: 'Black And Blue Basses', author: 'Karoryfer Lecolds', url: 'https://github.com/sfzinstruments/karoryfer.black-and-blue-basses', version: SHA.slice(0, 12), licence: 'CC0-1.0', changes: 'The blue bass at every third key, up to four takes, tuned, shortened, evened out and stored as 16-bit FLAC.' },
-  sound: { level: 0, release: 0.12, sense: 20, voices: 8, mono: 'all' },
+  sound: { level: -1, release: 0.12, sense: 20, voices: 8, mono: 'all' },
 };

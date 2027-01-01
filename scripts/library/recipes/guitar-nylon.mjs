@@ -30,5 +30,5 @@ export default {
     limits: 'Two loudnesses, with one take of each note. High notes are short, as they are on the instrument. Palm mutes and harmonics were not recorded.',
   },
   source: { title: 'University of Iowa Musical Instrument Samples: guitar', author: 'Lawrence Fritts, played by Brian Penkrot', url: 'https://theremin.music.uiowa.edu/MISguitar.html', version: '2011-12-11', licence: 'Iowa MIS', credit: 'University of Iowa Electronic Music Studios', changes: 'Single notes cut from longer takes, every second fret, tuned, shortened, evened out and stored as 16-bit FLAC.' },
-  sound: { level: 0, release: 0.16, sense: 26, voices: 24, mono: 'string' },
+  sound: { level: -6.5, borrow: true, release: 0.16, sense: 26, voices: 24, mono: 'string' },
 };

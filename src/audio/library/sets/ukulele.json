@@ -47,7 +47,8 @@
   "changes": "Tuned, evened out and stored as 16-bit FLAC at 44.1 kHz."
  },
  "sound": {
-  "level": 0,
+  "level": -8,
+  "borrow": true,
   "release": 0.12,
   "sense": 18,
   "dark": 10,

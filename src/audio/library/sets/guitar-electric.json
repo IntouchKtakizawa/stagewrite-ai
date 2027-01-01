@@ -50,7 +50,7 @@
   "changes": "The black guitar at every third key, up to four takes, tuned, evened out and stored as 16-bit FLAC."
  },
  "sound": {
-  "level": 0,
+  "level": -7,
   "release": 0.14,
   "sense": 20,
   "releaseLevel": 0,

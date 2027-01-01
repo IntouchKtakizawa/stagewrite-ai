@@ -46,7 +46,7 @@
   "changes": "The plucked notes, up to four takes, tuned, shortened, evened out and stored as 16-bit FLAC."
  },
  "sound": {
-  "level": 0,
+  "level": -4.5,
   "release": 0.16,
   "sense": 24,
   "voices": 8,

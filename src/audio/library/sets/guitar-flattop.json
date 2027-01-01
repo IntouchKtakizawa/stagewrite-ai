@@ -49,7 +49,8 @@
   "changes": "Tuned, evened out, faded at the end in place of a loop, and stored as 16-bit FLAC."
  },
  "sound": {
-  "level": 0,
+  "level": -6.5,
+  "borrow": true,
   "release": 0.14,
   "sense": 20,
   "dark": 10,
