@@ -54,7 +54,7 @@ const LEVEL: Record<Role, number> = { drums: 0.46, percussion: 0.38, bass: 0.45,
 const TRIM: Record<Role, number> = { drums: 0, percussion: 2, bass: 9, chords: 6, pad: 1, lead: 8, counter: 5, arp: 7, texture: 0, transitions: 0 };
 /** Styles whose percussion is a few light strokes. It would be lost beside an 808 at the level of a full set of congas. */
 const SPARSE = new Set<StyleId>(['rap', 'trap', 'drill', 'boombap', 'lofi', 'rnb']);
-const QUIET_KITS: Record<string, number> = { dusty: 3, brushes: 4, seventies: 4, boombap: 4, lofi: 4, rnb: 2, drill: 2, house: -2, techno: -2, festival: -1 };
+const QUIET_KITS: Record<string, number> = { dusty: 3, brushes: 4, seventies: 2.5, boombap: 4, lofi: 4, rnb: 2, drill: 2, house: -2, techno: -2, festival: -1 };
 const SIDE: Record<Role, number> = { drums: 0, percussion: 0.18, bass: 0, chords: -0.1, pad: 0, lead: 0.04, counter: 0.3, arp: -0.32, texture: 0, transitions: 0 };
 /** How much goes to the room and to the echo. */
 const WET: Record<Role, [room: number, echo: number]> = { drums: [0.06, 0], percussion: [0.14, 0.04], bass: [0, 0], chords: [0.2, 0.06], pad: [0.3, 0], lead: [0.24, 0.2], counter: [0.3, 0.14], arp: [0.2, 0.24], texture: [0.3, 0], transitions: [0.3, 0.1] };
