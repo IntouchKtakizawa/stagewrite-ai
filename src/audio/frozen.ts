@@ -3,6 +3,7 @@ import { newClip, type AudioClip, type Freeze } from '../state/daw';
 import { pansStereo } from '../state/mixer';
 import type { Project } from '../state/project';
 import { renderArrangement, type Arrangement, type Written } from './arrange';
+import { kicksOf } from './performance';
 import { deskOf, mixLevels, type DeskSpec, type Wired } from './mix';
 
 /** The player tells clips apart by identity, so a freeze is always the same one. */
@@ -17,7 +18,8 @@ export function thinArrangement(arr: Arrangement, freezes: Project['freezes']): 
   const ids = Object.keys(freezes);
   if (!ids.length) return arr;
   return {
-    ...arr, frozen: ids, notes: arr.notes.filter((n) => !(n.channel in freezes)), patches: Object.fromEntries(Object.entries(arr.patches ?? {}).filter(([id]) => !(id in freezes))),
+    // The bass still plays with the kicks of frozen drums, as it does in an export.
+    ...arr, ...(arr.played && { played: { ...arr.played, kicks: [...kicksOf(arr)] } }), frozen: ids, notes: arr.notes.filter((n) => !(n.channel in freezes)), patches: Object.fromEntries(Object.entries(arr.patches ?? {}).filter(([id]) => !(id in freezes))),
     clips: [...ids.map((id) => clipOf(id, freezes[id])), ...(arr.clips ?? []).filter((c) => !(c.trackId in freezes))],
   };
 }

@@ -57,7 +57,7 @@ export interface Arrangement {
   /** Channels that are played from a recording of themselves. */
   frozen?: readonly string[];
   /** How the notes are played: see performance/index.ts. Missing when they sound just as they are. */
-  played?: { performance?: Performance; tempo: TempoMap; swing: number; /** Sections, by channel, with a sustain pedal that somebody played or drew. */ pedals: Readonly<Record<string, readonly string[]>>; /** False when the user has switched the human touch off. */ human: boolean };
+  played?: { performance?: Performance; tempo: TempoMap; swing: number; /** Sections, by channel, with a sustain pedal that somebody played or drew. */ pedals: Readonly<Record<string, readonly string[]>>; /** False when the user has switched the human touch off. */ human: boolean; /** Kicks of drums that are frozen, and so no longer among the notes. */ kicks?: readonly number[] };
 }
 
 /** Last tick at which a recording or a pattern still sounds. */

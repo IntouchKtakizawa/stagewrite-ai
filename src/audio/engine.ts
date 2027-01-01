@@ -599,6 +599,15 @@ class Engine {
     if (session !== this.session) return { started: false, ...loaded };
     if ((ctx.state as string) !== 'running') throw new Error('The audio device is not available');
 
+    // An instrument that was chosen meanwhile has its own sounds to wait for.
+    for (let got = arr; got !== this.arr && session === this.session;) {
+      got = this.arr;
+      const [more] = await Promise.all([prepareLibrary(got, this.tempo, ctx, this, { longer: releaseLines(this.opts.desk?.lanes) }), this.preloadNotes(got.notes, got.patches), loadPatches(Object.values(got.patches ?? {}), ctx)]);
+      const late = more.missing.filter((id) => !loaded.instruments.includes(id));
+      loaded.instruments = [...loaded.instruments, ...late];
+      loaded.failed += late.length;
+    }
+    if (session !== this.session) return { started: false, ...loaded };
     // Settings, the song and the playhead may all have changed while the sounds were loading.
     const loop = this.loop();
     const end = loop ? loop.end : this.last;

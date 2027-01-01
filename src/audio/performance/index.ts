@@ -53,6 +53,17 @@ const alike = (a: readonly RenderedNote[], b: readonly RenderedNote[]) => a.leng
 
 const done = new WeakMap<Arrangement, Arrangement>(), finished = new WeakSet<Arrangement>();
 
+/** Where the kicks fall, which a bass plays with. */
+export function kicksOf(arr: Arrangement): ReadonlySet<number> {
+  const kicks = new Set(arr.played?.kicks), drums = new Map<string, boolean>();
+  for (const n of arr.notes) {
+    let is = drums.get(n.channel);
+    if (is === undefined) drums.set(n.channel, is = familyOf(arr, n.channel, n.instrument) === 'drums');
+    if (is && (n.drum === 'kick' || (!n.drum && (n.pitch === 36 || n.pitch === 35)))) kicks.add(Math.round(n.tick));
+  }
+  return kicks;
+}
+
 /** The arrangement with its notes as they are played. The same one when nothing in it is performed, and always the same one for the same song. */
 export function performed(arr: Arrangement): Arrangement {
   const { played } = arr;
@@ -61,10 +72,9 @@ export function performed(arr: Arrangement): Arrangement {
   if (out) return out;
   const perf = played.performance ?? AS_WRITTEN, tempo = played.tempo ?? new TempoMap(120), lists = new Map<string, RenderedNote[]>();
   for (const n of arr.notes) { const l = lists.get(n.channel); if (l) l.push(n); else lists.set(n.channel, [n]); }
-  const notes: PerformedNote[] = [], kicks = new Set<number>();
-  for (const [channel, list] of lists) if (familyOf(arr, channel, list[0].instrument) === 'drums') for (const n of list) if (n.drum === 'kick' || (!n.drum && (n.pitch === 36 || n.pitch === 35))) kicks.add(Math.round(n.tick));
+  const notes: PerformedNote[] = [], kicks = kicksOf(arr);
   const plain = (!played.performance || perf.song.set === OLD_SOUND) && perf.song.preset === PLAIN.preset && JSON.stringify(perf.song.params ?? {}) === JSON.stringify(PLAIN.params ?? {});
-  const around = JSON.stringify([perf.seed, perf.sections, arr.chords, arr.segments, arr.metres, tempo, played.swing, played.human]), feet = [...kicks].join();
+  const around = JSON.stringify([perf.seed, perf.sections, arr.chords, arr.segments, arr.metres, tempo, played.swing, played.human]), feet = [...kicks].sort((a, b) => a - b).join();
   for (const [channel, list] of lists) {
     const patch = arr.patches?.[channel], info = patch?.type === 'samples' ? infoOf(patch.set) : undefined;
     // Only recorded instruments need their notes prepared when nothing says how a channel is played. In an older song
