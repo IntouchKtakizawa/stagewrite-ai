@@ -2,6 +2,7 @@
 // someone else, and missing while there is no connection.
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { RECORDED_KITS } from '../../src/audio/instruments/hits';
 import { returning } from './studio';
 
 const ALL = [['Recorded electric piano', 'epiano'], ['Recorded clean guitar', 'guitar-electric'], ['Recorded acoustic kit', 'drums-acoustic'], ['Recorded claps and shaker', 'percussion']] as const;
@@ -64,17 +65,19 @@ for (const [name, folder] of ALL) test(`${name} is fetched when it is tried, hea
   await expect(inst(page).getByRole('alert')).toHaveCount(0);
 });
 
-test('without a connection it says so, both when tried and on a track, and comes as soon as there is one', async ({ browser }) => {
-  const page = await visitor(browser), here = '**/samples/epiano/**';
+for (const [name, folder] of [ALL[0], ALL[2]]) test(`without a connection ${name} says so, both when tried and on a track, and comes as soon as there is one`, async ({ browser }) => {
+  const page = await visitor(browser), here = `**/samples/${folder}/**`;
   await page.route(here, (r) => r.abort());
-  const entry = await find(page, 'Recorded electric piano');
+  const entry = await find(page, name);
   await entry.click();
   await expect(inst(page).getByRole('alert')).toContainText('Check your connection');
   await inst(page).getByRole('button', { name: 'New track' }).click();
-  await expect(page.getByText(/Recorded electric piano could not be loaded, so its notes are silent/)).toBeVisible();
+  await expect(page.getByText(new RegExp(`${name} could not be loaded, so its notes are silent`))).toBeVisible();
   await page.unroute(here);
+  const fetched = page.waitForResponse((r) => r.url().includes(`/samples/${folder}/`) && r.ok());
   await deafen(page);
   await entry.click();
+  await fetched;
   await expect.poll(() => heard(page)).toBeGreaterThan(0.005);
   await expect(inst(page).getByRole('alert')).toHaveCount(0);
 });
@@ -87,8 +90,9 @@ test('a song with recorded instruments sounds the same for someone it is sent to
   const song: Record<string, unknown> = { id: 'rec', title: 'Recorded', bpm: 100, timeSig: { num: 4, den: 4 }, band: [], createdAt: 1, updatedAt: 1 };
   song.schemaVersion = 5;
   song.tracks = [{ ...base, id: 'keys', name: 'Keys', kind: 'instrument', patch: { type: 'samples', set: 'recorded-epiano', name: 'Recorded electric piano', params: {} } },
-    { ...base, id: 'gtr', name: 'Guitar', kind: 'instrument', patch: { type: 'samples', set: 'recorded-guitar', name: 'Recorded clean guitar', params: {} } }];
-  const notes = { keys: [60, 64, 67].map((p, i) => note(p, 0, i)), gtr: [45, 52].map((p, i) => note(p, 960 * (i + 1), i + 9)) };
+    { ...base, id: 'gtr', name: 'Guitar', kind: 'instrument', patch: { type: 'samples', set: 'recorded-guitar', name: 'Recorded clean guitar', params: {} } },
+    { ...base, id: 'kit', name: 'Kit', kind: 'drum', patch: RECORDED_KITS[0].patch }];
+  const notes = { keys: [60, 64, 67].map((p, i) => note(p, 0, i)), gtr: [45, 52].map((p, i) => note(p, 960 * (i + 1), i + 9)), kit: [36, 42, 38, 46, 36, 44, 38].map((p, i) => ({ ...note(p, 480 * i, i + 20), vel: 30 + 16 * i })) };
   song.sections = [{ id: 's', name: 'Verse', type: 'verse', bars: 2, repeat: 1, chords: [], notes }];
   const open = async (page: Page, name: string, buffer: Buffer) => {
     await page.keyboard.press('ControlOrMeta+i');
@@ -100,6 +104,7 @@ test('a song with recorded instruments sounds the same for someone it is sent to
   const pack = await exportAs(one, /Package/), sound = await exportAs(one, /Audio/);
   const two = await visitor(browser);
   await open(two, pack.name, pack.data);
+  await expect(two.getByText(/not on this device, so/)).toHaveCount(0);
   const there = await exportAs(two, /Audio/);
   expect(there.data.length).toBe(sound.data.length);
   const at = sound.data.indexOf('data') + 8;
