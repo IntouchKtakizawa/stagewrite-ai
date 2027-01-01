@@ -6,8 +6,8 @@ test.beforeEach(async ({ page }) => { await page.goto('/'); await page.locator('
 
 async function setup() {
   const load = (p: string) => import(/* @vite-ignore */ p);
-  const [{ importAudio }, { encodeWav }, { parseProject }, { renderArrangement }, { renderPcm }, mix, registry, { engine }, instruments, types, mixer, { PRESETS }] = await Promise.all([
-    '/src/audio/clips/buffers.ts', '/src/audio/wav.ts', '/src/state/schema.ts', '/src/audio/arrange.ts', '/src/audio/renderAudio.ts', '/src/audio/mix.ts', '/src/audio/fx/registry.ts', '/src/audio/engine.ts', '/src/audio/instruments/index.ts', '/src/audio/fx/types.ts', '/src/state/mixer.ts', '/src/audio/instruments/presets/index.ts'].map(load));
+  const [{ importAudio }, { encodeWav }, { parseProject }, { renderArrangement }, { renderPcm }, mix, registry, { engine }, instruments, types, mixer, { PRESETS }, frozen, { renderFreeze }, { freeze }, { registerSet }, { holdSound }] = await Promise.all([
+    '/src/audio/clips/buffers.ts', '/src/audio/wav.ts', '/src/state/schema.ts', '/src/audio/arrange.ts', '/src/audio/renderAudio.ts', '/src/audio/mix.ts', '/src/audio/fx/registry.ts', '/src/audio/engine.ts', '/src/audio/instruments/index.ts', '/src/audio/fx/types.ts', '/src/state/mixer.ts', '/src/audio/instruments/presets/index.ts', '/src/audio/frozen.ts', '/src/features/mixer/freeze.ts', '/src/state/freeze.ts', '/src/audio/instruments/sets.ts', '/src/audio/instruments/sounds.ts'].map(load));
   const rate = 48000;
   const sound = async (name: string, seconds: number, f: (i: number) => number, sr = rate) => { const x = Float32Array.from({ length: Math.round(sr * seconds) }, (_, i) => f(i)); return { info: (await importAudio(await (await encodeWav([x, x], sr, 24)).arrayBuffer(), name, 'audio/wav')).info, x }; };
   let seed = 7; const noise = () => { seed = (seed * 16807) % 2147483647; return (seed / 1073741823.5 - 1) * 0.2; };
@@ -20,6 +20,7 @@ async function setup() {
     schemaVersion: 5, bpm: 120, genre: 'pop', sections: [{ name: 'A', repeat: 1, bars, chords: [], notes: { t1: notes } }], playback: { drumsOn: false, humanize: false }, master: { style: 'clean', volume: 1 },
     tracks: [{ id: 't1', name: 't1', instrument: 'piano', volume: 1, pan: 0, ...(patch ? { patch } : { kind: 'audio' }), ...track }], strips: { t1: strip({ inserts }) }, ...over });
   const render = async (p: never, o = {}) => (await renderPcm(renderArrangement(p), { bpm: 120, humanize: false, mix: mix.mixLevels(p), sampleRate: rate, bits: 24, project: p, ...o })) as Float32Array[];
+  const renderArr = async (arr: unknown, p: unknown, m: unknown) => (await renderPcm(arr, { bpm: 120, humanize: false, mix: m, sampleRate: rate, bits: 24, project: p })) as Float32Array[];
   const db = (x: number) => 20 * Math.log10(Math.max(1e-9, x));
   const peak = (x: Float32Array, a = 0, b = x.length) => { let m = 0; for (let i = a; i < b; i++) m = Math.max(m, Math.abs(x[i])); return m; };
   const rms = (x: Float32Array, a: number, b: number) => { let s = 0; const i0 = Math.round(a * rate), i1 = Math.round(b * rate); for (let i = i0; i < i1; i++) s += x[i] * x[i]; return Math.sqrt(s / (i1 - i0)); };
@@ -34,14 +35,15 @@ async function setup() {
     let num = 0, den = 0; for (let k = 1; k < size / 2; k++) { const m = Math.hypot(re[k], im[k]); num += m * k; den += m; }
     return den > 1e-3 ? ((num / den) * rate) / size : 0;
   };
-  const opts = (p: { playback: object }, loop: object | null = null) => ({ bpm: 120, humanize: false, metronome: false, countIn: false, loop, mix: mix.mixLevels(p), desk: mix.deskOf(p) });
+  const opts = (p: { playback: object }, loop: object | null = null) => ({ bpm: 120, humanize: false, metronome: false, countIn: false, loop, mix: frozen.liveMix(p), desk: frozen.liveDesk(p) });
   const wait = (ms: number) => new Promise((ok) => { setTimeout(ok, ms); });
+  // The recorder counts its blocks itself: on a busy computer the clock that it is told now and then stands still for one.
   /** What the engine plays from `from` on, as it leaves the master channel, and how many seconds of it came before the first note of the clock. */
   /** Wait until the song has played for so many seconds. The clock of the sound is not that of the page. */
   let zero = 0;
   const until = async (s: number) => { while (engine.ctx.currentTime < zero + s) await wait(5); };
   const live = async (p: never, seconds: number, { from = 0, loop = null as object | null, during = async () => {} } = {}) => {
-    const url = URL.createObjectURL(new Blob(["registerProcessor('zz-tape', class extends AudioWorkletProcessor { process([i]) { this.port.postMessage([currentTime, i.map((c) => c.slice())]); return true; } })"], { type: 'text/javascript' }));
+    const url = URL.createObjectURL(new Blob(["registerProcessor('zz-tape', class extends AudioWorkletProcessor { process([i]) { this.at = (this.at ?? currentFrame - 128) + 128; this.port.postMessage([this.at / sampleRate, i.map((c) => c.slice())]); return true; } })"], { type: 'text/javascript' }));
     await engine.start(renderArrangement(p), opts(p, loop), from);
     const { ctx } = engine; await ctx.audioWorklet.addModule(url);
     const tape = new AudioWorkletNode(ctx, 'zz-tape', { channelCount: 2, channelCountMode: 'explicit' }), got: [number, Float32Array[]][] = [];
@@ -51,13 +53,15 @@ async function setup() {
     engine.player.desk.channels.get('master').after.connect(tape); tape.connect(ctx.destination);
     const at = zero = engine.timeOf(from) as number;
     await Promise.all([during(), until(seconds + 0.1)]);
+    // A busy page hears of the last blocks late.
+    while (!got.length || got[got.length - 1][0] < at + seconds + 0.05) await wait(5);
     engine.stop();
     const out = new Float32Array(Math.round((seconds + 0.2) * ctx.sampleRate));
     for (const [t, ch] of got) { const i0 = Math.round(t * ctx.sampleRate) - Math.round(at * ctx.sampleRate); ch[0].forEach((v, i) => { if (i0 + i >= 0 && i0 + i < out.length) out[i0 + i] = v; }); }
     tape.disconnect();
     return { x: out, rate: ctx.sampleRate as number };
   };
-  Object.assign(window, { T: { sound, noise, n, synth, line, ins, strip, song, render, db, peak, rms, apart, centroid, live, wait, until, clean: { unison: 1, detune: 0, spread: 0, drift: 0, mix: 0, sub: 0, noise: 0, width: 0, reso: 0, fenv: 0, fkey: 0, fvel: 0, lfoFilter: 0, lfoPitch: 0, lfoAmp: 0, lfoMix: 0, morph: 0, sustain: 1, attack: 0.01, drive: 0, ftype: 0 }, rate, mix, registry, engine, instruments, types, mixer, PRESETS, opts, arrange: renderArrangement } });
+  Object.assign(window, { T: { sound, noise, n, synth, line, ins, strip, song, render, renderArr, db, peak, rms, apart, centroid, live, wait, until, clean: { unison: 1, detune: 0, spread: 0, drift: 0, mix: 0, sub: 0, noise: 0, width: 0, reso: 0, fenv: 0, fkey: 0, fvel: 0, lfoFilter: 0, lfoPitch: 0, lfoAmp: 0, lfoMix: 0, morph: 0, sustain: 1, attack: 0.01, drive: 0, ftype: 0 }, rate, mix, registry, engine, instruments, types, mixer, PRESETS, frozen, renderFreeze, freeze, registerSet, holdSound, opts, arrange: renderArrangement } });
 }
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const inPage = <R,>(page: Page, fn: (T: any) => Promise<R>) => page.evaluate(`(${fn.toString()})(window.T)`) as Promise<R>;
@@ -147,9 +151,12 @@ test.describe('lines that move an instrument', () => {
       const s = await T.sound('tone', 2, (i: number) => 0.3 * Math.sin(i * 0.0576) + 0.2 * Math.sin(i * 0.3) + 0.1 * Math.sin(i * 0.9)), ref = `asset:${s.info.id}`;
       const zone = { id: 'z1', sound: ref, root: 60, low: 0, high: 127, soft: 0, loud: 127, tune: 0, gain: 0.8, pan: 0.2, loopStart: 0, loopEnd: 0 };
       const notes = [T.n(48, 0, 900), T.n(64, 480, 900, 60), T.n(72, 1440, 400, 120)], lfo = { lfoRate: 4, lfoFilter: 6, lfoPitch: 0.2, lfoAmp: 20, fenv: 18, cutoff: 1500, reso: 6, fkey: 40, fvel: 10, mix: 40, sub: 20, noise: 10 };
+      // An instrument that is fetched, made here instead of there.
+      const made = new AudioBuffer({ length: s.x.length, sampleRate: T.rate, numberOfChannels: 1 }); made.copyToChannel(s.x, 0);
+      T.registerSet({ id: 'test-set', name: 'Set', category: 'Keys', credit: '', base: '', files: [{ name: 'a', bytes: 1, hash: '' }], zones: [{ file: 'a', root: 60, lo: 0, hi: 127, gain: -3 }], params: { attack: 0.02 } }); T.holdSound('set:test-set:a', T.rate, made);
       const first = (engine: string) => T.PRESETS.find((p: { engine: string }) => p.engine === engine).id;
       const patches: [string, object][] = [['analog', T.synth(first('analog'), lfo)], ['analog hp', T.synth(first('analog'), { ...lfo, ftype: 2 })], ['analog bp', T.synth(first('analog'), { ...lfo, ftype: 3 })], ['fm', T.synth(first('fm'), { lfoRate: 4 })], ['string', T.synth(first('string'), {})], ['modal', T.synth(first('modal'), {})],
-        ['sampler', { type: 'sampler', name: 's', sound: ref, params: {} }], ['zones', { type: 'zones', name: 'z', zones: [zone], params: {} }]];
+        ['sampler', { type: 'sampler', name: 's', sound: ref, params: {} }], ['zones', { type: 'zones', name: 'z', zones: [zone], params: {} }], ['samples', { type: 'samples', name: 'x', set: 'test-set', params: {} }]];
       const out: [string, number, number, boolean, number][] = [];
       for (const [name, patch] of patches) {
         const p0 = T.song({ patch, notes }), made = p0.tracks[0].patch;
@@ -212,5 +219,21 @@ test.describe('lines that move an instrument', () => {
     expect(r.bounce).toBeLessThan(-80);
     expect(Math.abs(r.before[1] / r.before[0] - 1)).toBeLessThan(0.05); expect(Math.abs(r.after[1] / r.after[0] - 1)).toBeLessThan(0.1);
     expect(r.long[1]).toBeGreaterThan(r.long[0] * 1.3);
+  });
+
+  test('a frozen channel sounds as it did, with a line for each new thing', async ({ page }) => {
+    const r = await inPage(page, async (T) => {
+      const steps: [number, number, string][] = [[0, 0, 'hold'], [960, 1, 'hold'], [1920, 0, 'hold']], sweep = T.line('inst:cutoff', [[0, 0.3], [3840, 0.9]]);
+      const p = T.song({ patch: T.synth('bass-reese', { ...T.clean, cutoff: 800 }), notes: [T.n(36, 0, 1800), T.n(48, 1900, 1800)], inserts: [T.ins('i', 'distortion', { drive: 12 }, { mix: 0.4 }), T.ins('j', 'eq3', { low: -12 }, { on: false })],
+        automation: [sweep, T.line('inst:attack', [[0, 0, 'hold'], [1800, 0.5, 'hold']]), T.line('fx:i:~mix', [[0, 1], [3840, 0]]), T.line('fx:j:~on', steps), T.line('mute', [[0, 0, 'hold'], [2400, 1, 'hold'], [2880, 0, 'hold']])] });
+      const [whole] = await T.render(p), f = T.freeze(p, 't1', await T.renderFreeze(p, 't1', { sampleRate: T.rate })), spec = T.frozen.liveDesk(f);
+      const [live] = await T.renderArr(T.frozen.liveArrangement(f), { ...f, strips: spec.strips, automation: spec.lanes }, T.frozen.liveMix(f));
+      // At the edges of the mute the frozen sound has no effect to wait for, so its curve of 3 ms is a millisecond off.
+      const parts = [0, 0.5, 1, 1.5, 2, 3.1, 3.5].map((t) => Math.round(T.apart(whole.subarray(t * T.rate, t * T.rate + 14000), live.subarray(t * T.rate, t * T.rate + 14000))));
+      const plain = T.song({ patch: T.synth('bass-reese', { ...T.clean, cutoff: 800 }), notes: [T.n(36, 0, 1800), T.n(48, 1900, 1800)] }), [bare] = await T.render(plain);
+      return { parts, moved: T.apart(whole, bare), muted: T.rms(whole, 2.55, 2.95) };
+    });
+    console.log('freeze', JSON.stringify(r));
+    for (const d of r.parts) expect(d).toBeLessThan(-100); expect(r.moved).toBeGreaterThan(-20); expect(r.muted).toBeLessThan(1e-5);
   });
 });

@@ -180,7 +180,8 @@ function release(s: Stroke) {
     drop(s); tell();
     return;
   }
-  if (s.samples && s.mode !== 'touch') { s.phase = 'latched'; tell(); return; }
+  // A switch is pressed and not held, so what it was set to stays, in Touch too.
+  if (s.samples && (s.mode !== 'touch' || isSwitch(s.target))) { s.phase = 'latched'; tell(); return; }
   if (s.samples) keep(s, engine.tick, true);
   else if (!told && known && s.mode === 'read') {
     told = true;
@@ -222,7 +223,7 @@ function watch() {
     // Up to the end of the loop when it turned there, and else to where it was last seen.
     const round = engine.round, end = !was ? tick : playing ? (round && tick < was.tick && round.end >= was.tick && round.end - was.tick < GLIDE * 2 ? round.end : was.tick) : off > LEAP ? was.tick : Math.max(was.tick, tick);
     const wrote = new Set<string>();
-    for (const s of strokes.values()) { keep(s, end, s.mode === 'touch'); if (s.samples && s.mode === 'write') wrote.add(s.channel); }
+    for (const s of strokes.values()) { keep(s, end, s.mode === 'touch' && !isSwitch(s.target)); if (s.samples && s.mode === 'write') wrote.add(s.channel); }
     flush();
     for (const s of [...strokes.values()]) {
       // What is still in the hand goes on in the next round.

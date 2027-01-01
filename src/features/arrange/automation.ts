@@ -4,7 +4,7 @@ import { effectOf } from '../../audio/fx/registry';
 import { formatParam, fromUnit } from '../../audio/fx/types';
 import { movable } from '../../audio/instruments';
 import { BLEND, SWITCH, type AutomationLane } from '../../state/daw';
-import { stripOf } from '../../state/mixer';
+import { hasStrip, stripOf } from '../../state/mixer';
 import type { Project } from '../../state/project';
 import { dbText, gainToPos, posToGain } from '../band/taper';
 import type { Span } from './layout';
@@ -18,7 +18,9 @@ export const blends = (type: string) => { const e = effectOf(type); return !!e &
 
 export function targetsOf(p: Project, channel: string): Target[] {
   const s = stripOf(p, channel), out: Target[] = [{ id: 'volume', name: 'Volume', group: 'Channel' }];
-  if (channel !== 'master') out.push({ id: 'pan', name: 'Pan', group: 'Channel' }, { id: 'mute', name: 'Mute', group: 'Channel' });
+  if (channel !== 'master') out.push({ id: 'pan', name: 'Pan', group: 'Channel' });
+  // A folder has the same button, and it mutes what is inside.
+  if (channel !== 'master' && hasStrip(p, channel)) out.push({ id: 'mute', name: 'Mute', group: 'Channel' });
   // Groups of an instrument have knobs of the same name, so the name says which one it is.
   const patch = p.tracks.find((t) => t.id === channel)?.patch, knobs = movable(patch);
   for (const d of knobs) out.push({ id: `inst:${d.id}`, name: knobs.some((x) => x !== d && x.name === d.name) ? `${d.group}, ${d.name}` : d.name, group: `Instrument: ${patch!.name}` });

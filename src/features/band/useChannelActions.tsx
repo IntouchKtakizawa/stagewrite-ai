@@ -21,7 +21,7 @@ import { CHAINS } from '../mixer/chains';
 import { copyChannel, useCopied } from '../mixer/clipboard';
 import { runBounce, useBounceJob } from '../mixer/bounceJob';
 import { fromRecipes, openInsert, preview } from '../mixer/inserts';
-import { showLine } from '../mixer/useAutomation';
+import { lineNow, moveControl, showLine } from '../mixer/useAutomation';
 import { setView } from '../mixer/view';
 import { ICONS, TrackIcon, type IconId } from './icons';
 import { openPattern } from './openPattern';
@@ -132,7 +132,12 @@ export function useChannelActions() {
   const recolour = (ids: readonly string[], colour: number) => update((prev) => ids.reduce((q, id) => paint(q, id, colour), prev));
   const move = (ids: readonly string[], by: 1 | -1, whole = false) => update((prev) => (ids.length === 1 && busOf(prev, ids[0]) ? moveBus(prev, ids[0], by) : stepChannels(prev, ids, by, whole)));
   /** Flip one channel, and bring all that are chosen with it to the same. */
-  const toggle = (id: string, what: 'mute' | 'solo') => update((prev) => setMany(prev, together(prev, id), what, !isOn(prev, id, what)));
+  const toggle = (id: string, what: 'mute' | 'solo') => {
+    // A line that mutes the channel, or is being recorded, takes the press of a key as it does that of the button.
+    const p = api.current(), on = lineNow(p, id, 'mute');
+    if (what === 'mute' && moveControl(api, id, 'mute', (on === null ? isOn(p, id, 'mute') : on >= 0.5) ? 0 : 1, true, toast)) return;
+    update((prev) => setMany(prev, together(prev, id), what, !isOn(prev, id, what)));
+  };
   const setAll = (ids: readonly string[], what: 'mute' | 'solo', on: boolean) => update((prev) => setMany(prev, ids, what, on));
   /** Hide channels from the timeline and the mixer. They go on playing. */
   const hide = (ids: readonly string[]) => {

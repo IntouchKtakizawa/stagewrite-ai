@@ -276,6 +276,8 @@ export class Desk {
   private blend(c: Channel, key: string, fx: FxNode, mix: number, moved: boolean): Blend | undefined {
     const { ctx } = this, now = ctx.currentTime;
     let b = c.blends.get(key);
+    // An effect that was made anew is not the one that this stands around.
+    if (b && b.fx !== fx) { for (const x of [b.input, b.wait, b.dry, b.wet, b.output]) x?.disconnect(); c.blends.delete(key); c.chain = '-'; b = undefined; }
     if (!b) {
       if (mix >= 1 && !moved) return undefined;
       const [input, dry, wet, output] = [0, 0, 0, 0].map(() => ctx.createGain());

@@ -143,7 +143,7 @@ function Controls({ place: { insert, channel }, effect, failure }: { place: Inse
         </div>
       )}
       <div className="fx-bar">
-        <Switch checked={power.on} label="On" onChange={power.press} />
+        <Switch checked={power.on} label="On" desc={power.held} onChange={power.press} />
         {advanced && <Seg label="Compare two settings" value={active} options={[{ value: 'A', label: 'A' }, { value: 'B', label: 'B' }]} onChange={compare} />}
         <MenuButton className="btn fx-presets" label={`Presets${chosen ? `: ${chosen}` : ''}`} items={presets}><span>{chosen ?? 'Presets'}</span></MenuButton>
         <MenuButton label="More about this effect" items={more}><IconMore size={16} /></MenuButton>

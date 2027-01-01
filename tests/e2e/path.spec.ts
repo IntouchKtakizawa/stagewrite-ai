@@ -8,12 +8,12 @@ const song = (page: Page) => storedSong<Song>(page);
 const panel = (page: Page) => page.locator('.fx-panel');
 const play = (page: Page) => page.locator('.t-btn.play').click();
 
-async function open(page: Page, level = 'studio') {
+async function open(page: Page, level = 'studio', over = {}) {
   const project = {
     schemaVersion: 5, id: 'e2e', name: 'Path', bpm: 120, genre: 'pop', playback: { drumsOn: false },
     tracks: [{ id: 't', name: 'Lead', instrument: 'piano', volume: 0.8, pan: 0, patch: { type: 'synth', preset: 'bass-reese', name: 'Reese', params: {} } }],
     strips: { t: { inserts: [{ id: 'i', type: 'limiter', on: true, params: {} }, { id: 'j', type: 'reverb', on: true, params: {} }], sends: [], output: 'master' } },
-    sections: [{ id: 's', name: 'A', repeat: 1, bars: 4, chords: [], notes: { t: [{ id: 'n', pitch: 48, start: 0, dur: 7000, vel: 90 }] } }], createdAt: 1, updatedAt: Date.now(),
+    sections: [{ id: 's', name: 'A', repeat: 1, bars: 4, chords: [], notes: { t: [{ id: 'n', pitch: 48, start: 0, dur: 7000, vel: 90 }] } }], createdAt: 1, updatedAt: Date.now(), ...over,
   };
   await page.addInitScript(([p, l]) => {
     if (sessionStorage.getItem('seeded')) return;
@@ -97,4 +97,31 @@ test('a knob of an instrument is recorded, and the list offers what can be moved
   const names = await page.getByLabel('Control to automate on Lead').locator('option').allTextContents();
   for (const n of ['Mute', 'Cutoff', 'Blend', 'On']) expect(names).toContain(n);
   expect(names).not.toContain('Voices');
+});
+
+test('in Touch a press of mute stays until the song stops, by button and by key', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: /^Automation of all channels/ }).click();
+  await page.getByRole('menuitemcheckbox', { name: /^Touch:/ }).click();
+  const mute = page.getByRole('group', { name: 'Lead', exact: true }).and(page.locator('.strip')).getByRole('button', { name: 'Mute Lead' });
+  await play(page); await page.waitForTimeout(600);
+  await mute.click(); await page.waitForTimeout(1200);
+  await expect(mute).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Alt+m');
+  await expect(mute).toHaveAttribute('aria-pressed', 'false');
+  await page.waitForTimeout(700); await play(page);
+  await expect.poll(async () => (await song(page)).automation[0]?.points.map((q) => q.value).filter((v, i, a) => v !== a[i - 1])).toEqual([0, 1, 0]);
+  expect((await song(page)).tracks[0].mute).toBe(false);
+  const at = (await song(page)).automation[0].points, from = at.find((q) => q.value === 1)!.tick;
+  expect(at.find((q) => q.value === 0 && q.tick > from)!.tick - from).toBeGreaterThan(900);
+});
+
+test('the button of a folder mutes what is inside, also while moves are kept', async ({ page }) => {
+  await open(page, 'studio', { stacks: [{ id: 'f', name: 'Box', colour: 1, closed: true }], looks: { t: { stack: 'f' } } });
+  await page.getByRole('button', { name: /^Automation of all channels/ }).click();
+  await page.getByRole('menuitemcheckbox', { name: /^Latch:/ }).click();
+  await play(page); await page.waitForTimeout(400);
+  await page.getByTitle('Mute the folder').click();
+  await expect.poll(async () => (await song(page)).tracks[0].mute).toBe(true);
+  expect((await song(page)).automation).toEqual([]);
 });
