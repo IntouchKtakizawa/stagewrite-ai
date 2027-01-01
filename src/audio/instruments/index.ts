@@ -4,7 +4,6 @@ import type { Patch, SynthPatch } from '../../state/daw';
 import type { Voice } from '../voices';
 import { startPad } from './pads';
 import { startSampler } from './sampler';
-import './recorded';
 import { getSet, loadSet, startSet } from './sets';
 import { filesOf, loadSound, nameOfRef, readySound, refsOf } from './sounds';
 import { prepareSynth, startSynth } from './synth';

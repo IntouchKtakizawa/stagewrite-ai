@@ -17,5 +17,8 @@ describe('the sound of a track in files for other programs', () => {
   it('is that of the band where no other sound is chosen, and drums for a kit', () => {
     expect(soundOf(newTrack('strings'))).toEqual({ name: 'String ensemble', program: 48 });
     expect(sound('kit-studio')).toEqual({ name: 'Dry studio', program: null });
+    expect(sound('recorded-epiano')).toEqual({ name: 'Recorded electric piano', program: 4 });
+    expect(sound('recorded-guitar')).toEqual({ name: 'Recorded clean guitar', program: 27 });
+    expect(sound('kit-recorded').program).toBeNull();
   });
 });

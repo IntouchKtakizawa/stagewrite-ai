@@ -56,7 +56,7 @@ for (const [name, folder] of ALL) test(`${name} is fetched when it is tried, hea
   expect(asked.filter((u) => u.includes(`/samples/${folder}/`))).toEqual([]);
   await entry.click();
   await expect(entry).toHaveAttribute('aria-current', 'true');
-  await expect(inst(page).locator('#inst-more')).toContainText(/[Rr]ecorded|recordings/);
+  await expect(inst(page).locator('#inst-more')).toContainText(/[Rr]ecord(ed|ing)/);
   await expect.poll(() => heard(page)).toBeGreaterThan(0.005);
   expect(asked.some((u) => u.includes(`/samples/${folder}/`))).toBe(true);
   await inst(page).getByRole('button', { name: 'New track' }).click();
@@ -82,21 +82,21 @@ test('without a connection it says so, both when tried and on a track, and comes
 test('a song with recorded instruments sounds the same for someone it is sent to', async ({ browser }) => {
   test.setTimeout(120_000);
   const one = await visitor(browser);
-  const made = await exportAs(one, /Song file/), file = JSON.parse(made.data.toString()) as Record<string, unknown>;
-  const song = (Array.isArray(file.songs) ? file.songs[0] : file.project ?? file) as { tracks: object[]; sections: { notes?: object }[]; schemaVersion: number };
   const note = (pitch: number, start: number, i: number) => ({ id: `n${i}`, pitch, start, dur: 400, vel: 90 });
-  const base = { ...song.tracks[0], instrument: 'epiano' };
+  const base = { instrument: 'epiano', volume: 0.8, pan: 0, mute: false, solo: false, clef: 'treble' };
+  const song: Record<string, unknown> = { id: 'rec', title: 'Recorded', bpm: 100, timeSig: { num: 4, den: 4 }, band: [], createdAt: 1, updatedAt: 1 };
   song.schemaVersion = 5;
   song.tracks = [{ ...base, id: 'keys', name: 'Keys', kind: 'instrument', patch: { type: 'samples', set: 'recorded-epiano', name: 'Recorded electric piano', params: {} } },
     { ...base, id: 'gtr', name: 'Guitar', kind: 'instrument', patch: { type: 'samples', set: 'recorded-guitar', name: 'Recorded clean guitar', params: {} } }];
-  song.sections[0].notes = { keys: [60, 64, 67].map((p, i) => note(p, 0, i)), gtr: [45, 52].map((p, i) => note(p, 960 * (i + 1), i + 9)) };
+  const notes = { keys: [60, 64, 67].map((p, i) => note(p, 0, i)), gtr: [45, 52].map((p, i) => note(p, 960 * (i + 1), i + 9)) };
+  song.sections = [{ id: 's', name: 'Verse', type: 'verse', bars: 2, repeat: 1, chords: [], notes }];
   const open = async (page: Page, name: string, buffer: Buffer) => {
     await page.keyboard.press('ControlOrMeta+i');
     await page.getByLabel('File to import').setInputFiles([{ name, mimeType: 'application/octet-stream', buffer }]);
     await page.getByRole('button', { name: 'Import', exact: true }).click();
     await expect(page.locator('dialog[open]')).toHaveCount(0);
   };
-  await open(one, 'song.json', Buffer.from(JSON.stringify(file)));
+  await open(one, 'song.json', Buffer.from(JSON.stringify(song)));
   const pack = await exportAs(one, /Package/), sound = await exportAs(one, /Audio/);
   const two = await visitor(browser);
   await open(two, pack.name, pack.data);
@@ -113,7 +113,6 @@ test('the recordings are credited in the settings', async ({ browser }) => {
   const page = await visitor(browser);
   await page.keyboard.press('ControlOrMeta+,');
   const list = page.locator('.set-licences');
-  if (!await list.isVisible()) await page.getByRole('button', { name: 'Settings' }).first().click();
   await list.locator('summary').click();
   await expect(list).toContainText('samples are from jRhodes3d - https://github.com/sfzinstruments/jlearman.jRhodes3d');
   await expect(list).toContainText('CC BY 4.0');

@@ -5,7 +5,9 @@
 import { audioKeys, contentId, dropAudio, readAudio, writeAudio, type AudioStore } from '../../state/assets';
 import type { SamplesPatch } from '../../state/daw';
 import { decode } from '../clips/buffers';
+import { SAMPLE_BASE } from '../samples';
 import type { Voice } from '../voices';
+import { RECORDED } from './recorded';
 import { startSampler } from './sampler';
 import { holdSound, readySound } from './sounds';
 import type { PatchNote } from './types';
@@ -37,7 +39,7 @@ export interface SampleSet {
   credit: string;
   /** It is a part of the app: nothing has to be installed, and every copy of StageWrite has it. */
   bundled?: boolean;
-  /** Address that the file names are added to. */
+  /** Address that the file names are added to. Empty for a set of the app, whose files are beside the other recordings. */
   base: string;
   files: readonly { name: string; bytes: number; /** First 32 hex digits of its SHA-256. Files of the app itself have none. */ hash?: string }[];
   zones: readonly SetZone[];
@@ -45,7 +47,7 @@ export interface SampleSet {
   params?: Readonly<Record<string, number>>;
 }
 
-const sets = new Map<string, SampleSet>();
+const sets = new Map<string, SampleSet>(RECORDED.map(({ set }) => [set.id, set]));
 /** Add a set to the list. Nothing is fetched until the user asks for it. */
 export function registerSet(s: SampleSet) { sets.set(s.id, s); return () => { sets.delete(s.id); }; }
 export const listSets = (): SampleSet[] => [...sets.values()];
@@ -99,7 +101,7 @@ async function fetchBundled(s: SampleSet, rate: number): Promise<boolean> {
   await Promise.all(Array.from({ length: AT_ONCE }, async () => {
     for (let f = todo.shift(); f && ok; f = todo.shift()) {
       try {
-        const r = await fetch(s.base + f.name, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+        const r = await fetch(SAMPLE_BASE + f.name, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
         if (!r.ok) throw new Error(f.name);
         holdSound(refOf(s.id, f.name), rate, await decode(await r.arrayBuffer(), rate));
       } catch { ok = false; }
