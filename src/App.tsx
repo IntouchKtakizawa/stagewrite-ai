@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { assetsPersist } from './state/assets';
-import { addBand, BAND_CHANNELS, decodeShare, emptyProject, isTouched, newProject, silentChords, useProject, type Project } from './state/project';
+import { addBand, BAND_CHANNELS, decodeShare, emptyProject, isTouched, newProject, withPlayers, silentChords, useProject, type Project } from './state/project';
 import { getSong, upsertSong, writeJournal, type StartReport } from './state/library';
 import { engine, type LoadResult, type TransportOptions } from './audio/engine';
 import { renderArrangement } from './audio/arrange';
@@ -256,8 +256,8 @@ export default function App({ report }: { report: StartReport }) {
   }), [api, p, section, track, flats, spell, diagram, toast, togglePlay, auditionChord]);
 
   // With few controls, a new song begins on the first screen, where the ways to begin are explained.
-  const newSong = useCallback(() => { if (getUi().level === 'simple') { setUi({ mode: 'start' }); return; } switchTo(newProject()); setUi({ mode: 'studio', fresh: 'chords' }); }, [switchTo]);
-  const newEmpty = useCallback(() => { switchTo(emptyProject()); setUi({ mode: 'studio', trackId: null, fresh: 'empty' }); }, [switchTo]);
+  const newSong = useCallback(() => { if (getUi().level === 'simple') { setUi({ mode: 'start' }); return; } switchTo(withPlayers(newProject())); setUi({ mode: 'studio', fresh: 'chords' }); }, [switchTo]);
+  const newEmpty = useCallback(() => { switchTo(withPlayers(emptyProject())); setUi({ mode: 'studio', trackId: null, fresh: 'empty' }); }, [switchTo]);
   useGlobalCommands({ studio, goToStart, newSong, newEmpty, theme, dark, setTheme, update: installUpdate });
 
   return (

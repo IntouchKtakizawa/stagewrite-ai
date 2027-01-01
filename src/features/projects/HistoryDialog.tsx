@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore, type FormEvent 
 import { setUi, useStudio } from '../../app/studio';
 import { IconPlay, IconStop, IconTrash } from '../../components/Icons';
 import { addSnapshot, AUTO_RECENT, damagedSongs, getSong, listSnapshots, OLDER_LABEL, removeSnapshot, subscribeLibrary, type Snapshot } from '../../state/library';
-import { FORMAT, formatOf } from '../../state/format';
+import { formatOf, OLD_FORMAT } from '../../state/format';
 import type { Project } from '../../state/project';
 import { useActions } from './actions';
 import { describeChanges } from './diff';
@@ -152,7 +152,7 @@ export function HistoryPanel({ songId, onClose }: { songId: string; onClose: () 
                 })}
               </ol>
             )}
-      {song && formatOf(song) === FORMAT && <div className="pj-history-note"><ForVersion4 song={song} /></div>}
+      {song && formatOf(song) > OLD_FORMAT && <div className="pj-history-note"><ForVersion4 song={song} /></div>}
       {song && <p className="pj-history-note">Automatic versions are kept like this: the last {AUTO_RECENT}, one for each day of the past month, and one for each week of the past year. Every version you name stays until you delete it. Restoring keeps the song as it is now as a version too.</p>}
     </div>
   );

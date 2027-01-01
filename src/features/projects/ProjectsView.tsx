@@ -5,8 +5,8 @@ import { MenuButton, MenuPopup, type MenuItem } from '../../components/Menu';
 import { Dialog, Seg, useMediaQuery } from '../../components/ui';
 import { IconFolder, IconHistory, IconMore, IconPlus, IconSearch, IconStar, IconTrash, IconLibrary, IconX } from '../../components/Icons';
 import { damagedSongs, getSong, loadFolders, loadLibrary, loadTrash, saveFolders, subscribeLibrary, unreadableCount, unreadableDump } from '../../state/library';
-import { FORMAT, formatOf } from '../../state/format';
-import { emptyProject, isTouched, LIMITS, newProject, type Project } from '../../state/project';
+import { formatOf, OLD_FORMAT } from '../../state/format';
+import { emptyProject, isTouched, LIMITS, newProject, withPlayers, type Project } from '../../state/project';
 import { InlineName } from '../band/InlineName';
 import { FILE_KINDS, saveFile } from '../io/saveFile';
 import { songCount, useActions, type SongFile } from './actions';
@@ -142,7 +142,7 @@ export function ProjectsView() {
     if (menu.kind === 'export') {
       const file = (id: SongFile, label: string): MenuItem => ({ id, label, run: () => { if (one) void act.exportSong(one, id); } });
       return [file('package', 'Package with sound files'), file('json', 'StageWrite song file'), file('midi', 'MIDI file'), file('musicxml', 'MusicXML score'),
-        ...(one && formatOf(one) === FORMAT ? [{ id: 'version-4', label: 'Copy for version 4…', rule: true, run: () => setForOlder(one.id) }] : [])];
+        ...(one && formatOf(one) > OLD_FORMAT ? [{ id: 'version-4', label: 'Copy for version 4…', rule: true, run: () => setForOlder(one.id) }] : [])];
     }
     if (inTrash) {
       return [
@@ -243,8 +243,8 @@ export function ProjectsView() {
           {rail && <><button type="button" className="btn ghost" disabled={!songs.length} onClick={() => { void act.backUpAll(); }}>Back up all</button><button type="button" className="btn ghost" onClick={() => openDialog('import')}>Import</button></>}
           {(!rail || prefs.layout === 'grid') && <MenuButton label="More" items={rail ? sortItems.map((m) => ({ ...m, rule: false })) : moreItems}><IconMore size={16} /></MenuButton>}
           <button type="button" className="btn" onClick={() => openDialog('new')}>{rail ? 'New from template' : 'Templates'}</button>
-          <button type="button" className="btn primary" onClick={() => { void act.start(newProject()); }}>New</button>
-          {!phone && <button type="button" className="btn" onClick={() => { void act.start(emptyProject()); }}>New empty</button>}
+          <button type="button" className="btn primary" onClick={() => { void act.start(withPlayers(newProject())); }}>New</button>
+          {!phone && <button type="button" className="btn" onClick={() => { void act.start(withPlayers(emptyProject())); }}>New empty</button>}
         </header>
 
         {unreadable > 0 && (

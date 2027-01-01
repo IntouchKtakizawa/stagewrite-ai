@@ -8,9 +8,10 @@ import { RECORDED_KITS } from '../audio/instruments/hits';
 import { DRUMS, KITS, kitPatch } from '../audio/instruments/kits';
 import { isPreset, PRESETS } from '../audio/instruments/presets';
 import { RECORDED } from '../audio/instruments/recorded';
-import { drumForVersion4, FORMAT, formatOf, forVersion4, NEW_EFFECTS, NEW_KITS, NEW_SOUNDS, newerParts, OLD_FORMAT, STAND_INS, stamped } from './format';
+import { drumForVersion4, FORMAT, formatOf, forVersion4, MIDDLE_FORMAT, NEW_EFFECTS, NEW_KITS, NEW_SOUNDS, newerParts, OLD_FORMAT, STAND_INS, stamped } from './format';
 import type { GenRecipe } from '../music/generate/types';
 import { newClip } from './daw';
+import { newPerformance } from './performance';
 import { newProject, newTrack } from './project';
 import { decodeShare, encodeShare, parseProject, type Project } from './schema';
 
@@ -58,6 +59,11 @@ const NEWER: Record<string, (p: Project) => Project> = {
   ...Object.fromEntries(Object.entries({ hits: [{ at: 0.5 }, { at: 1, hand: true }, { at: 1.5, off: true }], character: 'drums', formants: 0, dips: [{ start: 0.2, end: 0.5, db: -10 }] }).map(([k, v]) => [k, (p: Project) => ({ ...p, clips: [newClip({ id: 'c', trackId: 'keys', name: 'V', asset: 'a', start: 0, length: 2, [k]: v })] })])),
   drums: (p) => section({ drums: { ...p.playback.drums, kick: p.playback.drums.kick.map((x) => !x) } })(p),
 };
+/** The same for version 6. */
+const NEWEST: Record<string, (p: Project) => Project> = {
+  performance: (p) => ({ ...p, performance: { ...newPerformance(5), song: { preset: 'natural', params: { human: 80 } }, channels: { keys: { set: 'old' } }, sections: { [p.sections[0].id]: 0.5 } } }),
+  touch: (p) => section({ notes: { keys: [{ id: 'n', pitch: 60, start: 0, dur: 240, vel: 90, art: 'mute', string: 2, stroke: 'up', human: 0.5 }] } })(p),
+};
 
 describe('the format of a song', () => {
   it('stays that of version 4 for a song that version 4 can hold', () => {
@@ -65,9 +71,9 @@ describe('the format of a song', () => {
     expect(parseProject(plain())!.schemaVersion).toBe(OLD_FORMAT);
     expect(newerParts(plain())).toEqual([]);
   });
-  it.each(Object.entries(NEWER))('is the new one with %s, which is kept, named and left out of a copy for version 4', (_name, make) => {
+  it.each(Object.entries({ ...NEWER, ...NEWEST }))('is the new one with %s, which is kept, named and left out of a copy for version 4', (_name, make) => {
     const p = stamped(make(plain())), read = parseProject(JSON.parse(JSON.stringify(p)))!;
-    expect(p.schemaVersion).toBe(FORMAT);
+    expect(p.schemaVersion).toBe(_name in NEWEST ? FORMAT : MIDDLE_FORMAT);
     expect(read).toEqual(p);
     expect(newerParts(p)).toHaveLength(1);
     const old = forVersion4(p);
@@ -163,6 +169,6 @@ describe('the library', () => {
     await lib.upsertSong({ ...p, name: 'Newer', memo: 'xy', updatedAt: 40 });
     const kept = await lib.listSnapshots('song');
     expect(kept.map((s) => [s.label, s.kind, s.project.name, s.project.schemaVersion])).toEqual([[lib.OLDER_LABEL, 'named', 'Later', OLD_FORMAT]]);
-    expect((await page()).getSong('song')).toMatchObject({ name: 'Newer', memo: 'xy', schemaVersion: FORMAT });
+    expect((await page()).getSong('song')).toMatchObject({ name: 'Newer', memo: 'xy', schemaVersion: MIDDLE_FORMAT });
   });
 });

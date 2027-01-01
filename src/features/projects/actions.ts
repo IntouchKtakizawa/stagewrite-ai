@@ -6,7 +6,7 @@ import { renderArrangement } from '../../audio/arrange';
 import { buildMidi } from '../../audio/midi';
 import { uid } from '../../music/theory';
 import { asCopy, getSong, loadTrash, patchSongs, purgeSongs, removeSongs, restoreSongs, saveFolders, takenIds, upsertSong } from '../../state/library';
-import { isTouched, newProject, type Project } from '../../state/project';
+import { isTouched, newProject, withPlayers, type Project } from '../../state/project';
 import { assetsOf } from '../../state/daw';
 import { forVersion4 } from '../../state/format';
 import { packSong } from '../io/package';
@@ -64,7 +64,7 @@ export function makeActions({ api, toast }: Pick<Studio, 'api' | 'toast'>) {
     if (wasOpen) {
       // The last edits go into the bin with the song, then the editor lets go of it.
       await api.flush();
-      api.switchTo(newProject());
+      api.switchTo(withPlayers(newProject()));
     }
     if (!await removeSongs(ids)) {
       if (wasOpen) api.switchTo(getSong(wasOpen.id) ?? wasOpen);

@@ -11,11 +11,13 @@ import {
 } from '../audio/presets';
 import { barTicks, COMMON_TIME, PPQ, stepsPerBar, type TimeSignature } from '../music/timing';
 import { clampPitch, clampVel, MIN_NOTE_TICKS, sortNotes, type NoteEvent } from '../music/notes';
+import { parsePerformance, parseTouch, type Performance } from './performance';
 import { bool, isObj, listOf, num, oneOf, str, unit, within } from './parse';
 import { BAND_CHANNELS, cleanDaw, emptyDaw, parseDaw, parsePatch, type BandChannel, type DawState, type Patch } from './daw';
 import { formatOf, FORMAT } from './format';
 
 export * from './daw';
+export * from './performance';
 
 /** The newest song format this version can read. A song is saved in the oldest one that holds it: see `format.ts`. */
 export const SCHEMA_VERSION = FORMAT;
@@ -123,6 +125,8 @@ export interface Project extends DawState {
   activeSection: number;
   notes: string;
   playback: PlaybackSettings;
+  /** How it is played. Songs from before version 6 have none, and sound as they did then. */
+  performance?: Performance;
   /** Folder in the project browser; empty means none. */
   folder: string;
   favourite: boolean;
@@ -159,7 +163,7 @@ export function parseNote(x: unknown): NoteEvent | null {
   if (!isObj(x)) return null;
   const pitch = num(x.pitch), start = num(x.start), dur = num(x.dur);
   if (pitch === undefined || start === undefined || dur === undefined || start < 0 || start >= MAX_SECTION_TICKS || dur <= 0) return null;
-  return { id: str(x.id, 40, uid()), pitch: clampPitch(pitch), start: Math.round(start), dur: Math.min(MAX_SECTION_TICKS, Math.max(MIN_NOTE_TICKS, Math.round(dur))), vel: clampVel(num(x.vel) ?? 90) };
+  return { id: str(x.id, 40, uid()), pitch: clampPitch(pitch), start: Math.round(start), dur: Math.min(MAX_SECTION_TICKS, Math.max(MIN_NOTE_TICKS, Math.round(dur))), vel: clampVel(num(x.vel) ?? 90), ...parseTouch(x) };
 }
 
 function parseArp(x: unknown): Arp | null {
@@ -356,6 +360,7 @@ export function parseProject(x: unknown): Project | null {
   const createdAt = num(x.createdAt) ?? now;
   const len = num(x.length);
   const daw = (num(x.schemaVersion) ?? 0) >= 4 ? cleanDaw(parseDaw(x), tracks) : emptyDaw();
+  const performance = parsePerformance(x.performance, new Set([...BAND_CHANNELS, ...trackSeen]), new Set(sections.map((s) => s.id)));
   const song: Project = {
     ...daw,
     schemaVersion: SCHEMA_VERSION,
@@ -374,6 +379,7 @@ export function parseProject(x: unknown): Project | null {
     activeSection: Math.min(sections.length - 1, Math.max(0, Math.round(num(x.activeSection) ?? 0))),
     notes: typeof x.notes === 'string' ? x.notes.slice(0, LIMITS.notes) : '',
     playback: parsePlayback(x.playback, genre, timeSig),
+    ...(performance ? { performance } : {}),
     folder: typeof x.folder === 'string' ? x.folder.trim().slice(0, LIMITS.folder) : '',
     favourite: x.favourite === true,
     createdAt,

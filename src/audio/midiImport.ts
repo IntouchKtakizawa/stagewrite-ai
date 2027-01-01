@@ -3,7 +3,7 @@ import { BPM_MAX, BPM_MIN, clampBpm, uid, type ModeId } from '../music/theory';
 import { MIN_NOTE_TICKS, sortNotes, type NoteEvent } from '../music/notes';
 import { barsUntil, metreAt, metresFrom, snapToGrid, tickOfBar, type Metres } from '../music/metre';
 import { barTicks, COMMON_TIME, PPQ, sameTs, STEP_TICKS, stepsPerBar, tsLabel, type TimeSignature } from '../music/timing';
-import { newProject, newTrack } from '../state/project';
+import { newProject, withPlayers, newTrack } from '../state/project';
 import type { TempoPoint } from '../music/tempo';
 import { DAW_LIMITS, type Marker } from '../state/daw';
 import { sameKey } from '../state/keys';
@@ -300,7 +300,7 @@ export function importMidi(bytes: Uint8Array, fileName = 'Imported song'): Impor
   const key = signed.length > 1 || (signed[0] && !sameKey(signed[0].key, { tonic: 0, mode: 'major' })) ? signed[0].key
     : heard ?? { tonic: 0, mode: 'major' as ModeId };
 
-  const base = newProject();
+  const base = withPlayers(newProject());
   const title = file.titles[0] || (file.format === 0 ? file.parts[0].name : '') || fileName.replace(/\.[^.]+$/, '').trim() || 'Imported song';
   const { playback } = base;
   return {

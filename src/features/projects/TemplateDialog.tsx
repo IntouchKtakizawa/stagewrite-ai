@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { setUi, showEditor, useStudio } from '../../app/studio';
 import { IconPlay, IconStop } from '../../components/Icons';
 import { INSTRUMENT_INFO } from '../../audio/presets';
-import { LIMITS, type Project } from '../../state/project';
+import { LIMITS, withPlayers, type Project } from '../../state/project';
 import { listUserTemplates, putUserTemplates, removeUserTemplate, saveAsTemplate, songFrom, TEMPLATES, type UserTemplate } from '../../state/templates';
 import { useActions } from './actions';
 import { clock, factsOf, isSilent } from './facts';
@@ -12,7 +12,7 @@ import { usePreview } from './preview';
 import './projects.css';
 
 interface Choice { id: string; name: string; about: string; audio?: boolean; song: Project; own?: UserTemplate }
-const BUILT_IN: Choice[] = TEMPLATES.map((t) => ({ id: t.id, name: t.name, about: t.about, audio: t.kind === 'audio', song: t.build() }));
+const BUILT_IN: Choice[] = TEMPLATES.map((t) => ({ id: t.id, name: t.name, about: t.about, audio: t.kind === 'audio', song: withPlayers(t.build()) }));
 
 export function TemplateDialog({ onClose }: { onClose: () => void }) {
   const { project, api } = useStudio();

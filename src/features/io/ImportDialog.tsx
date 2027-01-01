@@ -1,3 +1,4 @@
+import { withPlayers } from '../../state/project';
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { setUi, useStudio } from '../../app/studio';
 import { layoutSong } from '../../audio/arrange';
@@ -201,7 +202,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
         toast(`${many(assets.length - left, 'track')} added, starting at bar 1`);
         onClose();
       } else {
-        const blank = songFrom(TEMPLATES.find((t) => t.id === 'audio')!.build(), title), now = Date.now();
+        const blank = songFrom(withPlayers(TEMPLATES.find((t) => t.id === 'audio')!.build()), title), now = Date.now();
         const base: Project = song ? { ...withFreshIds(song.songs, api.current())[0], name: title, createdAt: now, updatedAt: now + 1 } : { ...blank, tracks: [], strips: {} };
         const placed = placeAssets({ ...base, bpm: tempo.bpm }, assets, 0, null);
         left = assets.length - placed.ids.length;

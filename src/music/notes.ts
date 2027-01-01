@@ -1,7 +1,9 @@
 // Pure edits on lists of notes. Shared by the piano roll, the score, the inspector and the composer.
+import type { NoteTouch } from '../state/performance';
 import { MODES, uid, type ModeId } from './theory';
 
-export interface NoteEvent {
+/** Besides its place and pitch, a note may say how it is to be played: see `NoteTouch`. */
+export interface NoteEvent extends NoteTouch {
   id: string;
   /** MIDI note number, 0..127 (60 is middle C). */
   pitch: number;

@@ -10,7 +10,7 @@
 //
 // Songs from version 2 are copied, never moved: the old keys stay exactly as they were.
 import { memoryDb, openDb, StorageError, type Change, type Db, type StorageProblem } from './db';
-import { FORMAT, OLD_FORMAT, stamped } from './format';
+import { OLD_FORMAT, stamped } from './format';
 import { LIMITS, parseProject, type Project } from './schema';
 import { uid } from '../music/theory';
 
@@ -154,7 +154,7 @@ async function writeSongs(items: { song: Project; expected: number; viewOnly?: b
     store: 'songs', key: song.id, decide: (cur) => {
       const rev = revOf(cur);
       const keep = (v: Verdict) => { verdicts.set(song.id, v); return undefined; };
-      const put = (next: number) => { verdicts.set(song.id, 'saved'); written.set(song.id, next); if (cur !== undefined && formatIn(cur) <= OLD_FORMAT) older.set(song.id, cur); return record(song, next); };
+      const put = (next: number) => { verdicts.set(song.id, 'saved'); written.set(song.id, next); if (cur !== undefined && formatIn(cur) < stamped(song).schemaVersion) older.set(song.id, cur); return record(song, next); };
       if (cur === undefined) return expected ? keep('deleted') : put(1);
       if (rev !== expected || !revs.has(song.id)) {
         const there = parseProject(cur);
@@ -166,8 +166,8 @@ async function writeSongs(items: { song: Project; expected: number; viewOnly?: b
     },
   })),
   // The song as it was just before it first needed the new format, which an older StageWrite could not open.
-  ...items.filter(({ song }) => stamped(song).schemaVersion === FORMAT).map(({ song }): Change => ({
-    store: 'snapshots', key: `${song.id}:named:${'0'.repeat(15)}:format-${OLD_FORMAT}`,
+  ...items.filter(({ song }) => stamped(song).schemaVersion > OLD_FORMAT).map(({ song }): Change => ({
+    store: 'snapshots', key: `${song.id}:named:${'0'.repeat(15)}:format-${stamped(song).schemaVersion - 1}`,
     decide: () => (older.has(song.id) ? { songId: song.id, at: Date.now(), label: OLDER_LABEL, kind: 'named', project: older.get(song.id) } : undefined),
   })), ...more]);
   for (const { song } of items) {

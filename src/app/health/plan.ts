@@ -4,7 +4,9 @@
 import type { Arrangement } from '../../audio/arrange';
 import { getPreset } from '../../audio/instruments/presets';
 import { mixLevels } from '../../audio/mix';
-import type { Quality } from '../../audio/quality';
+import type { Quality as Settings } from '../../audio/quality';
+/** What can be made lighter without another set of recordings being fetched in the middle of a song. */
+type Quality = Pick<Settings, 'detail' | 'buffer'>;
 import { assetsOf, type Patch } from '../../state/daw';
 import { isFrozen } from '../../state/freeze';
 import { channelName, stripOf } from '../../state/mixer';
