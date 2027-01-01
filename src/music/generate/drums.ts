@@ -188,7 +188,7 @@ export function drumBars(ctx: Ctx, place: Place, seed: number, kit: readonly Pad
     let feet = read(away ? other : kick, b, low, level, seed);
     if (away && r() < v && !style.plays.drop) feet = [...feet, { note: low, at: choose([6, 7, 11, 14, 15], seed, 'extra', b % 8, again), vel: 88, prob: 1 }];
     if (set.style === 'house' || set.style === 'techno' || set.style === 'edm') if (away && v > 0.5) feet = [...feet, { note: low, at: choose([11, 14, 15], seed, 'push', b % 8), vel: 84, prob: 1 }];
-    if (place.kind === 'build') { out.push(tidy(buildBar(place, b, g.club ? read(FOUR[0], b, low, level, seed) : feet, set.style === 'techno' ? 0.55 : 1), pads, steps)); continue; }
+    if (place.kind === 'build') { out.push(tidy(buildBar(place, b, g.club ? read(FOUR[0], b, low, level, seed) : feet, ({ techno: 0.55, house: 0.65 } as Partial<Record<StyleId, number>>)[set.style] ?? 0.9), pads, steps)); continue; }
     const back = style.backbeat.filter((x) => Math.floor(x / 16) === b % 2).flatMap((x) => g.back.filter((_, i) => i === 0 || level > 0.62).map((note, i): Stroke => ({ note, at: x % 16, vel: (i ? 84 : 110) + (peak ? 6 : 0), prob: 1 })));
     let hats = read(hat, b, HAT, level, seed);
     // Strong passages also fill the gaps between the strokes of the hat.

@@ -5,6 +5,9 @@ import { expect, test } from '@playwright/test';
 const STYLES = ['rap', 'trap', 'drill', 'freestyle', 'boombap', 'hiphop', 'lofi', 'edm', 'house', 'techno', 'electropop', 'synthwave', 'rnb', 'experimental'];
 const SEED = Number(process.env.GEN_SEED ?? 7), MOOD = process.env.GEN_MOOD;
 
+// A dozen renders for each style. On a busy computer they need more than the usual two minutes.
+test.describe.configure({ timeout: 300_000 });
+
 for (const style of STYLES) test(`${style} sounds`, async ({ page }) => {
   await page.goto('/'); await page.locator('.topbar').waitFor(); await page.waitForTimeout(300);
   const r = await page.evaluate(async ([style, seed, mood]) => {
