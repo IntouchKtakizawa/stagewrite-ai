@@ -68,6 +68,23 @@ test('FLAC holds whole numbers only, and is named and tagged', async ({ page }) 
   expect((await hear(page, data)).seconds).toBeCloseTo(6, 3);
 });
 
+test('MP3 comes in four rates, is named and tagged, and lasts as long as the song', async ({ page }) => {
+  await open(page);
+  await choose(page, 'File type', 'MP3');
+  await expect(page.getByRole('button', { name: '24-bit' })).toHaveCount(0);
+  const sizes: number[] = [];
+  for (const rate of ['128', '320']) {
+    await page.getByRole('button', { name: new RegExp(`^${rate}`) }).click();
+    const { name, data } = await download(page);
+    expect(name).toBe('harbour.mp3');
+    expect(data.toString('latin1', 0, 3)).toBe('ID3');
+    expect(data.toString('latin1', 0, 400)).toContain('Harbour');
+    expect((await hear(page, data)).seconds).toBeCloseTo(6, 2);
+    sizes.push(data.length);
+  }
+  expect(sizes[1] / sizes[0]).toBeGreaterThan(2.3);
+});
+
 test('the loudness is measured, and says when the target is out of reach', async ({ page }) => {
   await open(page, { sections: ['Verse', 'Chorus'].map((name) => ({ id: name, name, chords: [], repeat: 1, bars: 1, notes: { a: [], b: [{ ...note(60, 0), dur: 60 }] } })), master: { volume: 1, style: 'clean' } });
   await page.getByRole('button', { name: 'Measure it' }).click();
@@ -121,7 +138,7 @@ test('without an encoder in the browser it says so and shares a FLAC', async ({ 
   await page.addInitScript(() => { delete (window as { AudioEncoder?: unknown }).AudioEncoder; });
   await open(page);
   await expect(page.getByText('This browser cannot make small files')).toBeVisible();
-  await expect(page.getByRole('group', { name: 'File type' }).getByRole('button')).toHaveText(['WAV', 'FLAC']);
+  await expect(page.getByRole('group', { name: 'File type' }).getByRole('button')).toHaveText(['WAV', 'FLAC', 'MP3']);
   expect((await download(page, 'Share song')).name).toBe('harbour.flac');
 });
 
