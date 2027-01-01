@@ -502,8 +502,9 @@ export async function cancelRecording(): Promise<void> {
 const wav = async (c: Captured) => (await encodeWav(c.channels, c.sampleRate, 24)).arrayBuffer();
 
 async function saveAsFile(pcm: Captured, name: string) {
-  const { FILE_KINDS, saveFile } = await import('../features/io/saveFile');
-  await saveFile(new Blob([await wav(pcm)], { type: 'audio/wav' }), `${name}.wav`, FILE_KINDS.wav);
+  const [{ FILE_KINDS }, { saveFile }] = await Promise.all([import('../features/io/fileNames'), import('../features/io/saveFile')]);
+  const outcome = await saveFile(new Blob([await wav(pcm)], { type: 'audio/wav' }), name, FILE_KINDS.wav);
+  if (outcome !== 'cancelled') say(`Recording ${outcome}.`);
 }
 const listed = (names: readonly string[]) => names.join(' and ');
 

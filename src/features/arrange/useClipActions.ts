@@ -25,7 +25,8 @@ import { useBlockActions } from '../band/useBlockActions';
 import { cutClip } from '../../audio/clips/cut';
 import { joinParts } from '../../audio/clips/join';
 import { importAudio, loadBuffer } from '../../audio/clips/buffers';
-import { download } from '../../audio/midi';
+import { FILE_KINDS } from '../io/fileNames';
+import { download } from '../io/saveFile';
 import { encodeWav } from '../../audio/wav';
 import { speedForTempo } from '../../state/clipTiming';
 import { analyseAsset, chopSample, openInSampler } from '../sampler/actions';
@@ -214,7 +215,7 @@ export function useClipActions(on?: Timeline) {
     try {
       const b = await loadBuffer(one, nativeOr(audioFile(one.asset).info?.sampleRate));
       if (!b) { toast('The file of this recording is not on this device.'); return; }
-      download(await encodeWav(cutClip(b, one), b.sampleRate, 24), `${one.name.replace(/[\\/:*?"<>|]/g, '-')}.wav`, 'audio/wav');
+      download(await encodeWav(cutClip(b, one), b.sampleRate, 24), one.name, FILE_KINDS.wav);
     } catch { toast('This recording could not be exported.', undefined, true); }
   };
 

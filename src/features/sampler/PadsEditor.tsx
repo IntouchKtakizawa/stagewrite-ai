@@ -11,7 +11,8 @@ import { updateTrack, type Project, type Track } from '../../state/project';
 import { addMarker, bankNotes, banksOf, dropPad, freeNote, markersOf, MAX_PADS, moveMarker, newPad, PAD_BASE, padsFromSlices, putPad, removeMarker, renderSlice, withPad, type Slice } from '../../state/slices';
 import { openPattern } from '../band/openPattern';
 import { gainToDb } from '../band/taper';
-import { FILE_KINDS, saveFile } from '../io/saveFile';
+import { FILE_KINDS, fileName } from '../io/fileNames';
+import { saveFile } from '../io/saveFile';
 import { ChopBar } from './ChopBar';
 import { Dial, Toggle } from './Dial';
 import { changeSound, importSounds, tempoOfSound, touchSound, useLibrary } from './library';
@@ -126,13 +127,17 @@ export function PadsEditor({ track, patch }: { track: Track; patch: PadsPatch })
     return out[0]?.length ? encodeWav(out, sound.buffer.sampleRate, 24) : null;
   };
   const pieceName = pad ? `${plainName(sound.info?.name ?? patch.name)} ${pad.name || `pad ${selected - PAD_BASE + 1}`}` : '';
-  const exportPiece = async () => { const wav = await piece(); if (!wav) toast('There is nothing on this pad to export.'); else if (await saveFile(wav, `${pieceName}.wav`, FILE_KINDS.wav).catch(() => 'failed') === 'failed') toast('The file could not be saved.'); };
+  const exportPiece = async () => {
+    const wav = await piece();
+    if (!wav) { toast('There is nothing on this pad to export.'); return; }
+    try { const outcome = await saveFile(wav, pieceName, FILE_KINDS.wav); if (outcome !== 'cancelled') toast(`Sound ${outcome}`); } catch { toast('The file could not be saved.'); }
+  };
   const keepPiece = async () => {
     setSaving(true);
     try {
       const wav = await piece();
       if (!wav) { toast('There is nothing on this pad to save.'); return; }
-      const r = await importSounds([new File([wav], `${pieceName}.wav`, { type: 'audio/wav' })], { category: 'One-Shots', folder: known?.meta.folder ?? '' });
+      const r = await importSounds([new File([wav], fileName(pieceName, FILE_KINDS.wav), { type: FILE_KINDS.wav.mime })], { category: 'One-Shots', folder: known?.meta.folder ?? '' });
       if (r.added.length) toast(`Saved “${pieceName}” in your sounds`); else sayImport(toast, r);
     } finally { setSaving(false); }
   };

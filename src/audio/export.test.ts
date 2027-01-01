@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { newInsert } from './fx/registry';
 import { renderArrangement } from './arrange';
-import { busesThatReact, partMix, partsDiffer, sourcesOf, stemNames, stemsOf } from './stems';
+import { busesThatReact, partMix, partsDiffer, sourcesOf, stemsOf } from './stems';
+import { FILE_KINDS, partNames } from '../features/io/fileNames';
 import { encodePcm, encodeWav, peakOf, wavBytes } from './wav';
 import { newClip } from '../state/daw';
 import { newProject, newTrack } from '../state/project';
@@ -67,7 +68,7 @@ describe('stems', () => {
   });
   it('have names that any system accepts, in order and all different', () => {
     const p = song({ tracks: [t('a', { name: 'A/B: "x"?' }), t('b', { name: 'a/b: "x"?' }), t('c', { name: '..' })], clips: ['a', 'b', 'c'].map((id) => newClip({ trackId: id, name: id, asset: 'a'.repeat(32), start: 0, length: 1 })) });
-    const names = stemNames(stemsOf(p, renderArrangement(p), 'tracks'), 'My/song');
+    const names = partNames(stemsOf(p, renderArrangement(p), 'tracks'), 'My/song', FILE_KINDS.wav);
     expect(new Set(names.map((n) => n.toLowerCase())).size).toBe(3);
     for (const n of names) expect(n).toMatch(/^\d\d [^<>:"/\\|?*]+\.wav$/);
   });

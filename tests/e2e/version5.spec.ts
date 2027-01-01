@@ -61,7 +61,7 @@ test('a song that needs version 5 says why, and gives a copy that version 4 open
   const waiting = page.waitForEvent('download');
   await dialog.getByRole('button', { name: 'Save a copy for version 4' }).click();
   const file = await waiting, data = await readFile(await file.path());
-  expect(file.suggestedFilename()).toMatch(/-version-4\.stagewrite$/);
+  expect(file.suggestedFilename()).toMatch(/ \(version 4\)\.stagewrite$/);
   // Songs are stored in a package as they are, so the number can be read in the file itself.
   const text = data.toString('latin1');
   expect(text).toMatch(/"schemaVersion":\s*4/);

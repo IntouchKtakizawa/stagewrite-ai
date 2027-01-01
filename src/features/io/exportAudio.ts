@@ -9,12 +9,13 @@ import { buildMidi } from '../../audio/midi';
 import { metresLabel } from '../../music/metre';
 import { mixLevels } from '../../audio/mix';
 import { renderPcm, tailOf, valid, type RenderOptions } from '../../audio/renderAudio';
-import { busesThatReact, partMix, stemNames, stemsOf, type StemKind } from '../../audio/stems';
+import { busesThatReact, partMix, stemsOf, type StemKind } from '../../audio/stems';
 import { peakOf, wavBytes, type BitDepth } from '../../audio/wav';
 import { tempoOf } from '../../music/tempo';
 import { MODES, noteName, prefersFlats } from '../../music/theory';
 import { sectionKey, type Project, type SongKey } from '../../state/schema';
-import { ArchiveWriter, ARCHIVE_MAX, tooLargeMessage } from './archive';
+import { ArchiveWriter, ARCHIVE_MAX, tooLargeMessage, type EntryName } from './archive';
+import { FILE_KINDS, fileName, partNames } from './fileNames';
 
 export interface AudioSettings {
   rate: 44100 | 48000;
@@ -62,7 +63,6 @@ export function lengthOf(p: Project, arr: Pick<Arrangement, 'total'>, s: Pick<Au
 /** Bytes a file takes. FLAC takes this at most and usually much less. */
 export const soundBytes = (seconds: number, { type = 'wav', rate, bits, kbps = 192 }: Pick<AudioSettings, 'type' | 'rate' | 'bits' | 'kbps'>) =>
   (isSmall(type) ? seconds * kbps * 125 : wavBytes(seconds, rate, type === 'flac' && bits === 32 ? 24 : bits));
-export const extensionOf = (type: SoundType = 'wav') => SOUND_FORMATS[type].extension;
 
 /** A sound that is ready to be written, as often as one likes. */
 export interface Mix extends Level { pcm: Float32Array<ArrayBuffer>[] }
@@ -140,7 +140,7 @@ export function sectionsOf(p: Pick<Project, 'sections'>, arr: Pick<Arrangement, 
  */
 export async function sectionFiles(mix: Mix, p: Project, arr: Arrangement, s: AudioSettings, only: ReadonlySet<string>, gain = 1, work: Work = {}): Promise<{ blob: Blob; count: number; peak: number | null }> {
   let peak: number | null = null;
-  const all = sectionsOf(p, arr), names = stemNames(all, p.name, extensionOf(s.type)), tempo = tempoOf(p), frame = (tick: number) => Math.round(tempo.seconds(tick) * s.rate);
+  const all = sectionsOf(p, arr), names = partNames(all, p.name, FILE_KINDS[s.type ?? 'wav']), tempo = tempoOf(p), frame = (tick: number) => Math.round(tempo.seconds(tick) * s.rate);
   const chosen = all.map((x, i) => ({ ...x, i })).filter((x) => only.has(x.id)), zip = new ArchiveWriter();
   for (const [n, x] of chosen.entries()) {
     const to = x.i === all.length - 1 ? mix.pcm[0].length : frame(x.end), pcm = mix.pcm.map((c) => c.slice(frame(x.start), to));
@@ -191,9 +191,9 @@ export async function renderStems(p: Project, arr: Arrangement, s: StemSettings,
   const files = stems.length + (s.extras ? 1 : 0), { music, tail } = lengthOf(p, arr, s), size = stemBytes(files, music + tail, s);
   // How large FLAC files get is only known once they are made.
   if (s.type !== 'flac' && size > ARCHIVE_MAX) throw new Error(`${tooLargeMessage(size)} Export a shorter range, or fewer bits.`);
-  const extension = extensionOf(s.type), zip = new ArchiveWriter(), names = stemNames(stems, p.name, extension).map((n, i) => (stems[i].inside ? `Inside other buses/${n}` : n));
+  const kind = FILE_KINDS[s.type ?? 'wav'], zip = new ArchiveWriter(), names: EntryName[] = partNames(stems, p.name, kind).map((n, i): EntryName => (stems[i].inside ? `Inside other buses/${n}` : n));
   const options = optionsOf(p, s, work), out: StemsResult = { blob: new Blob(), count: stems.length, peak: 0, loud: [] };
-  const add = async (i: number, name: string, title: string, o: Partial<RenderOptions>) => {
+  const add = async (i: number, name: EntryName, title: string, o: Partial<RenderOptions>) => {
     const step = (x: number) => work.onProgress?.((i + x) / files);
     // The same end for all of them, whatever effects each one has.
     const pcm = await renderPcm(arr, { ...options, tail, ...o, onProgress: (x) => step(x * 0.9) }), sound = await levelled(pcm, s.rate, work), peak = sound.peak * (s.gain ?? 1);
@@ -204,10 +204,10 @@ export async function renderStems(p: Project, arr: Arrangement, s: StemSettings,
   };
   for (const [i, stem] of stems.entries()) await add(i, names[i], stem.name, { project: stem.project, mix: stem.mix, whole: options.mix });
   if (s.extras) {
-    const beside = (what: string, end: string) => stemNames([{ name: what }], p.name.slice(0, 60), end)[0].replace(/^\d+ /, ''), mix = beside('Mix', extension);
+    const mix = fileName(p.name, kind, ' - Mix');
     await add(stems.length, mix, 'Mix', {});
     names.push(mix);
-    if (arr.notes.length) { const midi = beside('Notes', '.mid'); await zip.add(midi, buildMidi(arr, p), work.signal); names.push(midi); }
+    if (arr.notes.length) { const midi = fileName(p.name, FILE_KINDS.midi, ' - Notes'); await zip.add(midi, buildMidi(arr, p), work.signal); names.push(midi); }
   }
   await zip.add('Read me.txt', readMe(p, s, stems, names, all.length - stems.length), work.signal);
   out.blob = zip.finish();

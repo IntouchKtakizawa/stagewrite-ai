@@ -7,7 +7,8 @@ import { packLibrary, relinked, storeAssets, type PackageContents, type PackageR
 import { allSongs, backupJson, readSongsJson } from '../io/songFiles';
 
 const day = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-export const backupName = () => `stagewrite-backup-${day()}.json`;
+/** Without an ending: a backup with sound is another kind of file than one without. */
+export const backupName = () => `stagewrite-backup-${day()}`;
 
 /** An ordinary backup file, which any StageWrite can import, with the templates and folders added. */
 export async function fullBackup(open: Project): Promise<{ json: string; songs: number; templates: number }> {

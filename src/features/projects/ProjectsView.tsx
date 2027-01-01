@@ -8,7 +8,8 @@ import { damagedSongs, getSong, loadFolders, loadLibrary, loadTrash, saveFolders
 import { FORMAT, formatOf } from '../../state/format';
 import { emptyProject, isTouched, LIMITS, newProject, type Project } from '../../state/project';
 import { InlineName } from '../band/InlineName';
-import { FILE_KINDS, saveFile } from '../io/saveFile';
+import { FILE_KINDS } from '../io/fileNames';
+import { saveFile } from '../io/saveFile';
 import { songCount, useActions, type SongFile } from './actions';
 import { findIn, folderNames, songsIn, sortSongs, type FoundIn, type Place, type Sort, type SortKey } from './facts';
 import { HistoryPanel } from './HistoryDialog';
@@ -177,8 +178,8 @@ export function ProjectsView() {
   ]);
 
   const exportUnreadable = async () => {
-    const outcome = await saveFile(JSON.stringify(await unreadableDump(), null, 1), 'stagewrite-unreadable.json', FILE_KINDS.json);
-    if (outcome !== 'cancelled') toast('Saved. Nothing has been removed from this browser.');
+    const outcome = await saveFile(JSON.stringify(await unreadableDump(), null, 1), 'stagewrite-unreadable', FILE_KINDS.json);
+    if (outcome !== 'cancelled') toast(`Unreadable songs ${outcome}. Nothing has been removed from this browser.`);
   };
 
   const barButton = (kind: MenuKind, label: string) => <button type="button" className="btn ghost" aria-haspopup="menu" onClick={(e) => setMenu({ kind, ids: chosen.map((p) => p.id), at: e.currentTarget.getBoundingClientRect() })}>{label}</button>;

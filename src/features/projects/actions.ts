@@ -10,8 +10,9 @@ import { isTouched, newProject, type Project } from '../../state/project';
 import { assetsOf } from '../../state/daw';
 import { forVersion4 } from '../../state/format';
 import { packSong } from '../io/package';
-import { FILE_KINDS, saveFile, saveWork, type FileKind, type SaveOutcome } from '../io/saveFile';
-import { allSongs, backupJson, slug, songJson } from '../io/songFiles';
+import { FILE_KINDS, fileName, type FileKind } from '../io/fileNames';
+import { saveFile, saveWork, type SaveOutcome } from '../io/saveFile';
+import { allSongs, backupJson, songJson } from '../io/songFiles';
 import { toMusicXml } from '../io/musicxmlBridge';
 import { backupName, fullBackup, soundBackup } from './backup';
 import { noteBackup } from './autoBackup';
@@ -81,7 +82,7 @@ export function makeActions({ api, toast }: Pick<Studio, 'api' | 'toast'>) {
     };
   };
   const written = (outcome: SaveOutcome, what: string) => {
-    if (outcome !== 'cancelled') toast(`${what} ${outcome === 'saved' ? 'saved' : outcome === 'shared' ? 'shared' : 'downloaded'}`);
+    if (outcome !== 'cancelled') toast(`${what} ${outcome}`);
   };
   const file = async (make: () => string | Uint8Array<ArrayBuffer> | Promise<string>, name: string, kind: FileKind, what: string) => {
     try { const outcome = await saveFile(await make(), name, kind); written(outcome, what); return outcome !== 'cancelled'; } catch (e) { toast(`The file could not be made. ${(e as Error)?.message ?? ''}`.trim()); return false; }
@@ -175,15 +176,14 @@ export function makeActions({ api, toast }: Pick<Studio, 'api' | 'toast'>) {
     },
 
     exportSong(p: Project, as: SongFile) {
-      const name = slug(p.name) + FILE_KINDS[as].extension;
-      if (as === 'package') return packed(name, 'Package', () => packSong(p));
-      if (as === 'json') return file(() => songJson(p), name, FILE_KINDS.json, `Song file${noSound([p])}`);
-      if (as === 'midi') return file(() => buildMidi(renderArrangement(p), p) as Uint8Array<ArrayBuffer>, name, FILE_KINDS.midi, 'MIDI file');
-      return file(() => toMusicXml(p), name, FILE_KINDS.musicxml, 'Score');
+      if (as === 'package') return packed(p.name, 'Package', () => packSong(p));
+      if (as === 'json') return file(() => songJson(p), p.name, FILE_KINDS.json, `Song file${noSound([p])}`);
+      if (as === 'midi') return file(() => buildMidi(renderArrangement(p), p) as Uint8Array<ArrayBuffer>, p.name, FILE_KINDS.midi, 'MIDI file');
+      return file(() => toMusicXml(p), p.name, FILE_KINDS.musicxml, 'Score');
     },
-    exportForVersion4: (p: Project) => packed(`${slug(p.name)}-version-4${FILE_KINDS.package.extension}`, 'Copy for version 4', () => packSong(forVersion4(p))),
-    exportSongs: (songs: Project[]) => file(() => backupJson(songs), `stagewrite-${songs.length}-songs.json`, FILE_KINDS.json, `Backup of ${songCount(songs.length)}${noSound(songs) && ', without sound files'}`),
-    backUpWithSound: () => packed(backupName().replace('.json', FILE_KINDS.package.extension), WITH_SOUND, () => soundBackup(api.current())),
+    exportForVersion4: (p: Project) => packed(fileName(p.name, FILE_KINDS.package, ' (version 4)'), 'Copy for version 4', () => packSong(forVersion4(p))),
+    exportSongs: (songs: Project[]) => file(() => backupJson(songs), `stagewrite-${songs.length}-songs`, FILE_KINDS.json, `Backup of ${songCount(songs.length)}${noSound(songs) && ', without sound files'}`),
+    backUpWithSound: () => packed(backupName(), WITH_SOUND, () => soundBackup(api.current())),
     async backUpAll() {
       const b = await fullBackup(api.current()), lacks = noSound(allSongs(api.current())) && ', without sound files';
       const ok = await file(() => b.json, backupName(), FILE_KINDS.json, `Backup of ${songCount(b.songs)}${b.templates ? ` and ${b.templates} template${b.templates === 1 ? '' : 's'}` : ''}${lacks}`);
