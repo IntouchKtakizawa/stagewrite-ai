@@ -38,16 +38,18 @@ export function highpass(x, hz) {
 
 /**
  * First sample of a note: where it rises out of what was there before. `slow` is for bows and breath, whose
- * beginning is soft and must not be cut into.
+ * beginning is soft and must not be cut into. `hold` is how many samples it must have been quiet before: between
+ * two swings of a low string it is quiet as well.
  */
-export function onset(x, { slow = false, from = 0 } = {}) {
+export function onset(x, { slow = false, from = 0, hold = 0 } = {}) {
   const m = mono(x), e = envelope(m), hop = 64, start = Math.floor(from / hop);
   let top = 0, at = start;
   // The peak of the first second and a half decides, or the whole note when it grows slowly.
   for (let k = start; k < Math.min(e.length, start + Math.round(((slow ? 3 : 1.5) * RATE) / hop)); k++) if (e[k] > top) { top = e[k]; at = k; }
   const line = top * gain(slow ? -38 : -30);
-  let k = at;
-  while (k > start && e[k] > line) k--;
+  let k = at, low = 0;
+  for (; k > start; k--) { if (e[k] > line) low = 0; else if (++low * hop >= hold) break; }
+  k += Math.max(0, low - 1);
   return Math.max(from, k * hop - (slow ? 220 : 60));
 }
 /** Sample after which nothing is left but what the room does. */
@@ -70,12 +72,17 @@ export const hzOf = (midi) => 440 * 2 ** ((midi - 69) / 12);
  * Semitones, with fractions, at which a stretch sounds, looked for around `expect`, with how sure that is (0..1).
  * Without `expect` the whole range of music is searched.
  */
-export function pitchOf(m, from, seconds, expect, width = 1.5) {
+export function pitchOf(m, from, seconds, expect, width = 1.5, periods = 24) {
   const lo = expect === undefined ? 22 : expect - width, hi = expect === undefined ? 100 : expect + width;
   const longest = Math.ceil(RATE / hzOf(lo)), n = Math.min(Math.round(seconds * RATE), m.length - from - longest * 4 - 2);
   if (n < longest * 2) return { midi: expect ?? 0, sure: 0 };
-  // High notes are compared over several periods, or one sample would be a quarter of a semitone.
-  const many = Math.max(1, Math.min(24, Math.floor(RATE / 40 / (RATE / hzOf((lo + hi) / 2)))));
+  // High notes are compared over several periods, or one sample would be a quarter of a semitone. Eleven periods of
+  // one pitch are as long as twelve of another, so one period says first where to look.
+  const many = Math.max(1, Math.min(periods, Math.floor(RATE / 40 / (RATE / hzOf((lo + hi) / 2)))));
+  if (expect !== undefined && many > 1) {
+    const near = pitchOf(m, from, seconds, expect, width, 1), close = 12 * Math.log2(1 + 0.4 / many);
+    if (close < width) return pitchOf(m, from, seconds, near.midi, close, many);
+  }
   const score = (lag) => { let ab = 0, aa = 0, bb = 0; const step = n > 20000 ? 2 : 1; for (let i = 0; i < n; i += step) { const a = m[from + i], b = m[from + i + lag]; ab += a * b; aa += a * a; bb += b * b; } return ab / Math.sqrt(aa * bb + 1e-20); };
   const times = expect === undefined ? 1 : many, shortest = Math.max(2, Math.floor((RATE / hzOf(hi)) * times)), last = Math.ceil((RATE / hzOf(lo)) * times);
   let best = -1, at = shortest;
@@ -83,7 +90,7 @@ export function pitchOf(m, from, seconds, expect, width = 1.5) {
   for (let lag = shortest; lag <= last; lag++) { const v = score(lag); s[lag] = v; if (v > best) { best = v; at = lag; } }
   // Twice the period fits as well as the period itself: the shortest good one counts.
   if (expect === undefined) for (let lag = shortest + 1; lag < at; lag++) if (s[lag] > best * 0.94 && s[lag] >= s[lag - 1] && s[lag] >= (s[lag + 1] ?? -1)) { at = lag; break; }
-  const a = s[at - 1] ?? score(at - 1), b = s[at], c = s[at + 1] ?? score(at + 1), d = a - 2 * b + c, lag = at + (d ? (0.5 * (a - c)) / d : 0);
+  const a = s[at - 1] ?? score(at - 1), b = s[at], c = s[at + 1] ?? score(at + 1), d = a - 2 * b + c, lag = at + (d < 0 && b >= a && b >= c ? (0.5 * (a - c)) / d : 0);
   return { midi: 69 + 12 * Math.log2(RATE / (lag / times) / 440), sure: Math.max(0, best) };
 }
 
@@ -110,6 +117,28 @@ export function splitRun(x, count, { gapDb = -34, least = 0.35 } = {}) {
     if (!best || Math.abs(on.length - count) < Math.abs(best.length - count)) best = on;
   }
   throw new Error(`Found ${best?.length} notes where ${count} were expected.`);
+}
+
+/**
+ * Plucked notes of a recording from key `lo` to `hi`, found by where the level jumps and told apart by their pitch:
+ * key to [from, to] in samples. For strings that ring into the next stroke, or strokes too soft to count by silence.
+ */
+export function strokesOf(x, lo, hi) {
+  const hop = 441, m = highpass(x, 60)[0], d = Array.from(envelope(m, hop, 1764), db), top = Math.max(...d);
+  let best = new Map();
+  for (const [jump, floor, clear] of [[8, -34, 0.9], [6, -38, 0.9], [5, -44, 0.9], [5, -44, 0.7], [3.5, -48, 0.7]]) {
+    const on = [], found = new Map();
+    for (let k = 0; k < d.length - 8; k++) { const was = k < 3 ? top + floor - jump : Math.max(...d.slice(Math.max(0, k - 12), k - 2)); if (d[k + 4] > top + floor && d[k + 4] - was > jump && (!on.length || k - on.at(-1) > 60)) on.push(k); }
+    const heard = on.map((k) => pitchOf(m, (k + 20) * hop, 0.4)), off = heard.filter((p) => p.sure > 0.9).map((p) => p.midi - Math.round(p.midi)).sort((a, b) => a - b), out = off[off.length >> 1] ?? 0;
+    heard.forEach((p, i) => {
+      // A soft note can be heard an octave low.
+      const tone = p.midi - out < lo - 0.5 ? p.midi + 12 : p.midi, key = Math.round(tone - out), from = Math.max(0, on[i] * hop - 1500), to = i + 1 < on.length ? on[i + 1] * hop - 1400 : m.length, was = found.get(key);
+      if (p.sure > clear && Math.abs(tone - out - key) < 0.35 && key >= lo && key <= hi && (!was || to - from > was[1] - was[0])) found.set(key, [from, to]);
+    });
+    if (found.size > best.size) best = found;
+    if (best.size === hi - lo + 1) break;
+  }
+  return best;
 }
 
 /**
