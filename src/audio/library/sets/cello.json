@@ -1,0 +1,55 @@
+{
+ "id": "cello",
+ "rev": 1,
+ "name": "Solo cello",
+ "short": "Cello",
+ "family": "strings",
+ "about": "One cello played by Kamila Borowiak: long bows, short bows and plucked strings. She plays the long notes without vibrato, which leaves room for more or less of it.",
+ "tags": [
+  "solo",
+  "acoustic",
+  "classical",
+  "cinematic"
+ ],
+ "range": [
+  36,
+  88
+ ],
+ "home": 55,
+ "like": "strings",
+ "gm": 42,
+ "limits": "Plucked notes were recorded up to C5. Higher ones are tuned from there.",
+ "articulations": [
+  "sustain",
+  "pizzicato",
+  "staccato"
+ ],
+ "layers": 3,
+ "robins": 1,
+ "recordings": 133,
+ "spacing": 3,
+ "bytes": [
+  3403504,
+  6795477,
+  9623257
+ ],
+ "source": {
+  "title": "Bigcat cello",
+  "author": "Karoryfer Samples and bigcat, played by Kamila Borowiak",
+  "url": "https://github.com/sfzinstruments/karoryfer-bigcat.cello",
+  "version": "6fd75fbfc1db",
+  "licence": "CC0-1.0",
+  "credit": "Bigcat cello by Karoryfer Samples and bigcat",
+  "changes": "Down bows in three of four loudnesses. Shortened, tuned and evened out. Long notes are blended into themselves so that they can be held. Stored as FLAC with 14 bits."
+ },
+ "sound": {
+  "level": 0,
+  "release": 0.25,
+  "sense": 18,
+  "legato": [
+   0.12,
+   0.05
+  ],
+  "voices": 12
+ }
+}
