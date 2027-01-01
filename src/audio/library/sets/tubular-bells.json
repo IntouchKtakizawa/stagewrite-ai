@@ -1,0 +1,50 @@
+{
+ "id": "tubular-bells",
+ "rev": 1,
+ "name": "Tubular bells",
+ "short": "Tubular",
+ "family": "bell",
+ "about": "Orchestral chimes struck with a mallet, left to ring.",
+ "tags": [
+  "orchestral",
+  "cinematic",
+  "christmas",
+  "acoustic"
+ ],
+ "range": [
+  57,
+  80
+ ],
+ "home": 67,
+ "like": "vibraphone",
+ "gm": 14,
+ "articulations": [
+  "sustain"
+ ],
+ "layers": 2,
+ "robins": 1,
+ "recordings": 22,
+ "spacing": 2,
+ "bytes": [
+  1220838,
+  3898069,
+  5344852
+ ],
+ "source": {
+  "title": "Versilian Community Sample Library: Tubular Bells 2",
+  "author": "Versilian Studios",
+  "url": "https://github.com/sgossner/VCSL",
+  "version": "7f9e4b50cf48",
+  "licence": "CC0-1.0",
+  "credit": "Tubular bells from the Versilian Community Sample Library",
+  "changes": "Tuned by their strike note, cut after ten seconds, in mono, evened out and stored as 16-bit FLAC."
+ },
+ "sound": {
+  "level": -7.5,
+  "borrow": true,
+  "release": 1.2,
+  "rings": true,
+  "sense": 28,
+  "voices": 24
+ }
+}

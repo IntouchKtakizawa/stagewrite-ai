@@ -1,0 +1,74 @@
+{
+ "id": "xylophone",
+ "source": {
+  "title": "University of Iowa Musical Instrument Samples: Xylophone, hard rubber mallets",
+  "author": "Lawrence Fritts, Electronic Music Studios, University of Iowa",
+  "url": "https://theremin.music.uiowa.edu/MIS.html",
+  "version": "pre-2012",
+  "licence": "Iowa MIS",
+  "credit": "Xylophone from the University of Iowa Electronic Music Studios",
+  "changes": "Every third key cut out of runs, tuned, evened out and stored as 16-bit FLAC."
+ },
+ "files": {
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Xylophone/xylophone.hardrubber.mf.F4B4.aif": {
+   "sha256": "cc2280fac6ba9d4f173b27c1adc63da6f4bc3d0e4d3a5a87977636b937eb19d8",
+   "bytes": 4213396
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Xylophone/xylophone.hardrubber.mf.C5B5.aif": {
+   "sha256": "5c4b667c35ea9f787b3d6e4ff3c2375c19f99593f8518f00564e8215b12cf2aa",
+   "bytes": 5812606
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Xylophone/xylophone.hardrubber.mf.C6B6.aif": {
+   "sha256": "0a1bbb831b3085f0a9c810c39fc5ee88194bc7bde8884bf98d2b5df64fc3cdb9",
+   "bytes": 3776290
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Xylophone/xylophone.hardrubber.mf.C7B7.aif": {
+   "sha256": "7adfb3ad1d8e82281494b15318c215f69389a6f36a7d4bbd8cc693ed95d0326f",
+   "bytes": 3467920
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Xylophone/xylophone.hardrubber.mf.C8.aif": {
+   "sha256": "348bf65f366bf3b1866c555e8aacaaaa1fe00f6ae1e73af0438f354ecb0a35aa",
+   "bytes": 131656
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Xylophone/xylophone.hardrubber.ff.F4B4.aif": {
+   "sha256": "6687f5bffb1deabc39fe59723e4afc2190df84a2ee9d94eb6b526dd60c06a711",
+   "bytes": 4289038
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Xylophone/xylophone.hardrubber.ff.C5B5.aif": {
+   "sha256": "9f855628613aa7c1954bb9f5992b11c406f7faad1aa35e9bba9b5bf90813a76a",
+   "bytes": 6334666
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Xylophone/xylophone.hardrubber.ff.C6B6.aif": {
+   "sha256": "c49b2ca3a99cfebea113fcadeb5feac10ecd22c1a70ea9f465e7e795c859cfcf",
+   "bytes": 6355174
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Xylophone/xylophone.hardrubber.ff.C7B7.aif": {
+   "sha256": "e8ad42e0cfaa55d5d8b06960f75dcf3e4a43f7aed0195feec1a1b3b21b027a20",
+   "bytes": 5135878
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Xylophone/xylophone.hardrubber.ff.C8.aif": {
+   "sha256": "182dab5fd74cd3e78b71e7f3149379d9f5ed430d0fe452176865ec4a80506e03",
+   "bytes": 385066
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Xylophone/xylophone.hardrubber.pp.F4B4.aif": {
+   "sha256": "9be4bbc66c68cae62bd0364b6d68d8603d32405caf381a02baae398bdc5c4b91",
+   "bytes": 3476320
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Xylophone/xylophone.hardrubber.pp.C5B5.aif": {
+   "sha256": "e98587993f82671a0ae7fcf5e70c3eedc9179c03a43c55966595b46fecffab30",
+   "bytes": 5229964
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Xylophone/xylophone.hardrubber.pp.C6B6.aif": {
+   "sha256": "da2db910b1c2dd6e4bd79627c74cd228a8b713c16fb92dfdb226910123f18982",
+   "bytes": 3277768
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Xylophone/xylophone.hardrubber.pp.C7B7.aif": {
+   "sha256": "36977ce3b30ef5fbdf0f0921035189131e7998c514dfbdf681d9eeff175d9bb6",
+   "bytes": 3131788
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Percussion/Xylophone/xylophone.hardrubber.pp.C8.aif": {
+   "sha256": "dc0132a099fa88561000880a5ff99881b7ee222e475d0dc3c3e241597201520e",
+   "bytes": 219982
+  }
+ }
+}

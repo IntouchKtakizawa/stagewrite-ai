@@ -1,18 +1,23 @@
 // Which format a song is saved in. A song only gets the number of a newer format when it holds something
 // that an older StageWrite would lose, so most songs go on opening in version 4, and a copy without the
 // new parts can be made for the rest.
+import { infoOf } from '../audio/library/catalogue';
 import { isHit, synthesisedFor } from '../audio/instruments/hits';
+import { KITS, kitPatch } from '../audio/instruments/kits';
 import type { InstrumentId } from '../audio/presets';
 import type { TimeSignature } from '../music/timing';
 import { BLEND, SWITCH, type AudioClip, type AutomationLane, type DawState, type Pattern } from './daw';
+import { hasTouch } from './performance';
 import type { Project, Section, Track } from './schema';
 
 /** The newest format. */
-export const FORMAT = 5;
+export const FORMAT = 6;
+/** Songs without a performance are still written so that version 5 opens them. */
+export const MIDDLE_FORMAT = 5;
 /** The oldest one that is still written. */
 export const OLD_FORMAT = 4;
 
-type Song = Pick<Project, 'tracks' | 'sections' | 'timeSig' | 'playback'> & Omit<DawState, 'buses' | 'markers' | 'master' | 'freezes'>;
+type Song = Pick<Project, 'tracks' | 'sections' | 'timeSig' | 'playback' | 'performance'> & Omit<DawState, 'buses' | 'markers' | 'master' | 'freezes'>;
 
 /** Effects and synth sounds that version 4 does not have. It passes the sound by, or plays a plain synth instead. */
 export const NEW_EFFECTS: ReadonlySet<string> = new Set(['graphiceq', 'dynamiceq', 'denoise', 'vocoder', 'shifter', 'tapedelay']);
@@ -46,6 +51,9 @@ function oldDrums(t: Track): Track {
 }
 
 /** Instruments recorded note by note, with the built-in one that a copy for version 4 plays instead. */
+const likeOf = (set: string) => { const like = infoOf(set)?.like; return like === 'drums' ? undefined : like; };
+/** The kit of version 4 that is nearest to recorded drums. Every other set gets the plain one. */
+const KIT_LIKE: Readonly<Record<string, string>> = { 'kit-brush': 'brushes', percussion: 'hands' };
 export const STAND_INS: Readonly<Record<string, InstrumentId>> = { 'recorded-epiano': 'epiano', 'recorded-guitar': 'guitar-clean' };
 
 /** A compressor that listens only to the low end of what moves it. */
@@ -59,7 +67,8 @@ const newRecording = (t: Track) => t.patch?.type === 'samples' || (t.patch?.type
 const plainSound = (t: Track): Partial<Track> => {
   const { patch } = t;
   if (patch?.type === 'pads') return newRecording(t) ? { patch: { ...patch, pads: patch.pads.map((x) => ({ ...x, sound: synthesisedFor(x.sound) })) } } : {};
-  return patch?.type === 'samples' ? { patch: null, instrument: STAND_INS[patch.set] ?? t.instrument } : patch?.type === 'zones' || newSound(t) ? { patch: null } : {};
+  if (patch?.type === 'samples' && infoOf(patch.set)?.like === 'drums') return { kind: 'drum', patch: kitPatch(KITS.find((k) => k.id === (KIT_LIKE[patch.set] ?? 'studio'))!) };
+  return patch?.type === 'samples' ? { patch: null, instrument: STAND_INS[patch.set] ?? likeOf(patch.set) ?? t.instrument } : patch?.type === 'zones' || newSound(t) ? { patch: null } : {};
 };
 const newInTrack = (t: Track) => !!t.arp || t.bend !== undefined || t.patch?.type === 'zones' || newSound(t) || newDrum(t) || newRecording(t);
 const newInSection = (s: Section) => !!(s.key || s.drums || s.controls || s.colour !== undefined || s.timeSig?.groups);
@@ -69,9 +78,15 @@ const comped = (c: AudioClip) => !!c.takes && c.take !== undefined;
 const movedSteps = (x: Pattern) => x.lanes.some((l) => l.swing !== undefined || l.steps.some((s) => !!s.shift || !!s.pitch || !!s.pan));
 const plainTs = ({ groups: _g, ...ts }: TimeSignature): TimeSignature => ts;
 
+/** Recorded instruments that version 5 has. It is silent for any other. */
+const SETS_OF_5: ReadonlySet<string> = new Set(['recorded-epiano', 'recorded-guitar']);
+/** Version 5 would play it with other sounds, or lose how it is played. */
+const since6 = (p: Song) => !!p.performance || p.tracks.some((t) => t.patch?.type === 'samples' && !SETS_OF_5.has(t.patch.set)) || p.sections.some((s) => Object.values(s.notes).some((l) => l.some(hasTouch)));
+
 /** What in a song version 4 would lose, in words for the user. */
 export function newerParts(p: Song): string[] {
   const out: string[] = [], add = (is: boolean, what: string) => { if (is) out.push(what); };
+  add(since6(p), 'how the song is performed, and the instruments recorded for version 6');
   add(p.band.length < 3, 'deleted chords, bass or drums, which come back muted');
   add(p.order.length > 0, 'the order of the channels');
   add(Object.keys(p.looks).length > 0 || p.stacks.length > 0, 'folders, icons and hidden tracks');
@@ -113,7 +128,7 @@ export function formatOf(p: Song): number {
   const newer = p.band.length < 3 || !!p.timeSig.groups || p.order.length > 0 || p.stacks.length > 0 || !!p.memo || !!p.recipe || !!p.playback.pan || p.tracks.some(newInTrack) || p.sections.some(newInSection)
     || p.blocks.some((b) => !!b.lead) || Object.keys(p.looks).length > 0 || p.tempo.some((t) => t.glide) || Object.values(p.strips).some((s) => !!s.trim || !!s.invert || !!s.macros?.length || lowKey(s) || s.inserts.some((i) => i.mix !== undefined || NEW_EFFECTS.has(i.type)))
     || p.automation.some((l) => newLine(l) || l.points.some((q) => q.curve === 'slow' || q.curve === 'fast')) || p.patterns.some((x) => !!x.grid || x.lanes.some((l) => l.steps.some((s) => !!s.roll)) || movedSteps(x)) || p.clips.some((c) => comped(c) || shapedNew(c));
-  return newer ? FORMAT : OLD_FORMAT;
+  return since6(p) ? FORMAT : newer ? MIDDLE_FORMAT : OLD_FORMAT;
 }
 /** The same song with the right number on it. The same object when it was right already. */
 export const stamped = <T extends Project>(p: T): T => { const v = formatOf(p); return p.schemaVersion === v ? p : { ...p, schemaVersion: v }; };
@@ -122,7 +137,7 @@ export const stamped = <T extends Project>(p: T): T => { const v = formatOf(p); 
  * A copy that version 4 opens. What it has no place for is left out, and channels of the band that were
  * deleted come back muted, because version 4 always has them.
  */
-export function forVersion4({ gone: _taken, recipe: _how, ...p }: Project): Project {
+export function forVersion4({ gone: _taken, recipe: _how, performance: _played, ...p }: Project): Project {
   const { pan: _pan, ...playback } = p.playback, muted = { ...playback.mute };
   for (const c of ['chords', 'bass', 'drums'] as const) if (!p.band.includes(c)) muted[c] = true;
   const gone = Object.values(p.strips).flatMap((s) => s.inserts.filter((i) => NEW_EFFECTS.has(i.type)).map((i) => `fx:${i.id}:`));
@@ -137,6 +152,6 @@ export function forVersion4({ gone: _taken, recipe: _how, ...p }: Project): Proj
     tracks: p.tracks.map(({ arp: _a, bend: _b, ...t }) => oldDrums({ ...t, ...plainSound(t) })),
     // The parts go on sounding as they are. The takes they came from stay with them, muted.
     clips: p.clips.map(({ take: _t, piece: _p, hits: _h, character: _c, formants: _f, dips: _d, ...c }) => c),
-    sections: p.sections.map(({ key: _k, drums: _d, controls: _c, colour: _h, ...s }) => (s.timeSig ? { ...s, timeSig: plainTs(s.timeSig) } : s)),
+    sections: p.sections.map(({ key: _k, drums: _d, controls: _c, colour: _h, ...s }) => ({ ...s, ...(s.timeSig ? { timeSig: plainTs(s.timeSig) } : {}), ...(Object.values(s.notes).some((l) => l.some(hasTouch)) ? { notes: Object.fromEntries(Object.entries(s.notes).map(([id, l]) => [id, l.map(({ art: _art, string: _s, stroke: _st, human: _hu, ...n }) => n)])) } : {}) })),
   };
 }

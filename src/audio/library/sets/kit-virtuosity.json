@@ -1,0 +1,51 @@
+{
+ "id": "kit-virtuosity",
+ "rev": 1,
+ "name": "Studio kit",
+ "short": "Studio",
+ "family": "drums",
+ "about": "The house kit of a music shop in Boston, played with sticks by Austin McMahon and heard in stereo from one place in front of it.",
+ "tags": [
+  "acoustic",
+  "jazz",
+  "pop",
+  "rock",
+  "live"
+ ],
+ "range": [
+  35,
+  59
+ ],
+ "home": 38,
+ "like": "drums",
+ "gm": 0,
+ "limits": "Two toms were recorded. The others are these two, tuned higher or lower. There is no hand clap: its key plays the snare.",
+ "articulations": [
+  "sustain"
+ ],
+ "layers": 6,
+ "robins": 4,
+ "recordings": 171,
+ "spacing": 1,
+ "bytes": [
+  2432522,
+  11812738,
+  16056941
+ ],
+ "source": {
+  "title": "Virtuosity Drums",
+  "author": "Austin McMahon, Virtuosity Musical Instruments",
+  "url": "https://github.com/sfzinstruments/virtuosity_drums",
+  "version": "9f04cf9a7345",
+  "licence": "CC0-1.0",
+  "credit": "Virtuosity Drums, played by Austin McMahon",
+  "changes": "The middle pair of microphones. Strokes grouped by loudness, shortened, evened out and stored as FLAC with 14 bits."
+ },
+ "sound": {
+  "level": 3.5,
+  "release": 0.25,
+  "rings": true,
+  "sense": 28,
+  "voices": 32
+ }
+}

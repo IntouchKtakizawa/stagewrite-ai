@@ -1,0 +1,50 @@
+{
+ "id": "harp",
+ "rev": 1,
+ "name": "Concert harp",
+ "short": "Harp",
+ "family": "harp",
+ "about": "A pedal harp plucked with the fingers, at two loudnesses. Its strings ring on until they die away.",
+ "tags": [
+  "orchestral",
+  "acoustic",
+  "cinematic",
+  "classical"
+ ],
+ "range": [
+  24,
+  103
+ ],
+ "home": 65,
+ "like": "guitar-nylon",
+ "gm": 46,
+ "articulations": [
+  "sustain"
+ ],
+ "layers": 2,
+ "robins": 1,
+ "recordings": 45,
+ "spacing": 4,
+ "bytes": [
+  3845353,
+  8473059,
+  8473059
+ ],
+ "source": {
+  "title": "Versilian Community Sample Library: Concert Harp",
+  "author": "Versilian Studios",
+  "url": "https://github.com/sgossner/VCSL",
+  "version": "7f9e4b50cf48",
+  "licence": "CC0-1.0",
+  "credit": "Concert harp from the Versilian Community Sample Library",
+  "changes": "Tuned, shortened, evened out and stored as 16-bit FLAC."
+ },
+ "sound": {
+  "level": -11.5,
+  "borrow": true,
+  "release": 0.5,
+  "rings": true,
+  "sense": 26,
+  "voices": 48
+ }
+}

@@ -1,6 +1,7 @@
 // The mixing desk and the band of voices on it. The engine owns one for live playback and audio
 // export makes one on an offline context, so both share every level, limit and habit.
-import type { RenderedNote } from './arrange';
+import type { PerformedNote } from './performance/types';
+import { infoOf } from './library/catalogue';
 import type { Click } from '../music/metre';
 import { startClick, startDrum, startNote, type NoteSpec, type Voice } from './voices';
 import type { DrumVoice } from './presets';
@@ -44,10 +45,13 @@ export class Player {
   private clips = new Set<LiveClip>();
   private maxVoices: number;
   private random: () => number;
+  /** Recordings that it may use, when that is not for this device to say. */
+  private tier: 1 | 2 | 3 | undefined;
 
-  constructor(ctx: BaseAudioContext, opts: { maxVoices: number; random?: () => number; desk?: DeskSpec; mix?: Record<string, ChannelMix> }) {
+  constructor(ctx: BaseAudioContext, opts: { maxVoices: number; random?: () => number; tier?: 1 | 2 | 3; desk?: DeskSpec; mix?: Record<string, ChannelMix> }) {
     this.ctx = ctx;
     this.maxVoices = opts.maxVoices;
+    this.tier = opts.tier;
     this.random = opts.random ?? Math.random;
     this.mix = opts.mix ?? {};
     this.desk = new Desk(ctx, opts.desk, this.mix);
@@ -112,11 +116,13 @@ export class Player {
       if (start > time || end <= time + 0.03) continue;
       count++;
       // Low bass notes and drums carry the song, so they are taken last.
-      const score = start + (this.mix[l.channel]?.gain === 0 ? -1e6 : 0) + (l.tag || l.channel === 'bass' ? 1e6 : 0);
+      const score = start + (this.mix[l.channel]?.gain === 0 ? -1e6 : 0) + (l.tag || l.channel === 'bass' || this.isKit(l.channel) ? 1e6 : 0);
       if (score < best) { best = score; victim = l; }
     }
     if (count >= this.maxVoices) victim?.voice.stop(time);
   }
+
+  private isKit(channel: string): boolean { const p = this.patches[channel]; return channel === 'drums' || (p?.type === 'samples' && infoOf(p.set)?.family === 'drums'); }
 
   /** Null when the instrument's sample has not loaded. */
   note(n: NoteSpec, channel: string): Voice | null {
@@ -149,12 +155,15 @@ export class Player {
    * Play a note of an arrangement at `time`. Written notes stay exactly where they were put; with
    * `humanize`, the band is loosened up a little.
    */
-  perform(n: RenderedNote, time: number, o: { seconds: number; humanize: boolean; earliest: number; offset?: number }) {
-    const band = o.humanize && !o.offset && (n.channel === 'chords' || n.channel === 'bass' || n.channel === 'drums');
-    const t = Math.max(o.earliest, time + (o.offset ? 0 : n.delay ?? 0) + (band ? (this.random() - 0.5) * 0.014 : 0));
+  perform(n: PerformedNote, time: number, o: { seconds: number; humanize: boolean; earliest: number; offset?: number }) {
+    const patch = this.patches[n.channel], { play } = n;
+    if (play?.noise && o.offset) return;
+    const band = !play && o.humanize && !o.offset && (n.channel === 'chords' || n.channel === 'bass' || n.channel === 'drums');
+    // A note that is performed says itself when it falls. Joined half way, it is already where it is.
+    const t = Math.max(o.earliest, time + (o.offset ? 0 : play ? play.shift : n.delay ?? 0) + (band ? (this.random() - 0.5) * 0.014 : 0));
     const vel = band ? n.vel * (0.85 + this.random() * 0.15) : n.vel;
-    if (n.instrument === 'drums') this.drum(n.drum!, t, vel);
-    else if (this.patches[n.channel]) this.patchNote(this.patches[n.channel], { pitch: n.pitch, time: t, dur: o.seconds, vel, offset: o.offset, tune: n.tune, pan: n.pan }, n.channel, n.tick);
+    if (patch) this.patchNote(patch, { pitch: n.pitch, time: t, dur: o.seconds, vel, offset: o.offset, tune: n.tune, pan: n.pan, ...(play && { play }), ...(this.tier && { tier: this.tier }) }, n.channel, n.tick);
+    else if (n.instrument === 'drums') this.drum(n.drum!, t, vel);
     else this.note({ instrument: n.instrument, pitch: n.pitch, time: t, dur: o.seconds, vel, offset: o.offset }, n.channel);
   }
 

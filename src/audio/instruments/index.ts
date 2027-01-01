@@ -1,6 +1,9 @@
 // Sounds of tracks that have a patch: synthesisers, samplers, pads and drum kits.
 import { startZones } from './zones';
-import type { Patch, SynthPatch } from '../../state/daw';
+import { infoOf } from '../library/catalogue';
+import { warmLibrary } from '../library/load';
+import { startLibrary } from '../library/voice';
+import type { Patch, SamplesPatch, SynthPatch } from '../../state/daw';
 import type { Voice } from '../voices';
 import { startPad } from './pads';
 import { startSampler } from './sampler';
@@ -17,10 +20,11 @@ export { prepareSynth, synthParams } from './synth';
 
 /**
  * Get everything ready that these patches play. Returns what could not be loaded: ids of files of the
- * user, and names of sounds of the app (see isOfApp) or of a set that is not installed.
+ * user, and names of sounds of the app (see isOfApp) or of a set that is not installed. Instruments of the
+ * library are not among them: what they need depends on the notes, see library/load.ts.
  */
 export async function loadPatches(patches: readonly Patch[], ctx: BaseAudioContext): Promise<string[]> {
-  const refs = [...new Set(patches.flatMap(refsOf))], sets = patches.filter((p) => p.type === 'samples');
+  const refs = [...new Set(patches.flatMap(refsOf))], sets = patches.filter((p) => p.type === 'samples' && !infoOf(p.set)) as SamplesPatch[];
   const [sounds, gone] = await Promise.all([Promise.all(refs.map((r) => loadSound(r, ctx))), Promise.all(sets.map((s) => loadSet(s.set, ctx)))]);
   // Together they may be more than is held, and one that had to go again is as silent as one that never came.
   return [...refs.filter((r, i) => !sounds[i] || !readySound(r, ctx.sampleRate)).map(nameOfRef), ...sets.filter((_, i) => !gone[i]).map((s) => (getSet(s.set)?.bundled ? `set:${s.set}` : s.name))];
@@ -54,6 +58,7 @@ export async function prepareNotes(patches: Readonly<Record<string, Patch>>, not
 
 /** Get a patch ready to be played by hand: its sounds, and every key of a keyboard from the middle outwards. */
 export async function warmPatch(patch: Patch, ctx: BaseAudioContext): Promise<void> {
+  if (patch.type === 'samples' && infoOf(patch.set)) { await warmLibrary(patch.set, ctx); return; }
   await loadPatches([patch], ctx);
   if (patch.type === 'synth') await prepareNotes({ live: patch }, Array.from({ length: 61 }, (_, i) => ({ tick: Math.abs(i - 24) + 1, pitch: 36 + i, channel: 'live' })), 0, 0, ctx.sampleRate);
 }
@@ -64,7 +69,7 @@ export function startPatch(ctx: BaseAudioContext, dest: AudioNode, patch: Patch,
     case 'synth': return startSynth(ctx, dest, patch, n);
     case 'sampler': return startSampler(ctx, dest, patch, n);
     case 'pads': return startPad(ctx, dest, patch, n);
-    case 'samples': return startSet(ctx, dest, patch, n);
+    case 'samples': return infoOf(patch.set) ? startLibrary(ctx, dest, patch, n) : startSet(ctx, dest, patch, n);
     case 'zones': return startZones(ctx, dest, patch, n);
   }
 }

@@ -229,6 +229,8 @@ test('G: the source of a sidechain is deleted, playback goes on, and undo joins 
 
 test('H: a song of version 4 opens, is used, saved, and opens again, and its old version is kept', async ({ browser }) => {
   const { page, errors } = await studio(browser);
+  // A new song has players, which version 4 knew nothing of.
+  await page.getByRole('button', { name: 'Sound as before version 6' }).click();
   await page.locator('.arr-head').getByRole('button', { name: 'Mute Bass' }).click();
   const version = async () => (await song(page) as unknown as { schemaVersion?: number }).schemaVersion;
   await expect.poll(version).toBe(4);

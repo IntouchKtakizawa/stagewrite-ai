@@ -6,18 +6,26 @@ import { changeQuality } from '../../app/health/fix';
 import { OutputDevice } from '../../app/health/OutputDevice';
 import { openHealth } from '../../app/health/store';
 import { ALL_SAMPLE_PATHS, engine, SAMPLE_BASE } from '../../audio/engine';
-import { useQuality } from '../../audio/quality';
+import { LIBRARY } from '../../audio/library/catalogue';
+import { LICENCE_NAMES, mustCredit } from '../../audio/library/facts';
+import { SAMPLE_CACHE } from '../../audio/library/packs';
+import { setQuality, useQuality, type Sounds } from '../../audio/quality';
 import { Seg, Switch } from '../../components/ui';
 import { IconX } from '../../components/Icons';
 import type { GridValue } from '../../music/timing';
 import { MASTER_DEFAULT, setMaster, useMaster } from '../band/master';
 import { setMotion, useMotion } from './motion';
 import { Row } from './Row';
+import { PackManager } from '../instruments/Packs';
 import { Storage } from './Storage';
 import './settings.css';
 
-// Must match the cache name used for samples in public/sw.js.
-export const SAMPLE_CACHE = 'stagewrite-samples-v1';
+const SOUNDS: { value: Sounds; label: string; about: string }[] = [
+  { value: 'light', label: 'Lightweight', about: 'Plays from the fewest recordings of each instrument, for older phones and computers.' },
+  { value: 'balanced', label: 'Balanced', about: 'Plays from more recordings where an instrument has them, with moderate use of memory.' },
+  { value: 'high', label: 'High', about: 'Plays from every recording an instrument has.' },
+  { value: 'studio', label: 'Studio', about: 'Plays from every recording and keeps twice as many in memory as High, so less is loaded again.' },
+];
 
 const GRID_VALUES: { value: GridValue; label: string }[] = [
   { value: '1/1', label: '1/1' }, { value: '1/2', label: '1/2' }, { value: '1/4', label: '1/4' }, { value: '1/4T', label: '1/4 triplet' }, { value: '1/8', label: '1/8' },
@@ -32,6 +40,8 @@ export function SettingsPanel({ prefs, onClose }: { prefs: Prefs; onClose: () =>
   const snap = useUi((s) => s.snap);
   const quality = useQuality(), busy = useRecording((r) => r.status === 'recording' || r.status === 'saving');
 
+  // The output stays as it is, so playback goes on while the other recordings arrive.
+  const changeSounds = (sounds: Sounds) => { setQuality({ sounds }); if (engine.playing) void engine.fetchAgain(); };
   return (
     <>
       <div className="sheet-head">
@@ -58,6 +68,12 @@ export function SettingsPanel({ prefs, onClose }: { prefs: Prefs; onClose: () =>
         <OfflineSounds />
       </section>
       <section className="set-group">
+        <h3>Recorded instruments</h3>
+        <Row label="Quality"><Seg value={quality.sounds} onChange={changeSounds} label="Quality of recorded instruments" options={SOUNDS.map(({ value, label }) => ({ value, label }))} /></Row>
+        <p className="set-note" role="status">{SOUNDS.find((s) => s.value === quality.sounds)!.about} Exports always use everything.</p>
+        <PackManager />
+      </section>
+      <section className="set-group">
         <h3>Editing</h3>
         <Row label="Note names"><Seg value={spelling} onChange={setSpelling} label="Note names" options={[{ value: 'auto', label: 'By key' }, { value: 'sharps', label: 'Sharps ♯' }, { value: 'flats', label: 'Flats ♭' }]} /></Row>
         <Row label="Note grid"><select className="select" aria-label="Note grid" value={grid} onChange={(e) => setUi({ grid: e.target.value as GridValue })}>{GRID_VALUES.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}</select></Row>
@@ -74,8 +90,9 @@ export function SettingsPanel({ prefs, onClose }: { prefs: Prefs; onClose: () =>
             <li>Recorded electric piano: samples are from <Out to="https://github.com/sfzinstruments/jlearman.jRhodes3d">jRhodes3d - https://github.com/sfzinstruments/jlearman.jRhodes3d</Out> by Jeffrey Learman, <Out to="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</Out>, shortened, tuned and levelled for this app. Your songs need no credit for it</li>
             <li>Recorded clean guitar: <Out to="https://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html">FreePats</Out>, CC0 1.0</li>
             <li>Recorded drums: <Out to="https://github.com/sfzinstruments/virtuosity_drums">Virtuosity Drums</Out>. Claps and shaker: <Out to="https://github.com/sgossner/VCSL">VCSL</Out>. Both CC0 1.0</li>
+            {LIBRARY.map((i) => <li key={i.id}>{i.name}: <Out to={i.source.url}>{i.source.title}</Out> by {i.source.author}. {mustCredit(i) ? <Out to={`https://creativecommons.org/licenses/by/${i.source.licence.slice(6)}/`}>{LICENCE_NAMES[i.source.licence]}</Out> : LICENCE_NAMES[i.source.licence]}. {i.source.changes}{i.source.credit && mustCredit(i) ? ` ${i.source.credit}` : ''}</li>)}
             <li>Ukulele: <Out to="https://github.com/freepats/ukulele1">FreePats ukulele1</Out> by Mateusz Dąbrowski, <Out to="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</Out></li>
-            <li>Drums: <Out to="https://github.com/teropa/drumkit#license">teropa/drumkit</Out>, with kick, snare and closed hi-hat by DWSD. CC BY and CC0</li>
+            <li>Drums: <Out to="https://github.com/teropa/drumkit#license">teropa/drumkit</Out>, with kick, snare and closed hi-hat by DWSD, <Out to="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</Out>. The others CC0</li>
             <li>Fonts: Fraunces, Instrument Sans, DM Mono and Bravura, SIL Open Font License 1.1</li>
             <li>React and VexFlow, MIT licence</li>
             <li><Out to={`${import.meta.env.BASE_URL}licences.txt`}>Full licence texts</Out></li>
@@ -141,11 +158,11 @@ function OfflineSounds() {
 
   return (
     <>
-      <Row label="Offline sounds">
-        {offline.state === 'done' ? <output>All {total} sound files are on this device</output>
-          : <button type="button" className="btn" onClick={() => { void cacheSounds(); }} disabled={offline.state === 'busy'}>{offline.state === 'busy' ? `Saving ${offline.done} of ${total}` : 'Save all sounds'}</button>}
+      <Row label="Basic sounds">
+        {offline.state === 'done' ? <output>All {total} files are on this device</output>
+          : <button type="button" className="btn" onClick={() => { void cacheSounds(); }} disabled={offline.state === 'busy'}>{offline.state === 'busy' ? `Saving ${offline.done} of ${total}` : 'Save for offline'}</button>}
       </Row>
-      {offline.state !== 'done' && <p className="set-note">Instruments load the first time you play them. Save them all to play without a connection.</p>}
+      {offline.state !== 'done' && <p className="set-note">The sounds from before version 6 load the first time you play them. Save them to play without a connection. Recorded instruments are saved one by one below.</p>}
       {offline.state === 'error' && <p role="alert" className="set-note bad">Some sounds could not be saved. Check your connection and try again.</p>}
     </>
   );

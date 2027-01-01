@@ -7,7 +7,7 @@ import { useActions } from '../features/projects/actions';
 import { songsIn, when } from '../features/projects/facts';
 import { readOpened } from '../features/projects/prefs';
 import { loadLibrary } from '../state/library';
-import { addBand, addTrack, emptyProject, startBand, type Project } from '../state/project';
+import { addBand, addTrack, emptyProject, startBand, withPlayers, type Project } from '../state/project';
 import { newAudioTrack } from '../state/clips';
 import './start.css';
 
@@ -18,7 +18,7 @@ interface Way { id: string; label: string; about: string; icon: ReactNode; run: 
 export function StartView() {
   const { api, openDialog } = useStudio(), act = useActions(), level = useLevel();
   const songs = loadLibrary(), recent = useMemo(() => songsIn([...songs], { kind: 'recent' }, readOpened()).slice(0, RECENT), [songs]);
-  const begin = (p: Project, then?: () => void) => { void act.start(p).then(then); };
+  const begin = (p: Project, then?: () => void) => { void act.start(withPlayers(p)).then(then); };
   /** What was chosen here was made by choosing, so it is kept, and is there again after a reload. */
   const made = (p: Project): Project => ({ ...p, updatedAt: Math.max(Date.now(), p.createdAt + 1) });
   const ways: Way[] = [

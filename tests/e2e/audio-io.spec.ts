@@ -126,7 +126,7 @@ test('exports MIDI and brings it back as a new song', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Première' })).toBeVisible();
   await confirmImport(page);
   const midi = await exportAs(page, /MIDI/);
-  expect(midi.name).toBe('première.mid');
+  expect(midi.name).toBe('Première.mid');
   await importFile(page, 'back.mid', midi.data);
   await expect(page.getByRole('heading', { name: 'Première' })).toBeVisible();
   await expect(page.getByRole('row', { name: /strings 0 String ensemble 2/ })).toBeVisible();
@@ -185,6 +185,7 @@ test('saves through the system dialog, and leaves no empty file when cancelled',
       const file = { name: suggestedName, bytes: 0, head: '', removed: false };
       log.push(file);
       return Promise.resolve({
+        name: suggestedName, getFile: () => Promise.resolve(new Blob([new Uint8Array(file.bytes)])),
         createWritable: () => Promise.resolve({ write: async (b: Blob) => { file.bytes = b.size; file.head = await b.slice(0, 4).text(); }, close: () => Promise.resolve() }),
         remove: () => { file.removed = true; return Promise.resolve(); },
       });

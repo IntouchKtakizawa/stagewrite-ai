@@ -8,7 +8,8 @@ import type { Arrangement, RenderedNote } from './arrange';
 import { BEND_RANGE, type ControlLine } from './controls';
 import { mixLevels } from './mix';
 import { soundOf } from './instruments/programs';
-import { INSTRUMENT_INFO, instrumentLabel, type DrumVoice } from './presets';
+import { chosenFor } from './library/assign';
+import type { DrumVoice } from './presets';
 
 const DRUM_NOTES: Record<DrumVoice | 'crash', number> = { kick: 36, snare: 38, hat: 42, open: 46, ride: 51, tom: 45, crash: 49 };
 /** The key that stands for a drum in a MIDI file and in the kits. */
@@ -114,7 +115,7 @@ export function keySignature(tonic: number, mode: ModeId): number {
   return fifths > 5 ? fifths - 12 : fifths;
 }
 
-export type MidiSong = Pick<Project, 'bpm' | 'timeSig' | 'tracks' | 'playback' | 'name'> & Partial<Pick<Project, 'tonic' | 'mode' | 'markers'>> & { sections?: readonly Pick<Section, 'name' | 'key'>[] };
+export type MidiSong = Pick<Project, 'bpm' | 'timeSig' | 'tracks' | 'playback' | 'name'> & Partial<Pick<Project, 'tonic' | 'mode' | 'markers' | 'performance'>> & { sections?: readonly Pick<Section, 'name' | 'key'>[] };
 
 export interface MidiOptions {
   /** Include the chords, bass and drums the band plays. On unless switched off. */
@@ -127,11 +128,13 @@ export function buildMidi(arr: Arrangement, song: MidiSong, { band = true }: Mid
   const byChannel = new Map<string, RenderedNote[]>();
   for (const n of arr.notes) { const l = byChannel.get(n.channel); if (l) l.push(n); else byChannel.set(n.channel, [n]); }
 
+  // Recordings that were chosen for the band are its instrument. The usual ones are those of the instrument it has.
+  const chords = soundOf({ instrument: song.playback.instrument, patch: chosenFor(song.performance, 'chords') }), bass = soundOf({ instrument: 'bass', patch: chosenFor(song.performance, 'bass') });
   /** `program` is null for drums. */
   const parts: { id: string; name: string; program: number | null }[] = [
     ...(band ? [
-      { id: 'chords', name: `Chords (${instrumentLabel(song.playback.instrument)})`, program: INSTRUMENT_INFO[song.playback.instrument].gm },
-      { id: 'bass', name: 'Bass', program: INSTRUMENT_INFO.bass.gm },
+      { id: 'chords', name: `Chords (${chords.name})`, program: chords.program },
+      { id: 'bass', name: 'Bass', program: bass.program },
       { id: 'drums', name: 'Drums', program: null },
     ] : []),
     ...noteTracks(song).map((t) => ({ id: t.id, name: t.name, program: soundOf(t).program })),
@@ -186,15 +189,4 @@ export function buildMidi(arr: Arrangement, song: MidiSong, { band = true }: Mid
     writeTrack(out, ev, total);
   }
   return out.done();
-}
-
-export function download(data: BlobPart, filename: string, type: string) {
-  const url = URL.createObjectURL(new Blob([data], { type }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }

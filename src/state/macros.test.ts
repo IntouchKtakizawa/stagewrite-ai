@@ -3,7 +3,7 @@ import { CHAINS, chainMacros } from '../audio/fx/chains';
 import { effectOf, newInsert } from '../audio/fx/registry';
 import { fromUnit } from '../audio/fx/types';
 import { macroRecipes, macrosOf, mapParam, mapRefusal, removeMacro, renameMacro, replaceChain, setRange, turnMacro, unmap } from './macros';
-import { FORMAT, formatOf, OLD_FORMAT } from './format';
+import { MIDDLE_FORMAT, formatOf, OLD_FORMAT } from './format';
 import { addBus, addInserts, copyStrip, pasteStrip, removeBus, removeInsert, restoreBus, setInput, stripOf } from './mixer';
 import { duplicateTrack, newProject, newTrack, type Project } from './project';
 import { parseProject } from './schema';
@@ -38,7 +38,7 @@ describe('macro knobs', () => {
     const twice = duplicateTrack(p, 'a'), copy = twice.tracks.find((t) => !['a', 'b'].includes(t.id))!.id;
     expect(stripOf(turnMacro(twice, copy, first(twice, copy).id, 0.7), copy).inserts[0].params.mix).toBeCloseTo(70, 6);
     const gone = removeInsert(p, 'r');
-    expect(formatOf(p)).toBe(FORMAT); expect(stripOf(gone, 'a').macros).toBeUndefined(); expect(formatOf(gone)).toBe(OLD_FORMAT);
+    expect(formatOf(p)).toBe(MIDDLE_FORMAT); expect(stripOf(gone, 'a').macros).toBeUndefined(); expect(formatOf(gone)).toBe(OLD_FORMAT);
   });
   it('are not heard when a control is added to one that is turned halfway', () => {
     const at = mapParam(song(), 'a', null, 'r', 'mix'), half = turnMacro(at, 'a', first(at).id, 0.5), both = mapParam(half, 'a', first(at).id, 'd', 'mix');

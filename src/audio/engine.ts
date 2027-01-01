@@ -9,7 +9,13 @@ import { clicksIn, countInOf, metreAt, type Click } from '../music/metre';
 import { barTicks, COMMON_TIME, pulseTicks, STEP_TICKS, type TimeSignature } from '../music/timing';
 import { TempoMap } from '../music/tempo';
 import type { AudioClip, Insert, Patch } from '../state/daw';
+import type { Track } from '../state/schema';
+import type { Performance } from '../state/performance';
 import { loadShapes, readySound } from './clips/buffers';
+import { DRUM_KEYS, recordedFor } from './library/assign';
+import { infoOf } from './library/catalogue';
+import { loadNote, prepareLibrary, releaseLines } from './library/load';
+import { byHand, performed } from './performance';
 import { isOfApp, loadPatches, prepareNotes } from './instruments';
 import type { PatchNote } from './instruments/types';
 import type { DeskSpec } from './mix';
@@ -231,8 +237,8 @@ class Engine {
   }
 
   /** Load only the sample files these notes will use. */
-  preloadNotes(notes: readonly RenderedNote[]): Promise<LoadResult> {
-    return loadSamples(pathsFor(notes), this.ensure());
+  preloadNotes(notes: readonly RenderedNote[], patches?: Arrangement['patches']): Promise<LoadResult> {
+    return loadSamples(pathsFor(notes, patches), this.ensure());
   }
 
   setMix(mix: TransportOptions['mix']) {
@@ -244,27 +250,46 @@ class Engine {
     this.desk.note({ instrument, pitch: midi, time, dur, vel }, channel);
   }
 
-  playDrum(voice: DrumVoice | 'crash', time: number, vel = 0.9) { this.desk.drum(voice, time, vel); }
+  playDrum(voice: DrumVoice | 'crash', time: number, vel = 0.9) {
+    const kit = recordedFor(this.performance, 'drums', 'drums'), pitch = DRUM_KEYS[voice][0];
+    if (!kit) { this.desk.drum(voice, time, vel); return; }
+    void this.ready(kit, pitch, vel).then((ok) => { if (ok) this.byHand(kit, { pitch, time: Math.max(time, this.ensure().currentTime), dur: 0.5, vel }, 'drums'); });
+  }
 
   click(time: number, level: Click) { this.desk.click(time, level); }
 
+  /** How the open song is performed: it decides which recordings play what has no sound of its own. */
+  performance: Performance | undefined;
+  /** What plays a track, also when it is not the one that the track names itself. */
+  soundOf(t: Pick<Track, 'id' | 'patch' | 'instrument' | 'kind'>): Patch | null { return t.patch ?? (t.kind === 'instrument' ? recordedFor(this.performance, t.id, t.instrument) : null); }
+  private async ready(patch: Patch, pitch: number, vel: number): Promise<boolean> {
+    if (patch.type === 'samples' && infoOf(patch.set)) return loadNote(patch.set, { pitch, vel }, this.ensure());
+    return !(await loadPatches([patch], this.ensure())).length;
+  }
+  /** A note that no song plays: its recordings take turns by themselves. */
+  private byHand(patch: Patch, n: PatchNote, channel: string) {
+    return this.desk.patchNote(patch, patch.type === 'samples' && !n.play && infoOf(patch.set) ? { ...n, play: byHand(channel, n.pitch) } : n, channel);
+  }
+
   /** Audition a single chord immediately. */
-  async audition(chord: Chord, instrument: ChordInstrument): Promise<LoadResult> {
+  async audition(chord: Chord, instrument: ChordInstrument): Promise<LoadResult & { /** Recorded instruments that did not all arrive. */ instruments?: string[] }> {
     const ctx = this.ensure();
-    const res = await this.preload(instrument);
+    const res = { ...await this.preload(instrument) }, missing: string[] = [];
     const t = ctx.currentTime + 0.03;
-    const notes = voicingFor(chord, instrument);
+    const notes = voicingFor(chord, instrument), chords = recordedFor(this.performance, 'chords', instrument), bass = recordedFor(this.performance, 'bass', 'bass');
     const kind = INSTRUMENTS[instrument].kind;
     const strum = kind === 'guitar' || kind === 'ukulele' ? 0.022 : 0.004;
-    notes.forEach((n, i) => this.playNote(instrument, n, t + i * strum, 1.6, 0.75));
-    this.playNote('bass', bassNote(chord), t, 1.4, 0.6, 'bass');
-    return res;
+    if (chords) { const ok = await Promise.all(notes.map((n) => this.ready(chords, n, 0.6))), at = ctx.currentTime + 0.03; notes.forEach((n, i) => this.byHand(chords, { pitch: n, time: at + i * strum, dur: 1.6, vel: 0.6 }, 'chords')); if (ok.includes(false)) { res.failed++; missing.push(chords.set); } }
+    else notes.forEach((n, i) => this.playNote(instrument, n, t + i * strum, 1.6, 0.75));
+    if (bass) { if (!await this.ready(bass, bassNote(chord), 0.5)) { res.failed++; missing.push(bass.set); } else this.byHand(bass, { pitch: bassNote(chord), time: Math.max(t, ctx.currentTime + 0.01), dur: 1.4, vel: 0.5 }, 'bass'); }
+    else this.playNote('bass', bassNote(chord), t, 1.4, 0.6, 'bass');
+    return missing.length ? { ...res, instruments: missing } : res;
   }
 
   /** Sound one written note, for feedback while editing. */
   async preview(instrument: InstrumentId, pitch: number, vel = 0.75, channel = 'preview', seconds = 0.35, patch: Patch | null = null) {
     const ctx = this.ensure();
-    if (patch) { await loadPatches([patch], ctx); this.desk.patchNote(patch, { pitch, time: ctx.currentTime + 0.01, dur: seconds, vel }, channel); return; }
+    if (patch) { await this.ready(patch, pitch, vel); this.byHand(patch, { pitch, time: ctx.currentTime + 0.01, dur: seconds, vel }, channel); return; }
     if (isSampled(instrument)) await loadSamples([nearestSamples(instrument, pitch)[0].path], ctx);
     this.playNote(instrument, pitch, ctx.currentTime + 0.01, seconds, vel, channel);
   }
@@ -275,8 +300,8 @@ class Engine {
     // Given how far it bends, the note follows the wheels of a keyboard: see `wheel`.
     if (bend !== undefined) this.desk.performer(channel, bend);
     if (patch) {
-      void loadPatches([patch], ctx);
-      const voices = this.desk.patchNote(patch, { pitch, time: ctx.currentTime, dur: HOLD_SECONDS, vel }, channel);
+      void this.ready(patch, pitch, vel);
+      const voices = this.byHand(patch, { pitch, time: ctx.currentTime, dur: HOLD_SECONDS, vel }, channel);
       return () => voices.forEach((v) => (v.release ? v.release(ctx.currentTime) : v.stop(ctx.currentTime, 0.06)));
     }
     // Not waiting for a sample still loading: a late note is worse than a missing one.
@@ -287,8 +312,8 @@ class Engine {
 
   /** One note of a patch at a moment of the audio clock, for repeats that have to be even. */
   strike(channel: string, patch: Patch, n: PatchNote) {
-    void loadPatches([patch], this.ensure());
-    this.desk.patchNote(patch, n, channel);
+    void this.ready(patch, n.pitch, n.vel);
+    this.byHand(patch, n, channel);
   }
 
   /** Move a wheel under what is played by hand. */
@@ -300,6 +325,13 @@ class Engine {
   private emit(p: Position | null) { this.lastPos = p; this.listeners.forEach((l) => l(p)); }
 
   // ---------- transport ----------
+
+  /** Told how much of the recorded instruments has arrived while playback waits for them, 0..1. */
+  onloading: ((share: number) => void) | null = null;
+  /** Told which recorded instruments an edit asked for that could not all be loaded. What `start` misses it says itself. */
+  onmissing: ((sets: string[]) => void) | null = null;
+  /** Ask once more for the recordings of the song. Returns the instruments that are still not all here. */
+  async fetchAgain(): Promise<string[]> { return this.opts ? (await prepareLibrary(this.arr, this.tempo, this.ensure(), this)).missing : []; }
 
   private opts!: TransportOptions;
   private arr: Arrangement = { notes: [], segments: [], chords: [], total: 0, timeSig: COMMON_TIME, metres: [{ tick: 0, ts: COMMON_TIME, bar: 0 }] };
@@ -400,7 +432,8 @@ class Engine {
   private get last() { return this.opts.open ? FAR : this.arr.total; }
 
   /** Change the song or the settings without interrupting playback. */
-  update(opts: Partial<TransportOptions>, arr?: Arrangement) {
+  update(opts: Partial<TransportOptions>, written?: Arrangement) {
+    const arr = written && performed(written);
     const changed = !!arr && arr !== this.arr;
     const looping = this.playing && this.boundary().loop !== null;
     const moves = changed && arr.moves !== this.arr.moves;
@@ -422,7 +455,7 @@ class Engine {
       this.player!.dropClips(new Set(), time);
       this.chaseClips(this.cursor, time);
     }
-    const loaded = !changed ? null : Promise.all([this.preloadNotes(this.arr.notes), loadPatches(Object.values(this.arr.patches ?? {}), this.ctx), prepareNotes(this.arr.patches ?? {}, this.arr.notes, this.cursor, 0, this.ctx.sampleRate)]);
+    const loaded = !changed ? null : Promise.all([this.preloadNotes(this.arr.notes, this.arr.patches), prepareLibrary(arr, this.tempo, this.ctx, this, { longer: releaseLines(this.opts.desk?.lanes) }).then((r) => { if (r.missing.length && this.arr === arr && this.playing) this.onmissing?.(r.missing); }), loadPatches(Object.values(this.arr.patches ?? {}), this.ctx), prepareNotes(this.arr.patches ?? {}, this.arr.notes, this.cursor, 0, this.ctx.sampleRate)]);
     const frozen = this.arr.frozen ?? [], thawed = wasFrozen.filter((id) => !frozen.includes(id));
     for (const id of frozen) if (!wasFrozen.includes(id)) this.freezing.add(id);
     for (const id of thawed) this.freezing.delete(id);
@@ -539,7 +572,8 @@ class Engine {
    * Start playback from a tick. Resolves with `started: false` if stop() was called while sounds
    * were loading, so a Stop pressed during "Loading sounds" is always honoured.
    */
-  async start(arr: Arrangement, opts: TransportOptions, from = this.restTick): Promise<LoadResult & { started: boolean; missing?: string[] }> {
+  async start(written: Arrangement, opts: TransportOptions, from = this.restTick): Promise<LoadResult & { started: boolean; missing?: string[]; /** Recorded instruments of which something did not load. They are counted in `failed` too. */ instruments?: string[] }> {
+    const arr = performed(written);
     if (this.playing) this.stop();
     const session = ++this.session;
     const ctx = this.ensure();
@@ -555,15 +589,25 @@ class Engine {
     if (opts.desk) this.player!.desk.apply(opts.desk);
     this.player!.desk.joined();
     this.restTick = from;
-    const [notes, clips, patches] = await Promise.all([
-      this.preloadNotes(arr.notes), loadShapes(arr.clips ?? [], ctx.sampleRate), loadPatches(Object.values(arr.patches ?? {}), ctx), prepareNotes(arr.patches ?? {}, arr.notes, from, STEP_TICKS * 32, ctx.sampleRate),
+    const [library, notes, clips, patches] = await Promise.all([
+      prepareLibrary(arr, this.tempo, ctx, this, { longer: releaseLines(opts.desk?.lanes), onProgress: (done, of) => { if (session === this.session) this.onloading?.(done / of); } }),
+      this.preloadNotes(arr.notes, arr.patches), loadShapes(arr.clips ?? [], ctx.sampleRate), loadPatches(Object.values(arr.patches ?? {}), ctx), prepareNotes(arr.patches ?? {}, arr.notes, from, STEP_TICKS * 32, ctx.sampleRate),
       // An effect that cannot be loaded is reported by the desk; the song plays without it.
       this.player!.desk.prepare().catch(() => {}), this.resumeOrGiveUp(),
     ]);
-    const loaded = { failed: notes.failed + patches.filter(isOfApp).length, missing: [...new Set([...clips, ...patches])] };
+    const loaded = { failed: notes.failed + patches.filter(isOfApp).length + library.missing.length, missing: [...new Set([...clips, ...patches])], instruments: library.missing };
     if (session !== this.session) return { started: false, ...loaded };
     if ((ctx.state as string) !== 'running') throw new Error('The audio device is not available');
 
+    // An instrument that was chosen meanwhile has its own sounds to wait for.
+    for (let got = arr; got !== this.arr && session === this.session;) {
+      got = this.arr;
+      const [more] = await Promise.all([prepareLibrary(got, this.tempo, ctx, this, { longer: releaseLines(this.opts.desk?.lanes) }), this.preloadNotes(got.notes, got.patches), loadPatches(Object.values(got.patches ?? {}), ctx)]);
+      const late = more.missing.filter((id) => !loaded.instruments.includes(id));
+      loaded.instruments = [...loaded.instruments, ...late];
+      loaded.failed += late.length;
+    }
+    if (session !== this.session) return { started: false, ...loaded };
     // Settings, the song and the playhead may all have changed while the sounds were loading.
     const loop = this.loop();
     const end = loop ? loop.end : this.last;

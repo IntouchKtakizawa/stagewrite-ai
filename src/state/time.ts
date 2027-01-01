@@ -78,24 +78,31 @@ function mend(p: Project, l: Piece, r: Piece): Piece {
   return { ...l, ticks, section: { ...l.section, chords, notes, bars: barsOf(p, l.section, ticks), ...(Object.keys(controls).length ? { controls } : {}) } };
 }
 
-/** Sections made of pieces, each under an id of its own. Null when a piece would not be as long as it has to be. */
-function settle(p: Project, pieces: readonly Piece[]): Section[] | null {
+/** Sections made of pieces, each under an id of its own. `copies` is told which section a new one comes from. Null when a piece would not be as long as it has to be. */
+function settle(p: Project, pieces: readonly Piece[], copies: Map<string, string>): Section[] | null {
   const used = new Set<string>();
   if (pieces.some((x) => sectionTicks(x.section, p.timeSig) !== x.ticks)) return null;
   return pieces.map(({ section: s }) => {
     if (!used.has(s.id)) { used.add(s.id); return s; }
-    return { ...s, id: uid(), chords: s.chords.map((c) => ({ ...c, id: uid() })), notes: Object.fromEntries(Object.entries(s.notes).map(([k, v]) => [k, v.map((n) => ({ ...n, id: uid() }))])) };
+    const id = uid();
+    copies.set(id, s.id);
+    return { ...s, id, chords: s.chords.map((c) => ({ ...c, id: uid() })), notes: Object.fromEntries(Object.entries(s.notes).map(([k, v]) => [k, v.map((n) => ({ ...n, id: uid() }))])) };
   });
 }
 const written = (p: Project) => p.sections.some((s) => s.chords.length || Object.values(s.notes).some((n) => n.length));
 
-function finish(p: Project, sections: Section[] | null, moved: Project): Timed {
+/** The second half of a section is played with as much of the human touch as the first. */
+function sharedTouch(p: Project, copies: ReadonlyMap<string, string>): Pick<Project, 'performance'> {
+  const perf = p.performance, more = [...copies].flatMap(([id, of]) => (perf?.sections[of] === undefined ? [] : [[id, perf.sections[of]] as const]));
+  return perf && more.length ? { performance: { ...perf, sections: { ...perf.sections, ...Object.fromEntries(more) } } } : {};
+}
+function finish(p: Project, sections: Section[] | null, moved: Project, copies: ReadonlyMap<string, string>): Timed {
   // Only the timeline is moved when no section holds anything: there is nothing that could come apart.
   if (!sections && written(p)) return { why: WHOLE_BARS };
   if (moved === p || (sections && sections.length > LIMITS.sections)) return { why: FULL };
   if (!sections) return { project: moved };
   const active = p.sections[p.activeSection]?.id, at = sections.findIndex((s) => s.id === active);
-  return { project: { ...moved, sections, activeSection: at < 0 ? Math.min(p.activeSection, sections.length - 1) : at } };
+  return { project: { ...moved, ...sharedTouch(p, copies), sections, activeSection: at < 0 ? Math.min(p.activeSection, sections.length - 1) : at } };
 }
 
 /** Take the time between two ticks out of the whole song. */
@@ -109,8 +116,8 @@ export function cutSong(p: Project, from: number, to: number): Timed {
       : l.whole && l.section.id === r.section.id ? [...left.slice(0, -1), { ...l, section: { ...l.section, repeat: l.section.repeat + r.section.repeat } }, ...right.slice(1)]
       : !l.whole && l.of === r.of ? [...left.slice(0, -1), mend(p, l, r), ...right.slice(1)] : [...left, ...right];
   }
-  const sections = pieces && settle(p, pieces);
-  return finish(p, sections && !sections.length ? [emptySection('Section 1', 1)] : sections, cutTime(p, from, to));
+  const copies = new Map<string, string>(), sections = pieces && settle(p, pieces, copies);
+  return finish(p, sections && !sections.length ? [emptySection('Section 1', 1)] : sections, cutTime(p, from, to), copies);
 }
 
 /** Make room in the whole song: a section that is cut there goes on after it. */
@@ -119,5 +126,6 @@ export function insertSong(p: Project, at: number, length: number): Timed {
   const left = between(p, 0, at), right = between(p, at, Infinity), beside = right?.[0]?.section ?? left?.at(-1)?.section, ts = sectionSig(p, beside), bars = length / barTicks(ts);
   const gap: Section = { ...emptySection(`Section ${p.sections.length + 1}`, bars), ...(sameTs(ts, p.timeSig) ? {} : { timeSig: ts }), ...(beside?.key ? { key: beside.key } : {}) };
   const pieces = left && right && Number.isInteger(bars) && bars <= LIMITS.bars ? [...left, { section: gap, of: '', whole: true, ticks: length }, ...right] : null;
-  return finish(p, pieces && settle(p, pieces), insertTime(p, at, length));
+  const copies = new Map<string, string>();
+  return finish(p, pieces && settle(p, pieces, copies), insertTime(p, at, length), copies);
 }

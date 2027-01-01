@@ -1,14 +1,14 @@
-# StageWrite Studio 5
+# StageWrite Studio 6
 
 A music studio that runs in the browser. Write chords, melodies, drums and lyrics, record and import sound, cut it up, mix it, master it, and export audio, stems, MIDI or MusicXML.
 
 How to use it: [user guide](docs/studio-5/USER-GUIDE.md) and [keyboard shortcuts](docs/studio-5/SHORTCUTS.md).
 
-Version 5 is in development, and builds on version 4, which was a beta. [What worked in version 4, what did not and what was never tried](docs/studio-4/STATUS.md)
+Version 6 is a beta. [What its instruments are, and what they still lack](docs/realism/AFTER.md). It builds on versions 4 and 5. [What worked in version 4, what did not and what was never tried](docs/studio-4/STATUS.md)
 
 **[Open the app](https://stagewrite.is-local.org/)**
 
-It can be installed: on iPhone use *Share, Add to Home Screen*; in Chrome use *Install app*. After the first visit it works offline. To have every instrument offline, open Settings and save all sounds.
+It can be installed: on iPhone use *Share, Add to Home Screen*; in Chrome use *Install app*. After the first visit it works offline, with the sounds that have been used. To have an instrument offline before it is used, save it in Settings.
 
 ## What it does
 
@@ -23,6 +23,7 @@ It can be installed: on iPhone use *Share, Add to Home Screen*; in Chrome use *I
 - **Score.** Engraved notation that can be edited with the mouse, the keyboard or a thumb, with triplets, ties, accidentals and chord symbols, and a print view.
 - **Chords.** Type them (`F#m7b5`, `G/B`), pick them by function, swap them for suggested alternatives, and see them on guitar, ukulele or piano.
 - **Compose.** Ideas for chords, melodies, harmonies, bass, backing and variations. Each idea can be heard in the song before it is applied, locked chords stay, and applying is one undo step.
+- **Recorded instruments.** 44 of them, among them a concert grand, guitars, basses, strings, winds, mallets and kits. They are played as people play them, with strums, pedals, bows and breaths, and the written notes stay as they are.
 - **Band.** Sampled and synthesised instruments with 385 synthesiser presets, 27 drum kits, a recorded electric piano and guitar, a step sequencer for drums, chord rhythms, bass styles, swing and a mixer.
 - **Lyrics.** Line numbers, syllable estimates, and a reading view with the chords.
 - **Projects.** Search, folders, favourites, templates, versions that can be restored, and a bin.

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { newTrack } from '../../state/project';
+import { patchOf } from '../library/assign';
+import { LIBRARY } from '../library/catalogue';
 import { PRESETS, SOUNDS } from './presets';
 import { programOfPreset, soundOf } from './programs';
 
@@ -20,5 +22,11 @@ describe('the sound of a track in files for other programs', () => {
     expect(sound('recorded-epiano')).toEqual({ name: 'Recorded electric piano', program: 4 });
     expect(sound('recorded-guitar')).toEqual({ name: 'Recorded clean guitar', program: 27 });
     expect(sound('kit-recorded').program).toBeNull();
+  });
+  it('is the one that recorded instruments say themselves, and drums for what lies on the keys of a kit', () => {
+    const set = (id: string) => soundOf({ ...newTrack('piano', 'Part'), patch: patchOf(id) });
+    expect(set('trumpet')).toEqual({ name: 'Trumpet', program: 56 });
+    expect(set('guitar-nylon').program).toBe(24);
+    for (const i of LIBRARY) expect(set(i.id).program, i.id).toBe(i.family === 'drums' || i.id === 'percussion' ? null : i.gm);
   });
 });

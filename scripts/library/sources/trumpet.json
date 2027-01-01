@@ -1,0 +1,278 @@
+{
+ "id": "trumpet",
+ "source": {
+  "title": "VSCO 2 Community Edition",
+  "author": "Versilian Studios, recorded by Sam Gossner and Simon Dalzell",
+  "url": "https://github.com/sgossner/VSCO-2-CE",
+  "version": "52ceb8232052",
+  "licence": "CC0-1.0",
+  "credit": "VSCO 2 Community Edition by Versilian Studios",
+  "changes": "One of two microphones. Shortened, tuned and evened out. Long notes are blended into themselves so that they can be held. Stored as FLAC with 14 bits."
+ },
+ "files": {
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/susvib/Sum_SHTrumpet_susvib_A%233_v1_rr1.wav": {
+   "sha256": "9abc3c1ff7d47aa2cc1d1a8beb8ea90434baf0f64f0b7647d08b2e1766b21e78",
+   "bytes": 1122252
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/susvib/Sum_SHTrumpet_susvib_A%233_v2_rr1.wav": {
+   "sha256": "5f04aaf28173c366687de84b75ff6d3de8527d2be5df61695268ff8b49258530",
+   "bytes": 926408
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/susvib/Sum_SHTrumpet_susvib_A2_v1_rr1.wav": {
+   "sha256": "b21075d7aa044959e66eb1c6b5dec1a8152d4bdc3835245c766ed4fb278fea44",
+   "bytes": 825976
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/susvib/Sum_SHTrumpet_susvib_A2_v2_rr1.wav": {
+   "sha256": "d44ea3011a075e2e528a488dab25e273159b7f02590476b10b82c1a8151fda63",
+   "bytes": 764780
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/susvib/Sum_SHTrumpet_susvib_A4_v1_rr1.wav": {
+   "sha256": "284e78caa27badd8b5cf9e276594c49b4f36dc85848c72ae056541e9e85793d4",
+   "bytes": 1249260
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/susvib/Sum_SHTrumpet_susvib_A4_v2_rr1.wav": {
+   "sha256": "ee7a3b4e37c98821923fa4910cb59c2de5548a864929e5a2a5b824d31e3430cf",
+   "bytes": 960964
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/susvib/Sum_SHTrumpet_susvib_C3_v1_rr1.wav": {
+   "sha256": "4f26e4251a742f01c4423cf5039af412117ba60118763c4fcc2dfe2c52b73986",
+   "bytes": 811752
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/susvib/Sum_SHTrumpet_susvib_C3_v2_rr1.wav": {
+   "sha256": "a8bf991aaa2bbc8a0d2591c48fbf427f3c304c9f561c9fac4bec4c603a64bfbc",
+   "bytes": 824692
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/susvib/Sum_SHTrumpet_susvib_C5_v1_rr1.wav": {
+   "sha256": "f02e2469b5310499232a0a677ed3bf9438b39ae52213ee3b7cbe52306f37e3f0",
+   "bytes": 1094804
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/susvib/Sum_SHTrumpet_susvib_C5_v2_rr1.wav": {
+   "sha256": "e71cdea01469ef454be62b7b6aa95b0bd52fa16682c6f8ef8a49996f4286d1d6",
+   "bytes": 1307068
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/susvib/Sum_SHTrumpet_susvib_D%233_v1_rr1.wav": {
+   "sha256": "8c3b0580fe0a4f685e28a9fee7c421905d969c52a46bfb6a35195e31b5855e33",
+   "bytes": 1209520
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/susvib/Sum_SHTrumpet_susvib_D%233_v2_rr1.wav": {
+   "sha256": "c856a86f32530f99ebae671352875d9ae57f2d45b1035cdbbb3d7183c1558350",
+   "bytes": 875568
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/susvib/Sum_SHTrumpet_susvib_D4_v1_rr1.wav": {
+   "sha256": "22b71e63e681fcb0c38d66a203bdf9a71f137757917f60bb573db83a603991c5",
+   "bytes": 994124
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/susvib/Sum_SHTrumpet_susvib_D4_v2_rr1.wav": {
+   "sha256": "f0de028c0455e12af2e9f1e5897fa1486eca6803861be531f176ad43ee51d601",
+   "bytes": 912916
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/susvib/Sum_SHTrumpet_susvib_F2_v1_rr1.wav": {
+   "sha256": "01af629ade4d4a78042da39e4326c8647b69600e9ea3c95501cd0a64c2058ee5",
+   "bytes": 757128
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/susvib/Sum_SHTrumpet_susvib_F2_v2_rr1.wav": {
+   "sha256": "f2e0210140e1db4081474e85791e8c6e79a990d681d7794041bcdaf671dec27f",
+   "bytes": 1048748
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/susvib/Sum_SHTrumpet_susvib_F3_v1_rr1.wav": {
+   "sha256": "974702efc96c9e66493071a5c39e3a11be2b44771bb18d1be1840ac534e5e87d",
+   "bytes": 977788
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/susvib/Sum_SHTrumpet_susvib_F3_v2_rr1.wav": {
+   "sha256": "da060ac9624f0b7c0cdb8f4a0e0ba7b2c7580cc4611d1bf3be2dfabe50a0a5a6",
+   "bytes": 805084
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/susvib/Sum_SHTrumpet_susvib_F4_v1_rr1.wav": {
+   "sha256": "4769f9b47e68b022eae31f3095d189df89cc84ea6f46b5518a6a98b6d04b7c3f",
+   "bytes": 1007616
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/susvib/Sum_SHTrumpet_susvib_F4_v2_rr1.wav": {
+   "sha256": "5e48dabae95f3d6af276214e892ad8bfc5d179bf505310ef2d7c75077ab69af2",
+   "bytes": 990092
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/susvib/Sum_SHTrumpet_susvib_G3_v1_rr1.wav": {
+   "sha256": "726f8ecb796d82ec59277152e5dac6125991155fe75e3bab347fded2c5034ceb",
+   "bytes": 1269840
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/susvib/Sum_SHTrumpet_susvib_G3_v2_rr1.wav": {
+   "sha256": "98b93773016fc327e8a4318f14040c220134d9ea933af0798bbd85daa858b87b",
+   "bytes": 854568
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_A%233_v2_rr1.wav": {
+   "sha256": "d8cbce4381ae171e4ba19963da5c9d8c5a140164775e0c5ca0ec5afcdadd1d57",
+   "bytes": 218460
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_A%233_v2_rr2.wav": {
+   "sha256": "c6d7fcb0aca04e913d712c8e4e3d8dbad9f49fb6dee3ef36c6f8da9b77f6593e",
+   "bytes": 236496
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_A%233_v3_rr1.wav": {
+   "sha256": "24860bfae8f7825130698c1ea73e129c63d8c817edf59c57c99a9116fe11f024",
+   "bytes": 270432
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_A%233_v3_rr2.wav": {
+   "sha256": "59e1d452e4ad11beeb4416afc7200633efc2603c9b1a398364a2d3602f0105a2",
+   "bytes": 263516
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_A2_v2_rr1.wav": {
+   "sha256": "541fc8058d47837d0d71424eb103b933446ea8a3fab0616d249320a0b9a8a889",
+   "bytes": 166660
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_A2_v2_rr2.wav": {
+   "sha256": "25e03e28e9c97cad48dbbb8f1bb6430be293d3a9afbbb5e15afedb0b5176c57b",
+   "bytes": 170764
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_A2_v3_rr1.wav": {
+   "sha256": "cc991b1ef7e436ad472a118696dcb069127bae73733091c0bd358b5a99ddfe0f",
+   "bytes": 266432
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_A2_v3_rr2.wav": {
+   "sha256": "3264779a0c3bc85a18a4acacc8496fd5ead43f902a2f44ec1c9ed9fff24736d1",
+   "bytes": 274396
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_A4_v2_rr1.wav": {
+   "sha256": "d28cae30c146c8df5da21ff31ebe2ee570b8f77f18793c11f05bdbc1b16b4d7f",
+   "bytes": 213260
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_A4_v2_rr2.wav": {
+   "sha256": "f44da529f373fd2fadf77d32364f324712409de9033fa752f0f73cb3fb686159",
+   "bytes": 220680
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_A4_v3_rr1.wav": {
+   "sha256": "e73b02d4a76541915c2b4806659e6a5946bdba4a3ce2b43572cf4437aeb0d62e",
+   "bytes": 238432
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_A4_v3_rr2.wav": {
+   "sha256": "ca41e4c7824a9103bdb6c2d48d0f6a655b27b58f1764d4083c023d7760eafdac",
+   "bytes": 258296
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_C3_v2_rr1.wav": {
+   "sha256": "dcd3d370fe299ca76b222066d7facd0034a549a105051ed474f8dd1f478f1afa",
+   "bytes": 201220
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_C3_v2_rr2.wav": {
+   "sha256": "6669483b585f9f3ef21bcacd9cad9eab0e2d3c784673634b4922f116d1932bf3",
+   "bytes": 206236
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_C3_v3_rr1.wav": {
+   "sha256": "6ee12d20bfc94165d3d900e40274c8d4343e683fed2fee64f1bfcb5e94d99aa4",
+   "bytes": 214984
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_C3_v3_rr2.wav": {
+   "sha256": "1796a2247243d7ec76dca6a30543e4a7c8e3f98ebfb6bebb9217abfbb9d91a2f",
+   "bytes": 233160
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_C5_v2_rr1.wav": {
+   "sha256": "17dd7aad381f8663dbb5d5657319c9bece2ea4b6331ce2e8a233dc73de77be2d",
+   "bytes": 156828
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_C5_v2_rr2.wav": {
+   "sha256": "49f1e9eae6b4d8af01cc31b9c3ee1639bdab1d9b1fde769352074397001bae50",
+   "bytes": 262760
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_C5_v3_rr1.wav": {
+   "sha256": "9a66e31c9417825230870e5de2668363a374d0780a06d23b388f096273ee237b",
+   "bytes": 253728
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_C5_v3_rr2.wav": {
+   "sha256": "7878d6ff852cea721355e7d168b400a22c191820bea90ee6dec861b368766a93",
+   "bytes": 299412
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_D%233_v2_rr1.wav": {
+   "sha256": "f032aa47913409ff845bdd521ced7f7275c83642edc94447f71cd0c4141af170",
+   "bytes": 227856
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_D%233_v2_rr2.wav": {
+   "sha256": "6beb473258b317efbe6934de25f4b423aff4461f1fb288917625777c2006e420",
+   "bytes": 223108
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_D%233_v3_rr1.wav": {
+   "sha256": "04d9ce75dcb30cd9ff32cf6b6cd1b4dcf756e6c99acfe9e4dbe3cdead7a1ac0c",
+   "bytes": 258380
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_D%233_v3_rr2.wav": {
+   "sha256": "e138e254fb93df7dbe08835d40e41d92524b66e4478ba14b6e7d4310e0b2da29",
+   "bytes": 246320
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_D4_v2_rr1.wav": {
+   "sha256": "a817b4b11b818e04cf73197a382b380c5dd8576f1e7f7d1ee359559d0542eb8a",
+   "bytes": 235968
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_D4_v2_rr2.wav": {
+   "sha256": "043cf7ce0c16474c077291f2eda7671fa89841c27646ce597c450f51b5e3f7fe",
+   "bytes": 205900
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_D4_v3_rr1.wav": {
+   "sha256": "7dcf2aec74e544c9cd139e2713c8a8bf358c26633b2fb3be254e998a0b010df9",
+   "bytes": 309472
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_D4_v3_rr2.wav": {
+   "sha256": "ed782dc33b9774aeb46feae6053c89ae22d9bb2ae648ff9f7b633043c4dfefa1",
+   "bytes": 254176
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_F2_v2_rr1.wav": {
+   "sha256": "4a76a421189667d815bef41a8719c50aa0491a18ff0719f3bf832647311e1503",
+   "bytes": 190468
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_F2_v2_rr2.wav": {
+   "sha256": "09d4319e385f67b1a9e933c07b0d34669c98d33c1844a1adbbfca371ae300609",
+   "bytes": 172032
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_F2_v3_rr1.wav": {
+   "sha256": "9a411dab4e2da66f2226bd848b7a037350d7275919f935580bd0ea60e0a100ad",
+   "bytes": 189328
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_F2_v3_rr2.wav": {
+   "sha256": "fb5e11ca725100eebc3ca020984c33a147fb28a2f19a9548084ca7d4902ffc3e",
+   "bytes": 163492
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_F3_v2_rr1.wav": {
+   "sha256": "2c134b65498f84486690a2abb7f6dfe3af41e082d720096632ac702a98b9b9ba",
+   "bytes": 237684
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_F3_v2_rr2.wav": {
+   "sha256": "8d91552ce28745d2f2d238f234c572e89c7750f97813c3b563dc75e2fe3928ab",
+   "bytes": 237112
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_F3_v3_rr1.wav": {
+   "sha256": "f7804f6694c8b0259337a03816de36540c1329d1e418001db65986060c35554c",
+   "bytes": 250784
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_F3_v3_rr2.wav": {
+   "sha256": "d32fabbd40ff9ac7cc8605f62536f5c365fd45f11829ffc5eec9330af7d3a426",
+   "bytes": 247036
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_F4_v2_rr1.wav": {
+   "sha256": "624f8ff3ba6845dd5acfaec1730d7bfcc6bf05fd2260bd4023d00a7dacffbaa2",
+   "bytes": 244372
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_F4_v2_rr2.wav": {
+   "sha256": "90a6a74f3b3a56b50620a82d76e7e4372049983f1fb5909fa2413625c9ef7d5e",
+   "bytes": 240208
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_F4_v3_rr1.wav": {
+   "sha256": "437da7831e11cab33263eadefc015b8eea4cd3fad81ebcdea6597b50198d4520",
+   "bytes": 270884
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_F4_v3_rr2.wav": {
+   "sha256": "9376f49083e30349c75d8a7d022607a9b847306ef725426070042432c7c2fbf3",
+   "bytes": 266712
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_G3_v2_rr1.wav": {
+   "sha256": "1819a3fab5c2c6ffb1eb76f7d3880886db4e4a3a713f8c323cdc10ad1332a128",
+   "bytes": 210292
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_G3_v2_rr2.wav": {
+   "sha256": "525ead627af5063a38981fb00fb5b6b2cae9694ff6ffb8bbbbac405470b0f9a3",
+   "bytes": 202652
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_G3_v3_rr1.wav": {
+   "sha256": "fc88e87885839b5fb45e2fb63cc70afef0b3c0f13c129c7d0ee4aee3458f293d",
+   "bytes": 226840
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/Trumpet/stac/Sum_SHTrumpet_stac_G3_v3_rr2.wav": {
+   "sha256": "3176c42a66cde0fe21bd50166b31906c099f78710835f2b970e144e28e1ecac1",
+   "bytes": 254172
+  }
+ }
+}

@@ -6,6 +6,7 @@ import { barQuarters, barTicks, COMMON_TIME, PPQ, sameTs, stepsPerBar, type Time
 import { DRUM_PRESETS, fitDrums, instrumentLabel, isBassInstrument, type InstrumentId } from '../audio/presets';
 import { refitChords } from '../music/refit';
 import { formatOf, OLD_FORMAT, stamped } from './format';
+import { newPerformance, type Performance, type PlayStyle } from './performance';
 import { thawChanged } from './freeze';
 import { resized, withSections } from './ripple';
 import { BAND_CHANNELS, cleanDaw, emptyDaw, LIMITS, playsPads, TRACK_BASE, playbackForGenre, sectionSig, sectionTicks, type BandChannel, type ChannelLook, type PlaybackSettings, type Project, type Section, type Track } from './schema';
@@ -54,6 +55,15 @@ export function newProject(): Project {
 export function emptyProject(): Project {
   const p: Project = { ...newProject(), ...emptyDaw('clean'), band: [], tracks: [], sections: [emptySection('Section 1', 8)] };
   return { ...p, playback: { ...p.playback, loop: false }, schemaVersion: formatOf(p) };
+}
+
+/**
+ * A song that was just made, to be played by the recorded instruments and with a human touch. Songs from before
+ * version 6 have no performance and go on sounding as they did, until the user changes that.
+ */
+export function withPlayers(p: Project): Project {
+  const next = p.performance ? p : { ...p, performance: newPerformance() };
+  return { ...next, schemaVersion: formatOf(next) };
 }
 
 /** A song is worth keeping once the user has changed anything in it. */
@@ -134,7 +144,15 @@ export function withoutChannel(p: Project, id: string) {
     blocks: p.blocks.some((b) => b.trackId === id) ? p.blocks.filter((b) => b.trackId !== id) : p.blocks,
     automation: p.automation.some((l) => l.channel === id) ? p.automation.filter((l) => l.channel !== id) : p.automation,
     looks: id in p.looks ? Object.fromEntries(Object.entries(p.looks).filter(([k]) => k !== id)) : p.looks,
+    ...playedAs(p, id, undefined),
   };
+}
+
+/** How a channel is played, set to `style` or taken out. Nothing for a song that is not performed, or when it stays as it is. */
+function playedAs(p: Pick<Project, 'performance'>, id: string, style: PlayStyle | undefined): { performance?: Performance } {
+  if (!p.performance || p.performance.channels[id] === style) return {};
+  const { [id]: _was, ...channels } = p.performance.channels;
+  return { performance: { ...p.performance, channels: style ? { ...channels, [id]: style } : channels } };
 }
 
 export const partNotes = (s: Section | undefined, trackId: string | null): NoteEvent[] => (s && trackId ? s.notes[trackId] ?? NO_NOTES : NO_NOTES);
@@ -165,7 +183,8 @@ export function duplicateSection(p: Project, index: number): Project {
     notes: Object.fromEntries(Object.entries(s.notes).map(([k, v]) => [k, v.map((n) => ({ ...n, id: uid() }))])),
   };
   // Everything that was recorded or drawn over the section is copied along.
-  const next = { ...p, sections: [...p.sections.slice(0, index + 1), copy, ...p.sections.slice(index + 1)], activeSection: index + 1 };
+  const human = p.performance?.sections[s.id], performance = p.performance && human !== undefined ? { ...p.performance, sections: { ...p.performance.sections, [copy.id]: human } } : p.performance;
+  const next = { ...p, ...(performance ? { performance } : {}), sections: [...p.sections.slice(0, index + 1), copy, ...p.sections.slice(index + 1)], activeSection: index + 1 };
   return withSections(p, next, { id: copy.id, of: s.id });
 }
 
@@ -273,6 +292,7 @@ export function duplicateTrack(p: Project, id: string, copyId = uid()): Project 
       ...s, ...(s.notes[id]?.length ? { notes: { ...s.notes, [copyId]: s.notes[id].map((n) => ({ ...n, id: uid() })) } } : {}), ...(s.controls?.[id] ? { controls: { ...s.controls, [copyId]: s.controls[id] } } : {}),
     } : s)),
     looks: p.looks[id] ? { ...p.looks, [copyId]: p.looks[id] } : p.looks,
+    ...playedAs(p, copyId, p.performance?.channels[id]),
   };
 }
 
@@ -299,7 +319,7 @@ export function restoreTrack(p: Project, from: Project, id: string): Project {
   const notes = new Map(from.sections.map((s) => [s.id, s.notes[id]])), controls = new Map(from.sections.map((s) => [s.id, s.controls?.[id]]));
   const tracks = [...p.tracks.slice(0, at), from.tracks[at], ...p.tracks.slice(at)];
   return {
-    ...p, ...rejoined(p, from, id, tracks, p.band), tracks,
+    ...p, ...rejoined(p, from, id, tracks, p.band), tracks, ...playedAs(p, id, from.performance?.channels[id]),
     sections: p.sections.map((s) => { const n = notes.get(s.id), c = controls.get(s.id); return n?.length || c ? { ...s, ...(n?.length ? { notes: { ...s.notes, [id]: n } } : {}), ...(c ? { controls: { ...s.controls, [id]: c } } : {}) } : s; }),
   };
 }
@@ -387,7 +407,7 @@ export function restoreChannels(p: Project, from: Project, ids: Iterable<string>
     const band = BAND_CHANNELS.filter((c) => c === id || next.band.includes(c));
     next = {
       ...next, band, gone: stillGone(next, id), playback: { ...next.playback, solo: { ...next.playback.solo, [id]: from.playback.solo[id] } },
-      ...rejoined(next, from, id, [...next.tracks], band), looks: from.looks[id] ? { ...next.looks, [id]: from.looks[id] } : next.looks,
+      ...rejoined(next, from, id, [...next.tracks], band), looks: from.looks[id] ? { ...next.looks, [id]: from.looks[id] } : next.looks, ...playedAs(next, id, from.performance?.channels[id]),
     };
   }
   return next;
@@ -656,7 +676,7 @@ export function useProject(fresh: () => Project = newProject) {
       acceptRemote(mine.id);
       lastSaved.current = ref.current.present;
       conflictRef.current = null;
-      switchTo(newProject());
+      switchTo(withPlayers(newProject()));
     }
     return true;
   }, [adopt, save, setConflict, switchTo]);

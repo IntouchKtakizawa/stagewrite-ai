@@ -1,0 +1,58 @@
+{
+ "id": "violin",
+ "rev": 1,
+ "name": "Solo violin",
+ "short": "Violin",
+ "family": "strings",
+ "about": "One violin, played with vibrato, with a bouncing bow, trembling, and plucked.",
+ "tags": [
+  "solo",
+  "acoustic",
+  "classical",
+  "cinematic",
+  "vibrato"
+ ],
+ "range": [
+  55,
+  100
+ ],
+ "home": 72,
+ "like": "strings",
+ "gm": 40,
+ "limits": "Plucked notes were recorded up to A6. Higher ones are tuned from there.",
+ "articulations": [
+  "sustain",
+  "pizzicato",
+  "spiccato",
+  "tremolo"
+ ],
+ "layers": 2,
+ "robins": 1,
+ "recordings": 128,
+ "spacing": 4,
+ "bytes": [
+  4298425,
+  10699410,
+  11008175
+ ],
+ "source": {
+  "title": "VSCO 2 Community Edition",
+  "author": "Versilian Studios, recorded by Sam Gossner and Simon Dalzell",
+  "url": "https://github.com/sgossner/VSCO-2-CE",
+  "version": "52ceb8232052",
+  "licence": "CC0-1.0",
+  "credit": "VSCO 2 Community Edition by Versilian Studios",
+  "changes": "One of two microphones. Shortened, tuned and evened out. Long notes are blended into themselves so that they can be held. Stored as FLAC with 14 bits."
+ },
+ "sound": {
+  "level": -9,
+  "borrow": true,
+  "release": 0.22,
+  "sense": 18,
+  "legato": [
+   0.12,
+   0.05
+  ],
+  "voices": 12
+ }
+}

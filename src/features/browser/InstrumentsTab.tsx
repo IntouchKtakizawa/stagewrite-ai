@@ -1,9 +1,15 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { Fragment, useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { showEditor, setUi, useEditor, useShows, useStudio, useUi } from '../../app/studio';
 import { IconChevron, IconPlus, IconSearch, IconStar, IconTrash, IconX } from '../../components/Icons';
 import { KINDS } from '../../audio/instruments/presets/kinds';
-import { LIMITS, updateTrack } from '../../state/project';
-import { CATEGORIES, deleteOwn, FACTORY, loadOwn, markUsed, ownEntry, restoreOwn, search, toggleFavourite, useMarks, useOwn, type Entry } from '../instruments/library';
+import { suits } from '../../audio/library/assign';
+import { factsOf, LICENCE_NAMES } from '../../audio/library/facts';
+import type { LibraryInfo } from '../../audio/library/types';
+import { chooseSet } from '../../state/playing';
+import { bandName, hasBand, LIMITS, updateTrack } from '../../state/project';
+import { useSelectedChannel } from '../band/useChannelActions';
+import { PackState } from '../instruments/Packs';
+import { CATEGORIES, LIBRARY_CATEGORIES, deleteOwn, FACTORY, loadOwn, markUsed, ownEntry, restoreOwn, search, toggleFavourite, useMarks, useOwn, type Entry } from '../instruments/library';
 import { chosenTrack, fits, loadEntry, soundProblem, stopTrying, tryEntry } from '../instruments/load';
 import { FontDialog } from '../instruments/FontDialog';
 import { makeFromFiles } from '../instruments/make';
@@ -19,7 +25,7 @@ const ofKind = (list: readonly Entry[], c: string) => { const holds = KINDS.find
 export function InstrumentsTab() {
   const { api, project: p, toast } = useStudio();
   const trackId = useUi((s) => s.trackId), editor = useEditor(), advanced = useShows('advanced');
-  const track = chosenTrack(p, trackId);
+  const track = chosenTrack(p, trackId), channel = useSelectedChannel(), band = hasBand(p, channel) ? channel : null;
   const own = useOwn(), marks = useMarks();
   const [query, setQuery] = useState('');
   const [show, setShow] = useState(ALL);
@@ -64,6 +70,15 @@ export function InstrumentsTab() {
     const slow = setTimeout(() => setBusy(e.id), 150);
     void soundProblem(e.patch).then((said) => { if (said) { toast(said); setFailed(e.id); } }, () => { /* playing it says so again */ }).finally(() => { clearTimeout(slow); setBusy((b) => (b === e.id ? null : b)); });
   };
+  /** Recordings for a part that the band plays from the chords or the beat. */
+  const giveBand = (e: Entry, info: LibraryInfo) => {
+    if (!band) return;
+    stopTrying();
+    const after = api.update((now) => chooseSet(now, band, info.id));
+    markUsed(e.id);
+    toast(`${bandName(after, band)} now plays ${e.name}`, { label: 'Undo', run: () => { api.undoIfLatest(after); } });
+    void soundProblem(e.patch).then((said) => { if (said) { toast(said); setFailed(e.id); } }, () => { /* playing it says so again */ });
+  };
   const remove = async (e: Entry) => {
     const kept = own.list.find((o) => `own-${o.id}` === e.id);
     if (!kept) return;
@@ -96,7 +111,8 @@ export function InstrumentsTab() {
         <select className="select" aria-label="Show" value={show} onChange={(e) => setShow(e.target.value)}>
           {[ALL, FAVOURITES, RECENT, OWN].map((c) => <option key={c} value={c}>{c} ({count(c)})</option>)}
           <optgroup label="Kinds">{KINDS.map(([c]) => <option key={c} value={KIND + c}>{c} ({count(KIND + c)})</option>)}</optgroup>
-          <optgroup label="Categories">{CATEGORIES.map((c) => <option key={c} value={c}>{c} ({count(c)})</option>)}</optgroup>
+          {LIBRARY_CATEGORIES.length > 0 && <optgroup label="Recorded instruments">{LIBRARY_CATEGORIES.map((c) => <option key={c} value={c}>{c} ({count(c)})</option>)}</optgroup>}
+          <optgroup label="Categories">{CATEGORIES.filter((c) => !LIBRARY_CATEGORIES.includes(c)).map((c) => <option key={c} value={c}>{c} ({count(c)})</option>)}</optgroup>
         </select>
         <OwnInstrument />
       </div>
@@ -122,12 +138,15 @@ export function InstrumentsTab() {
                       <div className="inst-more">
                         <p id="inst-more">{e.about ?? e.tags.join(', ')}</p>
                         {failed === e.id && <p className="field-error" role="alert">The sound could not be loaded. Check your connection, then click the name again.</p>}
+                        {e.info?.limits && <p>{e.info.limits}</p>}
                         <div className="inst-acts">
+                          {band && e.info && suits(band, e.info) && <button type="button" className="btn primary" onClick={() => giveBand(e, e.info!)}><span>Use for {bandName(p, band)}</span></button>}
                           {fits(track, e) && <button type="button" className="btn primary" title={`Load on the track ${track!.name}`} onClick={() => load(e)}><span>Load on {track!.name}</span></button>}
-                          <button type="button" className={`btn ${fits(track, e) ? '' : 'primary'}`} onClick={() => load(e, true)}><IconPlus size={13} />New track</button>
+                          <button type="button" className={`btn ${fits(track, e) || (band && e.info && suits(band, e.info)) ? '' : 'primary'}`} onClick={() => load(e, true)}><IconPlus size={13} />New track</button>
                           <button type="button" className="icon-btn" aria-pressed={fav} aria-label="Favourite" title={fav ? 'Take out of favourites' : 'Add to favourites'} onClick={() => toggleFavourite(e.id)}><IconStar size={14} /></button>
                           {e.own && <button type="button" className="icon-btn" aria-label={`Delete ${e.name}`} title="Delete this preset" onClick={() => { void remove(e); }}><IconTrash size={14} /></button>}
                         </div>
+                        {e.info && <><Facts info={e.info} /><PackState info={e.info} /></>}
                       </div>
                     )}
                   </li>
@@ -150,6 +169,15 @@ export function InstrumentsTab() {
     </div>
   );
 }
+
+/** What was counted in the files of a recorded instrument, and where they come from. */
+const Facts = ({ info }: { info: LibraryInfo }) => (
+  <dl className="inst-facts" aria-label={`About ${info.name}`}>
+    {factsOf(info).map(([name, value]) => <Fragment key={name}><dt>{name}</dt><dd>{value}</dd></Fragment>)}
+    <dt>Source</dt><dd><a href={info.source.url} target="_blank" rel="noopener noreferrer">{info.source.title}</a> by {info.source.author}</dd>
+    <dt>Licence</dt><dd>{LICENCE_NAMES[info.source.licence]}</dd>
+  </dl>
+);
 
 /** Instruments from the user's own files. */
 function OwnInstrument() {

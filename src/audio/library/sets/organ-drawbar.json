@@ -1,0 +1,50 @@
+{
+ "id": "organ-drawbar",
+ "rev": 1,
+ "name": "Drawbar organ (emulated)",
+ "short": "Drawbar organ",
+ "family": "organ",
+ "about": "An emulated tonewheel organ with its turning loudspeaker: it was recorded from the software setBfree, not from a real organ. One setting of the drawbars.",
+ "tags": [
+  "electric",
+  "emulated",
+  "gospel",
+  "jazz",
+  "rock"
+ ],
+ "range": [
+  33,
+  100
+ ],
+ "home": 60,
+ "like": "organ",
+ "gm": 16,
+ "limits": "This is software that imitates an electric organ, not a recording of one.",
+ "articulations": [
+  "sustain"
+ ],
+ "layers": 1,
+ "robins": 1,
+ "recordings": 16,
+ "spacing": 4,
+ "bytes": [
+  2048129,
+  2048129,
+  2048129
+ ],
+ "source": {
+  "title": "FreePats Drawbar Organ Emulation",
+  "author": "Roberto, for the FreePats project",
+  "url": "https://freepats.zenvoid.org/Organ/electric-organ.html",
+  "version": "2019-07-12",
+  "licence": "CC0-1.0",
+  "credit": "Drawbar organ emulation by Roberto for FreePats, made with setBfree",
+  "changes": "Evened out and stored as 16-bit FLAC."
+ },
+ "sound": {
+  "level": -10,
+  "release": 0.08,
+  "sense": 8,
+  "voices": 48
+ }
+}

@@ -96,7 +96,7 @@ test('playback can be made lighter, also while the song plays, and the choice is
   const sheet = page.getByRole('dialog', { name: 'Settings' });
   await sheet.getByRole('radiogroup', { name: 'Detail while playing' }).or(sheet.getByRole('group', { name: 'Detail while playing' })).getByText('Light').click();
   await sheet.getByRole('radiogroup', { name: 'Sound buffer' }).or(sheet.getByRole('group', { name: 'Sound buffer' })).getByText('Long').click();
-  expect(await page.evaluate(() => localStorage.getItem('sw4:quality'))).toBe('{"detail":"light","buffer":"playback"}');
+  expect(await page.evaluate(() => localStorage.getItem('sw4:quality'))).toBe('{"detail":"light","buffer":"playback","sounds":"high"}');
   expect(await axe(page)).toEqual([]);
   await sheet.getByRole('button', { name: 'Close settings' }).click();
   await page.getByRole('button', { name: 'Play', exact: true }).first().click();

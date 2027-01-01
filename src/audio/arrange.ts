@@ -2,10 +2,13 @@
 // export all read this list, so what is exported is what was playing.
 import { bassNote, findShapes, pianoVoicing, shapeNotes } from '../music/voicings';
 import { QUALITIES, type Chord } from '../music/theory';
-import { tempoOf } from '../music/tempo';
+import { tempoOf, type TempoMap } from '../music/tempo';
 import { metresFrom, type Metres } from '../music/metre';
 import { groupStarts, barTicks, isCompound, PPQ, STEP_TICKS, stepsPerBar, type TimeSignature } from '../music/timing';
-import { BAND_CHANNELS, sectionSig, sectionTicks, type AudioClip, type Patch, type Project, type Section } from '../state/schema';
+import { BAND_CHANNELS, CONTROL, sectionSig, sectionTicks, type AudioClip, type Patch, type Project, type Section } from '../state/schema';
+import { hasTouch, type NoteTouch, type Performance } from '../state/performance';
+import { infoOf } from './library/catalogue';
+import { soundsOf } from './library/assign';
 import { arpeggiate } from './arpeggio';
 import { controlLines, pedalled, type Moves } from './controls';
 import { patternNotes } from './patterns';
@@ -29,6 +32,8 @@ export interface RenderedNote {
   /** Of a step of a drum pattern: semitones above its pad, and how far to the left or right of it. */
   tune?: number;
   pan?: number;
+  /** What its writer said about how it is played. */
+  touch?: NoteTouch;
 }
 
 export interface Segment { sectionIndex: number; sectionId: string; pass: number; start: number; length: number }
@@ -51,6 +56,8 @@ export interface Arrangement {
   moves?: Moves;
   /** Channels that are played from a recording of themselves. */
   frozen?: readonly string[];
+  /** How the notes are played: see performance/index.ts. Missing when they sound just as they are. */
+  played?: { performance?: Performance; tempo: TempoMap; swing: number; /** Sections, by channel, with a sustain pedal that somebody played or drew. */ pedals: Readonly<Record<string, readonly string[]>>; /** False when the user has switched the human touch off. */ human: boolean; /** Kicks of drums that are frozen, and so no longer among the notes. */ kicks?: readonly number[] };
 }
 
 /** Last tick at which a recording or a pattern still sounds. */
@@ -151,6 +158,8 @@ function swung(t: number, start: number, bar: number, swing: number): number {
   if (inBar - x + cell > bar) return t;
   return Math.round(t - x + (x <= STEP_TICKS ? (x * (STEP_TICKS + late)) / STEP_TICKS : STEP_TICKS + late + ((x - STEP_TICKS) * (STEP_TICKS - late)) / STEP_TICKS));
 }
+
+const touchOf = ({ art, string, stroke, human }: NoteTouch): NoteTouch => ({ art, string, stroke, human });
 
 type Band = Pick<Project, 'tracks' | 'playback' | 'timeSig' | 'band'>;
 
@@ -270,7 +279,7 @@ function renderPass(p: Band, s: Section, seg: Segment, nextChord: Chord | undefi
     const list = t.arp ? arpeggiate(s.notes[t.id] ?? [], t.arp, seg.length) : s.notes[t.id] ?? [], long = pedalled(list, s.controls?.[t.id], seg.length);
     for (const n of list) {
       const dur = Math.min(n.dur, seg.length - n.start), ring = long.get(n);
-      if (n.start < seg.length) push({ tick: seg.start + n.start, dur: ring ?? dur, ...(ring ? { held: dur } : {}), pitch: n.pitch, vel: n.vel / 127, channel: t.id, instrument: t.instrument });
+      if (n.start < seg.length) push({ tick: seg.start + n.start, dur: ring ?? dur, ...(ring ? { held: dur } : {}), pitch: n.pitch, vel: n.vel / 127, channel: t.id, instrument: t.instrument, ...(hasTouch(n) ? { touch: touchOf(n) } : {}) });
     }
   }
 
@@ -297,7 +306,7 @@ function renderPass(p: Band, s: Section, seg: Segment, nextChord: Chord | undefi
 }
 
 /** The parts of a song that decide its notes. A caller that keeps a memo gives exactly these, so that a new one cannot be forgotten. */
-export type Written = Pick<Project, 'sections' | 'tracks' | 'playback' | 'timeSig' | 'bpm' | 'tempo' | 'clips' | 'blocks' | 'patterns' | 'band' | 'tonic' | 'mode'>;
+export type Written = Pick<Project, 'sections' | 'tracks' | 'playback' | 'timeSig' | 'bpm' | 'tempo' | 'clips' | 'blocks' | 'patterns' | 'band' | 'tonic' | 'mode' | 'performance'>;
 
 /**
  * Every note of the song. Passes that have not changed since the last call are reused, so an edit
@@ -336,11 +345,12 @@ export function renderArrangement(p: Written): Arrangement {
   let at = 0;
   for (const list of lists) for (const n of list) notes[at++] = n;
   if (patterns.length) { for (const n of patterns) notes[at++] = n; notes.sort((a, b) => a.tick - b.tick); }
-  const patched = p.tracks.filter((t) => t.patch), moves = controlLines(p.sections, layout.segments, p.tracks, [pb.swing, ...p.sections.map((s) => barTicks(sectionSig(p, s)))], (s, seg, t) => swung(t, seg.start, barTicks(sectionSig(p, s)), pb.swing));
+  const patches = soundsOf(p), moves = controlLines(p.sections, layout.segments, p.tracks, [pb.swing, ...p.sections.map((s) => barTicks(sectionSig(p, s)))], (s, seg, t) => swung(t, seg.start, barTicks(sectionSig(p, s)), pb.swing));
   return {
     ...layout, notes,
     clips: (p.clips ?? []).filter((c) => !c.mute).sort((a, b) => a.start - b.start),
-    patches: patched.length ? Object.fromEntries(patched.map((t) => [t.id, t.patch!])) : NO_PATCHES,
+    patches: Object.keys(patches).length ? patches : NO_PATCHES,
+    ...(p.performance || Object.values(patches).some((x) => x.type === 'samples' && infoOf(x.set)) ? { played: { performance: p.performance, tempo: tempoOf(p), swing: pb.swing, pedals: Object.fromEntries(p.tracks.map((t) => [t.id, p.sections.filter((s) => s.controls?.[t.id]?.some((x) => x.control === CONTROL.sustain)).map((s) => s.id)])), human: pb.humanize } } : {}),
     ...(moves ? { moves } : {}),
   };
 }

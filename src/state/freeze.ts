@@ -20,8 +20,10 @@ export const withoutFreezes = (p: Project): Project => (Object.keys(p.freezes).l
 
 /** What one channel plays, as a list of values that stay the same for as long as the sound does. */
 function played(p: Project, id: string): unknown[] {
-  const t = p.tracks.find((x) => x.id === id), pb = p.playback, blocks = p.blocks.filter((b) => b.trackId === id);
+  const t = p.tracks.find((x) => x.id === id), pb = p.playback, blocks = p.blocks.filter((b) => b.trackId === id), perf = p.performance;
   return [
+    // How it is performed, and with which recordings.
+    perf?.seed, perf?.song, perf?.channels[id], perf && pb.humanize, ...p.sections.map((s) => perf?.sections[s.id]),
     stripOf(p, id).inserts, stripOf(p, id).trim, stripOf(p, id).invert, t?.kind, t?.instrument, t?.patch, blocks.length ? p.patterns : null, ...blocks, '|', ...p.clips.filter((c) => c.trackId === id), '|',
     ...(isBand(id) ? [...p.sections.map((s) => s.chords), pb.instrument, pb.comp, pb.bass, pb.drumsOn, pb.drums, pb.drumPreset, pb.humanize, ...p.sections.map((s) => s.drums)] : [t?.arp, t?.bend, ...p.sections.map((s) => (s.notes[id]?.length ? s.notes[id] : null)), ...p.sections.map((s) => s.controls?.[id])]),
   ];

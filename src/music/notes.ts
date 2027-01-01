@@ -1,7 +1,9 @@
 // Pure edits on lists of notes. Shared by the piano roll, the score, the inspector and the composer.
+import type { NoteTouch } from '../state/performance';
 import { MODES, uid, type ModeId } from './theory';
 
-export interface NoteEvent {
+/** Besides its place and pitch, a note may say how it is to be played: see `NoteTouch`. */
+export interface NoteEvent extends NoteTouch {
   id: string;
   /** MIDI note number, 0..127 (60 is middle C). */
   pitch: number;
@@ -185,7 +187,7 @@ export function placeNotes(notes: NoteEvent[], added: NoteEvent[]): NoteEvent[] 
 /** True when two lists hold the same notes, so an edit that changed nothing is not an undo step. */
 export const sameNotes = (a: NoteEvent[], b: NoteEvent[]) => a === b || (a.length === b.length && a.every((n, i) => {
   const m = b[i];
-  return n === m || (n.id === m.id && n.pitch === m.pitch && n.start === m.start && n.dur === m.dur && n.vel === m.vel);
+  return n === m || (n.id === m.id && n.pitch === m.pitch && n.start === m.start && n.dur === m.dur && n.vel === m.vel && n.art === m.art && n.string === m.string && n.stroke === m.stroke && n.human === m.human);
 }));
 
 /** How far to move a copy so it follows the original: whole bars for long phrases, whole beats or grid steps for short ones. */

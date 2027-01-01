@@ -1,0 +1,242 @@
+{
+ "id": "harpsichord",
+ "source": {
+  "title": "Versilian Community Sample Library: Harpsichord, English",
+  "author": "Versilian Studios",
+  "url": "https://github.com/sgossner/VCSL",
+  "version": "7f9e4b50cf48",
+  "licence": "CC0-1.0",
+  "credit": "Harpsichord from the Versilian Community Sample Library",
+  "changes": "Tuned, shortened, evened out and stored as 16-bit FLAC."
+ },
+ "files": {
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Normal/ZuckermannKitHarpsi_Normal_Sus_A%230_rr1.wav": {
+   "sha256": "03344a0a1e0e733606f63e74a9fab50dad394be82410d1031d8e1c0deec0e462",
+   "bytes": 3740708
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Normal/ZuckermannKitHarpsi_Normal_Sus_C1_rr1.wav": {
+   "sha256": "ebd76c47015272c89516308afe7d6b9db99a74ac5bfe2c29ac8cfb8548a92507",
+   "bytes": 3496484
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Normal/ZuckermannKitHarpsi_Normal_Sus_E1_rr1.wav": {
+   "sha256": "3ce5f7a80b8a483a33f645211386325fc2c5f67d8ca53be447fdb3ced673168c",
+   "bytes": 3395984
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Normal/ZuckermannKitHarpsi_Normal_Sus_G%231_rr1.wav": {
+   "sha256": "e8f0f3cf693b8ee51b8ceeb59df811af16188d2ca9ac23ec8d719fc46990a877",
+   "bytes": 2495552
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Normal/ZuckermannKitHarpsi_Normal_Sus_C2_rr1.wav": {
+   "sha256": "8601887542f1d51238c5e771d17007303874908d8f40373a31b01eb96edbe1f4",
+   "bytes": 1978382
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Normal/ZuckermannKitHarpsi_Normal_Sus_E2_rr1.wav": {
+   "sha256": "195849bf5869bdaf3b39a34cf9500a18800686eb20593c4673e1746b56bf94f8",
+   "bytes": 1586030
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Normal/ZuckermannKitHarpsi_Normal_Sus_G%232_rr1.wav": {
+   "sha256": "7ee41fcb3ad3af3418c10161d6c4f10f209e5dd01a0536c85f3d9e9fb14c87d6",
+   "bytes": 1695602
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Normal/ZuckermannKitHarpsi_Normal_Sus_C3_rr1.wav": {
+   "sha256": "a5d93c1ce51c01fee2b83a369cdd1b8fdc3155d46f4e9a16e42e26878108ac83",
+   "bytes": 2244512
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Normal/ZuckermannKitHarpsi_Normal_Sus_E3_rr1.wav": {
+   "sha256": "6cdb5734c697deb49289f47e00c274b5926e886d6c2eb6cae1d12680077c6f9e",
+   "bytes": 1914404
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Normal/ZuckermannKitHarpsi_Normal_Sus_G%233_rr1.wav": {
+   "sha256": "4783dc50d519b5166063cd7555e39042f7b1d04b3a1ee90534ea0b19bab677f3",
+   "bytes": 1217090
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Normal/ZuckermannKitHarpsi_Normal_Sus_C4_rr1.wav": {
+   "sha256": "e6d49fcd8e2efe5a49839d241caf2f244e8921e8cdecb869c4549835b38b6f8d",
+   "bytes": 1709120
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Normal/ZuckermannKitHarpsi_Normal_Sus_E4_rr1.wav": {
+   "sha256": "9a6ab80a9356ab9bce87f90cd0c140c62ef697ab52ee5026cbc8f4caf8b6992d",
+   "bytes": 1288454
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Normal/ZuckermannKitHarpsi_Normal_Sus_G%234_rr1.wav": {
+   "sha256": "379a46af2c518bc4b83249e71d83803fc4018ab7c001d249f1d33ce340542466",
+   "bytes": 1083392
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Normal/ZuckermannKitHarpsi_Normal_Sus_C5_rr1.wav": {
+   "sha256": "2df658ea8f0a168af97fa3d3f6dc6110098a8795e927ae61b944e6bf0152130b",
+   "bytes": 910394
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Normal/ZuckermannKitHarpsi_Normal_Sus_E5_rr1.wav": {
+   "sha256": "281f70c8c8092645813b2edff717d4fbe704425df9424fd2f376375212b7c038",
+   "bytes": 753974
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Normal/ZuckermannKitHarpsi_Normal_Sus_D1_rr1.wav": {
+   "sha256": "058e3f925c6802a30ff00965848dfdbc579829d63e44a3dc50ebcb178774abf6",
+   "bytes": 3760598
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Normal/ZuckermannKitHarpsi_Normal_Sus_F%231_rr1.wav": {
+   "sha256": "522d2ee698edccc351eadb3da8b577235004635787eb4c7479393e468331417e",
+   "bytes": 3155936
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Normal/ZuckermannKitHarpsi_Normal_Sus_A%231_rr1.wav": {
+   "sha256": "1ebbb63db631a011050c6cbafdd3e256a47b2643553ef6cfb93c8fd462c649fa",
+   "bytes": 2003834
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Normal/ZuckermannKitHarpsi_Normal_Sus_D2_rr1.wav": {
+   "sha256": "70f2f6f1ce98488a2103e1d97601ab8996b022a5dfdde81a50eeeba9eacec024",
+   "bytes": 2101592
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Normal/ZuckermannKitHarpsi_Normal_Sus_F%232_rr1.wav": {
+   "sha256": "0cf9e7260301134acc50d3e25cf83e3024934685ee9e184a6642aa21b090c7c9",
+   "bytes": 2583416
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Normal/ZuckermannKitHarpsi_Normal_Sus_A%232_rr1.wav": {
+   "sha256": "c9dabc4eec86dba583cb2ff9ec128a3cd28a2ff266f504f2c6cd0594eba018f7",
+   "bytes": 2369348
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Normal/ZuckermannKitHarpsi_Normal_Sus_D3_rr1.wav": {
+   "sha256": "b382dda36a18e3cb0fd498be97978288969e291ef3bef27e1fb904680ab14572",
+   "bytes": 1671722
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Normal/ZuckermannKitHarpsi_Normal_Sus_F%233_rr1.wav": {
+   "sha256": "6661561eeb3e603818707ed622e1a7aacb4c4a049264b42270fab70ad1221e31",
+   "bytes": 1424126
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Normal/ZuckermannKitHarpsi_Normal_Sus_A%233_rr1.wav": {
+   "sha256": "e1308a98058e786dbf8274871b62b281c1de63d341059efff6565709fb22dfce",
+   "bytes": 1407110
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Normal/ZuckermannKitHarpsi_Normal_Sus_D4_rr1.wav": {
+   "sha256": "8d2071e14222b847148ad2fb5d64a71ba850569c9076209eac447e1420d1359d",
+   "bytes": 1242452
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Normal/ZuckermannKitHarpsi_Normal_Sus_F%234_rr1.wav": {
+   "sha256": "d457367ebd4c2384ad54aec6fb4826f2b9b9cb5057da0bf9ed3c66d45b169b9c",
+   "bytes": 1068482
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Normal/ZuckermannKitHarpsi_Normal_Sus_A%234_rr1.wav": {
+   "sha256": "d90b46fbae51de977d07ca26f82e3614b1ae51a708ad18d938b6bd2efffe05ea",
+   "bytes": 1080356
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Normal/ZuckermannKitHarpsi_Normal_Sus_D5_rr1.wav": {
+   "sha256": "acd0e5d76a0866b3ece076450ad07d6cca7891247dc166a82705bbf078ae2114",
+   "bytes": 1070372
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Lute/ZuckermannKitHarpsi_Lute_Sus_A%230_rr1.wav": {
+   "sha256": "0aac61569b81b2cd0612007f3460060b32797c65dfbd84d70ef9638ef5e8a885",
+   "bytes": 1824884
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Lute/ZuckermannKitHarpsi_Lute_Sus_D1_rr1.wav": {
+   "sha256": "6c42c3a4a5d18a5de7d2c121b00b71839e35fb6deb19261ebdf3b034cf206534",
+   "bytes": 1739192
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Lute/ZuckermannKitHarpsi_Lute_Sus_F%231_rr1.wav": {
+   "sha256": "2e7ec4f7391a00d9d6bf4ac98e99ac58fd4df6dface23a02aca51369dc393876",
+   "bytes": 1256810
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Lute/ZuckermannKitHarpsi_Lute_Sus_A%231_rr1.wav": {
+   "sha256": "f4673fabca1ac31d57571fb4e2f66ac8f007f4b5f727beee8ac849a32a95ad10",
+   "bytes": 1162052
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Lute/ZuckermannKitHarpsi_Lute_Sus_D2_rr1.wav": {
+   "sha256": "9157ae1f2620ea772468a5fd940f400bf4dadf2e4fa7e6eaeb777e765a1d25d2",
+   "bytes": 968072
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Lute/ZuckermannKitHarpsi_Lute_Sus_F%232_rr1.wav": {
+   "sha256": "efe05ac87db350e83e8b914f6503e530de2076783e727567504632ecd2f12ad4",
+   "bytes": 1010534
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Lute/ZuckermannKitHarpsi_Lute_Sus_A%232_rr1.wav": {
+   "sha256": "95645f28777edb001b0fd62513434fdff3e6a1e4f3f7254641a19f4617e3376d",
+   "bytes": 1121810
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Lute/ZuckermannKitHarpsi_Lute_Sus_D3_rr1.wav": {
+   "sha256": "251bb1d4e074483557fc8dfea63844c14e48994fe08a58a746a8491b92fdeb0c",
+   "bytes": 1103576
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Lute/ZuckermannKitHarpsi_Lute_Sus_F%233_rr1.wav": {
+   "sha256": "88c53191ff689fd9b38c15959c8ffb29f668839c10b13088d9e26a4a8ed37614",
+   "bytes": 780650
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Lute/ZuckermannKitHarpsi_Lute_Sus_A%233_rr1.wav": {
+   "sha256": "114126217ca42490e92ee67aed7c82b98a0ae242fe741692b16b595350197423",
+   "bytes": 781250
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Lute/ZuckermannKitHarpsi_Lute_Sus_D4_rr1.wav": {
+   "sha256": "de9ac95956412b32822a8143dca20da177e340f49ae26cc1c71416abda6bb72b",
+   "bytes": 589286
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Lute/ZuckermannKitHarpsi_Lute_Sus_F%234_rr1.wav": {
+   "sha256": "73ee99cef3ab58f3b33ee3228e3ca7c1b812a620964cfe01b215c82bb256365f",
+   "bytes": 490586
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Lute/ZuckermannKitHarpsi_Lute_Sus_A%234_rr1.wav": {
+   "sha256": "e1c878fd88b0bbafab87f58f013a3e5af7bf3b1bfc770e90ddab7f8508106de5",
+   "bytes": 588428
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Sustains/Lute/ZuckermannKitHarpsi_Lute_Sus_D5_rr1.wav": {
+   "sha256": "7b7922c3a585db440bce89e98aca92a448bdfe069788e8b26b71201b8d1faa5c",
+   "bytes": 498140
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Releases/Normal/ZuckermannKitHarpsi_Normal_Rel_A%230_rr1.wav": {
+   "sha256": "974a8806d460722c43e19c6db47664f0660c3764cb81b9726f6379109af1abfb",
+   "bytes": 561974
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Releases/Normal/ZuckermannKitHarpsi_Normal_Rel_C1_rr1.wav": {
+   "sha256": "dbd18151cd77eaeb681d22749abfdda817a098c6771fc421865ee7cf73f62732",
+   "bytes": 162932
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Releases/Normal/ZuckermannKitHarpsi_Normal_Rel_E1_rr1.wav": {
+   "sha256": "e951dd2b47c3c6e73cd304f46bd394a9a7f12a091ddc5ff4ee079d33dcaaf632",
+   "bytes": 290852
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Releases/Normal/ZuckermannKitHarpsi_Normal_Rel_G%231_rr1.wav": {
+   "sha256": "2f4bff7dea8ee92d5cc2c19e6f2ed39aa9978fa329cddd2780c5b438ed8f4a93",
+   "bytes": 273182
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Releases/Normal/ZuckermannKitHarpsi_Normal_Rel_C2_rr1.wav": {
+   "sha256": "b15b226541a791148bf896ab6fce3227c9a6a33c5d8d275b37fb2cf3fe51374b",
+   "bytes": 112076
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Releases/Normal/ZuckermannKitHarpsi_Normal_Rel_E2_rr1.wav": {
+   "sha256": "05a930c6961a965399cdbe4891ccb3ae62dd1189ed0ebe525f57c17e649fdf1f",
+   "bytes": 277844
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Releases/Normal/ZuckermannKitHarpsi_Normal_Rel_G%232_rr1.wav": {
+   "sha256": "a85121a8b4e7712e2ce95b24f9cc403296c3c008b0ee92166f343c04700500f5",
+   "bytes": 369572
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Releases/Normal/ZuckermannKitHarpsi_Normal_Rel_C3_rr1.wav": {
+   "sha256": "905e4f0792b06951438514fcf241b0c6740cc8258ad28bc01a71b0e3f8af3b64",
+   "bytes": 288908
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Releases/Normal/ZuckermannKitHarpsi_Normal_Rel_E3_rr1.wav": {
+   "sha256": "1ea1269f806d88f657c162eea0119cd3714905deb1c4f193fe152a4d01838a4e",
+   "bytes": 244526
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Releases/Normal/ZuckermannKitHarpsi_Normal_Rel_G%233_rr1.wav": {
+   "sha256": "f24683add0b82d3f7100d8998c08d0c8b315041800c2aaa8dda88f967cc851d7",
+   "bytes": 218768
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Releases/Normal/ZuckermannKitHarpsi_Normal_Rel_C4_rr1.wav": {
+   "sha256": "80ce85eb045b83643df3ae0f8833ef30d46a2eb70437b313b91b15f198da799e",
+   "bytes": 160406
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Releases/Normal/ZuckermannKitHarpsi_Normal_Rel_E4_rr1.wav": {
+   "sha256": "8869d25ea0c3f6e6269ef72e9bcd074890c80e26cef2b891fd3032cedfcc0c36",
+   "bytes": 306098
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Releases/Normal/ZuckermannKitHarpsi_Normal_Rel_G%234_rr1.wav": {
+   "sha256": "3acf66db4541a2dad8a21edcc46fafd7c71477bab554dd000393799f2541f358",
+   "bytes": 190262
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Releases/Normal/ZuckermannKitHarpsi_Normal_Rel_C5_rr1.wav": {
+   "sha256": "0525a37dca720f74a6a4964be3b5d770d27ab26e5cd4dbda90e95b494ec11a12",
+   "bytes": 168512
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Zithers/Harpsichord%2C%20English/Releases/Normal/ZuckermannKitHarpsi_Normal_Rel_E5_rr1.wav": {
+   "sha256": "ae9386620e1f5cb8d4305d74ff5088338b6a8fd842ce74f53a8441e775acf3b3",
+   "bytes": 129194
+  }
+ }
+}

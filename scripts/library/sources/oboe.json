@@ -1,0 +1,226 @@
+{
+ "id": "oboe",
+ "source": {
+  "title": "VSCO 2 Community Edition",
+  "author": "Versilian Studios, recorded by Sam Gossner and Simon Dalzell",
+  "url": "https://github.com/sgossner/VSCO-2-CE",
+  "version": "52ceb8232052",
+  "licence": "CC0-1.0",
+  "credit": "VSCO 2 Community Edition by Versilian Studios",
+  "changes": "The stronger of two microphones. Shortened, tuned and evened out. Long notes are blended into themselves so that they can be held. Stored as FLAC with 14 bits."
+ },
+ "files": {
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Vib/Oboe_Vib_A%232_v1_Main.wav": {
+   "sha256": "d88a2a3666593725a95303d7c326a52ad57c303b4eb3d5c0a8853ce9f4738d7e",
+   "bytes": 1962784
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Vib/Oboe_Vib_A%232_v3_Main.wav": {
+   "sha256": "713a7e20c4ae920ec871107e3b5fdabd0f8ed0539e0a1fe25f19bdc4aeb18434",
+   "bytes": 1612072
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Vib/Oboe_Vib_A%233_v1_Main.wav": {
+   "sha256": "22d57ff6221651755e9f4d46852194d5c7df2ed5b7819b47f36aa3c5e0d4c920",
+   "bytes": 1190800
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Vib/Oboe_Vib_A%233_v3_Main.wav": {
+   "sha256": "2cd7ec2634bd595fc5398a3f2d3c3f4035f685972a680632a829f6665a2d09ce",
+   "bytes": 1276400
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Vib/Oboe_Vib_A%234_v1_Main.wav": {
+   "sha256": "562f006e39ad06b88a7a3c3cea02b96805e69fe0501ee53be7c74fd2bfef2e72",
+   "bytes": 1238560
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Vib/Oboe_Vib_A%234_v3_Main.wav": {
+   "sha256": "37ebac8c277c1cee48758448bddbaddc1b2f1664f4c30232eeb74d361e9afdf7",
+   "bytes": 1220064
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Vib/Oboe_Vib_D3_v1_Main.wav": {
+   "sha256": "c978e5704610c41eb2be7ecb6eaa095b8b95b60764e288f090a3196a3e55d301",
+   "bytes": 1717568
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Vib/Oboe_Vib_D3_v3_Main.wav": {
+   "sha256": "cdadc95ca70469fe22ab8fce3c42bdb689d1341129efdefb61eca184ab4aa0e5",
+   "bytes": 1219492
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Vib/Oboe_Vib_D4_v1_Main.wav": {
+   "sha256": "ef5a68a19f01eeda15bf6f7d239473b59cc6a5f63576f5487d8e454ccada0bf4",
+   "bytes": 1215096
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Vib/Oboe_Vib_D4_v3_Main.wav": {
+   "sha256": "3d45ff8573ad67eb27406c44d5b2056f7892ecdf35f0aac791a988daf5b70e0f",
+   "bytes": 1279084
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Vib/Oboe_Vib_D5_v1_Main.wav": {
+   "sha256": "3060ddaebab0aadbfa40087346b189f2eeb42aea318bf39fff1f3c23589796d2",
+   "bytes": 1183256
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Vib/Oboe_Vib_D5_v3_Main.wav": {
+   "sha256": "1edd84fb5a1827d786d172e5fc76ea2ebff88cfc1ee2acc43ab8fd75a4b9151b",
+   "bytes": 1343704
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Vib/Oboe_Vib_F3_v1_Main.wav": {
+   "sha256": "8daec6f8cb527d791e8edca753a09d46ba4e93fd7de7be5c4766e984f03506fc",
+   "bytes": 1141364
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Vib/Oboe_Vib_F3_v3_Main.wav": {
+   "sha256": "72ca108efbe96d7e19cb93c5ad2532e91e3372be02afce92dbae5bccc640745f",
+   "bytes": 1167324
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Vib/Oboe_Vib_F4_v1_Main.wav": {
+   "sha256": "370bb0f4ede3b7dee9bee34b9127232ca506db5964b450a7aa6bb7d49977c6ab",
+   "bytes": 1465564
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Vib/Oboe_Vib_F4_v3_Main.wav": {
+   "sha256": "ba2b452b415683cbbd6b39ba1cd87b3c42834bb3177721b0fecbebbd87f3ddc4",
+   "bytes": 1290652
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Vib/Oboe_Vib_F5_v1_Main.wav": {
+   "sha256": "5af24b863b821e84551a04c4ae584f8bf1cf7e892e7c07221cca69b6ccf49afc",
+   "bytes": 1278544
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Vib/Oboe_Vib_F5_v3_Main.wav": {
+   "sha256": "7251e53c56181f2b4eb38cb0b04e557d7909e4a42a1d6a70aa050cd78da6eb97",
+   "bytes": 1220420
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Stacc/Oboe_Stacc_A%232_v1_rr1_Main.wav": {
+   "sha256": "c67ce39f5e353cd8400027a693e7a891a0d787bf5f623ee6f2dc192c3e0549d7",
+   "bytes": 179156
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Stacc/Oboe_Stacc_A%232_v1_rr2_Main.wav": {
+   "sha256": "fb0ee370c6e2432a2e1376ad30b123cc42c8883261ee6047baa5be953417d581",
+   "bytes": 148000
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Stacc/Oboe_Stacc_A%232_v3_rr1_Main.wav": {
+   "sha256": "1cd75b3e989b7dfb3500eef565adc60286c51bad8514b0d652b184ddb5c42ed1",
+   "bytes": 179104
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Stacc/Oboe_Stacc_A%232_v3_rr2_Main.wav": {
+   "sha256": "6139848732975181ef8e5dc3a367670eda296a9df5c6d02593ef06728808653e",
+   "bytes": 148052
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Stacc/Oboe_Stacc_A%233_v1_rr1_Main.wav": {
+   "sha256": "4e2190b38dd5fb14b253d69c4fc99453c7dbf6f61c414f945701c6b3874719f6",
+   "bytes": 172608
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Stacc/Oboe_Stacc_A%233_v1_rr2_Main.wav": {
+   "sha256": "be26d9637114ae17e6d57b71dec4a3bb60a3813b23f751d85e73f5ac9a8d367c",
+   "bytes": 150876
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Stacc/Oboe_Stacc_A%233_v3_rr1_Main.wav": {
+   "sha256": "c0c287a72c4fde3566dd07c80c6255bde6729ca85f20311969c7d16052aac5ea",
+   "bytes": 136532
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Stacc/Oboe_Stacc_A%233_v3_rr2_Main.wav": {
+   "sha256": "1efb1a7daa7533d3546b025ec109764bc0c1ee16dbf2c997db3bfeb2c97b0bcb",
+   "bytes": 173120
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Stacc/Oboe_Stacc_A%234_v1_rr1_Main.wav": {
+   "sha256": "3f28a3e19f3ed7a92f4557180fa40b8097f0af7122b3aa07a765eaac9d32af62",
+   "bytes": 120952
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Stacc/Oboe_Stacc_A%234_v1_rr2_Main.wav": {
+   "sha256": "447a321c2a18adee46bc8ec3e47394b4e49e04632cbb64840c5c7f56ada952d2",
+   "bytes": 90204
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Stacc/Oboe_Stacc_A%234_v3_rr1_Main.wav": {
+   "sha256": "af9252e73d492fd2c71a8473033b279ff8cf506c82db2e47db2132e625cf4df3",
+   "bytes": 119560
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Stacc/Oboe_Stacc_A%234_v3_rr2_Main.wav": {
+   "sha256": "6b1adab9552ecaca71c777690325b3ffe14a49381a126ed9709ca1eda313f239",
+   "bytes": 126048
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Stacc/Oboe_Stacc_D3_v1_rr1_Main.wav": {
+   "sha256": "0cfc62251c982b172dbace13c50be932b674f46c643611f231d686631819b800",
+   "bytes": 170168
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Stacc/Oboe_Stacc_D3_v1_rr2_Main.wav": {
+   "sha256": "46b7b00f970d0714d86091edf4590bddbe3fb6b7c426ea94607ee8c88d5b16a7",
+   "bytes": 176892
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Stacc/Oboe_Stacc_D3_v3_rr1_Main.wav": {
+   "sha256": "2b8ef0e0f1a4e87c3e8d82018a7acc56ed9571e5c5080bb8ee27b1bd12162c43",
+   "bytes": 174404
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Stacc/Oboe_Stacc_D3_v3_rr2_Main.wav": {
+   "sha256": "6c7ffe27eb3d5dad122ab290c13e89907a423e1466b49059456532c6704211e6",
+   "bytes": 176348
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Stacc/Oboe_Stacc_D4_v1_rr1_Main.wav": {
+   "sha256": "4508e0054f354d5739665c036a46184baa58f410612435ca2d306ddaf6437b20",
+   "bytes": 131148
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Stacc/Oboe_Stacc_D4_v1_rr2_Main.wav": {
+   "sha256": "9a1723b18daa1a21519bc3b1e143d24e72f9d784ba462a42f280852a14c780ae",
+   "bytes": 117704
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Stacc/Oboe_Stacc_D4_v3_rr1_Main.wav": {
+   "sha256": "0fbb36bd7b51358cd16da95449fe21b07989195a416b28ee58539b95e0e6bc6e",
+   "bytes": 135980
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Stacc/Oboe_Stacc_D4_v3_rr2_Main.wav": {
+   "sha256": "50d8fc11e86ba7babe099aa6fbdebe9644fbc51f5b7f27d8b035321118b6d395",
+   "bytes": 120724
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Stacc/Oboe_Stacc_D5_v1_rr1_Main.wav": {
+   "sha256": "da9e938e7480df04d4cd87acc35e62917fa5d3e264048dac0160f473820bb3b8",
+   "bytes": 92036
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Stacc/Oboe_Stacc_D5_v1_rr2_Main.wav": {
+   "sha256": "b12772b43a3a3a1a0fe224bc5a5a984f47421437af89fc42b76e5d1e2e536a0e",
+   "bytes": 113312
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Stacc/Oboe_Stacc_D5_v3_rr1_Main.wav": {
+   "sha256": "e926ad91fd3bf8bf4a1d40424148a2560e8e42876a8722062f2ddadef889e887",
+   "bytes": 126928
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Stacc/Oboe_Stacc_F3_v1_rr1_Main.wav": {
+   "sha256": "71484c065ea9753592b73f591e6195baaeab840506a6557bd5b126f63b2792f1",
+   "bytes": 174700
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Stacc/Oboe_Stacc_F3_v1_rr2_Main.wav": {
+   "sha256": "38e9902a4d22914584caeb774c67c020df613b00f063a6c1024f1f25b79d31f2",
+   "bytes": 174428
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Stacc/Oboe_Stacc_F3_v3_rr1_Main.wav": {
+   "sha256": "34c9b0e6b4e970660001e2c09b410b2757faa7ec56d993b91c05da0eb508fc1b",
+   "bytes": 164116
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Stacc/Oboe_Stacc_F3_v3_rr2_Main.wav": {
+   "sha256": "31b2c4c637c6c15c1a4039912447391941afda2d69229dc3e21aed59dd53a10a",
+   "bytes": 141868
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Stacc/Oboe_Stacc_F4_v1_rr1_Main.wav": {
+   "sha256": "04b1483366a94a3a76443d291c48f86121ba9e8cd94db76c80d206bda0c992e6",
+   "bytes": 124312
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Stacc/Oboe_Stacc_F4_v1_rr2_Main.wav": {
+   "sha256": "5617393b1a5a4df611d52c3a68d18a76b394dd0ab8d0c4e80bc57e40b65dafa1",
+   "bytes": 115856
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Stacc/Oboe_Stacc_F4_v3_rr1_Main.wav": {
+   "sha256": "13701a1f95063563ec3701ba5500014a2133f858b74bbb0f44d37287616433b9",
+   "bytes": 122556
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Stacc/Oboe_Stacc_F4_v3_rr2_Main.wav": {
+   "sha256": "ef379989889745b433e9ce19f5bc8606d0a2bdfa95b189c384558fb60ec25a12",
+   "bytes": 125664
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Stacc/Oboe_Stacc_F5_v1_rr1_Main.wav": {
+   "sha256": "badc0b350e842f7f323ac88e2625e9919208665145ad09d7ec509eb17e7d4224",
+   "bytes": 111424
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Stacc/Oboe_Stacc_F5_v1_rr2_Main.wav": {
+   "sha256": "bab24b985b00c01471d483013f386da36af194d2679b7faa5d69dd4178e7c4c4",
+   "bytes": 120092
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Stacc/Oboe_Stacc_F5_v3_rr1_Main.wav": {
+   "sha256": "83dac6183452ef436241adb059eeb3f61e870c67d1b6778b26dda1715baba78d",
+   "bytes": 100276
+  },
+  "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Woodwinds/Oboe/Stacc/Oboe_Stacc_F5_v3_rr2_Main.wav": {
+   "sha256": "697c1acef984c6812c6dc02ea46c48fc2848b9f41273edd53bb033bf678c65b0",
+   "bytes": 104592
+  }
+ }
+}

@@ -1,0 +1,110 @@
+{
+ "id": "guitar-nylon",
+ "source": {
+  "title": "University of Iowa Musical Instrument Samples: guitar",
+  "author": "Lawrence Fritts, played by Brian Penkrot",
+  "url": "https://theremin.music.uiowa.edu/MISguitar.html",
+  "version": "2011-12-11",
+  "licence": "Iowa MIS",
+  "credit": "University of Iowa Electronic Music Studios",
+  "changes": "Single notes cut from longer takes, every second fret, tuned, shortened, evened out and stored as 16-bit FLAC."
+ },
+ "files": {
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.mf.sulE.E2B2.mono.aif": {
+   "sha256": "faef0e44dff6fcf99b2bd1cb50ab1ed519980e6c70951069cdbce38597c58b23",
+   "bytes": 23977478
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.mf.sulE.C3B3.mono.aif": {
+   "sha256": "1d379b581a6cc899c36d436fd776dee5ff634c7e11ba237e2bed0ec1e43b79c3",
+   "bytes": 31069924
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.mf.sulA.A2B2.mono.aif": {
+   "sha256": "a298fddd7cc2d5e83eb63852360040dc87b63caa1638cf82589f8614e158525c",
+   "bytes": 9866986
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.mf.sulA.C3B3.mono.aif": {
+   "sha256": "df38afee2f363a8a4262384e496e7de0720318be10851f10b18f7285464ae985",
+   "bytes": 32876958
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.mf.sulD.D3B3.mono.aif": {
+   "sha256": "464a66a5fbd4c8f835bcddfeb9c875ee2d75e81e156cfe80a362473681c9ffa7",
+   "bytes": 31178804
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.mf.sulD.C4Ab4.mono.aif": {
+   "sha256": "0d57284a40691bd79582694d0b0234cd89356e8cbaf3b5efb3b7aef001d02932",
+   "bytes": 18122950
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.mf.sulG.G3B3.mono.aif": {
+   "sha256": "6e9bcd0b29470ba131aa43d08e51f94b9daaf00a16fff07f52be95196d48bece",
+   "bytes": 12625590
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.mf.sulG.C4B4.mono.aif": {
+   "sha256": "fcf0e48ce128c8703219cea324a33842bdf5100aa35429100834fe67f8930704",
+   "bytes": 25661246
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.mf.sulB.B3.mono.aif": {
+   "sha256": "5afbcddce7bb8a2135232872984a6d2403ff3da1c1daaf03dacb17f29b454489",
+   "bytes": 3462968
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.mf.sulB.C4B4.mono.aif": {
+   "sha256": "2a78d4e9e2126ac802d1382d9fe8b90cb98a200f7c4d39d7f69b3f12a6fc7879",
+   "bytes": 27247554
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.mf.sul_E.E4B4.mono.aif": {
+   "sha256": "3c04d367aa3cdf9fa4c9cd6ba3591704de6da5917a714057b307699d1ed6128b",
+   "bytes": 17010446
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.mf.sul_E.C5B5.mono.aif": {
+   "sha256": "eb107a42ac344d186c52ab82d4d668697045a23c48972728d3fd31f0f85ed1ec",
+   "bytes": 20033538
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.ff.sulE.E2B2.mono.aif": {
+   "sha256": "3c1af9a8162241461d3b17cb7b36e17c151a74ab15cc0af69e623a31e91e47ee",
+   "bytes": 30192880
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.ff.sulE.C3B3.mono.aif": {
+   "sha256": "2148beb8b2b77e483e622309a88447f8179d53ebe04446b157eae0a59f6215da",
+   "bytes": 30976390
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.ff.sulA.A2B2.mono.aif": {
+   "sha256": "f750e2f42758ad946e630b74eb127e000dbdaf46dddec5b33d3664122bb21df2",
+   "bytes": 11435348
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.ff.sulA.C3B3.mono.aif": {
+   "sha256": "39904825e7dff5570cb19157f345e0af3be9bad0741cc60cf35cd2b7763731ba",
+   "bytes": 37609006
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.ff.sulD.D3B3.mono.aif": {
+   "sha256": "b4dad827de4dd7a10c40df709b3695c3b51b12a4cc8f8c05a6ce01d7f896362c",
+   "bytes": 32439030
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.ff.sulD.C4Ab4.mono.aif": {
+   "sha256": "df864bfa8c6bd19d0d1b50ade72f1448929b591907b1d22b2cfb88f0ae5a0221",
+   "bytes": 20542670
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.ff.sulG.G3B3.mono.aif": {
+   "sha256": "9b25aea96d4f268067de6dec0f63802ed3878a52ab67ea6c7eb1d6c477cc1d24",
+   "bytes": 11550946
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.ff.sulG.C4B4.mono.aif": {
+   "sha256": "a324b4ac05ddf07d66572afd6ae0a12eae88d6d4384ca8b23e3dd417fad6c2a5",
+   "bytes": 30236998
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.ff.sulB.B3.mono.aif": {
+   "sha256": "7f015af411e0f3efbb6d2ab83f4a03721d1fb05947a8cb7140ae94b8ee39c309",
+   "bytes": 2593106
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.ff.sulB.C4B4.mono.aif": {
+   "sha256": "0eb6e6da6a963e1b59a3136bf0db625a9501baf412112d37d89844fc4e1ff555",
+   "bytes": 24467178
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.ff.sul_E.E4B4.mono.aif": {
+   "sha256": "8e2acd05d89e3d9e784f4e2846de89af915b6daa566bf6e9302bab40aacb0b6b",
+   "bytes": 16226830
+  },
+  "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.ff.sul_E.C5Bb5.mono.aif": {
+   "sha256": "e0923e5919ab44414831027a51cc63d12f859e37bc70b6307e2140caa79664bd",
+   "bytes": 20383030
+  }
+ }
+}

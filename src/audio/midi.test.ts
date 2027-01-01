@@ -3,7 +3,10 @@ import { makeNote } from '../music/notes';
 import { SOUNDS } from './instruments/presets';
 import { barTicks, PPQ, type TimeSignature } from '../music/timing';
 import { addTrack, duplicateSection, emptySection, newProject, newTrack, setPart, setTimeSignature, type Project } from '../state/project';
+import { newPerformance } from '../state/performance';
+import { chooseSet } from '../state/playing';
 import { LIMITS, parseProject } from '../state/schema';
+import { patchOf } from './library/assign';
 import { layoutSong, renderArrangement } from './arrange';
 import { buildMidi, keySignature } from './midi';
 import { detectKeyFromNotes, importMidi } from './midiImport';
@@ -269,5 +272,21 @@ describe('a film cue', () => {
     expect(q.sections.map((s) => s.name)).toEqual(['Theme', 'Theme']);
     expect(q.markers.map((m) => [m.tick, m.name])).toEqual([[3 * 1920 + 960, 'Hit: door slams']]);
     expect(warnings.join()).not.toMatch(/marker/);
+  });
+});
+
+describe('recorded instruments in a file', () => {
+  const song = () => { const p = newProject(), note = makeNote({ pitch: 38, start: 0, dur: 240, vel: 90 }); return { ...p, performance: newPerformance(1), tracks: [{ ...newTrack('piano', 'Kit'), id: 'kit', patch: patchOf('kit-virtuosity') }, { ...newTrack('piano', 'Solo'), id: 'solo', patch: patchOf('trumpet') }], sections: [{ ...p.sections[0], notes: { kit: [note], solo: [note] } }] }; };
+  /** Channel and programme of a part. */
+  const part = (p: Project, name: RegExp) => { const t = write(p).parts.find((x) => name.test(x.name))!; return { channel: t.channel, program: t.programs[0]?.program }; };
+  it('puts a kit on the channel for drums, and names the programme of every other set', () => {
+    expect(part(song(), /^Kit/)).toEqual({ channel: 9, program: undefined });
+    expect(part(song(), /^Solo/).program).toBe(56);
+    expect(part(song(), /^Solo/).channel).not.toBe(9);
+  });
+  it('writes the band with the instruments that were chosen for it', () => {
+    const p = chooseSet(chooseSet(song(), 'chords', 'harp'), 'bass', 'bass-upright');
+    expect(part(p, /^Chords \(Concert harp\)/).program).toBe(46);
+    expect(part(p, /^Bass/).program).toBe(32);
   });
 });

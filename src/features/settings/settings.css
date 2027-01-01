@@ -17,3 +17,5 @@
 .set-pick { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 8px; min-height: var(--ctl); padding: 0 8px; font-size: var(--t-sm); cursor: pointer; }
 .set-pick > span:not(.mono) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .set-pick small { color: var(--muted); font-size: var(--t-xs); }
+/* Four words beside a label are wider than a phone. */
+@media (max-width: 480px) { .set-row:has(> .seg > :nth-child(4)) { grid-template-columns: minmax(0, 1fr); gap: 4px; } }

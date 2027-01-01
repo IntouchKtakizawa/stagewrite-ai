@@ -1,0 +1,60 @@
+{
+ "id": "guitar-electric",
+ "rev": 1,
+ "name": "Hollowbody electric guitar",
+ "short": "Electric",
+ "family": "guitar",
+ "about": "A black hollowbody electric guitar with a clean, twangy sound. Short notes and the sound of letting go are recordings of their own.",
+ "tags": [
+  "electric",
+  "clean",
+  "pop",
+  "indie",
+  "rock"
+ ],
+ "range": [
+  40,
+  85
+ ],
+ "home": 52,
+ "strings": [
+  40,
+  45,
+  50,
+  55,
+  59,
+  64
+ ],
+ "like": "guitar-clean",
+ "gm": 27,
+ "limits": "The softest notes die away after about two seconds. Palm mutes were not recorded.",
+ "articulations": [
+  "sustain",
+  "staccato"
+ ],
+ "layers": 3,
+ "robins": 4,
+ "recordings": 215,
+ "spacing": 3,
+ "bytes": [
+  1864337,
+  6364644,
+  12904623
+ ],
+ "source": {
+  "title": "Black And Green Guitars",
+  "author": "Karoryfer Lecolds",
+  "url": "https://github.com/sfzinstruments/karoryfer.black-and-green-guitars",
+  "version": "b3b3249d37dc",
+  "licence": "CC0-1.0",
+  "changes": "The black guitar at every third key, up to four takes, tuned, evened out and stored as 16-bit FLAC."
+ },
+ "sound": {
+  "level": -7,
+  "release": 0.14,
+  "sense": 20,
+  "releaseLevel": 0,
+  "voices": 24,
+  "mono": "string"
+ }
+}

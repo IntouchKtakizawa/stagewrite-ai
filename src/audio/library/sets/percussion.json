@@ -1,0 +1,50 @@
+{
+ "id": "percussion",
+ "rev": 1,
+ "name": "Hand percussion",
+ "short": "Percussion",
+ "family": "percussion",
+ "about": "Bongos, congas, timbales, shaker, tambourine, claves, cowbell, triangle and more, one on each key as General MIDI has them, all played in one room.",
+ "tags": [
+  "acoustic",
+  "latin",
+  "pop",
+  "world"
+ ],
+ "range": [
+  54,
+  84
+ ],
+ "home": 60,
+ "like": "drums",
+ "gm": 0,
+ "limits": "The key of the maracas plays the shaker, because no maracas were recorded.",
+ "articulations": [
+  "sustain"
+ ],
+ "layers": 3,
+ "robins": 4,
+ "recordings": 135,
+ "spacing": 1,
+ "bytes": [
+  2938133,
+  4550443,
+  5412731
+ ],
+ "source": {
+  "title": "Virtuosity Drums",
+  "author": "Virtuosity Musical Instruments",
+  "url": "https://github.com/sfzinstruments/virtuosity_drums",
+  "version": "9f04cf9a7345",
+  "licence": "CC0-1.0",
+  "credit": "Percussion of Virtuosity Drums",
+  "changes": "The middle pair of microphones, and the pair above the kit for the timbales, wood blocks and cuica. Shortened, evened out and stored as FLAC with 14 bits."
+ },
+ "sound": {
+  "level": -2,
+  "release": 0.2,
+  "rings": true,
+  "sense": 24,
+  "voices": 32
+ }
+}

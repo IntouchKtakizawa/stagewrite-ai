@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { setUi, useStudio } from '../../app/studio';
 import { IconPlay, IconStop, IconTrash } from '../../components/Icons';
-import { addSnapshot, AUTO_RECENT, damagedSongs, getSong, listSnapshots, OLDER_LABEL, removeSnapshot, subscribeLibrary, type Snapshot } from '../../state/library';
-import { FORMAT, formatOf } from '../../state/format';
+import { addSnapshot, AUTO_RECENT, damagedSongs, getSong, isOlderCopy, listSnapshots, removeSnapshot, subscribeLibrary, type Snapshot } from '../../state/library';
+import { formatOf, OLD_FORMAT } from '../../state/format';
 import type { Project } from '../../state/project';
 import { useActions } from './actions';
 import { describeChanges } from './diff';
@@ -132,7 +132,7 @@ export function HistoryPanel({ songId, onClose }: { songId: string; onClose: () 
                       <div className="pj-version">
                         <p className="pj-line"><b>{v.kind === 'named' ? v.label : when(v.at)}</b><span className="pj-note">{v.kind === 'named' ? when(v.at) : v.label}</span><span className="mono pj-note">{clock(f.seconds)}</span></p>
                         {song && <p className="pj-diff">{same ? 'The same as the song now' : `Compared with now: ${changes.slice(0, 4).map((c, i) => (i && !/^"/.test(c) ? c[0].toLowerCase() + c.slice(1) : c)).join(', ')}${changes.length > 4 ? `, and ${changes.length - 4} more` : ''}`}</p>}
-                        {v.label === OLDER_LABEL && <p className="pj-diff">Kept by itself, just before the song first needed version 5. It stays until you delete it.</p>}
+                        {isOlderCopy(v.label) && <p className="pj-diff">Kept by itself, just before the song first needed a newer StageWrite. It stays until you delete it.</p>}
                         {gone.get(v.id) ? <p className="pj-diff">{gone.get(v.id)} sound file{gone.get(v.id) === 1 ? '' : 's'} of this version {gone.get(v.id) === 1 ? 'is' : 'are'} not on this device any more</p> : null}
                         <Overview song={v.project} />
                       </div>
@@ -152,7 +152,7 @@ export function HistoryPanel({ songId, onClose }: { songId: string; onClose: () 
                 })}
               </ol>
             )}
-      {song && formatOf(song) === FORMAT && <div className="pj-history-note"><ForVersion4 song={song} /></div>}
+      {song && formatOf(song) > OLD_FORMAT && <div className="pj-history-note"><ForVersion4 song={song} /></div>}
       {song && <p className="pj-history-note">Automatic versions are kept like this: the last {AUTO_RECENT}, one for each day of the past month, and one for each week of the past year. Every version you name stays until you delete it. Restoring keeps the song as it is now as a version too.</p>}
     </div>
   );

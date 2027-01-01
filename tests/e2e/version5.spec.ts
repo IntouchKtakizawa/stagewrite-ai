@@ -38,6 +38,8 @@ test('project notes are kept with the song, and a burst of typing is one step ba
 });
 
 test('a song that needs version 5 says why, and gives a copy that version 4 opens', async ({ page }) => {
+  // A new song has players, which version 4 knew nothing of.
+  await page.getByRole('button', { name: 'Sound as before version 6' }).click();
   await command(page, 'Add section');
   await expect.poll(async () => (await storedSong<Song>(page)).schemaVersion).toBe(4);
   // Written to the disk, not only to the journal: that is the version that is kept.
@@ -54,14 +56,14 @@ test('a song that needs version 5 says why, and gives a copy that version 4 open
   await command(page, 'Version history');
   await expect(dialog.getByText('This song needs StageWrite 5')).toBeVisible();
   const kept = dialog.getByRole('listitem').filter({ hasText: 'The last version that StageWrite 4 can open' });
-  await expect(kept).toContainText('Kept by itself, just before the song first needed version 5');
+  await expect(kept).toContainText('Kept by itself, just before the song first needed a newer StageWrite');
   await expect(kept).toContainText('Project notes changed'.toLowerCase().slice(1));
   expect(await axe(page)).toEqual([]);
 
   const waiting = page.waitForEvent('download');
   await dialog.getByRole('button', { name: 'Save a copy for version 4' }).click();
   const file = await waiting, data = await readFile(await file.path());
-  expect(file.suggestedFilename()).toMatch(/-version-4\.stagewrite$/);
+  expect(file.suggestedFilename()).toMatch(/ \(version 4\)\.stagewrite$/);
   // Songs are stored in a package as they are, so the number can be read in the file itself.
   const text = data.toString('latin1');
   expect(text).toMatch(/"schemaVersion":\s*4/);
@@ -71,6 +73,8 @@ test('a song that needs version 5 says why, and gives a copy that version 4 open
 });
 
 test('the copy is offered in Export and in the menu of a song too', async ({ page }) => {
+  // A new song has players, which version 4 knew nothing of.
+  await page.getByRole('button', { name: 'Sound as before version 6' }).click();
   await notes(page).fill('Louder chorus');
   await leave(page);
   await page.keyboard.press('ControlOrMeta+e');

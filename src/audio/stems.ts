@@ -101,9 +101,3 @@ export function partsDiffer(p: Pick<Project, 'buses' | 'strips' | 'master'>, one
   const a = throughOf(p, one), b = throughOf(p, other);
   return { master: p.master.style === 'classic' || reacts(p, 'master'), buses: p.buses.filter((x) => a.has(x.id) && b.has(x.id) && reacts(p, x.id)).map((x) => x.name) };
 }
-
-/** File names that are safe everywhere, in order and never the same twice. */
-export function stemNames(stems: readonly Pick<Stem, 'name'>[], song: string, extension = '.wav'): string[] {
-  const digits = Math.max(2, String(stems.length).length);
-  return stems.map((s, i) => `${String(i + 1).padStart(digits, '0')} ${`${song} - ${s.name}`.normalize('NFKC').replace(/[^\p{L}\p{N} ()&+,'_-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 90)}${extension}`);
-}

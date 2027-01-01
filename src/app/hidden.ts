@@ -1,5 +1,8 @@
 // What a song uses that a level has no controls for. It is heard all the same, so the workspace says that it is there.
+import { soundsOf } from '../audio/library/assign';
+import { newPerformance } from '../state/performance';
 import { isAutomated, masterReset } from '../state/mixer';
+import { playsOld } from '../state/playing';
 import { channelVolume, setChannelVolume, toggleChannel, type Project } from '../state/project';
 import { shows, type Level } from './levels';
 
@@ -38,8 +41,16 @@ export function silenceIn(p: Project, level: Level): Silence | null {
   return low ? { text: `What goes through the bus ${low.name} is not heard, because it is turned all the way down.`, label: 'Turn it up', fix: (q) => setChannelVolume(q, low.id, 1) } : null;
 }
 
-const KEY = 'sw5:told-hidden', KEEP = 200;
-const told = (): string[] => { try { const v: unknown = JSON.parse(localStorage.getItem(KEY) ?? '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []; } catch { return []; } };
+const KEEP = 200;
+/** Songs that something was said about on this device. */
+function songList(key: string) {
+  const read = (): string[] => { try { const v: unknown = JSON.parse(localStorage.getItem(key) ?? '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []; } catch { return []; } };
+  return { has: (id: string) => read().includes(id), add(id: string) { try { localStorage.setItem(key, JSON.stringify([...read().filter((x) => x !== id), id].slice(-KEEP))); } catch { /* said again next time */ } } };
+}
 /** Said once for each song on this device. */
-export const wasTold = (id: string) => told().includes(id);
-export function noteTold(id: string) { try { localStorage.setItem(KEY, JSON.stringify([...told().filter((x) => x !== id), id].slice(-KEEP))); } catch { /* said again next time */ } }
+export const { has: wasTold, add: noteTold } = songList('sw5:told-hidden');
+/** Songs whose offer of the recorded instruments was answered. */
+export const { has: wasOffered, add: noteOffered } = songList('sw6:offered');
+/** An older song in which something would be heard with recordings. That single channels have them already does not change it. */
+export const canUpgrade = (p: Project) => playsOld(p) && (p.sections.some((s) => s.chords.length > 0) || p.tracks.some((t) => p.sections.some((s) => s.notes[t.id]?.length)))
+  && Object.keys(soundsOf({ ...p, performance: newPerformance(1) })).some((id) => !p.tracks.find((t) => t.id === id)?.patch && !p.performance?.channels[id]?.set);

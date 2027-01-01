@@ -1,5 +1,28 @@
 # Changelog
 
+## 6.0.0-beta.1
+
+[What the instruments are, and what they still lack](docs/realism/AFTER.md)
+
+### New
+
+- 44 recorded instruments with layers of loudness and takes that are played in turn, each with its maker and licence.
+- A way of playing for every family: strumming and picking, pedalling and voicing, bowing, breathing, rolling, and a bass that plays with the kick. It is worked out from a fixed seed, so a song always sounds the same, and it never changes the notes.
+- Styles, a control for how human the playing is, and articulations for single notes.
+- Each instrument can be saved for use without the internet, and removed again.
+
+### Changed
+
+- Songs that use the recorded instruments are saved in format 6, which older versions cannot open. When an older song is changed to them, its last version from before is kept in its history.
+- Songs from before version 6 sound as they did until you choose the recorded instruments.
+
+### Fixed
+
+- Exported files always have the name you gave them and exactly one ending, such as `My Song.wav`.
+- An export waits for every sound that it needs, and lets the last notes ring out.
+
+Versions 5.0 and 5.1 are described in [their own list](docs/studio-5/CHANGELOG.md).
+
 ## 4.0.0-beta.1
 
 [What was tested and what is missing](docs/studio-4/STATUS.md)

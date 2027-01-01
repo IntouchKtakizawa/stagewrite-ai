@@ -1,0 +1,69 @@
+{
+ "id": "ukulele",
+ "source": {
+  "title": "FreePats Ukulele 1",
+  "author": "Mateusz Dąbrowski",
+  "url": "https://github.com/freepats/ukulele1",
+  "version": "86d345f6f7b7",
+  "licence": "CC0-1.0",
+  "changes": "Tuned, evened out and stored as 16-bit FLAC at 44.1 kHz."
+ },
+ "files": {
+  "https://raw.githubusercontent.com/freepats/ukulele1/86d345f6f7b79a106ace98eca0da19b087786dba/samples/C4.flac": {
+   "sha256": "aa23ee3722f8f418c7078243b4e1e2cb8022ff7c9e94801098cf3aa1694ec4b4",
+   "bytes": 287928
+  },
+  "https://raw.githubusercontent.com/freepats/ukulele1/86d345f6f7b79a106ace98eca0da19b087786dba/samples/D4.flac": {
+   "sha256": "113ecda48383232739edbc471c2ed6be5bf3999be0075c7fa6d6bd0e98edfe98",
+   "bytes": 275384
+  },
+  "https://raw.githubusercontent.com/freepats/ukulele1/86d345f6f7b79a106ace98eca0da19b087786dba/samples/E4.flac": {
+   "sha256": "8d5ea8c5ca9cddca9d5af0c37b8e022fddc71444d0f81718695c9de706d8908e",
+   "bytes": 287158
+  },
+  "https://raw.githubusercontent.com/freepats/ukulele1/86d345f6f7b79a106ace98eca0da19b087786dba/samples/F%234.flac": {
+   "sha256": "5b4a82c7c8c9e57185e2510771a06df25c225fd78487e54b79d960f08c6e2653",
+   "bytes": 159532
+  },
+  "https://raw.githubusercontent.com/freepats/ukulele1/86d345f6f7b79a106ace98eca0da19b087786dba/samples/G4.flac": {
+   "sha256": "e1952cca1c74d0dbab6053c081eda7f79e1eb2f11c1bd485aafdd51f77df1e93",
+   "bytes": 157155
+  },
+  "https://raw.githubusercontent.com/freepats/ukulele1/86d345f6f7b79a106ace98eca0da19b087786dba/samples/A4.flac": {
+   "sha256": "ce575bc244682dfc6499a68e6ebb1195f043cc14dc49a8c2e4ea7e384bd2f114",
+   "bytes": 269272
+  },
+  "https://raw.githubusercontent.com/freepats/ukulele1/86d345f6f7b79a106ace98eca0da19b087786dba/samples/B4.flac": {
+   "sha256": "04102fb6c825f6ec23c4c08b89b34aba1412109d2e3950eb2399decd53ad49ae",
+   "bytes": 187923
+  },
+  "https://raw.githubusercontent.com/freepats/ukulele1/86d345f6f7b79a106ace98eca0da19b087786dba/samples/C%235.flac": {
+   "sha256": "604a9de9ab270294fa123cd9bf175fedaf295c63a9305e7cb3e187b666a6798e",
+   "bytes": 191748
+  },
+  "https://raw.githubusercontent.com/freepats/ukulele1/86d345f6f7b79a106ace98eca0da19b087786dba/samples/D%235.flac": {
+   "sha256": "0a6e011f0ef5d96ef51554cb5daaad788ec3240b723b4846411698194ff2f2b0",
+   "bytes": 122578
+  },
+  "https://raw.githubusercontent.com/freepats/ukulele1/86d345f6f7b79a106ace98eca0da19b087786dba/samples/F5.flac": {
+   "sha256": "5b85d224cee53fba23fda855ff34b919553bfc9df9ee1990df68aeff59857bc3",
+   "bytes": 122495
+  },
+  "https://raw.githubusercontent.com/freepats/ukulele1/86d345f6f7b79a106ace98eca0da19b087786dba/samples/G5.flac": {
+   "sha256": "429f4ab8c6fff45041c7d688341a2d0af2710036a72505ad62198a1e6188c226",
+   "bytes": 141369
+  },
+  "https://raw.githubusercontent.com/freepats/ukulele1/86d345f6f7b79a106ace98eca0da19b087786dba/samples/A5.flac": {
+   "sha256": "877bcb793b9c7320777c0b164b78444a39c9b93da6ddafc95da5e91b085bccc7",
+   "bytes": 152945
+  },
+  "https://raw.githubusercontent.com/freepats/ukulele1/86d345f6f7b79a106ace98eca0da19b087786dba/samples/C6.flac": {
+   "sha256": "e397e1a73588074f9d636f9b128fbca8c52fd08df89cc893c5467f9256ea02cd",
+   "bytes": 103168
+  },
+  "https://raw.githubusercontent.com/freepats/ukulele1/86d345f6f7b79a106ace98eca0da19b087786dba/samples/chuck.wav": {
+   "sha256": "f3359f5d170387d55d1ba48af7d3d47bb416b0d882f225968f3c274a43fe5971",
+   "bytes": 23084
+  }
+ }
+}

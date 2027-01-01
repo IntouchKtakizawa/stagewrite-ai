@@ -1,0 +1,54 @@
+{
+ "id": "french-horn",
+ "rev": 1,
+ "name": "French horn",
+ "short": "Horn",
+ "family": "brass",
+ "about": "One horn in F, with long notes held straight and short tongued ones.",
+ "tags": [
+  "solo",
+  "acoustic",
+  "classical",
+  "cinematic"
+ ],
+ "range": [
+  33,
+  64
+ ],
+ "home": 53,
+ "like": "lead",
+ "gm": 60,
+ "limits": "Above the range only two keys were recorded, at one loudness, and the ones between are tuned from up to seven semitones away.",
+ "articulations": [
+  "sustain",
+  "staccato"
+ ],
+ "layers": 3,
+ "robins": 1,
+ "recordings": 47,
+ "spacing": 14,
+ "bytes": [
+  2202079,
+  3117137,
+  3117137
+ ],
+ "source": {
+  "title": "VSCO 2 Community Edition",
+  "author": "Versilian Studios, recorded by Sam Gossner and Simon Dalzell",
+  "url": "https://github.com/sgossner/VSCO-2-CE",
+  "version": "52ceb8232052",
+  "licence": "CC0-1.0",
+  "credit": "VSCO 2 Community Edition by Versilian Studios",
+  "changes": "One of two microphones. Shortened, tuned and evened out. Long notes are blended into themselves so that they can be held. Stored as FLAC with 14 bits."
+ },
+ "sound": {
+  "level": -6.5,
+  "release": 0.18,
+  "sense": 20,
+  "legato": [
+   0.08,
+   0.04
+  ],
+  "voices": 12
+ }
+}

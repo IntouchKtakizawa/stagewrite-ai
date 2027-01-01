@@ -1,0 +1,194 @@
+{
+ "id": "harp",
+ "source": {
+  "title": "Versilian Community Sample Library: Concert Harp",
+  "author": "Versilian Studios",
+  "url": "https://github.com/sgossner/VCSL",
+  "version": "7f9e4b50cf48",
+  "licence": "CC0-1.0",
+  "credit": "Concert harp from the Versilian Community Sample Library",
+  "changes": "Tuned, shortened, evened out and stored as 16-bit FLAC."
+ },
+ "files": {
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_E1_f1.wav": {
+   "sha256": "af372f9d4b218455884cb37201a6a14664f9cc7cf3016bfc28f36146915a370a",
+   "bytes": 3729054
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_G1_f1.wav": {
+   "sha256": "47a5ea6c3ec629e9f7f40410b36e6dad15213aa660f5f53b436d484cd2e9319d",
+   "bytes": 2786426
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_G1_mp1.wav": {
+   "sha256": "f9fa1a6ea784320125fef31495ff223ceea675641d0728c2a33b431c06a78bfb",
+   "bytes": 1189890
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_B1_f1.wav": {
+   "sha256": "3ffa4eefa4113c132c376afbc38d1d6765cd516f15ee61b3e4980005f0436124",
+   "bytes": 4472742
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_B1_mf1.wav": {
+   "sha256": "284034807efbb429cb63f6fb744834b18e6281a4914e6460de0a5818b5d0d0e6",
+   "bytes": 2284022
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_D2_f1.wav": {
+   "sha256": "2c9a8cf6b68ddd24ae012624bd5b02436ccfa76443204f2b3d580f8e05bdeb62",
+   "bytes": 2452326
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_D2_mf1.wav": {
+   "sha256": "b9cbdc08e43fc0b28ac70246df991cb390f5cbd7f31519b3cc7f70d283b70566",
+   "bytes": 1741118
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_F2_f1.wav": {
+   "sha256": "e41629bbb8d3fce5068234e9fa488348fc639dbf952e458321262dddba2d855c",
+   "bytes": 4239354
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_F2_mf1.wav": {
+   "sha256": "d5c0fb42c176af334fd6f6d1b97858556619c51e177efb5b0c6c23bc19ce6dad",
+   "bytes": 3086590
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_A2_f1.wav": {
+   "sha256": "c58aae0c0eec982c4cb45034d63b00567266fdbb9351354f916703ac4bc51b4e",
+   "bytes": 1956866
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_A2_mf1.wav": {
+   "sha256": "1df9f4d138ca3931fcb458bcdf01304cadf2e5f4eef67bbc17b0e42c0e60fce6",
+   "bytes": 2007670
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_C3_f2.wav": {
+   "sha256": "706e586007e07771a97ef97888c23c99aed163503b38878ac5b8ffa437bed5a0",
+   "bytes": 2788402
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_C3_mf3.wav": {
+   "sha256": "18e6222e8fc11a8106e8d7a875d208835eb5b45598f010b21c786b1482e09869",
+   "bytes": 1886028
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_E3_f1.wav": {
+   "sha256": "8a803bd6b96a121e83b4ad7e2e0ed40d9b93540f530e89d1a454957121b95f72",
+   "bytes": 2811614
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_E3_mf1.wav": {
+   "sha256": "aafa9d41ec0f77da8f2891055af8b3f9557e0ba1f1df93d53ae6e1fda07afae5",
+   "bytes": 2461138
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_G3_f1.wav": {
+   "sha256": "90f1db1b266b37d2fa991cddb4c077b45f3fddf1be628a16be2fd833e5d32ebd",
+   "bytes": 2463842
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_G3_mf1.wav": {
+   "sha256": "62600eb1b37bc2829ca65351f7ca7e506c9ae472abd5bea0765a8b8fa7df2772",
+   "bytes": 1806874
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_B3_f1.wav": {
+   "sha256": "f4e218e04bd27b3e56edb8bb34d41cb5b9960b21acaafb2a8553bea2b402ef66",
+   "bytes": 2095102
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_B3_mf1.wav": {
+   "sha256": "f6f71be8c640822ef48a448b245585659acdfcc7ed5774e10f37be2fc02fcab4",
+   "bytes": 1981130
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_D4_f1.wav": {
+   "sha256": "e81cba502669ecb390b02b803302f8492c29a1714893a16a342551b00bab6456",
+   "bytes": 1992818
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_D4_mf1.wav": {
+   "sha256": "ebfde8aab4411019e37e3426f4dd88d6a52a38c2d0261d7f10ec63d8ff584dc7",
+   "bytes": 1921690
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_F4_f1.wav": {
+   "sha256": "990a38119a68a4b84166080be13027cfbbb4eb17333f8914c9e1a89884521155",
+   "bytes": 1873242
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_F4_mf1.wav": {
+   "sha256": "db27ebbb37334c10e06f2ae63f4d9ff555e4d11704fcc6f0bcf503863867e577",
+   "bytes": 1913498
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_A4_f1.wav": {
+   "sha256": "dd5cc854f4e7a01b9903cc49645e54905b06ed844a5164c0693224b60a862833",
+   "bytes": 2057694
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_A4_mf1.wav": {
+   "sha256": "3665f3975cad4a33f46784aa4f896f4b4319ba2b7831e892d975bc38c9f09f23",
+   "bytes": 2143618
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_C5_f1.wav": {
+   "sha256": "52a002ae0359257f02b972a62f05e86a4bdbeed272820f934c356408e100cda8",
+   "bytes": 2238054
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_C5_mf1.wav": {
+   "sha256": "7c8b862f6fd3f1442ed87537af976d84bda8c05a5b4900e8907d570b5202a517",
+   "bytes": 1237142
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_E5_f1.wav": {
+   "sha256": "354bd7ee7d468171593adb6c48a735c4666ec8b2b8c88f611247ac3aa5ce9060",
+   "bytes": 1728554
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_E5_mf1.wav": {
+   "sha256": "95dd9ddb0bd15bee7687906e00f25aafcaa43020cc9501f0e8b6cabf0e9a53ec",
+   "bytes": 1171586
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_G5_f1.wav": {
+   "sha256": "32ad10059918ed0f60d40c1c35c28031d19e4356edceacf1dcf539279ac822c1",
+   "bytes": 938866
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_G5_mf1.wav": {
+   "sha256": "f2004dfc617997fbabc6f849add2af06f4f859361c44a8fca0f993dc7f999540",
+   "bytes": 1049778
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_B5_f1.wav": {
+   "sha256": "f9433c5820187b1b9ad2ad347cbc4a5db4fa0fa8f36be010b650ee9e3edc6dd1",
+   "bytes": 739674
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_B5_mf1.wav": {
+   "sha256": "f2757b674c6b7301bed52e17a1ae3e3d34d628b3f7edc5773ebb25798d2541f7",
+   "bytes": 779058
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_D6_f1.wav": {
+   "sha256": "40828e75a36574f0ac1ddb57da3fc18355a5ee5f88c2b1fa397412034985055d",
+   "bytes": 1314286
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_D6_mf1.wav": {
+   "sha256": "b040b61fb279efa1a9b9c60dcbd8626a37f57ffb30f3b50747a2123ee4db5bd2",
+   "bytes": 687750
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_F6_f1.wav": {
+   "sha256": "66d37fe819ca6088966a88c018b50febf76f68edd76f137d40ec89ef5057251b",
+   "bytes": 775754
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_F6_mf1.wav": {
+   "sha256": "7cf4c012542df737be39900af262fdd980681956e734f43af106718184f34213",
+   "bytes": 413126
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_A6_f1.wav": {
+   "sha256": "60fd5298274faabdbcda48f3ccf05de5a5abaaa037e337d88f1b583ea421e929",
+   "bytes": 544050
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_A6_mf1.wav": {
+   "sha256": "4605355d22fae6f58190bf0d033d2ebdd745d63e2e43204d6f41ad27e4f09af0",
+   "bytes": 636870
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_B6_f1.wav": {
+   "sha256": "0130701b9f7344b18938def457ccc1f91e2e11b00a65ffe141ed199642ac4331",
+   "bytes": 551854
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_B6_mf1.wav": {
+   "sha256": "720e56b99f84d4ef1b9bc8cd3c217170320f523edb68488af3da76d2217e16f7",
+   "bytes": 483966
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_D7_f1.wav": {
+   "sha256": "682b95338233c09889f50e6b71429780dabe0314fb11638cbdd04a735323dfd1",
+   "bytes": 498098
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_D7_p1.wav": {
+   "sha256": "18daf8340c9279fbd2ec12799b868408641ad1e6b4f96fed959f78dc572c71e3",
+   "bytes": 200462
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_F7_f1.wav": {
+   "sha256": "638b40d6c6c674257daa89b0b1e5108973ccbf13d7cc282e21266d3fb71500c5",
+   "bytes": 332482
+  },
+  "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_F7_p1.wav": {
+   "sha256": "99b247290c6b9ee1234de0e5b8a40b6dfbc89b5bcfde84f20903e0dbb515fbed",
+   "bytes": 230814
+  }
+ }
+}

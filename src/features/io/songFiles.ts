@@ -6,8 +6,6 @@ import { getSong, loadLibrary, takenIds } from '../../state/library';
 import { stamped } from '../../state/format';
 import { isTouched, parseProject, SCHEMA_VERSION, type Project } from '../../state/project';
 
-export const slug = (s: string) => s.normalize('NFKC').trim().replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 60).toLowerCase() || 'song';
-
 export const songJson = (p: Project): string => JSON.stringify({ app: 'stagewrite', version: SCHEMA_VERSION, projects: [stamped(withoutFreezes(p))] }, null, 1);
 export const backupJson = (songs: readonly Project[]): string => JSON.stringify({ app: 'stagewrite', version: SCHEMA_VERSION, projects: songs.map((p) => stamped(withoutFreezes(p))) });
 

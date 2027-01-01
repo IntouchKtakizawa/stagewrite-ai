@@ -1,0 +1,106 @@
+{
+ "id": "piano-soft",
+ "source": {
+  "title": "Osiris Piano",
+  "author": "Versilian Studios and Karoryfer Lecolds",
+  "url": "https://github.com/sfzinstruments/Osiris_Piano",
+  "version": "18c6afccb60c",
+  "licence": "CC0-1.0",
+  "credit": "Osiris Piano by Versilian Studios and Karoryfer Lecolds",
+  "changes": "One of three pairs of microphones, the harder of two strengths and half of the white keys, shortened, evened out and stored as 16-bit FLAC."
+ },
+ "files": {
+  "https://raw.githubusercontent.com/sfzinstruments/Osiris_Piano/18c6afccb60cff458edbf7c394571783e074e1e9/UC-Sus/B/Piano_UC-Sus_MicB_A-1_vl2.flac": {
+   "sha256": "fc623bf1931ed03b20bf052e15b6ed26162e5d2688a7b43dba2ad3133077bbc1",
+   "bytes": 397669
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/Osiris_Piano/18c6afccb60cff458edbf7c394571783e074e1e9/UC-Sus/B/Piano_UC-Sus_MicB_C0_vl2.flac": {
+   "sha256": "f55dd9f6d61f23f800261164acaeeeb64777582581b2bd3fe7f66e87193fe465",
+   "bytes": 549119
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/Osiris_Piano/18c6afccb60cff458edbf7c394571783e074e1e9/UC-Sus/B/Piano_UC-Sus_MicB_E0_vl2.flac": {
+   "sha256": "cfff1e7326ff139e74801bff1987eee77a8097b9173a90d121199b9a11badc2f",
+   "bytes": 473666
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/Osiris_Piano/18c6afccb60cff458edbf7c394571783e074e1e9/UC-Sus/B/Piano_UC-Sus_MicB_G0_vl2.flac": {
+   "sha256": "e53f24624d30859c57efd43b389c667e9d1f72858c5e21c40007c2fb1813cebe",
+   "bytes": 508036
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/Osiris_Piano/18c6afccb60cff458edbf7c394571783e074e1e9/UC-Sus/B/Piano_UC-Sus_MicB_C1_vl2.flac": {
+   "sha256": "b8d2c642d28dacf81fa2efec35cb484afb984ab854c7bc571ecd2c4b00f30530",
+   "bytes": 487921
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/Osiris_Piano/18c6afccb60cff458edbf7c394571783e074e1e9/UC-Sus/B/Piano_UC-Sus_MicB_E1_vl2.flac": {
+   "sha256": "1655d0579bc6b43bdda2389e57c268934a6d2c51e689691d025d2fd516a89662",
+   "bytes": 552765
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/Osiris_Piano/18c6afccb60cff458edbf7c394571783e074e1e9/UC-Sus/B/Piano_UC-Sus_MicB_G1_vl2.flac": {
+   "sha256": "d4b91d6a3aeca1103d836b5532bbe60ecf52d3bd4631ff8c75701d43494cbcc0",
+   "bytes": 422899
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/Osiris_Piano/18c6afccb60cff458edbf7c394571783e074e1e9/UC-Sus/B/Piano_UC-Sus_MicB_C2_vl2.flac": {
+   "sha256": "e3b8a8f2f69cec50340332a3375e202f3b08d2f93c128f8edb3a2967c63b76c5",
+   "bytes": 422453
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/Osiris_Piano/18c6afccb60cff458edbf7c394571783e074e1e9/UC-Sus/B/Piano_UC-Sus_MicB_E2_vl2.flac": {
+   "sha256": "23040199844ea9a586418516acc27438b9eafe7d9cf8f256171a632287daa091",
+   "bytes": 468977
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/Osiris_Piano/18c6afccb60cff458edbf7c394571783e074e1e9/UC-Sus/B/Piano_UC-Sus_MicB_G2_vl2.flac": {
+   "sha256": "07908f8dfcc707b815f90749917d6246f97e7bc286aadf6597b7c22f04838dd1",
+   "bytes": 400294
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/Osiris_Piano/18c6afccb60cff458edbf7c394571783e074e1e9/UC-Sus/B/Piano_UC-Sus_MicB_C3_vl2.flac": {
+   "sha256": "73e42b6f5141cb1c9d95ec3defa1b096e7e4561a17506fa9738990da940d045f",
+   "bytes": 451027
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/Osiris_Piano/18c6afccb60cff458edbf7c394571783e074e1e9/UC-Sus/B/Piano_UC-Sus_MicB_E3_vl2.flac": {
+   "sha256": "d9980a40813e1c0358bcf495f1e6dcf05295bce55cfe7de8d665db1e1c5e2011",
+   "bytes": 372111
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/Osiris_Piano/18c6afccb60cff458edbf7c394571783e074e1e9/UC-Sus/B/Piano_UC-Sus_MicB_G3_vl2.flac": {
+   "sha256": "9ca3e3aafdbb1b78de7153af0cfef2ca444529a2f70e52bf121486d482abd630",
+   "bytes": 332140
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/Osiris_Piano/18c6afccb60cff458edbf7c394571783e074e1e9/UC-Sus/B/Piano_UC-Sus_MicB_C4_vl2.flac": {
+   "sha256": "4525c717208273f05843fe59eb68c76e25cd35d441e47d53448d7b3d5e59aeb1",
+   "bytes": 427161
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/Osiris_Piano/18c6afccb60cff458edbf7c394571783e074e1e9/UC-Sus/B/Piano_UC-Sus_MicB_E4_vl2.flac": {
+   "sha256": "e21bc6a82bbcaede8b22f09cd60454480d32e12d3f01a0dd3d22ca20203a0f65",
+   "bytes": 414170
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/Osiris_Piano/18c6afccb60cff458edbf7c394571783e074e1e9/UC-Sus/B/Piano_UC-Sus_MicB_G4_vl2.flac": {
+   "sha256": "155bfa8a690aa71d5f423c11bcd42515f6c9f046d86e107819045445715f7ec4",
+   "bytes": 311995
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/Osiris_Piano/18c6afccb60cff458edbf7c394571783e074e1e9/UC-Sus/B/Piano_UC-Sus_MicB_C5_vl2.flac": {
+   "sha256": "79976375f1bbc9a71ff9a9df377aef31495439ef0f676929f0556d1290535c93",
+   "bytes": 235358
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/Osiris_Piano/18c6afccb60cff458edbf7c394571783e074e1e9/UC-Sus/B/Piano_UC-Sus_MicB_E5_vl2.flac": {
+   "sha256": "68c868e379f47c645146b9342af24268b6422da9086938e067b1a98fc6f35cce",
+   "bytes": 250291
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/Osiris_Piano/18c6afccb60cff458edbf7c394571783e074e1e9/UC-Sus/B/Piano_UC-Sus_MicB_G5_vl2.flac": {
+   "sha256": "7f04f72298273f450f72f0ba9b5f6497d83113a92e693f47dfd233ac367c05ca",
+   "bytes": 240403
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/Osiris_Piano/18c6afccb60cff458edbf7c394571783e074e1e9/UC-Sus/B/Piano_UC-Sus_MicB_C6_vl2.flac": {
+   "sha256": "c6ea0a9f6274f6fe5b65f97ac4db7f93a61ce5fa84319a1c6a8a3033a9c7258b",
+   "bytes": 232306
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/Osiris_Piano/18c6afccb60cff458edbf7c394571783e074e1e9/UC-Sus/B/Piano_UC-Sus_MicB_E6_vl2.flac": {
+   "sha256": "52a7619bd7438c7aef5dd70d08260bc36e54d47f91665c0feb137bbd41cdaafa",
+   "bytes": 175048
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/Osiris_Piano/18c6afccb60cff458edbf7c394571783e074e1e9/UC-Sus/B/Piano_UC-Sus_MicB_G6_vl2.flac": {
+   "sha256": "9189d777bae4665650e0ece224c41508114618ba63993d66495479ccd4cb0d1c",
+   "bytes": 237435
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/Osiris_Piano/18c6afccb60cff458edbf7c394571783e074e1e9/UC-Sus/B/Piano_UC-Sus_MicB_B6_vl2.flac": {
+   "sha256": "89f6d7cab47b3e7559bbe08cf5055199e399cb3439878d77cb816fdc97cb92e8",
+   "bytes": 210254
+  }
+ }
+}

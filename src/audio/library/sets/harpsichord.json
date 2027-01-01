@@ -1,0 +1,49 @@
+{
+ "id": "harpsichord",
+ "rev": 1,
+ "name": "Harpsichord",
+ "family": "keys",
+ "about": "A harpsichord of the English kind, built from a Zuckermann kit. Its strings are plucked, so how hard a key is pressed changes little. Mute is its lute stop, and the quills are heard falling back.",
+ "tags": [
+  "baroque",
+  "classical",
+  "acoustic"
+ ],
+ "range": [
+  32,
+  90
+ ],
+ "home": 60,
+ "like": "piano",
+ "gm": 6,
+ "articulations": [
+  "sustain",
+  "mute"
+ ],
+ "layers": 1,
+ "robins": 1,
+ "recordings": 57,
+ "spacing": 2,
+ "bytes": [
+  3593013,
+  4273030,
+  7087831
+ ],
+ "source": {
+  "title": "Versilian Community Sample Library: Harpsichord, English",
+  "author": "Versilian Studios",
+  "url": "https://github.com/sgossner/VCSL",
+  "version": "7f9e4b50cf48",
+  "licence": "CC0-1.0",
+  "credit": "Harpsichord from the Versilian Community Sample Library",
+  "changes": "Tuned, shortened, evened out and stored as 16-bit FLAC."
+ },
+ "sound": {
+  "level": -8,
+  "borrow": true,
+  "release": 0.12,
+  "sense": 7,
+  "releaseLevel": -6,
+  "voices": 48
+ }
+}

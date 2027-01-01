@@ -1,0 +1,60 @@
+{
+ "id": "bass-finger",
+ "rev": 1,
+ "name": "Fingered bass",
+ "short": "Finger bass",
+ "family": "bass",
+ "about": "A five-string Washburn AB-95 played with the fingers. Stopped notes and ghost notes are recordings of their own.",
+ "tags": [
+  "electric",
+  "rock",
+  "pop",
+  "funk",
+  "soul"
+ ],
+ "range": [
+  23,
+  64
+ ],
+ "home": 33,
+ "strings": [
+  23,
+  28,
+  33,
+  38,
+  43
+ ],
+ "like": "bass",
+ "gm": 33,
+ "limits": "A note lasts four and a half seconds at most.",
+ "articulations": [
+  "sustain",
+  "ghost",
+  "staccato"
+ ],
+ "layers": 4,
+ "robins": 2,
+ "recordings": 236,
+ "spacing": 3,
+ "bytes": [
+  1666384,
+  5268671,
+  12912656
+ ],
+ "source": {
+  "title": "Black And Blue Basses",
+  "author": "Karoryfer Lecolds",
+  "url": "https://github.com/sfzinstruments/karoryfer.black-and-blue-basses",
+  "version": "6e7d674cdb41",
+  "licence": "CC0-1.0",
+  "changes": "The black bass at every third key, two of four takes, tuned, shortened, evened out and stored as 16-bit FLAC."
+ },
+ "sound": {
+  "level": -2.5,
+  "release": 0.12,
+  "sense": 22,
+  "releaseLevel": -3,
+  "voices": 8,
+  "mono": "all"
+ }
+}

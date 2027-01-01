@@ -173,7 +173,7 @@ for (const [what, change, says, button] of [
 
 test('what a level hides is said when the level is lowered', async ({ page }) => {
   await open(page, { ...base('lower'), strips: { keys: { inserts: [{ id: 'i1', type: 'chorus', on: true, params: {} }], sends: [], output: 'master' } } }, { level: 'studio' });
-  await expect(page.locator('.hidden-line')).toHaveCount(0);
+  await expect(page.locator('.hidden-line', { hasText: 'also uses' })).toHaveCount(0);
   await to(page, 'Simple');
   await expect(page.locator('.hidden-line')).toContainText('This song also uses effects');
   await pick(page, 'Keys');

@@ -1,6 +1,6 @@
 // Puts a song together, and writes one part or one section of it anew. Both go the same way: the writers
 // look at the song as it is, so a part that nobody touched comes out the same when it is written with its own seed.
-import { emptyProject } from '../../state/project';
+import { emptyProject, withPlayers } from '../../state/project';
 import { stamped } from '../../state/format';
 import { LIMITS, playbackForGenre, type Pad, type Pattern, type PatternBlock, type Project, type Section } from '../../state/schema';
 import { DAW_LIMITS } from '../../state/daw';
@@ -190,7 +190,7 @@ export function generateSong(settings: GenSettings, seed: number): Project {
 }
 
 /** Give a generated song an id and a date of its own. Not repeatable, unlike the song. */
-export const asNewSong = (p: Project): Project => { const now = Date.now(); return { ...p, id: uid() + uid(), createdAt: now, updatedAt: now }; };
+export const asNewSong = (p: Project): Project => { const now = Date.now(); return withPlayers({ ...p, id: uid() + uid(), createdAt: now, updatedAt: now }); };
 
 const trackMap = (r: GenRecipe, p: Project) => Object.fromEntries(r.parts.filter((x) => p.tracks.some((t) => t.id === x.trackId)).map((x) => [x.role, x.trackId])) as Partial<Record<Role, string>>;
 

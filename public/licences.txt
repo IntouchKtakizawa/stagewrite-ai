@@ -1,6 +1,194 @@
 StageWrite: licences of the software and fonts in this app
 Sample sounds are credited in SAMPLE-LICENSES.md in the source repository.
 
+Piano, electric bass and guitars of before version 6: sounds from FluidR3 GM by Frank Wen,
+CC BY 3.0 US, https://creativecommons.org/licenses/by/3.0/us/, shortened and converted.
+FluidR3 is also given out under the MIT licence:
+FluidR3, Copyright (c) 2000-02 Frank Wen
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+Kick, snare and closed hi-hat of the first drum kit: drum sounds by DWSD (Deep House Drum Kit),
+CC BY 3.0, https://freesound.org/people/DWSD/packs/11575/, https://creativecommons.org/licenses/by/3.0/
+as stored as MP3 by the @teropa/drumkit package, otherwise unchanged
+
+===== Recorded instruments =====
+
+Fingered bass: Black And Blue Basses, Karoryfer Lecolds. CC0-1.0.
+  https://github.com/sfzinstruments/karoryfer.black-and-blue-basses
+  Changed: The black bass at every third key, two of four takes, tuned, shortened, evened out and stored as 16-bit FLAC.
+Picked bass: Black And Blue Basses, Karoryfer Lecolds. CC0-1.0.
+  https://github.com/sfzinstruments/karoryfer.black-and-blue-basses
+  Changed: The blue bass at every third key, up to four takes, tuned, shortened, evened out and stored as 16-bit FLAC.
+Upright bass: Meatbass, Karoryfer Lecolds, played by D. Smolken, recorded by Ludwik Zamenhof. CC0-1.0.
+  https://github.com/sfzinstruments/karoryfer.meatbass
+  Changed: The plucked notes, up to four takes, tuned, shortened, evened out and stored as 16-bit FLAC.
+Bassoon: VSCO 2 Community Edition, Versilian Studios, recorded by Sam Gossner and Simon Dalzell. CC0-1.0.
+  https://github.com/sgossner/VSCO-2-CE
+  Changed: One of two microphones. Shortened, tuned and evened out. Long notes are blended into themselves so that they can be held. Stored as FLAC with 14 bits.
+  VSCO 2 Community Edition by Versilian Studios
+Celesta: Celeste Samples (Freesound pack 6166), stamperadam. CC0-1.0.
+  https://freesound.org/people/stamperadam/packs/6166/
+  Changed: Tuned, evened out and stored as 16-bit FLAC.
+  Celesta by stamperadam on Freesound
+Solo cello: Bigcat cello, Karoryfer Samples and bigcat, played by Kamila Borowiak. CC0-1.0.
+  https://github.com/sfzinstruments/karoryfer-bigcat.cello
+  Changed: Down bows in three of four loudnesses. Shortened, tuned and evened out. Long notes are blended into themselves so that they can be held. Stored as FLAC with 14 bits.
+  Bigcat cello by Karoryfer Samples and bigcat
+Clarinet: VSCO 2 Community Edition, Versilian Studios, recorded by Sam Gossner and Simon Dalzell. CC0-1.0.
+  https://github.com/sgossner/VSCO-2-CE
+  Changed: One of two microphones. Shortened, tuned and evened out. Long notes are blended into themselves so that they can be held. Stored as FLAC with 14 bits.
+  VSCO 2 Community Edition by Versilian Studios
+Double bass, bowed: VSCO 2 Community Edition, Versilian Studios, recorded by Sam Gossner and Simon Dalzell. CC0-1.0.
+  https://github.com/sgossner/VSCO-2-CE
+  Changed: The stronger of two microphones. Shortened, tuned and evened out. Long notes are blended into themselves so that they can be held. Stored as FLAC with 14 bits.
+  VSCO 2 Community Edition by Versilian Studios
+Crotales: University of Iowa Musical Instrument Samples: Crotales, Lawrence Fritts, Electronic Music Studios, University of Iowa. Iowa MIS.
+  https://theremin.music.uiowa.edu/MIS.html
+  Changed: Every third key, tuned, cut after nine seconds, in mono, evened out and stored as 16-bit FLAC.
+  Crotales from the University of Iowa Electronic Music Studios
+Flute: VSCO 2 Community Edition, Versilian Studios, recorded by Sam Gossner and Simon Dalzell. CC0-1.0.
+  https://github.com/sgossner/VSCO-2-CE
+  Changed: One of two microphones. Shortened, tuned and evened out. Long notes are blended into themselves so that they can be held. Stored as FLAC with 14 bits.
+  VSCO 2 Community Edition by Versilian Studios
+French horn: VSCO 2 Community Edition, Versilian Studios, recorded by Sam Gossner and Simon Dalzell. CC0-1.0.
+  https://github.com/sgossner/VSCO-2-CE
+  Changed: One of two microphones. Shortened, tuned and evened out. Long notes are blended into themselves so that they can be held. Stored as FLAC with 14 bits.
+  VSCO 2 Community Edition by Versilian Studios
+Glockenspiel: University of Iowa Musical Instrument Samples: Bells, plastic mallets, Lawrence Fritts, Electronic Music Studios, University of Iowa. Iowa MIS.
+  https://theremin.music.uiowa.edu/MIS.html
+  Changed: Every third key cut out of runs, tuned, cut after five seconds, in mono, evened out and stored as 16-bit FLAC.
+  Orchestra bells from the University of Iowa Electronic Music Studios
+Concert grand: Salamander Grand Piano V3, Alexander Holm. Public domain.
+  https://rytmenpinne.wordpress.com/sounds-and-such/salamander-grandpiano/
+  Changed: Five of sixteen loudnesses, shortened, evened out and stored as 16-bit FLAC. The files come from the copy at github.com/sfzinstruments/SalamanderGrandPiano, which still carries the older CC BY 3.0 text; the maker declared the recordings public domain on 4 March 2022.
+  Salamander Grand Piano by Alexander Holm
+Hollowbody electric guitar: Black And Green Guitars, Karoryfer Lecolds. CC0-1.0.
+  https://github.com/sfzinstruments/karoryfer.black-and-green-guitars
+  Changed: The black guitar at every third key, up to four takes, tuned, evened out and stored as 16-bit FLAC.
+Flat-top steel guitar: Martin HD28 of the Discord SFZ GM Bank, Jeff Learman. CC0-1.0.
+  https://github.com/sfzinstruments/Discord-SFZ-GM-Bank
+  Changed: Tuned, evened out, faded at the end in place of a loop, and stored as 16-bit FLAC.
+Jazz guitar: Shinyguitar, Karoryfer Lecolds, played by D. Smolken. CC0-1.0.
+  https://github.com/sfzinstruments/karoryfer.shinyguitar
+  Changed: The sound of the pickup: three of four loudnesses and up to three of four takes, tuned, shortened, evened out and stored as 16-bit FLAC.
+Classical guitar: University of Iowa Musical Instrument Samples: guitar, Lawrence Fritts, played by Brian Penkrot. Iowa MIS.
+  https://theremin.music.uiowa.edu/MISguitar.html
+  Changed: Single notes cut from longer takes, every second fret, tuned, shortened, evened out and stored as 16-bit FLAC.
+  University of Iowa Electronic Music Studios
+Steel-string archtop: Shinyguitar, Karoryfer Lecolds, played by D. Smolken. CC0-1.0.
+  https://github.com/sfzinstruments/karoryfer.shinyguitar
+  Changed: The sound of the microphone: three of four loudnesses and up to three of four takes, tuned, shortened, evened out and stored as 16-bit FLAC.
+Hand chimes: Versilian Community Sample Library: Hand Chimes, Versilian Studios. CC0-1.0.
+  https://github.com/sgossner/VCSL
+  Changed: Tuned, shortened, evened out and stored as 16-bit FLAC.
+  Hand chimes from the Versilian Community Sample Library
+Concert harp: Versilian Community Sample Library: Concert Harp, Versilian Studios. CC0-1.0.
+  https://github.com/sgossner/VCSL
+  Changed: Tuned, shortened, evened out and stored as 16-bit FLAC.
+  Concert harp from the Versilian Community Sample Library
+Harpsichord: Versilian Community Sample Library: Harpsichord, English, Versilian Studios. CC0-1.0.
+  https://github.com/sgossner/VCSL
+  Changed: Tuned, shortened, evened out and stored as 16-bit FLAC.
+  Harpsichord from the Versilian Community Sample Library
+Kalimba: Versilian Community Sample Library: Kalimba, Tanzania, Versilian Studios. CC0-1.0.
+  https://github.com/sgossner/VCSL
+  Changed: Tuned to equal temperament, evened out and stored as 16-bit FLAC.
+  Kalimba from the Versilian Community Sample Library
+Brush kit: Big Rusty Drums, Karoryfer Samples. CC0-1.0.
+  https://github.com/sfzinstruments/karoryfer.big-rusty-drums
+  Changed: The brushes from the pair of microphones above the kit. Shortened, evened out and stored as FLAC with 14 bits.
+  Big Rusty Drums by Karoryfer Samples
+Studio kit: Virtuosity Drums, Austin McMahon, Virtuosity Musical Instruments. CC0-1.0.
+  https://github.com/sfzinstruments/virtuosity_drums
+  Changed: The middle pair of microphones. Strokes grouped by loudness, shortened, evened out and stored as FLAC with 14 bits.
+  Virtuosity Drums, played by Austin McMahon
+Marimba: University of Iowa Musical Instrument Samples: Marimba, yarn mallets, Lawrence Fritts, Electronic Music Studios, University of Iowa. Iowa MIS.
+  https://theremin.music.uiowa.edu/MIS.html
+  Changed: Every third key cut out of runs, tuned, evened out and stored as 16-bit FLAC.
+  Marimba from the University of Iowa Electronic Music Studios
+Oboe: VSCO 2 Community Edition, Versilian Studios, recorded by Sam Gossner and Simon Dalzell. CC0-1.0.
+  https://github.com/sgossner/VSCO-2-CE
+  Changed: The stronger of two microphones. Shortened, tuned and evened out. Long notes are blended into themselves so that they can be held. Stored as FLAC with 14 bits.
+  VSCO 2 Community Edition by Versilian Studios
+Drawbar organ (emulated): FreePats Drawbar Organ Emulation, Roberto, for the FreePats project. CC0-1.0.
+  https://freepats.zenvoid.org/Organ/electric-organ.html
+  Changed: Evened out and stored as 16-bit FLAC.
+  Drawbar organ emulation by Roberto for FreePats, made with setBfree
+Pipe organ: Versilian Community Sample Library: Pipe Organ, Simon Dalzell and Versilian Studios. CC0-1.0.
+  https://github.com/sgossner/VCSL
+  Changed: Looped, evened out and stored as 16-bit FLAC.
+  Pipe organ sampled by Simon Dalzell of Ivy Audio for Versilian Studios
+Hand percussion: Virtuosity Drums, Virtuosity Musical Instruments. CC0-1.0.
+  https://github.com/sfzinstruments/virtuosity_drums
+  Changed: The middle pair of microphones, and the pair above the kit for the timbales, wood blocks and cuica. Shortened, evened out and stored as FLAC with 14 bits.
+  Percussion of Virtuosity Drums
+Soft piano: Osiris Piano, Versilian Studios and Karoryfer Lecolds. CC0-1.0.
+  https://github.com/sfzinstruments/Osiris_Piano
+  Changed: One of three pairs of microphones, the harder of two strengths and half of the white keys, shortened, evened out and stored as 16-bit FLAC.
+  Osiris Piano by Versilian Studios and Karoryfer Lecolds
+Upright piano: Versilian Community Sample Library: Upright Piano, Knight, Simon Dalzell and Versilian Studios. CC0-1.0.
+  https://github.com/sgossner/VCSL
+  Changed: Every other recorded key, shortened, evened out and stored as 16-bit FLAC.
+  Upright piano sampled by Simon Dalzell for Versilian Studios
+Alto saxophone: Weresax, Karoryfer Samples. CC0-1.0.
+  https://github.com/sfzinstruments/karoryfer.weresax
+  Changed: The condenser microphone of the alto, every third key. Shortened, tuned and evened out. Long notes are blended into themselves so that they can be held. Stored as FLAC with 14 bits.
+  Weresax by Karoryfer Samples
+String section: VSCO 2 Community Edition, Versilian Studios, recorded by Sam Gossner and Simon Dalzell. CC0-1.0.
+  https://github.com/sgossner/VSCO-2-CE
+  Changed: Four instruments put together on one keyboard. Shortened, tuned and evened out. Long notes are blended into themselves so that they can be held. Stored as FLAC with 14 bits.
+  VSCO 2 Community Edition by Versilian Studios
+Timpani: Versilian Community Sample Library, Versilian Studios. CC0-1.0.
+  https://github.com/sgossner/VCSL
+  Changed: The first set of timpani. Shortened, tuned and evened out. Rolls are blended into themselves so that they can be held. Stored as FLAC with 14 bits.
+  Versilian Community Sample Library
+Trombone: VSCO 2 Community Edition, Versilian Studios, recorded by Sam Gossner and Simon Dalzell. CC0-1.0.
+  https://github.com/sgossner/VSCO-2-CE
+  Changed: The stronger of two microphones. Shortened, tuned and evened out. Long notes are blended into themselves so that they can be held. Stored as FLAC with 14 bits.
+  VSCO 2 Community Edition by Versilian Studios
+Trumpet: VSCO 2 Community Edition, Versilian Studios, recorded by Sam Gossner and Simon Dalzell. CC0-1.0.
+  https://github.com/sgossner/VSCO-2-CE
+  Changed: One of two microphones. Shortened, tuned and evened out. Long notes are blended into themselves so that they can be held. Stored as FLAC with 14 bits.
+  VSCO 2 Community Edition by Versilian Studios
+Tuba: VSCO 2 Community Edition, Versilian Studios, recorded by Sam Gossner and Simon Dalzell. CC0-1.0.
+  https://github.com/sgossner/VSCO-2-CE
+  Changed: The stronger of two microphones. Shortened, tuned and evened out. Long notes are blended into themselves so that they can be held. Stored as FLAC with 14 bits.
+  VSCO 2 Community Edition by Versilian Studios
+Tubular bells: Versilian Community Sample Library: Tubular Bells 2, Versilian Studios. CC0-1.0.
+  https://github.com/sgossner/VCSL
+  Changed: Tuned by their strike note, cut after ten seconds, in mono, evened out and stored as 16-bit FLAC.
+  Tubular bells from the Versilian Community Sample Library
+Tenor ukulele: FreePats Ukulele 1, Mateusz Dąbrowski. CC0-1.0.
+  https://github.com/freepats/ukulele1
+  Changed: Tuned, evened out and stored as 16-bit FLAC at 44.1 kHz.
+Vibraphone: University of Iowa Musical Instrument Samples: Vibraphone, sustained, Lawrence Fritts, Electronic Music Studios, University of Iowa. Iowa MIS.
+  https://theremin.music.uiowa.edu/MIS.html
+  Changed: Every fourth key cut out of runs, tuned, cut after five and a half seconds, in mono, evened out and stored as 16-bit FLAC.
+  Vibraphone from the University of Iowa Electronic Music Studios
+Viola section: VSCO 2 Community Edition, Versilian Studios, recorded by Sam Gossner and Simon Dalzell. CC0-1.0.
+  https://github.com/sgossner/VSCO-2-CE
+  Changed: One of two microphones. Shortened, tuned and evened out. Long notes are blended into themselves so that they can be held. Stored as FLAC with 14 bits.
+  VSCO 2 Community Edition by Versilian Studios
+Solo violin: VSCO 2 Community Edition, Versilian Studios, recorded by Sam Gossner and Simon Dalzell. CC0-1.0.
+  https://github.com/sgossner/VSCO-2-CE
+  Changed: One of two microphones. Shortened, tuned and evened out. Long notes are blended into themselves so that they can be held. Stored as FLAC with 14 bits.
+  VSCO 2 Community Edition by Versilian Studios
+Wurlitzer EP203W: Wurlitzer EP200 Electric Piano v1.1, Greg Sullivan. CC-BY-3.0, https://creativecommons.org/licenses/by/3.0/.
+  https://github.com/sfzinstruments/GregSullivan.E-Pianos
+  Changed: Tuned, evened out, and its endings drawn from the loops of its maker, falling as the recordings fall. Stored as 16-bit FLAC.
+  Wurlitzer EP203W by Greg Sullivan (sullivang.net), CC BY 3.0
+Xylophone: University of Iowa Musical Instrument Samples: Xylophone, hard rubber mallets, Lawrence Fritts, Electronic Music Studios, University of Iowa. Iowa MIS.
+  https://theremin.music.uiowa.edu/MIS.html
+  Changed: Every third key cut out of runs, tuned, evened out and stored as 16-bit FLAC.
+  Xylophone from the University of Iowa Electronic Music Studios
+
+===== End of recorded instruments =====
+
 The recorded electric piano: samples are from
 jRhodes3d - https://github.com/sfzinstruments/jlearman.jRhodes3d
 by Jeffrey Learman, Creative Commons Attribution 4.0 International,

@@ -1,0 +1,806 @@
+{
+ "id": "grand-salamander",
+ "source": {
+  "title": "Salamander Grand Piano V3",
+  "author": "Alexander Holm",
+  "url": "https://rytmenpinne.wordpress.com/sounds-and-such/salamander-grandpiano/",
+  "version": "3382bf9496bb",
+  "licence": "Public domain",
+  "credit": "Salamander Grand Piano by Alexander Holm",
+  "changes": "Five of sixteen loudnesses, shortened, evened out and stored as 16-bit FLAC."
+ },
+ "files": {
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A0v3.flac": {
+   "sha256": "b93ced0caea2f57efd6f8e271b5f14e8c4bd5c8c8447398f4e015c815b745642",
+   "bytes": 2346995
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A1v3.flac": {
+   "sha256": "25ae46408863b71f522c7ad5fea0088f46a69babef4e1a0c7be0bc9824b85571",
+   "bytes": 2262291
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C1v3.flac": {
+   "sha256": "1c7dcd2006a186dc1b39a519e9c175972ee0dc1aa1f08822d03f076f9198ddc0",
+   "bytes": 2472280
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%231v3.flac": {
+   "sha256": "bea88de4ffa572b611bba32e52e6826dc61dc4a1abb33e11e2b0648768e6a0ab",
+   "bytes": 2496013
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%231v3.flac": {
+   "sha256": "5074f19b59a2fe58fb86826b9d93b9e4eebcc66053c50422068308f00bed0435",
+   "bytes": 2263896
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A2v3.flac": {
+   "sha256": "9b65b973981c5e65923d335485686672e0547f9ca9e9c635c5749d6b0a581c2a",
+   "bytes": 1838734
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C2v3.flac": {
+   "sha256": "ef0ee9f9ce8d69280468727750827c4c7ef6258566369cdade8b9ac126701f3f",
+   "bytes": 2252210
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%232v3.flac": {
+   "sha256": "7cc27d9689e0cdd43b5f58db0317fe315a3324a0e7ac617669f27177686f7a41",
+   "bytes": 2435017
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%232v3.flac": {
+   "sha256": "87a0bdd7b3d1df04d7bb7fcedaf39ac3f74b7239656f565e841dff2ec5c7be18",
+   "bytes": 2163309
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A3v3.flac": {
+   "sha256": "8c5608fb5b9963f07e9d65fe59bbe2a84a9160f922bb96a71ed235485e93a0ce",
+   "bytes": 1660396
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C3v3.flac": {
+   "sha256": "4a0fd7ec75a9d9b6bf3cc03a0ec18dcfc2901a96ffd94fa573ecae41b419e124",
+   "bytes": 1689056
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%233v3.flac": {
+   "sha256": "25ff52c8f24059d5d96ecc271cdf76d865b3b57d7fc9ffec0113b7d1d82201ec",
+   "bytes": 1743106
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%233v3.flac": {
+   "sha256": "af3a5e903335da49303d4accad92b6d22be77516248b406d478b8d712e4a2d03",
+   "bytes": 1754406
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A4v3.flac": {
+   "sha256": "9529b14e963a73a320d1a1f47915649e99d42832ca1d9d592624d9fb625b7544",
+   "bytes": 1353378
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C4v3.flac": {
+   "sha256": "c3cb4ce2d16885ab6dfd8250e0d447b56d51a187546f96e2ee2f95a4c93669fb",
+   "bytes": 1697814
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%234v3.flac": {
+   "sha256": "f85d124728e8bd345848fe14d67957bbabaf16fe04609f9dbc2e76b39f49c647",
+   "bytes": 1448930
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%234v3.flac": {
+   "sha256": "e6a4c96e16191062502c11f4041c2fb0e46693da614371aee09b632ac8f7de3c",
+   "bytes": 1338739
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A5v3.flac": {
+   "sha256": "810e66dcec0ffa54d88b95a45bc0938d25347dc49132c5d736c4131d6294b77e",
+   "bytes": 698413
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C5v3.flac": {
+   "sha256": "a5cbfa00f5c72db28dee402f813aadb451c2fc85a365aef49caf0844c615328a",
+   "bytes": 1378629
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%235v3.flac": {
+   "sha256": "f182e55adb505b430079b4979011d9eebf04a18a377f17fe74f9ded5eb54a7e4",
+   "bytes": 1232031
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%235v3.flac": {
+   "sha256": "4ad35db4c2fd6f871ceab9aa9e13fbc452f637dc6a2f036a4cbc3eaab447e33c",
+   "bytes": 1114230
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A6v3.flac": {
+   "sha256": "3bd958c8615d3cc4a00a9e3eb7d3645fc36ff1fef99d7ac2aa61f9b40226f586",
+   "bytes": 565397
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C6v3.flac": {
+   "sha256": "d3db8d497c011a7de3429875c00fdf9864c7731d1621d98cb4989cf8706aa33c",
+   "bytes": 553119
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%236v3.flac": {
+   "sha256": "9468b2b1f4d44b0a4cfebb1690a5b377ea10c543c7c265e08ff22f40c7736130",
+   "bytes": 749154
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%236v3.flac": {
+   "sha256": "0f83adb4b7530719c2e4c7dd4ff5b60acc359519aea998d60fe898ba88f5e294",
+   "bytes": 596575
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A7v3.flac": {
+   "sha256": "1c114edabb01a1f120ec98d519ae3969e0dcfcaddb53eaafd7024104e8a1d264",
+   "bytes": 366359
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C7v3.flac": {
+   "sha256": "3a2e768caf05b93a26dbe95af6e4f909693238fc1c6d88f56f1fdc1f19a195c7",
+   "bytes": 434222
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%237v3.flac": {
+   "sha256": "f7d1659978f46346aa153be4037376527c1643da0ef2ecdb2d26f4ec1f5bf040",
+   "bytes": 490560
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%237v3.flac": {
+   "sha256": "dfbf82d6397776ad9b3e91aee4a56ddfa5e7dbba8636b9ad32cba20fb1405322",
+   "bytes": 551382
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C8v3.flac": {
+   "sha256": "c13dd87aceba7818e49d50b9ed90cdfbe638b0e3b7df1c3c83b9fa067ff0af78",
+   "bytes": 302459
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A0v6.flac": {
+   "sha256": "29f2c06dd2c0974ae212418e7183554d6865030e24e2c73f5dc24c7638d4c1be",
+   "bytes": 2634082
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A1v6.flac": {
+   "sha256": "48021c004e5b596d5d1dd8da535575b7787a209cdf6ea2ffb5b01331cd0d8d5b",
+   "bytes": 2691797
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C1v6.flac": {
+   "sha256": "e5b09c8c638b4463afce94dae493d28409b8dec3408c37e2141595962676ae88",
+   "bytes": 2510076
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%231v6.flac": {
+   "sha256": "56bc6ef0a06a8695466793405e0eea27ecc8097a9a9f1c3f04242a66084e337e",
+   "bytes": 2851218
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%231v6.flac": {
+   "sha256": "71a7de6c28cbcab2064427a87cef82a52f1f8834fdc497ee74a73c77aa576173",
+   "bytes": 2650092
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A2v6.flac": {
+   "sha256": "5f4c946e63b95631d7cf014335cdc8bd1c9d8f08c0f15d81e7744a1b8bf5594a",
+   "bytes": 1877093
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C2v6.flac": {
+   "sha256": "8f6447953c23ee4147ac090740db1fa6aa7866fa71f50f6b79e11627b934d6f9",
+   "bytes": 2532539
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%232v6.flac": {
+   "sha256": "ae35b1e6edb7f02b7f561f545d54582a991686fae2b5ac36623ac969f5b558c8",
+   "bytes": 2571610
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%232v6.flac": {
+   "sha256": "bd9b013a9fc065180e249ba34f7fea87014bb49a0822a867756011c8c8b20d4d",
+   "bytes": 2338769
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A3v6.flac": {
+   "sha256": "dd193a700831d5f70bedbbee5b5dc444e7cc8bc591da7afd39435988b7d86041",
+   "bytes": 1763993
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C3v6.flac": {
+   "sha256": "ba2fc308c3a6cd20797df32cc67b786be510178f0e36e8906165fa0f56d89bc2",
+   "bytes": 1737740
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%233v6.flac": {
+   "sha256": "85b680ac6a5c723991400442bdb0f4d7f2c4034fcbb7150d7c65462026cc5daa",
+   "bytes": 1745644
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%233v6.flac": {
+   "sha256": "74450756324f4bd405dcb576c483349af159cf0f9e4696d75b1c0a5e222f107c",
+   "bytes": 1802747
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A4v6.flac": {
+   "sha256": "1b9a6fc43f87537aebbb59eb57d4e2c0ad4c3aad8412d148a5dae2b4bad2058b",
+   "bytes": 1412851
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C4v6.flac": {
+   "sha256": "34483e5fc6aff00789419747af639bca5ac0e2d0740dd320ca009e0fb7795c31",
+   "bytes": 1728236
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%234v6.flac": {
+   "sha256": "ce4e5efbc6a9c4901d671f1ac8157428b17759167fd90120a479d1483d2f9891",
+   "bytes": 1526123
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%234v6.flac": {
+   "sha256": "c46b4f43f2dc73671c8636c3aafd6ec9c3a23411afd03d968511bd0e3b58e62c",
+   "bytes": 1453107
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A5v6.flac": {
+   "sha256": "aa49dd81b7b0c60c31cec7d156ce4ff480f5695fcc002d997ccc6eba04de6237",
+   "bytes": 1023382
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C5v6.flac": {
+   "sha256": "9a941f71b43929327669990f999e91b1573ec320127cdba000c97964d8fd3ff1",
+   "bytes": 1529239
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%235v6.flac": {
+   "sha256": "271617dddc2be1b0c58f6dc4b11f8dc52cefbf5a6e0f3d769e26518adbcf4f86",
+   "bytes": 1274068
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%235v6.flac": {
+   "sha256": "fe84fdd051a934c8bbc6975c1200cfd8c926624facdabb540092b06441d9659b",
+   "bytes": 1180064
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A6v6.flac": {
+   "sha256": "ac29d88a14a81aa0dad657d8a87195b73b787869d666a1a2d0a27321e6f01be1",
+   "bytes": 651860
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C6v6.flac": {
+   "sha256": "b8cc34b987d343fd65fb886f092f64eded6ad9c35d3df25114e596d15bd42e98",
+   "bytes": 667159
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%236v6.flac": {
+   "sha256": "dcf83fa983b6fea5cecb3598cd68f4d02df389b872a255e2dd453c5c7a09d22a",
+   "bytes": 748419
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%236v6.flac": {
+   "sha256": "f82dd607e01515176879754ccbe9d726e65116b2e9a9f86733c339bad07482ee",
+   "bytes": 665664
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A7v6.flac": {
+   "sha256": "200d59dc0a47b9ff966d355bb4e49cdceaf6a3d1bc2f1ec8596324f381432d06",
+   "bytes": 360892
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C7v6.flac": {
+   "sha256": "e9bacd6a9eb23a24978b7552e928ecff2dba1e0c77f9666e89307166d864382b",
+   "bytes": 419770
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%237v6.flac": {
+   "sha256": "257d7a2f13696364ff8f0b4713266a339914161feb3cd60e366d92e4e6d0a56a",
+   "bytes": 461818
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%237v6.flac": {
+   "sha256": "ef30af3735884ecb74f4b62e34076de4c4fba88a3bc526f7e475276bba2cba6a",
+   "bytes": 546743
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C8v6.flac": {
+   "sha256": "ce154b5c010cd62d050c2bb92758a68200a2cf0a399b7903bfe6bec7a0adad7f",
+   "bytes": 402315
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A0v9.flac": {
+   "sha256": "02a70183eb6ae395f477fa4a38288f06fccbec49175945cc2da4aa0f7c3b30c2",
+   "bytes": 2727560
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A1v9.flac": {
+   "sha256": "65a782873ddc11233f7a414ee84bbb56d9d80e8c0c2a4258241b5ddfa4d94520",
+   "bytes": 2707943
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C1v9.flac": {
+   "sha256": "2dd8dfedd491a07f4bb44d3c70662e4e131f1a4be310d13a7e01b31dff21193a",
+   "bytes": 2508365
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%231v9.flac": {
+   "sha256": "6fbf864207bdf2024474937f90ae038352c6533ef7a58ca9d7e294e6944155e8",
+   "bytes": 2901002
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%231v9.flac": {
+   "sha256": "b18d29c7598b785354fa7d34c4295b6b3156e61e68e97a833800afcf7270cf26",
+   "bytes": 2696747
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A2v9.flac": {
+   "sha256": "01f15f2aaabe324a473450eb99a1fe60af2594d9c6bd8c9dacba899773ec8c08",
+   "bytes": 1945375
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C2v9.flac": {
+   "sha256": "26b839cd6518c4852204ed4d531eaa2372b2feb00f5b5edd196c37b3ad63ed1c",
+   "bytes": 2564042
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%232v9.flac": {
+   "sha256": "f764c397fba28f77625fd97965a40e6d5d4899c4d220979c22ed3f4a26b302a6",
+   "bytes": 2579428
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%232v9.flac": {
+   "sha256": "210657414189ff51cd5e53824e5155f9d1fc73bc1a8f707e932473681f0a6d32",
+   "bytes": 2339282
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A3v9.flac": {
+   "sha256": "75f4fb04dd54e416b93863203377aaf95dab2a980cf2261037b178d180a96514",
+   "bytes": 1796674
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C3v9.flac": {
+   "sha256": "94b8e18eb2c6cbf28a6497ca6c8e8b08b5ad93528e1799f53903a7b7501cdf05",
+   "bytes": 1759949
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%233v9.flac": {
+   "sha256": "05c3520d4cce586a9978ea791537a66dcb11052050902ede968d67a6b1093b56",
+   "bytes": 1772749
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%233v9.flac": {
+   "sha256": "60550b92468f54d6d6ab7dec3c45b5611b38d6500db88e59b543dc996b8856b6",
+   "bytes": 1822051
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A4v9.flac": {
+   "sha256": "b25017e9cd0cc9fa9e22821eb3643390df467978d043b90f045b053d245a29ee",
+   "bytes": 1412927
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C4v9.flac": {
+   "sha256": "512e6c8d114fa700113ffc8b42f71101574499bec2477354295ecceddabf9979",
+   "bytes": 1747731
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%234v9.flac": {
+   "sha256": "74a0cc7b294b24707ffb947b4869a26042b0451ed53a3bbf32622fcf48b46f17",
+   "bytes": 1583173
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%234v9.flac": {
+   "sha256": "b3feb5668f614d845dab1ea7d7877c7b6ff45498a1f50476cee90f88d2aaf41d",
+   "bytes": 1516761
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A5v9.flac": {
+   "sha256": "9842fd4beb177ba7e898eead28c3ce6869319e25f862e322c26fe03e354a5542",
+   "bytes": 1109304
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C5v9.flac": {
+   "sha256": "72adc6b756ed07454a98ff2c4e54082f7477e07147b8eb4c906d210cc3f68c72",
+   "bytes": 1542971
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%235v9.flac": {
+   "sha256": "c7c481ab0b43d21e952f372204dd048d3e06e9744aaa39a45209377ca72ffe5d",
+   "bytes": 1305830
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%235v9.flac": {
+   "sha256": "06f95a6014fc9f9a3fec9f786fccdd3d636e27986c76a0294390981df88ac25f",
+   "bytes": 1173927
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A6v9.flac": {
+   "sha256": "8005b652911645ba6e6be219ce0645eee0da9f134b0d33ccb9fbbe9ac1e73893",
+   "bytes": 667115
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C6v9.flac": {
+   "sha256": "5804f0e48b9879fa77d719a63bf6be517f6e29e8397828f97a5191080141e160",
+   "bytes": 689941
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%236v9.flac": {
+   "sha256": "a1f6369419f6db72d64d7d9c01267d945368031cd2d7cc0917f9eb62d104e95c",
+   "bytes": 774129
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%236v9.flac": {
+   "sha256": "8cb6bda1103ae975ad8e168b9d09e36f632cd74ee0a9c5bfa19bc8df02f8607c",
+   "bytes": 661406
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A7v9.flac": {
+   "sha256": "cdf7fd3442d3e2532e035c3729af62e3a536a6028086ee31f303e60e4e4bde81",
+   "bytes": 356638
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C7v9.flac": {
+   "sha256": "8449a8ecb1c71784b2184a70779d800550224dc62aff20452b1d766704ee4826",
+   "bytes": 413637
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%237v9.flac": {
+   "sha256": "8da45d4254dffaa3aaf2c76f65a6299013eb7f53ba95526dd14aff1aadc4ccb3",
+   "bytes": 478906
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%237v9.flac": {
+   "sha256": "ab406ca9900da1ba05d889127a434eace52ef811789b0cc169707bf84d4a0779",
+   "bytes": 541733
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C8v9.flac": {
+   "sha256": "25d8fa12d6d323edff35c8743325854ada1231c70d045536e1231eea4e676743",
+   "bytes": 426387
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A0v12.flac": {
+   "sha256": "25c3100c01a3ebfec668f020a8a2210f5eaf8e0a07ff7c06f5dda58931082274",
+   "bytes": 2785384
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A1v12.flac": {
+   "sha256": "eebd4b102ae1101870b50aec8fbef972f695c796e468398d958f82930a9fa539",
+   "bytes": 2786755
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C1v12.flac": {
+   "sha256": "a58eef21e035b58591e08d0f820e8fd861768f22a728f9a775cc0495caeb4208",
+   "bytes": 2540684
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%231v12.flac": {
+   "sha256": "e241dd62bea0ac9e1cf5eedb894b514ef07ff1f64d67e4a8b1771b11a99f55de",
+   "bytes": 2896372
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%231v12.flac": {
+   "sha256": "fe903a04b296bd7f38fafd39774aaa1698f6acfbeee627b5aa52baaad571bd54",
+   "bytes": 2729124
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A2v12.flac": {
+   "sha256": "f51451e0661c762b600b0f8f535f74dd8d73c41de1a228abbd037e5cc1783c0e",
+   "bytes": 1976480
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C2v12.flac": {
+   "sha256": "dcbafcb704b7e1555b50b587269e7436769ac8c8fbb9234b1e2c3e84512c5ff8",
+   "bytes": 2608263
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%232v12.flac": {
+   "sha256": "5bef947e86d4577bf7d0c8ee88f8561d8da8450922daea9d1ccfc2e103a7c412",
+   "bytes": 2579711
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%232v12.flac": {
+   "sha256": "075f000a9bc1813c089fda2741a324ec63dafa56b02fa965f0c4aa92f480db9c",
+   "bytes": 2363308
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A3v12.flac": {
+   "sha256": "d1fbc87c103c7c04ed6620156f6716c3b3862af36e6368e02bbf8886576b739e",
+   "bytes": 1788330
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C3v12.flac": {
+   "sha256": "1250eceb6bc80b2a4559f5d15834a19b357f6f8695412445f0c292abcf9e3d78",
+   "bytes": 1753840
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%233v12.flac": {
+   "sha256": "0681df11bb97982d3c29da9ad543f19ed412829677ea3e12a2152dcb4d921f9a",
+   "bytes": 1769835
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%233v12.flac": {
+   "sha256": "230d44d27106f66b09095d279ea7e2ad65be50c50bfed3a8449942306c1a8dc7",
+   "bytes": 1806073
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A4v12.flac": {
+   "sha256": "16f43b59ecb870359978c4523c97745a13c439d56e574ed5a96aec633aae5f4f",
+   "bytes": 1451680
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C4v12.flac": {
+   "sha256": "21ebd25176ad28fabe364f22357cd8b7471b449c91b10ab4400c9c1408c74128",
+   "bytes": 1776181
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%234v12.flac": {
+   "sha256": "78bc671f77911b0750e5cf2b5377bea3f1615b64f97d209c5694433c673b0b31",
+   "bytes": 1645028
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%234v12.flac": {
+   "sha256": "dd0d513f3187457ef1f7c5c2dcb274d6132df10ade225dba06a0f212bd499572",
+   "bytes": 1549067
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A5v12.flac": {
+   "sha256": "5cbe3f13c10a181fb6ab5637f083988eeaac4dfa900cef847693c2748c0b7bab",
+   "bytes": 1119370
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C5v12.flac": {
+   "sha256": "bef7fa0e75075f0566400a5f5d7c313d6e295d287413c88e742e2dc2205d8915",
+   "bytes": 1537892
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%235v12.flac": {
+   "sha256": "84561eff0510969f90068b03de4b70c2965082609f4daf73dc80a213c67b4721",
+   "bytes": 1346881
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%235v12.flac": {
+   "sha256": "8c93b4180c17e7c6c998b66d505cdcaea2bc9037790ab5e51847bbc28a4cf27e",
+   "bytes": 1169784
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A6v12.flac": {
+   "sha256": "59b295d84254d1f3722a9140fc4472f592c651239ceffc30392295302141f8f3",
+   "bytes": 681845
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C6v12.flac": {
+   "sha256": "a3bd4d493607a6683ecd0c9d638febf643f94130042828e77253dda60d5d3761",
+   "bytes": 722945
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%236v12.flac": {
+   "sha256": "d4e2b79976564ea6de12fa0d67fdc2f3fd408c34eca0b7e5261fd03762218efc",
+   "bytes": 804486
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%236v12.flac": {
+   "sha256": "cde3a16c0edacc9e3fa7adcb0c47ab23b4053df316f8f0a9e952413c8807cba0",
+   "bytes": 698769
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A7v12.flac": {
+   "sha256": "df547445b234b911b9f31576749869d07a38de6f4b7dc400ab4a1e4ca34825e7",
+   "bytes": 374698
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C7v12.flac": {
+   "sha256": "ca09022f1419de4e16cf310fc300b7b2f1f9f05f5b5d53f10f16506c6b937d40",
+   "bytes": 459884
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%237v12.flac": {
+   "sha256": "f7cfb333f584e1371a079c2e17fb831111ec8460a9ecae20ac9904a74fc52c12",
+   "bytes": 514343
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%237v12.flac": {
+   "sha256": "e2807812cead4cda7f1aefb306bb96793f3560d17d85fcef92a3e413031f865e",
+   "bytes": 587353
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C8v12.flac": {
+   "sha256": "b90b2f97d4a42885e2e8b21a75c7e0e0f6d77f9f045e66cc2bff587af5a6e222",
+   "bytes": 401592
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A0v15.flac": {
+   "sha256": "666224330c8cd33be5bd19a176f92f9a90c97e30839dda9416e467877683a531",
+   "bytes": 2740560
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A1v15.flac": {
+   "sha256": "cb7252caf4e3ecff1914504252585b41583569a5d72a70a49bfd82e4c547a10b",
+   "bytes": 2823992
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C1v15.flac": {
+   "sha256": "687db3ed5c96515f2845882f939ac33521acc9fd002fd417dd29df528498c91b",
+   "bytes": 2616594
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%231v15.flac": {
+   "sha256": "e0ed15d13112fecc57090cf15c02efd97094922d1401f7bb95df304920c33d43",
+   "bytes": 2944808
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%231v15.flac": {
+   "sha256": "91d2181ccccd9a1e2f88f2782637622e110596f93811dbb9baa7b68808ab49f1",
+   "bytes": 2762913
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A2v15.flac": {
+   "sha256": "68e97d1f9eac5c870af9ef739703dc2d0b04df63f50e58b5a5c7d83947655465",
+   "bytes": 2049937
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C2v15.flac": {
+   "sha256": "47644732fa9cc745a02b57181a77116705079351f293e95c6cb8d066366ce25d",
+   "bytes": 2680349
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%232v15.flac": {
+   "sha256": "6f4cd48f3c9ed37830cdb750bf0b6218a9c0c22d0b7e5d75ece4b40e9585c8b5",
+   "bytes": 2693272
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%232v15.flac": {
+   "sha256": "0fbbb9ffd32e9cd6816a1327c3f75cff5349e8f0cae6e2bcaecbd967188e3700",
+   "bytes": 2430966
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A3v15.flac": {
+   "sha256": "a6c94c76909716991b8aa40de975ad42908fbc0d009a76957158ad7e10e81964",
+   "bytes": 1874239
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C3v15.flac": {
+   "sha256": "6e2ca87d80efd57e4d9bc51e5ca4e333ecc6df86d26aacb4f20f30e2ce983c00",
+   "bytes": 1854312
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%233v15.flac": {
+   "sha256": "b37f56d740414320952c5ff301825d41c35381a6ba53ead0212323d8351cff05",
+   "bytes": 1860531
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%233v15.flac": {
+   "sha256": "94c0f3bb660529a73cf060b41b74b8a69d8d52afae81c66b7523f74512a87200",
+   "bytes": 1854286
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A4v15.flac": {
+   "sha256": "95d59b3f3b83066edf82bf9a882bc6c6684acdb30eb1ffe05ac90919ae60fe3e",
+   "bytes": 1531315
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C4v15.flac": {
+   "sha256": "da6cbd67e1f46aac037e4de1432326e0f4fec6b9e5d4a46037c1278e23ad61c3",
+   "bytes": 1829283
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%234v15.flac": {
+   "sha256": "274b83e553143c82c84462574ca42b4014433e52b34a6e938d4dff9a32425b8e",
+   "bytes": 1619221
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%234v15.flac": {
+   "sha256": "074bf6b3e46dd1c237410456a1712bff4814293457054db41acc78029cfdfac7",
+   "bytes": 1556619
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A5v15.flac": {
+   "sha256": "1c50efcc77c254ddedfed82179f694a131c4bd0fda808310cceb21d1cb67c362",
+   "bytes": 1126306
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C5v15.flac": {
+   "sha256": "81b8e973199cf904390a912097aefc1c4818b7a101301bcc3148a3ad6ad015e2",
+   "bytes": 1492303
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%235v15.flac": {
+   "sha256": "3e63f6170545ba4fe4ffe232a74875b24297fb14b48508a0ac882a3557007826",
+   "bytes": 1375399
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%235v15.flac": {
+   "sha256": "2084719dfc246f012462c2a6876843fd64898a85f2c1278e169c1a8b9fcbc7ef",
+   "bytes": 1219482
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A6v15.flac": {
+   "sha256": "e834413ce277e809d6f531b8a315bc75f0d6bbd318b7e166970e688e3621addc",
+   "bytes": 698766
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C6v15.flac": {
+   "sha256": "84448c010442791f6cf2293c939aedf65ba0f3cfdb1e5e216d3fe3fb3289927c",
+   "bytes": 722505
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%236v15.flac": {
+   "sha256": "588c9f060f2a4a4601a4ed4ff10d532c300acbc7eac1df026b01c916982757d5",
+   "bytes": 817807
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%236v15.flac": {
+   "sha256": "218ee9d81c7f16f8e42965f46bec84e49fb7a65767c7dbd686547c2f23f1e63d",
+   "bytes": 682072
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A7v15.flac": {
+   "sha256": "5934d6f2a373ea26407939a1eb039efec2e31c07a6c79b9033ba7ea903fdd19f",
+   "bytes": 370376
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C7v15.flac": {
+   "sha256": "b1e552bd9c032745f77bf89f8bde789eb99bdcd87a6f7852b31aa09238b451fa",
+   "bytes": 444280
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%237v15.flac": {
+   "sha256": "45cc7a1d90e046aac8bef2aa7f22a5ef16678b4dd3be09628e9d329420648fb0",
+   "bytes": 534846
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%237v15.flac": {
+   "sha256": "9c5df08db6d334dc9b94be9f390842df8852a60ead5d84145a59d34b449bc50a",
+   "bytes": 589555
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C8v15.flac": {
+   "sha256": "254ec33f3121e97c3e95b2b192611a7c3e2725b20700d7b041a35437b7548968",
+   "bytes": 458197
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel1.flac": {
+   "sha256": "327ce163e169dd9881806716a804772e0e9b156788714a43240242448d96c787",
+   "bytes": 65800
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel3.flac": {
+   "sha256": "d5e5b8227dcf5c95ce10e269e7563e152ee776e734837c412dc924b0ee709258",
+   "bytes": 62713
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel5.flac": {
+   "sha256": "85d473fba621eda92db4cb9ba702616f782998455e7d58f5c06ea5cc3a4bff96",
+   "bytes": 67904
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel7.flac": {
+   "sha256": "5fa3b0e4e271bc884b27769115c082b7c8d0ccdeb0d1f270e065cb3eecc7e2d3",
+   "bytes": 65815
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel9.flac": {
+   "sha256": "25804ac45a766937f0c9025276aa38f79bbcaf5e95a235af8f159c71eec1c6a4",
+   "bytes": 63913
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel11.flac": {
+   "sha256": "3f4380500ae05a186c65013adb72e880f8a8f9626bfed53659ff8f5642444dd1",
+   "bytes": 62880
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel13.flac": {
+   "sha256": "86e0dd8e7874d1fb5d7b872370f6d4ae9461c251df4a14cfc9529c35db43527d",
+   "bytes": 63589
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel15.flac": {
+   "sha256": "4b853516e1eefae885545fec993ee07bcc101c076e1c3cf281608b3668489362",
+   "bytes": 64733
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel17.flac": {
+   "sha256": "d1c7d5846fc843770e7080006146b37e488afd1d3e6e3db0787767740abb7687",
+   "bytes": 63124
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel19.flac": {
+   "sha256": "7c2685f58af89bb08ed8ee0df6134fb642371ef1e3b349ba3e2c1f640d978042",
+   "bytes": 65818
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel21.flac": {
+   "sha256": "10f7c5e6fbfcc0cb2808d370c91c14cedadf0962a961e20a154e11fc27321f4d",
+   "bytes": 61488
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel23.flac": {
+   "sha256": "5f61573d5b8138b4728d961cc13288ccf192ee5f72667ba210f9b8d92de01757",
+   "bytes": 63501
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel25.flac": {
+   "sha256": "e974dab8f3e7cc51a96363c8f156fea0d9e639cc92bc2ed9f5e863b3b582af4f",
+   "bytes": 63836
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel27.flac": {
+   "sha256": "5602d3dd56b12264bab2c4c3b7435abfc46a0294e029c58020631733bc475a8b",
+   "bytes": 63514
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel29.flac": {
+   "sha256": "a40a6b76bdd081457cba2f517055fc159585956582758a4afc5716e56c0b41f9",
+   "bytes": 64416
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel31.flac": {
+   "sha256": "54906dc8fe01b54d93bb405c6b74b06285cc37eec1739791eb9f1570e0895101",
+   "bytes": 64405
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel33.flac": {
+   "sha256": "894b311135937f21b8175a92c572334c50617394bfda11b622e1953553ac74ce",
+   "bytes": 65237
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel35.flac": {
+   "sha256": "1f9d22babbcc587a5a1ce80000cc14beb4bfa45f73bc0ccc2b82938f4f1c3c11",
+   "bytes": 62480
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel37.flac": {
+   "sha256": "d89d309bd22630bea58d97cc8981c2705792f7d4bedbc6f92a9f661763de5ac1",
+   "bytes": 63314
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel39.flac": {
+   "sha256": "c9d8a0e3872a95c74f0f36330384baab85cce9a9b6f07ea5c17cbda48c55627b",
+   "bytes": 62861
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel41.flac": {
+   "sha256": "c2779c5b0c731146e3bd8f4d8bd0bf9610bd0906e4d0f350ad33ffff3da65f76",
+   "bytes": 62226
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel43.flac": {
+   "sha256": "276f5083f2f48d3d74a1e28d8d8588835ece85a1cbd1138203ea631a9c25cfcb",
+   "bytes": 61000
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel45.flac": {
+   "sha256": "757b1a4ad1ea7588e5ddcf2774e7b613a211ba89f56eff340c22a3c4295ea213",
+   "bytes": 64774
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel47.flac": {
+   "sha256": "f83b4a7ea768c7f1a8d0b8c39bdab8a4f1147b7d15f0e8d3f880c818c69f2ead",
+   "bytes": 63775
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel49.flac": {
+   "sha256": "3d894b27ecfb9f2ff8feaa26ce0eb2d325c96c45b3a349f9cadc046161eada50",
+   "bytes": 65187
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel51.flac": {
+   "sha256": "602da5184c9b6a119dd1c492f84b1875d9f73a0854aef810abd9620ddc7e676a",
+   "bytes": 64456
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel53.flac": {
+   "sha256": "3ed501d556ac325ea8b05f1d76e0fce442da7fb12d7b96c5a12e2ce08280aa19",
+   "bytes": 65363
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel55.flac": {
+   "sha256": "bd4dcf0b7b73c74c388a4dffbaa5339d4d5cbc30728302b909e38c4cd78a3338",
+   "bytes": 60317
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel57.flac": {
+   "sha256": "a54a1991796d32bc578db016a40c758291ce67d12d97bd5aa97f5dd1597448ac",
+   "bytes": 62320
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel59.flac": {
+   "sha256": "eb3fea6af87288be8e48ccf2503047241e3a809d4b26e6e01f14c6129468bca0",
+   "bytes": 64365
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel61.flac": {
+   "sha256": "5be63f9d53ecb71b6eb137061198e82b5e6c2bdede3a06afa4462cc951847f4f",
+   "bytes": 62634
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel63.flac": {
+   "sha256": "c2178ccc1af0b49aad2c9f23c103d8b3de6e9f243e0a46c1793b5b7600f8cc3d",
+   "bytes": 63445
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel65.flac": {
+   "sha256": "eca4a7ca4c088b77f126a55accb26211e53a1e2d799c7ab5bf9bf1a59b786c8b",
+   "bytes": 63777
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel67.flac": {
+   "sha256": "02de648c2c60a0b679aa3cee1b8f4335656581a783977102fb1da6c667226332",
+   "bytes": 62209
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel69.flac": {
+   "sha256": "c8e2e971407da76c728b4a4310d5334dee32405d3dff6f7a4690b03c9059efd7",
+   "bytes": 63634
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel71.flac": {
+   "sha256": "5bb5e7a1d622ecca5439b87ec9fcb6e898f6007443cd4bf855352d61f7648737",
+   "bytes": 64302
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel73.flac": {
+   "sha256": "c0ab77b84339baf3fe1e722f4e06ae08849cc1a3a1eb3efbe2e92713df4f1f72",
+   "bytes": 65240
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel75.flac": {
+   "sha256": "b6815fd97614595a8875e7926aee9e11bd2fa5928bf8d2c9ecbbf7bce986f145",
+   "bytes": 62389
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel77.flac": {
+   "sha256": "042251dc000e87150cf4561af785254edf3b77984af3225a48811d50b865c3ab",
+   "bytes": 64076
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel79.flac": {
+   "sha256": "148becf4c929a4750d7fcf232337a5e39cd5ab91af8d534ce3f61a1776cffc77",
+   "bytes": 65881
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel81.flac": {
+   "sha256": "042493a8a0c027cbfb31aa095c8b17cdd0e61b4a642da772c369da22124c3e12",
+   "bytes": 58584
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel83.flac": {
+   "sha256": "faaec23cb83e0ca81f54010b3f8d1725ee6c0913a42feb037e4c9aac446ac4f4",
+   "bytes": 65751
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel85.flac": {
+   "sha256": "4b7a5bb72ceeb55b0816cad8e4a05c64a705dec6e811b356dd88d10c3ede85c4",
+   "bytes": 64606
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/rel87.flac": {
+   "sha256": "fba2ea06e951a46d8b547836bbe3fab1e95e8a79a12969aff6f6f9964cbed93f",
+   "bytes": 64663
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/pedalD1.flac": {
+   "sha256": "cbd65f1156cdca61cfd0e68dfa1e843fb20f5878b50e81bb5390a65a25305556",
+   "bytes": 824409
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/pedalU1.flac": {
+   "sha256": "ff8805226a3c07cbce67e2638a99cdcad4ca8e67aa999a8b47aaa41645a21cf9",
+   "bytes": 77855
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/pedalD2.flac": {
+   "sha256": "75c36caa371fd18089e4c0337cc34b7365c0b7f4d50e4866acbcd6c0bd095802",
+   "bytes": 832915
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/pedalU2.flac": {
+   "sha256": "6a57c32b116d86735080d6b08d094af21d40c0b632ec09b04310a5da76f33459",
+   "bytes": 67694
+  }
+ }
+}

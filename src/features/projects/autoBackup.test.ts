@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto';
 import { beforeAll, expect, it, vi } from 'vitest';
 import { newProject } from '../../state/project';
 import type { Project } from '../../state/schema';
-import { COPIES, copyName, copySong, due } from './autoBackup';
+import { COPIES, copyName, copySong, due, tailOf } from './autoBackup';
 
 class Dir {
   kind = 'directory' as const;
@@ -42,16 +42,24 @@ it('keeps the last copies of a song, also when it is renamed, and touches nothin
   const root = new Dir('Backups'), at = (m: number) => new Date(2027, 0, 1, 14, m);
   await copySong(folder(root), song('Night bus'), at(0));
   const [name] = files(root), place = root.items.get(name) as Dir;
-  expect(name).toBe('night-bus-abcdef12');
+  expect(name).toBe('Night bus-abcdef12');
   await place.getFileHandle('my own notes.txt');
   await place.getFileHandle('Night bus.stagewrite');
   for (let m = 1; m < 5; m++) await copySong(folder(root), song('Day bus'), at(m));
   await copySong(folder(root), song('Day bus', 'other'), at(9));
-  expect(files(root)).toEqual(['day-bus-other', 'night-bus-abcdef12']);
+  expect(files(root)).toEqual(['Day bus-other', 'Night bus-abcdef12']);
   const copies = [2, 3, 4].map((m) => copyName(at(m)));
   expect(copies).toHaveLength(COPIES);
   expect(files(place)).toEqual([...copies, 'Night bus.stagewrite', 'my own notes.txt']);
   expect((place.items.get(copies[0]) as File1).size).toBeGreaterThan(100);
+});
+
+it('goes on in a folder from before, which was named in another way', async () => {
+  const root = new Dir('Backups'), before = new Dir('night-bus-abcdef12');
+  root.items.set(before.name, before);
+  await copySong(folder(root), song('Night bus'));
+  expect([files(root), before.items.size]).toEqual([['night-bus-abcdef12'], 1]);
+  expect(['abcdef123456', 'Ab_C-9xyzq', 'x', ''].map(tailOf)).toEqual(['-abcdef12', '-ab_c-9xy', '-x', '-song']);
 });
 
 it('keeps the older copies when a new one cannot be written, and leaves no half of it', async () => {

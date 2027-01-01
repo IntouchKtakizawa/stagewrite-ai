@@ -10,7 +10,7 @@
 //
 // Songs from version 2 are copied, never moved: the old keys stay exactly as they were.
 import { memoryDb, openDb, StorageError, type Change, type Db, type StorageProblem } from './db';
-import { FORMAT, OLD_FORMAT, stamped } from './format';
+import { OLD_FORMAT, stamped } from './format';
 import { LIMITS, parseProject, type Project } from './schema';
 import { uid } from '../music/theory';
 
@@ -110,7 +110,11 @@ const noteProblem = (p: StorageProblem | null) => { if (writeProblem !== p) { wr
 
 type Stored = Record<string, unknown> | undefined;
 const formatIn = (x: unknown) => { const v = (x as Stored)?.schemaVersion; return typeof v === 'number' ? v : 0; };
-export const OLDER_LABEL = 'The last version that StageWrite 4 can open';
+/** The newest format that an older StageWrite reads, for a record of this format. */
+const readBy = (format: number) => Math.max(OLD_FORMAT, format);
+export const olderLabel = (format: number) => `The last version that StageWrite ${readBy(format)} can open`;
+/** Whether a version was kept because the song then needed a newer StageWrite. */
+export const isOlderCopy = (label: string) => /^The last version that StageWrite \d+ can open$/.test(label);
 const revOf = (x: unknown) => { const r = (x as Stored)?.rev; return typeof r === 'number' ? r : 0; };
 const writerOf = (x: unknown) => { const b = (x as Stored)?.by; return typeof b === 'string' ? b : undefined; };
 const record = (p: Project, rev: number) => ({ ...stamped(p), rev, by: tab });
@@ -154,7 +158,7 @@ async function writeSongs(items: { song: Project; expected: number; viewOnly?: b
     store: 'songs', key: song.id, decide: (cur) => {
       const rev = revOf(cur);
       const keep = (v: Verdict) => { verdicts.set(song.id, v); return undefined; };
-      const put = (next: number) => { verdicts.set(song.id, 'saved'); written.set(song.id, next); if (cur !== undefined && formatIn(cur) <= OLD_FORMAT) older.set(song.id, cur); return record(song, next); };
+      const put = (next: number) => { verdicts.set(song.id, 'saved'); written.set(song.id, next); if (cur !== undefined && formatIn(cur) < stamped(song).schemaVersion) older.set(song.id, cur); return record(song, next); };
       if (cur === undefined) return expected ? keep('deleted') : put(1);
       if (rev !== expected || !revs.has(song.id)) {
         const there = parseProject(cur);
@@ -165,11 +169,12 @@ async function writeSongs(items: { song: Project; expected: number; viewOnly?: b
       return put(viewOnly ? rev : rev + 1);
     },
   })),
-  // The song as it was just before it first needed the new format, which an older StageWrite could not open.
-  ...items.filter(({ song }) => stamped(song).schemaVersion === FORMAT).map(({ song }): Change => ({
-    store: 'snapshots', key: `${song.id}:named:${'0'.repeat(15)}:format-${OLD_FORMAT}`,
-    decide: () => (older.has(song.id) ? { songId: song.id, at: Date.now(), label: OLDER_LABEL, kind: 'named', project: older.get(song.id) } : undefined),
-  })), ...more]);
+  // The song as it was just before it first needed a newer format, which an older StageWrite could not open. Each
+  // format has a place of its own, so that the copy for one is never written over by the copy for another.
+  ...items.flatMap(({ song }) => Array.from({ length: stamped(song).schemaVersion - OLD_FORMAT }, (_, i) => OLD_FORMAT + i).map((format): Change => ({
+    store: 'snapshots', key: `${song.id}:named:${'0'.repeat(15)}:format-${format}`,
+    decide: () => (older.has(song.id) && readBy(formatIn(older.get(song.id))) === format ? { songId: song.id, at: Date.now(), label: olderLabel(format), kind: 'named', project: older.get(song.id) } : undefined),
+  }))), ...more]);
   for (const { song } of items) {
     const rev = written.get(song.id);
     if (rev === undefined) continue;

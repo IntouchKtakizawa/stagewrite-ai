@@ -3,7 +3,8 @@ import { newClip, type AudioClip, type Freeze } from '../state/daw';
 import { pansStereo } from '../state/mixer';
 import type { Project } from '../state/project';
 import { renderArrangement, type Arrangement, type Written } from './arrange';
-import { deskOf, mixLevels, type DeskSpec } from './mix';
+import { kicksOf } from './performance';
+import { deskOf, mixLevels, type DeskSpec, type Wired } from './mix';
 
 /** The player tells clips apart by identity, so a freeze is always the same one. */
 const clips = new WeakMap<Freeze, AudioClip>();
@@ -17,13 +18,14 @@ export function thinArrangement(arr: Arrangement, freezes: Project['freezes']): 
   const ids = Object.keys(freezes);
   if (!ids.length) return arr;
   return {
-    ...arr, frozen: ids, notes: arr.notes.filter((n) => !(n.channel in freezes)), patches: Object.fromEntries(Object.entries(arr.patches ?? {}).filter(([id]) => !(id in freezes))),
+    // The bass still plays with the kicks of frozen drums, as it does in an export.
+    ...arr, ...(arr.played && { played: { ...arr.played, kicks: [...kicksOf(arr)] } }), frozen: ids, notes: arr.notes.filter((n) => !(n.channel in freezes)), patches: Object.fromEntries(Object.entries(arr.patches ?? {}).filter(([id]) => !(id in freezes))),
     clips: [...ids.map((id) => clipOf(id, freezes[id])), ...(arr.clips ?? []).filter((c) => !(c.trackId in freezes))],
   };
 }
 export const liveArrangement = (p: Written & Pick<Project, 'freezes'>) => thinArrangement(renderArrangement(p), p.freezes);
 
-type Paths = Pick<Project, 'tracks' | 'strips' | 'buses' | 'master' | 'automation' | 'freezes'>;
+type Paths = Wired & Pick<Project, 'freezes'>;
 /** The same for the effects and lines of a song. */
 export const thin = <T extends Paths>(p: T): T => {
   const ids = Object.keys(p.freezes);

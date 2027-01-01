@@ -66,3 +66,5 @@
 .pr-playhead::before { content: ''; position: absolute; top: 12px; left: -4px; border: 4.5px solid transparent; border-top: 7px solid var(--accent); border-bottom: 0; }
 .pr-tip { position: absolute; top: 0; left: 0; visibility: hidden; padding: 3px 6px; border-radius: var(--r-1); background: var(--stage); color: var(--stage-text); font: 400 var(--t-xs)/1.3 var(--font-mono); white-space: pre; pointer-events: none; }
 .pr-empty { position: absolute; top: 60px; left: 54px; right: 0; padding: 0 12px; text-align: center; color: var(--muted); pointer-events: none; }
+.pr-touch { display: grid; gap: 6px; }
+.pr-touch .insp-row { grid-template-columns: 52px minmax(0, 1fr); }

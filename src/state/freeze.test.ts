@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { newPerformance, withStyle } from './performance';
 import { newInsert } from '../audio/fx/registry';
 import { assetsOf, newClip } from './daw';
 import { freeze, thawChanged, unfreeze, withoutFreezes } from './freeze';
@@ -26,6 +27,7 @@ describe('a freeze holds until something that shaped it changes', () => {
     ['a clip', (p) => ({ ...p, clips: p.clips.map((c) => ({ ...c, gain: 0.5 })) }), ['b']],
     ['the instrument', (p) => updateTrack(p, 'a', { instrument: 'bass' as never }), ['a']],
     ['the beat', (p) => updatePlayback(p, { drumsOn: !p.playback.drumsOn }), ['chords', 'drums']],
+    ['another take of the whole performance', (p) => ({ ...p, performance: newPerformance(5) }), ['a', 'b', 'chords', 'drums']],
     ['the tempo', (p) => ({ ...p, bpm: p.bpm + 1 }), ['a', 'b', 'chords', 'drums']],
     ['the length of a section', (p) => updateSection(p, 0, (s) => ({ ...s, repeat: s.repeat + 1 })), ['a', 'b', 'chords', 'drums']],
     ['the metre of a section', (p) => updateSection(p, 0, (s) => ({ ...s, timeSig: { num: 6, den: 8 } })), ['a', 'b', 'chords', 'drums']],
@@ -45,5 +47,15 @@ describe('a freeze holds until something that shaped it changes', () => {
     expect(assetsOf(p).has('f-a')).toBe(true); expect(assetsOf(withoutFreezes(p)).has('f-a')).toBe(false);
     expect(Object.keys(unfreeze(p, ['a']).freezes)).not.toContain('a'); expect(unfreeze(p, ['zzz'])).toBe(p);
     expect(parseProject({ ...p, freezes: { a: { asset: 'x', seconds: -1 }, nope: { asset: 'x', seconds: 1 }, b: 7 } })!.freezes).toEqual({});
+  });
+});
+
+describe('how a channel is performed', () => {
+  const played = (): Project => { const p = base(), perf = newPerformance(5); return { ...p, performance: perf }; };
+  const gone = (change: (p: Project) => Project) => { const p = played(), n = thawChanged(p, change(p)); return Object.keys(p.freezes).filter((id) => !(id in n.freezes)); };
+  it('thaws the channel whose style or recordings change, and no other', () => {
+    expect(gone((p) => ({ ...p, performance: withStyle(p.performance!, 'a', { preset: 'live' }) }))).toEqual(['a']);
+    expect(gone((p) => ({ ...p, performance: withStyle(p.performance!, 'chords', { set: 'old' }) }))).toEqual(['chords']);
+    expect(gone((p) => ({ ...p, performance: { ...p.performance!, sections: { [p.sections[0].id]: 0.5 } } }))).toEqual(['a', 'b', 'chords', 'drums']);
   });
 });

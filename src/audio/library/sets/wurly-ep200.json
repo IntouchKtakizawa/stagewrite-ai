@@ -1,0 +1,50 @@
+{
+ "id": "wurly-ep200",
+ "rev": 1,
+ "name": "Wurlitzer EP203W",
+ "short": "Wurlitzer",
+ "family": "keys",
+ "about": "A Wurlitzer EP203W electric piano, one of the EP200 series, with its steel reeds. It is round when played softly and barks when played hard.",
+ "tags": [
+  "electric",
+  "soul",
+  "rock",
+  "vintage"
+ ],
+ "range": [
+  33,
+  96
+ ],
+ "home": 60,
+ "like": "epiano",
+ "gm": 4,
+ "limits": "Its maker recorded the beginnings of the notes. What rings on after them is drawn from his loops.",
+ "articulations": [
+  "sustain"
+ ],
+ "layers": 4,
+ "robins": 1,
+ "recordings": 43,
+ "spacing": 7,
+ "bytes": [
+  1570647,
+  3904197,
+  4693750
+ ],
+ "source": {
+  "title": "Wurlitzer EP200 Electric Piano v1.1",
+  "author": "Greg Sullivan",
+  "url": "https://github.com/sfzinstruments/GregSullivan.E-Pianos",
+  "version": "8c3e581acda3",
+  "licence": "CC-BY-3.0",
+  "credit": "Wurlitzer EP203W by Greg Sullivan (sullivang.net), CC BY 3.0",
+  "changes": "Tuned, evened out, and its endings drawn from the loops of its maker, falling as the recordings fall. Stored as 16-bit FLAC."
+ },
+ "sound": {
+  "level": -3.5,
+  "borrow": true,
+  "release": 0.14,
+  "sense": 24,
+  "voices": 32
+ }
+}

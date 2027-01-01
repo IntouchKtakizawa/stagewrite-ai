@@ -4,12 +4,17 @@ import { getAsset } from '../state/assets';
 import type { AudioClip } from '../state/daw';
 import type { Project } from '../state/schema';
 import type { Arrangement } from './arrange';
+import type { PerformedNote } from './performance/types';
 import { isPlain, loadAsset, loadBuffer, moved, shapeName } from './clips/buffers';
 import { chainTail, effectOf } from './fx/registry';
 import { isOfApp, loadPatches } from './instruments';
-import { deskOf, type DeskSpec } from './mix';
+import { deskOf, type DeskSpec, type Wired } from './mix';
 import { WARM_UP } from './master';
 import { Player, seeded, type ChannelMix } from './player';
+import { infoOf } from './library/catalogue';
+import { prepareLibrary, releaseLines, ringOf as ringOfNote, unpin } from './library/load';
+import { RESONANCE_TAIL } from './library/resonance';
+import { performed } from './performance';
 import { loadSamples, pathsFor } from './samples';
 import { encodeWav, peakOf, type BitDepth } from './wav';
 
@@ -18,7 +23,7 @@ export interface RenderOptions {
   humanize: boolean;
   mix: Record<string, ChannelMix>;
   /** The song itself, for its tempo changes, effects, routing and automation. */
-  project?: Pick<Project, 'bpm' | 'tempo' | 'tracks' | 'strips' | 'buses' | 'master' | 'automation'>;
+  project?: Pick<Project, 'bpm' | 'tempo'> & Wired;
   /** Levels of the whole mix, when this is one part of it: the band is then loosened up exactly as in the mix. */
   whole?: Record<string, ChannelMix>;
   /** Only this part of the song, in ticks. */
@@ -55,6 +60,22 @@ function ringOf(spec: DeskSpec): number {
   };
   return Math.max(0, ...Object.keys(spec.strips).filter((id) => id !== 'master').map((id) => along(id, []))) + own('master');
 }
+/** Longest that a cymbal or a string that nobody damps is waited for. */
+const RINGS = 6;
+/** Seconds that recorded instruments go on after the end of what is exported. */
+function notesRing(arr: Arrangement, tempo: TempoMap, from: number, end: number): number {
+  const at = tempo.seconds(end);
+  let most = 0;
+  for (const n of arr.notes as readonly PerformedNote[]) {
+    const patch = arr.patches?.[n.channel], info = patch?.type === 'samples' ? infoOf(patch.set) : undefined;
+    if (!info || n.tick >= end || n.tick + n.dur <= from) continue;
+    const begins = tempo.seconds(n.tick), ring = ringOfNote(info, n);
+    // What rings by itself does so from when it is struck, and what is damped from when it is let go.
+    const over = ring === Infinity ? begins + RINGS - at : tempo.seconds(Math.min(end, n.tick + n.dur)) + ring * 1.2 - at;
+    most = Math.max(most, over + (n.play?.pedal && info.sound.resonance ? RESONANCE_TAIL : 0));
+  }
+  return Math.min(MAX_TAIL, most);
+}
 /** Seconds kept after the end of a song, unless told otherwise. */
 export const tailOf = (p?: RenderOptions['project']) => (p ? Math.min(MAX_TAIL, Math.max(TAIL_SECONDS, ringOf(deskOf(p)))) : TAIL_SECONDS);
 
@@ -77,7 +98,11 @@ export async function memoryNeeded(clips: readonly AudioClip[], seconds: number,
 }
 
 /** The whole song as left and right samples. Rejects with an AbortError when cancelled. */
-export async function renderPcm(arr: Arrangement, o: RenderOptions): Promise<Float32Array<ArrayBuffer>[]> {
+export async function renderPcm(written: Arrangement, o: RenderOptions): Promise<Float32Array<ArrayBuffer>[]> {
+  const owner = {};
+  try { return await renderWith(performed(written), o, owner); } finally { unpin(owner); }
+}
+async function renderWith(arr: Arrangement, o: RenderOptions, /** Who holds on to the recordings of the library meanwhile. */ owner: object): Promise<Float32Array<ArrayBuffer>[]> {
   const tempo = o.project ? tempoOf(o.project) : new TempoMap(o.bpm);
   const from = Math.max(0, o.range?.start ?? 0), end = Math.min(arr.total, o.range?.end ?? arr.total);
   const seconds = end > from ? tempo.between(from, end) : 0;
@@ -85,7 +110,7 @@ export async function renderPcm(arr: Arrangement, o: RenderOptions): Promise<Flo
   if (seconds > MAX_MINUTES * 60) throw new Error(`Audio export is limited to ${MAX_MINUTES} minutes. This song lasts ${Math.ceil(seconds / 60)}.`);
   const spec = o.project && deskOf(o.project);
   // Reverbs and echoes ring for as long as they were set to, not for a fixed time.
-  const tail = o.tail ?? tailOf(o.project);
+  const tail = o.tail ?? Math.max(tailOf(o.project), notesRing(arr, tempo, from, end));
   const frames = Math.round((seconds + tail) * o.sampleRate);
   // Room for effects that answer late. How late is known once they are in place.
   const spare = Math.round(o.sampleRate * (0.5 + WARM_UP));
@@ -99,7 +124,7 @@ export async function renderPcm(arr: Arrangement, o: RenderOptions): Promise<Flo
   if (need > MEMORY_LIMIT) throw new Error(`This export would need about ${(need / 2 ** 30).toFixed(1)} GB of memory, more than the browser allows on this device. Export a shorter range at a time.`);
   const ctx = new OfflineAudioContext(2, frames + spare, o.sampleRate);
   const patches = Object.fromEntries(Object.entries(arr.patches ?? {}).filter(([id]) => !silent(id)));
-  const { failed } = await loadSamples(pathsFor(notes.filter((n) => !silent(n.channel))), ctx);
+  const { failed } = await loadSamples(pathsFor(notes.filter((n) => !silent(n.channel)), patches), ctx);
   if (failed) throw new Error(`${failed} sound file${failed > 1 ? 's' : ''} could not be loaded, so the recording would have silent notes. Check your connection and try again.`);
   // Held on to here, so nothing else that is loaded meanwhile can push them out.
   const sounds = new Map<AudioClip, AudioBuffer>(), gone = new Set<string>();
@@ -118,9 +143,13 @@ export async function renderPcm(arr: Arrangement, o: RenderOptions): Promise<Flo
   const missing = [...new Set([...gone, ...await loadPatches(Object.values(patches), ctx)])];
   if (missing.some(isOfApp)) throw new Error('A recorded instrument of this song could not be loaded, so the export would have silent notes. Check your connection and try again.');
   if (missing.length) throw new Error(`${missing.length} audio file${missing.length > 1 ? 's' : ''} of this song ${missing.length > 1 ? 'are' : 'is'} not on this device, so the export would have silence in ${missing.length > 1 ? 'their' : 'its'} place. Import ${missing.length > 1 ? 'them' : 'it'} again, or mute the clips.`);
+  const library = await prepareLibrary({ notes: notes.filter((n) => !silent(n.channel)), patches, moves: arr.moves }, tempo, ctx, owner, { full: true, longer: releaseLines(spec?.lanes), room: MEMORY_LIMIT - need, signal: o.signal });
+  if (o.signal?.aborted) throw aborted();
+  if (library.missing.length) throw new Error(`${library.missing.map((id) => infoOf(id)?.name ?? id).join(', ')} could not be loaded, so the export would have silent notes. Check your connection and try again.`);
+  if (need + library.bytes > MEMORY_LIMIT) throw new Error(`The instruments of this export need about ${((need + library.bytes) / 2 ** 30).toFixed(1)} GB of memory, more than the browser allows on this device. Export a shorter range, or a few tracks at a time.`);
   if (o.signal?.aborted) throw aborted();
 
-  const player = new Player(ctx, { maxVoices: 256, random, desk: spec, mix: o.mix });
+  const player = new Player(ctx, { maxVoices: 256, random, tier: 3, desk: spec, mix: o.mix });
   let broken = '';
   player.desk.onFailure = (_insert, message) => { broken = message; };
   await player.desk.prepare();
@@ -148,7 +177,7 @@ export async function renderPcm(arr: Arrangement, o: RenderOptions): Promise<Flo
       const n = notes[next++], time = timeOf(n.tick);
       if (silent(n.channel)) {
         // Draw the numbers this note would have used, so the ones that follow get their own.
-        if (time >= 0) { if (o.humanize && BAND.has(n.channel)) { random(); random(); } if (n.instrument === 'drums') random(); }
+        if (time >= 0) { if (o.humanize && !(n as PerformedNote).play && BAND.has(n.channel)) { random(); random(); } if (n.instrument === 'drums') random(); }
         continue;
       }
       const stop = Math.min(n.tick + n.dur, o.range ? end : Infinity);

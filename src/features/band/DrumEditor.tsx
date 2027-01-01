@@ -11,6 +11,7 @@ import { Seg, useMediaQuery } from '../../components/ui';
 import { groupStarts, sameTs, STEP_TICKS, stepsPerBar, tsLabel } from '../../music/timing';
 import { playsPads, sectionSig, type Section } from '../../state/schema';
 import { addBand, hasBand, isBand, needBand, updatePlayback, type PlaybackSettings, type Project } from '../../state/project';
+import { chooseInstrument } from '../../state/playing';
 import { useChannelActions } from './useChannelActions';
 import { clearVoice, fillChoices, fillVoice, paint, shiftVoice, stepInfo, stepPages } from './steps';
 import { DrumStudio } from './DrumStudio';
@@ -157,7 +158,7 @@ function BandDrums() {
   const accompaniment = (hasBand(p, 'chords') || hasBand(p, 'bass')) && (
     <>
         {hasBand(p, 'chords') && <><label className="band-field">Chords
-          <select className="select" value={pb.instrument} aria-label="Chord instrument" onChange={(e) => set({ instrument: e.target.value as ChordInstrument })}>
+          <select className="select" value={pb.instrument} aria-label="Chord instrument" onChange={(e) => api.update((now) => chooseInstrument(now, 'chords', e.target.value as ChordInstrument))}>
             {(Object.keys(INSTRUMENTS) as ChordInstrument[]).map((id) => <option key={id} value={id}>{INSTRUMENTS[id].label}</option>)}
           </select>
         </label>

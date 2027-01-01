@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { rawStorageDump } from '../state/library';
-import { download } from '../audio/midi';
+import { FILE_KINDS } from '../features/io/fileNames';
+import { download } from '../features/io/saveFile';
 
 interface State { error: Error | null }
 
@@ -18,7 +19,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
   }
 
   private downloadData = async () => {
-    download(JSON.stringify({ app: 'stagewrite', recovered: new Date().toISOString(), storage: await rawStorageDump() }, null, 2), 'stagewrite-recovery.json', 'application/json');
+    download(JSON.stringify({ app: 'stagewrite', recovered: new Date().toISOString(), storage: await rawStorageDump() }, null, 2), 'stagewrite-recovery', FILE_KINDS.json);
   };
 
   private openNewSong = () => {

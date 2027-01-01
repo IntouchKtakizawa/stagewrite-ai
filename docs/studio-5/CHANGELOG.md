@@ -2,7 +2,7 @@
 
 ## 5.1.0-beta.1
 
-Not released yet. Everything here is on the branch `feat/beat-studio`.
+Released on 1 January 2027.
 
 ### New
 
