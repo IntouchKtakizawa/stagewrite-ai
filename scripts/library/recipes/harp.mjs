@@ -5,7 +5,7 @@ const KEYS = [['E1', 28, 'f1'], ['G1', 31, 'f1', 'mp1'], ['B1', 35, 'f1', 'mf1']
 export default {
   rev: 1, channels: 2, even: true,
   files: KEYS.flatMap(([n, midi, hard, soft]) => [[hard, [76, 127], 1], [soft, [1, 75], 2]].filter(([t]) => t).map(([t, vel, tier]) => ({ url: `${base}KSHarp_${n}_${t}.wav`, midi, vel, tier, ...(midi === 28 ? { vel: [1, 127], keys: [24, 29] } : midi === 31 ? { keys: [30, 33] } : {}), seconds: midi < 48 ? 4.6 : midi < 72 ? 3.3 : 2.2 }))),
-  defaults: { fadeOut: 1.2 },
+  defaults: { strike: 0.012, fadeOut: 1.2 },
   info: {
     name: 'Concert harp', short: 'Harp', family: 'harp', about: 'A pedal harp plucked with the fingers, at two loudnesses. Its strings ring on until they die away.',
     tags: ['orchestral', 'acoustic', 'cinematic', 'classical'], range: [24, 103], home: 65, like: 'guitar-nylon', gm: 46,

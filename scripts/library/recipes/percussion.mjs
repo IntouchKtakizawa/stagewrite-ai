@@ -9,7 +9,7 @@ const MUTED = 1, GUIRO = 2, CUICA = 3, WHISTLE = 4;
 export default {
   rev: 1, channels: 2, keepLevels: true, balance: { key: 60, share: 0.35 },
   files: [
-    ...pad(54, mid('tambourine', 'Tamb1_Shake', 4), [[1]], { ...one, seconds: 0.7, also: { 55: 0 } }),
+    ...pad(54, mid('tambourine', 'Tamb1_Shake', 4), [[1]], { ...one, seconds: 0.7, strike: 0.012, also: { 55: 0 } }),
     ...pad(56, mid('cowbell', 'Cowbell1_Normal'), [[1], [2], [3]], { ...one, seconds: 0.6, also: { 57: 0 } }),
     ...pad(58, mid('vibraslap', 'Vibraslap1_1_Hit'), [[127]], { ...one, seconds: 1.6, also: { 59: 0 } }),
     ...pad(60, mid('bongoh', 'BongoH_Hit1', 4), [[1], [2], [3]], { ...one, seconds: 0.5 }),

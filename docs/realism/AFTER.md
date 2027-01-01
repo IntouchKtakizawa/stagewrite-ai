@@ -55,7 +55,7 @@ Nobody has listened to all of this yet. The numbers below are measurements, and 
 | Flute | woodwind | 1 | 2 | 45 | 5 | 2.8 MB | CC0-1.0 |
 | Oboe | woodwind | 2 | 1 | 53 | 5 | 3.8 MB | CC0-1.0 |
 
-Where there is one take, the recording of a neighbouring key is played in turn with it, brought to the right pitch.
+Where there is one take, the recording of a neighbouring key is played in turn with it, brought to the right pitch. Clarinet, oboe, French horn, trumpet, trombone and tuba do not do this, because their keys were recorded too far apart, and neither do the organs. Their repeated notes differ only in timing, loudness and length.
 
 ## Limits of single instruments
 

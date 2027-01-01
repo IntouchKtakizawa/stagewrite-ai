@@ -85,6 +85,14 @@ export function speaks(x, seconds) {
   return Math.max(0, k * 441 + 1102 - Math.round(seconds * RATE));
 }
 
+/** Sample to begin at so that a pluck or a stroke is heard within `seconds`: the finger on the string before it is left out. */
+export function strikes(x, seconds) {
+  const m = mono(x).subarray(0, Math.round(0.4 * RATE));
+  let top = 0;
+  for (const v of m) top = Math.max(top, Math.abs(v));
+  return Math.max(0, m.findIndex((v) => Math.abs(v) > top * 0.4) - Math.round(seconds * RATE));
+}
+
 /** The stretch in which the note is held: from `from` seconds until it falls `drop` dB below its middle. */
 export function heldUntil(m, from, drop = 4) {
   const e = envelope(m, 2205, 4410), a = Math.round((from * RATE) / 2205), middle = [...e.slice(a, Math.max(a + 4, Math.round(e.length * 0.7)))].sort((x, y) => x - y), line = (middle[middle.length >> 1] ?? 0) * gain(-drop);

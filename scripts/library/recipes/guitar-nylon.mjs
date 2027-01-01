@@ -23,7 +23,7 @@ export default {
     const small = only.filter((k) => v === 'mf' && ((k - open) % 4 === 0 || k - open === 13)), take = { url: `${base}.${v}.${s}.${r}.mono.aif`, run, strokes: true, string, vel, floor };
     return [{ ...take, only: small, tier: 1 }, { ...take, only: only.filter((k) => !small.includes(k)), tier: 2 }].filter((f) => f.only.length);
   }))),
-  defaults: { lowStart: true, seconds: 4.5, fadeOut: 1 },
+  defaults: { lowStart: true, strike: 0.012, seconds: 4.5, fadeOut: 1 },
   info: {
     name: 'Classical guitar', short: 'Nylon', family: 'guitar', about: 'A Raimundo 118 classical guitar, recorded in a room without echo. Each string was recorded by itself, so a note sounds as it does on the string it is played on.',
     tags: ['acoustic', 'classical', 'latin', 'folk', 'ballad'], range: [40, 83], home: 52, strings: [40, 45, 50, 55, 59, 64], like: 'guitar-nylon', gm: 24,

@@ -13,7 +13,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } 
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { calm, decode, encodeFlac, ending, fadeEnd, fadeStart, gain, highpass, loudness, loopOf, makeLoop, mono, onset, peak, pitchOf, RATE, ringOn, slice, splitRun, splitStruck, strokesOf } from './audio.mjs';
-import { combOf, holdLoop, speaks, tuneOf } from './loops.mjs';
+import { combOf, holdLoop, speaks, strikes, tuneOf } from './loops.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url)), root = resolve(here, '../..');
 const args = process.argv.slice(2), id = args[0], opt = (n) => { const i = args.indexOf(n); return i < 0 ? undefined : args[i + 1]; };
@@ -90,6 +90,7 @@ for (const it of items) {
   let x = highpass(o.ring ? ringOn(it.x, own, o.ring) : it.x, o.highpass ?? (noise || o.unpitched ? 30 : Math.max(20, 440 * 2 ** ((it.midi - 69) / 12) * 0.5)));
   const begin = o.keepStart ? 0 : onset(x, { slow: o.slow, hold: o.lowStart ? (1.5 * RATE) / (440 * 2 ** ((it.midi - 69) / 12)) : 0 });
   x = slice(x, begin, o.ownLoop ? own[1] + 64 : Math.min(ending(slice(x, begin, Infinity), o.floor) + begin, begin + (o.seconds ?? 8) * RATE));
+  if (o.strike) { const late = strikes(x, o.strike); if (late) { x = slice(x, late, Infinity); fadeStart(x, 0.004); } }
   if (o.speak) { x = slice(x, speaks(x, o.speak), Infinity); fadeStart(x, o.speak * 0.6); }
   if (peak(x) < 1e-4 || x[0].length < RATE * 0.02) { problems.push(`${name}: silent`); it.drop = true; continue; }
   // How far out of tune it is, measured where it has settled. Trusted only when it is clear.
