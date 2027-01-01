@@ -33,12 +33,33 @@ const blendOf = (solo) => (solo ? 0.1 : 0.4);
 const rms = (m, from, to) => { let s = 0; const a = Math.max(0, Math.round(from)), b = Math.min(m.length, Math.round(to)); for (let i = a; i < b; i++) s += m[i] ** 2; return db(Math.sqrt(s / Math.max(1, b - a))); };
 
 /**
+ * Cents between a short note and its key, by where its first partials are strongest together. A plucked string or a
+ * bounced bow is over before its periods can be counted, and its noise upsets any count of them.
+ */
+export function combOf(x, from, seconds, midi, reach = 150) {
+  const o = Math.round(from * 44100), n = Math.min(Math.round(seconds * 44100), x.length - o), f0 = 440 * 2 ** ((midi - 69) / 12), all = [];
+  if (n < 4410) return { cents: 0, sure: 0 };
+  for (let c = -reach; c <= reach; c += 5) {
+    let sum = 0;
+    for (let h = 1; h <= 5; h++) {
+      const w = 2 * Math.PI * f0 * h * 2 ** (c / 1200) / 44100;
+      let a = 0, b = 0;
+      for (let i = 0; i < n; i++) { const v = x[o + i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / n)); a += v * Math.cos(w * i); b += v * Math.sin(w * i); }
+      sum += Math.hypot(a, b);
+    }
+    all.push(sum);
+  }
+  const at = all.indexOf(Math.max(...all)), [l, m, r] = [all[at - 1] ?? 0, all[at], all[at + 1] ?? 0], bend = l - 2 * m + r;
+  return { cents: -reach + 5 * (at + (bend ? (l - r) / (2 * bend) : 0)), sure: at > 0 && at < all.length - 1 ? m / (all.reduce((s, v) => s + v, 0) / all.length) : 0 };
+}
+
+/**
  * Where the pitch lies on average, in cents from `midi`, and how sure that is (0..1). Vibrato goes round it, so it
  * is measured over the whole stretch: each of the first harmonics is turned down to rest and its turning counted.
  */
 export function tuneOf(m, from, seconds, midi) {
   const hz = hzOf(midi), P = Math.max(2, Math.round(RATE / hz)), a = Math.round(from * RATE), n = Math.min(m.length - a, Math.round(seconds * RATE)), hop = Math.max(8, P);
-  if (n < P * 12) return { cents: 0, sure: 0 };
+  if (n < P * 8) return { cents: 0, sure: 0 };
   const parts = [];
   for (let h = 1; h <= 4 && hz * h < 9000; h++) {
     const w = (2 * Math.PI * hz * h) / RATE, re = new Float64Array(n + 1), im = new Float64Array(n + 1);

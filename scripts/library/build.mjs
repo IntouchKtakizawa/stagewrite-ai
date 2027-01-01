@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } 
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decode, encodeFlac, ending, fadeEnd, fadeStart, gain, highpass, loudness, makeLoop, mono, onset, peak, pitchOf, RATE, slice, splitRun } from './audio.mjs';
-import { holdLoop, speaks, tuneOf } from './loops.mjs';
+import { combOf, holdLoop, speaks, tuneOf } from './loops.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url)), root = resolve(here, '../..');
 const args = process.argv.slice(2), id = args[0], opt = (n) => { const i = args.indexOf(n); return i < 0 ? undefined : args[i + 1]; };
@@ -67,7 +67,8 @@ for (const it of items) {
   if (peak(x) < 1e-4 || x[0].length < RATE * 0.02) { problems.push(`${name}: silent`); it.drop = true; continue; }
   // How far out of tune it is, measured where it has settled. Trusted only when it is clear.
   if (!noise && !o.unpitched && o.tuneOver) {
-    const t = tuneOf(mono(x), o.tuneOver[0], o.tuneOver[1], it.midi);
+    const m = mono(x), turns = o.loop ? tuneOf(m, ...o.tuneOver, it.midi) : undefined, comb = (turns?.sure ?? 0) > 0.6 ? undefined : combOf(m, ...o.tuneOver, it.midi);
+    const t = comb ? { cents: comb.cents, sure: Math.min(1, comb.sure / 4) } : turns;
     it.cents = Math.round(t.cents); it.sure = t.sure;
     if (t.sure > 0.5 && Math.abs(t.cents) < 90) it.tune = +(-t.cents / 100).toFixed(3); else { it.tune = 0; problems.push(`${name}: pitch unclear (${t.sure.toFixed(2)}, ${it.cents} cents)`); }
     if (Math.abs(it.cents) > 40 && t.sure > 0.5) problems.push(`${name}: ${it.cents} cents away from key ${it.midi}`);
@@ -98,10 +99,15 @@ if (!good.length) { console.error(problems.join('\n')); process.exit(1); }
 // ---------- loudness ----------
 // Each layer is brought to one loudness, because the engine makes soft notes soft. Keys and takes keep most of
 // the differences they were recorded with, without the strays of a long session.
-const REF = -20, layerOf = (i) => `${i.art ?? 'sustain'}|${i.vel?.join('-') ?? 'all'}|${recipe.keepLevels ? i.midi : ''}`, median = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
+const REF = -20, layerOf = (i) => `${i.art ?? 'sustain'}|${i.vel?.join('-') ?? 'all'}|${recipe.keepLevels ? i.midi : ''}|${i.part ?? ''}`, median = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
 const groups = Map.groupBy(good, layerOf), shift = new Map();
 for (const [k, l] of groups) shift.set(k, REF - median(l.map((i) => i.loud)));
 const hardest = Math.min(...[...groups].filter(([k]) => k.startsWith('sustain')).map(([k]) => shift.get(k)));
+// Evening out would hide two layers that were taken for each other.
+for (const [k, l] of Map.groupBy(good.filter((i) => i.vel && !NOISES.has(i.art)), (i) => `${i.art ?? 'sustain'} ${recipe.keepLevels ? i.midi : ''}`)) {
+  const by = [...Map.groupBy(l, (i) => i.vel[0])].sort((a, b) => a[0] - b[0]).map(([, t]) => Math.round(median(t.map((i) => i.loud))));
+  if (by.some((v, i) => i && v < by[i - 1])) problems.push(`${k}: a harder layer was recorded softer (${by.join(', ')} dB)`);
+}
 // The pads of a kit keep a share of the differences between them that one microphone heard, by their hardest strokes.
 // The rest is evened out, or a snare would drown a ride played in the same room.
 const hard = recipe.balance && new Map([...Map.groupBy(good, (i) => i.midi)].map(([k, l]) => [k, Math.max(...[...Map.groupBy(l, layerOf).values()].map((t) => median(t.map((i) => i.loud))))]));
@@ -109,20 +115,27 @@ const pads = hard && ((k) => (hard.get(k) - hard.get(recipe.balance.key)) * reci
 for (const i of good) {
   const noise = NOISES.has(i.art), s = pads ? shift.get(layerOf(i)) + pads(i.midi) : noise && Number.isFinite(hardest) && !i.o.evenNoise ? hardest : shift.get(layerOf(i));
   // Against its neighbours on the keyboard in the same layer.
-  const near = groups.get(layerOf(i)).filter((j) => Math.abs(j.midi - i.midi) <= 7).map((j) => j.loud), odd = i.loud - median(near), keep = Math.max(-2, Math.min(2, odd * 0.7));
-  i.gain = +(i.undo + s - (noise ? 0 : odd - keep) + (i.o.gain ?? 0)).toFixed(2);
+  const near = groups.get(layerOf(i)).filter((j) => Math.abs(j.midi - i.midi) <= 7).map((j) => j.loud), odd = i.loud - median(near), even = recipe.even ?? 0, keep = Math.max(-2, Math.min(2, odd * 0.7)) * (1 - even / 2);
+  // `even` is the share of the slower differences that is taken out as well: of a player who stood nearer to the
+  // microphone for some keys, or of the several instruments (`part`) that one keyboard is put together from.
+  const slow = (shift.get(layerOf(i)) + median(near) - REF) * even;
+  i.gain = +(i.undo + s - (noise ? 0 : odd - keep + slow) + (i.o.gain ?? 0)).toFixed(2);
 }
 
 // ---------- which keys each answers to ----------
 const [low, high] = recipe.info.range, stretch = recipe.stretch ?? 5;
 for (const l of Map.groupBy(good, (i) => `${i.art ?? 'sustain'}|${i.vel?.join('-') ?? ''}|${i.string ?? ''}|${i.stroke ?? ''}`).values()) {
   const roots = [...new Set(l.map((i) => i.midi))].sort((a, b) => a - b);
+  // Where the other loudnesses were recorded further out, a layer leaves those keys to them: `reach` is how far it goes.
+  const all = good.filter((i) => (i.art ?? '') === (l[0].art ?? '')).map((i) => i.midi), outer = recipe.reach === undefined ? null : [Math.min(...all), Math.max(...all)];
   for (const i of l) {
     if (i.keys) { [i.lo, i.hi] = i.keys; continue; }
     if (i.o.unpitched && !NOISES.has(i.art)) { i.lo = i.hi = i.midi; continue; }
     const k = roots.indexOf(i.midi);
     i.lo = k ? Math.floor((roots[k - 1] + i.midi) / 2) + 1 : Math.max(0, Math.min(low, i.midi), i.midi - stretch);
     i.hi = k + 1 < roots.length ? Math.floor((i.midi + roots[k + 1]) / 2) : Math.min(127, Math.max(high, i.midi), i.midi + stretch);
+    if (outer && !k && i.midi > outer[0]) i.lo = Math.max(i.lo, i.midi - recipe.reach);
+    if (outer && k === roots.length - 1 && i.midi < outer[1]) i.hi = Math.min(i.hi, i.midi + recipe.reach);
   }
 }
 
@@ -142,9 +155,9 @@ for (const i of good) {
   const file = `${name}.flac`, path = join(out, file);
   if (!dry) { encodeFlac(i.done, path, i.o.bits); bytes[file] = statSync(path).size; }
   i.done = null;
-  // The same recording can stand in for keys further away, tuned to each.
-  for (const k of [null, ...(i.also ?? [])]) zones.push({
-    file, root: i.midi, ...(i.tune ? { tune: i.tune } : {}), lo: k ?? i.lo, hi: k ?? i.hi, ...(i.vel ? { vlo: i.vel[0], vhi: i.vel[1] } : {}), ...(rr || count.get(same) > 1 || i.rr ? { rr } : {}), ...(i.art ? { art: i.art } : {}),
+  // In a kit the same recording can stand in for other keys: `also` says for each how many semitones it is moved.
+  for (const [k, moved] of [[null], ...Object.entries(i.also ?? {}).map(([k, m]) => [Number(k), m])]) zones.push({
+    file, root: k ?? i.midi, ...(moved || k === null && i.tune ? { tune: moved || i.tune } : {}), lo: k ?? i.lo, hi: k ?? i.hi, ...(i.vel ? { vlo: i.vel[0], vhi: i.vel[1] } : {}), ...(rr || count.get(same) > 1 || i.rr ? { rr } : {}), ...(i.art ? { art: i.art } : {}),
     ...(i.string !== undefined ? { string: i.string } : {}), ...(i.stroke ? { stroke: i.stroke } : {}), gain: i.gain, ...(i.loop ? { loop: i.loop } : {}), ...(i.tier && i.tier > 1 ? { tier: i.tier } : {}), ...(i.choke ? { choke: i.choke } : {}), ...(i.pan ? { pan: i.pan } : {}),
   });
 }
@@ -155,7 +168,7 @@ const upTo = (t) => zones.filter((z) => (z.tier ?? 1) <= t).reduce((n, z) => n +
 const most = (f) => Math.max(...[...Map.groupBy(main, f).values()].map((l) => l.length));
 const info = {
   id, rev, ...recipe.info, articulations: [...new Set(notes.map((z) => z.art ?? 'sustain'))],
-  layers: Math.max(...[...Map.groupBy(main, (z) => z.root).values()].map((l) => new Set(l.map((z) => z.vlo ?? 1)).size)), robins: most((z) => `${z.root}|${z.lo}|${z.vlo}|${z.string}|${z.stroke}`), recordings: new Set(zones.map((z) => z.file)).size,
+  layers: Math.max(...[...Map.groupBy(main, (z) => z.root).values()].map((l) => new Set(l.map((z) => z.vlo ?? 1)).size)), robins: most((z) => `${z.root}|${z.vlo}|${z.string}|${z.stroke}`), recordings: new Set(zones.map((z) => z.file)).size,
   spacing: main.some((z) => z.lo !== z.hi) || rootsOf.length < 2 ? Math.max(1, ...rootsOf.slice(1).map((r, k) => r - rootsOf[k])) : 1,
   bytes: [upTo(1), upTo(2), upTo(3)], source: recipe.source, sound: recipe.sound,
 };

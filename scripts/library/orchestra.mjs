@@ -29,3 +29,10 @@ export function pad(midi, files, layers, { first = layers.length - 2, now = 2, .
  */
 export const tones = (files, layers, { skip, ...more } = {}) => files.filter((f) => layers[f.v] && !skip?.test(decodeURIComponent(f.url)))
   .map(({ url, midi, v, rr = 0, ...own }) => { const [lo, hi, tier = 1] = layers[v]; return { url, midi, vel: [lo, hi], rr, tier: Math.min(3, tier + rr), ...own, ...more }; });
+
+/** How a held note is cut from its recording, how a tremble is, and how short ones are. */
+export const held = (more) => ({ slow: true, speak: 0.05, seconds: 12, tuneOver: [0.3, 2.5], heard: [0.25, 1], loop: { hold: true, from: 0.7, most: 3.2, to: 5.5 }, ...more });
+export const trembling = (more) => held({ tuneOver: [0.2, 2.5], loop: { hold: true, from: 0.6, most: 3, to: 4.6, solo: false }, ...more });
+export const short = (seconds = 0.7, more) => ({ seconds, fadeOut: seconds * 0.35, tuneOver: [0.04, 0.3], heard: [0.005, 0.2], ...more });
+export const plucked = (seconds = 1.3, more) => short(seconds, { tuneOver: [0.05, 0.4], ...more });
+export const vsco = (changes) => ({ title: 'VSCO 2 Community Edition', author: 'Versilian Studios, recorded by Sam Gossner and Simon Dalzell', url: 'https://github.com/sgossner/VSCO-2-CE', version: shaOf('V').slice(0, 12), licence: 'CC0-1.0', credit: 'VSCO 2 Community Edition by Versilian Studios', changes: `${changes} Shortened, tuned and evened out. Long notes are blended into themselves so that they can be held. Stored as FLAC with 14 bits.` });
