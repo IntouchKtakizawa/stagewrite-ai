@@ -9,7 +9,7 @@ export default {
   rev: 1, channels: 2, even: 0.7,
   files: [
     ...folder('C', `${path}/Hit`, read('Hit')).map(({ v, ...f }) => ({ ...f, vel: VEL[v], tier: v === 3 ? 1 + f.rr : 2 + f.rr })),
-    ...folder('C', `${path}/Roll`, read('Roll')).filter((f) => f.v >= 4).map(({ v, ...f }) => ({ ...f, art: 'tremolo', tier: 2 })),
+    ...folder('C', `${path}/Roll`, read('Roll')).filter((f) => f.v >= 4).map((f) => ({ ...f, art: 'tremolo', tier: 2 })),
   ],
   defaults: { bits: 14 },
   // A roll shakes at every stroke, so the loudness is taken over more of them.

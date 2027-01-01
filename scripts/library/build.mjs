@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { decode, encodeFlac, ending, fadeEnd, fadeStart, gain, highpass, loudness, makeLoop, mono, onset, peak, pitchOf, RATE, slice, splitRun } from './audio.mjs';
+import { decode, encodeFlac, ending, fadeEnd, fadeStart, highpass, loudness, makeLoop, mono, onset, peak, pitchOf, RATE, slice, splitRun } from './audio.mjs';
 import { combOf, holdLoop, speaks, tuneOf } from './loops.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url)), root = resolve(here, '../..');
