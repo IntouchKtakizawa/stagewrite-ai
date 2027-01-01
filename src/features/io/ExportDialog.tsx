@@ -27,8 +27,8 @@ import './io.css';
 
 type Format = 'wav' | 'stems' | 'midi' | 'musicxml' | 'chart' | 'link' | 'package' | 'song' | 'backup';
 /** `simple` marks what is offered when few controls are shown. */
-const FORMATS: { id: Format; label: string; hint: string; simple?: boolean }[] = [
-  { id: 'wav', label: 'Audio', hint: 'WAV, FLAC, M4A', simple: true },
+const FORMATS: { id: Format; label: string; hint?: string; simple?: boolean }[] = [
+  { id: 'wav', label: 'Audio', simple: true },
   { id: 'stems', label: 'Stems', hint: 'Files in a ZIP' },
   { id: 'midi', label: 'MIDI', hint: '.mid' },
   { id: 'musicxml', label: 'Score', hint: 'MusicXML' },
@@ -86,6 +86,7 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
   /** The small kind of file this browser makes. It has to be known before a click, because the file is named there. */
   const [lossy, setLossy] = useState<LossyType | null>(null);
   useEffect(() => { let live = true; void lossyType().then((t) => { if (live) setLossy(t); }); return () => { live = false; }; }, []);
+  const offered = SOUND_TYPES.filter((t) => !SOUND_FORMATS[t].browser || t === lossy);
   const [aim, setAim] = useState<Aim>('mix');
   const [target, setTarget] = useState(TARGETS[0].lufs);
   const [artist, setArtist] = useState(savedArtist);
@@ -219,7 +220,7 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
   const measure = async () => { await mixOf(settings, only); };
 
   /** A small file of the whole song in one step, at a level that no player distorts. */
-  const shareType: SoundType = lossy ?? 'flac';
+  const shareType: SoundType = offered.find(isSmall) ?? 'flac';
   const share = async () => {
     const s: AudioSettings = { type: shareType, rate: 48000, bits: 16, kbps: 192, range: null, ring: true, artist }, file = `${name}${SOUND_FORMATS[shareType].extension}`, as = FILE_KINDS[shareType];
     await letGo();
@@ -301,7 +302,7 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
   return (
     <div className="io-export">
       <div className="io-share">
-        <p>{lossy ? `A small ${SOUND_FORMATS[lossy].label} file of the whole song, ready to send.` : 'The whole song in one file, ready to send. This browser cannot make small files, so it is a FLAC: larger, and as good as a CD.'}</p>
+        <p>{isSmall(shareType) ? `A small ${SOUND_FORMATS[shareType].label} file of the whole song, ready to send.` : 'The whole song in one file, ready to send. This browser cannot make small files, so it is a FLAC: larger, and as good as a CD.'}</p>
         <button type="button" className="btn" disabled={busy || !!loud || !!ready || !sound} onClick={() => { void attempt(share); }}>Share song</button>
       </div>
       <div className="io-side">
@@ -309,7 +310,7 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
           {FORMATS.filter((f) => all || f.simple || f.id === format).map((f) => (
             <label key={f.id}>
               <input type="radio" name="export-format" value={f.id} checked={format === f.id} disabled={busy} onChange={() => setFormat(f.id)} />
-              <span>{f.label}</span><small>{f.hint}</small>
+              <span>{f.label}</span><small>{f.id === 'wav' ? offered.map((t) => SOUND_FORMATS[t].label).join(', ') : f.hint}</small>
             </label>
           ))}
         </div>
@@ -342,7 +343,7 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
               </div>
             )}
             {!each && <div className="io-row"><span>End</span><Seg label="End" value={ring ? 'ring' : 'cut'} onChange={(v) => setRing(v === 'ring')} options={[{ value: 'ring', label: 'Ring out' }, { value: 'cut', label: 'On the bar line' }]} /></div>}
-            <div className="io-row"><span>File type</span><Seg label="File type" value={kind} onChange={setType} options={SOUND_TYPES.filter((t) => (stemsOnly ? !isSmall(t) : !SOUND_FORMATS[t].browser || t === lossy)).map((value) => ({ value, label: SOUND_FORMATS[value].label }))} /></div>
+            <div className="io-row"><span>File type</span><Seg label="File type" value={kind} onChange={setType} options={offered.filter((t) => !stemsOnly || !isSmall(t)).map((value) => ({ value, label: SOUND_FORMATS[value].label }))} /></div>
             {!fixedRate && <div className="io-row"><span>Sample rate</span><Seg label="Sample rate" value={rate} onChange={setRate} options={[{ value: 44100, label: '44.1 kHz' }, { value: 48000, label: '48 kHz' }]} /></div>}
             {small ? <div className="io-row"><span>Quality</span><Seg label="Quality" value={level} onChange={setKbps} options={SOUND_FORMATS[kind].kbps.map((value) => ({ value, label: `${value} kbps` }))} /></div>
               : <div className="io-row"><span>Bit depth</span><Seg label="Bit depth" value={depth} onChange={setBits} options={[{ value: 16, label: '16-bit' }, { value: 24, label: '24-bit' }, ...(kind === 'wav' ? [{ value: 32 as const, label: '32-bit float' }] : [])]} /></div>}
