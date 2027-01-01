@@ -58,6 +58,8 @@ export interface Part {
   metres: Metres;
   tempo: TempoMap;
   swing: number;
+  /** Sections, by id, in which the song has a sustain pedal of its own for this channel. */
+  pedalled: ReadonlySet<string>;
   /** Always the same number 0..1 for the same note and `what`, wherever playback starts. */
   chance(n: RenderedNote, what: string): number;
   /** The same as a bell curve around 0, mostly within -1..1. */
@@ -69,6 +71,8 @@ export interface Behaviour {
   id: Family;
   /** Parameters of its own, besides those every channel has. */
   params: readonly ParamDef[];
+  /** Ids of the shared parameters that mean nothing to it, so that nobody is offered them. */
+  without?: readonly string[];
   /** Styles of its own, shown before those that every instrument has. */
   presets: readonly StylePreset[];
   perform(part: Part): PerformedNote[];

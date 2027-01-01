@@ -53,9 +53,9 @@ export function untilAgain(groups: readonly PerformedNote[][]): Map<PerformedNot
   return out;
 }
 
-/** Sections in which the song has a sustain pedal of its own: some of its notes are held by it. */
-export function pedalWritten(part: Pick<Part, 'segments'>, notes: readonly PerformedNote[]): (tick: number) => boolean {
-  const own = new Set<number>();
+/** Sections in which the song has a sustain pedal of its own. */
+export function pedalWritten(part: Pick<Part, 'segments' | 'pedalled'>, notes: readonly PerformedNote[]): (tick: number) => boolean {
+  const own = new Set<number>(part.segments.flatMap((s, i) => (part.pedalled.has(s.sectionId) ? [i] : [])));
   const at = (tick: number) => { let lo = 0, hi = part.segments.length - 1; while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (part.segments[mid].start <= tick) lo = mid; else hi = mid - 1; } return lo; };
   for (const n of notes) if (n.held !== undefined) own.add(at(n.tick));
   return own.size ? (tick) => own.has(at(tick)) : () => false;

@@ -22,7 +22,7 @@ export function runs(part: Part, groups: readonly PerformedNote[][]): PerformedN
 }
 
 export const harp: Behaviour = {
-  id: 'harp',
+  id: 'harp', without: ['articulation'],
   params: [
     { id: 'roll', name: 'Rolled chords', min: 0, max: 100, def: 75, unit: '%', group: 'Hands' },
     { id: 'rollspeed', name: 'Time between rolled notes', min: 10, max: 90, def: 32, unit: 'ms', group: 'Hands' },

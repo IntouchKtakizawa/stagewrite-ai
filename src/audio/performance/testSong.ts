@@ -35,7 +35,7 @@ export function arrangement(family: Family, notes: readonly Written[], o: Setup 
     segments: [{ sectionIndex: 0, sectionId: 's0', pass: 0, start: 0, length: bars * bar }], total: bars * bar, timeSig: ts, metres: [{ tick: 0, ts, bar: 0 }],
     chords: (o.chords ?? []).map((root, i) => ({ sectionIndex: 0, chordIndex: i, start: i * bar, length: bar, chord: chord(root) })),
     ...(set ? { patches: { [channel]: { type: 'samples', set: set.id, name: set.name, params: {} } } } : {}),
-    played: { performance: { seed: o.seed ?? 7, song: o.style ?? {}, channels: {}, sections: o.sections ?? {} }, tempo: new TempoMap(o.bpm ?? 120), swing: 0, human: o.human ?? true },
+    played: { performance: { seed: o.seed ?? 7, song: o.style ?? {}, channels: {}, sections: o.sections ?? {} }, tempo: new TempoMap(o.bpm ?? 120), swing: 0, pedals: {}, human: o.human ?? true },
   };
 }
 /** The notes as they are played, in order of place and pitch, without the noises. */

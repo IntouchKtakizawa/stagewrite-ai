@@ -6,7 +6,7 @@ import type { Behaviour } from '../types';
 import { EARLIEST } from '../types';
 
 export const bell: Behaviour = {
-  id: 'bell',
+  id: 'bell', without: ['articulation'],
   params: [
     { id: 'reach', name: 'Time from bell to bell', min: 0, max: 200, def: 70, unit: 'ms', group: 'Hands' },
     { id: 'strike', name: 'Different strikes', min: 0, max: 200, def: 100, unit: '%', group: 'Hands' },

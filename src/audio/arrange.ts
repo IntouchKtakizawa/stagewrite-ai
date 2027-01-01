@@ -5,7 +5,7 @@ import { QUALITIES, type Chord } from '../music/theory';
 import { tempoOf, type TempoMap } from '../music/tempo';
 import { metresFrom, type Metres } from '../music/metre';
 import { groupStarts, barTicks, isCompound, PPQ, STEP_TICKS, stepsPerBar, type TimeSignature } from '../music/timing';
-import { BAND_CHANNELS, sectionSig, sectionTicks, type AudioClip, type Patch, type Project, type Section } from '../state/schema';
+import { BAND_CHANNELS, CONTROL, sectionSig, sectionTicks, type AudioClip, type Patch, type Project, type Section } from '../state/schema';
 import { hasTouch, type NoteTouch, type Performance } from '../state/performance';
 import { infoOf } from './library/catalogue';
 import { soundsOf } from './library/assign';
@@ -57,7 +57,7 @@ export interface Arrangement {
   /** Channels that are played from a recording of themselves. */
   frozen?: readonly string[];
   /** How the notes are played: see performance/index.ts. Missing when they sound just as they are. */
-  played?: { performance?: Performance; tempo: TempoMap; swing: number; /** False when the user has switched the human touch off. */ human: boolean };
+  played?: { performance?: Performance; tempo: TempoMap; swing: number; /** Sections, by channel, with a sustain pedal that somebody played or drew. */ pedals: Readonly<Record<string, readonly string[]>>; /** False when the user has switched the human touch off. */ human: boolean };
 }
 
 /** Last tick at which a recording or a pattern still sounds. */
@@ -350,7 +350,7 @@ export function renderArrangement(p: Written): Arrangement {
     ...layout, notes,
     clips: (p.clips ?? []).filter((c) => !c.mute).sort((a, b) => a.start - b.start),
     patches: Object.keys(patches).length ? patches : NO_PATCHES,
-    ...(p.performance || Object.values(patches).some((x) => x.type === 'samples' && infoOf(x.set)) ? { played: { performance: p.performance, tempo: tempoOf(p), swing: pb.swing, human: pb.humanize } } : {}),
+    ...(p.performance || Object.values(patches).some((x) => x.type === 'samples' && infoOf(x.set)) ? { played: { performance: p.performance, tempo: tempoOf(p), swing: pb.swing, pedals: Object.fromEntries(p.tracks.map((t) => [t.id, p.sections.filter((s) => s.controls?.[t.id]?.some((x) => x.control === CONTROL.sustain)).map((s) => s.id)])), human: pb.humanize } } : {}),
     ...(moves ? { moves } : {}),
   };
 }

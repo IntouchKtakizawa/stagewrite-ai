@@ -46,7 +46,7 @@ function rolled(part: Part, groups: readonly PerformedNote[][], hands: Map<Perfo
 }
 
 export const mallet: Behaviour = {
-  id: 'mallet',
+  id: 'mallet', without: ['articulation'],
   params: [
     { id: 'mallets', name: 'Mallets', min: 0, max: 1, def: 1, unit: '', step: 1, options: ['Two', 'Four'], group: 'Hands' },
     { id: 'hands', name: 'Difference between the hands', min: 0, max: 200, def: 100, unit: '%', group: 'Hands' },
