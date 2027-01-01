@@ -172,6 +172,9 @@ export function setUi(patch: Partial<UiState>) {
   if (patch.trackId !== undefined && patch.trackId !== ui.trackId && !patch.noteIds) next.noteIds = NONE;
   if (patch.clipIds && !patch.blockIds) next.blockIds = NONE;
   if (getLayout() !== 'tablet') docked = next.inspectorOpen;
+  // There is room for one of them over the music: the one that was asked for last.
+  else if (patch.browser) next.inspectorOpen = false;
+  else if (patch.inspectorOpen) next.browser = null;
   if (next.browser) lastBrowser = next.browser;
   ui = next;
   if (patch.level && patch.level !== back.level && told) { untell?.(told); told = ''; }

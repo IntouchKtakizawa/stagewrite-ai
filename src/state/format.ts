@@ -3,6 +3,7 @@
 // new parts can be made for the rest.
 import { infoOf } from '../audio/library/catalogue';
 import { isHit, synthesisedFor } from '../audio/instruments/hits';
+import { KITS, kitPatch } from '../audio/instruments/kits';
 import type { InstrumentId } from '../audio/presets';
 import type { TimeSignature } from '../music/timing';
 import { BLEND, SWITCH, type AudioClip, type AutomationLane, type DawState, type Pattern } from './daw';
@@ -51,6 +52,8 @@ function oldDrums(t: Track): Track {
 
 /** Instruments recorded note by note, with the built-in one that a copy for version 4 plays instead. */
 const likeOf = (set: string) => { const like = infoOf(set)?.like; return like === 'drums' ? undefined : like; };
+/** The kit of version 4 that is nearest to recorded drums. Every other set gets the plain one. */
+const KIT_LIKE: Readonly<Record<string, string>> = { 'kit-brush': 'brushes', percussion: 'hands' };
 export const STAND_INS: Readonly<Record<string, InstrumentId>> = { 'recorded-epiano': 'epiano', 'recorded-guitar': 'guitar-clean' };
 
 /** A compressor that listens only to the low end of what moves it. */
@@ -64,6 +67,7 @@ const newRecording = (t: Track) => t.patch?.type === 'samples' || (t.patch?.type
 const plainSound = (t: Track): Partial<Track> => {
   const { patch } = t;
   if (patch?.type === 'pads') return newRecording(t) ? { patch: { ...patch, pads: patch.pads.map((x) => ({ ...x, sound: synthesisedFor(x.sound) })) } } : {};
+  if (patch?.type === 'samples' && infoOf(patch.set)?.like === 'drums') return { kind: 'drum', patch: kitPatch(KITS.find((k) => k.id === (KIT_LIKE[patch.set] ?? 'studio'))!) };
   return patch?.type === 'samples' ? { patch: null, instrument: STAND_INS[patch.set] ?? likeOf(patch.set) ?? t.instrument } : patch?.type === 'zones' || newSound(t) ? { patch: null } : {};
 };
 const newInTrack = (t: Track) => !!t.arp || t.bend !== undefined || t.patch?.type === 'zones' || newSound(t) || newDrum(t) || newRecording(t);

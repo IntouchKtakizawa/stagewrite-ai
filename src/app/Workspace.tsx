@@ -71,8 +71,8 @@ function SlideOver({ children, label = 'Inspector', close = closeInspector }: { 
     const onDown = (e: globalThis.PointerEvent) => { if ((e.target as Element).closest('.work-main')) close(); };
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key !== 'Escape' || document.querySelector('dialog[open], [role="menu"]')) return;
-      // In a number being typed, Escape first takes back the number.
-      if ((e.target as Element).matches('[role="spinbutton"]')) return;
+      // In a number being typed, Escape first takes back the number, and where something is asked it is the answer.
+      if ((e.target as Element).closest('[role="spinbutton"], [data-owns-escape]')) return;
       e.preventDefault();
       e.stopPropagation();
       close();
@@ -163,7 +163,7 @@ export function Workspace({ arrangement }: { arrangement: Arrangement }) {
     <div className="work">
       <HiddenLine key={project.id} />
       <div className="workspace" ref={page} data-inspector={beside} data-browser={docked} style={{ '--inspector-w': `${inspectorWidth}px`, '--browser-w': `${browserWidth}px` } as CSSProperties}>
-        {browser && (docked ? <aside className="pane pane-browser" aria-label="Browser"><Browser /></aside> : <SlideOver label="Browser" close={closeBrowser}><Browser /></SlideOver>)}
+        {browser && (docked ? <aside className="pane pane-browser" aria-label="Browser"><Browser /></aside> : <SlideOver label="Browser" close={closeBrowser}><Browser bare /></SlideOver>)}
         {docked && <Splitter name="browserWidth" label="Resize browser" upright step={16} reset={264} at={(e) => e.clientX - box(page.current).left} />}
         {/* Hidden, not removed, behind the inspector on phones, so the arrangement keeps its place. */}
         <div className="work-main" ref={root} style={phone ? undefined : { gridTemplateRows: `minmax(96px, ${split}fr) auto minmax(160px, ${1 - split}fr)` }}>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { renderArrangement } from '../audio/arrange';
+import { KITS, kitPatch } from '../audio/instruments/kits';
 import { soundsOf } from '../audio/library/assign';
 import { addInfo, LIBRARY } from '../audio/library/catalogue';
 import type { Family } from '../audio/library/types';
@@ -7,12 +8,18 @@ import { presetsFor } from '../audio/performance';
 import { BEHAVIOURS } from '../audio/performance/behaviours';
 import { buildMidi } from '../audio/midi';
 import { asPlayed } from '../audio/performance/played';
+import { bandSound } from '../features/band/channels';
 import { tempoOf } from '../music/tempo';
 import type { NoteEvent } from '../music/notes';
 import { newPerformance } from './performance';
-import { newProject, newTrack, withPlayers } from './project';
-import { CONTROL, type Project } from './schema';
-import { addPlayers, changeStyle, chooseSet, chosenSet, choosePreset, newTake, setPlayParam, setSectionTouch, withoutPlayers, writePerformance } from './playing';
+import { newClip } from './daw';
+import { newProject, newTrack, removeTrack, withPlayers } from './project';
+import { copyRegions, pasteRegions } from './regions';
+import { CONTROL, decodeShare, encodeShare, parseProject, type Project } from './schema';
+import { songFrom } from './templates';
+import { insertSong } from './time';
+import { writeOut } from './writeOut';
+import { addPlayers, changeStyle, chooseInstrument, chooseSet, chosenSet, choosePreset, newTake, playsOld, resetStyle, setPlayParam, setSectionTouch, usualSet, withoutPlayers, writePerformance } from './playing';
 
 const SET = 'grand-salamander';
 const note = (i: number, x: Partial<NoteEvent> = {}): NoteEvent => ({ id: `n${i}`, pitch: 60 + (i % 5) * 2, start: i * 120, dur: 110, vel: 90, ...x });
@@ -148,5 +155,126 @@ describe('choosing how a song is played', () => {
     expect(setSectionTouch(p, 'a', 1).performance!.sections).toEqual({});
     expect(newTake(p).performance!.seed).not.toBe(77);
     expect(changeStyle(withoutPlayers(p), null, () => ({ preset: 'live' }))).toEqual(withoutPlayers(p));
+  });
+});
+
+describe('a drum track', () => {
+  const kit = kitPatch(KITS[0]), drums = () => song((p) => ({ ...p, tracks: [{ ...newTrack('piano', 'Drums'), id: 'keys', kind: 'drum', patch: kit }] }));
+  it('keeps its kit whatever recordings are asked for', () => {
+    for (const p of [drums(), withoutPlayers(drums())]) for (const set of [SET, 'old', undefined]) expect(chooseSet(p, 'keys', set)).toBe(p);
+    expect(usualSet(drums(), 'keys')).toBeUndefined();
+  });
+});
+
+describe('a bass and the kick', () => {
+  it('writes the bass where it is heard, with the drums of the band playing', () => {
+    const notes = Array.from({ length: 16 }, (_, i) => note(i, { pitch: 33 + (i % 3), start: i * 240, dur: 200 }));
+    const p = song((x) => ({ ...x, tracks: [{ ...newTrack('bass', 'Bass'), id: 'keys' }], playback: { ...x.playback, drumsOn: true }, sections: [{ ...x.sections[0], notes: { keys: notes } }] }));
+    const ticks = (q: Project) => heard(q).map((n) => Math.max(0, Math.round(n.tick)));
+    // The kick moves the bass, or this would say nothing.
+    expect(ticks(p)).not.toEqual(ticks({ ...p, band: [] }));
+    expect(write(p).sections[0].notes.keys.map((n) => n.start)).toEqual(ticks(p));
+  });
+});
+
+describe('an old song of which one part has recordings', () => {
+  const one = () => choosePreset(chooseSet(withoutPlayers(song()), 'chords', 'guitar-nylon'), 'chords', 'tight');
+  it('can still be played with them as a whole, and keeps what was chosen', () => {
+    const p = one(), up = addPlayers(p);
+    expect(playsOld(p)).toBe(true);
+    expect(p.performance!.song).toEqual({ set: 'old', params: { human: 0 } });
+    expect(up.performance!.song).toEqual({});
+    expect(up.performance!.channels).toEqual(p.performance!.channels);
+    expect(Object.keys(soundsOf(up)).sort()).toEqual(['bass', 'chords', 'drums', 'keys']);
+    expect(playsOld(up)).toBe(false);
+    expect(addPlayers(up)).toMatchObject({ performance: up.performance });
+  });
+  it('goes back to straight playing when the style of the song is reset', () => {
+    const p = resetStyle(choosePreset(one(), null, 'live'), null);
+    expect(p.performance!.song).toEqual({ set: 'old', params: { human: 0 } });
+    expect(resetStyle(choosePreset(song(), null, 'live'), null).performance!.song).toEqual({});
+  });
+});
+
+describe('another instrument', () => {
+  it('is heard in place of the recordings that were chosen', () => {
+    const p = chooseInstrument(chooseSet(song(), 'chords', SET), 'chords', 'vibraphone');
+    expect(p.playback.instrument).toBe('vibraphone');
+    expect(soundsOf(p).chords).toMatchObject({ set: 'vibraphone' });
+    expect(soundsOf(chooseInstrument(chooseSet(song(), 'keys', SET), 'keys', 'ukulele')).keys).toMatchObject({ set: 'ukulele' });
+  });
+  it('is recorded too in an old song whose chords had recordings, and stays old where the old sound was chosen', () => {
+    const p = chooseInstrument(chooseSet(withoutPlayers(song()), 'chords', SET), 'chords', 'vibraphone');
+    expect(soundsOf(p)).toEqual({ chords: expect.objectContaining({ set: 'vibraphone' }) });
+    expect(soundsOf(chooseInstrument(chooseSet(song(), 'chords', 'old'), 'chords', 'vibraphone')).chords).toBeUndefined();
+  });
+  it('is named as what is heard', () => {
+    const p = chooseSet(chooseSet(song(), 'chords', 'guitar-nylon'), 'bass', 'bass-upright');
+    expect(bandSound(p, 'chords')).toBe('Classical guitar');
+    expect(bandSound(p, 'bass')).toMatch(/^Upright bass, /);
+    expect(bandSound(chooseSet(p, 'chords', undefined), 'chords')).toBe(bandSound(song(), 'chords'));
+  });
+});
+
+describe('a song whose parts get other ids', () => {
+  const styled = () => setSectionTouch(choosePreset(setPlayParam(song(), 'keys', 'push', 9), 'chords', 'tight'), 'a', 0.4);
+  it('is played the same from a template, and so is a template of that', () => {
+    const p = styled(), q = songFrom(songFrom(p)), keys = q.tracks[0].id;
+    expect(keys).not.toBe('keys');
+    expect(q.performance).toEqual({ seed: 77, song: {}, channels: { chords: p.performance!.channels.chords, [keys]: p.performance!.channels.keys }, sections: { [q.sections[0].id]: 0.4 } });
+    expect(parseProject(JSON.parse(JSON.stringify(q)))!.performance).toEqual(q.performance);
+  });
+  it('keeps what else goes by the track in a template', () => {
+    const points = [{ tick: 0, control: CONTROL.sustain, value: 1 }], p = { ...styled(), order: ['keys', 'chords', 'bass', 'drums'], looks: { keys: { icon: 'keys', stack: 's' } }, stacks: [{ id: 's', name: 'Folder', colour: 1, closed: false }] };
+    const q = songFrom({ ...p, sections: [{ ...p.sections[0], controls: { keys: points } }] }), id = q.tracks[0].id;
+    expect(q.sections[0].controls).toEqual({ [id]: points });
+    expect(q.order).toEqual([id, 'chords', 'bass', 'drums']);
+    expect(q.looks).toEqual({ [id]: { icon: 'keys', stack: q.stacks[0].id } });
+    expect(q.stacks[0].id).not.toBe('s');
+  });
+  it('keeps the human touch in both halves of a section that time is put into', () => {
+    const p = styled(), bar = 1920, done = insertSong({ ...p, sections: [{ ...p.sections[0], repeat: 1, bars: 4, chords: [] }] }, bar, bar);
+    if ('why' in done) throw new Error(done.why);
+    const own = done.project.sections.filter((s) => s.notes.keys?.length);
+    expect(own.length).toBe(2);
+    expect(own.map((s) => done.project.performance!.sections[s.id])).toEqual([0.4, 0.4]);
+  });
+  it('keeps the style and the recordings of a part of the band that becomes a track', () => {
+    const out = writeOut(chooseSet(styled(), 'chords', 'guitar-nylon'), 'chords')!;
+    expect(out.project.performance!.channels).toEqual({ keys: { params: { push: 9 } }, [out.id]: { preset: 'tight' } });
+    expect(soundsOf(out.project)[out.id]).toMatchObject({ set: 'guitar-nylon' });
+  });
+  it('keeps the style of a track that is made anew for what was copied from it', () => {
+    const p = { ...styled(), clips: [newClip({ id: 'c', trackId: 'keys', name: 'c', asset: 'x', start: 0, length: 1 })] }, board = copyRegions(p, new Set(['c']))!;
+    const gone = { ...removeTrack(p, 'keys') }, { project } = pasteRegions(gone, board, 0);
+    expect(project.performance!.channels[project.tracks.at(-1)!.id]).toEqual({ params: { push: 9 } });
+  });
+});
+
+describe('a link to a song', () => {
+  const sent = () => { const p = setSectionTouch(choosePreset(setPlayParam(chooseSet(chooseSet(song(), 'keys', 'guitar-nylon'), 'chords', 'harp'), 'keys', 'push', 9), null, 'live'), 'a', 0.4); return p; };
+  const code = (c: unknown) => btoa(JSON.stringify(c)).replace(/\+/g, '-').replace(/\//g, '_'), body = (p: Project) => JSON.parse(atob(encodeShare(p).replace(/-/g, '+').replace(/_/g, '/'))) as Record<string, unknown>;
+  it('carries the recordings and how they are played', () => {
+    const p = sent(), q = decodeShare(encodeShare(p))!, keys = q.tracks[0].id;
+    expect(q.performance).toEqual({ seed: 77, song: { preset: 'live' }, channels: { chords: { set: 'harp' }, [keys]: { params: { push: 9 } } }, sections: { [q.sections[0].id]: 0.4 } });
+    expect(Object.values(soundsOf(q)).map((x) => x.name).sort()).toEqual(Object.values(soundsOf(p)).map((x) => x.name).sort());
+  });
+  it('from before version 6 stays without players', () => {
+    const { f, ...old } = body(sent());
+    expect(f).toBeDefined();
+    expect('performance' in decodeShare(code(old))!).toBe(false);
+    expect('performance' in decodeShare(encodeShare(withoutPlayers(song())))!).toBe(false);
+  });
+  it('that is damaged gives a song within bounds, or none of the performance', () => {
+    const made = body(sent()), open = (f: unknown) => decodeShare(code({ ...made, f }))!;
+    for (const f of [null, 7, 'x', {}]) expect(open(f).performance).toBeUndefined();
+    expect(open([]).performance).toEqual({ seed: 1, song: {}, channels: {}, sections: {} });
+    const wild = open([1e99, [{}, ['x'], 'y'], Array.from({ length: 5000 }, (_, i) => [i - 3, ['a'.repeat(900), 'b c', Object.fromEntries(Array.from({ length: 500 }, (_x, k) => [`p${k}`, k]))]]), [[0, 99], [9, 1], ['__proto__', 1], null]]).performance!;
+    expect(wild.seed).toBe(999_999);
+    expect(wild.song).toEqual({});
+    expect(Object.keys(wild.channels).length).toBeLessThanOrEqual(4);
+    for (const s of Object.values(wild.channels)) { expect(Object.keys(s)).toEqual(['params']); expect(Object.keys(s.params!).length).toBe(64); }
+    expect(Object.values(wild.sections)).toEqual([2]);
+    expect(decodeShare(code({ ...made, k: [['Keys', 'piano', 1, 0, 'treble', 'nobody-has-this', 3]] }))!.tracks[0].patch).toBeNull();
   });
 });

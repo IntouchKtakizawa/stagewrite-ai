@@ -7,6 +7,8 @@ import { effectOf } from '../../audio/fx/registry';
 import { BAND_CHANNELS, type AudioClip, type Insert } from '../../state/daw';
 import { sameSong } from '../../state/library';
 import { bandName } from '../../state/project';
+import { channelName } from '../../state/mixer';
+import { hasTouch, type NoteTouch } from '../../state/performance';
 import type { Project, Section } from '../../state/schema';
 
 const many = (n: number, one: string, more = `${one}s`) => `${n.toLocaleString('en-GB')} ${n === 1 ? one : more}`;
@@ -19,12 +21,13 @@ const list = (names: string[]) => {
 };
 
 interface Tally { added: number; removed: number }
-/** Notes that are in one version and not the other, whatever their ids. */
-function noteChanges(a: Project, b: Project): Tally {
+const touchOf = (n: NoteTouch) => (hasTouch(n) ? [n.art ?? '', n.string ?? '', n.stroke ?? '', n.human ?? ''].join() : '');
+/** Notes that are in one version and not the other, whatever their ids. With `touch`, how they are played counts too. */
+function noteChanges(a: Project, b: Project, touch = false): Tally {
   const count = new Map<string, number>();
   const each = (p: Project, by: number) => {
     for (const s of p.sections) for (const [t, notes] of Object.entries(s.notes)) for (const n of notes) {
-      const k = `${s.id}|${t}|${n.pitch}|${n.start}|${n.dur}|${n.vel}`;
+      const k = `${s.id}|${t}|${n.pitch}|${n.start}|${n.dur}|${n.vel}|${touch ? touchOf(n) : ''}`;
       count.set(k, (count.get(k) ?? 0) + by);
     }
   };
@@ -131,6 +134,20 @@ function studioChanges(a: Project, b: Project, out: string[]) {
   if (a.master.volume !== b.master.volume) out.push('Master level changed');
 }
 
+/** How the song is played, which the notes do not show. */
+function playingChanges(a: Project, b: Project, out: string[]) {
+  const x = a.performance, y = b.performance;
+  if (!x || !y) { if (x || y) out.push(y ? 'Recorded instruments and a performance added' : 'Recorded instruments and the performance removed'); return; }
+  const same = (p: unknown, q: unknown) => JSON.stringify(p ?? null) === JSON.stringify(q ?? null);
+  const changed = (p: Readonly<Record<string, unknown>>, q: Readonly<Record<string, unknown>>, ids: readonly string[]) => ids.filter((id) => !same(p[id], q[id]));
+  const channels = changed(x.channels, y.channels, [...BAND_CHANNELS, ...b.tracks.filter((t) => a.tracks.some((u) => u.id === t.id)).map((t) => t.id)]);
+  const sections = b.sections.filter((s) => a.sections.some((u) => u.id === s.id)), touched = new Set(changed(x.sections, y.sections, sections.map((s) => s.id)));
+  if (!same(x.song, y.song)) out.push('Playing style of the song changed');
+  if (channels.length) out.push(`Recordings or playing style changed on ${list(channels.map((id) => channelName(b, id)))}`);
+  if (touched.size) out.push(`Human touch changed in ${list(sections.filter((s) => touched.has(s.id)).map((s) => s.name))}`);
+  if (x.seed !== y.seed) out.push('Another take of the performance');
+}
+
 /** What changed going from `a` to `b`. Never empty: identical songs say so. */
 export function describeChanges(a: Project, b: Project): string[] {
   const out: string[] = [];
@@ -162,6 +179,9 @@ export function describeChanges(a: Project, b: Project): string[] {
   if (added && removed) out.push(`${many(Math.max(added, removed), 'note')} changed${added !== removed ? `, ${many(Math.abs(added - removed), 'note')} ${added > removed ? 'more' : 'fewer'}` : ''}`);
   else if (added) out.push(`${many(added, 'note')} added`);
   else if (removed) out.push(`${many(removed, 'note')} removed`);
+  const played = noteChanges(a, b, true).added - added;
+  if (played > 0) out.push(`${many(played, 'note')} played in another way`);
+  playingChanges(a, b, out);
   studioChanges(a, b, out);
   if (a.notes !== b.notes) out.push('Lyrics changed');
   if (a.memo !== b.memo) out.push('Project notes changed');

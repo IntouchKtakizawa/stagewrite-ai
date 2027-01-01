@@ -5,6 +5,7 @@ import { isOfApp, loadPatches } from '../../audio/instruments';
 import { infoOf } from '../../audio/library/catalogue';
 import { loadNote } from '../../audio/library/load';
 import type { Patch } from '../../state/daw';
+import { chooseInstrument } from '../../state/playing';
 import { addTrack, isBand, LIMITS, newTrack, updateTrack, type Project, type Track } from '../../state/project';
 import type { Entry } from './library';
 
@@ -20,7 +21,7 @@ export function loadEntry(p: Project, e: Entry, on: string | null): { project: P
   if (old && fits(old, e)) {
     // A track that is called after its sound goes on being so.
     const named = old.name === (old.patch?.name ?? instrumentLabel(old.instrument));
-    const project = updateTrack(p, old.id, { ...sound, instrument: e.patch ? old.instrument : e.instrument, ...(named ? { name: e.name.slice(0, LIMITS.trackName) } : {}) });
+    const project = updateTrack(e.patch ? p : chooseInstrument(p, old.id, e.instrument), old.id, { ...(e.patch ? { patch: e.patch } : {}), ...(named ? { name: e.name.slice(0, LIMITS.trackName) } : {}) });
     return { project, track: project.tracks.find((t) => t.id === old.id)!, added: false };
   }
   if (p.tracks.length >= LIMITS.tracks) return null;

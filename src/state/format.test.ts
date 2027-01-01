@@ -8,6 +8,7 @@ import { RECORDED_KITS } from '../audio/instruments/hits';
 import { DRUMS, KITS, kitPatch } from '../audio/instruments/kits';
 import { isPreset, PRESETS } from '../audio/instruments/presets';
 import { RECORDED } from '../audio/instruments/recorded';
+import { patchOf } from '../audio/library/assign';
 import { drumForVersion4, FORMAT, formatOf, forVersion4, MIDDLE_FORMAT, NEW_EFFECTS, NEW_KITS, NEW_SOUNDS, newerParts, OLD_FORMAT, STAND_INS, stamped } from './format';
 import type { GenRecipe } from '../music/generate/types';
 import { newClip } from './daw';
@@ -149,6 +150,15 @@ describe('the format of a song', () => {
   });
 });
 
+describe('recorded drums in a copy for version 4', () => {
+  const copy = (set: string) => forVersion4({ ...plain(), tracks: [{ ...newTrack('piano', 'Kit'), id: 'keys', patch: patchOf(set) }] }).tracks[0];
+  it('are a kit that is built in, and not a piano', () => {
+    for (const [set, kit] of [['kit-virtuosity', 'Dry studio'], ['kit-brush', 'Soft brushes'], ['percussion', 'Hand percussion']]) expect(copy(set)).toMatchObject({ kind: 'drum', patch: { type: 'pads', name: kit } });
+    expect(copy('kit-brush').patch).toEqual(kitPatch(KITS.find((k) => k.id === 'brushes')!));
+    expect(copy('harp')).toMatchObject({ kind: 'instrument', patch: null, instrument: 'guitar-nylon' });
+  });
+});
+
 describe('the library', () => {
   const page = async () => { vi.resetModules(); const lib = await import('./library'); await lib.initLibrary(); return lib; };
   beforeEach(() => {
@@ -168,7 +178,19 @@ describe('the library', () => {
     await lib.upsertSong({ ...p, name: 'New', memo: 'x', updatedAt: 30 });
     await lib.upsertSong({ ...p, name: 'Newer', memo: 'xy', updatedAt: 40 });
     const kept = await lib.listSnapshots('song');
-    expect(kept.map((s) => [s.label, s.kind, s.project.name, s.project.schemaVersion])).toEqual([[lib.OLDER_LABEL, 'named', 'Later', OLD_FORMAT]]);
+    expect(kept.map((s) => [s.label, s.kind, s.project.name, s.project.schemaVersion])).toEqual([[lib.olderLabel(OLD_FORMAT), 'named', 'Later', OLD_FORMAT]]);
     expect((await page()).getSong('song')).toMatchObject({ name: 'Newer', memo: 'xy', schemaVersion: MIDDLE_FORMAT });
+  });
+  it('keeps one version for each older StageWrite, and says which one opens it', async () => {
+    const lib = await page(), p = plain(), kept = async () => (await lib.listSnapshots('song')).map((s) => [s.label, s.project.name, s.project.schemaVersion]).sort();
+    expect(lib.olderLabel(OLD_FORMAT)).toBe('The last version that StageWrite 4 can open');
+    await lib.upsertSong({ ...p, name: 'Four' });
+    await lib.upsertSong({ ...p, name: 'Six', performance: newPerformance(1), updatedAt: 20 });
+    expect(await kept()).toEqual([['The last version that StageWrite 4 can open', 'Four', 4]]);
+    await lib.upsertSong({ ...p, name: 'Five', memo: 'x', updatedAt: 30 });
+    await lib.upsertSong({ ...p, name: 'Six again', memo: 'x', performance: newPerformance(1), updatedAt: 40 });
+    expect(await kept()).toEqual([['The last version that StageWrite 4 can open', 'Four', 4], ['The last version that StageWrite 5 can open', 'Five', 5]]);
+    for (const [label] of await kept()) expect(lib.isOlderCopy(String(label))).toBe(true);
+    expect(lib.isOlderCopy('My version')).toBe(false);
   });
 });

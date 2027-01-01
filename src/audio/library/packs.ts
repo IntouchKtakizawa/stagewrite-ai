@@ -41,7 +41,9 @@ export const canKeep = () => typeof window !== 'undefined' && 'caches' in window
 export async function lookAtPacks(): Promise<void> {
   if (!canKeep()) return;
   try {
-    const cache = await caches.open(SAMPLE_CACHE), urls = (await cache.keys()).map((r) => r.url);
+    const cache = await caches.open(SAMPLE_CACHE), all = (await cache.keys()).map((r) => r.url), old = new Set(LIBRARY.flatMap((i) => { const now = href(folderOf(i.id)), any = anyOf(i.id); return all.filter((u) => u.startsWith(any) && !u.startsWith(now)); })), urls = all.filter((u) => !old.has(u));
+    // Nothing plays an older version of an instrument any more, and it would take up room that nobody could free.
+    await Promise.all([...old].map((u) => cache.delete(u)));
     await Promise.all(LIBRARY.map((i) => (urls.includes(href(folderOf(i.id) + LIST)) ? count(i, cache) : undefined)));
     put(Object.fromEntries(LIBRARY.map((i) => [i.id, jobs.has(i.id) && packs?.[i.id] ? packs[i.id] : { ...packOf(i, urls), ...(packs?.[i.id]?.problem ? { problem: packs[i.id].problem } : {}) }])));
   } catch { put(packs ?? {}); }

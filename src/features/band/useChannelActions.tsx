@@ -3,6 +3,7 @@ import type { MenuItem } from '../../components/Menu';
 import { getUi, setUi, showEditor, useShows, useStudio, useUi, visibleEditor } from '../../app/studio';
 import { runCommand } from '../../app/commands';
 import { arm, disarm } from '../../app/recording';
+import { chooseInstrument } from '../../state/playing';
 import { newAudioTrack } from '../../state/clips';
 import { uid } from '../../music/theory';
 import { stepsPerBar } from '../../music/timing';
@@ -298,7 +299,7 @@ export function useChannelActions() {
   const soundItems = (id: string): MenuItem[] => {
     const pb = p.playback;
     if (id === 'master') return finishItems({ api, toast }, p);
-    if (id === 'chords') return (Object.keys(INSTRUMENTS) as ChordInstrument[]).map((i) => ({ id: i, label: INSTRUMENTS[i].label, checked: pb.instrument === i, run: () => update((prev) => updatePlayback(prev, { instrument: i })) }));
+    if (id === 'chords') return (Object.keys(INSTRUMENTS) as ChordInstrument[]).map((i) => ({ id: i, label: INSTRUMENTS[i].label, checked: pb.instrument === i, run: () => update((prev) => chooseInstrument(prev, 'chords', i)) }));
     if (id === 'bass') return BASS_STYLES.map((b) => ({ id: b.value, label: b.label, checked: pb.bass === b.value, run: () => update((prev) => updatePlayback(prev, { bass: b.value })) }));
     if (id === 'drums') return [
       { id: 'off', label: 'Off', checked: !pb.drumsOn, run: () => update((prev) => updatePlayback(prev, { drumsOn: false })) },
@@ -313,7 +314,7 @@ export function useChannelActions() {
     const browse: MenuItem = { id: 'browse', label: t.kind === 'drum' ? 'Browse kits…' : 'Browse instruments…', run: () => { setUi({ trackId: id, browser: 'instruments' }); } };
     if (t.kind === 'drum') return [browse];
     // A plain instrument takes the place of a loaded sound, which would otherwise go on playing.
-    return [browse, ...TRACK_INSTRUMENT_IDS.map((i, k) => ({ id: i, label: instrumentLabel(i), rule: k === 0, checked: !t.patch && t.instrument === i, run: () => update((prev) => updateTrack(prev, id, { instrument: i, patch: null })) }))];
+    return [browse, ...TRACK_INSTRUMENT_IDS.map((i, k) => ({ id: i, label: instrumentLabel(i), rule: k === 0, checked: !t.patch && t.instrument === i, run: () => update((prev) => chooseInstrument(prev, id, i)) }))];
   };
   const missing = BAND_CHANNELS.filter((c) => !hasBand(p, c));
   /** Chords, bass and drums that play by themselves, with a progression to begin from when the song has none. */

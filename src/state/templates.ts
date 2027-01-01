@@ -402,24 +402,33 @@ export const TEMPLATES: Template[] = [
 export function songFrom(source: Project, name = source.name): Project {
   const now = Date.now();
   const fresh = (items: readonly { id: string }[]) => new Map(items.map((x) => [x.id, uid() + uid()]));
-  const tracks = fresh(source.tracks), buses = fresh(source.buses), patterns = fresh(source.patterns);
+  const tracks = fresh(source.tracks), buses = fresh(source.buses), patterns = fresh(source.patterns), sections = fresh(source.sections), stacks = fresh(source.stacks);
   const inserts = fresh(Object.values(source.strips).flatMap((s) => s.inserts));
   const takes = new Map(source.clips.flatMap((c) => (c.takes ? [[c.takes, uid() + uid()] as const] : [])));
   // The band, the click and the master are called the same in every song.
   const channel = (id: string) => tracks.get(id) ?? buses.get(id) ?? id;
+  const moved = <T,>(by: Readonly<Record<string, T>>, to: (id: string) => string) => Object.fromEntries(Object.entries(by).map(([id, x]) => [to(id), x]));
+  const played = source.performance;
   const target = (t: string) => { const [kind, id, ...rest] = t.split(':'); return kind === 'fx' ? ['fx', inserts.get(id) ?? id, ...rest].join(':') : kind === 'send' ? `send:${buses.get(id) ?? id}` : t; };
   return {
     ...source, id: uid() + uid(), name, folder: '', favourite: false, createdAt: now, updatedAt: now + 1, activeSection: 0,
     tracks: source.tracks.map((t) => ({ ...t, id: tracks.get(t.id)!, solo: false })),
     sections: source.sections.map((s) => ({
-      ...s, id: uid(), chords: s.chords.map((c) => ({ ...c, id: uid() })),
+      ...s, id: sections.get(s.id)!, chords: s.chords.map((c) => ({ ...c, id: uid() })), ...(s.controls ? { controls: moved(s.controls, channel) } : {}),
       notes: Object.fromEntries(Object.entries(s.notes).flatMap(([id, list]) => { const to = tracks.get(id); return to ? [[to, list.map((n) => ({ ...n, id: uid() }))]] : []; })),
     })),
     tempo: source.tempo.map((t) => ({ ...t, id: uid() + uid() })),
     markers: source.markers.map((m) => ({ ...m, id: uid() + uid() })),
     clips: source.clips.map((c) => ({ ...c, id: uid() + uid(), trackId: channel(c.trackId), takes: c.takes && takes.get(c.takes)! })),
     buses: source.buses.map((b) => ({ ...b, id: buses.get(b.id)!, solo: false })),
-    strips: Object.fromEntries(Object.entries(source.strips).map(([id, s]) => [channel(id), { inserts: s.inserts.map((i) => ({ ...i, id: inserts.get(i.id)! })), sends: s.sends.map((x) => ({ ...x, bus: channel(x.bus) })), output: channel(s.output) }])),
+    strips: Object.fromEntries(Object.entries(source.strips).map(([id, s]) => [channel(id), {
+      ...s, inserts: s.inserts.map((i) => ({ ...i, id: inserts.get(i.id)!, ...(i.side ? { side: channel(i.side) } : {}) })), sends: s.sends.map((x) => ({ ...x, bus: channel(x.bus) })), output: channel(s.output),
+      ...(s.macros ? { macros: s.macros.map((m) => ({ ...m, id: uid() + uid(), maps: m.maps.map((x) => ({ ...x, insert: inserts.get(x.insert) ?? x.insert })) })) } : {}),
+    }])),
+    order: source.order.map(channel),
+    looks: Object.fromEntries(Object.entries(source.looks).map(([id, l]) => [channel(id), l.stack ? { ...l, stack: stacks.get(l.stack) ?? l.stack } : l])),
+    stacks: source.stacks.map((s) => ({ ...s, id: stacks.get(s.id)!, ...(s.bus ? { bus: channel(s.bus) } : {}) })),
+    ...(played ? { performance: { ...played, channels: moved(played.channels, channel), sections: moved(played.sections, (id) => sections.get(id) ?? id) } } : {}),
     automation: source.automation.map((l) => ({ ...l, id: uid() + uid(), channel: channel(l.channel), target: target(l.target), points: l.points.map((q) => ({ ...q, id: uid() + uid() })) })),
     patterns: source.patterns.map((q) => ({ ...q, id: patterns.get(q.id)! })),
     blocks: source.blocks.map((b) => ({ ...b, id: uid() + uid(), trackId: channel(b.trackId), patternId: patterns.get(b.patternId) ?? b.patternId })),

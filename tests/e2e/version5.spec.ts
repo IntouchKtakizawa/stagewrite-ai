@@ -56,7 +56,7 @@ test('a song that needs version 5 says why, and gives a copy that version 4 open
   await command(page, 'Version history');
   await expect(dialog.getByText('This song needs StageWrite 5')).toBeVisible();
   const kept = dialog.getByRole('listitem').filter({ hasText: 'The last version that StageWrite 4 can open' });
-  await expect(kept).toContainText('Kept by itself, just before the song first needed version 5');
+  await expect(kept).toContainText('Kept by itself, just before the song first needed a newer StageWrite');
   await expect(kept).toContainText('Project notes changed'.toLowerCase().slice(1));
   expect(await axe(page)).toEqual([]);
 

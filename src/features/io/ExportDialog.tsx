@@ -12,6 +12,7 @@ import { barsUntil, tickOfBar } from '../../music/metre';
 import { tempoOf } from '../../music/tempo';
 import { getAsset, missingAssets, type AssetInfo } from '../../state/assets';
 import { assetsOf } from '../../state/daw';
+import { hasTouch } from '../../state/performance';
 import { addBand, encodeShare, silentChords, type Project } from '../../state/project';
 import { clampLoop } from '../arrange/layout';
 import { backupName, fullBackup } from '../projects/backup';
@@ -421,6 +422,7 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
         {format === 'link' && (
           <>
             <p>Anybody with the link can open their own copy. The song is inside the link itself; nothing is uploaded. Band levels, drum edits and lyrics past 2,000 characters are not included.</p>
+            {p.sections.some((s) => Object.values(s.notes).some((l) => l.some(hasTouch))) && <p className="io-note">What you set for how single notes are played is not in the link either. The performance decides it in the copy. <button type="button" className="io-inline" onClick={() => setFormat('song')}>Send a song file instead</button></p>}
             <input className="input mono" readOnly value={link} aria-label="Share link" onFocus={(e) => e.currentTarget.select()} />
             {(files > 0 || p.tracks.some((t) => t.kind === 'audio')) && <p className="io-note">A link cannot carry sound: audio tracks are left out. <button type="button" className="io-inline" onClick={() => setFormat('package')}>Send a package instead</button></p>}
             {link.length > LONG_LINK && <p className="io-note">This link is {link.length.toLocaleString('en-GB')} characters long. Many mail and chat apps cut links like this short. Send a song file instead. <button type="button" className="io-inline" onClick={() => setFormat('song')}>Use a song file</button></p>}

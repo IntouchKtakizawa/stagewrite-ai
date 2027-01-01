@@ -28,5 +28,12 @@ export const LICENCE_NAMES: Readonly<Record<LibraryInfo['source']['licence'], st
 export const mustCredit = (i: LibraryInfo) => i.source.licence.startsWith('CC-BY');
 
 const nameOf = (id: string) => infoOf(id)?.name ?? id;
-/** Says which instruments did not arrive. */
-export const missingWords = (ids: readonly string[]) => (ids.length === 1 ? `Recordings of ${nameOf(ids[0])} could not be loaded, so some of its notes are silent.` : `Recordings of ${ids.slice(0, -1).map(nameOf).join(', ')} and ${nameOf(ids.at(-1)!)} could not be loaded, so some of their notes are silent.`);
+const listed = (names: readonly string[]) => (names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
+/** Says which instruments did not arrive, and for which of them there is nothing at all to play (`none`). */
+export function missingWords(ids: readonly string[], none: (id: string) => boolean = () => false): string {
+  const silent = ids.filter(none), some = ids.filter((id) => !silent.includes(id));
+  return [
+    silent.length && `None of the recordings of ${listed(silent.map(nameOf))} could be loaded, so ${silent.length === 1 ? 'it is' : 'they are'} silent.`,
+    some.length && `${silent.length ? 'Some recordings' : 'Recordings'} of ${listed(some.map(nameOf))} could not be loaded, so some of ${some.length === 1 ? 'its' : 'their'} notes are silent.`,
+  ].filter(Boolean).join(' ');
+}
