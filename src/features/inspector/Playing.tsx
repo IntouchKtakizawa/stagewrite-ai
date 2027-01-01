@@ -39,7 +39,7 @@ function Param({ d, value, onChange }: { d: ParamDef; value: number; onChange: (
   return (
     <div className="play-row"><span aria-hidden>{d.name}</span>
       {d.options ? <select className="select" aria-label={d.name} value={Math.round(value)} onChange={(e) => onChange(Number(e.target.value), d.id)}>{d.options.map((o, i) => <option key={o} value={i + d.min}>{o}</option>)}</select>
-        : <NumberField label={d.name} value={tidy(d, value)} min={d.min} max={d.max} step={d.step ?? (d.unit === 's' ? 0.1 : 1)} coarse={d.step ?? (d.unit === '%' ? 5 : d.unit === 's' ? 0.1 : 1)} format={(v) => formatParam(d, v)} parse={(t) => parseValue(d, t)} onChange={(v, g) => onChange(tidy(d, v), g)} />}
+        : <NumberField label={d.name} value={tidy(d, value)} min={d.min} max={d.max} step={d.step ?? (d.unit === 's' ? 0.1 : 1)} coarse={d.step ?? (d.unit === '%' ? 5 : d.unit === 's' ? 0.1 : 1)} format={(v) => (d.step === 1 && !d.unit ? String(Math.round(v)) : formatParam(d, v))} parse={(t) => parseValue(d, t)} onChange={(v, g) => onChange(tidy(d, v), g)} />}
     </div>
   );
 }
@@ -48,7 +48,7 @@ function Param({ d, value, onChange }: { d: ParamDef; value: number; onChange: (
 function StyleFields({ channel, family }: { channel: string | null; family: Family | null }) {
   const { api, project: p, toast } = useStudio(), scrub = useScrub(api), studio = useShows('studio'), perf = p.performance!;
   const own: PlayStyle = (channel === null ? perf.song : perf.channels[channel]) ?? {}, values = channel === null ? settingsFor(family ?? 'electronic', perf.song) : settingsFor(family!, perf.song, own);
-  const presets: readonly StylePreset[] = family ? presetsFor(family) : SHARED_PRESETS, defs = family ? paramsFor(family) : SHARED_PARAMS, special = defs.slice(SHARED_PARAMS.length);
+  const presets: readonly StylePreset[] = family ? presetsFor(family) : SHARED_PRESETS, defs = family ? paramsFor(family) : SHARED_PARAMS, special = defs.filter((d) => !SHARED_PARAMS.includes(d));
   const inherited = (family ? presetOf(family, perf.song.preset) : undefined) ?? SHARED_PRESETS.find((x) => x.id === (perf.song.preset ?? NATURAL))!;
   const now = own.preset ? presets.find((x) => x.id === own.preset) : inherited;
   const set = (d: ParamDef) => (v: number, gesture: string) => scrub(`play-${channel ?? 'song'}-${d.id}-${gesture}`, (q) => setPlayParam(q, channel, d.id, v));
@@ -66,8 +66,8 @@ function StyleFields({ channel, family }: { channel: string | null; family: Fami
       <Row label="Human"><Amount label="Human touch" value={Math.round(values.human)} onChange={set(human)} /></Row>
       {studio && <>
         {defs.filter((d) => BASIC.has(d.id) && d.id !== 'human').map(param)}
-        {[...new Set(special.map((d) => d.group ?? 'Playing'))].map((g, i) => <details key={g} className="play-more" open={i === 0}><summary>{g}</summary>{special.filter((d) => (d.group ?? 'Playing') === g).map(param)}</details>)}
-        <details className="play-more"><summary>More</summary>{SHARED_PARAMS.filter((d) => !BASIC.has(d.id)).map(param)}</details>
+        {[...new Set(special.map((d) => d.group ?? 'Playing'))].map((g, i) => <details key={g} className="play-more" open={i < 2}><summary>{g}</summary>{special.filter((d) => (d.group ?? 'Playing') === g).map(param)}</details>)}
+        <details className="play-more"><summary>More</summary>{defs.filter((d) => !BASIC.has(d.id) && !special.includes(d)).map(param)}</details>
       </>}
       <div className="play-acts">
         <button type="button" className="btn" title="Plays the whole song once more with the same settings. Small differences fall in other places" onClick={() => { const after = api.update(newTake); toast('This is another take of the whole song', { label: 'Undo', run: () => { api.undoIfLatest(after); } }); }}>New take</button>
