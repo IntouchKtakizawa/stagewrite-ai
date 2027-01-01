@@ -274,15 +274,17 @@ function Sidechain({ insert, channel }: { insert: Insert; channel: string }) {
   const { api, project: p } = useStudio(), { side } = insert;
   const choices = mixerOrder(p).filter((id) => id !== 'master' && id !== channel).map((id) => ({ id, name: channelName(p, id), why: keyRefusal(p, insert.id, id) }));
   const gone = side !== undefined && !hasStrip(p, side);
+  // Everything else is turned down by the other channel. A vocoder is played by it.
+  const spoken = insert.type === 'vocoder';
   return (
     <label className="fx-side">
-      <span>Sidechain: moved by</span>
+      <span>{spoken ? 'Sidechain: what speaks' : 'Sidechain: moved by'}</span>
       <select className="select" value={side ?? ''} onChange={(e) => api.update((q) => setInsertKey(q, insert.id, e.target.value || null))}>
-        <option value="">Its own sound</option>
+        <option value="">{spoken ? 'The built-in synthesiser' : 'Its own sound'}</option>
         {gone && <option value={side}>A channel that is gone</option>}
         {choices.map((c) => <option key={c.id} value={c.id} disabled={!!c.why} title={c.why ?? undefined}>{c.name}</option>)}
       </select>
-      <small>{side && !gone ? `Follows ${channelName(p, side)} before its fader, also while it is muted.` : 'Choose another channel to make this one step back when that one plays.'}</small>
+      <small>{side && !gone ? spoken ? `The voice here makes ${channelName(p, side)} speak, taken before its fader, also while it is muted. Mute it to hear only the vocoder.` : `Follows ${channelName(p, side)} before its fader, also while it is muted.` : spoken ? 'Choose another channel, such as a synth that plays chords, to make that one speak.' : 'Choose another channel to make this one step back when that one plays.'}</small>
     </label>
   );
 }

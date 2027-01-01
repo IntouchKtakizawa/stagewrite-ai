@@ -1,5 +1,5 @@
-// Echoes: a stereo delay, ping-pong and slapback.
-import { Biquad, CHUNK, DelayLine, Knob, Phase, sine, Smooth } from '../dsp';
+// Echoes: a stereo delay, ping-pong, slapback and a tape delay.
+import { Biquad, CHUNK, dbToGain, DelayLine, Knob, Phase, sine, Smooth } from '../dsp';
 import type { KernelEffect, ParamDef, Params } from '../types';
 
 const LONGEST = 2;
@@ -136,6 +136,70 @@ export const slapbackFx: KernelEffect = {
           const a = tone.left(l.curve(d)), b = tone.right(r.curve(d + s)), f = fb.next(p.repeats / 100), m = wet.next(p.mix / 100);
           l.write(inL[i] + a * f); r.write(inR[i] + b * f);
           outL[i] = inL[i] + (a - inL[i]) * m; outR[i] = inR[i] + (b - inR[i]) * m;
+        }
+      },
+    };
+  },
+};
+
+/** As magnetic tape: straight while quiet, flat when loud. And the area under that curve. */
+const bend = (x: number) => x / Math.sqrt(1 + x * x), areaOf = (x: number) => Math.sqrt(1 + x * x);
+/** Bends the wave by its average between two samples, which keeps most of what would fold back. Quiet sound passes at the level it had, so going round can never make it grow. */
+class Magnet {
+  private last = 0; private area = 1;
+  next(x: number, drive: number): number {
+    const v = x * drive, a = areaOf(v), d = v - this.last, y = (d > 1e-4 || d < -1e-4 ? (a - this.area) / d : bend((v + this.last) / 2)) / drive;
+    this.last = v; this.area = a;
+    return y;
+  }
+}
+/** Peak of a sound of usual level. The echoes of one keep half of what the saturation takes from it. */
+const USUAL = 0.25;
+/** The tape runs at most twice as fast, and never slower than half speed, while the time is turned. */
+const FASTEST = 1, SLOWEST = 0.5;
+
+export const tapedelayFx: KernelEffect = {
+  id: 'tapedelay', name: 'Tape delay', category: 'Reverb and delay', about: 'Repeats from a loop of tape: each one is duller, thinner and rougher than the last, and the pitch wavers. Turning the time bends the pitch, as it does on the machine.',
+  params: [
+    { id: 'time', name: 'Time', min: 10, max: LONGEST * 1000, def: 375, unit: 'ms', scale: 'log' },
+    { id: 'feedback', name: 'Feedback', min: 0, max: 98, def: 45, unit: '%' },
+    { id: 'width', name: 'Ping-pong width', min: 0, max: 100, def: 0, unit: '%' },
+    { id: 'drive', name: 'Saturation', min: 0, max: 24, def: 8, unit: 'dB', group: 'Tape' },
+    { id: 'wow', name: 'Wow', min: 0, max: 100, def: 25, unit: '%', group: 'Tape' },
+    { id: 'flutter', name: 'Flutter', min: 0, max: 100, def: 20, unit: '%', group: 'Tape' },
+    { ...TONE[0], def: 140 }, { ...TONE[1], def: 4500 }, mixOf(25),
+  ],
+  presets: [
+    { name: 'Quarter notes at 120', params: { time: 500, feedback: 40 } },
+    { name: 'Dotted eighths at 120', params: { time: 375, feedback: 45 } },
+    { name: 'Eighths at 120', params: { time: 250, feedback: 50 } },
+    { name: 'Wide throws', params: { time: 375, feedback: 60, width: 100, lowcut: 250, highcut: 3800, mix: 30 } },
+    { name: 'Worn out', params: { time: 420, feedback: 65, drive: 16, wow: 75, flutter: 60, lowcut: 260, highcut: 2400 } },
+    { name: 'On the edge', params: { time: 330, feedback: 96, drive: 14, wow: 40, lowcut: 200, highcut: 3200, mix: 30 } },
+    { name: 'Single slap', params: { time: 120, feedback: 0, drive: 12, highcut: 5500, mix: 28 } },
+    { name: 'For sending to', params: { mix: 100 } },
+  ],
+  tail: (p) => ring(p.time * 1.05 + 5, p.feedback),
+  create(sr) {
+    const room = (LONGEST + 0.02) * sr, l = new DelayLine(room), r = new DelayLine(room), tone = new Tone(sr), ml = new Magnet(), mr = new Magnet();
+    const fb = new Smooth(sr), side = new Smooth(sr, 0.05), wet = new Smooth(sr), drive = new Smooth(sr), make = new Smooth(sr), wow = new Smooth(sr, 0.05), flutter = new Smooth(sr, 0.05), slow = new Phase(sr), slower = new Phase(sr, 0.3), quick = new Phase(sr);
+    // At full, wow bends the pitch by about 1.2% and flutter by about 0.5%. Every time round bends it again.
+    const wide = (0.012 / (2 * Math.PI * 0.55)) * sr, fine = (0.005 / (2 * Math.PI * 7.3)) * sr, ease = 1 / (0.15 * sr);
+    let d = -1;
+    return {
+      process(inL, inR, outL, outR, n, p) {
+        const want = (p.time / 1000) * sr - 1, k = dbToGain(p.drive), back = Math.sqrt(USUAL / (bend(USUAL * k) / k));
+        if (d < 0) d = want;
+        for (let i = 0; i < n; i++) {
+          if (i % CHUNK === 0) tone.set(p);
+          const off = want - d;
+          d = Math.abs(off) < 0.001 ? want : d + Math.max(-FASTEST, Math.min(SLOWEST, off * ease));
+          const at = Math.max(1, d + wow.next(p.wow / 100) * wide * (0.75 * sine(slow.next(0.55)) + 0.25 * sine(slower.next(0.83))) + flutter.next(p.flutter / 100) * fine * sine(quick.next(7.3)));
+          const a = tone.left(l.curve(at)), b = tone.right(r.curve(at)), f = fb.next(p.feedback / 100), m = wet.next(p.mix / 100), g = drive.next(k), w = side.next(p.width / 100), h = make.next(back);
+          // From repeating in place to jumping from side to side: then everything goes in on the left, and each side feeds the other.
+          const x = inL[i] + ((inR[i] - inL[i]) / 2) * w, y = inR[i] * (1 - w);
+          l.write(ml.next(x + (a + (b - a) * w) * f, g)); r.write(mr.next(y + (b + (a - b) * w) * f, g));
+          outL[i] = inL[i] + (a * h - inL[i]) * m; outR[i] = inR[i] + (b * h - inR[i]) * m;
         }
       },
     };
