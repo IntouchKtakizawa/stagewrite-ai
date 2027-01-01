@@ -7,7 +7,7 @@ import { HIT_FILES } from './recorded-files';
 
 interface Hit {
   name: string;
-  /** Loudness at full velocity, as tests/audio/measure.ts measures it: that of the same piece of the dry studio kit. */
+  /** Loudness at full velocity, as tests/audio/measure.ts measures it: that of the same piece of the dry studio kit. Claps are lower, because a real one has a higher peak for its loudness. */
   level: number;
   /** Velocity, 1..127, up to which each recording answers, softest first. The last one takes the rest. */
   upTo?: readonly number[];
@@ -26,7 +26,7 @@ export const HITS: Readonly<Record<string, Hit>> = {
   'hat-half': { name: 'Recorded half-open hat', level: -22.5, like: 'studio-open' },
   'hat-open': { name: 'Recorded open hat', level: -21.6, like: 'studio-open' },
   'hat-pedal': { name: 'Recorded pedal hat', level: -26.9, like: 'studio-pedal' },
-  ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((i): [string, Hit] => [`clap-${i}`, { name: `Recorded clap ${i}`, level: -16, like: 'studio-clap' }])),
+  ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((i): [string, Hit] => [`clap-${i}`, { name: `Recorded clap ${i}`, level: -19, like: 'studio-clap' }])),
   ...Object.fromEntries(shakes.flatMap(([id, name]) => [1, 2].map((i): [string, Hit] => [`shaker-${id}-${i}`, { name: `${name} ${i}`, level: -25, like: 'hands-shaker' }]))),
 };
 

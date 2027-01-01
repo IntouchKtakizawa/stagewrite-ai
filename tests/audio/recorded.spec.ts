@@ -14,7 +14,7 @@ async function setup() {
   const note = (pitch: number, time: number, dur: number, vel = 0.8) => ({ pitch, time, dur, vel });
   /** How far the sound is from a smooth line. A click stands out of what is around it. */
   const bend = (x: Float32Array, a: number, b: number) => { let w = 0; for (let i = Math.max(2, Math.round(a * 48000)); i < Math.min(x.length, b * 48000); i++) w = Math.max(w, Math.abs(x[i] - 2 * x[i - 1] + x[i - 2])); return w; };
-  Object.assign(window, { T: { ...m, ...inst, ...recorded, ...hits, ...files, ...sounds, ...sets, ...samples, ...project, ...exporter, ...freeze, ...buffers, ...arrange, note, bend } });
+  Object.assign(window, { T: { ...m, ...inst, ...recorded, ...hits, ...files, ...sounds, ...sets, ...samples, ...project, ...exporter, ...freeze, loadAsset: buffers.loadAsset, ...arrange, note, bend } });
 }
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const inPage = <R,>(page: Page, fn: (T: any) => Promise<R>) => page.evaluate(`(${fn.toString()})(window.T)`) as Promise<R>;
@@ -24,11 +24,12 @@ test('the browser adds nothing before a recording, and every one starts within t
     const ctx = new OfflineAudioContext(2, 1, 48000), out = [];
     for (const name of Object.keys(T.RECORDED_FILES)) {
       const b = await T.loadSample(name, ctx), x = b.getChannelData(0), y = b.getChannelData(b.numberOfChannels - 1);
-      let top = 0, on = 0, bad = 0;
-      for (let i = 0; i < x.length; i++) { const v = Math.max(Math.abs(x[i]), Math.abs(y[i])); if (!Number.isFinite(x[i] + y[i])) bad++; top = Math.max(top, v); }
+      let on = 0, bad = 0;
+      for (let i = 0; i < x.length; i++) if (!Number.isFinite(x[i] + y[i])) bad++;
+      // Against the peak of the attack: later on, a file with a loop is louder than it will be heard.
+      const top = Math.max(T.peak(x, 0, 0.1), T.peak(y, 0, 0.1));
       while (Math.max(Math.abs(x[on]), Math.abs(y[on])) < top * 0.05) on++;
-      // The last fiftieth of a second must have died away, unless it is the end of a loop.
-      out.push({ name, ms: (on / 48000) * 1000, first: Math.abs(x[0]) / top, bad, end: T.db(T.peak(x, b.duration - 0.005) / top) });
+      out.push({ name, ms: (on / 48000) * 1000, first: Math.abs(x[0]) / top, bad });
     }
     return out;
   });
@@ -109,14 +110,14 @@ test('a held key goes round without a click and dies away', async ({ page }) => 
       let click = 0;
       for (let k = 0; k < 4; k++) { const t = turn + k * back; click = Math.max(click, T.bend(x, t - 0.002, t + 0.002) / Math.max(1e-7, T.bend(x, t + 0.003, t + Math.max(0.03, back - 0.003)))); }
       const level = (t: number) => T.db(T.rms(x, t, t + 0.3));
-      out.push({ file: z.file, click: T.db(click), step: level(turn + 0.05) - level(turn - 0.35), dies: level(turn) - level(turn + 7.5), noise: T.db(T.peak(x, turn, turn + 0.5)) });
+      out.push({ file: z.file, click: T.db(click), /* A tenth of a second either side: over longer ones a string beats with itself. */ step: T.db(T.rms(x, turn, turn + 0.1)) - T.db(T.rms(x, turn - 0.1, turn)), dies: level(turn) - level(turn + 7.5), noise: T.db(T.peak(x, turn, turn + 0.5)) });
     }
     return out;
   });
   const top = [...r].sort((a, b) => b.click - a.click).slice(0, 4);
   console.log('loudest returns, dB over the sound beside them', top.map((x) => `${x.file} ${x.click.toFixed(1)}`).join(', '));
   expect(r.filter((x) => x.click > 3).map((x) => `${x.file} ${x.click.toFixed(1)}`)).toEqual([]);
-  expect(r.filter((x) => Math.abs(x.step) > 3).map((x) => `${x.file} ${x.step.toFixed(1)}`)).toEqual([]);
+  expect(r.filter((x) => Math.abs(x.step) > 2).map((x) => `${x.file} ${x.step.toFixed(1)}`)).toEqual([]);
   expect(r.filter((x) => x.dies < 15).map((x) => `${x.file} ${x.dies.toFixed(1)}`)).toEqual([]);
 });
 
@@ -162,8 +163,8 @@ test('a song exports them the same every time, and a frozen track is the track',
     for (const patch of patches) {
       const drum = patch.type === 'pads', base = T.newProject(), notes = (drum ? [36, 42, 38, 46, 42, 39, 44] : [45, 52, 57, 61, 64, 69, 57]).map((pitch, i) => ({ id: `n${i}`, pitch, start: i * 240, dur: drum ? 60 : 900, vel: 40 + i * 12 }));
       const track = { ...T.newTrack('piano', 'T'), id: 't', kind: drum ? 'drum' : 'instrument', patch };
-      const p = { ...base, band: [], tracks: [track], sections: base.sections.slice(0, 1).map((s: object) => ({ ...s, notes: { t: notes } })) };
-      const arr = T.renderArrangement(p), o = { bpm: p.bpm, humanize: false, project: p, mix: { t: { gain: 1, pan: 0 } }, sampleRate: 48000, bits: 32 };
+      const p = { ...base, master: { ...base.master, style: 'clean', volume: 1 }, band: [], tracks: [track], sections: base.sections.slice(0, 1).map((s: object) => ({ ...s, notes: { t: notes } })) };
+      const arr = T.renderArrangement(p), /* The master is left out of it, as it is of a frozen track. */ o = { bpm: p.bpm, humanize: false, project: p, mix: { t: { gain: 1, pan: 0 } }, sampleRate: 48000, bits: 32 };
       const [a] = await T.renderPcm(arr, o), [b] = await T.renderPcm(arr, o);
       let d = 0, e = 0;
       for (let i = 0; i < a.length; i++) { d += (a[i] - b[i]) ** 2; e += a[i] ** 2; }
@@ -174,5 +175,5 @@ test('a song exports them the same every time, and a frozen track is the track',
     return out;
   });
   console.log(JSON.stringify(r));
-  for (const x of r) { expect(x.heard, x.name).toBe(7); expect(x.level, x.name).toBeGreaterThan(-60); expect(x.twice, x.name).toBeLessThan(-60); expect(Math.abs(x.frozen), x.name).toBeLessThan(0.5); }
+  for (const x of r) { expect(x.heard, x.name).toBe(7); expect(x.level, x.name).toBeGreaterThan(-60); expect(x.twice, x.name).toBeLessThan(-60); expect(Math.abs(x.frozen), x.name).toBeLessThan(0.1); }
 });

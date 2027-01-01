@@ -30,6 +30,7 @@ Songs stay in the browser they were made in. Nothing is uploaded.
 - arpeggiators
 - instruments made of several recordings, which play a plain sound instead
 - instruments that are new in version 5, which play a plain sound instead
+- recorded instruments and drums, which play a synthesised or an older sound instead
 - how the beats of a bar are grouped
 - key changes
 - beats of single sections

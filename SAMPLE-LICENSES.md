@@ -40,7 +40,7 @@ The 65 files under `public/samples/epiano` are the mono files of jRhodes3c, the 
 - Commit: `a61459a0cbf9c8f20d269b68693c656ff352de78`
 - Licence: Creative Commons Attribution 4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
 - Songs: the author lets artists use the sounds in their works in any way, as with a real instrument. The credit belongs to StageWrite, which passes the samples on, and not to a song that is played with them. It is shown in the app under Settings, About, and in `public/licences.txt`.
-- Changed: silence before the first sound cut off, resampled from 44.1 to 32 kHz, reduced from 16 to 14 bits, encoded as FLAC again. The dying away up to the loop was taken out of the files, and the app gives it back while it plays. Two files without a loop end with a fade or got a loop. Tuning and level are corrected by the app. The key and velocity ranges are those of the author's `_jRhodes-mono-looped.sfz`.
+- Changed: silence before the first sound cut off, resampled from 44.1 to 32 kHz, reduced from 16 to 14 bits, encoded as FLAC again. The dying away up to the loop was taken out of the files, and the app gives it back while it plays. The author's loops were replaced by longer ones, blended at the seam. Low notes that sink in pitch as they die were evened out. A high note without a loop ends with a fade. Tuning and level are corrected by the app. The key and velocity ranges are those of the author's `_jRhodes-mono-looped.sfz`.
 
 ## Recorded clean guitar
 
@@ -49,7 +49,7 @@ The 13 files under `public/samples/guitar-electric` are from "Electric Guitar FS
 - Source: https://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html
 - Archive: `EGuitarFSBS-clean bridge small SFZ+FLAC-20260807.7z`, SHA-256 `07c8cdf94dc9b4875ff6c43e51440d84f939a45530060c0761093a56d4a1f032`. FreePats publishes this archive and no commit.
 - Licence: CC0 1.0 Universal, https://creativecommons.org/publicdomain/zero/1.0/
-- Changed: shortened to five seconds or less, with new loops or a fade at the end, resampled from 44.1 to 32 kHz, reduced from 16 to 14 bits, encoded as FLAC again. The dying away up to the loop is given back by the app. Tuning and level are corrected by the app.
+- Changed: shortened to five seconds or less, with new loops or a fade at the end, low notes that sink in pitch as they die evened out, resampled from 44.1 to 32 kHz, reduced from 16 to 14 bits, encoded as FLAC again. The dying away up to the loop is given back by the app. Tuning and level are corrected by the app.
 
 ## Recorded acoustic kit
 

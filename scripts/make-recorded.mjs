@@ -54,9 +54,15 @@ function write(name, rate, chans, bits) {
 const top = (x, a = 0, b = x.length) => { let p = 0; for (let i = a; i < Math.min(b, x.length); i++) p = Math.max(p, Math.abs(x[i])); return p; };
 const power = (x, a, b) => { let s = 0; for (let i = a; i < b; i++) s += x[i] * x[i]; return s / (b - a); };
 const dB = (x) => 20 * Math.log10(Math.max(1e-9, x));
+/** The sound between two of its samples, with all of its highs: shakers have little else. */
+function between(x, at) {
+  let s = 0;
+  for (let k = Math.ceil(at - 16); k <= at + 16; k++) { const d = at - k; s += (x[k] ?? 0) * (Math.abs(d) < 1e-9 ? 1 : (Math.sin(Math.PI * d) / (Math.PI * d)) * (0.5 + 0.5 * Math.cos((Math.PI * d) / 16))); }
+  return s;
+}
 /** Loudest 0.2 s as tests/audio/measure.ts has it, for a mono sound that plays on both sides. Worked out at 48 kHz, where the filters are defined. */
 function loudness(chans, rate) {
-  const at48 = chans.map((x) => (rate === 48000 ? x : Float64Array.from({ length: Math.floor((x.length * 48000) / rate) - 2 }, (_, i) => { const p = (i * rate) / 48000, k = Math.floor(p), w = p - k; return x[k] * (1 - w) + x[k + 1] * w; })));
+  const at48 = chans.map((x) => (rate === 48000 ? x : Float64Array.from({ length: Math.floor((x.length * 48000) / rate) }, (_, i) => between(x, (i * rate) / 48000))));
   const both = at48.length === 1 ? [at48[0], at48[0]] : at48, sum = new Float64Array(both[0].length);
   for (const x of both) {
     let a1 = 0, a2 = 0, b1 = 0, b2 = 0, c1 = 0, c2 = 0;
@@ -102,6 +108,23 @@ function trimEnd(chans, rate, floor, most) {
   const fade = Math.round(end * 0.2);
   return chans.map((x) => { const y = x.slice(0, end); for (let i = 0; i < fade; i++) y[end - fade + i] *= 0.5 + 0.5 * Math.cos((Math.PI * (i + 1)) / fade); return y; });
 }
+/**
+ * The lowest notes of the piano, struck hard, sink by up to 23 cents while they die, with all their harmonics, and the
+ * strings of the guitar by a few.
+ * One `tune` cannot put that right, and a loop would hold the lowest of it. So where a note moves by more than
+ * four cents it is read a little faster or slower along the way, which keeps it where it is on average.
+ */
+function steady(x, rate, root, name) {
+  const half = 0.3, secs = x.length / rate, at = [];
+  for (let t = 0.1 + half; t + half < secs; t += 0.25) at.push([t * rate, centsOff(x, rate, root, t - half, t + half)]);
+  const cents = at.map((p) => p[1]), moved = Math.max(...cents) - Math.min(...cents);
+  if (moved <= 4) return x;
+  console.log(name, 'moved by', moved, 'cents, evened out');
+  const mean = cents.reduce((a, b) => a + b, 0) / cents.length, y = [];
+  const off = (p) => { const i = at.findIndex((q) => q[0] > p); if (i === 0) return cents[0]; if (i < 0) return cents.at(-1); const [a, b] = [at[i - 1], at[i]]; return a[1] + ((b[1] - a[1]) * (p - a[0])) / (b[0] - a[0]); };
+  for (let p = 0, step = 1; p < x.length - 1; p += step) { if (y.length % 64 === 0) step = 2 ** ((mean - off(p)) / 1200); y.push(between(x, p)); }
+  return Float64Array.from(y);
+}
 /** The envelope of the sampler can take three seconds to fall by a factor e, and no longer. */
 const SLOWEST = 3 / 10;
 /**
@@ -110,22 +133,39 @@ const SLOWEST = 3 / 10;
  * round. `rate0` is how fast it dies, in nepers a second.
  */
 function holdable(x, rate, loop, rate0) {
-  const r = Math.max(SLOWEST, rate0), [a, b] = loop, y = x.slice(0, b);
+  const r = Math.max(SLOWEST, rate0), [a] = loop, y = x.slice();
   for (let i = 0; i < y.length; i++) y[i] *= Math.exp((Math.min(i, a) / rate) * r);
   return { y, decay: 3 / r };
 }
-/** A loop of its own for a recording that has none, ending at `end` seconds: where the sound is most like what is before its end, blended over 50 ms. */
+/** Samples kept after a loop, the same as those after its start. Browsers convert the rate of a file, and at a bare end they would mix silence into the last ones. */
+const RUN_ON = 64;
+/**
+ * A loop that ends at `end` seconds: it begins where the sound is most like what is before its end, blended over 50 ms.
+ * The loops that come with the piano are not used. They are a few periods long, so they hold the note up to
+ * 23 cents away from its key. These are as long as the recording allows. All their places are even, so
+ * that they are whole samples at 48 kHz too.
+ */
 function findLoop(x, rate, end, r) {
-  const e = Math.round(end * rate), w = Math.round(rate * 0.05), y = x.slice(0, e), low = e - Math.round(rate * 1.1);
+  // A string can beat so that its end is like nothing before it. Then a slightly earlier end is better.
+  const last = Math.min(end, x.length / rate);
+  let best;
+  for (let k = 0; k < 8 && (!k || (last > 2 && best.alike < 0.98)); k++) { const l = loopTo(x, rate, last - k * 0.08, r); if (!best || l.alike > best.alike) best = l; }
+  return best;
+}
+function loopTo(x, rate, end, r) {
+  const e = 2 * Math.floor((end * rate) / 2), w = Math.round(rate * 0.05), y = x.slice(0, e), span = Math.min(1.1, (0.6 * e) / rate), low = e - 2 * Math.round((span * rate) / 2);
   // Even within the loop, or every time round would be a step.
   const even = low - w;
   for (let i = even; i < e; i++) y[i] *= Math.exp(((i - even) / rate) * r);
   let best = -1, at = low;
-  const like = (s, step) => { let ab = 0, aa = 0, bb = 0; for (let i = 0; i < w; i += step) { const p = y[s - w + i], q = y[e - w + i]; ab += p * q; aa += p * p; bb += q * q; } return ab / Math.sqrt(aa * bb); };
-  for (let s = low; s < e - Math.round(rate * 0.25); s++) { const k = like(s, 3); if (k > best) { best = k; at = s; } }
+  // 1 only for the same sound at the same level: two strings beat with each other.
+  const like = (s, step) => { let ab = 0, aa = 0, bb = 0; for (let i = 0; i < w; i += step) { const p = y[s - w + i], q = y[e - w + i]; ab += p * q; aa += p * p; bb += q * q; } return (2 * ab) / (aa + bb); };
+  for (let s = low; s < e - Math.round(rate * Math.min(0.25, span / 2)); s += 2) { const k = like(s, 3); if (k > best) { best = k; at = s; } }
   const alike = like(at, 1);
   for (let i = 0; i < w; i++) { const v = 1 - (i + 1) / w, u = 1 - v; y[e - w + i] = (y[e - w + i] * v + y[at - w + i] * u) / Math.sqrt(u * u + v * v + 2 * alike * u * v); }
-  return { y, loop: [at, e], even, alike };
+  const on = new Float64Array(e + RUN_ON);
+  on.set(y); on.set(y.subarray(at, at + RUN_ON), e);
+  return { y: on, loop: [at, e], even, alike };
 }
 
 // ---------- the instruments ----------
@@ -157,15 +197,14 @@ function levels(parts) {
 function electricPiano() {
   const dir = join(from, 'rhodes'), rate = 32000, list = regions(join(dir, '_jRhodes-mono-looped.sfz')), made = new Map();
   const names = [...new Set(list.map((z) => z.sample))], rootOf = (f) => key(list.find((z) => z.sample === f).pitch_keycenter);
-  const raw = new Map(names.map((f) => [f, read(join(dir, f), rate)[0]]));
+  const raw = new Map(names.map((f) => [f, steady(read(join(dir, f), rate)[0], rate, rootOf(f), f)]));
   for (const f of names) {
     const root = rootOf(f), longest = names.filter((g) => rootOf(g) === root).reduce((a, b) => (raw.get(a).length >= raw.get(b).length ? a : b));
     // The soft recordings are too short to tell how fast the note dies, so the longest of the same key says it for all.
     const long = raw.get(longest), secs = long.length / rate, r = dying(long, rate, Math.min(0.5, secs / 4), secs);
-    const { cut, chans: [x] } = trimFront([raw.get(f)], rate), own = authorsLoop(join(dir, f));
+    const { chans: [x] } = trimFront([raw.get(f)], rate), own = authorsLoop(join(dir, f));
     let y, loop, decay;
-    if (own) { loop = own.map((i) => Math.round((i * rate) / 44100) - cut); ({ y, decay } = holdable(x, rate, loop, r)); }
-    else if (root < 72) { const l = findLoop(x, rate, 3.4, r); loop = l.loop; ({ y, decay } = holdable(l.y, rate, [l.even, l.loop[1]], r)); }
+    if (own || root < 72) { const l = findLoop(x, rate, own ? Infinity : 3.4, r); if (l.alike < 0.97) console.log(f, 'goes round only', round(l.alike, 3), 'alike'); loop = l.loop; ({ y, decay } = holdable(l.y, rate, [l.even, l.loop[1]], r)); }
     else [y] = trimEnd([x], rate, -60, 3);
     made.set(f, { root, x: y, loop, decay, loudAs: x });
   }
@@ -176,9 +215,9 @@ function guitar() {
   const inner = readdirSync(join(from, 'guitar')).find((d) => d.startsWith('EGuitar') && !d.endsWith('.7z')), dir = join(from, 'guitar', inner), rate = 32000, made = new Map();
   const list = regions(join(dir, readdirSync(dir).find((f) => f.endsWith('.sfz'))));
   for (const z of list) {
-    const root = key(z.pitch_keycenter), { chans: [x] } = trimFront(read(join(dir, z.sample), rate), rate);
+    const root = key(z.pitch_keycenter), whole = read(join(dir, z.sample), rate)[0].slice(0, 5.5 * rate), { chans: [x] } = trimFront([root < 66 ? steady(whole, rate, root, z.sample) : whole], rate);
     // Low strings ring on, so they get a loop. High ones have died before one would be needed.
-    if (root < 66) { const end = root < 50 ? 5 : 4.2, r = dying(x, rate, end - 1.5, end), l = findLoop(x, rate, end, r), h = holdable(l.y, rate, [l.even, l.loop[1]], r); made.set(z.sample, { root, x: h.y, loop: l.loop, decay: h.decay, loudAs: x }); }
+    if (root < 66) { const end = root < 50 ? 5 : 4.2, r = dying(x, rate, end - 1.5, end), l = findLoop(x, rate, end, r); console.log(z.sample, 'goes round', round(l.alike, 3), 'alike'); const h = holdable(l.y, rate, [l.even, l.loop[1]], r); made.set(z.sample, { root, x: h.y, loop: l.loop, decay: h.decay, loudAs: x }); }
     else { const [y] = trimEnd([x], rate, -60, 4); made.set(z.sample, { root, x: y, loudAs: y }); }
   }
   return finish('guitar-electric', rate, 14, made, list.map((z) => ({ file: z.sample, lo: key(z.lokey), hi: key(z.hikey) })));
