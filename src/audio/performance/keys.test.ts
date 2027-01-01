@@ -189,12 +189,12 @@ describe('the sustain pedal', () => {
     expect(off(half) + half.play!.release!).toBeLessThan(off(whole) + 0.02); expect(half.play!.pedal).toBe(0.5);
   });
   it('is left alone where the song has one of its own', () => {
-    const base = emptyProject(), track = newTrack('piano', 'Keys'), notes = [60, 64, 67].map((pitch) => makeNote({ pitch, start: 0, dur: 300, vel: 90 }));
+    const base = emptyProject(), track = newTrack('piano', 'Keys'), notes = [60, 64, 67].map((pitch) => makeNote({ pitch, start: 0, dur: 480, vel: 90 }));
     let p = { ...base, performance: newPerformance(3), tracks: [track], sections: [emptySection('A', 2), emptySection('B', 2)] };
     p = setPart(setPart(p, 0, track.id, notes), 1, track.id, notes) as typeof p;
     p = { ...p, sections: p.sections.map((s, i) => (i ? s : { ...s, controls: { [track.id]: [{ tick: 0, control: CONTROL.sustain, value: 1 }, { tick: 1000, control: CONTROL.sustain, value: 0 }] } })) };
     const arr = renderArrangement(p), got = (performed(arr).notes as PerformedNote[]).filter((n) => !n.play!.noise), own = got.filter((n) => n.tick === 0), second = got.filter((n) => n.tick > 0);
-    for (const n of own) expect(n).toMatchObject({ dur: 1000, held: 300, play: { pedal: 1 } });
+    for (const n of own) expect(n).toMatchObject({ dur: 1000, held: 480, play: { pedal: 1 } });
     expect(second).toHaveLength(3); for (const n of second) expect(n.dur).toBeGreaterThan(1000);
   });
   it('knows a change of harmony from the same chord again', () => {

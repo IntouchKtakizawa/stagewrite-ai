@@ -43,7 +43,7 @@ export const organ: Behaviour = {
           n.vel = clamp(same * now ** bend, 0.02, 1);
           play.shift += (part.chance(n, 'contact') * p.contact * t) / 1000;
           const gap = next === undefined ? Infinity : next - n.tick;
-          if (n.held === undefined && p.legato > 0 && n.dur >= gap * 0.7 && n.dur < gap + over) n.dur += (gap + over - n.dur) * Math.min(1, mine * (p.articulation / 100));
+          if (n.held === undefined && p.legato > 0 && n.dur >= gap * 0.7 && n.dur < gap + over) n.dur += (gap + over - n.dur) * Math.min(1, mine * 1);
           // The same key has to come up before it can go down again.
           if (room !== undefined) { const free = room - p.again / 1000 / tempo.spt(n.tick); if (n.dur > free) n.dur = Math.max(Math.min(n.dur, room * 0.5), free); }
           const seconds = tempo.between(n.tick, n.tick + n.dur);
