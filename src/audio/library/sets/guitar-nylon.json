@@ -1,0 +1,59 @@
+{
+ "id": "guitar-nylon",
+ "rev": 1,
+ "name": "Classical guitar",
+ "short": "Nylon",
+ "family": "guitar",
+ "about": "A Raimundo 118 classical guitar, recorded in a room without echo. Each string was recorded by itself, so a note sounds as it does on the string it is played on.",
+ "tags": [
+  "acoustic",
+  "classical",
+  "latin",
+  "folk",
+  "ballad"
+ ],
+ "range": [
+  40,
+  83
+ ],
+ "home": 52,
+ "strings": [
+  40,
+  45,
+  50,
+  55,
+  59,
+  64
+ ],
+ "like": "guitar-nylon",
+ "gm": 24,
+ "limits": "Two loudnesses, with one take of each note. High notes are short, as they are on the instrument. Palm mutes and harmonics were not recorded.",
+ "articulations": [
+  "sustain"
+ ],
+ "layers": 2,
+ "robins": 1,
+ "recordings": 90,
+ "spacing": 2,
+ "bytes": [
+  2661216,
+  8761836,
+  8761836
+ ],
+ "source": {
+  "title": "University of Iowa Musical Instrument Samples: guitar",
+  "author": "Lawrence Fritts, played by Brian Penkrot",
+  "url": "https://theremin.music.uiowa.edu/MISguitar.html",
+  "version": "2011-12-11",
+  "licence": "Iowa MIS",
+  "credit": "University of Iowa Electronic Music Studios",
+  "changes": "Single notes cut from longer takes, every second fret, tuned, shortened, evened out and stored as 16-bit FLAC."
+ },
+ "sound": {
+  "level": 0,
+  "release": 0.16,
+  "sense": 26,
+  "voices": 24,
+  "mono": "string"
+ }
+}

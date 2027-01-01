@@ -1,0 +1,59 @@
+{
+ "id": "guitar-flattop",
+ "rev": 1,
+ "name": "Flat-top steel guitar",
+ "short": "Flat-top",
+ "family": "guitar",
+ "about": "A Martin HD-28 from 2017, a large flat-top guitar with steel strings. A small set: one recording for every third key.",
+ "tags": [
+  "acoustic",
+  "folk",
+  "country",
+  "pop",
+  "small"
+ ],
+ "range": [
+  40,
+  80
+ ],
+ "home": 52,
+ "strings": [
+  40,
+  45,
+  50,
+  55,
+  59,
+  64
+ ],
+ "like": "guitar-clean",
+ "gm": 25,
+ "limits": "Recorded at one loudness, with one take. Low notes last two to five seconds, and high ones about one second.",
+ "articulations": [
+  "sustain"
+ ],
+ "layers": 1,
+ "robins": 1,
+ "recordings": 13,
+ "spacing": 4,
+ "bytes": [
+  982858,
+  982858,
+  982858
+ ],
+ "source": {
+  "title": "Martin HD28 of the Discord SFZ GM Bank",
+  "author": "Jeff Learman",
+  "url": "https://github.com/sfzinstruments/Discord-SFZ-GM-Bank",
+  "version": "7a9c478fe331",
+  "licence": "CC0-1.0",
+  "changes": "Tuned, evened out, faded at the end in place of a loop, and stored as 16-bit FLAC."
+ },
+ "sound": {
+  "level": 0,
+  "release": 0.14,
+  "sense": 20,
+  "dark": 10,
+  "voices": 24,
+  "mono": "string"
+ }
+}

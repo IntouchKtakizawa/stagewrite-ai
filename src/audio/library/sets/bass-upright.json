@@ -1,0 +1,55 @@
+{
+ "id": "bass-upright",
+ "rev": 1,
+ "name": "Upright bass",
+ "short": "Upright",
+ "family": "bass",
+ "about": "An Otto Rubner double bass from 1958, plucked with the fingers. It is tuned in fifths, like a cello an octave lower.",
+ "tags": [
+  "acoustic",
+  "jazz",
+  "folk",
+  "swing",
+  "blues"
+ ],
+ "range": [
+  24,
+  62
+ ],
+ "home": 36,
+ "strings": [
+  24,
+  31,
+  38,
+  45
+ ],
+ "like": "bass",
+ "gm": 32,
+ "articulations": [
+  "sustain"
+ ],
+ "layers": 4,
+ "robins": 4,
+ "recordings": 169,
+ "spacing": 3,
+ "bytes": [
+  664100,
+  2683691,
+  8625347
+ ],
+ "source": {
+  "title": "Meatbass",
+  "author": "Karoryfer Lecolds, played by D. Smolken, recorded by Ludwik Zamenhof",
+  "url": "https://github.com/sfzinstruments/karoryfer.meatbass",
+  "version": "ac9e859564bd",
+  "licence": "CC0-1.0",
+  "changes": "The plucked notes, up to four takes, tuned, shortened, evened out and stored as 16-bit FLAC."
+ },
+ "sound": {
+  "level": 0,
+  "release": 0.16,
+  "sense": 24,
+  "voices": 8,
+  "mono": "all"
+ }
+}

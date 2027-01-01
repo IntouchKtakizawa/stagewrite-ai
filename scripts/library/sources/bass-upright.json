@@ -1,0 +1,689 @@
+{
+ "id": "bass-upright",
+ "source": {
+  "title": "Meatbass",
+  "author": "Karoryfer Lecolds, played by D. Smolken, recorded by Ludwik Zamenhof",
+  "url": "https://github.com/sfzinstruments/karoryfer.meatbass",
+  "version": "ac9e859564bd",
+  "licence": "CC0-1.0",
+  "changes": "The plucked notes, up to four takes, tuned, shortened, evened out and stored as 16-bit FLAC."
+ },
+ "files": {
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c1_vl1_rr1.wav": {
+   "sha256": "21ad00b761c076264ca91f46b657e933dc97aeeb0fce047418c564af33596280",
+   "bytes": 664302
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c1_vl1_rr2.wav": {
+   "sha256": "33da9be619d1acfe231f0af1d8b5a27fc7181bac6a42199696cd069912ab171f",
+   "bytes": 664302
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c1_vl1_rr3.wav": {
+   "sha256": "c68f8c03cb9eaf3ec78b598b6bd140c65c6087ba7edfa6d48bd5b27a28c4d2d4",
+   "bytes": 664302
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/eb1_vl1_rr1.wav": {
+   "sha256": "d032ed374d38320a839b6999f74e6a187f175fca8ed04eb1a98ad10c88c3d21f",
+   "bytes": 611380
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/eb1_vl1_rr2.wav": {
+   "sha256": "362e264f1ed4d61ca4a67f493c5c5b81e17e162a51c78b2819cdfbd1e2ff6c8f",
+   "bytes": 611380
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/eb1_vl1_rr3.wav": {
+   "sha256": "c8dce05182520f5438dc28be644834551c3b677950df073a8015eca273e6a4a1",
+   "bytes": 611380
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/gb1_vl1_rr1.wav": {
+   "sha256": "9a4761663e7af3265352334148fcf39727e91666b8e789e69364d7777326144b",
+   "bytes": 558462
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/gb1_vl1_rr2.wav": {
+   "sha256": "43b610474261d474348b12d136766a24d193eeb56dceb392c6c29d1e1b5908e3",
+   "bytes": 558462
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/gb1_vl1_rr3.wav": {
+   "sha256": "4a1ebd0660b3c2f08e8dd6a27d92c1fd0b9458ae1518ed03e021b6697ecfa8fd",
+   "bytes": 558462
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/a1_vl1_rr1.wav": {
+   "sha256": "4243184192f711620ae93fb9a941e2fe1ce42b73346ba38ec862b2e3d2ba0bba",
+   "bytes": 545232
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/a1_vl1_rr2.wav": {
+   "sha256": "04e43127463496028d4cb88bbe229e4aab0e5a50cfd88e247d4ad0fe6c0c1a2d",
+   "bytes": 545232
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/a1_vl1_rr3.wav": {
+   "sha256": "bb6ebdb377acc3f1b53d5a656b4575a38c23b418d95a488a2a2f01a9480f6404",
+   "bytes": 545232
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c2_vl1_rr1.wav": {
+   "sha256": "a1b6c50c17810bddb06476e606a2b0f8a449e5f6252d6807cbe89058a03ee79d",
+   "bytes": 532000
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c2_vl1_rr2.wav": {
+   "sha256": "e7f825dcf87e4d68847b85a4a00edf364882daf1506d7f7b55afe0b9a5b23077",
+   "bytes": 532000
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c2_vl1_rr3.wav": {
+   "sha256": "4012773fedf7a7217148ff4a02df80636ee212c2f675ae5e38299b7137147266",
+   "bytes": 532000
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/eb2_vl1_rr1.wav": {
+   "sha256": "2e9e567f1663ca710832008a525cf94b906f92067b8d1f80d6b429c3c898d799",
+   "bytes": 532000
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/eb2_vl1_rr2.wav": {
+   "sha256": "cd443cb68c7ab7b0d654286609f68676592b88028a67e66fbf0ab00cf8918c94",
+   "bytes": 532000
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/eb2_vl1_rr3.wav": {
+   "sha256": "3bd764931ae81904eaf50d9c1339c641764cd8b72db521297b581672e2bed2d3",
+   "bytes": 532000
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/gb2_vl1_rr1.wav": {
+   "sha256": "be044116185506b9d7625ce11fd097b22695f59cbd66e787555318fb05c9dd49",
+   "bytes": 532002
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/gb2_vl1_rr2.wav": {
+   "sha256": "cccf791d873f3ee42cdbc5e9b578667509350dab75734175d9666e7934839d99",
+   "bytes": 532002
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/gb2_vl1_rr3.wav": {
+   "sha256": "65b42de580fa63b67f43482b0f80a540ade60ca271027528c7497fd02b363ce4",
+   "bytes": 532002
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/a2_vl1_rr1.wav": {
+   "sha256": "92188892ec6ea6eb06efdb0b5fca50cad4e848196a85eba1d71fbe7c4b61340d",
+   "bytes": 505540
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/a2_vl1_rr2.wav": {
+   "sha256": "ca40f116bae660e03660d5039036ea080bdcd8d297ea9f1143baed8fb1fb88f6",
+   "bytes": 505540
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/a2_vl1_rr3.wav": {
+   "sha256": "342dc97786d63f0a02c5280996af68ecdaf15263429e9266a3f60fbc51966078",
+   "bytes": 505540
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c3_vl1_rr1.wav": {
+   "sha256": "4162ed8d8363c1eef6cf94b67554f54fc0b68e675ba8bfcbd0c23f6e824d5e12",
+   "bytes": 505542
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c3_vl1_rr2.wav": {
+   "sha256": "aef8b0270529c29e4803a338d3f22151e8f42669e158dd881efafb7edb5c94cf",
+   "bytes": 505542
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c3_vl1_rr3.wav": {
+   "sha256": "835b6b1376ad5ec0cf6a39b4720fa3eb33dc4aca345255c09fb764c7d90f8db9",
+   "bytes": 505542
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/eb3_vl1_rr1.wav": {
+   "sha256": "958911ac66b6ac5ed8dfe7f576fc79b735fecfd4fcc4f0e6f150e8a173d94f01",
+   "bytes": 479082
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/eb3_vl1_rr2.wav": {
+   "sha256": "3836546b10c535234b74dbff43d877b810059364737349b9b60ccaa431afba17",
+   "bytes": 479082
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/eb3_vl1_rr3.wav": {
+   "sha256": "d35dbf2a3944de4554ef67e12441f5d62f2f650004173a61b45b19746aaa55c8",
+   "bytes": 479082
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/gb3_vl1_rr1.wav": {
+   "sha256": "3687071fc4cc370ee6cde93ee41c504ac304197e0c4f037bbc04fc49521576be",
+   "bytes": 426162
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/gb3_vl1_rr2.wav": {
+   "sha256": "6069a8657602c5c8f35ee07d5b158a541d74dce87ba21504700a56b626720830",
+   "bytes": 426162
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/gb3_vl1_rr3.wav": {
+   "sha256": "40ec500f552b89e852df0dea77353b4d76e0791594db21859ff563dd6792f80d",
+   "bytes": 426162
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/a3_vl1_rr1.wav": {
+   "sha256": "37827100426cbefed080439a88c583eb23efbf9c98ecc261f3aff992f470268d",
+   "bytes": 386472
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/a3_vl1_rr2.wav": {
+   "sha256": "3e1bb62e1bc559f47c4cbcbfd5f8b05af6aeeedd042f67aaebf8bc9e9a555b09",
+   "bytes": 386472
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/a3_vl1_rr3.wav": {
+   "sha256": "5735cc1863114c321f4b4afa13dcd3527d9d2e596f417c9763cc8f68b0108dbf",
+   "bytes": 386472
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c4_vl1_rr1.wav": {
+   "sha256": "5c62650a57b538a278723a5a67cf8f7df6c1e19c798e187f34f4be89a180e8e2",
+   "bytes": 333550
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c4_vl1_rr2.wav": {
+   "sha256": "f80f48b226509c872a3fb4a55ce1a52c638aa17311c6509d59067626851acd23",
+   "bytes": 333550
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c4_vl1_rr3.wav": {
+   "sha256": "b4a2b750bd17baac1fb003192d1473aba98882e71134dd7718438921e49d628d",
+   "bytes": 333550
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c1_vl2_rr1.wav": {
+   "sha256": "091ab69a4f65af1c88cdc0ae9263df51ab0784a920ef0819298e18b123e30d23",
+   "bytes": 664302
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c1_vl2_rr2.wav": {
+   "sha256": "8b79fbdd14032d6067884aa3bd798c114f92a6b1de85648113717b3d532343ec",
+   "bytes": 664302
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c1_vl2_rr3.wav": {
+   "sha256": "35451b873e8fc229088c9c4f4068c74cd400f659900f5304dfbea3106f2cdb80",
+   "bytes": 664302
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/eb1_vl2_rr1.wav": {
+   "sha256": "2266ba00390b3405827ffc0935ee681093d4355b21a8a1163d6161ab3794d8d9",
+   "bytes": 611380
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/eb1_vl2_rr2.wav": {
+   "sha256": "65140160d85f33ab2effe0134965fe637643554ccf23fefd6837af005ab63398",
+   "bytes": 611380
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/eb1_vl2_rr3.wav": {
+   "sha256": "34dfc83729de73269dae5ee382a5ae7f49f99e97450f1078a40d706d1075eae6",
+   "bytes": 611380
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/gb1_vl2_rr1.wav": {
+   "sha256": "73e3d69fef4c757a8df34dabae15ed66dcb724986810843d6069c6926a2e565a",
+   "bytes": 558462
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/gb1_vl2_rr2.wav": {
+   "sha256": "c2f05b5f11de49fd829086d4c32d9983e569792d9fd0d6a72312c6da1b9b9b18",
+   "bytes": 558462
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/gb1_vl2_rr3.wav": {
+   "sha256": "6830c28f08ce2e96415b2c41c6653970a63da775aeb4fb12ad0111288b0cb536",
+   "bytes": 558462
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/a1_vl2_rr1.wav": {
+   "sha256": "52ad2914e4185cbc60033b5aff2bdb53ed92dc05cbae2e30c7e525f308e83e6b",
+   "bytes": 545232
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/a1_vl2_rr2.wav": {
+   "sha256": "5334e9841bd2078251baedf4efc4e9d549480641b537f684935f46f2c4a69398",
+   "bytes": 545232
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/a1_vl2_rr3.wav": {
+   "sha256": "d43aaa881e661808e6a7792208a2a30acaf7218e395a882fbc62170a93c6abe0",
+   "bytes": 545232
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c2_vl2_rr1.wav": {
+   "sha256": "3585d538ae1c10f0eeb402e33841535071192a01e09930b2697703c7149babbd",
+   "bytes": 532000
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c2_vl2_rr2.wav": {
+   "sha256": "27ef8b02904c11178a7b526bd8bbbf1eb46234a29af15a02e99cdfd25582d0da",
+   "bytes": 532000
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c2_vl2_rr3.wav": {
+   "sha256": "d664319406c702b3facc8d759fb4933b648f31250a353cff7e9c8858d7080fcb",
+   "bytes": 532000
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/eb2_vl2_rr1.wav": {
+   "sha256": "7af31126e4d6cfb9fc1f7aba4e02f39bd4b7a83eced346c6e3f73f067bde6fe4",
+   "bytes": 532000
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/eb2_vl2_rr2.wav": {
+   "sha256": "d69447945d412d883ee8e8b0b9d3ba0b1eb6f37b06ceeb9cd481bde2b44dcb98",
+   "bytes": 532000
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/eb2_vl2_rr3.wav": {
+   "sha256": "e09836897360ab746bebbcdb7381c5a8c9c6b1813649210fdbb8eb56b262eb40",
+   "bytes": 532000
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/gb2_vl2_rr1.wav": {
+   "sha256": "46e3f53eb05a580754da495e455340be01b4e30704fbd19f93dfdacc210cadb4",
+   "bytes": 532002
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/gb2_vl2_rr2.wav": {
+   "sha256": "f8f05a6c6242e22c6e4005d5c9452d9385f0cd5684b6510741cab6613eb6d204",
+   "bytes": 532002
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/gb2_vl2_rr3.wav": {
+   "sha256": "abc072fbd7f46ae284028542fd50bd26e5e8ad7d1e03be94bcc3badb3589a010",
+   "bytes": 532002
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/a2_vl2_rr1.wav": {
+   "sha256": "b32a2c5e22a22ef373e19b3c4593f73b78bcdae37ddab38ff03e612150ee2642",
+   "bytes": 505540
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/a2_vl2_rr2.wav": {
+   "sha256": "40ae99ab6683571f1abf8e6534340e19ca519eb8f3860c1b95f4374161500fa8",
+   "bytes": 505540
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/a2_vl2_rr3.wav": {
+   "sha256": "b56cfcbc61d97a504113de0215e4f83aba04cd9fbf00cd0514c5bb3a88a4caeb",
+   "bytes": 505540
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c3_vl2_rr1.wav": {
+   "sha256": "0903b6e1ab5b89d80a46041446c93df372701f08ed37c70a40ff4f00dcc8755e",
+   "bytes": 505542
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c3_vl2_rr2.wav": {
+   "sha256": "97b437c803af87c596f8bebdb4672f34f868cc58b9c37df3d3ee967d1c78e11c",
+   "bytes": 505542
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c3_vl2_rr3.wav": {
+   "sha256": "f45fcbdca7afc35129c28c338bd0d3420e44dca5c0bf71f06405a86c6cec2638",
+   "bytes": 505542
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/eb3_vl2_rr1.wav": {
+   "sha256": "e712a3a2a37f148c273c5c0d394533c38501ea2241b5c5fcf56de2b0cd6e41ff",
+   "bytes": 479082
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/eb3_vl2_rr2.wav": {
+   "sha256": "f0c1c668ae70ffe749c687eb85276f0e61777f8b4b21043795e4f90f10c553db",
+   "bytes": 479082
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/eb3_vl2_rr3.wav": {
+   "sha256": "94d2e8f335029f93303a613da973e50d749a9aef9e086ae46cd1e74dbe1df114",
+   "bytes": 479082
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/gb3_vl2_rr1.wav": {
+   "sha256": "35a2325ef192ae876de0dd35a251a9f0a80af457ed3dcf4b00cb1dd917c683ba",
+   "bytes": 426162
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/gb3_vl2_rr2.wav": {
+   "sha256": "54baa4ea1b58adc91b7c7db1dd1bb6dcc8afd23b505163ebc6d38f58de37f9fe",
+   "bytes": 426162
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/gb3_vl2_rr3.wav": {
+   "sha256": "846c6aa1d8e881c87de0dc4a685ca93310a5d1d8859af31dabed197478657047",
+   "bytes": 426162
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/a3_vl2_rr1.wav": {
+   "sha256": "df9639319674416d407c97da19bed928ccd840e2900f69f12eb4498ca397d565",
+   "bytes": 386472
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/a3_vl2_rr2.wav": {
+   "sha256": "fac11dee937eacae68caf301573fcf42e2b3249732cc16cb9b6b6bf6ca76d2d3",
+   "bytes": 386472
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/a3_vl2_rr3.wav": {
+   "sha256": "47c4447cc7a6f58b7c49f8835cff553f776947ed04e250d40038c8d05b3b0990",
+   "bytes": 386472
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c4_vl2_rr1.wav": {
+   "sha256": "6996054986683457d155653da7caf32ba02e2c0d3e41010999603ed517031193",
+   "bytes": 333550
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c4_vl2_rr2.wav": {
+   "sha256": "743fb713d186f2ca1da5d8d4e17b9c07f873d21b93db06c608c4ca855a80730c",
+   "bytes": 333550
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c4_vl2_rr3.wav": {
+   "sha256": "9d17616e162f0ee2390b6752282d0517c00cc0ed356f5ada7869164f54929c9f",
+   "bytes": 333550
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c1_vl3_rr1.wav": {
+   "sha256": "6504ca2dba9651695c3eb83299586903dd2d1f631b854b27a69ca525e25e6eae",
+   "bytes": 664302
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c1_vl3_rr2.wav": {
+   "sha256": "ad553bcbb68626841bcde3d5bf8a704eaaf0ba8ed59e9cad6dba4b35c99d187e",
+   "bytes": 664302
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c1_vl3_rr3.wav": {
+   "sha256": "e7b2d60ea2ff89b6ca4a77b2da546541570e726e3462bb10d9805de9634c61d9",
+   "bytes": 664302
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c1_vl3_rr4.wav": {
+   "sha256": "fd84a6fbaa1381a2b9bd2ae2d881917928efb038714936e9748af460dd47eb40",
+   "bytes": 664302
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/eb1_vl3_rr1.wav": {
+   "sha256": "78df6ce0bbd79a034fe68f9256fdbd935531ba511caf0f28214ccec3f37390f0",
+   "bytes": 611380
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/eb1_vl3_rr2.wav": {
+   "sha256": "1fa35a8e5bb009d78730258775838687be5c965df524b5a9315ce8128a869522",
+   "bytes": 611380
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/eb1_vl3_rr3.wav": {
+   "sha256": "487010de6883f6ffc6d79d401ea4902d2177bbc650157f9b038fc38f1b89bf42",
+   "bytes": 611380
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/eb1_vl3_rr4.wav": {
+   "sha256": "daaa6ea544f4f27cd01262bb1629ef96c5333b3729009727d361b8f17a7b3c39",
+   "bytes": 611380
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/gb1_vl3_rr1.wav": {
+   "sha256": "bf60279a41eee281ff045b5c11de65fcbde440fee5aaf09867b7803582e490c4",
+   "bytes": 558462
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/gb1_vl3_rr2.wav": {
+   "sha256": "c8c2e915c27b4917c1cf67c24dbdbff76618e10b7dc9bed5da6fd61c0c301e71",
+   "bytes": 558462
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/gb1_vl3_rr3.wav": {
+   "sha256": "da950703d96e1fc8d050b4bd2ca060171d1dfa1e1cd3d068b0fb718364870a2c",
+   "bytes": 558462
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/gb1_vl3_rr4.wav": {
+   "sha256": "33f2da0fa918acec3be894a638d3a02590c66ebd388d580d801c2caf599bebe0",
+   "bytes": 558462
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/a1_vl3_rr1.wav": {
+   "sha256": "060f2fee87767e2a8b2e87cf194cc971634b07be6886a423108b2b84f5c76146",
+   "bytes": 545232
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/a1_vl3_rr2.wav": {
+   "sha256": "d806d682590ae79e34e874c40aa78807ea8ec0f221e36a1d85d7d18d616e4896",
+   "bytes": 545232
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/a1_vl3_rr3.wav": {
+   "sha256": "a21cebd9c28becc076b5f4832459445b6a3948652267d28f73c77e15cb527df5",
+   "bytes": 545232
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/a1_vl3_rr4.wav": {
+   "sha256": "4f6f21420dfffbe3d71617faf767b16e4adbb2aec5c52b843299b21bcbeca690",
+   "bytes": 545232
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c2_vl3_rr1.wav": {
+   "sha256": "511d55cfa51626a2c2531278a41484e5316c401928a8fbb741c67c3105a1d7c9",
+   "bytes": 532000
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c2_vl3_rr2.wav": {
+   "sha256": "76dc8c819197c8a98552b2ad3185893e653e03505e7297c3bab716916ff355ed",
+   "bytes": 532000
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c2_vl3_rr3.wav": {
+   "sha256": "7848820e7cc1158102a634a09ba08285114d1879eb5e329f518eadf2098af738",
+   "bytes": 532000
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c2_vl3_rr4.wav": {
+   "sha256": "3598d4b294acf77e050d138da4fdf180e354767fc730fa38c2e05d764a129a15",
+   "bytes": 532000
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/eb2_vl3_rr1.wav": {
+   "sha256": "29e3214358f270a2a9b3af48a933888b8ccb37fe28329630137125198f76934d",
+   "bytes": 532000
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/eb2_vl3_rr2.wav": {
+   "sha256": "48d589780d23f89cf56339c8ca26af96a928f98855113bb790adefe339825cf8",
+   "bytes": 532000
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/eb2_vl3_rr3.wav": {
+   "sha256": "0466ded34676c17f0e368074309d5ac3515eba10fd1e9fbf921a9d7294a682f9",
+   "bytes": 532000
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/eb2_vl3_rr4.wav": {
+   "sha256": "b621aa182dfa9d53833cfe4640d7a4a4512652ace4cd9eba6fd10604cfb7d4ab",
+   "bytes": 532000
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/gb2_vl3_rr1.wav": {
+   "sha256": "505ed4bfbab9fd7b15746f9997044a2c56c944028bb49498bd544018ab0affb2",
+   "bytes": 532002
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/gb2_vl3_rr2.wav": {
+   "sha256": "ca4739c9f5433afe711deced81b92337d9b5b52aa143b5f1bef2e4e331a965bd",
+   "bytes": 532002
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/gb2_vl3_rr3.wav": {
+   "sha256": "f10b018ca28e75442d6d19c142a7bd46ddfd82f17a04fc3baf9c01afec2bf50a",
+   "bytes": 532002
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/gb2_vl3_rr4.wav": {
+   "sha256": "cf211c950afb4b2d60d3307edc2871c52218ae56e279d0d2c1a841e4275a7e77",
+   "bytes": 532002
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/a2_vl3_rr1.wav": {
+   "sha256": "8d2e94a4124f0cf9f223a1a74870f5ee45045092614285605d55066c9eadf103",
+   "bytes": 505540
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/a2_vl3_rr2.wav": {
+   "sha256": "6d1e0cafb334501f0d0795e287a56b05531802cbb8aae1d2b213ccf6241911e7",
+   "bytes": 505540
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/a2_vl3_rr3.wav": {
+   "sha256": "e636567fd6b52b0d336207e83546f5c23ebdc546b0fe0a8b4bf666a83ae81a58",
+   "bytes": 505540
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/a2_vl3_rr4.wav": {
+   "sha256": "8eac4c459f81b9adf2fa6080a5cd8dc077e72ee3b8d07b0a705048560eee8ed0",
+   "bytes": 505540
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c3_vl3_rr1.wav": {
+   "sha256": "c1c194a2f0055fa9a283576c2c9c3a9e4502ff29a3c6b7714a0d7ca3f532c19f",
+   "bytes": 505542
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c3_vl3_rr2.wav": {
+   "sha256": "05628f489e1406c5bb8ee03c8ab24241c53b4666470ef467a39470c0fa98d30c",
+   "bytes": 505542
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c3_vl3_rr3.wav": {
+   "sha256": "131bc1f872649c29cc6e377c55769d581718caced3c538a8703c508985d3b02b",
+   "bytes": 505542
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c3_vl3_rr4.wav": {
+   "sha256": "68d534dda78874bf8fc9c3bb0ad13ac159ef4be0e1f5c59f06649d2ede708722",
+   "bytes": 505542
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/eb3_vl3_rr1.wav": {
+   "sha256": "8e86876cd768691872a4ecb250a6d271124f339d7a0f56f3b0e7c88c31450cd9",
+   "bytes": 479082
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/eb3_vl3_rr2.wav": {
+   "sha256": "18e57dc6152431c703e755cd44f14b84318e1643f43d9f75a3f50bddc68687e9",
+   "bytes": 479082
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/eb3_vl3_rr3.wav": {
+   "sha256": "441d24456e564c64ed2def842e9a64b20db734ef08cefba811f61e8243278531",
+   "bytes": 479082
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/eb3_vl3_rr4.wav": {
+   "sha256": "394e420f30f6517c9362925f77256f92216775fdd344fa10819ee2a2ede11d85",
+   "bytes": 479082
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/gb3_vl3_rr1.wav": {
+   "sha256": "58a60623aa3196c24446494131839cf68ef6b762c70f18a34591c506443c15a7",
+   "bytes": 426162
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/gb3_vl3_rr2.wav": {
+   "sha256": "69c065f5ab3f75dd1c638aa083133c2f1998fb71a8f5565dbf68787c7d2065a0",
+   "bytes": 426162
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/gb3_vl3_rr3.wav": {
+   "sha256": "b6eebe6412955e4b7cb62154c13f3432f66ce019782d0cfbf434a9e8175998b6",
+   "bytes": 426162
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/gb3_vl3_rr4.wav": {
+   "sha256": "02c93efef6ff31d83550127f2c4c9443458289ea1507e6d7539caad827fadc1b",
+   "bytes": 426162
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/a3_vl3_rr1.wav": {
+   "sha256": "77d0e30473679840522a16003dfffa1a5a8e6292ca200aabe587af4b5945a85c",
+   "bytes": 386472
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/a3_vl3_rr2.wav": {
+   "sha256": "4321660d578e646aed133c9f7f753b3fa96a110e80816f6a4b557e81d1eb94c5",
+   "bytes": 386472
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/a3_vl3_rr3.wav": {
+   "sha256": "1dfecbf8118525822fe867b264d6c2cbf76ea0b28d7e04c8c02c56cd06751487",
+   "bytes": 386472
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/a3_vl3_rr4.wav": {
+   "sha256": "efbeb0ee42f08b4f819bea2fcbdbcbf821ede2158b29b8554bb5cf76c534f2d5",
+   "bytes": 386472
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c4_vl3_rr1.wav": {
+   "sha256": "317001fb34c2e281a440a023ae59c0cfd0800d5bbd0ebb58fa9da531d5ac8dd2",
+   "bytes": 333550
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c4_vl3_rr2.wav": {
+   "sha256": "c3fdc88662c74709db654b29dfb17a524e7a1468025044b8c847dd731776d9aa",
+   "bytes": 333550
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c4_vl3_rr3.wav": {
+   "sha256": "1d9a8f3073bee7045c975cbf7e15a2b1d5f2bcb1adee815fc239c7d4d2871151",
+   "bytes": 333550
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c4_vl3_rr4.wav": {
+   "sha256": "560dca49ffca748ef61f50c55f5d054528b744efac67e15b3cb9f769caca0f2e",
+   "bytes": 333550
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c1_vl4_rr1.wav": {
+   "sha256": "1f669fea378c72786b4a0e50c1ef20ce3aa5c1c15a54f498bd01cb8cd3f3f649",
+   "bytes": 664302
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c1_vl4_rr2.wav": {
+   "sha256": "0c89d32671eabeae6096bf2e68d622950171aa2fe3ac8753496e01f017cae1cf",
+   "bytes": 664302
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c1_vl4_rr3.wav": {
+   "sha256": "0b682e332dd572e733d46fedc8948f7ee018210c23a916626c83355c226685e3",
+   "bytes": 664302
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/eb1_vl4_rr1.wav": {
+   "sha256": "1a015291a120a9d1424552319fc3429fd2326a79d681be2e972f2ca92d9d3349",
+   "bytes": 611380
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/eb1_vl4_rr2.wav": {
+   "sha256": "5caca9a0ef5e0e689e296612b028b7957e086dfa38cadaa0dc1b478bf8f33850",
+   "bytes": 611380
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/eb1_vl4_rr3.wav": {
+   "sha256": "6c47b40ebbe46d7b429f6269e19271e66122990dba085900549967ccb651067b",
+   "bytes": 611380
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/gb1_vl4_rr1.wav": {
+   "sha256": "ae2e02924a9ba39c6c6beedb3b62b9e9ac7a3273d14a3b190cee2aae81b6ade9",
+   "bytes": 558462
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/gb1_vl4_rr2.wav": {
+   "sha256": "aa77dafb8b1d77fde583b0accb0269056a31ccf60aed0cdb9138dc2f43b4526d",
+   "bytes": 558462
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/gb1_vl4_rr3.wav": {
+   "sha256": "75b86489bde90c6656ce45920b7e354b0f076356dfdae76df65560fb6d2c1a7e",
+   "bytes": 558462
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/a1_vl4_rr1.wav": {
+   "sha256": "dad26c7ad093cf0d1017eed58e5d2d0af2444d8aa7855ec2b2c09133f9c37ca5",
+   "bytes": 545232
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/a1_vl4_rr2.wav": {
+   "sha256": "d0e9f25bae672ddef67f45bafa186dd0db262f787abb401ae9001f4407850cae",
+   "bytes": 545232
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/a1_vl4_rr3.wav": {
+   "sha256": "8957f7b7619bfc44f59dab3e348715e3bc66c059ba5e6a97ca669d3ca10508ee",
+   "bytes": 545232
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c2_vl4_rr1.wav": {
+   "sha256": "8768f1fe1014366d68744f2cbb1afde402fe88e89a6140f86cfc258981182f07",
+   "bytes": 532000
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c2_vl4_rr2.wav": {
+   "sha256": "a78a3002fc7e8ba2207b89a911177dbbfb4ff5367f044c0b91637df48e89decb",
+   "bytes": 532000
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c2_vl4_rr3.wav": {
+   "sha256": "b42cf1502503cd9e0eb3a85fa402a184cf9ebb2218e507491f6d5b02f2c7da41",
+   "bytes": 532000
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/eb2_vl4_rr1.wav": {
+   "sha256": "00e55dcd81719b7e74db500b6d22ece7012e84bdcc4ecd9ef3ca0cd85138982d",
+   "bytes": 532000
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/eb2_vl4_rr2.wav": {
+   "sha256": "17fa8b738a057a01898dd6e5eca4470201b80b6b219b8ce549bbc1ed6ccddebc",
+   "bytes": 532000
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/eb2_vl4_rr3.wav": {
+   "sha256": "cab9556d9e4b9ece8567c0480ddece848d41a59e4a003a884773af56974a85bb",
+   "bytes": 532000
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/gb2_vl4_rr1.wav": {
+   "sha256": "cc0063510aaa80cab2fa0c2f0de8ea28b14e97ab7fbc13e2035e3e49854f46aa",
+   "bytes": 532002
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/gb2_vl4_rr2.wav": {
+   "sha256": "79e8876b14ae42f320e2f5470d76d08ab8f7cdeee8a79cb4cdb6c9b23feb20de",
+   "bytes": 532002
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/gb2_vl4_rr3.wav": {
+   "sha256": "14b2eb0c438c3a0abd8af608c8be6ca4dacc28aa882effd6e7f8f64f822f34f4",
+   "bytes": 532002
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/a2_vl4_rr1.wav": {
+   "sha256": "206b9e2ef31c03dfed0be144383ac043e2064e90b49e7a9ce6ad9e5860e86ed4",
+   "bytes": 505540
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/a2_vl4_rr2.wav": {
+   "sha256": "20dd839ec0bc0a96132d967dde34106a970603e7f94aa1412d46b48b540cf2c9",
+   "bytes": 505540
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/a2_vl4_rr3.wav": {
+   "sha256": "fd603f5e7f9b56132bd73850b9c0fcbf5f765b5487c0b8e71cf99296174c0d2b",
+   "bytes": 505540
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c3_vl4_rr1.wav": {
+   "sha256": "943f5a41eb468a75465a9f6b63b58e5b2668ad04e44f332a38b1cb29918b0e87",
+   "bytes": 505542
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c3_vl4_rr2.wav": {
+   "sha256": "72b1c220870a1f08dba09245be1dcbc93bcfe5f776e7c12c8db35c7e760c2316",
+   "bytes": 505542
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c3_vl4_rr3.wav": {
+   "sha256": "c6d7902b3a1df8744a366265715038e77a47cd701d4bb2cf8defaa0eaea4b341",
+   "bytes": 505542
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/eb3_vl4_rr1.wav": {
+   "sha256": "66656f75bcd28e2ec015b41db1168ceeee782410f991a94ae27a77b719b149db",
+   "bytes": 479082
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/eb3_vl4_rr2.wav": {
+   "sha256": "ae9cc0fe48ebfbaa06cd8f3062141e388340e715d516bc53b7a7a251815b0147",
+   "bytes": 479082
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/eb3_vl4_rr3.wav": {
+   "sha256": "5f99c49a14c9be5f60871bd8d62a86bbef863519f9bcdb8d713be4276a888422",
+   "bytes": 479082
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/gb3_vl4_rr1.wav": {
+   "sha256": "f85f8e2a238bb37d8ecd3429f90636984d1fe1df113cb9d8fe69c1666389fed9",
+   "bytes": 426162
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/gb3_vl4_rr2.wav": {
+   "sha256": "ae19c88a554888c1a6800887584121f413c5db33db2be68dddb545f581f8bded",
+   "bytes": 426162
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/gb3_vl4_rr3.wav": {
+   "sha256": "885435509bb1a2cc07d8db2c7f1eff2adede36162ae1d4dd1a0b34a8c9711a7b",
+   "bytes": 426162
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/a3_vl4_rr1.wav": {
+   "sha256": "074e52f62b413f868f42453e075ce0015ec586cda146bd891bc95a6217ba8e77",
+   "bytes": 386472
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/a3_vl4_rr2.wav": {
+   "sha256": "7dcd21ec91579a31d4ad658c08a05de645e713d674637e1cae3afd8d29e226b9",
+   "bytes": 386472
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/a3_vl4_rr3.wav": {
+   "sha256": "a7ae0e173dd21a041ff8a314e0c367dd2c61eaa729ef5791d58c28b7002aec6a",
+   "bytes": 386472
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c4_vl4_rr1.wav": {
+   "sha256": "add0e5c617aa5f456dea66dd0ebbc0f7726305c6360fa6b53b177fcad2d2353f",
+   "bytes": 333550
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c4_vl4_rr2.wav": {
+   "sha256": "b39e580f895c1fd5eb296be2552d5fdf87431483e8ab350df875476707e5cf57",
+   "bytes": 333550
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.meatbass/ac9e859564bda286ab5ec672d00ff1aa2fef2895/Samples/pizz/c4_vl4_rr3.wav": {
+   "sha256": "c9868ad8a3f026c53c31fad293cb4f33f406f955154242c4285dc3bd9cc9bda9",
+   "bytes": 333550
+  }
+ }
+}

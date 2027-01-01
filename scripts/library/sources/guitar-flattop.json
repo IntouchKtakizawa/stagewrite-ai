@@ -1,0 +1,65 @@
+{
+ "id": "guitar-flattop",
+ "source": {
+  "title": "Martin HD28 of the Discord SFZ GM Bank",
+  "author": "Jeff Learman",
+  "url": "https://github.com/sfzinstruments/Discord-SFZ-GM-Bank",
+  "version": "7a9c478fe331",
+  "licence": "CC0-1.0",
+  "changes": "Tuned, evened out, faded at the end in place of a loop, and stored as 16-bit FLAC."
+ },
+ "files": {
+  "https://raw.githubusercontent.com/sfzinstruments/Discord-SFZ-GM-Bank/7a9c478fe331f94f246d33332f0adedb25bbbe27/Discord%20GM/Melodic/026-Acoustic%20Guitar%20(steel)/MartinGM2_040__E2_1.wav": {
+   "sha256": "3d80eb25aa8cbe8d1d2b5971d42a63df279c5429437df6267422ceef1c75b50f",
+   "bytes": 411982
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/Discord-SFZ-GM-Bank/7a9c478fe331f94f246d33332f0adedb25bbbe27/Discord%20GM/Melodic/026-Acoustic%20Guitar%20(steel)/MartinGM2_043__G2_1.wav": {
+   "sha256": "574f9b934a6965cfbb9eee1db6918a7bc47ea8577c321ac98ff20872e8da42ed",
+   "bytes": 177728
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/Discord-SFZ-GM-Bank/7a9c478fe331f94f246d33332f0adedb25bbbe27/Discord%20GM/Melodic/026-Acoustic%20Guitar%20(steel)/MartinGM2_046_Bb2_1.wav": {
+   "sha256": "aadf19ca38c73473373a22947f49317dbee0c2b58e040e0115801fe57b76d3e6",
+   "bytes": 395872
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/Discord-SFZ-GM-Bank/7a9c478fe331f94f246d33332f0adedb25bbbe27/Discord%20GM/Melodic/026-Acoustic%20Guitar%20(steel)/MartinGM2_049_Db3_1.wav": {
+   "sha256": "bf57a94a18e63c6c7f90c84c6bf08e998a1ea7e0b8bf1a6a09d31bed77e4a2c7",
+   "bytes": 236312
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/Discord-SFZ-GM-Bank/7a9c478fe331f94f246d33332f0adedb25bbbe27/Discord%20GM/Melodic/026-Acoustic%20Guitar%20(steel)/MartinGM2_052__E3_1.wav": {
+   "sha256": "e2ee2b611260e25bd6dacf00dbe5b3b8c7e5f69cc2cc252461af98025dd284fe",
+   "bytes": 325112
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/Discord-SFZ-GM-Bank/7a9c478fe331f94f246d33332f0adedb25bbbe27/Discord%20GM/Melodic/026-Acoustic%20Guitar%20(steel)/MartinGM2_055__G3_1.wav": {
+   "sha256": "694679709136628e7b807a8059a10e4264af8123bf5fc819e9761c4e0e563f29",
+   "bytes": 204714
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/Discord-SFZ-GM-Bank/7a9c478fe331f94f246d33332f0adedb25bbbe27/Discord%20GM/Melodic/026-Acoustic%20Guitar%20(steel)/MartinGM2_058_Bb3_1.wav": {
+   "sha256": "cdacb0918cbe4c2e8da3324f559d94b2be11c3614be6c5da0b7654373e842080",
+   "bytes": 305722
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/Discord-SFZ-GM-Bank/7a9c478fe331f94f246d33332f0adedb25bbbe27/Discord%20GM/Melodic/026-Acoustic%20Guitar%20(steel)/MartinGM2_061_Db4_1.wav": {
+   "sha256": "81c1ea3bdd795d7e91b369f47001757ab3e6f82da0aeb4486da9032451cae958",
+   "bytes": 259044
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/Discord-SFZ-GM-Bank/7a9c478fe331f94f246d33332f0adedb25bbbe27/Discord%20GM/Melodic/026-Acoustic%20Guitar%20(steel)/MartinGM2_064__E4_1.wav": {
+   "sha256": "1ce5ce765892d3f557cd3c47c7fbba9ac866765d10fe342cb03e00b8be0ee412",
+   "bytes": 177692
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/Discord-SFZ-GM-Bank/7a9c478fe331f94f246d33332f0adedb25bbbe27/Discord%20GM/Melodic/026-Acoustic%20Guitar%20(steel)/MartinGM2_068_Ab4_1.wav": {
+   "sha256": "85595b30c7d2fcca30186a3539ca401c4e551e4ca6506c72c26c291a8d333701",
+   "bytes": 154032
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/Discord-SFZ-GM-Bank/7a9c478fe331f94f246d33332f0adedb25bbbe27/Discord%20GM/Melodic/026-Acoustic%20Guitar%20(steel)/MartinGM2_071__B4_1.wav": {
+   "sha256": "5278514d5a99ba1871c2a5035335219740d759cc6553a06eb54d82742ae052f3",
+   "bytes": 114170
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/Discord-SFZ-GM-Bank/7a9c478fe331f94f246d33332f0adedb25bbbe27/Discord%20GM/Melodic/026-Acoustic%20Guitar%20(steel)/MartinGM2_074__D5_1.wav": {
+   "sha256": "272f34deb22bc1ddc17f01c65b34016a6bc519bacf912aa57aecad827ff2f0da",
+   "bytes": 83530
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/Discord-SFZ-GM-Bank/7a9c478fe331f94f246d33332f0adedb25bbbe27/Discord%20GM/Melodic/026-Acoustic%20Guitar%20(steel)/MartinGM2_077__F5_1.wav": {
+   "sha256": "981d8956ffde9ec5b045a3ddf563d3802957e6845079540cf4958797060c415a",
+   "bytes": 137676
+  }
+ }
+}
