@@ -24,7 +24,7 @@ it('offers level, place and every control of an effect', () => {
   expect(targetsOf(p, 'master').some((t) => t.id === 'pan')).toBe(false);
   // A noise that was learned has no lines, its controls do.
   const noisy = targetsOf(addInserts(newProject(), 'chords', [newInsert('denoise')]), 'chords').filter((t) => t.id.startsWith('fx:')).map((t) => t.id.split(':')[2]);
-  expect(noisy).toEqual(['reduce', 'sense', 'smooth', 'hear']);
+  expect(noisy).toEqual(['~on', '~mix', 'reduce', 'sense', 'smooth', 'hear']);
   const target = ids.find((t) => t.id.endsWith(':cutoff'))!.id, q = addLane(p, 'chords', target), l = laneOf(q, 'chords', target)!;
   expect(valueText(q, 'chords', target, 1)).toMatch(/Hz/); expect(valueText(q, 'chords', 'volume', 1)).toBe('0.0 dB'); expect(valueText(q, 'chords', 'pan', 0)).toBe('100 left');
   expect(laneOf(addPoint(q, l.id, 960, 0.2), 'chords', target)!.points).toHaveLength(2);

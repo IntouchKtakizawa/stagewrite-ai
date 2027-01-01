@@ -115,6 +115,8 @@ export interface Insert {
   on: boolean;
   /** Values in their own units, by parameter id. What is missing has its default. */
   params: Record<string, number>;
+  /** How much of the effect is heard beside its own unprocessed input, 0..1. Missing is all of it, and then nothing is added to the path. */
+  mix?: number;
   /** An impulse response or another file the effect needs. */
   asset?: string;
   /** Channel whose sound moves this effect instead of its own. Taken after that channel's effects and before its fader, so it also works muted. */
@@ -122,6 +124,12 @@ export interface Insert {
   /** State of a hosted plugin, as the plugin gave it. */
   state?: unknown;
 }
+
+/**
+ * What every effect has, whatever its type: `fx:<insert id>:` and one of these names the blend with its input and
+ * the switch. No control of an effect can be meant by them, because those are called by letters and digits.
+ */
+export const BLEND = '~mix', SWITCH = '~on';
 
 /** One control that a macro moves, between two places on the way of its knob, 0..1. `from` may be above `to`. */
 export interface MacroMap { insert: string; param: string; from: number; to: number }
@@ -245,7 +253,7 @@ export interface PatternBlock { id: string; trackId: string; patternId: string; 
 export type Curve = 'linear' | 'smooth' | 'hold' | 'slow' | 'fast';
 export const CURVES: readonly Curve[] = ['linear', 'smooth', 'hold', 'slow', 'fast'];
 export interface AutoPoint { id: string; tick: number; /** 0..1 across the range of the target. */ value: number; curve: Curve }
-/** `target` is volume, pan, `fx:<insert id>:<param>`, `send:<bus id>` or `inst:<param>`. */
+/** `target` is volume, pan, mute, `fx:<insert id>:<param>` with BLEND and SWITCH for what every effect has, `send:<bus id>` or `inst:<param>`. */
 export interface AutomationLane { id: string; channel: string; target: string; on: boolean; points: AutoPoint[] }
 
 export interface Marker { id: string; tick: number; name: string }
@@ -339,6 +347,9 @@ export function parseInsert(x: unknown): Insert | null {
   const out: Insert = { id: id(x.id), type, on: bool(x.on, true), params: parseParams(x.params) };
   const asset = safeId(x.asset);
   if (asset) out.asset = asset;
+  // All of it is the same as no blend at all, and is not kept.
+  const mix = num(x.mix);
+  if (mix !== undefined && mix < 1) out.mix = Math.max(0, mix);
   const side = safeId(x.side);
   if (side && side !== 'master') out.side = side;
   // Plugins may keep whatever they like, as long as it stays a reasonable size.

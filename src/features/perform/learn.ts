@@ -3,9 +3,12 @@
 import { useSyncExternalStore } from 'react';
 import { effectOf } from '../../audio/fx/registry';
 import { fromUnit } from '../../audio/fx/types';
-import { channelName, setChannelPan, setInsertParams, setSend, stripOf, targetExists, targetValue } from '../../state/mixer';
-import type { Project, ProjectApi } from '../../state/project';
-import { setFader } from '../../state/stacks';
+import { channelName, setChannelPan, setInsertMix, setInsertOn, setInsertParams, setSend, stripOf, targetExists, targetValue } from '../../state/mixer';
+import { movable } from '../../audio/instruments';
+import { BLEND, SWITCH } from '../../state/daw';
+import { updateTrack, type Project, type ProjectApi } from '../../state/project';
+import { withParam } from '../instruments/params';
+import { isOn, setFader, setMany } from '../../state/stacks';
 import { CONTROL } from '../../state/schema';
 import { heightOf, targetsOf, valueAt } from '../arrange/automation';
 import { lineNow, moveControl } from '../mixer/useAutomation';
@@ -44,7 +47,7 @@ export const withLink = (links: readonly Link[], l: Link, exists: (a: Address) =
 
 export function addressName(p: Project, a: Address): string {
   const t = targetsOf(p, a.channel).find((x) => x.id === a.target);
-  return `${channelName(p, a.channel)}: ${t ? (a.target.startsWith('fx:') ? `${t.group}, ${t.name}` : t.name) : a.target.split(':').at(-1)}`;
+  return `${channelName(p, a.channel)}: ${t ? (/^(fx|inst):/.test(a.target) ? `${t.group}, ${t.name}` : t.name) : a.target.split(':').at(-1)}`;
 }
 
 /** Put a control where a knob stands, 0..1 of its way. */
@@ -53,6 +56,13 @@ export function moveTo(p: Project, { channel, target }: Address, height: number)
   if (target === 'volume') return setFader(p, [channel], channel, value);
   if (target === 'pan') return setChannelPan(p, channel, Math.abs(value - 0.5) < 0.006 ? 0 : value * 2 - 1);
   if (kind === 'send') return setSend(p, channel, id, { level: value });
+  if (target === 'mute') return isOn(p, channel, 'mute') === value >= 0.5 ? p : setMany(p, [channel], 'mute', value >= 0.5);
+  if (kind === 'inst') {
+    const t = p.tracks.find((x) => x.id === channel), d = movable(t?.patch).find((x) => x.id === id);
+    return t?.patch && d ? updateTrack(p, channel, { patch: withParam(t.patch, d, tidy(d, fromUnit(d, value))) }) : p;
+  }
+  if (param === BLEND) return setInsertMix(p, id, value);
+  if (param === SWITCH) return setInsertOn(p, id, value >= 0.5);
   const d = effectOf(stripOf(p, channel).inserts.find((i) => i.id === id)?.type ?? '')?.params.find((x) => x.id === param);
   return d ? setInsertParams(p, id, { [param]: tidy(d, fromUnit(d, value)) }) : p;
 }

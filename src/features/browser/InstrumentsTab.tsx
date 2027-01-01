@@ -144,7 +144,7 @@ export function InstrumentsTab() {
         )}
       </div>
 
-      {advanced && track && track.kind !== 'audio' && track.patch && <TrackSound key={track.id} name={track.name} patch={track.patch} onChange={(patch, gesture) => api.update((now) => updateTrack(now, track.id, { patch }), { key: `patch-${track.id}-${gesture}` })} drums={track.kind === 'drum'} />}
+      {advanced && track && track.kind !== 'audio' && track.patch && <TrackSound key={track.id} channel={track.id} name={track.name} patch={track.patch} onChange={(patch, gesture) => api.update((now) => updateTrack(now, track.id, { patch }), { key: `patch-${track.id}-${gesture}` })} drums={track.kind === 'drum'} />}
     </div>
   );
 }
@@ -168,12 +168,12 @@ function OwnInstrument() {
   );
 }
 
-function TrackSound({ name, patch, onChange, drums }: { name: string; patch: NonNullable<Entry['patch']>; onChange: Parameters<typeof PatchPanel>[0]['onChange']; drums: boolean }) {
+function TrackSound({ channel, name, patch, onChange, drums }: { channel: string; name: string; patch: NonNullable<Entry['patch']>; onChange: Parameters<typeof PatchPanel>[0]['onChange']; drums: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <section className="inst-track" aria-label={`Sound of ${name}`}>
       <h2><button type="button" aria-expanded={open} onClick={() => setOpen(!open)}><IconChevron size={13} /><span>{name}</span><small>{patch.name}</small></button></h2>
-      {open && <div className="inst-panel"><PatchPanel patch={patch} onChange={onChange} />{drums && <button type="button" className="btn" onClick={() => showEditor('drums')}>Open the drum studio</button>}{patch.type === 'zones' && <button type="button" className="btn" onClick={() => showEditor('sampler')}>Edit its parts</button>}</div>}
+      {open && <div className="inst-panel"><PatchPanel patch={patch} channel={channel} onChange={onChange} />{drums && <button type="button" className="btn" onClick={() => showEditor('drums')}>Open the drum studio</button>}{patch.type === 'zones' && <button type="button" className="btn" onClick={() => showEditor('sampler')}>Edit its parts</button>}</div>}
     </section>
   );
 }

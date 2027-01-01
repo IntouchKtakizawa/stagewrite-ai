@@ -1,7 +1,8 @@
 // Runs plugins of the Web Audio Modules 2 format as effects. Loaded only when a song has one.
 import type { WamNode, WebAudioModule } from '@webaudiomodules/api';
-import type { Insert } from '../../state/daw';
+import { SWITCH, type Insert } from '../../state/daw';
 import type { FxNode } from '../fx/host';
+import { asIs, gang, rest } from '../fx/gang';
 import { fillParams } from '../fx/types';
 import { pluginOf, type PluginEffect } from './catalogue';
 import { PluginDrive } from './drive';
@@ -71,12 +72,13 @@ export function pluginNode(ctx: BaseAudioContext, i: Insert, failed: (message: s
   (node as unknown as AudioWorkletNode).onprocessorerror = () => failed('The plugin stopped working');
   guard.port.onmessage = () => failed('The plugin put out a broken signal');
 
-  const drive = new PluginDrive(node as never, () => ctx.currentTime), heldBefore = new Set<string>();
+  const drive = new PluginDrive(node as never, () => ctx.currentTime), heldBefore = new Set<string>(), turn = gang(ctx, [[wet.gain, asIs], [dry.gain, rest]], true);
   let on = i.on, now = start, state = i.state, open: Element | null = null;
   return {
     input, output, latency,
     apply(next, held) {
-      if (next.on !== on) { on = next.on; dry.gain.setTargetAtTime(on ? 0 : 1, ctx.currentTime, 0.005); wet.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.005); }
+      if (held.has(SWITCH)) heldBefore.add(SWITCH);
+      else if (heldBefore.delete(SWITCH) || next.on !== on) { on = next.on; turn.cancelScheduledValues(0); dry.gain.setTargetAtTime(on ? 0 : 1, ctx.currentTime, 0.005); wet.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.005); }
       const restored = next.state !== undefined && !same(next.state, state);
       if (restored) void node.setState(next.state as never);
       state = next.state;
@@ -90,7 +92,7 @@ export function pluginNode(ctx: BaseAudioContext, i: Insert, failed: (message: s
       now = values;
       if (Object.keys(send).length) void node.setParameterValues(valuesFor(send));
     },
-    param(id) { const d = effect.params.find((x) => x.id === id); return d ? drive.param(id, d.min, d.max, now[id]) : null; },
+    param(id) { if (id === SWITCH) return turn; const d = effect.params.find((x) => x.id === id); return d ? drive.param(id, d.min, d.max, now[id]) : null; },
     watch: () => () => {},
     // An answer comes back only after everything sent before it has arrived.
     async settle() { drive.flush(); await node.getCompensationDelay(); },
@@ -103,7 +105,7 @@ export function pluginNode(ctx: BaseAudioContext, i: Insert, failed: (message: s
         // The plugin has these already, so they are not sent back to it.
         for (const d of effect.params) if (!heldBefore.has(d.id)) now = { ...now, [d.id]: params[d.id] };
         state = kept;
-        return { params, state: kept, held: [...heldBefore] };
+        return { params, state: kept, held: [...heldBefore].filter((id) => id !== SWITCH) };
       },
     },
     dispose() {

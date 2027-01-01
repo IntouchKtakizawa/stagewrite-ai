@@ -4,7 +4,7 @@ import { fillParams, type ParamDef } from '../fx/types';
 import type { Voice } from '../voices';
 import type { PatchNote } from './types';
 import { crossfaded, readySound, reversed } from './sounds';
-import { admit, glideFrom, levelAt, makePatchVoice, rise } from './voice';
+import { admit, CENTRE_HZ, glideFrom, levelAt, makePatchVoice, rise, Ties } from './voice';
 
 const OFF_ON = ['Off', 'On'] as const;
 
@@ -41,6 +41,16 @@ export function filterIfNeeded(ctx: BaseAudioContext, from: AudioNode, type: 'lo
   if (type === 'lowpass' ? hz >= Math.min(19999, ctx.sampleRate * 0.45) : hz <= 20.5) return from;
   const f = ctx.createBiquadFilter();
   f.type = type; f.frequency.value = Math.min(hz, ctx.sampleRate * 0.45); f.Q.value = -3;
+  from.connect(f);
+  return f;
+}
+
+/** The same filter when a line moves it. It is there also while it is open, because a note may sound for longer than that. */
+function ledFilter(ctx: BaseAudioContext, from: AudioNode, type: 'lowpass' | 'highpass', hz: number, ties: Ties): AudioNode {
+  if (!ties.has(type)) return filterIfNeeded(ctx, from, type, hz);
+  const f = ctx.createBiquadFilter();
+  f.type = type; f.frequency.value = CENTRE_HZ; f.Q.value = -3;
+  ties.tie(type, 1, f.detune);
   from.connect(f);
   return f;
 }
@@ -98,8 +108,10 @@ export function samplerVoice(ctx: BaseAudioContext, dest: AudioNode, patch: Samp
   amp.gain.value = 0;
   const shape = { attack: p.attack, decay: p.decay, sustain: p.sustain, release: p.release };
   rise(amp.gain, n.time, shape, offset);
-  let head: AudioNode = filterIfNeeded(ctx, src, 'lowpass', p.lowpass);
-  head = filterIfNeeded(ctx, head, 'highpass', p.highpass);
+  if (p.sustain < 0.0005 && levelAt(shape, offset) < 1e-4 && offset > p.attack) return null;
+  const ties = new Ties(n.led);
+  let head: AudioNode = ledFilter(ctx, src, 'lowpass', p.lowpass, ties);
+  head = ties.level(ledFilter(ctx, head, 'highpass', p.highpass, ties));
   head.connect(amp).connect(gate);
   // The part that is played may stop in the middle of the sound, so its end is always faded for a moment.
   const edge = ctx.createGain();
@@ -107,7 +119,6 @@ export function samplerVoice(ctx: BaseAudioContext, dest: AudioNode, patch: Samp
   // Bent down it takes longer to get to its end, so how much of it is played says when it is over, not the clock.
   const free = !loops && !!n.slack, end = n.time + seconds * (free ? n.slack! : 1);
   if (!loops) { edge.gain.setValueAtTime(1, Math.max(n.time, end - 0.003)); edge.gain.linearRampToValueAtTime(0, end); }
-  if (p.sustain < 0.0005 && levelAt(shape, offset) < 1e-4 && offset > p.attack) return null;
-  return makePatchVoice(ctx, dest, { tail: edge, sources: [src], gates: [{ gain: gate.gain, release: p.release }], end, oneShot, begin: (_s, t) => { if (free) src.start(t, into, to - into); else src.start(t, into); }, bends: { detunes: [], speeds: [{ param: src.playbackRate, rate }] } },
+  return makePatchVoice(ctx, dest, { tail: edge, sources: [src], gates: [{ gain: gate.gain, release: p.release }], end, oneShot, begin: (_s, t) => { if (free) src.start(t, into, to - into); else src.start(t, into); }, bends: { detunes: [], speeds: [{ param: src.playbackRate, rate }] }, ties },
     n.time, n.time + n.dur, velocityGain(n.vel, p.velocity) * 10 ** (p.gain / 20), p.pan);
 }

@@ -10,6 +10,7 @@ import { prepareSynth, startSynth } from './synth';
 import type { PatchNote } from './types';
 
 export type { PatchNote } from './types';
+export { liveOf, movable, paramsOf } from './automate';
 export { SAMPLER_PARAMS } from './sampler';
 export { prepareSynth, synthParams } from './synth';
 

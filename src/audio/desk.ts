@@ -5,20 +5,30 @@
 //   clips ─────────┴ input ─ effects ─┬─ line ─ fader ─ pan ─┬─ out ─ bus or master
 //                                     └─ pre-fader sends     └─ sends
 //
+// An effect that is blended has its input beside it, as late as the effect is. A channel whose mute is moved by
+// a line has one more gain between the effects and all that follows, pre-fader sends included.
+//
 // Effects may answer late (see `latency`). Every connection is held back until it lines up with the
 // latest one that ends in the same place, so parallel paths never smear.
 import { pluginOf } from './plugins/catalogue';
-import type { AutomationLane, ChannelStrip, Insert } from '../state/daw';
-import { EMPTY_STRIP } from '../state/daw';
-import { laneRamps, laneValue } from './automation';
+import type { AutomationLane, ChannelStrip, Insert, Patch } from '../state/daw';
+import { BLEND, EMPTY_STRIP, SWITCH } from '../state/daw';
+import { laneRamps, laneSwitches, laneValue } from './automation';
 import { effectOf } from './fx/registry';
 import type { Driven } from './plugins/drive';
 import { fxReady, makeFx, prepareFx, type FxNode } from './fx/host';
+import { asIs, gang, rest } from './fx/gang';
 import { fromUnit } from './fx/types';
+import { liveOf, movable, type Live } from './instruments/automate';
+import type { Led } from './instruments/types';
 import type { DeskSpec } from './mix';
 import { buildMaster, MASTER_LATENCY, warmUp, type ChannelMix } from './master';
 
 interface Wire { send: string | null; pre: boolean; gain: GainNode; delay: DelayNode | null; /** Last level asked for. */ level?: number; /** A line was moving it. */ held?: boolean }
+/** An effect beside its own unprocessed input. */
+interface Blend { fx: FxNode; input: GainNode; wait: DelayNode | null; dry: GainNode; wet: GainNode; output: GainNode; /** When the input beside it has arrived. */ ready: number; /** Last share asked for, or undefined while a line moves it. */ mix?: number; move: Driven }
+/** What lines do with the knobs of an instrument: a signal for each that notes lean on while they sound. */
+interface Knob { source: ConstantSourceNode; live: Live; /** Where it stands without a line. */ rest?: number }
 interface Channel {
   id: string;
   /** Where the built-in voices go in. */
@@ -27,6 +37,10 @@ interface Channel {
   /** What `input` was last set to: the trim of the channel, below zero when it is turned upside down. */
   level?: number;
   fx: Map<string, FxNode>;
+  blends: Map<string, Blend>;
+  /** Opened and closed by a line that mutes the channel, and there from the first time it has one. */
+  gate: GainNode | null; shut: boolean;
+  knobs: Map<string, Knob>;
   /** Order the effects are connected in now, or '' when they are not. */
   chain: string;
   line: GainNode;
@@ -72,7 +86,12 @@ export class Desk {
   /** Parameters that lines are moving, by channel. */
   private held = new Map<string, Set<string>>();
   /** Controls that a hand is moving. They follow it, and neither their line nor their place in the song. */
-  private hands = new Map<string, Pick<AutomationLane, 'channel' | 'target'>>();
+  private hands = new Map<string, Pick<AutomationLane, 'channel' | 'target'> & { value: number }>();
+  /** Channels with a knob that a line has taken since anyone asked. Notes that sound there do not lean on it yet. */
+  private joining = new Set<string>();
+  joined(): Set<string> { const ids = this.joining; this.joining = new Set(); return ids; }
+  /** Where the lines have been followed to, for notes that are played by hand. */
+  private reached = 0;
   private failed = new Map<string, string>();
   /** Called with the id of an effect that had to be taken out of the path, and why. */
   onFailure: ((insert: string, message: string) => void) | null = null;
@@ -99,11 +118,13 @@ export class Desk {
     // An effect that failed over its file gets another chance when it is given another one.
     if (this.failed.size) { const files = new Map(Object.values(old.strips).flatMap((s) => s.inserts).map((i) => [i.id, i.asset])); for (const i of this.inserts) if (files.has(i.id) && files.get(i.id) !== i.asset) this.failed.delete(i.id); }
     if (!fxReady(this.ctx, this.inserts)) void this.prepare().then(() => { if (this.spec === spec) this.apply(spec); }, () => { for (const i of this.inserts) this.fail(i.id, 'The effects could not be loaded'); });
+    const before = this.held;
     this.held = new Map();
     for (const l of [...this.lanes, ...this.hands.values()]) {
       const set = this.held.get(l.channel) ?? new Set<string>();
       set.add(l.target);
       this.held.set(l.channel, set);
+      if (l.target.startsWith('inst:') && !before.get(l.channel)?.has(l.target)) { const patch = spec.patches?.[l.channel]; if (patch && liveOf(patch, l.target.slice(5))) this.joining.add(l.channel); }
     }
     this.measure();
     if (this.tail?.style !== spec.master.style) {
@@ -160,7 +181,7 @@ export class Desk {
     if (c) return c;
     const { ctx } = this, make = () => ctx.createGain();
     const input = id === MASTER ? this.sum : make();
-    c = { id, entry: input, input, fx: new Map(), chain: '-', line: make(), gain: make(), pan: ctx.createStereoPanner(), wires: [], wiring: '', stereo: false, hold: null, after: input, tap: null, keys: new Map() };
+    c = { id, entry: input, input, fx: new Map(), blends: new Map(), gate: null, shut: false, knobs: new Map(), chain: '-', line: make(), gain: make(), pan: ctx.createStereoPanner(), wires: [], wiring: '', stereo: false, hold: null, after: input, tap: null, keys: new Map() };
     // A new channel starts at its level; only later changes glide.
     const m = this.mix[id];
     if (m && id !== MASTER) { c.gain.gain.value = m.gain; c.pan.pan.value = m.pan; }
@@ -201,7 +222,7 @@ export class Desk {
     }
     const heldFx = new Map<string, Set<string>>();
     for (const t of held) if (t.startsWith('fx:')) { const [, insert, param] = t.split(':'); heldFx.set(insert, (heldFx.get(insert) ?? new Set()).add(param)); }
-    const nodes: FxNode[] = [], wanted = new Set<string>();
+    const nodes: { fx: FxNode; blend?: Blend }[] = [], wanted = new Set<string>();
     for (const i of s.inserts) {
       if (this.failed.has(i.id)) continue;
       const key = `${i.id} ${i.type} ${i.asset ?? ''}`;
@@ -211,33 +232,71 @@ export class Desk {
         if (!n) continue;
         c.fx.set(key, n);
       }
-      n.apply(i, heldFx.get(i.id) ?? NOTHING);
+      const moved = heldFx.get(i.id) ?? NOTHING;
+      n.apply(i, moved);
       wanted.add(key);
-      nodes.push(n);
+      nodes.push({ fx: n, blend: this.blend(c, key, n, i.mix ?? 1, moved.has(BLEND)) });
     }
     // Buses and the master are lined up by the wires that lead to them. Other channels wait by themselves.
     const wait = c.id === MASTER || this.spec.buses.some((b) => b.id === c.id) ? 0 : this.arrival.get(c.id) ?? 0;
-    const chain = `${wait} ${[...wanted].join('|')}`;
+    const muting = held.has('mute'), gated = (muting || !!c.gate) && c.id !== MASTER, chain = `${wait} ${gated} ${[...wanted].map((k) => (c.blends.has(k) ? `${k} blended` : k)).join('|')}`;
     if (chain !== c.chain) {
       c.chain = chain;
       c.input.disconnect();
       for (const [key, n] of c.fx) { n.output.disconnect(); if (!wanted.has(key)) { n.dispose(); c.fx.delete(key); } }
+      for (const [key, b] of c.blends) { b.output.disconnect(); if (!wanted.has(key)) { for (const x of [b.input, b.wait, b.dry, b.wet]) x?.disconnect(); c.blends.delete(key); } }
       c.hold?.disconnect();
       c.hold = wait ? ctx.createDelay(Math.max(1, wait + 0.1)) : null;
       let at: AudioNode = c.input;
       if (c.hold) { c.hold.delayTime.value = wait; at.connect(c.hold); at = c.hold; }
-      for (const n of nodes) { at.connect(n.input); at = n.output; }
-      at.connect(c.line);
+      for (const { fx, blend } of nodes) if (blend) { at.connect(blend.input); fx.output.connect(blend.wet); at = blend.output; } else { at.connect(fx.input); at = fx.output; }
       c.after = at;
-      if (c.tap) at.connect(c.tap);
+      c.gate?.disconnect();
+      if (gated) { c.gate ??= ctx.createGain(); at.connect(c.gate); at = c.gate; }
+      at.connect(c.line);
+      if (c.tap) c.after.connect(c.tap);
       c.wiring = '';
     }
     if (c.volumeHeld !== undefined && c.volumeHeld !== held.has('volume')) this.handOver(c, held.has('volume'));
     c.volumeHeld = held.has('volume');
     if (c.panHeld && !held.has('pan')) { c.pan.pan.cancelScheduledValues(0); c.pan.pan.value = this.mix[c.id]?.pan ?? 0; }
     c.panHeld = held.has('pan');
-    if (c.id !== MASTER) this.wire(c, s, c.after, held);
+    // Without its line the gate stays, and is open. To take it out again would be heard.
+    if (c.gate && c.shut && !muting) { c.gate.gain.cancelScheduledValues(0); c.gate.gain.setTargetAtTime(1, ctx.currentTime, 0.005); }
+    c.shut = muting;
+    if (c.id !== MASTER) this.wire(c, s, c.gate ?? c.after, held);
     this.listen(c, s);
+    this.restKnobs(c, held);
+  }
+
+  /**
+   * The input of an effect beside it. It is made when a song first asks for less than all of the effect, and then
+   * stays as long as the effect does: taking it out again would be heard, and all the way up it changes nothing.
+   */
+  private blend(c: Channel, key: string, fx: FxNode, mix: number, moved: boolean): Blend | undefined {
+    const { ctx } = this, now = ctx.currentTime;
+    let b = c.blends.get(key);
+    if (!b) {
+      if (mix >= 1 && !moved) return undefined;
+      const [input, dry, wet, output] = [0, 0, 0, 0].map(() => ctx.createGain());
+      input.channelCount = 2; input.channelCountMode = 'explicit';
+      input.connect(fx.input);
+      const wait = fx.latency ? ctx.createDelay(Math.max(1, fx.latency + 0.1)) : null;
+      if (wait) { wait.delayTime.value = fx.latency; input.connect(wait).connect(dry); } else input.connect(dry);
+      dry.connect(output); wet.connect(output);
+      // An effect that is heard already goes on as it was until its input has come through the wait.
+      const heard = c.chain.includes(key), start = heard || moved ? 1 : mix;
+      dry.gain.value = 1 - start; wet.gain.value = start;
+      c.blends.set(key, b = { fx, input, wait, dry, wet, output, ready: heard ? now + fx.latency : 0, mix: moved ? undefined : start, move: gang(ctx, [[wet.gain, asIs], [dry.gain, rest]]) });
+    }
+    if (moved) { b.mix = undefined; return b; }
+    if (b.mix === mix) return b;
+    if (b.mix === undefined) b.move.cancelScheduledValues(0);
+    b.mix = mix;
+    // A glide that is to begin now has begun by the time it is worked out, and would leap to where it should be.
+    const at = Math.max(now + 0.01, b.ready);
+    b.wet.gain.setTargetAtTime(mix, at, 0.015); b.dry.gain.setTargetAtTime(1 - mix, at, 0.015);
+    return b;
   }
 
   /**
@@ -349,7 +408,9 @@ export class Desk {
       for (const w of c.wires) { w.gain.disconnect(); w.delay?.disconnect(); }
       // Channels that stay let go of it first: a connection that is gone cannot be taken apart again.
       for (const o of this.channels.values()) for (const [insert, k] of o.keys) if (o !== c && k.tap === c.tap) { k.tap.disconnect(k.delay); k.delay.disconnect(); k.fx.key?.use(false); o.keys.delete(insert); }
-      c.hold?.disconnect(); c.tap?.disconnect();
+      c.hold?.disconnect(); c.tap?.disconnect(); c.gate?.disconnect();
+      for (const b of c.blends.values()) for (const n of [b.input, b.wait, b.dry, b.wet, b.output]) n?.disconnect();
+      for (const k of c.knobs.values()) { k.source.stop(); k.source.disconnect(); }
       for (const k of c.keys.values()) { try { k.tap.disconnect(k.delay); } catch { /* the other channel went first */ } k.delay.disconnect(); }
       for (const n of c.fx.values()) n.dispose();
       this.channels.delete(id);
@@ -400,13 +461,20 @@ export class Desk {
   // ---------- automation ----------
 
   /** The parameter a line moves, and how its 0..1 is turned into the parameter's own values. */
-  private target(l: Pick<AutomationLane, 'channel' | 'target'>): { param: Driven; value: (v: number) => number; bent: boolean } | null {
+  private target(l: Pick<AutomationLane, 'channel' | 'target'>): { param: Driven; value: (v: number) => number; bent: boolean; /** It only knows on and off. */ turns?: true } | null {
     if (l.target === 'volume') return { param: this.channel(l.channel).line.gain, value: (v) => v, bent: false };
     const c = this.channel(l.channel);
     if (l.target === 'pan') return l.channel === MASTER ? null : { param: c.pan.pan, value: (v) => v * 2 - 1, bent: false };
     if (l.target.startsWith('send:')) { const w = c.wires.find((x) => x.send === l.target.slice(5)); return w ? { param: w.gain.gain, value: (v) => v, bent: false } : null; }
+    if (l.target === 'mute') return c.gate && { param: gang(this.ctx, [[c.gate.gain, asIs]], true), value: (v) => (v >= 0.5 ? 0 : 1), bent: false, turns: true };
+    if (l.target.startsWith('inst:')) {
+      const id = l.target.slice(5), d = movable(this.spec.patches?.[l.channel]).find((x) => x.id === id), k = d && this.knob(c, id);
+      return k ? { param: k.source.offset, value: (v) => k.live.value(fromUnit(d, v)), bent: !k.live.even } : null;
+    }
     if (!l.target.startsWith('fx:')) return null;
     const [, insert, id] = l.target.split(':');
+    if (id === BLEND) { const b = [...c.blends].find(([k]) => k.startsWith(`${insert} `))?.[1]; return b ? { param: b.move, value: (v) => v, bent: false } : null; }
+    if (id === SWITCH) { const param = this.node(l.channel, insert)?.param(SWITCH); return param ? { param, value: (v) => (v >= 0.5 ? 1 : 0), bent: false, turns: true } : null; }
     const def = effectOf(this.strip(l.channel).inserts.find((i) => i.id === insert)?.type ?? '')?.params.find((d) => d.id === id), param = this.node(l.channel, insert)?.param(id);
     return param ? { param, value: def ? (v) => fromUnit(def, v) : (v) => param.minValue + v * (param.maxValue - param.minValue), bent: def?.scale === 'log' } : null;
   }
@@ -414,7 +482,8 @@ export class Desk {
   /** A hand moves a control to a value, 0..1 as lines are kept. The control stays there until `letGo`. */
   hold(channel: string, target: string, value: number) {
     const key = `${channel} ${target}`;
-    if (!this.hands.has(key)) { this.hands.set(key, { channel, target }); this.apply(this.spec); }
+    const was = this.hands.get(key);
+    if (was) was.value = value; else { this.hands.set(key, { channel, target, value }); this.apply(this.spec); }
     const t = this.target({ channel, target });
     if (!t) return;
     const now = this.ctx.currentTime, from = t.param.value;
@@ -429,18 +498,74 @@ export class Desk {
 
   /** Put every automated parameter where its line is at `tick`, from `time` on. */
   prime(tick: number, time: number) {
+    this.reached = tick;
     for (const l of this.lanes) { if (this.inHand(l)) continue; const t = this.target(l); if (!t) continue; t.param.cancelScheduledValues(time); t.param.setValueAtTime(t.value(laneValue(l, tick)), time); }
   }
   /** Follow the lines from one place to the next. Stretches must be given in order and without gaps. */
   automate(from: number, to: number, timeOf: (tick: number) => number) {
+    this.reached = to;
+    // A line that is straight on the bars is bent in time where the tempo changes. Only the lines that were new
+    // with instruments and blends are bent with it, so that the songs made before sound as they did.
+    const span = timeOf(to) - timeOf(from), uneven = [0.25, 0.5, 0.75].some((x) => Math.abs(timeOf(from + (to - from) * x) - timeOf(from) - span * x) > 1e-6);
     for (const l of this.lanes) {
       const t = this.inHand(l) ? null : this.target(l);
-      if (t) for (const r of laneRamps(l, from, to, t.bent)) { const v = t.value(r.value), at = Math.max(0, timeOf(r.tick)); if (r.jump) t.param.setValueAtTime(v, at); else t.param.linearRampToValueAtTime(v, at); }
+      if (t?.turns) for (const s of laneSwitches(l, from, to)) t.param.setValueAtTime(t.value(s.on ? 1 : 0), Math.max(0, timeOf(s.tick)));
+      else if (t) for (const r of laneRamps(l, from, to, t.bent || (uneven && /^inst:|:~mix$/.test(l.target)))) { const v = t.value(r.value), at = Math.max(0, timeOf(r.tick)); if (r.jump) t.param.setValueAtTime(v, at); else t.param.linearRampToValueAtTime(v, at); }
     }
+  }
+
+  /** The signal of a knob that moves notes while they sound. Null for one that is read where a note begins. */
+  private knob(c: Channel, id: string): Knob | null {
+    const patch = this.spec.patches?.[c.id], live = patch && liveOf(patch, id);
+    if (!live) return null;
+    let k = c.knobs.get(id);
+    if (!k) {
+      const source = this.ctx.createConstantSource();
+      c.knobs.set(id, k = { source, live });
+      source.offset.value = live.value(this.standing(patch, id));
+      source.start();
+    }
+    k.live = live;
+    return k;
+  }
+  private standing(patch: Patch, id: string): number { return (patch.type === 'pads' ? undefined : patch.params[id]) ?? movable(patch).find((d) => d.id === id)?.def ?? 0; }
+  /** Notes that lean on a knob whose line was taken away go where the knob itself stands. */
+  private restKnobs(c: Channel, held: ReadonlySet<string>) {
+    const patch = this.spec.patches?.[c.id];
+    for (const [id, k] of c.knobs) {
+      if (held.has(`inst:${id}`)) { k.rest = undefined; continue; }
+      const to = patch ? k.live.value(this.standing(patch, id)) : k.rest ?? k.source.offset.value;
+      if (k.rest === to) continue;
+      if (k.rest === undefined) k.source.offset.cancelScheduledValues(0);
+      k.source.offset.setTargetAtTime(to, this.ctx.currentTime, 0.015);
+      k.rest = to;
+    }
+  }
+  /**
+   * An instrument as the lines of its channel have it for a note that begins at `tick`, or for one played by hand
+   * now, and the knobs that the note follows from then on. Null when no line has anything to do with it.
+   */
+  played(channel: string, patch: Patch, tick = this.reached): { patch: Patch; led: Led } | null {
+    const held = this.held.get(channel);
+    if (!held || patch.type === 'pads') return null;
+    const params: Record<string, number> = {}, ids = new Set<string>(), c = this.channel(channel);
+    for (const target of held) if (target.startsWith('inst:')) {
+      const id = target.slice(5), d = movable(patch).find((x) => x.id === id);
+      if (!d) continue;
+      if (this.knob(c, id)) {
+        ids.add(id);
+        // All of the level comes from the line. Parts of an instrument add their own to it.
+        if (id === 'gain') params.gain = 0;
+        continue;
+      }
+      const hand = this.hands.get(`${channel} ${target}`), l = this.lanes.find((x) => x.channel === channel && x.target === target);
+      if (hand || l) params[id] = fromUnit(d, hand ? hand.value : laneValue(l!, tick));
+    }
+    return ids.size || Object.keys(params).length ? { patch: { ...patch, params: { ...patch.params, ...params } }, led: { ids, signal: (id) => c.knobs.get(id)!.source } } : null;
   }
 
   /** Resolves once the audio thread has everything that hosted plugins were told. */
   async settle() { await Promise.all([...this.channels.values()].flatMap((c) => [...c.fx.values()].map((n) => n.settle?.()))); }
 
-  dispose() { for (const c of this.channels.values()) for (const n of c.fx.values()) n.dispose(); }
+  dispose() { for (const c of this.channels.values()) { for (const n of c.fx.values()) n.dispose(); for (const k of c.knobs.values()) k.source.stop(); } }
 }
