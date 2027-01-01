@@ -13,7 +13,7 @@ const rank = (level: Level) => LEVELS.findIndex((l) => l.id === level);
 /** Whether what belongs to `needed` is shown at `level`. */
 export const shows = (level: Level, needed: Level) => rank(level) >= rank(needed);
 
-/** Every editor, in the order of its tab. The place in this list is its key, 1 to 9, at every level. */
+/** Every editor, in the order of its tab. The place in this list is its key at every level, 1 to 9. The ones after that have none. */
 export const EDITORS: readonly { id: EditorId; label: string; /** Its name in menus, where the tab's is not enough. */ command?: string; level: Level }[] = [
   { id: 'chords', label: 'Chords', level: 'simple' },
   { id: 'piano', label: 'Piano roll', level: 'simple' },
@@ -24,9 +24,10 @@ export const EDITORS: readonly { id: EditorId; label: string; /** Its name in me
   { id: 'audio', label: 'Audio', level: 'simple' },
   { id: 'sampler', label: 'Sampler', level: 'studio' },
   { id: 'play', label: 'Play', command: 'Play by hand', level: 'simple' },
+  { id: 'master', label: 'Mastering', level: 'advanced' },
 ];
 /** The button at the bottom of a phone that leads to an editor. */
-export const groupOf = (id: EditorId) => (id === 'drums' || id === 'mixer' || id === 'sampler' ? 'band' : 'write');
+export const groupOf = (id: EditorId) => (id === 'drums' || id === 'mixer' || id === 'sampler' || id === 'master' ? 'band' : 'write');
 export const editorOf = (id: EditorId) => EDITORS.find((e) => e.id === id)!;
 
 /** The lowest level at which a command has its control on the screen. Those that are not here are at every level. */
@@ -41,7 +42,7 @@ const COMMANDS: Readonly<Record<string, Level>> = {
   'perform.quantise': 'studio', 'perform.learn': 'advanced',
   'song.tempo': 'advanced', 'view.tall': 'advanced', 'view.side': 'advanced',
   'find.effects': 'studio', 'find.slice': 'studio', 'find.print': 'studio', 'find.meters': 'studio',
-  'find.bus': 'advanced', 'find.master': 'advanced', 'find.patch': 'advanced', 'find.plugins': 'advanced', 'song.freeze': 'advanced', 'song.bounce': 'advanced',
+  'find.bus': 'advanced', 'find.patch': 'advanced', 'find.plugins': 'advanced', 'song.freeze': 'advanced', 'song.bounce': 'advanced',
 };
 export const levelOfCommand = (id: string): Level => COMMANDS[id] ?? 'simple';
 
@@ -62,5 +63,5 @@ export const WORDS: Readonly<Record<string, string>> = {
   'find.effects': 'reverb eq equaliser equalizer compressor delay echo limiter distortion chorus gate de-esser insert sidechain ducking', 'find.patch': 'synth oscillator filter envelope lfo patch', 'find.notes': 'quantize grid legato arpeggiator transpose velocity humanize scale midi',
   'find.plugins': 'vst plug-in hosted wam',
   'find.audio': 'autotune pitch correction warp time stretch slice cut normalise gain silence tempo detect', 'find.slice': 'slice sampler sample pads beat loop', 'find.print': 'pdf sheet music notation', 'find.meters': 'lufs level peak phase stereo reference analyser',
-  'find.bus': 'send return aux submix group stack route routing output', 'find.master': 'master limiter loudness lufs final chain', 'song.freeze': 'cpu render unfreeze', 'song.bounce': 'render print to audio flatten',
+  'find.bus': 'send return aux submix group stack route routing output', 'view.master': 'master limiter loudness lufs final chain', 'song.freeze': 'cpu render unfreeze', 'song.bounce': 'render print to audio flatten',
 };

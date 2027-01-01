@@ -231,7 +231,7 @@ test('before and after in mastering changes what is heard at matched levels, and
   await expect(view.locator('[aria-checked="true"], [aria-pressed="true"]').filter({ hasText: 'With chain' })).toHaveCount(1);
   expect(Math.abs(ranged.strip - after.strip)).toBeLessThan(3);
   expect(ranged.monitor).toBeCloseTo(0, 3);
-  await page.locator('.mix-bar').getByText('Channels').click();
+  await page.getByRole('tab', { name: 'Mixer' }).click();
   expect(await page.evaluate(async () => (await import(/* @vite-ignore */ '/src/audio/engine.ts' as string)).engine.monitorLevel)).toBeCloseTo(1, 3);
 });
 

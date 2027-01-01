@@ -127,12 +127,12 @@ test('the sheet lists every editor, finds commands without a key, and is readabl
   await page.keyboard.press('?');
   for (const name of ['Everywhere', 'Song and timeline', 'Chords', 'Piano roll', 'Score', 'Projects']) await expect(sheet(page).getByRole('region', { name, exact: true })).toBeVisible();
   await expect(row(page, 'notes.quantise').locator('kbd')).toHaveText('Q');
-  await expect(row(page, 'find.master')).toHaveCount(0);
+  await expect(row(page, 'view.master')).toHaveCount(0);
   await sheet(page).getByRole('searchbox').fill('mastering');
-  await expect(row(page, 'find.master')).toContainText('No key');
-  await row(page, 'find.master').locator('.keys-key').click();
+  await expect(row(page, 'view.master')).toContainText('No key');
+  await row(page, 'view.master').locator('.keys-key').click();
   await page.keyboard.press('Alt+Shift+M');
-  await expect(row(page, 'find.master').locator('kbd')).toHaveCount(1);
+  await expect(row(page, 'view.master').locator('kbd')).toHaveCount(1);
   await sheet(page).getByRole('searchbox').fill('');
   for (const theme of ['light', 'dark']) {
     await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);

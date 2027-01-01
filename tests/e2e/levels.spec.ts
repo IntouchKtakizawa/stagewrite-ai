@@ -72,7 +72,7 @@ test('switching levels changes neither the song, nor its history, nor its sound'
 
 test('each level shows its own controls, and comes back after a reload', async ({ page }) => {
   await open(page, rich(), { level: 'advanced', editor: 'mixer' });
-  expect(await tabs(page)).toEqual(['Chords', 'Piano roll', 'Score', 'Drums', 'Mixer', 'Lyrics', 'Audio', 'Sampler', 'Play']);
+  expect(await tabs(page)).toEqual(['Chords', 'Piano roll', 'Score', 'Drums', 'Mixer', 'Lyrics', 'Audio', 'Sampler', 'Play', 'Mastering']);
   await expect(page.getByRole('group', { name: 'Page of the mixer' })).toBeVisible();
   await to(page, 'Studio');
   await expect(page.getByRole('group', { name: 'Page of the mixer' })).toHaveCount(0);
@@ -122,7 +122,7 @@ test('the search finds everything in Simple, says where it lives, and takes you 
   }
   await find(page, 'mastering');
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('group', { name: 'Page of the mixer' }).getByRole('button', { name: 'Mastering' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('tab', { name: 'Mastering' })).toHaveAttribute('aria-selected', 'true');
   expect((await workspace(page)).level).toBe('advanced');
   await page.locator('.toast').getByRole('button', { name: 'Go back' }).click();
   // A key keeps its meaning at every level.
@@ -383,7 +383,7 @@ test('each panel shows what its level asks for', async ({ page }) => {
   const mixing: Row[] = [
     ['two settings of an effect', openEffect, () => page.getByRole('group', { name: 'Compare two settings' }), TOP],
     ['new bus', none, () => page.locator('.mixer').getByRole('button', { name: 'Bus', exact: true }), TOP],
-    ['mastering', none, () => page.getByRole('group', { name: 'Page of the mixer' }), TOP],
+    ['mastering', none, () => page.locator('.mix-bar').getByRole('button', { name: 'Mastering' }), TOP],
   ];
   for (const level of ALL) {
     await to(page, level);

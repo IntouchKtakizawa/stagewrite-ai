@@ -4,12 +4,15 @@ import { useSyncExternalStore } from 'react';
 import { renderArrangement } from '../../audio/arrange';
 import { mixLevels } from '../../audio/mix';
 import { renderPcm } from '../../audio/renderAudio';
+import { peakOf } from '../../audio/wav';
 import { stripOf } from '../../state/mixer';
 import type { Project } from '../../state/project';
 import { measureLoudness, type Loudness } from '../../audio/fx/loudness';
 import { partsOf, type Part } from '../meters/sections';
 
-export interface Analysis { song: Project; after: Loudness; /** The song without the effects of the master, when it has any. */ before: Loudness | null; /** Each section by itself, as the song is now. */ parts: Part[] }
+/** `over`: samples above full level, which a 16- or 24-bit file cuts off. */
+export type Reading = Loudness & { over: number };
+export interface Analysis { song: Project; after: Reading; /** The song without the effects of the master, when it has any. */ before: Reading | null; /** Each section by itself, as the song is now. */ parts: Part[] }
 export interface State { phase: 'idle' | 'running' | 'failed'; share: number; message: string; result: Analysis | null }
 
 /** The song with the effects of the master bypassed. They stay in the path, so nothing shifts in time. */
@@ -36,7 +39,7 @@ export async function analyse(p: Project) {
       // Let the bar be drawn before the sums, which hold the page for a moment.
       await new Promise((ok) => { setTimeout(ok, 30); });
       if (own.signal.aborted) throw new DOMException('Cancelled', 'AbortError');
-      return measureLoudness(pcm, RATE);
+      return { ...measureLoudness(pcm, RATE), over: peakOf(pcm).over };
     };
     const after = await read(p, 0), before = both ? await read(withoutMaster(p), 1) : null;
     set({ phase: 'idle', result: { song: p, after, before, parts: partsOf(p, after.momentary) } });
