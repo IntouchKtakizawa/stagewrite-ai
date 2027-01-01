@@ -1,0 +1,60 @@
+{
+ "id": "guitar-steel",
+ "rev": 1,
+ "name": "Steel-string archtop",
+ "short": "Archtop",
+ "family": "guitar",
+ "about": "An archtop guitar with steel strings, recorded with a microphone. It is not a flat-top guitar, and has less bass and a shorter ring than one.",
+ "tags": [
+  "acoustic",
+  "folk",
+  "jazz",
+  "pop",
+  "singer-songwriter"
+ ],
+ "range": [
+  40,
+  84
+ ],
+ "home": 52,
+ "strings": [
+  40,
+  45,
+  50,
+  55,
+  59,
+  64
+ ],
+ "like": "guitar-clean",
+ "gm": 25,
+ "limits": "Palm mutes were not recorded.",
+ "articulations": [
+  "sustain",
+  "dead"
+ ],
+ "layers": 3,
+ "robins": 3,
+ "recordings": 184,
+ "spacing": 3,
+ "bytes": [
+  2024769,
+  6228379,
+  14038279
+ ],
+ "source": {
+  "title": "Shinyguitar",
+  "author": "Karoryfer Lecolds, played by D. Smolken",
+  "url": "https://github.com/sfzinstruments/karoryfer.shinyguitar",
+  "version": "57243cca8527",
+  "licence": "CC0-1.0",
+  "changes": "The sound of the microphone: three of four loudnesses and up to three of four takes, tuned, shortened, evened out and stored as 16-bit FLAC."
+ },
+ "sound": {
+  "level": 0,
+  "release": 0.14,
+  "sense": 24,
+  "releaseLevel": 4,
+  "voices": 24,
+  "mono": "string"
+ }
+}
