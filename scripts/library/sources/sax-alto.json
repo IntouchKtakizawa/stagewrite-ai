@@ -1,0 +1,190 @@
+{
+ "id": "sax-alto",
+ "source": {
+  "title": "Weresax",
+  "author": "Karoryfer Samples",
+  "url": "https://github.com/sfzinstruments/karoryfer.weresax",
+  "version": "a4d756b21d2a",
+  "licence": "CC0-1.0",
+  "credit": "Weresax by Karoryfer Samples",
+  "changes": "The condenser microphone of the alto, every third key. Shortened, tuned and evened out. Long notes are blended into themselves so that they can be held. Stored as FLAC with 14 bits."
+ },
+ "files": {
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/bb2_f_rr1_cnd.wav": {
+   "sha256": "94158c0de56d1a2e0986e5482323fa43f6965f8addbf78293aa85c1bd3e508cd",
+   "bytes": 720106
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/bb2_f_rr2_cnd.wav": {
+   "sha256": "b2f45f3dc1be45ada3e96a02c8be469c2cc9f69ab4da1b9cbf525d87efc35da1",
+   "bytes": 935606
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/bb2_p_rr1_cnd.wav": {
+   "sha256": "0d8e5fbc78267c6cfd6dcdcfbb1c1eff6267950669c1c6119b3790056ab29040",
+   "bytes": 790168
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/bb2_p_rr2_cnd.wav": {
+   "sha256": "fb08f9521eba389e74f8c5bdb6bfb7efaf9e516498eae2881b0066750e8a95f4",
+   "bytes": 743806
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/bb3_f_rr1_cnd.wav": {
+   "sha256": "bffdd9efa9183f69103d1f272e0152adc33217268385dc918578ac511c4c14c0",
+   "bytes": 706006
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/bb3_f_rr2_cnd.wav": {
+   "sha256": "154a94c0eea783a150a3dfca0a5807982157af89a6c8dff852b16cf76b8603cc",
+   "bytes": 847030
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/bb3_p_rr1_cnd.wav": {
+   "sha256": "d174acd0fdfa23ea91b024974ff898614ea78026ccdd809e92c35bbe13db99e9",
+   "bytes": 736084
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/bb3_p_rr2_cnd.wav": {
+   "sha256": "97cb5755623b023c8c11b2ee0b44992280e89824bbb2048c58ce2593e2926a80",
+   "bytes": 863306
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/db2_f_rr1_cnd.wav": {
+   "sha256": "d9a1b9f37e65ead1ebd1f3cab83dd95fbfd5f334209914834de7d80c3b3f88c9",
+   "bytes": 822700
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/db2_f_rr2_cnd.wav": {
+   "sha256": "f11ef560bab191b07b386021fb35c11f84cd41cd140373461b2a3dd5ccde3007",
+   "bytes": 820936
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/db2_p_rr1_cnd.wav": {
+   "sha256": "7028be98d04710ded6af254a4ac94f0709cbc3605e9c2a6da23e5621b3412b03",
+   "bytes": 1118158
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/db2_p_rr2_cnd.wav": {
+   "sha256": "8a61015d5bd5c83dce0a9f305a6045fbb49fddcf6af963135c2014023f1b71e2",
+   "bytes": 976834
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/db3_f_rr1_cnd.wav": {
+   "sha256": "02b46a984b0bb0e4b96d36580164c0bd7516d1cde5f253280dba968ce7c4366f",
+   "bytes": 886108
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/db3_f_rr2_cnd.wav": {
+   "sha256": "b444cb981d897d228fae1d3bb5722a8f01e2db0f166c299647fade8d0bcbafc0",
+   "bytes": 954278
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/db3_p_rr1_cnd.wav": {
+   "sha256": "33116c801c22ded4a93b3ca8aa8b66b803ff137eaa70d9e3e74638572b6ae64d",
+   "bytes": 591668
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/db3_p_rr2_cnd.wav": {
+   "sha256": "9e83ede000be139cf447d14169042c61dfd69ded2123f0917078c81f6b668cb6",
+   "bytes": 648928
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/db4_f_rr1_cnd.wav": {
+   "sha256": "cc0fdb882855118baa79b5b6919c4c0e25e3f804fd2b62c9ac97f3d48cbe7513",
+   "bytes": 831832
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/db4_f_rr2_cnd.wav": {
+   "sha256": "9f6cbd4003982f3025ce2c0d77fcfcd0cb802cbf50864c0a48995f7129d17a02",
+   "bytes": 783836
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/db4_p_rr1_cnd.wav": {
+   "sha256": "24eed44f9c34ad63a3a44a05ead0e56794811fcd38a414cf4b326728c04edc07",
+   "bytes": 656396
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/db4_p_rr2_cnd.wav": {
+   "sha256": "85b6d8c27aded03e519482edb5511e82410b3f4555fec0376ae24365e6dabaf5",
+   "bytes": 789036
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/e2_f_rr1_cnd.wav": {
+   "sha256": "15fb342a4d22300c38865c966a15d97a38870ee817dc9d1001f3cb5b1721d5ce",
+   "bytes": 665236
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/e2_f_rr2_cnd.wav": {
+   "sha256": "69ee25406e29211e1d7b78f7e815fcae2e94fa92925ca9d5c01ab89408c56ad7",
+   "bytes": 740286
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/e2_p_rr1_cnd.wav": {
+   "sha256": "4b7780b85235767f8568e5ff57cd8a72ae03fe56ad69606e6bdd979d3841b55b",
+   "bytes": 929392
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/e2_p_rr2_cnd.wav": {
+   "sha256": "40e8e2f382a61686f05acf07a0fc17e600732eccd340885d8835ffe2f1fa0229",
+   "bytes": 919972
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/e3_f_rr1_cnd.wav": {
+   "sha256": "e05d2829c6862b56be98314e6f03ca81ddf20b19842a77ce623b7514cfca85a4",
+   "bytes": 909248
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/e3_f_rr2_cnd.wav": {
+   "sha256": "1223018c369e85847df8acffe42358aa75ac4e7e8253c02b5a629d15234fcedc",
+   "bytes": 958444
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/e3_p_rr1_cnd.wav": {
+   "sha256": "7986ab0d85a5e025535e8524a35b940665d3abe78df4dbf60a19aa91461e5088",
+   "bytes": 627880
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/e3_p_rr2_cnd.wav": {
+   "sha256": "2d7aa94a3ea37376123e90ad603d37b9dbcd717333213b83d8d786fb9136716d",
+   "bytes": 670456
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/e4_f_rr1_cnd.wav": {
+   "sha256": "9409f119af6a93c1dfcfab379d7f65c0739d88b5f484da1f1a8a9d3ae6029f95",
+   "bytes": 763846
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/e4_f_rr2_cnd.wav": {
+   "sha256": "e7ca30c989f869e5f5df0ee42f5300b259197fa00e8b43ce26c719a1ed30abe8",
+   "bytes": 730766
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/e4_p_rr1_cnd.wav": {
+   "sha256": "7d9163e3cef12c038747d2768244429eb49fe2eab66baa70e028c642f93341ff",
+   "bytes": 742848
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/e4_p_rr2_cnd.wav": {
+   "sha256": "5e75a44efddc2e311e115b5a148c3514f6457017142357e71828c180e84313b0",
+   "bytes": 756426
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/g2_f_rr1_cnd.wav": {
+   "sha256": "46e810a5215344cb31458086958f9bd5d698224f5f9d11b77d0cbade2c4e8241",
+   "bytes": 594816
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/g2_f_rr2_cnd.wav": {
+   "sha256": "994f9e7c19662d9abe1fd657fbd9c10ddd1e1bffb62ed6796b8dfdae0255d265",
+   "bytes": 589116
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/g2_p_rr1_cnd.wav": {
+   "sha256": "6471310b34449df7f549586f5536403b0a192a30d8566417a5d313a7163a058d",
+   "bytes": 752900
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/g2_p_rr2_cnd.wav": {
+   "sha256": "e2cd509d5227b88d3581388d5271a1000129b12a33146c24349060cdf8aee477",
+   "bytes": 697804
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/g3_f_rr1_cnd.wav": {
+   "sha256": "4b50f3480db1028b08bb59f73cd1e36b88aa49c47837b63beddb5dbda5ef78dd",
+   "bytes": 804722
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/g3_f_rr2_cnd.wav": {
+   "sha256": "a0ade9d46882786ad9ed2e9eaab2a9fa64f2df38e03622bf83518a9855784604",
+   "bytes": 796640
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/g3_p_rr1_cnd.wav": {
+   "sha256": "41e8b08914dfcfa44df52546c80c501b749ccc170a04e113d5d5fabced9bdfa8",
+   "bytes": 719494
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/g3_p_rr2_cnd.wav": {
+   "sha256": "acb8808ae73590ff1f4494c2cbdebadcc8796bc265b2d27e501be7c83b109035",
+   "bytes": 718064
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/g4_f_rr1_cnd.wav": {
+   "sha256": "ad0fbe454532772d5234935ab670c4a41ec9645dea4f3d45ca265b43eddea787",
+   "bytes": 873676
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/g4_f_rr2_cnd.wav": {
+   "sha256": "de91951f1d7f69cf668e9718d49769d67c7c864943c9878cbed649b80bec6cc5",
+   "bytes": 977446
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/g4_p_rr1_cnd.wav": {
+   "sha256": "ce0074b1d6123c516d5316e055b4e27f72da0044ae7cff12fc5a0f90ecaf11fb",
+   "bytes": 797142
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.weresax/a4d756b21d2a573aca0d840cce7e71ba5effd4c6/Samples/alto/g4_p_rr2_cnd.wav": {
+   "sha256": "d8b3aa6a26596a40e801733369188ea5bf96feee620a8118c5b22737d25480a7",
+   "bytes": 896240
+  }
+ }
+}
