@@ -17,6 +17,7 @@ Songs stay in the browser they were made in. Nothing is uploaded.
 - the order of the channels
 - folders, icons and hidden tracks
 - project notes
+- how the song was generated, which is needed to write one part anew (`recipe`, from 5.1.0-beta.1)
 - gradual tempo changes
 - input level and polarity of channels
 - the pan of chords, bass and drums
