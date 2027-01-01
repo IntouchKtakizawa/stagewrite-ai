@@ -12,6 +12,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } 
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decode, encodeFlac, ending, fadeEnd, fadeStart, gain, highpass, loudness, makeLoop, mono, onset, peak, pitchOf, RATE, slice, splitRun } from './audio.mjs';
+import { holdLoop, speaks, tuneOf } from './loops.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url)), root = resolve(here, '../..');
 const args = process.argv.slice(2), id = args[0], opt = (n) => { const i = args.indexOf(n); return i < 0 ? undefined : args[i + 1]; };
@@ -62,22 +63,31 @@ for (const it of items) {
   let x = highpass(it.x, o.highpass ?? (noise || o.unpitched ? 30 : Math.max(20, 440 * 2 ** ((it.midi - 69) / 12) * 0.5)));
   const begin = o.keepStart ? 0 : onset(x, { slow: o.slow });
   x = slice(x, begin, Math.min(ending(slice(x, begin, Infinity), o.floor) + begin, begin + (o.seconds ?? 8) * RATE));
+  if (o.speak) { x = slice(x, speaks(x, o.speak), Infinity); fadeStart(x, o.speak * 0.6); }
   if (peak(x) < 1e-4 || x[0].length < RATE * 0.02) { problems.push(`${name}: silent`); it.drop = true; continue; }
   // How far out of tune it is, measured where it has settled. Trusted only when it is clear.
-  if (!noise && !o.unpitched && o.tune === undefined) {
+  if (!noise && !o.unpitched && o.tuneOver) {
+    const t = tuneOf(mono(x), o.tuneOver[0], o.tuneOver[1], it.midi);
+    it.cents = Math.round(t.cents); it.sure = t.sure;
+    if (t.sure > 0.5 && Math.abs(t.cents) < 90) it.tune = +(-t.cents / 100).toFixed(3); else { it.tune = 0; problems.push(`${name}: pitch unclear (${t.sure.toFixed(2)}, ${it.cents} cents)`); }
+    if (Math.abs(it.cents) > 40 && t.sure > 0.5) problems.push(`${name}: ${it.cents} cents away from key ${it.midi}`);
+  } else if (!noise && !o.unpitched && o.tune === undefined) {
     const m = mono(x), at = Math.round((o.tuneAt ?? 0.15) * RATE), len = Math.min(0.5, (x[0].length / RATE - (o.tuneAt ?? 0.15)) * 0.5), p = len > 0.05 ? pitchOf(m, at, len, it.midi) : { sure: 0 };
     it.cents = Math.round((p.midi - it.midi) * 100); it.sure = p.sure;
     if (p.sure > 0.8 && Math.abs(p.midi - it.midi) < 0.9) it.tune = +(it.midi - p.midi).toFixed(3);
     else { it.tune = 0; problems.push(`${name}: pitch unclear (${p.sure.toFixed(2)})`); }
     if (Math.abs(it.cents) > 40 && p.sure > 0.8) problems.push(`${name}: ${it.cents} cents away from key ${it.midi}`);
   } else if (o.tune) it.tune = o.tune;
-  if (o.loop && !noise) {
+  if (o.loop?.hold && !noise) {
+    const l = holdLoop(x, { ...o.loop, from: o.loop.from ?? 0.8, midi: it.midi });
+    if (l?.x) { x = l.x; it.loop = l.loop.map((t) => +t.toFixed(6)); } else problems.push(`${name}: no loop (${l ? JSON.stringify(l.said) : 'too short'})`);
+  } else if (o.loop && !noise) {
     const secs = x[0].length / RATE, l = makeLoop(x, { from: o.loop.from ?? 0.8, to: Math.min(secs - 0.05, o.loop.to ?? secs * 0.85), least: o.loop.least, fade: o.loop.fade, period: RATE / (440 * 2 ** ((it.midi - 69) / 12)) });
     if (l && l.score > (o.loop.score ?? 0.55)) { x = l.x; it.loop = l.loop.map((t) => +t.toFixed(6)); } else problems.push(`${name}: no loop (${l ? l.score.toFixed(2) : 'too short'})`);
   }
   if (!it.loop) fadeEnd(x, Math.min(o.fadeOut ?? 0.4, x[0].length / RATE / 3));
   fadeStart(x, o.slow ? 0.004 : 0.0008);
-  it.loud = loudness(x, o.slow ? 0.25 : 0.01, noise || o.unpitched ? 0.15 : 0.5);
+  it.loud = loudness(x, ...(o.heard ?? [o.slow ? 0.25 : 0.01, noise || o.unpitched ? 0.15 : 0.5]));
   const p = peak(x), up = 0.985 / p;
   for (const c of x) for (let i = 0; i < c.length; i++) c[i] *= up;
   it.undo = -20 * Math.log10(up); it.done = x; it.x = null;
@@ -92,8 +102,12 @@ const REF = -20, layerOf = (i) => `${i.art ?? 'sustain'}|${i.vel?.join('-') ?? '
 const groups = Map.groupBy(good, layerOf), shift = new Map();
 for (const [k, l] of groups) shift.set(k, REF - median(l.map((i) => i.loud)));
 const hardest = Math.min(...[...groups].filter(([k]) => k.startsWith('sustain')).map(([k]) => shift.get(k)));
+// The pads of a kit keep a share of the differences between them that one microphone heard, by their hardest strokes.
+// The rest is evened out, or a snare would drown a ride played in the same room.
+const hard = recipe.balance && new Map([...Map.groupBy(good, (i) => i.midi)].map(([k, l]) => [k, Math.max(...[...Map.groupBy(l, layerOf).values()].map((t) => median(t.map((i) => i.loud))))]));
+const pads = hard && ((k) => (hard.get(k) - hard.get(recipe.balance.key)) * recipe.balance.share);
 for (const i of good) {
-  const noise = NOISES.has(i.art), s = noise && Number.isFinite(hardest) && !i.o.evenNoise ? hardest : shift.get(layerOf(i));
+  const noise = NOISES.has(i.art), s = pads ? shift.get(layerOf(i)) + pads(i.midi) : noise && Number.isFinite(hardest) && !i.o.evenNoise ? hardest : shift.get(layerOf(i));
   // Against its neighbours on the keyboard in the same layer.
   const near = groups.get(layerOf(i)).filter((j) => Math.abs(j.midi - i.midi) <= 7).map((j) => j.loud), odd = i.loud - median(near), keep = Math.max(-2, Math.min(2, odd * 0.7));
   i.gain = +(i.undo + s - (noise ? 0 : odd - keep) + (i.o.gain ?? 0)).toFixed(2);
@@ -126,10 +140,11 @@ for (const i of good) {
   while (names.has(name)) name += 'x';
   names.add(name);
   const file = `${name}.flac`, path = join(out, file);
-  if (!dry) { encodeFlac(i.done, path); bytes[file] = statSync(path).size; }
+  if (!dry) { encodeFlac(i.done, path, i.o.bits); bytes[file] = statSync(path).size; }
   i.done = null;
-  zones.push({
-    file, root: i.midi, ...(i.tune ? { tune: i.tune } : {}), lo: i.lo, hi: i.hi, ...(i.vel ? { vlo: i.vel[0], vhi: i.vel[1] } : {}), ...(rr || count.get(same) > 1 || i.rr ? { rr } : {}), ...(i.art ? { art: i.art } : {}),
+  // The same recording can stand in for keys further away, tuned to each.
+  for (const k of [null, ...(i.also ?? [])]) zones.push({
+    file, root: i.midi, ...(i.tune ? { tune: i.tune } : {}), lo: k ?? i.lo, hi: k ?? i.hi, ...(i.vel ? { vlo: i.vel[0], vhi: i.vel[1] } : {}), ...(rr || count.get(same) > 1 || i.rr ? { rr } : {}), ...(i.art ? { art: i.art } : {}),
     ...(i.string !== undefined ? { string: i.string } : {}), ...(i.stroke ? { stroke: i.stroke } : {}), gain: i.gain, ...(i.loop ? { loop: i.loop } : {}), ...(i.tier && i.tier > 1 ? { tier: i.tier } : {}), ...(i.choke ? { choke: i.choke } : {}), ...(i.pan ? { pan: i.pan } : {}),
   });
 }
@@ -140,7 +155,7 @@ const upTo = (t) => zones.filter((z) => (z.tier ?? 1) <= t).reduce((n, z) => n +
 const most = (f) => Math.max(...[...Map.groupBy(main, f).values()].map((l) => l.length));
 const info = {
   id, rev, ...recipe.info, articulations: [...new Set(notes.map((z) => z.art ?? 'sustain'))],
-  layers: Math.max(...[...Map.groupBy(main, (z) => z.root).values()].map((l) => new Set(l.map((z) => z.vlo ?? 1)).size)), robins: most((z) => `${z.root}|${z.vlo}|${z.string}|${z.stroke}`), recordings: zones.length,
+  layers: Math.max(...[...Map.groupBy(main, (z) => z.root).values()].map((l) => new Set(l.map((z) => z.vlo ?? 1)).size)), robins: most((z) => `${z.root}|${z.lo}|${z.vlo}|${z.string}|${z.stroke}`), recordings: new Set(zones.map((z) => z.file)).size,
   spacing: main.some((z) => z.lo !== z.hi) || rootsOf.length < 2 ? Math.max(1, ...rootsOf.slice(1).map((r, k) => r - rootsOf[k])) : 1,
   bytes: [upTo(1), upTo(2), upTo(3)], source: recipe.source, sound: recipe.sound,
 };
