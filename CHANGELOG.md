@@ -13,7 +13,7 @@
 
 ### Changed
 
-- Songs are saved in format 6, which older versions cannot open. A copy of each older song is kept when it is first saved.
+- Songs that use the recorded instruments are saved in format 6, which older versions cannot open. When an older song is changed to them, its last version from before is kept in its history.
 - Songs from before version 6 sound as they did until you choose the recorded instruments.
 
 ### Fixed
