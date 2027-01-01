@@ -6,7 +6,7 @@ import type { Project } from '../state/schema';
 import type { Arrangement } from './arrange';
 import { isPlain, loadAsset, loadBuffer, moved, shapeName } from './clips/buffers';
 import { chainTail, effectOf } from './fx/registry';
-import { loadPatches } from './instruments';
+import { isOfApp, loadPatches } from './instruments';
 import { deskOf, type DeskSpec } from './mix';
 import { WARM_UP } from './master';
 import { Player, seeded, type ChannelMix } from './player';
@@ -116,6 +116,7 @@ export async function renderPcm(arr: Arrangement, o: RenderOptions): Promise<Flo
   const lost = (await Promise.all(inserts.map(async (i) => ((await loadAsset(i.asset!, o.sampleRate).catch(() => null)) ? null : effectOf(i.type)?.name ?? i.type)))).filter((n) => n !== null);
   if (lost.length) throw new Error(`An effect cannot be exported. ${lost[0]}: its audio file is not on this device. Choose the file again, or bypass or remove the effect.`);
   const missing = [...new Set([...gone, ...await loadPatches(Object.values(patches), ctx)])];
+  if (missing.some(isOfApp)) throw new Error('A recorded instrument of this song could not be loaded, so the export would have silent notes. Check your connection and try again.');
   if (missing.length) throw new Error(`${missing.length} audio file${missing.length > 1 ? 's' : ''} of this song ${missing.length > 1 ? 'are' : 'is'} not on this device, so the export would have silence in ${missing.length > 1 ? 'their' : 'its'} place. Import ${missing.length > 1 ? 'them' : 'it'} again, or mute the clips.`);
   if (o.signal?.aborted) throw aborted();
 

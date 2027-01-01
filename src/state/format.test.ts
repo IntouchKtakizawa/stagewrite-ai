@@ -4,9 +4,11 @@ import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ALL_EFFECTS, effectOf } from '../audio/fx/registry';
+import { RECORDED_KITS } from '../audio/instruments/hits';
 import { DRUMS, KITS, kitPatch } from '../audio/instruments/kits';
 import { isPreset, PRESETS } from '../audio/instruments/presets';
-import { drumForVersion4, FORMAT, formatOf, forVersion4, NEW_EFFECTS, NEW_KITS, NEW_SOUNDS, newerParts, OLD_FORMAT, stamped } from './format';
+import { RECORDED } from '../audio/instruments/recorded';
+import { drumForVersion4, FORMAT, formatOf, forVersion4, NEW_EFFECTS, NEW_KITS, NEW_SOUNDS, newerParts, OLD_FORMAT, STAND_INS, stamped } from './format';
 import type { GenRecipe } from '../music/generate/types';
 import { newClip } from './daw';
 import { newProject, newTrack } from './project';
@@ -36,6 +38,8 @@ const NEWER: Record<string, (p: Project) => Project> = {
   sound: (p) => ({ ...p, tracks: [{ ...p.tracks[0], patch: { type: 'synth', preset: 'fx-siren', name: 'Siren', params: {} } }] }),
   kit: (p) => ({ ...p, tracks: [{ ...p.tracks[0], kind: 'drum', patch: kitPatch(KITS.find((k) => k.id === 'drill')!) }] }),
   drumInSampler: (p) => ({ ...p, tracks: [{ ...p.tracks[0], patch: { type: 'sampler', name: 'Snap', sound: 'drum:rnb-snap', params: {} } }] }),
+  recordedPiano: (p) => ({ ...p, tracks: [{ ...p.tracks[0], patch: { type: 'samples', set: 'recorded-epiano', name: 'Recorded electric piano', params: {} } }] }),
+  recordedKit: (p) => ({ ...p, tracks: [{ ...p.tracks[0], kind: 'drum', patch: RECORDED_KITS[0].patch }] }),
   curve: (p) => ({ ...p, automation: [{ id: 'l', channel: 'keys', target: 'volume', on: true, points: [{ id: 'q', tick: 0, value: 1, curve: 'slow' }] }] }),
   grid: (p) => ({ ...p, patterns: [{ id: 'x', name: 'x', steps: 12, grid: 160, swing: 0, humanize: 0, lanes: [] }] }),
   shift: (p) => ({ ...p, patterns: [{ id: 'x', name: 'x', steps: 16, swing: 0, humanize: 0, lanes: [{ note: 36, steps: [{ at: 0, vel: 100, prob: 1, shift: -7 }] }] }] }),
@@ -111,6 +115,14 @@ describe('the format of a song', () => {
     expect(odd.settings.wants).toHaveLength(8);
     expect(odd.settings.wants[0]).toEqual({ section: 'intro' });
     expect(JSON.stringify(odd).length).toBeLessThan(10000);
+  });
+  it('gives recorded instruments and drums the nearest sound that version 4 has', () => {
+    expect(forVersion4(NEWER.recordedPiano(plain())).tracks[0]).toMatchObject({ patch: null, instrument: 'epiano' });
+    const { patch } = forVersion4(NEWER.recordedKit(plain())).tracks[0];
+    if (patch?.type !== 'pads') throw new Error('The kit is gone.');
+    expect(patch.pads.map((x) => x.note)).toEqual(RECORDED_KITS[0].patch.pads.map((x) => x.note));
+    for (const x of patch.pads) { expect(DRUMS[x.sound.replace('drum:', '')], x.sound).toBeDefined(); expect(drumForVersion4(x.sound)).toBe(x.sound); }
+    for (const { set } of RECORDED) expect(STAND_INS[set.id], set.id).toBeDefined();
   });
   it('goes back when the new thing is taken out again', () => {
     expect(stamped({ ...NEWER.memo(plain()), schemaVersion: FORMAT, memo: '' }).schemaVersion).toBe(OLD_FORMAT);

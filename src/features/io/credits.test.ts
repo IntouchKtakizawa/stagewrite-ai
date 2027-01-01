@@ -1,3 +1,6 @@
+import { RECORDED_KITS } from '../../audio/instruments/hits';
+import { ORIGINS, originOf } from '../../audio/instruments/origins';
+import { RECORDED, recordedPatch } from '../../audio/instruments/recorded';
 import { describe, expect, it } from 'vitest';
 import { renderArrangement } from '../../audio/arrange';
 import { kitPatch, KITS } from '../../audio/instruments/kits';
@@ -30,6 +33,13 @@ describe('credits', () => {
     expect(c.bundled.map((b) => [b.id, b.parts])).toEqual([['fluid', ['piano']], ['cc0', ['ukulele']]]);
     expect(creditLines(c)).toBe('Contains sounds from FluidR3 GM by Frank Wen, CC BY 3.0 US, https://creativecommons.org/licenses/by/3.0/us/');
     expect(onlyOwn(c)).toBe(false);
+  });
+  it('name the recorded instruments and drums of the app, and do not take them for files of the user', () => {
+    const c = of(song([track('a', { patch: recordedPatch(RECORDED[0]) }), track('b', { patch: recordedPatch(RECORDED[1]) }), track('c', { kind: 'drum', patch: RECORDED_KITS[0].patch })], {}, 36));
+    expect(c.imported).toEqual([]);
+    expect(c.bundled.map((b) => [b.id, [...b.parts].sort()])).toEqual([['rhodes', ['recorded electric piano']], ['cc0', ['recorded clean guitar', 'recorded drum kit']]]);
+    expect(c.bundled[0].about).toContain('Jeffrey Learman');
+    expect(creditLines(c)).toBe('');
   });
   it('do not count what is muted, not used, or played by something else than the recordings', () => {
     const synth = presetPatch(PRESETS[0]);
@@ -77,6 +87,9 @@ describe('credits', () => {
     const lines = creditLines(of(parseProject({ ...p, tracks: [track('a')], sections: [{ ...p.sections[0], notes: { a: [makeNote({ pitch: 60, start: 0, dur: 9, vel: 9 })] } }] })!)).split('\n');
     expect(lines.length).toBe(2);
     for (const line of lines) expect(doc).toContain(line);
-    expect([...new Set(ALL_SAMPLE_PATHS.map((x) => x.split('/')[0]))].sort()).toEqual(['bass', 'drums', 'guitar', 'piano', 'ukulele']);
+    // A folder is either one of those that are named here, or has an origin of its own.
+    const sets = RECORDED.flatMap((r) => r.set.files.map((f) => f.name));
+    expect([...new Set(ALL_SAMPLE_PATHS.filter((x) => !originOf(`sample:${x}`) && !sets.includes(x)).map((x) => x.split('/')[0]))].sort()).toEqual(['bass', 'drums', 'guitar', 'piano', 'ukulele']);
+    for (const o of Object.values(ORIGINS)) expect(doc).toContain(o.source.replace('jRhodes3d', 'jRhodes3c'));
   });
 });

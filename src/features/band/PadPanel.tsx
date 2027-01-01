@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { HITS } from '../../audio/instruments/hits';
 import { DRUMS } from '../../audio/instruments/kits';
 import { useStudio } from '../../app/studio';
 import type { ParamDef } from '../../audio/fx/types';
@@ -20,8 +21,8 @@ const KNOBS: { def: ParamDef; get: (p: Pad) => number; set: (v: number) => Parti
   { def: { id: 'end', name: 'End', min: 0, max: 100, def: 100, unit: '%', step: 0.5 }, get: (p) => p.end * 100, set: (v) => ({ end: v / 100 }) },
 ];
 
-const KIT_SOUNDS = Object.entries(DRUMS).reduce((m, [key, d]) => m.set(d.kit, [...(m.get(d.kit) ?? []), { sound: `drum:${key}`, name: d.name }]), new Map<string, { sound: string; name: string }[]>());
-const nameOf = (sound: string, files: readonly AssetInfo[]) => (sound.startsWith('drum:') ? DRUMS[sound.slice(5)]?.name : files.find((f) => `asset:${f.id}` === sound)?.name) ?? null;
+const KIT_SOUNDS = Object.entries(DRUMS).reduce((m, [key, d]) => m.set(d.kit, [...(m.get(d.kit) ?? []), { sound: `drum:${key}`, name: d.name }]), new Map<string, { sound: string; name: string }[]>([['Recorded', Object.entries(HITS).map(([key, h]) => ({ sound: `hit:${key}`, name: h.name }))]]));
+const nameOf = (sound: string, files: readonly AssetInfo[]) => (sound.startsWith('drum:') ? DRUMS[sound.slice(5)]?.name : sound.startsWith('hit:') ? HITS[sound.slice(4)]?.name : files.find((f) => `asset:${f.id}` === sound)?.name) ?? null;
 
 /** The files of the user, or null while they are being listed. */
 function useFiles() {

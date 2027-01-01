@@ -4,6 +4,7 @@
 import type { Arrangement } from '../../audio/arrange';
 import { effectOf } from '../../audio/fx/registry';
 import { zonesFor } from '../../audio/instruments/zones';
+import { originOf } from '../../audio/instruments/origins';
 import { getSet } from '../../audio/instruments/sets';
 import type { ChannelMix } from '../../audio/master';
 import { mixLevels } from '../../audio/mix';
@@ -14,7 +15,7 @@ import type { Project } from '../../state/schema';
 
 /** A file of the user that an export plays. */
 export interface Use { asset: string; /** Of the region, instrument or effect that plays it. */ name: string; kind: 'region' | 'instrument' | 'effect' }
-export interface Bundled { id: 'fluid' | 'dwsd' | 'cc0'; /** What of it is heard. */ parts: string[]; about: string; /** Ready to copy. None where none is asked for. */ line: string | null }
+export interface Bundled { id: 'fluid' | 'dwsd' | 'rhodes' | 'cc0'; /** What of it is heard. */ parts: string[]; about: string; /** Ready to copy. None where none is asked for. */ line: string | null }
 export interface Credits {
   bundled: Bundled[];
   /** Files and instruments that came from outside, each once. Nothing says under which licence. */
@@ -67,9 +68,12 @@ const ABOUT: Record<Bundled['id'], Pick<Bundled, 'about' | 'line'>> = {
     about: 'The source of the drum kit lists some of the drum recordings as by DWSD, under Creative Commons Attribution, which asks for a credit. It was not checked file by file.',
     line: 'Contains drum sounds by DWSD (Deep House Drum Kit), CC BY 3.0, https://freesound.org/people/DWSD/packs/11575/',
   },
+  rhodes: { about: 'The recorded electric piano is jRhodes3d by Jeffrey Learman. CC BY 4.0 covers the recordings themselves, and StageWrite credits them. Its author leaves music that is made with them free of that.', line: null },
   cc0: { about: 'Listed by their sources as CC0, which asks for no credit.', line: null },
 };
-const ORDER = ['fluid', 'dwsd', 'cc0'] as const;
+const ORDER = ['fluid', 'dwsd', 'rhodes', 'cc0'] as const;
+/** What the recorded instruments and drums are called, by the folder or set of origins.ts. */
+const RECORDED_PARTS: Readonly<Record<string, string>> = { 'Electric Guitar FSBS by FreePats': 'recorded clean guitar', 'Virtuosity Drums': 'recorded drum kit', 'Versilian Community Sample Library': 'recorded claps and shaker' };
 
 /**
  * What is heard in a song, or in the part of it that `mix` lets through. Muted and unused tracks do not count, and
@@ -80,8 +84,14 @@ export function creditsOf(p: Project, arr: Parts, infos: Infos = new Map(), mix:
   const on = playing(p, mix), patches = arr.patches ?? {};
   // A track with a patch still names a built-in instrument, which is not what plays it.
   const paths = pathsFor(arr.notes.filter((n) => on(n.channel) && !patches[n.channel]));
-  for (const { refs } of byChannel(arr, on)) for (const r of refs) if (r.startsWith('sample:')) paths.add(r.slice(7));
-  const heard: Record<Bundled['id'], Set<string>> = { fluid: new Set(), dwsd: new Set(), cc0: new Set() };
+  for (const { refs } of byChannel(arr, on)) for (const r of refs) if (r.startsWith('sample:') && !originOf(r)) paths.add(r.slice(7));
+  const heard: Record<Bundled['id'], Set<string>> = { fluid: new Set(), dwsd: new Set(), rhodes: new Set(), cc0: new Set() };
+  const listed = (ref: string) => {
+    const from = originOf(ref);
+    if (from) heard[from.licence.startsWith('CC0') ? 'cc0' : 'rhodes'].add(RECORDED_PARTS[from.name] ?? 'recorded electric piano');
+    return !!from;
+  };
+  for (const { refs } of byChannel(arr, on)) refs.forEach(listed);
   for (const path of paths) heard[/^(piano|bass|guitar)\//.test(path) ? 'fluid' : DWSD.test(path) ? 'dwsd' : 'cc0'].add(partOf(path));
   const imported = new Set<string>(), bounced = new Set<string>(), recorded = new Set<string>();
   for (const u of usesOf(p, arr, mix, false)) {
@@ -91,7 +101,7 @@ export function creditsOf(p: Project, arr: Parts, infos: Infos = new Map(), mix:
     const name = u.kind === 'instrument' ? u.name : info?.name ?? u.name;
     (from === 'recording' ? recorded : from === 'bounce' ? bounced : imported).add(name);
   }
-  for (const id of new Set(arr.notes.map((n) => n.channel))) { const x = patches[id]; if (x?.type === 'samples' && on(id)) imported.add(getSet(x.set)?.name ?? x.name); }
+  for (const id of new Set(arr.notes.map((n) => n.channel))) { const x = patches[id]; if (x?.type === 'samples' && on(id) && !listed(`set:${x.set}`)) imported.add(getSet(x.set)?.name ?? x.name); }
   return { bundled: ORDER.filter((id) => heard[id].size).map((id) => ({ id, parts: [...heard[id]], ...ABOUT[id] })), imported: [...imported], bounced: [...bounced], recorded: [...recorded] };
 }
 

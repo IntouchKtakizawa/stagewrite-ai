@@ -7,6 +7,7 @@ import { PRESET_CATEGORIES, SOUNDS } from '../../audio/instruments/presets';
 import { uid } from '../../music/theory';
 import { dropAudio, listAudio, writeAudio } from '../../state/assets';
 import { parsePatch, type Patch } from '../../state/daw';
+import { STAND_INS } from '../../state/format';
 
 /** One line of the browser. `patch` is null for the bundled recordings, which are chosen by `instrument`. */
 export interface Entry { id: string; name: string; category: string; tags: readonly string[]; about?: string; patch: Patch | null; instrument: InstrumentId; home: number; drums: boolean; own?: boolean }
@@ -16,7 +17,7 @@ export const CATEGORIES: readonly string[] = [...PRESET_CATEGORIES, RECORDED];
 
 const HOME: Partial<Record<InstrumentId, number>> = { bass: 36, synthbass: 36 };
 export const FACTORY: readonly Entry[] = [
-  ...SOUNDS.map((s): Entry => ({ ...s, instrument: 'piano' })),
+  ...SOUNDS.map((s): Entry => ({ ...s, instrument: STAND_INS[s.id] ?? 'piano' })),
   ...TRACK_INSTRUMENT_IDS.map((id): Entry => ({ id: `band-${id}`, name: INSTRUMENT_INFO[id].label, category: RECORDED, tags: [INSTRUMENT_INFO[id].category.toLowerCase()], patch: null, instrument: id, home: HOME[id] ?? 60, drums: false })),
 ];
 

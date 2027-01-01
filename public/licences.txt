@@ -1,6 +1,12 @@
 StageWrite: licences of the software and fonts in this app
 Sample sounds are credited in SAMPLE-LICENSES.md in the source repository.
 
+The recorded electric piano: samples are from
+jRhodes3d - https://github.com/sfzinstruments/jlearman.jRhodes3d
+by Jeffrey Learman, Creative Commons Attribution 4.0 International,
+https://creativecommons.org/licenses/by/4.0/legalcode
+They were shortened, tuned, levelled and encoded again for this app.
+
 ========================================================================
 React 19.3.1
 ========================================================================

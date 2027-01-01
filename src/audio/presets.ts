@@ -1,6 +1,7 @@
 // Instrument, groove and drum-preset definitions shared by the audio engine, the
 // project model and the UI. No Web Audio here, so it is safe to import anywhere (tests too).
 import type { Chord, GenreId } from '../music/theory';
+import { RECORDED_FILES } from './instruments/recorded-files';
 
 /** Instruments played from recorded notes. */
 export type SampledInstrument = 'piano' | 'guitar-clean' | 'guitar-nylon' | 'guitar-jazz' | 'guitar-overdrive' | 'guitar-distortion' | 'ukulele' | 'bass';
@@ -155,7 +156,7 @@ export const DRUM_FILES: Record<DrumVoice | 'crash', string[]> = {
 };
 
 /** Every bundled sample, relative to the samples folder. */
-export const ALL_SAMPLE_PATHS: string[] = [...new Set([...Object.values(SAMPLE_MAPS).flatMap((m) => Object.values(m)), ...Object.values(DRUM_FILES).flat()])];
+export const ALL_SAMPLE_PATHS: string[] = [...new Set([...Object.values(SAMPLE_MAPS).flatMap((m) => Object.values(m)), ...Object.values(DRUM_FILES).flat(), ...Object.keys(RECORDED_FILES)])];
 
 /** Closest instrument for each General MIDI programme, as [last programme, instrument, is it really that instrument]. */
 const GM_MAP: [number, InstrumentId, boolean][] = [

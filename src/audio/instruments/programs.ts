@@ -2,6 +2,7 @@
 import type { Track } from '../../state/schema';
 import { INSTRUMENT_INFO } from '../presets';
 import { getPreset } from './presets';
+import { STAND_INS } from '../../state/format';
 
 /** Programmes, counted from 0, for the built-in sounds. The first line whose beginning fits counts, so exceptions come first. */
 const PROGRAMS: readonly [program: number, ...starts: string[]][] = [
@@ -35,5 +36,6 @@ export function soundOf({ instrument, patch }: Pick<Track, 'instrument' | 'patch
   if (!patch) return { name: label, program: gm };
   const name = patch.name.trim() || label;
   if (patch.type === 'pads') return { name, program: null };
+  if (patch.type === 'samples' && STAND_INS[patch.set]) return { name, program: INSTRUMENT_INFO[STAND_INS[patch.set]].gm };
   return { name, program: (patch.type === 'synth' ? programOfPreset(getPreset(patch.preset).id) : undefined) ?? gm };
 }

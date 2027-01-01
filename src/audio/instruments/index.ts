@@ -4,7 +4,7 @@ import type { Patch, SynthPatch } from '../../state/daw';
 import type { Voice } from '../voices';
 import { startPad } from './pads';
 import { startSampler } from './sampler';
-import { loadSet, startSet } from './sets';
+import { getSet, loadSet, startSet } from './sets';
 import { filesOf, loadSound, nameOfRef, readySound, refsOf } from './sounds';
 import { prepareSynth, startSynth } from './synth';
 import type { PatchNote } from './types';
@@ -12,17 +12,18 @@ import type { PatchNote } from './types';
 export type { PatchNote } from './types';
 export { liveOf, movable, paramsOf } from './automate';
 export { SAMPLER_PARAMS } from './sampler';
+export { isOfApp } from './sounds';
 export { prepareSynth, synthParams } from './synth';
 
 /**
  * Get everything ready that these patches play. Returns what could not be loaded: ids of files of the
- * user, and names of sounds that are not installed.
+ * user, and names of sounds of the app (see isOfApp) or of a set that is not installed.
  */
 export async function loadPatches(patches: readonly Patch[], ctx: BaseAudioContext): Promise<string[]> {
   const refs = [...new Set(patches.flatMap(refsOf))], sets = patches.filter((p) => p.type === 'samples');
   const [sounds, gone] = await Promise.all([Promise.all(refs.map((r) => loadSound(r, ctx))), Promise.all(sets.map((s) => loadSet(s.set, ctx)))]);
   // Together they may be more than is held, and one that had to go again is as silent as one that never came.
-  return [...refs.filter((r, i) => !sounds[i] || !readySound(r, ctx.sampleRate)).map(nameOfRef), ...sets.filter((_, i) => !gone[i]).map((s) => s.name)];
+  return [...refs.filter((r, i) => !sounds[i] || !readySound(r, ctx.sampleRate)).map(nameOfRef), ...sets.filter((_, i) => !gone[i]).map((s) => (getSet(s.set)?.bundled ? `set:${s.set}` : s.name))];
 }
 
 /**
