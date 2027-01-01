@@ -1,0 +1,873 @@
+{
+ "id": "guitar-electric",
+ "source": {
+  "title": "Black And Green Guitars",
+  "author": "Karoryfer Lecolds",
+  "url": "https://github.com/sfzinstruments/karoryfer.black-and-green-guitars",
+  "version": "b3b3249d37dc",
+  "licence": "CC0-1.0",
+  "changes": "The black guitar at every third key, up to four takes, tuned, evened out and stored as 16-bit FLAC."
+ },
+ "files": {
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_e3_p_rr1.wav": {
+   "sha256": "027d03e3972b6151215202b065b018a34eb1d609e5e4e9b4d644e19559a84004",
+   "bytes": 304980
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_e3_p_rr2.wav": {
+   "sha256": "fd29a448bf81e00f7b1161f15e739db822bd139d8b48d6113ae0260a5ea14802",
+   "bytes": 329756
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_g3_p_rr1.wav": {
+   "sha256": "ebf2455a37a65b05e316c0b6cccd82b60d2cc76e1a935c0701edc2b14fac0222",
+   "bytes": 266354
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_g3_p_rr2.wav": {
+   "sha256": "fca97ec612ca7f8eead3b579a6ece8cfc7176ccfe4bbfbcbcaf1032603658fd3",
+   "bytes": 257004
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_bb3_p_rr1.wav": {
+   "sha256": "95a5c8198f966a2465ab7cc18152dc746463846afdabf80a1f08d70a8fbe57d1",
+   "bytes": 214304
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_bb3_p_rr2.wav": {
+   "sha256": "68e63f4488cd98daa7db4603fc29e3a6c4bb24b4ab5753a3e71c33fdc798170d",
+   "bytes": 204186
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_db4_p_rr1.wav": {
+   "sha256": "65b9956ead3a4fd0ab32fd00f09dd0e53b12e93c1e1d7b45b8c2b7fc410c0793",
+   "bytes": 219116
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_db4_p_rr2.wav": {
+   "sha256": "31a8631ed51a5d28d664fab0c3dcd06d634fa15f09a09447e3aa9d899d37fbd1",
+   "bytes": 239474
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_e4_p_rr1.wav": {
+   "sha256": "0e22831dec1e1e11dd8819971786598f2f02aa5f52de2d034d8aa1caef9369e7",
+   "bytes": 215306
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_e4_p_rr2.wav": {
+   "sha256": "af800543f4b5a2dff4a8150c3254abd7845276a9bdf21f40132cbaa4b453d0e4",
+   "bytes": 249618
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_g4_p_rr1.wav": {
+   "sha256": "63bd29b63550db734ee5a79320025990fabf9d3597061292f9ba0573de51b217",
+   "bytes": 216240
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_g4_p_rr2.wav": {
+   "sha256": "c3a9e63fc6ca26a51702d5fe9fcc1296449bab7a99f55ce2f2ad595528aa0280",
+   "bytes": 246228
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_bb4_p_rr1.wav": {
+   "sha256": "38fc626227d7f36e30f4f6a4f67d2cbc768e7d7a8b740ecb043ecc7dde20a908",
+   "bytes": 193164
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_bb4_p_rr2.wav": {
+   "sha256": "9d43fdfa615228844d5f341d2e553a10635a64c0f97bb396ce9993fdb6235f23",
+   "bytes": 211668
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_db5_p_rr1.wav": {
+   "sha256": "084655c58b8a4122eedb6aa04af0d3b157a7d70c4ca5748c5f19960a0014e77e",
+   "bytes": 200472
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_db5_p_rr2.wav": {
+   "sha256": "744b84a835247fc376e889db843c2803d303d1c7f5d8b84f6f7cc4670be4e2c2",
+   "bytes": 252254
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_e5_p_rr1.wav": {
+   "sha256": "d4bd4eb8526e4a401f4850710be5c8761a8fd8efc862b6cded79a12f3426d1d7",
+   "bytes": 193232
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_e5_p_rr2.wav": {
+   "sha256": "4b45122ce5739d655229e4f4d7fd69a9be7567c1254bc47ada89a9fb43ed29d8",
+   "bytes": 208472
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_g5_p_rr1.wav": {
+   "sha256": "cb928ff4b25409be2a862a6b4cc9a2286cd3192fe11faa31d0532b2be5e4a88d",
+   "bytes": 248436
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_g5_p_rr2.wav": {
+   "sha256": "afd98a540114c8824e7b67751b0cfd75b6007d07b31f5b56c790a53da32dc088",
+   "bytes": 274232
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_bb5_p_rr1.wav": {
+   "sha256": "3f0d2bcc96f91729dc9801d9ba59d29022b6673b706851cd934e2a0fccba88a2",
+   "bytes": 241388
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_bb5_p_rr2.wav": {
+   "sha256": "8f2d640e2d0a7d4f74828f529c9e33a8ae3b4ba76ee903cc21be79f308fff2a1",
+   "bytes": 288704
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_db6_p_rr1.wav": {
+   "sha256": "ec374987226bf545e043587044b13dd461497838c16c70c8689ee0552258ff37",
+   "bytes": 249618
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_db6_p_rr2.wav": {
+   "sha256": "98743e79e83f4554212824407d48949bdc7dd98f4162c0949fd3d43b63ef24f0",
+   "bytes": 284748
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_e6_p_rr1.wav": {
+   "sha256": "68e5200fe0258b7a7d1e0b362c2cb7f2cdf506f2938f5548ff5064e97b8db21a",
+   "bytes": 294806
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_e6_p_rr2.wav": {
+   "sha256": "2049bb354849984346625d37d41d370d376114741dfb2571d7ffed36eee823fe",
+   "bytes": 320484
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_g6_p_rr1.wav": {
+   "sha256": "83ed5ea0c7b12ea0c9ed675f86d9a623c6e81adfe20535b77830f7d4caf8d436",
+   "bytes": 299514
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_g6_p_rr2.wav": {
+   "sha256": "3f1d054c21b431b8332f2c479b3292a6627d68f4700f64b58146a928abba4b2b",
+   "bytes": 304986
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_bb6_p_rr1.wav": {
+   "sha256": "0d27daf5785689bebafd63e5e04736ecde51e5c7365760187b3fa77ac8582047",
+   "bytes": 297620
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_bb6_p_rr2.wav": {
+   "sha256": "9373c572484ae94be02d6063f2cdf9685611045582c24d0342cc38fb2ec55a8c",
+   "bytes": 290642
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_db7_p_rr1.wav": {
+   "sha256": "51b972b607cb6bccf6a7b9ae44371bddf097a7c3dae94a5f02c6b5a79f38b4de",
+   "bytes": 272144
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_db7_p_rr2.wav": {
+   "sha256": "6648d8c8f6dac54f34dda747f7df7a3c3c2bff18c3faf31b9c61f0a3f03b9d21",
+   "bytes": 253364
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_e3_mf_rr1.wav": {
+   "sha256": "822b7dd97e6595bddf5e968b1052d807ad0137a01ccd3dd1a60bd987810d3125",
+   "bytes": 551994
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_e3_mf_rr2.wav": {
+   "sha256": "ac324b7b5c1f4d8a694fecd155aef9e370f9ff37bb0a307540e41ae3f786a2ba",
+   "bytes": 493272
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_e3_mf_rr3.wav": {
+   "sha256": "fad807785df8628e4b706821c957aaf846cea80dd0f6796f52071c86dfb7c997",
+   "bytes": 443742
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_g3_mf_rr1.wav": {
+   "sha256": "4e1520afe116c55a9bc7008056b2526072c60ce58d04e7b75e21810c8eb86c12",
+   "bytes": 371048
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_g3_mf_rr2.wav": {
+   "sha256": "65d403911cf19a08323ce45f25a0fc58aeb4fdd5e7c41500b7834485726374fd",
+   "bytes": 334782
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_g3_mf_rr3.wav": {
+   "sha256": "7defab21aa6bbdb3bbec62ef291f3f76e9a9453cbe4fe7049700a2c88f0760dd",
+   "bytes": 342842
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_bb3_mf_rr1.wav": {
+   "sha256": "ae0608e4b26a1ec6e2559bd4820c48e563150504352327f3fb21ce641a111595",
+   "bytes": 375174
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_bb3_mf_rr2.wav": {
+   "sha256": "9a6cd5e455240162a91938a07fca7bfab18248666e47d6d121435adfd4775230",
+   "bytes": 297330
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_bb3_mf_rr3.wav": {
+   "sha256": "919b881164a9140f7ce8f177080e41ebb8dd90e7227cc78493162b71e7788ab7",
+   "bytes": 272472
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_db4_mf_rr1.wav": {
+   "sha256": "e18f2f0c9d55b1033b76bda34f50345b5c3beb157a996d028039e50e5a192cd3",
+   "bytes": 389496
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_db4_mf_rr2.wav": {
+   "sha256": "9d498377061d437b8e61c7b4fd32a3fa62e2694180cf938a6bb1aaa2ee921ef6",
+   "bytes": 346034
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_db4_mf_rr3.wav": {
+   "sha256": "17be3309d6cc3537ed2d9ebcdf232033de1aa11c6812c3b68e31ede9e62e1d27",
+   "bytes": 316742
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_e4_mf_rr1.wav": {
+   "sha256": "d06d8548f6123bb1c85f4eea7a45f027b0a6aa032ae21b3b185f82cd31cd7c65",
+   "bytes": 347606
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_e4_mf_rr2.wav": {
+   "sha256": "167540ce9d9cc2642d556e95759f257865a3927fdfaf95d67732d0a0e1427876",
+   "bytes": 392106
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_e4_mf_rr3.wav": {
+   "sha256": "4d9a2d0a7b0e1d33b2c1f979c39134da2ee2a985fa10ac2aa0e3d9caaf644f02",
+   "bytes": 402810
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_g4_mf_rr1.wav": {
+   "sha256": "922ffabb48b463ac56780f9d14c8f9b0ee132e5f906e8d6c69832d2b944a13d1",
+   "bytes": 434880
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_g4_mf_rr2.wav": {
+   "sha256": "9c2b4d5dc5f4c33bb55b4cd47193392801c662daea4dd36897d7168edaf15240",
+   "bytes": 318278
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_g4_mf_rr3.wav": {
+   "sha256": "cd9d23a8cb53b05955b5e25be9faf488bff98c74c406ce779e1b516d07c1944f",
+   "bytes": 334914
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_bb4_mf_rr1.wav": {
+   "sha256": "1d4a3437b006b9cd7a92810a53d91dd15c07a1737716a5b9feef44cadcfe39c4",
+   "bytes": 317580
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_bb4_mf_rr2.wav": {
+   "sha256": "99f63108bdf4a05c91fdd8a66dd07b61f876ba8258762ff46cd1757b1898f7e9",
+   "bytes": 304364
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_bb4_mf_rr3.wav": {
+   "sha256": "ab961b7f3bce659fcfc4e7549fcbec81dd8d83f2a9b842db6bd70b26bbb028de",
+   "bytes": 298574
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_db5_mf_rr1.wav": {
+   "sha256": "c1628db6280e4a67b949fdbd44d126079cb6ffbbd4d912747d8b8ef136fecb8e",
+   "bytes": 429042
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_db5_mf_rr2.wav": {
+   "sha256": "85daf76251c5e69078b3140234255b05db018f7a7ab4fd6361851d673529d3d0",
+   "bytes": 349776
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_db5_mf_rr3.wav": {
+   "sha256": "a83c0d77007f3f8f0e94aa7b26459f54a09dae118d1b62bf3b716cba2ee7e40a",
+   "bytes": 330578
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_e5_mf_rr1.wav": {
+   "sha256": "372036c52fd3911fcf8deebbb36d04b937cb2ad532b5a24a6c7b46e8d1e5188f",
+   "bytes": 383328
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_e5_mf_rr2.wav": {
+   "sha256": "1340d05ca5085fc08244a10b06e4c9b9ed9c8b82e6b924a3dc03626d388ecca3",
+   "bytes": 337944
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_e5_mf_rr3.wav": {
+   "sha256": "7c5c2a6da2212999c8a913c784786170588ec9d8537032da48b323bf3091ab50",
+   "bytes": 371754
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_g5_mf_rr1.wav": {
+   "sha256": "9622d7e6ed203cff5fbaa1c3a639fb62d0dbab2b5c8130ea0f12c4b893bedefe",
+   "bytes": 302856
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_g5_mf_rr2.wav": {
+   "sha256": "31d56b5ce71207e330ad662d929990dee3fc26b5918ae115caeb1f033840a4f2",
+   "bytes": 308480
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_g5_mf_rr3.wav": {
+   "sha256": "40aaf0c0fe1b226b0b565d6895395dfd747aa63c05e6e7aaabfdf36351ab67b9",
+   "bytes": 333228
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_bb5_mf_rr1.wav": {
+   "sha256": "3ce26f90c14ac69ad9eb67994a64a9359badc34b583a4772ebb738b239e462f1",
+   "bytes": 282092
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_bb5_mf_rr2.wav": {
+   "sha256": "2428e63c4fd1323e0632bee7754b3e254685b456423fad962777b79d8160e88a",
+   "bytes": 296556
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_bb5_mf_rr3.wav": {
+   "sha256": "52791ab845b2efdcb5f28214ba6ba39e45cf514717be69626d04eed5ffeb8f6e",
+   "bytes": 315878
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_db6_mf_rr1.wav": {
+   "sha256": "846a3d2be5e665eccf404dd50fdf99930c50adae5932bf5b9eaf8f5e99ef874b",
+   "bytes": 400940
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_db6_mf_rr2.wav": {
+   "sha256": "d6324df176dace7d14ecce84960c52ca391f392d52f6cc48df72109f0ec23148",
+   "bytes": 346488
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_db6_mf_rr3.wav": {
+   "sha256": "75ba305715edee207fc97f44022cf8dead6bb0aadebbaded1c0ed3bd94fdaf98",
+   "bytes": 366486
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_e6_mf_rr1.wav": {
+   "sha256": "207dfb884c01c9c6fdc4f8beabf95962ebf98554471f49fa53d6a495c4c1c56f",
+   "bytes": 378302
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_e6_mf_rr2.wav": {
+   "sha256": "80ff30d564a721dfbcb04085eb09580a90cb958222f2af712e414210b9fe5941",
+   "bytes": 350106
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_e6_mf_rr3.wav": {
+   "sha256": "062cc5eb8e0a1eed1f4018131256a7efd522f17e6067414a671f338712a634d0",
+   "bytes": 333246
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_g6_mf_rr1.wav": {
+   "sha256": "f0b4ab9267e0372364d36eaae02d094be62307b7f416617772e02cd6dc96ab38",
+   "bytes": 391928
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_g6_mf_rr2.wav": {
+   "sha256": "29982d91330e83cf2be764a410419dc0bdba72e75bccc99cef76fba87fa1c027",
+   "bytes": 418832
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_bb6_mf_rr1.wav": {
+   "sha256": "da5866f7209ab83568700725d0b239eb664ee604364caafd2b7a4e64890004f7",
+   "bytes": 331722
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_bb6_mf_rr2.wav": {
+   "sha256": "fd90c01c055f64b742961971da7cd0cb114f08913d44e91ac5c47ccfb8c82bd3",
+   "bytes": 265010
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_db7_mf_rr1.wav": {
+   "sha256": "45f40e115165c05fe8bd0eaf55ce2760efc94ce9376053ab6e36e16305335b0d",
+   "bytes": 279830
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_db7_mf_rr2.wav": {
+   "sha256": "159410a82ffa5c6f8cdc3157422b4b4d428e9fbe40d17ae642df1122fa85771a",
+   "bytes": 264920
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_e3_f_rr1.wav": {
+   "sha256": "e5b4974650157e43ee5f87270c03d8070c69152f60c90281ead89a658eded5a4",
+   "bytes": 741936
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_e3_f_rr2.wav": {
+   "sha256": "8e9b19298e559a6c1644faf3551c461c3f90f5a47ae94f14ba348c7ec478ddf5",
+   "bytes": 739970
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_e3_f_rr3.wav": {
+   "sha256": "5b239844f8f5b3fab822a938de7f9c369f762febbd451447d674e09378a16827",
+   "bytes": 825410
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_e3_f_rr4.wav": {
+   "sha256": "83b1c44982a5452d63f2eaaf1721edd069d2652a4ea02bfff12291b8340eb614",
+   "bytes": 650778
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_g3_f_rr1.wav": {
+   "sha256": "e4d8f9d13b585e58b05eb4558370958c0543f0665df8b43f757798f271fd48b0",
+   "bytes": 511082
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_g3_f_rr2.wav": {
+   "sha256": "1efa71c1724c2418cdb047e7fe3f1420e185d201fd244cfbdbc5b367fb83b859",
+   "bytes": 511494
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_g3_f_rr3.wav": {
+   "sha256": "2859ee0f902ba7126675e3b416310596e0aa4e448e0f487fd5b9785fc03677a7",
+   "bytes": 526350
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_bb3_f_rr1.wav": {
+   "sha256": "f59bf122b6a35e3108bdd607ecdd06a50ac5cf7919142cade73d13a47277d232",
+   "bytes": 542772
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_bb3_f_rr2.wav": {
+   "sha256": "42a6b7e7ac2992b70d1bc961a19c2dff2d4e185b49a9eecf63f605953a4e195c",
+   "bytes": 506232
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_bb3_f_rr3.wav": {
+   "sha256": "5312b6af6bdc5d8a1aeaa2f6b4a324857d623a399338c23ccb4171a9071a2295",
+   "bytes": 496946
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_db4_f_rr1.wav": {
+   "sha256": "77fa4267c2868c0392b69df04c3dbb37cf646e40a55f49d66cea76809e304fb0",
+   "bytes": 599864
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_db4_f_rr2.wav": {
+   "sha256": "2e5936bf4c05afbb6978a9b07c2c4ca01796bd3b891cd0519f1ff2ef3d7a8809",
+   "bytes": 596862
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_db4_f_rr3.wav": {
+   "sha256": "9bca7d4baacaf0f724fd5334cd24447fc6bfdbde2a32d6dbe6d0bda115e437aa",
+   "bytes": 635172
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_e4_f_rr1.wav": {
+   "sha256": "c09b3dbd5ef6e49290aad9be7172befbb619b265b8b6a38be4a3e0171c4f93dc",
+   "bytes": 592628
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_e4_f_rr2.wav": {
+   "sha256": "97d8de7e0fa7b8a2c403901a166b9ad81db04a25849e19b8173568c9dee38a11",
+   "bytes": 632684
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_e4_f_rr3.wav": {
+   "sha256": "84f5085bd5dc06c68a7cab8a94247ca3dbc5f401ec6cae1ac80daba4c0b21715",
+   "bytes": 558732
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_g4_f_rr1.wav": {
+   "sha256": "914e0ff03516802d8ce8bb5af095a0229022320e4437c1f5362e23d9e0788d1f",
+   "bytes": 732048
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_g4_f_rr2.wav": {
+   "sha256": "a4a4a5ddf189a394f15018fde144675c5c957bf27032e184045ffeea0f62f2c9",
+   "bytes": 645900
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_g4_f_rr3.wav": {
+   "sha256": "8612f5191154db0306f75b8e4f97f6aeb58c47b578d9be65dc1d1f41034e0ee6",
+   "bytes": 581060
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_bb4_f_rr1.wav": {
+   "sha256": "4066d22ad01248800254257fe43b85a4142f2dba915d8cd5975bf8972c35f7e8",
+   "bytes": 588978
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_bb4_f_rr2.wav": {
+   "sha256": "82ba53893ab1090a97a3f8b05eb8123ca359cc13ec7cfdb14f7074a162ee50bb",
+   "bytes": 586998
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_bb4_f_rr3.wav": {
+   "sha256": "ca5c86761e8f2f61859f80a77cbd921fd53d785435145535fb065f9c7f974d20",
+   "bytes": 536748
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_bb4_f_rr4.wav": {
+   "sha256": "787da26607e03d38f96568426d3b5213be9967e0448406e2c694a1c5bfa8a300",
+   "bytes": 482466
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_db5_f_rr1.wav": {
+   "sha256": "353068ab5303cc9c0328054efba79d7be2a63d3efa946584f7e165c489c8a5b4",
+   "bytes": 655400
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_db5_f_rr2.wav": {
+   "sha256": "6266ad0e6cd7194725e4fedd9455aaf77455d82a29a84fb64692b4a304842fb8",
+   "bytes": 623048
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_db5_f_rr3.wav": {
+   "sha256": "5763665d47a6ac7aef83cc15fbb1595f2b69246dae6f37da29d73b2feefedb6d",
+   "bytes": 597732
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_e4_f_rr4.wav": {
+   "sha256": "5864cfb1b2a02dd4299b81041c5568294e0e09c8ec64cc970ed7188498400957",
+   "bytes": 582498
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_e5_f_rr1.wav": {
+   "sha256": "f39dd9676815cb42ee64d7957217c831531c6c7265adab63b3a80f170488f75f",
+   "bytes": 579632
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_e5_f_rr2.wav": {
+   "sha256": "f90e16dde63c12da06501e601ecfa6384be5e8cfcb026916274e99afc05ad17a",
+   "bytes": 547688
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_e5_f_rr3.wav": {
+   "sha256": "d70bb770b05ba6afa099cd69350d2023a858730d770795f5bb7ffea4aa36da36",
+   "bytes": 526142
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_bb3_f_rr4.wav": {
+   "sha256": "bc22bae01cc3b5cd2a31b451afe6b92cefd2b88fb15dd7f776cc33eab30e8201",
+   "bytes": 521690
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_g5_f_rr1.wav": {
+   "sha256": "4c47eedb20c8b65c02d619c7c0fa195ce5b02e8a2962a4e3565993ae79e30af8",
+   "bytes": 569466
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_g5_f_rr2.wav": {
+   "sha256": "cce65f7f79a253941c1fd5b30c4286c9265a6b10d4f0e03825088bde09225fb2",
+   "bytes": 529434
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_g5_f_rr3.wav": {
+   "sha256": "548a69d21017efe782a895223f4a38c3ec8185e52193648503fb3da4b958c5f9",
+   "bytes": 512436
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_g5_f_rr4.wav": {
+   "sha256": "080234035be279e73d62c76731ee841a0fb631da12ffe23aceaddeb1c7db588a",
+   "bytes": 492516
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_bb5_f_rr1.wav": {
+   "sha256": "33d56737ac016b37738beb19ada3c0924c9cf2f05e37a3c1265f21e6ffdec224",
+   "bytes": 531564
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_bb5_f_rr2.wav": {
+   "sha256": "91e4fc416da393a6a65beb966e9124c1ca5b199ee5abe39544484b5074f714be",
+   "bytes": 455310
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_bb5_f_rr3.wav": {
+   "sha256": "d02c74916d120e5bb3328e9dbdba8d47ada7fb8e772d9dd0267890a9fc30208d",
+   "bytes": 449480
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_g3_f_rr4.wav": {
+   "sha256": "f7b2cb543bd6d07e49d727156faa92a3a511c708f675b27324994800ebfc5a8f",
+   "bytes": 521766
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_db6_f_rr1.wav": {
+   "sha256": "e3024e51353edc36a5ea3c3fb4c55a4f475bff7f76f4248c9540a1769948a11a",
+   "bytes": 463134
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_db6_f_rr2.wav": {
+   "sha256": "30e4d5d127d7622d5baa8f059234babad8415a96e19add3ce3a9c7b56e54d033",
+   "bytes": 442778
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_db6_f_rr3.wav": {
+   "sha256": "7d68c17f89d47bd027cdc6291393982e7dd24a38e0dc4e955cf2ac3125bb2f77",
+   "bytes": 431118
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_g4_f_rr4.wav": {
+   "sha256": "9326287447de6ce1118fd3b616104793681cc2df3c17046e51d1818bd0393f25",
+   "bytes": 706460
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_e6_f_rr1.wav": {
+   "sha256": "fb0ddedbd7f618650b2a9f5bf7bfeb40af919ec35e54d503feb88a109c966c85",
+   "bytes": 541956
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_e6_f_rr2.wav": {
+   "sha256": "93e239bc09da4924bf9acf174038e3b06644ed7a4cf669800f1cdd55032909f9",
+   "bytes": 540096
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_e6_f_rr3.wav": {
+   "sha256": "ca1cb433f52ef62aa4118c257edca5bc18d603d7bbde2cf464cd8bf6ec3f97c9",
+   "bytes": 502908
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_e6_f_rr4.wav": {
+   "sha256": "f9e389cd193186533ff0f322e50bbc451f1ab53f4e537e1fa3a9560d1268e2f4",
+   "bytes": 473778
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_g6_f_rr1.wav": {
+   "sha256": "823192455b460cebe3882cd704ab09db9c1be35d624448b2e34504503ff6c2ae",
+   "bytes": 432876
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_g6_f_rr2.wav": {
+   "sha256": "7c820a7edd9045f36435808add0836754cbbb6de52ae2924d9b87e53f2ccdedc",
+   "bytes": 476330
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_bb6_f_rr1.wav": {
+   "sha256": "69aa3c527b9d9c17d5fe2d95710317763e1f967854f3fc8432d90013f21b1db0",
+   "bytes": 312648
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_bb6_f_rr2.wav": {
+   "sha256": "fdbfbfbc326155da75e26cf26781eb28fde4f7e837e8f1abefe34d81096653e9",
+   "bytes": 353156
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_db7_f_rr1.wav": {
+   "sha256": "070ef6151576f46739c757566fdacbaa725bb0f1ad6f7a75b2a65f9b7d7454d1",
+   "bytes": 329684
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_db7_f_rr2.wav": {
+   "sha256": "17d5a0fac2a6f1e875c1e7cc8d97523b257d8014116e9be76964cd30d0f43123",
+   "bytes": 375674
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_e3_rr1.wav": {
+   "sha256": "c30da4752057db3f0ceac4918787f507a4e07ef9fcd8790a087555ceb5545648",
+   "bytes": 118100
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_e3_rr2.wav": {
+   "sha256": "8edcd328f8e048136fc26bfe7dafac2a246759ca6e818f5ea1883e81fb8b51af",
+   "bytes": 133280
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_e3_rr3.wav": {
+   "sha256": "91ad2296bc8c55f2923d7997aca5dcc8ea08397dd45d53d0d1ba23188914db6c",
+   "bytes": 115164
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_g3_rr1.wav": {
+   "sha256": "9cc49b26fb169256f8e2c636a5c62897796aeae5c7ddb31dfcebf7a30ef74e7b",
+   "bytes": 118904
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_g3_rr2.wav": {
+   "sha256": "b18b37f45862068333501ef5db0db939415748fb0005937598ff324e7cb8fb0c",
+   "bytes": 124772
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_g3_rr3.wav": {
+   "sha256": "6bcb68b13918f7eb3db3c65d84df897c5331aa0a380d29788b0f6b090d832cbf",
+   "bytes": 134832
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_bb3_rr1.wav": {
+   "sha256": "45b87531eb27be0bc6a0d72443ed483ffd6f813b6de9dea963eb9a873c03a00f",
+   "bytes": 117252
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_bb3_rr2.wav": {
+   "sha256": "076d9cfcb46ee078b39291946097724c9ba4a0b8c0bcafffd81cde2d8f4c4459",
+   "bytes": 124802
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_bb3_rr3.wav": {
+   "sha256": "c88380dbbb52cf3768baf7aa86c199ef7bf0b7b4f726b70a99f1af53c4803f8d",
+   "bytes": 99026
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_db4_rr1.wav": {
+   "sha256": "53588a366e2f56cc03874f800ed2c060f2cb0005585b1247764b8ba9bc90ec1a",
+   "bytes": 101144
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_db4_rr2.wav": {
+   "sha256": "5f4689dbf208e7e7d30d3ad2e11018d6c5c72368bde5a3145bd819159d5873fe",
+   "bytes": 102438
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_db4_rr3.wav": {
+   "sha256": "ade75fa0d2263e20f1eb7424678f4e788c3e82bfb45b2ee433260f6dcd6f996b",
+   "bytes": 97904
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_e4_rr1.wav": {
+   "sha256": "10f38740b779ebad35ba40bee4e209f2c800bab9402e46526b7240194e60ab99",
+   "bytes": 100430
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_e4_rr2.wav": {
+   "sha256": "5cbc35a669aea07ab1954c4d4f5ce916b85604242e74e21f01dd933ab027e1f2",
+   "bytes": 88392
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_e4_rr3.wav": {
+   "sha256": "0a9f6d79afea50c5421796a0e1df6260797dd66895a6ab722a78ca1025d71e42",
+   "bytes": 98820
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_g4_rr1.wav": {
+   "sha256": "56bdacb6dd7170da100c27bba3658c22347c0c9237f6c126625c334fad579d29",
+   "bytes": 125508
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_g4_rr2.wav": {
+   "sha256": "41f251a048fa7c81799a24a85523d6f21893e3fa72fa60a29b270afa1bfd404f",
+   "bytes": 109190
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_g4_rr3.wav": {
+   "sha256": "becc8f7139bd879dcd05175b436289ac09822b60c287e20340141572d7a111a6",
+   "bytes": 121470
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_bb4_rr1.wav": {
+   "sha256": "f54c6f568cc02f203773f4e3fd923b1e7dd42481ebd3a9cc5d591bba2601f587",
+   "bytes": 113924
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_bb4_rr2.wav": {
+   "sha256": "8113697383a715a3f9029bb2df901de75a003ec90e78faac840ad4abd43446d2",
+   "bytes": 95898
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_bb4_rr3.wav": {
+   "sha256": "1fa537b192553f150b3f9f413efbfe51eea7a71d0873ee74e385c4969f5d8735",
+   "bytes": 97068
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_db5_rr1.wav": {
+   "sha256": "0d91385365c2f1aad64d50149f3c7ec7a5f512f2997ef26936c1a28625dc484c",
+   "bytes": 135936
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_db5_rr2.wav": {
+   "sha256": "122d56c553a4bd62ea5e38e588f74534473ae53967285aa9f7275b465c518d8b",
+   "bytes": 109434
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_db5_rr3.wav": {
+   "sha256": "64aa2a671280cbefafdd84397fbbd0472231f22446f8469298c0b5eb72cc5831",
+   "bytes": 101334
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_e5_rr1.wav": {
+   "sha256": "467e90bded08588d3d25880312f64aab6d569274656460981d934f6851abf426",
+   "bytes": 93962
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_e5_rr2.wav": {
+   "sha256": "571f9e2e5a895942678c167d4fc32d927bbe7826e619e581a839c21d6ef5eaba",
+   "bytes": 106172
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_e5_rr3.wav": {
+   "sha256": "310710d283fa59566effd5e6831c7b8110a7cc5e0351c395cadd33c3a05ae117",
+   "bytes": 95966
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_g5_rr1.wav": {
+   "sha256": "3a782c71019a9e58469d32af5ef85d626f89cf324010a1544186ea8f255183d6",
+   "bytes": 96828
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_g5_rr2.wav": {
+   "sha256": "951236fc4cc35dbb601eb40bcbd0987a7ec900134ecd8e2a5aaace70ba6cebc4",
+   "bytes": 99110
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_g5_rr3.wav": {
+   "sha256": "549e9ab06abac2bfed6c09c6a5b4f4fed9be5bb25fff8c3528f2ca4a79c65c0a",
+   "bytes": 89642
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_bb5_rr1.wav": {
+   "sha256": "8066ca2ef99d61ffb0ab17a8479599cd90f8bb1239cc3d58eabcca5c8b3ea6db",
+   "bytes": 123242
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_bb5_rr2.wav": {
+   "sha256": "8def9cbdbf2a087d431825ab307e9f303da46c0e05312bfef31d01b67eba688e",
+   "bytes": 110552
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_bb5_rr3.wav": {
+   "sha256": "afc1febc88de96674a6eea6c0bdbfcb3a8cdf305ca42171d14f9bbcccf5ed5c1",
+   "bytes": 93702
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_db6_rr1.wav": {
+   "sha256": "a20caa0f5b0c7a90692a77abcfa54c4502356aa67d5728efae9b782a42c56ae4",
+   "bytes": 109398
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_db6_rr2.wav": {
+   "sha256": "a3d7d84f4c4758126ae4e664c5f5d1f5c26aa214801e2ee67301b3f9e2380992",
+   "bytes": 99452
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_db6_rr3.wav": {
+   "sha256": "d39400959bc7137b3d42122cd317505b7fbb69326aa53e3d9f68fe526c20488f",
+   "bytes": 107574
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_e6_rr1.wav": {
+   "sha256": "3437d984966bf976fc13b28b07b0123f21b5a76c6fb5d84dda733940aef24cf4",
+   "bytes": 98334
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_e6_rr2.wav": {
+   "sha256": "702f772c439216630367bf153608c35c229b9399389046ef97c5ac52d1abdab2",
+   "bytes": 105966
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_e6_rr3.wav": {
+   "sha256": "8215973e3de9ac96519da028a3eb8737691d5bf906547c7200c5b905ba2b1b5d",
+   "bytes": 103766
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_g6_rr1.wav": {
+   "sha256": "198d0ed798e37569de807922a8d3db3e4b916f47d4d8d48d3d48f034a76c1eaf",
+   "bytes": 119064
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_g6_rr2.wav": {
+   "sha256": "52772161d3b4decc40e4ce2c0249afa126ab52e8d4caf0e6ca6e0eb3fef50a1b",
+   "bytes": 127920
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_g6_rr3.wav": {
+   "sha256": "eafdd09b2562ba447d6b4581be02b50345f5b53c9d06ff3247bc30b9e0dc98b6",
+   "bytes": 121070
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_bb6_rr1.wav": {
+   "sha256": "f2fa2352f7d62c7e716e48f5874e2fa2b6013a2d346e83a17d4778b09b62e30d",
+   "bytes": 112814
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_bb6_rr2.wav": {
+   "sha256": "6609f8202f567f30c43a2a2ffb744558b5ee3ae775b721f8023a037620eb3c20",
+   "bytes": 104844
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_bb6_rr3.wav": {
+   "sha256": "1245810ad3481f8d125752ef83f4deab8e7c19b8feca1ff392cf7fcc9f0e0999",
+   "bytes": 104274
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_db7_rr1.wav": {
+   "sha256": "2c40b79b0249ee05c979226e30bcfa2ea04f218a8fe85d606b7108fde2c8539e",
+   "bytes": 87546
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_db7_rr2.wav": {
+   "sha256": "4ac8ddd6845e6b1f0b6301ce2813fe8576b310e1e114ed2cdb332a6284162c2b",
+   "bytes": 84620
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/stac/staccato_db7_rr3.wav": {
+   "sha256": "f06558f460f5c0556dafd52535442af17c55171e433e02ab4587c166aac88b04",
+   "bytes": 98546
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/rel/release_e3_rr1.wav": {
+   "sha256": "7c864c59315088c51bdc53bde404136730e6a76942aa21782542e206ecd39430",
+   "bytes": 91088
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/rel/release_e3_rr2.wav": {
+   "sha256": "7c57e31e044a09b0013e81345d1068c66d4b1f18fc8fc43191482b5ef259c9d8",
+   "bytes": 113892
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/rel/release_g3_rr1.wav": {
+   "sha256": "dace5886c5cfc5668f0c232533df16d30b56c39c3a451987eecfaffd7dd33ef9",
+   "bytes": 92522
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/rel/release_g3_rr2.wav": {
+   "sha256": "ba61d1aad9d1e5e0849dec82be09d15e03f631d762e5cd313971f17903bbb3c9",
+   "bytes": 101222
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/rel/release_bb3_rr1.wav": {
+   "sha256": "98c360b651d5ac4eb4364a4413e3eba50a3ccb516cd3e5e13320b7e171b95188",
+   "bytes": 98406
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/rel/release_bb3_rr2.wav": {
+   "sha256": "afeaf8b4ecebb08adda3ea481f7d07d5715a16753bc0129440094a24d86acd2c",
+   "bytes": 105972
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/rel/release_db4_rr1.wav": {
+   "sha256": "f694fc1608e3e641a4d519bc606f403b50968f3188b3b25798006977a15bf323",
+   "bytes": 79788
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/rel/release_db4_rr2.wav": {
+   "sha256": "37fb7e7ac98349e68c2416a323821cf5d0f80650c4bd96d8f11a3d385a94aec1",
+   "bytes": 82088
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/rel/release_e4_rr1.wav": {
+   "sha256": "58568c5134a6b0ee13246bfc15d294170ef8a59ae0be2346041002a7fc0b0bbf",
+   "bytes": 77190
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/rel/release_e4_rr2.wav": {
+   "sha256": "7228366ba305292d9ff6e7703f82019ec67ebc14e01e7501715f9cc150164494",
+   "bytes": 67212
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/rel/release_g4_rr1.wav": {
+   "sha256": "2cf77b957110c9060895726a94c32c5df908103d9a44a8962c7442106d3dfe7d",
+   "bytes": 89916
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/rel/release_g4_rr2.wav": {
+   "sha256": "753527c2b8c75adf1614aa5a807cc22d1827e15cca19423b0d542aa11443c50b",
+   "bytes": 86292
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/rel/release_bb4_rr1.wav": {
+   "sha256": "929784867f7773d54bcd3bd0d1cba6cf83507c5e420cc578515210426b0f18b1",
+   "bytes": 92568
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/rel/release_bb4_rr2.wav": {
+   "sha256": "c68f5aaf556f74ac28b1e5c984d301e1819df3b77e1fe4f2e4e7b8a2edea1e2f",
+   "bytes": 73850
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/rel/release_db5_rr1.wav": {
+   "sha256": "50d82848fc6d68bfa810a891a168e61f3bd343d3ca3953a75b7405d9c8cd799c",
+   "bytes": 115836
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/rel/release_db5_rr2.wav": {
+   "sha256": "b69969c0a9985a8c361503aea365dd50e913e98f562962168b1a49e0e8ad2406",
+   "bytes": 87522
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/rel/release_e5_rr1.wav": {
+   "sha256": "d5fec93bcea159925aec308404bd0e3f95d8513f87ded72c22bb00151e9cbe2a",
+   "bytes": 70092
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/rel/release_e5_rr2.wav": {
+   "sha256": "f2bb63380a8faf71a6ec1b3274bee18f97b5f72c529d4418d98d0711a95771c9",
+   "bytes": 80130
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/rel/release_g5_rr1.wav": {
+   "sha256": "a2b9b991124abb99e13771ec693738ae00ebb7021baa598a049fa44291e44531",
+   "bytes": 72330
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/rel/release_g5_rr2.wav": {
+   "sha256": "37d0874229cdb8dcab75898aaf6bf77a665d05a7884d31b65d9ba912a29c895f",
+   "bytes": 80654
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/rel/release_bb5_rr1.wav": {
+   "sha256": "6eee4e1665300d198225e550e28b279768a45fd9fd911d00720bd43456f8bc0b",
+   "bytes": 102512
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/rel/release_bb5_rr2.wav": {
+   "sha256": "aa12248cfa9bbfb657996d975cc68b155645a520c67b8525d88f6f1d519eeb14",
+   "bytes": 89928
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/rel/release_db6_rr1.wav": {
+   "sha256": "bb5d529f79b8c15c83ded191f8956883a537ca8ee7bde5e1645c92b1e9a9f499",
+   "bytes": 83384
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/rel/release_db6_rr2.wav": {
+   "sha256": "f7d6b48fc859fe9396574952061498eee61220e77b9d4f5cd29ad26bf6258fc5",
+   "bytes": 76466
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/rel/release_e6_rr1.wav": {
+   "sha256": "4e1732770d45a9a2529d3177fa428158a9cf0af057118749b2de58c4321a1595",
+   "bytes": 83160
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/rel/release_e6_rr2.wav": {
+   "sha256": "e5d97058bf5ae5ce0cfc2f1733be7bad0ca67f27b43476598eb06327e5d637f2",
+   "bytes": 89192
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/rel/release_g6_rr1.wav": {
+   "sha256": "640298a94e5c5f94f074cf5d7e65979e3bec26e913e1bc5c6c16c73b07d60f07",
+   "bytes": 92510
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/rel/release_g6_rr2.wav": {
+   "sha256": "491229e4b40fcca7d68469c1b3e94dbbf2f428c4598f1d983cead840a16e64f0",
+   "bytes": 107312
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/rel/release_bb6_rr1.wav": {
+   "sha256": "7c60685a754e9d822a4814edc4fcdb25bfa5c320ecd00982dde28b45fb20a3e1",
+   "bytes": 92756
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/rel/release_bb6_rr2.wav": {
+   "sha256": "358bc152c108d76ac56eba5b1f8d68bb2d5aa922e6715174a8da6fa8bf6217db",
+   "bytes": 91538
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/rel/release_db7_rr1.wav": {
+   "sha256": "4fa8ee5470bde52f97c190449774b0af4e8b6fd787b38e791dc0d2e23d56d604",
+   "bytes": 65816
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/rel/release_db7_rr2.wav": {
+   "sha256": "0819d2c78c21b49b9a51281d8bcf393788dd705af7aea7fbdc738134c977919d",
+   "bytes": 67140
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_db4_f_rr4.wav": {
+   "sha256": "59d0a7e642b9ab33e0f0ca88e990908e03a29a4c8eda2a551a0d26abc33325fb",
+   "bytes": 630324
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_db5_f_rr4.wav": {
+   "sha256": "2891bdc94be9dc7c5994e3f7d353fb206b08e88bdd62beb07d44cd68229894b7",
+   "bytes": 639656
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_e5_f_rr4.wav": {
+   "sha256": "ac840b4d638127500b2ee353b0d2345d08bacb856f3945fa69481e15de90220a",
+   "bytes": 552732
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_bb5_f_rr4.wav": {
+   "sha256": "b346d1050c808dc15cfa70495e3ecd4ca563ca28a701346c60ebce265ef7e821",
+   "bytes": 458664
+  },
+  "https://raw.githubusercontent.com/sfzinstruments/karoryfer.black-and-green-guitars/b3b3249d37dc977a1a297bd2dc053e6d9b6b805c/Samples/black/ord/twang_db6_f_rr4.wav": {
+   "sha256": "89bed3698d4989e974b2dbb3a6ae58ddb363b8d13389e417183757982cb8aa47",
+   "bytes": 444308
+  }
+ }
+}
