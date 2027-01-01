@@ -5,7 +5,8 @@ import { askToPersist, isPersisted, storageIsPersistent, subscribeLibrary, unrea
 import { sizeLabel } from '../io/importAudioFiles';
 import { sortOf } from '../io/importFile';
 import { readPackage, type PackageContents } from '../io/package';
-import { FILE_KINDS, saveFile } from '../io/saveFile';
+import { FILE_KINDS } from '../io/fileNames';
+import { saveFile } from '../io/saveFile';
 import { songCount, useActions } from '../projects/actions';
 import { planPackage, planRestore, planSize, restorePackage, runRestore, type RestorePlan } from '../projects/backup';
 import { FolderBackup } from '../projects/FolderBackup';
@@ -108,7 +109,7 @@ export function Storage() {
       {unreadable > 0 && (
         <>
           <p className="set-note">{songCount(unreadable)} could not be read. {unreadable === 1 ? 'It is' : 'They are'} still stored, untouched.</p>
-          <div className="set-actions"><button type="button" className="btn" onClick={() => { void unreadableDump().then((d) => saveFile(JSON.stringify(d, null, 1), 'stagewrite-unreadable.json', FILE_KINDS.json)).then((o) => { if (o !== 'cancelled') toast('Unreadable songs exported'); }); }}>Export unreadable songs</button></div>
+          <div className="set-actions"><button type="button" className="btn" onClick={() => { void unreadableDump().then((d) => saveFile(JSON.stringify(d, null, 1), 'stagewrite-unreadable', FILE_KINDS.json)).then((o) => { if (o !== 'cancelled') toast(`Unreadable songs ${o}`); }); }}>Export unreadable songs</button></div>
         </>
       )}
     </section>

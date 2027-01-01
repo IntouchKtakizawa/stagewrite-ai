@@ -1,5 +1,5 @@
-// ZIP archives with sound in them: packages and stems. Entries are written as they are, because sound
-// hardly gets smaller, and read one at a time, so a large archive never has to fit in memory.
+// ZIP archives: packages, stems and compressed scores. Sound is written as it is, because it hardly gets
+// smaller, and read one at a time, so a large archive never has to fit in memory.
 //
 // Reading expects the worst: archives come from other people.
 import { crc32 } from './crc32';
@@ -31,7 +31,13 @@ export function safePath(name: string): boolean {
   return name.split('/').every((part) => part !== '' && part !== '.' && part !== '..');
 }
 
-interface Written { name: Uint8Array<ArrayBuffer>; crc: number; size: number; at: number }
+/** A file in an archive has an ending like any other. Only the formats that ask for a file called "mimetype" are an exception. */
+export type EntryName = `${string}.${string}` | 'mimetype';
+interface Written { name: Uint8Array<ArrayBuffer>; crc: number; size: number; packed: number; method: 0 | 8; at: number }
+/** Text gets much smaller. Null in browsers that cannot do it. */
+const deflated = async (data: Blob): Promise<Blob | null> => {
+  try { return await new Response(data.stream().pipeThrough(new CompressionStream('deflate-raw'))).blob(); } catch { return null; }
+};
 
 /** Builds an archive by adding one file after another. Parts are kept as blobs, which browsers move to disk. */
 export class ArchiveWriter {
@@ -45,33 +51,35 @@ export class ArchiveWriter {
     this.stamp = [(date.getHours() << 11) | (date.getMinutes() << 5) | (date.getSeconds() >> 1), (year << 9) | ((date.getMonth() + 1) << 5) | date.getDate()];
   }
 
-  async add(name: string, data: Blob | Uint8Array<ArrayBuffer> | string, signal?: AbortSignal): Promise<void> {
+  /** With `squeeze` it is compressed where the browser can do that, and otherwise stored like the rest. */
+  async add(name: EntryName, data: Blob | Uint8Array<ArrayBuffer> | string, signal?: AbortSignal, squeeze = false): Promise<void> {
     if (!safePath(name) || this.names.has(name)) throw new Error(`The archive cannot hold a file called "${name}".`);
     if (this.files.length >= 65_000) throw new Error('There are too many files for one archive.');
-    const blob = data instanceof Blob ? data : new Blob([data]);
+    const blob = data instanceof Blob ? data : new Blob([data]), small = squeeze ? await deflated(blob) : null, body = small ?? blob;
     const encoded = new TextEncoder().encode(name);
-    const total = this.at + 30 + encoded.length + blob.size;
+    const total = this.at + 30 + encoded.length + body.size;
     if (total > ARCHIVE_MAX) throw new Error(tooLargeMessage(total));
     let crc = 0;
     await eachPiece(blob, (b) => { crc = crc32(b, crc); }, signal);
     this.names.add(name);
-    this.files.push({ name: encoded, crc, size: blob.size, at: this.at });
+    const file: Written = { name: encoded, crc, size: blob.size, packed: body.size, method: small ? 8 : 0, at: this.at };
+    this.files.push(file);
     const h = new DataView(new ArrayBuffer(30));
     h.setUint32(0, 0x04034b50, true);
-    this.describe(h, 4, crc, blob.size, encoded.length);
-    this.parts.push(h.buffer, encoded, blob);
+    this.describe(h, 4, file);
+    this.parts.push(h.buffer, encoded, body);
     this.at = total;
   }
 
   /** The fields that an entry and its line in the directory have in common. */
-  private describe(h: DataView, at: number, crc: number, size: number, nameLength: number) {
+  private describe(h: DataView, at: number, f: Written) {
     h.setUint16(at, 20, true);
     // Names are UTF-8.
     h.setUint16(at + 2, 0x0800, true);
-    h.setUint16(at + 4, 0, true);
+    h.setUint16(at + 4, f.method, true);
     h.setUint16(at + 6, this.stamp[0], true); h.setUint16(at + 8, this.stamp[1], true);
-    h.setUint32(at + 10, crc, true); h.setUint32(at + 14, size, true); h.setUint32(at + 18, size, true);
-    h.setUint16(at + 22, nameLength, true);
+    h.setUint32(at + 10, f.crc, true); h.setUint32(at + 14, f.packed, true); h.setUint32(at + 18, f.size, true);
+    h.setUint16(at + 22, f.name.length, true);
   }
 
   finish(type = 'application/zip'): Blob {
@@ -81,7 +89,7 @@ export class ArchiveWriter {
     for (const f of this.files) {
       const h = new DataView(new ArrayBuffer(46));
       h.setUint32(0, 0x02014b50, true); h.setUint16(4, 20, true);
-      this.describe(h, 6, f.crc, f.size, f.name.length);
+      this.describe(h, 6, f);
       h.setUint32(42, f.at, true);
       directory.push(h.buffer, f.name);
       size += 46 + f.name.length;

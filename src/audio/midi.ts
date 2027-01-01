@@ -187,14 +187,3 @@ export function buildMidi(arr: Arrangement, song: MidiSong, { band = true }: Mid
   }
   return out.done();
 }
-
-export function download(data: BlobPart, filename: string, type: string) {
-  const url = URL.createObjectURL(new Blob([data], { type }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 30_000);
-}

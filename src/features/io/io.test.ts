@@ -7,7 +7,10 @@ import { newProject, setTimeSignature } from '../../state/project';
 import { chartBars, chordChart } from './chordChart';
 import { withoutSilence, type Mix } from './exportAudio';
 import { readImportFile } from './importFile';
-import { backupJson, readSongsJson, slug, songJson, withFreshIds } from './songFiles';
+import { backupJson, readSongsJson, songJson, withFreshIds } from './songFiles';
+import { openArchive, readEntry } from './archive';
+import { toMxl } from './mxl';
+import { toMusicXml } from './musicxmlBridge';
 import { scoreFromMxl } from './zip';
 
 const chord = (root: number, beats: number): Chord => ({ id: uid(), root, quality: '', beats });
@@ -66,9 +69,6 @@ describe('song files', () => {
     const out = withFreshIds([p, p, newProject()]);
     expect(new Set([p.id, ...out.map((x) => x.id)]).size).toBe(4);
   });
-  it('makes safe file names in any language', () => {
-    expect(['Été / 2', '夜の歌', '  ', '../x'].map(slug)).toEqual(['été-2', '夜の歌', 'song', 'x']);
-  });
 });
 
 describe('import by content', () => {
@@ -82,6 +82,16 @@ describe('import by content', () => {
 });
 
 describe('compressed MusicXML', () => {
+  it('is written as the format asks, gets smaller, and is read back letter for letter', async () => {
+    const p = { ...newProject(), name: 'เพลง' }, xml = await toMusicXml(p), file = await toMxl(xml), head = new Uint8Array(await file.slice(0, 80).arrayBuffer());
+    // The first entry is not compressed: its name and contents stand at fixed places.
+    expect([head[0], head[1], head[8], new TextDecoder().decode(head.subarray(30, 73))]).toEqual([0x50, 0x4b, 0, 'mimetypeapplication/vnd.recordare.musicxml'.padEnd(43, 'P')]);
+    const all = await openArchive(file, { entries: 9, total: 1e7 });
+    expect([...all.keys()]).toEqual(['mimetype', 'META-INF/container.xml', 'score.musicxml']);
+    expect(new TextDecoder().decode((await readEntry(file, all.get('score.musicxml')!, 1e7))!)).toBe(xml);
+    expect(all.get('score.musicxml')!.packed).toBeLessThan(xml.length / 2);
+    expect(await scoreFromMxl(new Uint8Array(await file.arrayBuffer()))).toBe(xml);
+  });
   const deflate = async (b: Uint8Array<ArrayBuffer>) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
   const zip = async (files: [string, string, boolean][]) => {
     const le = (n: number, size: number) => Array.from({ length: size }, (_, i) => (n >>> (8 * i)) & 255);

@@ -41,7 +41,7 @@ test('one press makes a small file of the whole song', async ({ page }) => {
   await open(page);
   await page.getByRole('textbox', { name: 'Artist' }).fill('Zoë');
   const { name, data } = await download(page, 'Share song');
-  expect(name).toBe('harbour.m4a');
+  expect(name).toBe('Harbour.m4a');
   expect(data.length).toBeLessThan(250_000);
   expect(data.toString('utf8')).toContain('Zoë');
   const heard = await hear(page, data);
@@ -62,7 +62,7 @@ test('FLAC holds whole numbers only, and is named and tagged', async ({ page }) 
   await expect(page.getByRole('button', { name: '32-bit float' })).toHaveCount(0);
   await expect(page.getByRole('group', { name: 'Bit depth' }).getByRole('button', { name: '24-bit' })).toHaveAttribute('aria-pressed', 'true');
   const { name, data } = await download(page);
-  expect(name).toBe('harbour.flac');
+  expect(name).toBe('Harbour.flac');
   expect(data.toString('latin1', 0, 4)).toBe('fLaC');
   expect(data.toString('utf8', 0, 400)).toContain('TITLE=Harbour');
   expect((await hear(page, data)).seconds).toBeCloseTo(6, 3);
@@ -77,7 +77,7 @@ test('MP3 comes in four rates, is named and tagged, and lasts as long as the son
     await expect(page.getByRole('button', { name: '24-bit' })).toHaveCount(0);
     await page.getByRole('button', { name: new RegExp(`^${rate}`) }).click();
     const { name, data } = await download(page);
-    expect(name).toBe('harbour.mp3');
+    expect(name).toBe('Harbour.mp3');
     expect(data.toString('latin1', 0, 3)).toBe('ID3');
     expect(data.toString('latin1', 0, 400)).toContain('Harbour');
     expect((await hear(page, data)).seconds).toBeCloseTo(6, 2);
@@ -109,7 +109,7 @@ test('a file for each section, or only for the ones that are ticked', async ({ p
   await choose(page, 'Part', 'Each section');
   await expect(page.getByRole('group', { name: 'Sections' }).getByRole('checkbox')).toHaveCount(2);
   const all = await download(page);
-  expect(all.name).toBe('harbour-sections.zip');
+  expect(all.name).toBe('Harbour - Sections.zip');
   expect(all.data.toString('latin1')).toMatch(/01 Harbour - Verse\.wav[^]*02 Harbour - Chorus\.wav/);
   await page.keyboard.press('ControlOrMeta+e');
   await choose(page, 'Part', 'Each section');
@@ -118,7 +118,7 @@ test('a file for each section, or only for the ones that are ticked', async ({ p
   await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeDisabled();
   await page.getByRole('checkbox', { name: /Verse/ }).check();
   const one = await download(page);
-  expect(one.name).toBe('harbour.wav');
+  expect(one.name).toBe('Harbour.wav');
   expect((await hear(page, one.data)).seconds).toBeCloseTo(2, 3);
 });
 
@@ -139,7 +139,7 @@ test('without an encoder in the browser it shares an MP3', async ({ page }) => {
   await page.addInitScript(() => { delete (window as { AudioEncoder?: unknown }).AudioEncoder; });
   await open(page);
   await expect(page.getByRole('group', { name: 'File type' }).getByRole('button')).toHaveText(['WAV', 'FLAC', 'MP3']);
-  expect((await download(page, 'Share song')).name).toBe('harbour.mp3');
+  expect((await download(page, 'Share song')).name).toBe('Harbour.mp3');
 });
 
 test('a mix above full level is a question that fits the kind of file, and cancelling spoils nothing', async ({ page }) => {
@@ -176,7 +176,7 @@ test.describe('on a phone', () => {
     await expect(page.getByText(/Your audio is ready/)).toBeVisible({ timeout: 30_000 });
     await page.getByRole('button', { name: 'Save or share' }).click();
     await expect(page.locator('dialog[open]')).toHaveCount(0);
-    expect(await page.evaluate(() => (window as unknown as { shared: unknown }).shared)).toMatchObject({ name: 'harbour.m4a', type: 'audio/mp4' });
+    expect(await page.evaluate(() => (window as unknown as { shared: unknown }).shared)).toMatchObject({ name: 'Harbour.m4a', type: 'audio/mp4' });
   });
 });
 
@@ -224,13 +224,13 @@ test('instrumental and vocals follow what the user ticks, which is remembered', 
   await page.keyboard.press('Enter');
   await expect(page.getByText('The instrumental and the vocals together are the full mix.')).toBeVisible();
   const band = await download(page);
-  expect(band.name).toBe('harbour-instrumental.wav');
+  expect(band.name).toBe('Harbour (Instrumental).wav');
   expect(band.data.toString('utf8')).toContain('Harbour (Instrumental)');
   await again(page);
   await expect(page.getByRole('group', { name: 'Mix', exact: true }).getByRole('button', { name: 'Full mix' })).toHaveAttribute('aria-pressed', 'true');
   await mixes(page).getByRole('button', { name: 'Vocals only' }).click();
   const voice = await download(page);
-  expect(voice.name).toBe('harbour-vocals.wav');
+  expect(voice.name).toBe('Harbour (Vocals).wav');
   // F sharp 4 is played by the keys, C2 by the bass, and no overtone of it lies there.
   const [b, v] = [await pitches(page, band.data, [369.99, 65.41]), await pitches(page, voice.data, [369.99, 65.41])];
   expect(v[0] - b[0]).toBeGreaterThan(20);

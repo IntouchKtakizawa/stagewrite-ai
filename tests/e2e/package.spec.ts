@@ -122,7 +122,7 @@ test('stems come in one archive, and a peak above full scale is a question', asy
   await choose(page, pick('A.wav', tone(200)), pick('B.wav', tone(300)));
   await confirm(page, 'Import 2 files');
   const { name, data } = await exportAs(page, /Stems/);
-  expect(name).toMatch(/-stems\.zip$/);
+  expect(name).toMatch(/ - Stems\.zip$/);
   const text = data.toString('latin1');
   expect(text).toMatch(/01 .* - A\.wav/);
   expect(text).toMatch(/02 .* - B\.wav/);

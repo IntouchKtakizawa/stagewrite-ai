@@ -20,8 +20,9 @@ import { CEILING, dB, dbText, FIT_PEAK, gainFor, lengthOf, mixFile, overloadNote
 import { sizeLabel } from './importAudioFiles';
 import { packLibrary, packSong } from './package';
 import { ForVersion4 } from '../projects/ForVersion4';
-import { chooseDestination, FILE_KINDS, saveFile, saveWork, shareFile, sharesFiles, toDownloads, type Destination, type FileKind, type SaveOutcome } from './saveFile';
-import { allSongs, backupJson, slug, songJson } from './songFiles';
+import { FILE_KINDS, fileName, type FileKind } from './fileNames';
+import { chooseDestination, saveFile, saveWork, shareFile, sharesFiles, toDownloads, type Destination, type SaveOutcome } from './saveFile';
+import { allSongs, backupJson, songJson } from './songFiles';
 import { chosenVoices, chooseVoice, partsOf, silentVoice, type Part as Voice } from './voices';
 import './io.css';
 
@@ -98,11 +99,14 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
   const [stemKind, setStemKind] = useState<StemKind>('tracks');
   const [stemFx, setStemFx] = useState(true);
   const [band, setBand] = useState(true);
+  const [score, setScore] = useState<'musicxml' | 'mxl'>('musicxml');
+  /** What the user calls the file. Null until it is changed: the name of the song. */
+  const [called, setCalled] = useState<string | null>(null);
   /** 0..1 while something is being made. */
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState('');
   /** A finished recording waiting for a tap: phones only open the share sheet straight from one. */
-  const [ready, setReady] = useState<{ blob: Blob; name: string; kind: FileKind; what: string; after: string } | null>(null);
+  const [ready, setReady] = useState<{ blob: Blob; suffix: string; kind: FileKind; what: string; after: string } | null>(null);
   const [loud, setLoud] = useState<Loud | null>(null);
   /** Where the file goes, kept while a decision is awaited. */
   const to = useRef<Destination | null>(null);
@@ -112,7 +116,7 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
   useEffect(() => { if (loud) warning.current?.scrollIntoView({ block: 'center' }); }, [loud]);
   const letGo = () => { const d = to.current; to.current = null; return d?.discard(); };
   useEffect(() => () => { job.current?.abort(); void letGo(); }, []);
-  useEffect(() => { setError(''); setReady(null); setLoud(null); void letGo(); }, [format, type, rate, bits, kbps, part, bars, ring, aim, artist, stemKind, stemFx, without, extras, wish, chosen, p]);
+  useEffect(() => { setError(''); setReady(null); setLoud(null); void letGo(); }, [format, type, rate, bits, kbps, part, bars, ring, aim, artist, score, stemKind, stemFx, without, extras, wish, chosen, p]);
 
   const region = clampLoop(useUi((s) => s.loopRegion), arrangement.total);
   const range = part === 'loop' && region ? region : part === 'bars' ? { start: tickOfBar(metres, bars[0] - 1), end: Math.min(arrangement.total, tickOfBar(metres, bars[1])) } : null;
@@ -139,7 +143,6 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
   const measured = last && last.song === p && last.key === mixKey && last.mix.pcm[0]?.length ? last.mix : null;
   const reach = measured && gainFor(measured, aim);
 
-  const name = slug(p.name);
   /** The song as the file names it: a half says which one it is. */
   const titled = half === 'mix' ? p : { ...p, name: `${p.name} (${HALF_NAMES[half]})` };
   const levels = useMemo(() => (only ? partMix(p, only).mix : mixLevels(p)), [p, only]);
@@ -163,10 +166,10 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
     toast(`${what} ${outcome}${after}`);
     onClose();
   };
-  const deliver = async (blob: Blob, file: string, kind: FileKind, what: string, after = '') => {
+  const deliver = async (blob: Blob, suffix: string, kind: FileKind, what: string, after = '') => {
     const d = to.current;
     to.current = null;
-    if (d) finish(await d.write(blob), what, after); else setReady({ blob, name: file, kind, what, after });
+    if (d) finish(await d.write(blob), what, after); else setReady({ blob, suffix, kind, what, after });
   };
   /** Do something slow with progress and Cancel. */
   const work = async <T,>(fn: (w: { signal: AbortSignal; onProgress: (x: number) => void }) => Promise<T>): Promise<T> => {
@@ -176,7 +179,8 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
     try { return await fn({ signal: control.signal, onProgress: setProgress }); } finally { setProgress(null); }
   };
   /** The save dialog has to come before the work: browsers refuse to open it later on. False when the user backs out. */
-  const place = async (file: string, kind: FileKind) => {
+  const place = async (suffix: string, kind: FileKind) => {
+    const file = named(kind, suffix);
     await letGo();
     if (sharesFiles(file, kind)) return true;
     to.current = await chooseDestination(file, kind);
@@ -197,26 +201,38 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
   };
 
   const zipped = each && wanted.size > 1;
-  const stem = half === 'mix' ? name : `${name}-${half}`, file = zipped ? `${stem}-sections.zip` : `${stem}${SOUND_FORMATS[kind].extension}`, fileKind: FileKind = zipped ? FILE_KINDS.zip : FILE_KINDS[kind];
+  const { kind: fileKind, suffix, own = p.name } = ((): { kind: FileKind; suffix: string; own?: string } => {
+    switch (format) {
+      case 'stems': return { kind: FILE_KINDS.zip, suffix: ' - Stems' };
+      case 'midi': return { kind: FILE_KINDS.midi, suffix: '' };
+      case 'musicxml': return { kind: FILE_KINDS[score], suffix: '' };
+      case 'chart': return { kind: FILE_KINDS.chart, suffix: ' - Chords' };
+      case 'package': return { kind: FILE_KINDS.package, suffix: '' };
+      case 'song': return { kind: FILE_KINDS.json, suffix: '' };
+      case 'backup': return { kind: songsWithSound && withSound ? FILE_KINDS.package : FILE_KINDS.json, suffix: '', own: backupName() };
+      default: return { kind: zipped ? FILE_KINDS.zip : FILE_KINDS[kind], suffix: `${half === 'vocals' ? ' (Vocals)' : half === 'instrumental' ? ' (Instrumental)' : ''}${zipped ? ' - Sections' : ''}` };
+    }
+  })();
+  const named = (as: FileKind, of = '', or = p.name) => fileName(called?.trim() || or, as, of), file = named(fileKind, suffix, own);
   const saveMix = (mix: Mix, s: AudioSettings, gain: number, missing = 0) => work(async (w) => {
     if (each) {
       const r = await sectionFiles(mix, titled, arrangement, s, wanted, gain, w);
-      return deliver(r.blob, file, fileKind, many(r.count, 'section'), `${levelNote(mix, gain, s, missing)}${overloadNote(r.peak, s.type ?? 'wav')}`);
+      return deliver(r.blob, suffix, fileKind, many(r.count, 'section'), `${levelNote(mix, gain, s, missing)}${overloadNote(r.peak, s.type ?? 'wav')}`);
     }
     const blob = await mixFile(mix, s, gain, w, tagsOf(titled, arrangement, s)), over = overloadNote(await playedPeak(blob, s), s.type ?? 'wav');
-    await deliver(blob, file, fileKind, half === 'mix' ? 'Audio' : half === 'vocals' ? 'Vocals' : 'Instrumental', `${levelNote(mix, gain, s, missing)}${over}`);
+    await deliver(blob, suffix, fileKind, half === 'mix' ? 'Audio' : half === 'vocals' ? 'Vocals' : 'Instrumental', `${levelNote(mix, gain, s, missing)}${over}`);
   });
   const exportMix = async () => {
-    if (!await place(file, fileKind)) return;
+    if (!await place(suffix, fileKind)) return;
     const mix = await mixOf(settings, only), { gain, missing } = gainFor(mix, aim);
     if (mix.peak * gain > 1 && !(kind === 'wav' && depth === 32)) { setLoud({ kind: 'mix', mix, peak: mix.peak, what: 'The mix' }); return; }
     await saveMix(mix, settings, gain, missing);
   };
   const exportStems = async (s = settings, gain = 1, again = false) => {
-    if (!again && !await place(`${name}-stems.zip`, FILE_KINDS.zip)) return;
+    if (!again && !await place(suffix, fileKind)) return;
     const r = await work((w) => renderStems(p, arrangement, { ...s, kind: stemKind, effects: stemFx, gain, without, extras }, w));
     if (r.loud.length && s.bits !== 32) setLoud({ kind: 'stems', blob: r.blob, peak: r.peak, what: r.loud.length === 1 ? `The stem "${r.loud[0]}"` : `${r.loud.length} stems` });
-    else await deliver(r.blob, `${name}-stems.zip`, FILE_KINDS.zip, many(r.count, 'stem'));
+    else await deliver(r.blob, suffix, fileKind, many(r.count, 'stem'));
   };
   const measure = async () => { await mixOf(settings, only); };
 
@@ -224,14 +240,14 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
   // M4A is made by the browser at once. MP3 has to fetch its encoder first, but works in every browser.
   const shareType: SoundType = offered.includes('m4a') ? 'm4a' : 'mp3';
   const share = async () => {
-    const s: AudioSettings = { type: shareType, rate: 48000, bits: 16, kbps: 192, range: null, ring: true, artist }, file = `${name}${SOUND_FORMATS[shareType].extension}`, as = FILE_KINDS[shareType];
+    const s: AudioSettings = { type: shareType, rate: 48000, bits: 16, kbps: 192, range: null, ring: true, artist }, as = FILE_KINDS[shareType];
     await letGo();
-    if (!sharesFiles(file, as)) to.current = toDownloads(file, as);
+    if (!sharesFiles(named(as), as)) to.current = toDownloads(named(as), as);
     const mix = await mixOf(s), gain = Math.min(1, gainFor(mix, 'peak').gain);
     const heard = withoutSilence(mix, s.rate, lengthOf(p, arrangement, s).music);
     await work(async (w) => {
       const blob = await mixFile(heard, s, gain, w, tagsOf(p, arrangement, s)), over = overloadNote(await playedPeak(blob, s), shareType);
-      await deliver(blob, file, as, 'Song', over || (gain < 0.999 ? `, turned down ${dbText(gain)} so that no player distorts it` : ''));
+      await deliver(blob, '', as, 'Song', over || (gain < 0.999 ? `, turned down ${dbText(gain)} so that no player distorts it` : ''));
     });
   };
 
@@ -250,7 +266,7 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
     setLoud(null);
     void attempt(async () => {
       if (x.kind === 'mix') await saveMix(x.mix, how === 'float' ? { ...settings, bits: 32 } : settings, how === 'down' ? FIT_PEAK / x.peak : 1);
-      else if (how === 'clip') await deliver(x.blob, `${name}-stems.zip`, FILE_KINDS.zip, 'Stems');
+      else if (how === 'clip') await deliver(x.blob, suffix, fileKind, 'Stems');
       else await exportStems(how === 'float' ? { ...settings, bits: 32 } : settings, how === 'down' ? FIT_PEAK / x.peak : 1, true);
     });
   };
@@ -266,23 +282,23 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
       case 'stems': return exportStems();
       case 'midi': {
         const { buildMidi } = await import('../../audio/midi');
-        return finish(await saveFile(buildMidi(renderArrangement(p), p, { band }), `${name}.mid`, FILE_KINDS.midi), 'MIDI file');
+        return finish(await saveFile(buildMidi(renderArrangement(p), p, { band }), file, fileKind), 'MIDI file');
       }
       case 'musicxml': {
-        const { toMusicXml } = await import('./musicxmlBridge');
-        return finish(await saveFile(await toMusicXml(p), `${name}.musicxml`, FILE_KINDS.musicxml), 'Score');
+        const [{ toMusicXml }, { toMxl }] = await Promise.all([import('./musicxmlBridge'), import('./mxl')]), xml = await toMusicXml(p);
+        return finish(await saveFile(score === 'mxl' ? await toMxl(xml) : xml, file, fileKind), 'Score');
       }
-      case 'chart': return finish(await saveFile(chart, `${name}-chords.txt`, FILE_KINDS.chart), 'Chord chart');
+      case 'chart': return finish(await saveFile(chart, file, fileKind), 'Chord chart');
       case 'link': await copy(link, 'Link'); return onClose();
-      case 'package': return finish(await saveWork(`${name}.stagewrite`, FILE_KINDS.package, () => work((w) => packSong(p, w).then((r) => r.blob))), 'Package');
-      case 'song': return finish(await saveFile(songJson(p), `${name}.json`, FILE_KINDS.json), 'Song file');
+      case 'package': return finish(await saveWork(file, fileKind, () => work((w) => packSong(p, w).then((r) => r.blob))), 'Package');
+      case 'song': return finish(await saveFile(songJson(p), file, fileKind), 'Song file');
       case 'backup':
         if (songsWithSound && withSound) {
           let missing = 0;
-          const outcome = await saveWork(backupName().replace('.json', '.stagewrite'), FILE_KINDS.package, () => work(async (w) => { const r = await packLibrary((await fullBackup(p)).json, w); missing = r.missing.length; return r.blob; }));
+          const outcome = await saveWork(file, fileKind, () => work(async (w) => { const r = await packLibrary((await fullBackup(p)).json, w); missing = r.missing.length; return r.blob; }));
           return finish(outcome, 'Backup', missing ? `, without ${missing} sound file${missing === 1 ? '' : 's'} that ${missing === 1 ? 'is' : 'are'} not on this device` : '');
         }
-        return finish(await saveFile(backupJson(songs), backupName(), FILE_KINDS.json), 'Backup');
+        return finish(await saveFile(backupJson(songs), file, fileKind), 'Backup');
     }
   };
 
@@ -323,6 +339,7 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
       </div>
 
       <fieldset className="io-options" disabled={busy || !!loud} aria-label="Options">
+        {format !== 'link' && <NameField value={called} own={own} ending={`${suffix}${fileKind.extension}`} file={file} onChange={setCalled} />}
         {audio && (
           <>
             <p>{format === 'wav' ? HALF_ABOUT[half] : 'One file for each part, for mixing somewhere else. All of them start together and are equally long, so they line up.'}</p>
@@ -392,7 +409,8 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
             {files > 0 && !blocked && <p className="io-note">{recordings} MIDI cannot carry. They are left out, and so are effects.</p>}
           </>
         )}
-        {format === 'musicxml' && <><p>Written tracks and chord symbols as notation, for MuseScore, Dorico, Sibelius and Finale. The band's own parts are not notated.</p>{files > 0 && <p className="io-note">{recordings} a score cannot carry. They are left out.</p>}</>}
+        {format === 'musicxml' && <><p>Written tracks and chord symbols as notation, for MuseScore, Dorico, Sibelius and Finale. The band's own parts are not notated.</p>
+          <div className="io-row"><span>File type</span><Seg label="File type" value={score} onChange={setScore} options={[{ value: 'musicxml', label: 'MusicXML' }, { value: 'mxl', label: 'Compressed (.mxl)' }]} /></div>{files > 0 && <p className="io-note">{recordings} a score cannot carry. They are left out.</p>}</>}
         {format === 'chart' && (blocked ? <p>Chords by bar and section, as plain text.</p> : <><pre className="io-chart" tabIndex={0} aria-label="Preview">{chart}</pre>
           <button type="button" className="btn io-copy" onClick={() => { void copy(chart, 'Chord chart').catch((e: Error) => setError(e.message)); }}>Copy text</button></>)}
         {format === 'link' && (
@@ -450,7 +468,7 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
         ) : ready ? (
           <>
             <span className="io-ready" role="status">Your audio is ready, {sizeLabel(ready.blob.size)}{ready.after}.</span>
-            <button type="button" className="btn primary" onClick={() => { void shareFile(ready.blob, ready.name, ready.kind).then((r) => finish(r, ready.what)); }}>Save or share</button>
+            <button type="button" className="btn primary" onClick={() => { void shareFile(ready.blob, named(ready.kind, ready.suffix), ready.kind).then((r) => finish(r, ready.what)); }}>Save or share</button>
           </>
         ) : <>{blocked && <span className="io-ready">{blocked}{unplayed && <> <button type="button" className="io-inline" onClick={() => api.update((q) => addBand(q, 'chords'))}>Play them</button></>}</span>}<button type="button" className="btn primary" disabled={!!blocked} onClick={() => { void attempt(run); }}>{format === 'link' ? 'Copy link' : 'Export'}</button></>}
       </footer>
@@ -458,6 +476,18 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
   );
 }
 
+/** What the file is called. Its ending is not for typing: without the right one, no program knows what the file is. */
+function NameField({ value, own, ending, file, onChange }: { value: string | null; own: string; ending: string; file: string; onChange: (name: string) => void }) {
+  const plain = `${value?.trim() || own}${ending}` === file;
+  return (
+    <>
+      <div className="io-row"><label htmlFor="io-name">File name</label>
+        <span className="io-name"><input id="io-name" className="input" value={value ?? own} placeholder={own} maxLength={200} autoComplete="off" spellCheck={false} aria-describedby={plain ? 'io-ending' : 'io-ending io-called'} onChange={(e) => onChange(e.target.value)} /><span id="io-ending">{ending}</span></span>
+      </div>
+      {!plain && <p id="io-called" className="io-hint">The file will be called "{file}".</p>}
+    </>
+  );
+}
 /** At most a few names in a sentence. */
 const listed = (names: readonly string[], most = 4) => names.slice(0, most).map((n) => `"${n}"`).join(', ') + (names.length > most ? ` and ${names.length - most} more` : '');
 /** Whether the instrumental and the vocals are the whole song again when played together. */
