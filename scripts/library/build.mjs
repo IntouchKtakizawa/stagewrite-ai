@@ -190,6 +190,16 @@ for (const l of Map.groupBy(good, (i) => `${i.art ?? 'sustain'}|${i.vel?.join('-
     if (outer && k === roots.length - 1 && i.midi < outer[1]) i.hi = Math.min(i.hi, i.midi + recipe.reach);
   }
 }
+// Both must change over at the same key, and the loudness that is left alone there answers to every harder stroke.
+if (recipe.reach !== undefined) for (const l of Map.groupBy(good.filter((i) => i.vel && !NOISES.has(i.art)), (i) => i.art ?? 'sustain').values()) {
+  const layers = [...Map.groupBy(l, (i) => i.vel[0])].sort((a, b) => a[0] - b[0]).map(([, t]) => t), span = (t) => Math.max(...t.map((i) => i.hi)) - Math.min(...t.map((i) => i.lo));
+  const base = layers.reduce((a, t) => (span(t) > span(a) ? t : a)), home = (key) => base.find((i) => key >= i.lo && key <= i.hi);
+  for (const t of layers) if (span(t) < span(base)) {
+    const lo = Math.min(...t.map((i) => i.lo)), hi = Math.max(...t.map((i) => i.hi));
+    for (const i of t) { if (i.lo === lo) i.lo = home(i.midi).lo; if (i.hi === hi) i.hi = home(i.midi).hi; }
+  }
+  layers.forEach((t, n) => { for (const i of t) { const next = layers.slice(n + 1).find((u) => u.some((j) => j.lo <= i.hi && j.hi >= i.lo)); i.vel = [i.vel[0], next ? next[0].vel[0] - 1 : 127]; } });
+}
 
 // ---------- files ----------
 const rev = recipe.rev ?? 1, out = join(root, 'public/samples/lib', `${id}@${rev}`), bytes = {}, zones = [];
@@ -209,7 +219,7 @@ for (const i of good) {
   i.done = null;
   // In a kit the same recording can stand in for other keys: `also` says for each how many semitones it is moved.
   for (const [k, moved] of [[null], ...Object.entries(i.also ?? {}).map(([k, m]) => [Number(k), m])]) zones.push({
-    file, root: k ?? i.midi, ...(moved || k === null && i.tune ? { tune: moved || i.tune } : {}), lo: k ?? i.lo, hi: k ?? i.hi, ...(i.vel ? { vlo: i.vel[0], vhi: i.vel[1] } : {}), ...(rr || count.get(same) > 1 || i.rr ? { rr } : {}), ...(i.art ? { art: i.art } : {}),
+    file, root: k === null ? i.midi : k - moved, ...(k === null && i.tune ? { tune: i.tune } : {}), lo: k ?? i.lo, hi: k ?? i.hi, ...(i.vel ? { vlo: i.vel[0], vhi: i.vel[1] } : {}), ...(rr || count.get(same) > 1 || i.rr ? { rr } : {}), ...(i.art ? { art: i.art } : {}),
     ...(i.string !== undefined ? { string: i.string } : {}), ...(i.stroke ? { stroke: i.stroke } : {}), gain: i.gain, ...(i.loop ? { loop: i.loop } : {}), ...(i.tier && i.tier > 1 ? { tier: i.tier } : {}), ...(i.choke ? { choke: i.choke } : {}), ...(i.pan ? { pan: i.pan } : {}),
   });
   // What has no pitch is the same recording at other keys too, so that it is hardly moved from how it was played.
@@ -222,7 +232,7 @@ const upTo = (t) => [...new Set(zones.filter((z) => (z.tier ?? 1) <= t).map((z) 
 const most = (f) => Math.max(...[...Map.groupBy(main, f).values()].map((l) => l.length));
 const info = {
   id, rev, ...recipe.info, articulations: [...new Set(notes.map((z) => z.art ?? 'sustain'))],
-  layers: Math.max(...[...Map.groupBy(main, (z) => z.root).values()].map((l) => new Set(l.map((z) => z.vlo ?? 1)).size)), robins: most((z) => `${z.root}|${z.vlo}|${z.string}|${z.stroke}`), recordings: new Set(zones.map((z) => z.file)).size,
+  layers: Math.max(...[...Map.groupBy(main, (z) => z.root).values()].map((l) => new Set(l.map((z) => z.vlo ?? 1)).size)), robins: most((z) => `${z.root}|${z.lo}|${z.vlo}|${z.string}|${z.stroke}`), recordings: new Set(zones.map((z) => z.file)).size,
   spacing: main.some((z) => z.lo !== z.hi) || rootsOf.length < 2 ? Math.max(1, ...rootsOf.slice(1).map((r, k) => r - rootsOf[k])) : 1,
   bytes: [upTo(1), upTo(2), upTo(3)], source: recipe.source, sound: recipe.sound,
 };
