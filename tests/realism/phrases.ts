@@ -19,7 +19,7 @@ export interface Phrase {
   /** What plays it in the app as it is now: a built-in instrument, the id of a sound of the library, or several. */
   sound: string;
   project: () => Project;
-  /** What a later version changes in the song to play it with its new sounds. Without it, the song stays as it is. */
+  /** What a later version changes in the song to play it with its new sounds. Without it, see after.ts. */
   upgrade?: (project: Project) => Project;
 }
 
