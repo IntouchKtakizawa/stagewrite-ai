@@ -15,7 +15,7 @@ describe('the list of instruments', () => {
   it('is searched by every word, with names that begin with them first', () => {
     expect(names('NYLON modelled')).toContain('Modelled nylon guitar');
     expect(names('nylon zzz')).toEqual([]);
-    expect(names('organ')[0].startsWith('Organ')).toBe(true);
+    expect(names('choir')[0].startsWith('Choir')).toBe(true);
     expect(search(FACTORY, '  ')).toBe(FACTORY);
   });
   it('is also searched by common names that are not shown', () => {
@@ -25,6 +25,17 @@ describe('the list of instruments', () => {
     expect(names('contrabass')).toContain('Synth solo double bass');
     expect(names('upright bass')).toEqual(expect.arrayContaining(['Modelled upright bass', 'Synth solo double bass']));
     expect(names('fm bass')).toContain('Solid digital bass');
+  });
+  it('puts recorded instruments first, and finds them by what people call them', () => {
+    const first = (q: string, n = 1) => search(FACTORY, q).slice(0, n).map((e) => e.id);
+    expect(first('nylon')).toEqual(['lib-guitar-nylon']);
+    expect(first('drums', 2).sort()).toEqual(['lib-kit-brush', 'lib-kit-virtuosity']);
+    expect(first('kit', 2).sort()).toEqual(['lib-kit-brush', 'lib-kit-virtuosity']);
+    expect(first('acoustic guitar', 3).sort()).toEqual(['lib-guitar-flattop', 'lib-guitar-nylon', 'lib-guitar-steel']);
+    for (const [q, family] of [['strings', 'strings'], ['brass', 'brass']]) for (const e of search(FACTORY, q).slice(0, 4)) expect(e.info?.family, `${q}: ${e.name}`).toBe(family);
+  });
+  it('leads from "rhodes" to the recordings of one, and not to another electric piano', () => {
+    expect(search(FACTORY, 'rhodes').map((e) => e.id)).toEqual(['recorded-epiano', 'ep-tine']);
   });
   it('reads presets of the user, and leaves out what is damaged', () => {
     const o = { id: 'a', name: 'Mine', created: 1, home: 48, patch: entry('piano-tape').patch };

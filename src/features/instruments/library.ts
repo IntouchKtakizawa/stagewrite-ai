@@ -100,16 +100,30 @@ export const markUsed = (id: string) => { const m = getMarks(); setMarks({ ...m,
 const ALSO: readonly [words: string, ...ids: string[]][] = [
   ['supersaw', 'lead-super', 'lead-super-dark', 'pad-super'], ['reese', 'bass-reese', 'bass-reese-notch'], ['303', 'bass-acid-saw', 'bass-acid-square'],
   ['contrabass upright bass string bass', 'contrabass'], ['contrabass double bass', 'bass-upright', 'bass-upright-slap'], ['english horn', 'cor-anglais'], ['taiko', 'perc-taiko'], ['erhu', 'erhu'], ['shakuhachi', 'shakuhachi'], ['kettle drum', 'timpani', 'timpani-hard'],
+  ['nylon acoustic guitar', 'lib-guitar-nylon'], ['acoustic guitar', 'lib-guitar-flattop', 'lib-guitar-steel'], ['drums drum kit', 'lib-kit-brush', 'lib-kit-virtuosity'],
+  // The recordings are of one, and the other imitates one. The recorded Wurlitzer is another instrument, and is found by its own name.
+  ['rhodes', 'recorded-epiano', 'ep-tine'],
 ];
 const alsoOf = (e: Entry) => [...ALSO.filter(([, ...ids]) => ids.includes(e.id)).map(([words]) => words), ...(/(^|-)fm-/.test(e.id) && !e.own ? ['fm'] : [])];
 
 const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-const texts = new WeakMap<Entry, { name: string; all: string }>();
-const textOf = (e: Entry) => { let t = texts.get(e); if (!t) texts.set(e, (t = { name: plain(e.name), all: plain([e.name, e.category, ...e.tags, ...alsoOf(e)].join(' ')) })); return t; };
-/** Entries in which every word is found, those with a word at the start of the name first. */
+const texts = new WeakMap<Entry, { name: string; also: string; all: string; recorded: boolean }>();
+const textOf = (e: Entry) => {
+  let t = texts.get(e);
+  if (!t) {
+    const also = plain([...(e.info ? [FAMILY_NAMES[e.info.family]] : []), ...alsoOf(e)].join(' ')), recorded = !!e.info || e.id.startsWith('recorded-');
+    texts.set(e, (t = { name: plain(e.name), also, all: plain([e.name, e.category, ...e.tags, also].join(' ')), recorded }));
+  }
+  return t;
+};
+/**
+ * Entries in which every word is found, those with a word at the start of the name first. A recorded instrument
+ * counts as well by what it is, and comes before the others that fit as well.
+ */
 export function search(list: readonly Entry[], query: string): readonly Entry[] {
   const words = plain(query).split(/\s+/).filter(Boolean);
   if (!words.length) return list;
-  const rank = (e: Entry) => { const n = textOf(e).name; return n.startsWith(words[0]) ? 0 : words.some((w) => n.split(' ').some((x) => x.startsWith(w))) ? 1 : 2; };
+  const starts = (s: string, w: string) => s.split(' ').some((x) => x.startsWith(w));
+  const rank = (e: Entry) => { const t = textOf(e); return (t.name.startsWith(words[0]) || (t.recorded && starts(t.also, words[0])) ? 0 : words.some((w) => starts(t.name, w)) ? 2 : 4) + (t.recorded ? 0 : 1); };
   return list.filter((e) => words.every((w) => textOf(e).all.includes(w))).map((e) => [rank(e), e] as const).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
 }
