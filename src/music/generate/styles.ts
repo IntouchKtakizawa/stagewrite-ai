@@ -75,7 +75,7 @@ const SONG: Style['plays'] = {
   hook: { drums: 0, bass: 0, chords: 0, lead: 0, texture: 0, pad: 0.1, counter: 0.2, percussion: 0.2, arp: 0.25, transitions: 0 },
   bridge: { chords: 0, pad: 0, lead: 0.3, counter: 0, texture: 0, bass: 0.4, drums: 0.55, arp: 0.5, transitions: 0 },
   breakdown: { chords: 0, pad: 0, texture: 0, lead: 0.3, arp: 0.5, transitions: 0 },
-  build: { drums: 0, chords: 0, pad: 0.2, bass: 0.3, arp: 0.3, texture: 0, transitions: 0 },
+  build: { drums: 0, chords: 0, pad: 0.2, bass: 0.85, arp: 0.3, texture: 0, transitions: 0 },
   drop: { drums: 0, bass: 0, chords: 0, lead: 0, pad: 0.3, counter: 0.3, percussion: 0.2, arp: 0.25, texture: 0, transitions: 0 },
   outro: { chords: 0, pad: 0, texture: 0, lead: 0.5, drums: 0.45, bass: 0.6, transitions: 0 },
 };
@@ -274,7 +274,7 @@ export const STYLE: Record<StyleId, Style> = {
       arp: 'arp-dark pluck-fm-ping pluck-comb:dark,aggressive', texture: 'pad-fm-metal:dark,aggressive fx-wind bowl-drone:mysterious,dreamy', transitions: 'fx-riser-pulse fx-sweep fx-riser-noise',
     },
     forms: ['d4', 'd8', 'i8 d8', 'i8 d16', 'i16 v16 u8 d16', 'i16 v16 k8 u8 d16 o8', 'i16 v16 u8 d16 k16 u8 d16 o16', 'i16 v16 v16 u8 d16 k16 u16 d16 d16 o16'], cycle: 'k16 u8 d16',
-    plays: { ...CLUB, verse: { drums: 0, bass: 0, percussion: 0.2, texture: 0, arp: 0.6, transitions: 0 }, drop: { drums: 0, bass: 0, percussion: 0.1, chords: 0, lead: 0.15, arp: 0.35, texture: 0, pad: 0.75, transitions: 0 }, build: { drums: 0, chords: 0.3, texture: 0, bass: 0, arp: 0.3, pad: 0.4, transitions: 0 }, breakdown: { pad: 0, chords: 0.1, texture: 0, arp: 0.3, lead: 0.5, transitions: 0 } },
+    plays: { ...CLUB, verse: { drums: 0, bass: 0, percussion: 0.2, texture: 0, arp: 0.6, transitions: 0 }, drop: { drums: 0, bass: 0, percussion: 0.1, chords: 0, lead: 0.15, arp: 0.35, texture: 0, pad: 0.75, transitions: 0 }, build: { drums: 0, chords: 0.3, texture: 0, bass: 0.9, arp: 0.3, pad: 0.4, transitions: 0 }, breakdown: { pad: 0, chords: 0.1, texture: 0, arp: 0.3, lead: 0.5, transitions: 0 } },
     harmony: { minor: ['1', '1 1 1 2', '1 1 1 7', '1 1 6 6'], major: ['1', '1 1 7 7', '1 1 1 2'], bars: 4, rich: 0 },
     backbeat: [4, 12, 20, 28], loose: 0, late: { snare: 0, hat: 0 }, bass: 'rolling',
     comp: { verse: ['dub'], hook: ['dub', 'dubTwo'] }, arp: 120,

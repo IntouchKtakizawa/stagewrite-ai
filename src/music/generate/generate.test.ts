@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { layoutSong } from '../../audio/arrange';
+import { layoutSong, renderArrangement } from '../../audio/arrange';
 import { patternNotes } from '../../audio/patterns';
 import { formatOf } from '../../state/format';
 import { DAW_LIMITS, LIMITS, parseProject, sectionKey, type Project } from '../../state/schema';
@@ -158,6 +158,19 @@ describe('what belongs to one style', () => {
         expect(notes.length).toBeGreaterThan(s.bars / 2);
       });
     }
+  });
+  it('strikes the 808 and the kick together as they are played, swung or not', () => {
+    const apart: string[] = [];
+    for (const style of ['trap', 'drill', 'rap'] as const) for (const swing of [0, 0.5]) for (const seed of SEEDS.slice(0, 10)) {
+      const p = generateSong({ ...defaultsFor(style), swing }, seed), notes = renderArrangement(p).notes, kicks = notes.filter((n) => n.channel === 'gen-drums' && (n.pitch === 35 || n.pitch === 36)).map((n) => n.tick);
+      const bass = notes.filter((n) => n.channel === 'gen-bass').sort((a, b) => a.tick - b.tick);
+      for (const [i, s] of p.sections.entries()) if (isPeak(kinds(p)[i])) {
+        const from = p.markers[i].tick, to = from + s.bars * 1920;
+        // A note that is reached before the last one ends is a slide, and has no attack of its own.
+        for (const [k, n] of bass.entries()) if (n.tick >= from && n.tick < to && !(k > 0 && bass[k - 1].tick + bass[k - 1].dur >= n.tick - 2)) { const off = Math.min(...kicks.map((t) => Math.abs(t - n.tick))); if (off > 6) apart.push(`${style} swing ${swing} seed ${seed} ${s.name} ${n.tick - from}: ${off}`); }
+      }
+    }
+    expect(apart).toEqual([]);
   });
   it('slides the 808 most in drill', () => {
     const slides = (p: Project) => notesOf(p, 'bass').reduce((n, list) => n + list.filter((x, i) => i > 0 && list[i - 1].start + list[i - 1].dur === x.start && list[i - 1].pitch !== x.pitch).length, 0) / layoutSong(p).total * 1920;
@@ -330,7 +343,28 @@ describe('writing anew in a song that was changed', () => {
   });
 });
 
+describe('a song whose tempo and swing were changed by hand', () => {
+  it('gets new effects and drums that fit it as it is now', () => {
+    const p = { ...generateSong({ ...defaultsFor('trap'), bpm: 140, sounds: { transitions: 'kit-motion' } }, 5), bpm: 100 };
+    const moved = { ...p, playback: { ...p.playback, swing: 0.2 } }, fx = regeneratePart(moved, 'transitions', 9), drums = regeneratePart(moved, 'drums', 9);
+    if (!fx.ok || !drums.ok) throw new Error('not written');
+    const rises = fx.project.sections.flatMap((s) => (s.notes['gen-transitions'] ?? []).filter((n) => n.pitch === 97 || n.pitch === 99).map((n) => ({ n, left: s.bars * 1920 - n.start })));
+    expect(rises.length).toBeGreaterThan(0);
+    // Four seconds, or two, before the seam at 100 BPM and not at 140.
+    for (const { n, left } of rises) expect(Math.abs(left - ((n.pitch === 97 ? 4 : 2) * 100 * 480) / 60)).toBeLessThanOrEqual(60);
+    const mine = new Set(drums.project.blocks.filter((b) => b.trackId === 'gen-drums').map((b) => b.patternId));
+    for (const x of drums.project.patterns) if (mine.has(x.id)) expect(x.swing).toBe(0.2);
+  });
+});
+
 describe('the sounds of the styles', () => {
+  it('are made by the app, and never recordings', () => {
+    for (const style of STYLES) for (const seed of SEEDS.slice(0, 5)) for (const t of generateSong(defaultsFor(style), seed).tracks) {
+      expect(t.patch && t.patch.type).not.toBe('samples');
+      expect(JSON.stringify(t.patch)).not.toContain('sample:');
+      if (t.patch?.type === 'pads') expect(t.patch.pads.every((x) => x.sound.startsWith('drum:')), t.name).toBe(true);
+    }
+  });
   it('are all in the app, and named for moods that exist', () => {
     const wrong = STYLES.flatMap((style) => ROLES.flatMap((role) => STYLE[style].sounds[role].split(' ').flatMap((x) => {
       const [id, moods] = x.split(':');

@@ -51,7 +51,7 @@ const LEVEL: Record<Role, number> = { drums: 0.46, percussion: 0.38, bass: 0.45,
  * Decibels before the effects of a part. Every sound is as loud as the next for one note, but a kit plays many
  * at once and a single line loses its lows here, so the faders could not stay in the middle without this.
  */
-const TRIM: Record<Role, number> = { drums: 0, percussion: 2, bass: 9, chords: 6, pad: 1, lead: 8, counter: 5, arp: 7, texture: 0, transitions: 2 };
+const TRIM: Record<Role, number> = { drums: 0, percussion: 2, bass: 9, chords: 6, pad: 1, lead: 8, counter: 5, arp: 7, texture: 0, transitions: 0 };
 /** Styles whose percussion is a few light strokes. It would be lost beside an 808 at the level of a full set of congas. */
 const SPARSE = new Set<StyleId>(['rap', 'trap', 'drill', 'boombap', 'lofi', 'rnb']);
 const QUIET_KITS: Record<string, number> = { dusty: 3, brushes: 4, seventies: 4, boombap: 4, lofi: 4, rnb: 2, drill: 2, house: -2, techno: -2, festival: -1 };
@@ -94,7 +94,8 @@ export function stripsFor(set: GenSettings, roles: readonly Role[], seed: number
     const duck = role === 'chords' || role === 'pad' || role === 'arp' || role === 'texture' ? style.duck : role === 'bass' ? (style.bass === 'boom' || style.bass === 'slide' ? 0.12 : style.duck * 0.3) : 0;
     if (drums && duck > 0.1) inserts.push(insert(`${id}-duck`, ['compressor', { threshold: -14 - 12 * duck, ratio: 2 + 3 * duck, attack: 2, release: Math.round(beat * (role === 'bass' ? 0.25 : 0.45)), highcut: 90 }], drums));
     const [room, echo] = WET[role], sends = [{ bus: ROOM, level: Math.round(clamp(room * mood.space) * 100) / 100, pre: false }, { bus: ECHO, level: Math.round(clamp(echo * (0.6 + mood.space * 0.4)) * 100) / 100, pre: false }].filter((s) => s.level > 0);
-    const sound = soundFor(role, set, seed), trim = role === 'drums' ? QUIET_KITS[sound.replace(/^kit-/, '')] ?? 0 : role === 'bass' && sound.startsWith('bass-boom') ? 0 : TRIM[role] + (role === 'percussion' && SPARSE.has(set.style) ? 5 : 0);
+    // Techno has little but drums in its strong passages, so a riser at the usual level would be louder than the drop.
+    const sound = soundFor(role, set, seed), trim = role === 'drums' ? QUIET_KITS[sound.replace(/^kit-/, '')] ?? 0 : role === 'bass' && sound.startsWith('bass-boom') ? 0 : TRIM[role] + (role === 'percussion' && SPARSE.has(set.style) ? 5 : role === 'transitions' && set.style === 'techno' ? -5 : 0);
     out[id] = { inserts, sends, output: 'master', ...(trim ? { trim } : {}) };
   }
   const time = Math.min(1900, (beat / 4) * style.delay.steps);
@@ -129,6 +130,6 @@ export function movesFor(ctx: Ctx, roles: readonly Role[]): AutomationLane[] {
   };
   for (const role of style.sweep) if (roles.includes(role)) line(`gen-sweep-${role}`, `gen-${role}`, `fx:gen-${role}-filter:cutoff`, (p) => share(p).map((x) => toUnit(def, full * 2 ** (-3.6 * (1 - Math.min(1, x))))) as [number, number]);
   const swell = (['pad', 'texture', 'chords'] as const).find((r) => roles.includes(r));
-  if (swell) { const v = LEVEL[swell]; line(`gen-swell-${swell}`, `gen-${swell}`, 'volume', (p) => (p.kind === 'intro' ? [v * 0.45, v] : p.kind === 'outro' ? [v, v * 0.25] : p.kind === 'build' ? [v * 0.5, v * 1.15] : isPeak(p.kind) ? [v, v] : [v * 0.85, v * 0.85])); }
+  if (swell) { const v = LEVEL[swell]; line(`gen-swell-${swell}`, `gen-${swell}`, 'volume', (p) => (p.kind === 'intro' ? [v * 0.45, v] : p.kind === 'outro' ? [v, v * 0.25] : p.kind === 'build' ? [v * 0.5, v] : isPeak(p.kind) ? [v, v] : [v * 0.85, v * 0.85])); }
   return out;
 }
