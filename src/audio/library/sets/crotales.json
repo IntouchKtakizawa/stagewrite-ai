@@ -1,0 +1,48 @@
+{
+ "id": "crotales",
+ "rev": 1,
+ "name": "Crotales",
+ "family": "bell",
+ "about": "Small thick discs of bronze, tuned and struck with a hard mallet, at two loudnesses. They ring for a long time.",
+ "tags": [
+  "acoustic",
+  "orchestral",
+  "cinematic",
+  "bright"
+ ],
+ "range": [
+  82,
+  110
+ ],
+ "home": 96,
+ "like": "vibraphone",
+ "gm": 112,
+ "articulations": [
+  "sustain"
+ ],
+ "layers": 2,
+ "robins": 1,
+ "recordings": 18,
+ "spacing": 3,
+ "bytes": [
+  805975,
+  3553664,
+  3553664
+ ],
+ "source": {
+  "title": "University of Iowa Musical Instrument Samples: Crotales",
+  "author": "Lawrence Fritts, Electronic Music Studios, University of Iowa",
+  "url": "https://theremin.music.uiowa.edu/MIS.html",
+  "version": "pre-2012",
+  "licence": "Iowa MIS",
+  "credit": "Crotales from the University of Iowa Electronic Music Studios",
+  "changes": "Every third key, tuned, cut after nine seconds, in mono, evened out and stored as 16-bit FLAC."
+ },
+ "sound": {
+  "level": 0,
+  "release": 1,
+  "rings": true,
+  "sense": 28,
+  "voices": 24
+ }
+}
