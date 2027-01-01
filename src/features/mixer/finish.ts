@@ -8,11 +8,13 @@ import { MASTER_PRESETS, masterChain } from './masterPresets';
 
 export const OWN = 'own', NONE = 'none';
 const shape = (list: readonly { type: string }[]) => list.map((i) => i.type).join();
+/** How far a limiter is driven and where it stops are for the user to set. A finish keeps its name when they are changed. */
+const FREE: ReadonlySet<string> = new Set(['limiter gain', 'limiter ceiling']);
 /** The finish that the master has now, by its effects and their values. */
 export function finishOf(p: Project): string {
   const chain = stripOf(p, 'master').inserts;
   if (!chain.length) return NONE;
-  return MASTER_PRESETS.find((x) => shape(masterChain(x)) === shape(chain) && masterChain(x).every((r, i) => Object.entries(r.params ?? {}).every(([k, v]) => chain[i].params[k] === v)))?.id ?? OWN;
+  return MASTER_PRESETS.find((x) => shape(masterChain(x)) === shape(chain) && masterChain(x).every((r, i) => Object.entries(r.params ?? {}).every(([k, v]) => FREE.has(`${r.type} ${k}`) || chain[i].params[k] === v)))?.id ?? OWN;
 }
 export function finishName(p: Project): string {
   const now = finishOf(p);

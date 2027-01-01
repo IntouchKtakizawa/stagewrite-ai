@@ -320,6 +320,7 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
         {audio && (
           <>
             <p>{format === 'wav' ? HALF_ABOUT[half] : 'One file for each part, for mixing somewhere else. All of them start together and are equally long, so they line up.'}</p>
+            {absent.length > 0 && <p className="io-note">{absent.length === 1 ? 'A sound file is' : 'Sound files are'} not on this device: {listed(absent)}. Import {absent.length === 1 ? 'it' : 'them'} again, or mute what plays {absent.length === 1 ? 'it' : 'them'}, before you export.</p>}
             {format === 'stems' && (
               <>
                 <div className="io-row"><span>Files</span><Seg label="Files" value={stemKind} onChange={setStemKind} options={[{ value: 'tracks', label: 'Every track' }, { value: 'buses', label: 'Every bus' }]} /></div>
@@ -370,7 +371,6 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
                 : stemKind === 'tracks' && reacting.length ? `Close to the mix, but not the same: ${reacting.join(', ')} ${reacting.length === 1 ? 'has' : 'have'} effects that react to all parts at once. Stems of every bus do add up.`
                   : `Added together they are the mix before the master's effects.${stems.some((s) => s.inside) ? ' Buses inside other buses are in a folder of their own; leave those out.' : ''}`}</Fact>}
             </dl>
-            {absent.length > 0 && <p className="io-note">{absent.length === 1 ? 'A sound file is' : 'Sound files are'} not on this device: {listed(absent)}. Import {absent.length === 1 ? 'it' : 'them'} again, or mute what plays {absent.length === 1 ? 'it' : 'them'}, before you export.</p>}
             {format === 'wav' && aim === 'mix' && measured && measured.peak <= 1 && measured.truePeak > 0 && <p className="io-note">The wave goes {signed(measured.truePeak)} dB over full level between its samples. Some players and small files distort that. <button type="button" className="io-inline" onClick={() => setAim('peak')}>Keep the peak at {CEILING.toString().replace('-', '−')} dB</button></p>}
             {format === 'wav' && aim === 'mix' && measured && measured.peak > 1 && !(kind === 'wav' && depth === 32) && <p className="io-note">{many(measured.over, 'sample')} {measured.over === 1 ? 'is' : 'are'} over full level, up to {dbText(measured.peak)}, and would be cut off. <button type="button" className="io-inline" onClick={() => setAim('peak')}>Keep the peak at {CEILING.toString().replace('-', '−')} dB</button></p>}
             {sounds && sound && <Licences credits={credits} onCopy={() => { void copy(creditLines(credits), 'Credits').catch((e: Error) => setError(e.message)); }} />}
