@@ -183,6 +183,7 @@ for (const [width, height] of [[1440, 900], [768, 1024], [390, 844]]) for (const
     await page.locator('.packs summary').click();
     await page.locator('.packs').evaluate((el) => el.scrollIntoView({ block: 'center' }));
     await shot(page, `settings-${width}-${theme}`);
+    expect(await page.locator('.sheet').evaluateAll((l) => l.flatMap((el) => [el, ...el.querySelectorAll('.set-row, .seg')]).filter((el) => el.scrollWidth > el.clientWidth + 1).length)).toBe(0);
     expect(await overflow(page)).toBe(0);
     expect(await axe(page)).toEqual([]);
   });
