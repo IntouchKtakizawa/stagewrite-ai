@@ -132,6 +132,108 @@ test('single notes say how they are played', async ({ page }) => {
   await expect.poll(async () => (await stored(page)).sections[0].notes.keys.map((n) => n.human)).toEqual([0.95, 0.95, 0.95, 0.95]);
 });
 
+test('the notes of a guitar get another way of playing, and the field says in full what is left to the player', async ({ page }) => {
+  const p = song();
+  await open(page, { ...p, tracks: [{ ...newTrack('guitar-clean', 'Keys'), id: 'keys' }] });
+  await page.locator('.pr-scroll').focus();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.getByRole('button', { name: 'Note tools' }).click();
+  await page.getByRole('menuitem', { name: /^How they are played/ }).click();
+  const panel = page.getByRole('dialog', { name: 'How these notes are played' });
+  expect(await panel.locator('select').count()).toBeGreaterThan(1);
+  // What is chosen can be read in full.
+  expect(await panel.locator('select').evaluateAll((l) => l.every((el) => { const s = el as HTMLSelectElement, c = document.createElement('canvas').getContext('2d')!, of = getComputedStyle(s); c.font = of.font; return c.measureText(s.selectedOptions[0].text).width <= s.clientWidth - parseFloat(of.paddingLeft) - parseFloat(of.paddingRight); }))).toBe(true);
+  await panel.getByLabel('Played').selectOption({ index: 2 });
+  const art = await panel.getByLabel('Played').inputValue();
+  expect(art).not.toBe('');
+  await expect.poll(async () => (await stored(page)).sections[0].notes.keys.map((n) => n.art)).toEqual(Array(4).fill(art));
+  await shot(page, 'guitar-notes');
+});
+
+/** Accessible name, text or tag of what has the focus. */
+const focused = (page: Page) => page.evaluate(() => { const e = document.activeElement!; return e === document.body ? 'body' : e.getAttribute('aria-label') ?? e.textContent?.trim() ?? e.tagName; });
+
+test('the focus stays where the work is when controls take each other\'s place', async ({ page }) => {
+  await open(page, song());
+  const g = playing(page), opener = g.getByRole('button', { name: 'Write performance into the notes…' }), asked = g.getByRole('group', { name: 'Write performance into the notes' });
+  await opener.press('Enter');
+  await expect.poll(() => focused(page)).toBe('Write into the notes');
+  await page.keyboard.press('Escape');
+  await expect(asked).toBeHidden();
+  await expect.poll(() => focused(page)).toBe('Write performance into the notes…');
+  await page.keyboard.press('Enter');
+  await asked.getByRole('button', { name: 'Cancel' }).press('Enter');
+  await expect.poll(() => focused(page)).toBe('Write performance into the notes…');
+  await page.keyboard.press('Enter');
+  await asked.getByRole('button', { name: 'Write into the notes' }).press('Enter');
+  await expect.poll(() => focused(page)).toBe('Write performance into the notes…');
+  await g.getByLabel('Style', { exact: true }).selectOption('live');
+  await g.getByRole('button', { name: 'Reset' }).press('Enter');
+  await expect.poll(() => focused(page)).toBe('Style');
+});
+
+test('a style says when it belongs to another kind of instrument', async ({ page }) => {
+  const p = song();
+  await open(page, { ...p, performance: { ...p.performance!, channels: { keys: { preset: 'folk' } } } });
+  const g = playing(page);
+  await expect(g.getByLabel('Style', { exact: true }).locator('option:checked')).toHaveText('Folk strumming, not for this instrument');
+  await expect(g.getByText('Folk strumming is a style of another kind of instrument')).toBeVisible();
+  // A kit is for drum tracks, and a drum track has its kits in its own place.
+  await expect(g.getByLabel('Recordings').locator('option', { hasText: 'Studio kit' })).toHaveCount(0);
+});
+
+test('a drum track is offered no instruments, and a song that plays as before is still offered the rest', async ({ page }) => {
+  const p = song();
+  await open(page, { ...p, tracks: [...p.tracks, { ...newTrack('piano', 'Hits'), id: 'hits', kind: 'drum' }], performance: { ...p.performance!, song: { set: 'old', params: { human: 0 } }, channels: { keys: { set: GRAND } } } });
+  await page.locator('.arr-head-name').filter({ hasText: 'Hits' }).click();
+  await expect(page.getByLabel('Style of the song')).toBeVisible();
+  await expect(page.getByLabel('Recordings')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Play with the recorded instruments' }).press('Enter');
+  await expect.poll(async () => { const s = (await stored(page)).performance!; return [s.song.set, s.channels.keys.set]; }).toEqual([undefined, GRAND]);
+  await expect.poll(() => focused(page)).toBe('Style of the song');
+});
+
+for (const width of [1440, 390]) test(`accepting the offer leaves the focus at the editor, at ${width}`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 844 });
+  await open(page, song(true), { inspectorOpen: false });
+  await page.getByRole('button', { name: 'Play this song with the recorded instruments' }).press('Enter');
+  await expect.poll(() => focused(page)).toBe('Piano roll');
+});
+
+test('one panel at a time lies over the music on a tablet, and both stay on a desktop', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 1000 });
+  await open(page, song());
+  const panel = (name: string) => page.locator('.slide-over').filter({ has: page.getByRole('button', { name: `Close ${name}`, exact: true }) });
+  await page.getByRole('button', { name: 'Inspector', exact: true }).click();
+  await page.getByRole('button', { name: 'Browse instruments' }).click();
+  await expect(panel('inspector')).toHaveCount(0);
+  await expect(panel('browser')).toBeVisible();
+  await expect(panel('browser').getByRole('button', { name: /^Close/ })).toHaveCount(1);
+  await page.getByLabel('Search instruments').click();
+  await shot(page, 'slide-over');
+  await page.keyboard.press('Escape');
+  await expect(panel('browser')).toHaveCount(0);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByRole('button', { name: 'Browse instruments' }).click();
+  await expect(page.getByLabel('Search instruments')).toBeVisible();
+  await expect(playing(page)).toBeVisible();
+});
+
+test('the tabs of the browser are moved through with the arrow keys', async ({ page }) => {
+  await open(page, song());
+  await page.getByRole('button', { name: 'Browser', exact: true }).click();
+  const tab = (name: string) => page.getByRole('tablist', { name: 'Browser' }).getByRole('tab', { name });
+  await tab('Instruments').click();
+  await page.keyboard.press('ArrowRight');
+  await expect(tab('Effects')).toBeFocused();
+  await expect(tab('Effects')).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('ArrowRight');
+  await expect(tab('Sounds')).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(tab('Effects')).toBeFocused();
+  await expect(tab('Sounds')).toHaveAttribute('tabindex', '-1');
+});
+
 test('the quality of recorded instruments is chosen and remembered', async ({ page }) => {
   await open(page, song());
   await page.getByRole('button', { name: /^Settings/ }).first().click();
@@ -152,12 +254,23 @@ test('an instrument is saved for offline and removed, and nothing is fetched bef
   const row = page.locator('.packs li').filter({ hasText: 'Concert grand' });
   await expect(row).toContainText('Not on this device');
   expect(asked).toEqual([]);
-  await row.getByRole('button', { name: 'Save Concert grand for offline' }).click();
+  await row.getByRole('button', { name: 'Save Concert grand for offline' }).press('Enter');
+  const stop = row.getByRole('button', { name: /^Stop/ });
+  await expect(stop).toBeFocused();
+  // The bar can be seen in the dark as well: both of its colours are ours.
+  expect(await row.locator('progress').evaluate((el) => getComputedStyle(el).appearance)).toBe('none');
   await expect(row).toContainText('. On this device', { timeout: 90_000 });
+  await expect(row.getByRole('button', { name: 'Remove Concert grand from this device' })).toBeFocused();
   expect(await kept()).toBe(199);
-  await row.getByRole('button', { name: 'Remove Concert grand from this device' }).click();
+  await page.keyboard.press('Enter');
   await expect(row).toContainText('Not on this device');
   expect(await kept()).toBe(0);
+  await expect(row.getByRole('button', { name: 'Save Concert grand for offline' })).toBeFocused();
+  // Nothing that came is told apart from something that came.
+  await page.route('**/samples/lib/**', (r) => r.abort());
+  await row.getByRole('button', { name: 'Save Concert grand for offline' }).click();
+  await expect(row.getByRole('alert')).toContainText('Nothing of it could be fetched. Check your connection');
+  await page.unroute('**/samples/lib/**');
   // A connection that fails says so, and keeps what came.
   await page.route('**/samples/lib/**/*.flac', (r) => r.abort());
   await row.getByRole('button', { name: 'Save Concert grand for offline' }).click();
@@ -170,6 +283,7 @@ test('recordings that do not come are named, and can be asked for again', async 
   await page.getByRole('button', { name: 'Play', exact: true }).first().click();
   const told = page.getByText(/Concert grand/).filter({ hasText: 'Check your connection' });
   await expect(told.first()).toBeVisible();
+  await expect(told.first()).toContainText('None of the recordings of');
   await page.unroute('**/samples/lib/**/*.flac');
   const again = page.waitForResponse((r) => r.url().includes(`/lib/${GRAND}@`) && r.url().endsWith('.flac') && r.ok());
   await page.getByRole('button', { name: 'Try again' }).click();
