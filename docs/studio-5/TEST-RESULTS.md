@@ -6,13 +6,10 @@ The last full runs, on 1 January 2027, on a MacBook with an M1 Pro, in Chrome 15
 | --- | --- | --- |
 | Types (`npx tsc -b`) | Clean | Strict mode |
 | Unit tests (`npx vitest run`) | 2493 passed, 1 left out | Songs, music, mixing, file formats, effects as pure calculation. The one left out asks whether the bit crusher clicks when a knob moves, which it does by nature |
-| Browser tests (`npx playwright test`) | 622 of 623 passed, then 12 of 12 in the file of the failing one | The built app: clicks, keys, touch, files |
+| Browser tests (`npx playwright test`) | 625 passed | The built app: clicks, keys, touch, files |
 | Sound tests (`npx playwright test -c playwright.audio.config.ts`) | 150 passed | Exported and played sound, measured: level, pitch, time, noise, loudness, sameness of playback and export |
 | Lint (`npx oxlint`) | No errors | Warnings remain |
 | `npm audit` of what is shipped | 0 known weaknesses | |
-
-The one failing browser test looked for a menu entry by its old name. The app was right. The full browser suite was not
-run again after the test was corrected, since nothing in the app had changed.
 
 ## The nine workflows
 

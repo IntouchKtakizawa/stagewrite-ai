@@ -23,6 +23,11 @@ What a browser cannot do, what was left out, and what was never tried. The state
 
 ## Worth knowing
 
+- The microphone stays open after a recording stops, so that the next take begins at once. The browser shows its sign until R on the track is switched off, another song is opened, or the page is closed. Nothing is kept or sent in the meantime, except that "Keep what was just played", where it is switched on, holds the last seconds in memory.
+- "Follow the kick" on a compressor listens to the low end of the whole kit. The chip kit has none, so nothing ducks. It was measured in exports only.
+- Pulling the bars or repeats of a middle section down and up again in one drag can leave later recordings at the end of that section. Undo puts them back.
+- MIDI and MusicXML files were read back only by the app itself, not by other programs.
+- A synth's own cutoff and envelope cannot be automated, only a Filter effect after it.
 - A song holds up to 64 tracks. How many play without skipping depends on the computer and on their effects, see [BENCHMARKS.md](BENCHMARKS.md). Freezing tracks helps.
 - Copied and moved regions leave their automation behind. Cutting out or inserting time takes it along.
 - "Keep formants" helps up to about A3.

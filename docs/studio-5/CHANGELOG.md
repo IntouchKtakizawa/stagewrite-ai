@@ -36,6 +36,10 @@ Version 5.0.0-beta.1. Not released yet. Everything here is on the branch `feat/s
 ## Changed
 
 - "Normalise" in the export dialog means a true peak of -1 dB.
+- 808 basses start 12 dB louder when they are chosen, so that they stand beside a kit. That includes the two of version 4. Songs that already use one sound as before.
+- In a section with written notes, another metre moves only the bar lines. Sections with nothing but chords fill their bars anew.
+- "Turn into a track" writes the beat as patterns for the step editor.
+- "Record something" begins with a bar of count-in.
 - Q and Quantise work on the whole part when no note is chosen.
 - Record uses the prepared or chosen audio track instead of always adding one.
 

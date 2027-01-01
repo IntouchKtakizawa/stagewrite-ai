@@ -19,7 +19,7 @@ A level hides controls and never changes the music. You can change it at the top
 - **The bar at the top** has the menus, the name of the song, and the ways to Projects, Learn and the Tuner.
 - **The transport** plays, records and loops, and shows the place in the song, the tempo and the key.
 - **The timeline** shows the sections of the song from left to right, and the tracks from top to bottom.
-- **The editors** are below it: Chords, Piano roll, Score, Drums, Mixer, Lyrics, Audio and Sampler.
+- **The editors** are below it: Chords, Piano roll, Score, Drums, Mixer, Lyrics, Audio, Sampler and Play. Which of them show depends on the level.
 - **The inspector** at the right shows the details of what is selected, and Compose.
 - **The browser** at the left has sounds, instruments and effects.
 
@@ -58,7 +58,7 @@ The keys are those of Windows and Linux. On a Mac, `Ctrl` is `Cmd` and `Alt` is 
 ### Bring other parts into time with the song
 
 1. Import the parts, several at once if you like. Each gets a track of its own.
-2. Open the menu of a region and choose Match the tempo of the song. Its pitch stays as it is.
+2. Open the menu of a region and choose Match the tempo of the song. In Simple it is under More. The pitch stays as it is.
 3. To set the tempo of a part by hand, choose it and look under Tempo in Audio.
 
 ### Write a melody with notes

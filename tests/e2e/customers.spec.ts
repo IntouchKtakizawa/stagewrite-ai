@@ -55,3 +55,24 @@ test('without a MIDI keyboard, the big button records from the keys on the scree
   await button.click();
   await expect.poll(async () => (await storedSong<Project>(page)).sections.flatMap((s) => s.notes.keys ?? []).map((n) => n.pitch)).toEqual([60]);
 });
+
+test('the print key never prints the studio itself, also in a song with nothing to print', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Make a beat' }).click();
+  await expect(page.locator('.transport')).toBeVisible();
+  await page.evaluate(() => { window.addEventListener('keydown', (e) => { if (e.key === 'p') document.body.dataset.kept = `${e.defaultPrevented} ${document.activeElement?.tagName}.${document.activeElement?.className}`; }); });
+  await page.keyboard.press('ControlOrMeta+p');
+  await expect(page.locator('body')).toHaveAttribute('data-kept', /^true/);
+  await expect(page.getByText('There are no words or chords to print yet.')).toBeVisible();
+});
+
+test('in Simple the level of the drums is set in Details, and only theirs changes', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Make a beat' }).click();
+  await page.locator('.arr-head[aria-label="Drums"] .arr-head-name').click();
+  const before = (await storedSong<Project>(page)).playback.mix, field = page.getByLabel('Volume', { exact: true });
+  await field.fill('-12'); await field.press('Enter');
+  await expect.poll(async () => (await storedSong<Project>(page)).playback.mix.drums).toBeCloseTo(0.25, 1);
+  const { drums: _now, ...others } = (await storedSong<Project>(page)).playback.mix, { drums: _was, ...same } = before;
+  expect(others).toEqual(same);
+});

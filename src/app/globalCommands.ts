@@ -66,7 +66,10 @@ export function useGlobalCommands({ studio, goToStart, newSong, newEmpty, theme,
     { id: 'file.projects', label: 'Open song…', menu: 'File', group: 'new', keys: ['Mod+O'], run: () => setUi({ mode: 'projects' }) },
     { id: 'file.import', label: 'Import…', menu: 'File', group: 'io', keys: ['Mod+I'], run: () => openDialog('import') },
     { id: 'file.export', label: 'Export…', menu: 'File', group: 'io', keys: ['Mod+E'], run: () => openDialog('export') },
-    { id: 'file.sheet', label: 'Print words and chords…', menu: 'File', group: 'io', keys: ['Mod+P'], enabled: mode === 'studio' && (!!p.notes.trim() || p.sections.some((s) => s.chords.length)), why: mode === 'studio' ? 'there are no words or chords yet' : 'open the song first', run: () => { void import('../features/lyrics/printSheet').then((m) => m.printSheet(p, studio.flats, studio.spell)); } },
+    { id: 'file.sheet', label: 'Print words and chords…', menu: 'File', group: 'io', keys: ['Mod+P'], enabled: mode === 'studio' && (!!p.notes.trim() || p.sections.some((s) => s.chords.length)), why: mode === 'studio' ? 'there are no words or chords yet' : 'open the song first', holdsKey: true, run: () => {
+      if (mode !== 'studio') { studio.toast('Open the song to print it.'); return; }
+      if (!p.notes.trim() && !p.sections.some((s) => s.chords.length)) { studio.toast('There are no words or chords to print yet.'); return; }
+      void import('../features/lyrics/printSheet').then((m) => m.printSheet(p, studio.flats, studio.spell)); } },
     { id: 'file.history', label: 'Version history…', menu: 'File', group: 'history', run: () => openDialog('history') },
     { id: 'file.settings', label: 'Settings…', menu: 'File', group: 'settings', keys: ['Mod+,'], run: () => openDialog('settings') },
 

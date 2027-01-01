@@ -9,6 +9,9 @@ Every feature that was asked for, with its state. 140 features: 101 verified, 35
 
 Nothing in this list was tried by real users, in Safari or Firefox, on a real phone, or with a real microphone.
 
+Whether a browser can do it, how large it is, its value and what was advised is in [FINDINGS.md](FINDINGS.md). Dependencies
+and licences are in [LICENCES.md](LICENCES.md).
+
 ## Creative freedom (section 2)
 
 | Feature | State | Notes |

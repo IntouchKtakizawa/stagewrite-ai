@@ -41,3 +41,7 @@ Automated tests measure samples and press buttons. They cannot hear, and they ha
 ## Songs from version 4
 
 22. Open the live site's songs in version 5, on the same address and after a backup of them. Compare the sound.
+
+## Files in other programs
+
+23. Open an exported MIDI file and a MusicXML score in another studio and in MuseScore or Dorico: instruments, markers, metres.

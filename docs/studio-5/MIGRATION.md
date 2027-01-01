@@ -21,6 +21,7 @@ Songs stay in the browser they were made in. Nothing is uploaded.
 - input level and polarity of channels
 - the pan of chords, bass and drums
 - macro knobs
+- compressors that follow only the kick of a kit, which then follow all of it
 - effects that are new in version 5
 - bent automation curves
 - rolls and triplets in drum patterns

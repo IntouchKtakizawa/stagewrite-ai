@@ -15,7 +15,7 @@ export const TOPICS: readonly Topic[] = [
   ] },
   { id: 'remix', label: 'Bring other parts into time with the song', words: 'remix stems loop stretch tempo match bpm warp', editors: ['audio'], steps: [
     { text: 'Import the parts, several at once if you like. Each gets a track of its own.', go: 'file.import' },
-    { text: 'Open the menu of a region and choose Match the tempo of the song. Its pitch stays as it is.', at: '.arr-clip' },
+    { text: 'Open the menu of a region and choose Match the tempo of the song. In Simple it is under More. The pitch stays as it is.', at: '.arr-clip' },
     { text: 'To set the tempo of a part by hand, choose it and look under Tempo in Audio.', go: 'view.audio', at: '.editor-body' },
   ] },
   { id: 'melody', label: 'Write a melody with notes', words: 'midi piano roll draw instrument part quantise', editors: ['piano', 'score'], steps: [

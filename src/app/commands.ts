@@ -26,6 +26,8 @@ export interface Command {
   enabled?: boolean;
   /** Why it cannot be used now. Shown where a disabled command is shown. */
   why?: string;
+  /** The browser would use the key otherwise. While the command cannot be used, its press runs it all the same, and the command says why not. */
+  holdsKey?: boolean;
   /** Shown with a tick when true. */
   checked?: boolean;
   /** Keep out of the menu bar (still in the palette and shortcut list). */
@@ -194,13 +196,17 @@ export function installShortcuts(): () => void {
     const el = e.target as Element | null;
     if (document.querySelector('dialog[open], [role="menu"]')) return;
     const combo = comboOf(e);
-    // In a field, keys belong to the text. Only the search, and going to another part of the window, work from there too, as long as the key types nothing.
+    // In a field, keys belong to the text. Only the search, printing, and going to another part of the window work from there too, as long as the key types nothing.
     const typing = isTyping(el);
     if (typing ? !/^(Mod|Ctrl|Meta)\+|^(Shift\+)?F6$/.test(combo) : ownsKey(el, combo)) return;
     // An open editor goes first. After that the last one wins, so the timeline goes before the app itself.
-    const hear = getCommands().filter((x) => x.enabled !== false && x.keys?.includes(combo) && (!typing || x.id === 'help.palette' || x.id.startsWith('view.pane')) && !(x.timeline && el?.closest('.editor-body')));
+    const hear = getCommands().filter((x) => x.enabled !== false && x.keys?.includes(combo) && (!typing || x.id === 'help.palette' || x.id.startsWith('view.pane') || x.holdsKey || x.id === 'file.print') && !(x.timeline && el?.closest('.editor-body')));
     const c = hear.findLast((x) => x.editor) ?? hear.at(-1);
-    if (!c) return;
+    if (!c) {
+      const held = getCommands().findLast((x) => x.enabled === false && x.holdsKey && x.keys?.includes(combo));
+      if (held) { e.preventDefault(); held.run(); }
+      return;
+    }
     e.preventDefault();
     if (e.repeat && !c.repeat) return;
     c.run();
