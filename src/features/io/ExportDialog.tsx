@@ -4,10 +4,12 @@ import { renderArrangement, type Arrangement } from '../../audio/arrange';
 import { isSmall, nearestKbps, SOUND_FORMATS, SOUND_TYPES, type Kbps, type SoundType } from '../../audio/encode/formats';
 import { lossyType, type LossyType } from '../../audio/encode/lossy';
 import { mixLevels } from '../../audio/mix';
+import { asPlayed } from '../../audio/performance/played';
 import { busesThatReact, partMix, partsDiffer, sourcesOf, stemsOf, type StemKind } from '../../audio/stems';
 import type { BitDepth } from '../../audio/wav';
 import { Seg, Switch } from '../../components/ui';
 import { barsUntil, tickOfBar } from '../../music/metre';
+import { tempoOf } from '../../music/tempo';
 import { getAsset, missingAssets, type AssetInfo } from '../../state/assets';
 import { assetsOf } from '../../state/daw';
 import { addBand, encodeShare, silentChords, type Project } from '../../state/project';
@@ -98,6 +100,8 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
   const [stemKind, setStemKind] = useState<StemKind>('tracks');
   const [stemFx, setStemFx] = useState(true);
   const [band, setBand] = useState(true);
+  /** MIDI with the timing and strength of the performance, in place of the notes as they are written. */
+  const [played, setPlayed] = useState(false);
   /** 0..1 while something is being made. */
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState('');
@@ -266,7 +270,7 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
       case 'stems': return exportStems();
       case 'midi': {
         const { buildMidi } = await import('../../audio/midi');
-        return finish(await saveFile(buildMidi(renderArrangement(p), p, { band }), `${name}.mid`, FILE_KINDS.midi), 'MIDI file');
+        return finish(await saveFile(buildMidi(played && p.performance ? asPlayed(renderArrangement(p), tempoOf(p)) : renderArrangement(p), p, { band }), `${name}.mid`, FILE_KINDS.midi), 'MIDI file');
       }
       case 'musicxml': {
         const { toMusicXml } = await import('./musicxmlBridge');
@@ -389,6 +393,7 @@ export function ExportDialog({ arrangement, onClose }: { arrangement: Arrangemen
           <>
             <p>Notes, instruments, tempo, metre, section names and markers, for any music software. Muted parts are included.</p>
             <Switch checked={band} onChange={setBand} label="Include the band" desc="Chords, bass and drums as separate tracks" />
+            {p.performance && <Switch checked={played} onChange={setPlayed} label="As played" desc={played ? 'Notes fall where the performance puts them, with its strength and length' : 'Notes are as you wrote them, without the performance'} />}
             {files > 0 && !blocked && <p className="io-note">{recordings} MIDI cannot carry. They are left out, and so are effects.</p>}
           </>
         )}

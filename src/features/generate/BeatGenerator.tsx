@@ -1,6 +1,7 @@
 import { useId, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { KITS } from '../../audio/instruments/kits';
 import { PRESET_CATEGORIES, PRESETS } from '../../audio/instruments/presets';
+import { LIBRARY } from '../../audio/library/catalogue';
 import { useRecording } from '../../app/recording';
 import { useStudio } from '../../app/studio';
 import { asNewSong, canPlay, defaultsFor, generateSong, GEN_MOODS, readRequest, regeneratePart, regenerateSection, ROLE_LABEL, ROLES, STYLE_INFO, STYLES, wasEdited, type GenMood, type GenSettings, type ReadRequest, type Role, type StyleId } from '../../music/generate';
@@ -183,11 +184,12 @@ function Tempo({ id, value, usual, onChange }: { id: string; value: number; usua
 }
 
 function SoundSelect({ role, value, disabled, onChange }: { role: Role; value: string; disabled: boolean; onChange: (id: string) => void }) {
-  const drums = role === 'drums' || role === 'percussion';
+  const drums = role === 'drums' || role === 'percussion', recorded = LIBRARY.filter((i) => canPlay(role, i.id));
   return (
     <select className="select" aria-label={`Sound of ${ROLE_LABEL[role]}`} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
       <option value="">Fits the style</option>
       {drums || role === 'transitions' ? <optgroup label="Kits">{KITS.filter((k) => canPlay(role, `kit-${k.id}`)).map((k) => <option key={k.id} value={`kit-${k.id}`}>{k.name}</option>)}</optgroup> : null}
+      {recorded.length > 0 && <optgroup label="Recorded instruments">{recorded.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</optgroup>}
       {!drums && PRESET_CATEGORIES.filter((c) => role !== 'bass' || c === 'Bass').map((c) => <optgroup key={c} label={c}>{PRESETS.filter((x) => x.category === c && canPlay(role, x.id)).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</optgroup>)}
     </select>
   );

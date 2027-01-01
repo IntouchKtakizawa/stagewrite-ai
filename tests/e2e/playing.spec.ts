@@ -1,0 +1,167 @@
+// How a song is played: styles, recordings, writing a performance down, older songs, quality and offline sounds.
+import { expect, test, type Page } from '@playwright/test';
+import { makeNote } from '../../src/music/notes';
+import type { Project } from '../../src/state/schema';
+import { newPerformance } from '../../src/state/performance';
+import { newProject, newTrack } from '../../src/state/project';
+import { seedJournal, storedSong } from './song';
+import { axe, openStudio, overflow } from './studio';
+
+const CACHE = 'stagewrite-samples-v1', GRAND = 'grand-salamander';
+const notes = [0, 480, 960, 1440].map((start, i) => makeNote({ pitch: 60 + i, start, dur: 400, vel: 90 }));
+function song(old = false): Project {
+  const p = newProject();
+  return { ...p, name: 'Played', tracks: [{ ...newTrack('piano', 'Keys'), id: 'keys' }], sections: [{ ...p.sections[0], notes: { keys: notes } }], performance: old ? undefined : newPerformance(7) };
+}
+async function open(page: Page, p: Project, ui: Parameters<typeof openStudio>[1] = {}, theme?: 'light' | 'dark') {
+  await page.addInitScript((j) => { if (!sessionStorage.getItem('songs')) { sessionStorage.setItem('songs', '1'); localStorage.setItem('stagewrite3:journal', j); } }, seedJournal(p));
+  await openStudio(page, { level: 'studio', mode: 'studio', editor: 'piano', inspectorOpen: true, trackId: 'keys', ...ui } as never, theme);
+}
+const stored = (page: Page) => storedSong<Project>(page);
+const playing = (page: Page) => page.locator('.insp-group').filter({ has: page.getByRole('button', { name: /^Playing/ }) });
+const undo = (page: Page) => page.keyboard.press('ControlOrMeta+z');
+/** Without the service worker, so that what the page itself asks for can be counted. */
+test.use({ serviceWorkers: 'block' });
+
+test('a style and single settings are chosen for a track, and can be undone', async ({ page }) => {
+  await open(page, song());
+  const g = playing(page);
+  await g.getByLabel('Style', { exact: true }).selectOption('live');
+  await expect(g.getByText('Wider timing and dynamics')).toBeVisible();
+  await expect(g.getByLabel('Human touch')).toHaveValue('150');
+  await expect.poll(async () => (await stored(page)).performance?.channels.keys).toEqual({ preset: 'live' });
+  // Three steps of the arrow keys are one step back.
+  await g.getByLabel('Human touch').focus();
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft');
+  await expect.poll(async () => (await stored(page)).performance?.channels.keys.params).toEqual({ human: 135 });
+  await undo(page);
+  await expect(g.getByLabel('Human touch')).toHaveValue('150');
+  await undo(page);
+  await expect(g.getByLabel('Style', { exact: true })).toHaveValue('');
+  const before = (await stored(page)).performance?.seed;
+  await g.getByRole('button', { name: 'New take' }).click();
+  await expect.poll(async () => (await stored(page)).performance?.seed).not.toBe(before);
+  await page.getByLabel('Human touch in this section').fill('50');
+  await expect.poll(async () => Object.values((await stored(page)).performance!.sections)).toEqual([0.5]);
+});
+
+test('recordings are chosen for a track and for a part of the band, and playback asks for them', async ({ page }) => {
+  const asked: string[] = [];
+  page.on('request', (r) => { if (r.url().includes('/samples/')) asked.push(r.url()); });
+  await open(page, song());
+  const box = playing(page).getByLabel('Recordings');
+  await box.selectOption('old');
+  await expect.poll(async () => (await stored(page)).performance?.channels.keys).toEqual({ set: 'old' });
+  await box.selectOption(GRAND);
+  await expect.poll(async () => { const t = (await stored(page)).tracks[0].patch; return t?.type === 'samples' && t.set; }).toBe(GRAND);
+  asked.length = 0;
+  await page.getByRole('button', { name: 'Play', exact: true }).first().click();
+  await expect.poll(() => asked.filter((u) => u.includes(`/lib/${GRAND}@`)).length).toBeGreaterThan(0);
+  await page.keyboard.press('Space');
+
+  // The same from the browser, for the chords of the band.
+  await page.locator('.head-row, [data-channel]').filter({ hasText: 'Chords' }).first().click();
+  await page.keyboard.press('b');
+  await page.getByRole('tab', { name: 'Instruments' }).click();
+  await page.getByLabel('Search instruments').fill('concert grand');
+  await page.getByRole('button', { name: 'Concert grand', exact: true }).click();
+  await expect(page.getByLabel('About Concert grand')).toContainText('198');
+  await page.getByRole('button', { name: 'Use for Chords' }).click();
+  await expect.poll(async () => (await stored(page)).performance?.channels.chords?.set).toBe(GRAND);
+});
+
+test('a performance is written into the notes as one step', async ({ page }) => {
+  await open(page, song());
+  const g = playing(page), was = (await stored(page)).sections[0].notes.keys;
+  await g.getByRole('button', { name: 'Write performance into the notes…' }).click();
+  await expect(g.getByRole('group', { name: 'Write performance into the notes' })).toContainText('You can undo this');
+  await g.getByRole('button', { name: 'Write into the notes', exact: true }).click();
+  await expect.poll(async () => (await stored(page)).performance?.channels.keys?.params?.human).toBe(0);
+  const now = (await stored(page)).sections[0].notes.keys;
+  expect(now).toHaveLength(was.length);
+  expect(now.map((n) => [n.start, n.vel])).not.toEqual(was.map((n) => [n.start, n.vel]));
+  await undo(page);
+  await expect.poll(async () => { const s = await stored(page); return [s.sections[0].notes.keys, s.performance?.channels]; }).toEqual([was, {}]);
+});
+
+test('an older song is offered the recorded instruments, takes them, and goes back', async ({ page }) => {
+  await open(page, song(true));
+  const offer = page.getByRole('button', { name: 'Play this song with the recorded instruments' });
+  await expect(offer).toBeVisible();
+  expect((await stored(page)).performance).toBeUndefined();
+  await offer.click();
+  await expect(offer).toBeHidden();
+  await expect.poll(async () => !!(await stored(page)).performance).toBe(true);
+  expect((await stored(page)).sections[0].notes.keys).toEqual(notes);
+  await undo(page);
+  await expect.poll(async () => (await stored(page)).performance).toBeUndefined();
+  await page.getByRole('button', { name: 'Play with the recorded instruments' }).click();
+  await page.getByRole('button', { name: 'Sound as before version 6' }).click();
+  await expect.poll(async () => (await stored(page)).performance).toBeUndefined();
+  await expect(offer).toBeHidden();
+});
+
+test('single notes say how they are played', async ({ page }) => {
+  await open(page, song());
+  await page.locator('.pr-scroll').focus();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.getByRole('button', { name: 'Note tools' }).click();
+  await page.getByRole('menuitem', { name: /^How they are played/ }).click();
+  const panel = page.getByRole('dialog', { name: 'How these notes are played' }), field = panel.getByLabel('Human touch of these notes');
+  await field.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(async () => (await stored(page)).sections[0].notes.keys.map((n) => n.human)).toEqual([0.95, 0.95, 0.95, 0.95]);
+});
+
+test('the quality of recorded instruments is chosen and remembered', async ({ page }) => {
+  await open(page, song());
+  await page.getByRole('button', { name: /^Settings/ }).first().click();
+  const seg = page.getByLabel('Quality of recorded instruments');
+  await seg.getByText('Lightweight').click();
+  await expect(page.getByText('Exports always use everything.')).toContainText('fewest recordings');
+  expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('sw4:quality')!) as { sounds: string }).sounds)).toBe('light');
+});
+
+test('an instrument is saved for offline and removed, and nothing is fetched before that', async ({ page }) => {
+  const asked: string[] = [];
+  page.on('request', (r) => { if (r.url().includes('/samples/lib/')) asked.push(r.url()); });
+  await open(page, song());
+  const kept = () => page.evaluate(async ([c, id]) => (await (await caches.open(c)).keys()).filter((r) => r.url.includes(`/samples/lib/${id}@`)).length, [CACHE, GRAND]);
+  await page.getByRole('button', { name: /^Settings/ }).first().click();
+  await page.locator('.packs summary').click();
+  const row = page.locator('.packs li').filter({ hasText: 'Concert grand' });
+  await expect(row).toContainText('Not on this device');
+  expect(asked).toEqual([]);
+  await row.getByRole('button', { name: 'Save Concert grand for offline' }).click();
+  await expect(row).toContainText('. On this device', { timeout: 20_000 });
+  expect(await kept()).toBe(199);
+  await row.getByRole('button', { name: 'Remove Concert grand from this device' }).click();
+  await expect(row).toContainText('Not on this device');
+  expect(await kept()).toBe(0);
+  // A connection that fails says so, and keeps what came.
+  await page.route('**/samples/lib/**/*.flac', (r) => r.abort());
+  await row.getByRole('button', { name: 'Save Concert grand for offline' }).click();
+  await expect(row.getByRole('alert')).toContainText('Check your connection');
+});
+
+for (const [width, height] of [[1440, 900], [768, 1024], [390, 844]]) for (const theme of ['light', 'dark'] as const) {
+  test(`reads well at ${width} in ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ colorScheme: theme });
+    await open(page, song(), width < 768 ? { pane: 'inspector' } : {}, theme);
+    const shot = (name: string) => (process.env.SHOTS ? page.screenshot({ path: `${process.env.SHOTS}/${name}-${width}-${theme}.png` }) : Promise.resolve());
+    const g = playing(page);
+    await g.getByLabel('Style', { exact: true }).scrollIntoViewIfNeeded();
+    await g.getByText('More', { exact: true }).click();
+    await g.evaluate((el) => el.scrollIntoView());
+    await shot('playing');
+    expect(await overflow(page)).toBe(0);
+    expect(await axe(page)).toEqual([]);
+    await page.getByRole('button', { name: /^Settings/ }).first().click();
+    await page.locator('.packs summary').click();
+    await page.locator('.packs').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await shot('settings');
+    expect(await overflow(page)).toBe(0);
+    expect(await axe(page)).toEqual([]);
+  });
+}

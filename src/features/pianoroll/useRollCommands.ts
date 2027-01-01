@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { engine } from '../../audio/engine';
+import { canTouch } from '../../state/playing';
 import { soundOfTrack } from '../../audio/library/assign';
 import { announce } from '../../app/announce';
 import { useCommands, type Command } from '../../app/commands';
@@ -223,6 +224,7 @@ export function useRollCommands({ studio, notes, selected, grid, snap, bar, beat
     { id: 'notes.looseTime', label: 'Humanise timing', menu: 'Notes', group: 'velocity', enabled: some, run: () => edit((l) => humanizeTiming(l, selected, Math.round(secondsToTicks(LOOSE_SECONDS, p.bpm)), length)) },
     { id: 'notes.looseVelocity', label: 'Humanise velocity', menu: 'Notes', group: 'velocity', enabled: some, run: () => edit((l) => humanizeVelocity(l, selected, 9)) },
     ...TOOLS.map((t): Command => ({ id: `notes.${t.id}`, label: `${t.label}…`, menu: 'Notes', group: 'tools', enabled: notes.length > 0 && (t.id !== 'arpeggiate' || melodic), why: notes.length ? 'the rows of this track are sounds' : 'this part has no notes', run: () => openPanel(t.id) })),
+    { id: 'notes.touch', label: 'How they are played…', menu: 'Notes', group: 'tools', enabled: some && !!track && canTouch(p, track), why: some ? 'the sound of this track leaves nothing to choose' : 'select notes first', run: () => openPanel('touch') },
     { id: 'notes.chords', label: 'Find chords…', menu: 'Notes', group: 'tools', enabled: melodic && notes.length > 0, why: notes.length ? 'the rows of this track are sounds' : 'this part has no notes', run: () => openPanel('chords') },
     { id: 'notes.arp', label: 'Arpeggiator of the track…', menu: 'Notes', group: 'tools', checked: !!track?.arp, enabled: melodic, why: 'the rows of this track are sounds', run: () => openPanel('arp') },
     { id: 'notes.loop', label: 'Loop the selected notes', menu: 'Notes', group: 'loop', enabled: some, run: loopSelection },

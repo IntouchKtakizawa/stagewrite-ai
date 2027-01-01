@@ -201,6 +201,7 @@ export const CATALOGUE: readonly Row[] = [
   ['piano', 'notes.arpeggiate', 'Notes', 'Arpeggiate', []],
   ['piano', 'notes.flam', 'Notes', 'Flam', []],
   ['piano', 'notes.humanise', 'Notes', 'Humanise', []],
+  ['piano', 'notes.touch', 'Notes', 'How the selected notes are played', []],
   ['piano', 'notes.chords', 'Notes', 'Find chords', []],
   ['piano', 'notes.arp', 'Notes', 'Arpeggiator of the track', []],
   ['piano', 'notes.loop', 'Notes', 'Loop the selected notes', []],

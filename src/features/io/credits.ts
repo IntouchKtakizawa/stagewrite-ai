@@ -6,6 +6,9 @@ import { effectOf } from '../../audio/fx/registry';
 import { zonesFor } from '../../audio/instruments/zones';
 import { originOf } from '../../audio/instruments/origins';
 import { getSet } from '../../audio/instruments/sets';
+import { infoOf } from '../../audio/library/catalogue';
+import { LICENCE_NAMES, mustCredit } from '../../audio/library/facts';
+import type { LibraryInfo } from '../../audio/library/types';
 import type { ChannelMix } from '../../audio/master';
 import { mixLevels } from '../../audio/mix';
 import { pathsFor } from '../../audio/samples';
@@ -15,7 +18,8 @@ import type { Project } from '../../state/schema';
 
 /** A file of the user that an export plays. */
 export interface Use { asset: string; /** Of the region, instrument or effect that plays it. */ name: string; kind: 'region' | 'instrument' | 'effect' }
-export interface Bundled { id: 'fluid' | 'dwsd' | 'rhodes' | 'cc0'; /** What of it is heard. */ parts: string[]; about: string; /** Ready to copy. None where none is asked for. */ line: string | null }
+type OldId = 'fluid' | 'dwsd' | 'rhodes' | 'cc0';
+export interface Bundled { id: OldId | `lib-${string}`; /** What of it is heard. */ parts: string[]; about: string; /** Ready to copy. None where none is asked for. */ line: string | null }
 export interface Credits {
   bundled: Bundled[];
   /** Files and instruments that came from outside, each once. Nothing says under which licence. */
@@ -59,7 +63,7 @@ export function usesOf(p: Project, arr: Parts, mix: Record<string, ChannelMix> =
 
 const DWSD = /^drums\/(kick|snare|hatClosed)/;
 const partOf = (path: string) => (path.startsWith('piano/') ? 'piano' : path.startsWith('bass/') ? 'electric bass' : path.startsWith('guitar/') ? 'guitars' : path.startsWith('ukulele/') ? 'ukulele' : DWSD.test(path) ? 'kick, snare and closed hi-hat' : 'cymbals, toms and open hi-hat');
-const ABOUT: Record<Bundled['id'], Pick<Bundled, 'about' | 'line'>> = {
+const ABOUT: Record<OldId, Pick<Bundled, 'about' | 'line'>> = {
   fluid: {
     about: 'Notes from the SoundFont FluidR3 GM by Frank Wen. The project they were taken from names CC BY 3.0 US, which asks for a credit. Its author released FluidR3 under MIT. To credit it is the careful choice.',
     line: 'Contains sounds from FluidR3 GM by Frank Wen, CC BY 3.0 US, https://creativecommons.org/licenses/by/3.0/us/',
@@ -71,6 +75,11 @@ const ABOUT: Record<Bundled['id'], Pick<Bundled, 'about' | 'line'>> = {
   rhodes: { about: 'The recorded electric piano is jRhodes3d by Jeffrey Learman. CC BY 4.0 covers the recordings themselves, and StageWrite credits them. Its author leaves music that is made with them free of that.', line: null },
   cc0: { about: 'Listed by their sources as CC0, which asks for no credit.', line: null },
 };
+/** An instrument of the library. Its own file says who recorded it and what the licence asks for. */
+function libraryCredit(i: LibraryInfo): Bundled {
+  const { title, author, url, licence, credit } = i.source;
+  return { id: `lib-${i.id}`, parts: [i.name], about: `${title} by ${author}. ${LICENCE_NAMES[licence]}.`, line: mustCredit(i) ? `Contains sounds from ${credit ?? `${title} by ${author}`}, ${licence.replace(/^CC-BY-/, 'CC BY ')}, ${url}` : null };
+}
 const ORDER = ['fluid', 'dwsd', 'rhodes', 'cc0'] as const;
 /** What the recorded instruments and drums are called, by the folder or set of origins.ts. */
 const RECORDED_PARTS: Readonly<Record<string, string>> = { 'Electric Guitar FSBS by FreePats': 'recorded clean guitar', 'Virtuosity Drums': 'recorded drum kit', 'Versilian Community Sample Library': 'recorded claps and shaker' };
@@ -85,7 +94,7 @@ export function creditsOf(p: Project, arr: Parts, infos: Infos = new Map(), mix:
   // A track with a patch still names a built-in instrument, which is not what plays it.
   const paths = pathsFor(arr.notes.filter((n) => on(n.channel) && !patches[n.channel]));
   for (const { refs } of byChannel(arr, on)) for (const r of refs) if (r.startsWith('sample:') && !originOf(r)) paths.add(r.slice(7));
-  const heard: Record<Bundled['id'], Set<string>> = { fluid: new Set(), dwsd: new Set(), rhodes: new Set(), cc0: new Set() };
+  const heard: Record<OldId, Set<string>> = { fluid: new Set(), dwsd: new Set(), rhodes: new Set(), cc0: new Set() };
   const listed = (ref: string) => {
     const from = originOf(ref);
     if (from) heard[from.licence.startsWith('CC0') ? 'cc0' : 'rhodes'].add(RECORDED_PARTS[from.name] ?? 'recorded electric piano');
@@ -101,8 +110,9 @@ export function creditsOf(p: Project, arr: Parts, infos: Infos = new Map(), mix:
     const name = u.kind === 'instrument' ? u.name : info?.name ?? u.name;
     (from === 'recording' ? recorded : from === 'bounce' ? bounced : imported).add(name);
   }
-  for (const id of new Set(arr.notes.map((n) => n.channel))) { const x = patches[id]; if (x?.type === 'samples' && on(id) && !listed(`set:${x.set}`)) imported.add(getSet(x.set)?.name ?? x.name); }
-  return { bundled: ORDER.filter((id) => heard[id].size).map((id) => ({ id, parts: [...heard[id]], ...ABOUT[id] })), imported: [...imported], bounced: [...bounced], recorded: [...recorded] };
+  const library = new Map<string, Bundled>();
+  for (const id of new Set(arr.notes.map((n) => n.channel))) { const x = patches[id], i = x?.type === 'samples' && on(id) ? infoOf(x.set) : undefined; if (i) library.set(i.id, libraryCredit(i)); else if (x?.type === 'samples' && on(id) && !listed(`set:${x.set}`)) imported.add(getSet(x.set)?.name ?? x.name); }
+  return { bundled: [...library.values(), ...ORDER.filter((id) => heard[id].size).map((id) => ({ id, parts: [...heard[id]], ...ABOUT[id] }))], imported: [...imported], bounced: [...bounced], recorded: [...recorded] };
 }
 
 /** Lines to copy into the notes of a release. Empty when no credit is asked for. */

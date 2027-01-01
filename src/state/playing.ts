@@ -1,7 +1,9 @@
 // What the user changes about how a song is played. All of it leaves the notes of the song alone, except
 // `writePerformance`, which is asked for by name.
 import { renderArrangement, segmentAt } from '../audio/arrange';
-import { BUILT_IN, patchOf } from '../audio/library/assign';
+import { BUILT_IN, patchOf, soundOfTrack } from '../audio/library/assign';
+import { infoOf } from '../audio/library/catalogue';
+import type { Family } from '../audio/library/types';
 import { asPlayed } from '../audio/performance/played';
 import type { NoteEvent } from '../music/notes';
 import { tempoOf } from '../music/tempo';
@@ -75,6 +77,14 @@ export function chooseSet(p: Project, channel: string, set: string | undefined):
   return { ...base, performance: withStyle(base.performance!, channel, { set: named, ...human }) };
 }
 const withoutSet = (p: Project, channel: string): Project => (p.performance?.channels[channel]?.set ? { ...p, performance: withStyle(p.performance, channel, { set: undefined }) } : p);
+
+/** Families whose notes are struck or bowed one way or the other. */
+export const STROKES: Readonly<Partial<Record<Family, { down: string; up: string }>>> = { guitar: { down: 'Down', up: 'Up' }, ukulele: { down: 'Down', up: 'Up' }, bass: { down: 'Down', up: 'Up' }, strings: { down: 'Down bow', up: 'Up bow' } };
+/** Whether single notes of a track can say how they are played. */
+export function canTouch(p: Project, t: Track): boolean {
+  const patch = soundOfTrack(p, t), info = patch?.type === 'samples' ? infoOf(patch.set) : undefined;
+  return t.kind !== 'audio' && (!!p.performance || (!!info && (info.articulations.length > 1 || (info.strings?.length ?? 0) > 1 || !!STROKES[info.family])));
+}
 
 export type Written = { project: Project; notes: number } | { reason: string };
 /** Whether a track has notes of its own that are played in a way that could be written down. */

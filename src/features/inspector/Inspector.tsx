@@ -1,8 +1,8 @@
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { setUi, showEditor, useShows, useStudio, useUi, type InspectorTab } from '../../app/studio';
 import { trackSound } from '../band/channels';
 import { useSelectedChannel } from '../band/useChannelActions';
-import { IconChevron, IconCopy } from '../../components/Icons';
+import { IconCopy } from '../../components/Icons';
 import { NumberField } from '../../components/NumberField';
 import { prettySymbol, Seg } from '../../components/ui';
 import { BASS_STYLES, COMP_STYLES, INSTRUMENTS, type BassStyle, type ChordInstrument, type CompStyle, type InstrumentId } from '../../audio/presets';
@@ -22,7 +22,10 @@ import { useOpenInsert } from '../mixer/inserts';
 import { ProjectNotes } from '../projects/ProjectNotes';
 import { showLine, useAutomation } from '../mixer/useAutomation';
 import { FinishRow, SoundKnobs } from './SimpleGroups';
+import { Group, Row } from './Group';
 import { InstrumentOptions } from './InstrumentOptions';
+import { PlayingGroup, SectionTouch, SongPlaying } from './Playing';
+import { TouchFields } from './TouchFields';
 import { formatLength, formatPlace, nearestShift, parseLength, parsePitch, parsePlace, setGenre, setMode, setMood, transposeSection, transposeTrack } from './song';
 import { useScrub } from './useScrub';
 import './inspector.css';
@@ -60,26 +63,14 @@ function Details() {
       {notes.length > 0 && track && <NoteGroup key={`${section.id}-${track.id}`} notes={notes} track={track} />}
       <SectionGroup key={section.id} />
       {hasBand(p, id) ? <BandGroup key={id} id={id} /> : track ? <TrackGroup key={track.id} track={track} /> : <Group title="Track"><p className="insp-note">{p.band.length ? 'Choose a track to see its settings.' : 'This song has no tracks yet. Add one in the arrangement.'}</p></Group>}
+      {id && (hasBand(p, id) || (track && track.kind !== 'audio')) && <PlayingGroup key={`play-${id}`} channel={id} />}
       {simple && id && <Group title="Sound"><SoundKnobs /></Group>}
       <SongGroup />
+      <SongPlaying />
       <Group title="Project notes"><ProjectNotes /></Group>
     </>
   );
 }
-
-const closed = new Set<string>();
-/** A titled part of the inspector that folds away. What is folded is remembered while the app is open. */
-function Group({ title, about, children }: { title: string; about?: ReactNode; children: ReactNode }) {
-  const [open, setOpen] = useState(() => !closed.has(title));
-  const id = useId();
-  return (
-    <section className="insp-group" aria-labelledby={id}>
-      <h2 id={id}><button type="button" aria-expanded={open} onClick={() => { if (open) closed.add(title); else closed.delete(title); setOpen(!open); }}><IconChevron size={13} /><span>{title}</span>{about && <span className="insp-about">{about}</span>}</button></h2>
-      {open && <div className="insp-body">{children}</div>}
-    </section>
-  );
-}
-const Row = ({ label, children }: { label: string; children: ReactNode }) => <div className="insp-row"><span aria-hidden>{label}</span><div>{children}</div></div>;
 
 /** Text that is written to the song as it is typed, one undo step for a burst of typing. */
 function TextField({ label, value, max, late, onChange }: { label: string; value: string; max: number; /** Only once it is finished, where half a name would mean something else. */ late?: boolean; onChange: (v: string) => void }) {
@@ -137,6 +128,7 @@ function NoteGroup({ notes, track }: { notes: NoteEvent[]; track: Track }) {
           onChange={(v, g) => edit(g, (part, chosen) => { const by = v - low(chosen, (n) => n.vel); return each(part, (n) => ({ ...n, vel: clampVel(n.vel + by) })); })} />
         {vel[0] !== vel[1] && <Even label="velocity" text={String(notes[0].vel)} onClick={() => edit('even-velocity', (part, chosen) => each(part, (n) => ({ ...n, vel: chosen[0].vel })))} />}
       </Row>
+      <TouchFields track={track} notes={notes} onChange={(gesture, change) => edit(gesture, (part) => each(part, change))} />
       {!one && <p className="insp-note">Ranges run from the lowest value to the highest. A change moves all the notes by the same amount.</p>}
     </Group>
   );
@@ -159,6 +151,7 @@ function SectionGroup() {
       <Row label="Bars"><NumberField label="Bars" value={bars} min={filled} max={LIMITS.bars} onChange={(v, g) => scrub(`${section.id}-${g}`, (now) => setSectionBars(now, at(now), v))} />
         {filled > 1 && <span className="insp-unit">{filled === bars ? 'filled by its music' : `${filled} have music`}</span>}</Row>
       <Row label="Repeats"><NumberField label="Repeats" value={section.repeat} min={1} max={LIMITS.repeat} format={(v) => (v === 1 ? 'Plays once' : `${v} times`)} onChange={(v, g) => scrub(`${section.id}-${g}`, (now) => setSectionRepeat(now, at(now), v))} /></Row>
+      <SectionTouch sectionId={section.id} />
       {(studio || section.timeSig) && <SectionMetre index={i} row={Row} />}
       {(studio || section.key) && <SectionKeyFields index={i} row={Row} />}
       {studio && <Row label="Transpose"><Shift label="Move this section" disabled={empty ? 'This section is empty' : ''} onShift={(semis) => api.update((now) => transposeSection(now, at(now), semis))} /></Row>}

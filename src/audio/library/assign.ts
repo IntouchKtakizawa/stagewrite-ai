@@ -6,6 +6,7 @@ import { OLD_SOUND, type Performance } from '../../state/performance';
 import type { Project } from '../../state/schema';
 import type { DrumVoice, InstrumentId } from '../presets';
 import { infoOf } from './catalogue';
+import type { LibraryInfo } from './types';
 
 /** Recordings that play a built-in instrument, unless the channel names others. Synthesisers have none: they are meant to be synthesisers. */
 export const BUILT_IN: Readonly<Partial<Record<InstrumentId | 'drums', string>>> = {
@@ -14,6 +15,9 @@ export const BUILT_IN: Readonly<Partial<Record<InstrumentId | 'drums', string>>>
 };
 /** Keys of the drums of the band, as General MIDI has them. */
 export const DRUM_KEYS: Readonly<Record<DrumVoice | 'crash', readonly number[]>> = { kick: [36], snare: [38], hat: [42], open: [46], ride: [51], tom: [48, 45, 43], crash: [49] };
+
+/** Whether recordings can play a channel of the band: a kit for the beat, and anything but a kit for the rest. */
+export const suits = (channel: string, info: Pick<LibraryInfo, 'family'>) => (channel === 'drums') === (info.family === 'drums');
 
 const made = new Map<string, SamplesPatch>();
 /** Always the same object for the same set, so that nothing is thought to have changed. */
