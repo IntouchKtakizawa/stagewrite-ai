@@ -7,7 +7,7 @@ import { effectOf } from './registry';
 import { fillParams } from './types';
 
 const VOICE = ['Clean Studio Vocal', 'Indie Rock Vocal', 'Warm Acoustic Vocal', 'Pop Vocal', 'Dreamy Vocal', 'Telephone Vocal', 'Vintage Radio Vocal', 'Lo-Fi Vocal', 'Wide Backing Vocal', 'Spoken Voice',
-  'Modern Rap Vocal', 'Melodic Trap Vocal', 'Heavy Pitch Correction', 'Natural Pitch Correction', 'Airy Pop Vocal', 'Aggressive Rap', 'Robotic Vocal', 'Electronic Vocal', 'Background Harmonies', 'Plate Reverb Vocal'];
+  'Modern Rap Vocal', 'Melodic Trap Vocal', 'Heavy Pitch Correction', 'Natural Pitch Correction', 'Airy Pop Vocal', 'Aggressive Rap', 'Robotic Vocal', 'Electronic Vocal', 'Background Harmonies', 'Plate Reverb Vocal', 'Midnight R&B', 'Modern Trap', 'Clean Rap', 'Dreamy Rap', 'Ad-lib', 'Natural Studio'];
 const GUITAR = ['Indie Clean', 'Dream Pop', 'Classic Rock', 'Modern Metal', 'Blues', 'Ambient', 'Lo-Fi', 'Acoustic Enhancement', 'Amp and Echo'];
 /** Effects that may still be missing from the registry. Any other unknown name is a mistake. */
 const PROMISED = new Set(['eq8', 'gate', 'expander', 'transient', 'deesser', 'multiband', 'delay', 'pingpong', 'slapback', 'convolver', 'chorus', 'flanger', 'phaser', 'tremolo', 'vibrato', 'tape', 'tube', 'overdrive', 'distortion', 'fuzz', 'bitcrusher', 'lofi', 'imager', 'filter']);
@@ -19,6 +19,20 @@ describe('chains', () => {
     expect(CHAINS.filter((c) => c.for === 'bass').length).toBeGreaterThan(2);
     for (const kind of ['keys', 'synth', 'strings', 'drums'] as const) expect(CHAINS.filter((c) => c.for === kind && c.inserts.some((i) => i.type === 'reverb')).length, `${kind} with a reverb`).toBeGreaterThan(0);
     expect(new Set(CHAINS.map((c) => c.id)).size).toBe(CHAINS.length);
+  });
+
+  it('ships all eight rap and R&B vocal presets with fully available effects', () => {
+    const names = ['Midnight R&B', 'Modern Trap', 'Clean Rap', 'Dreamy Rap', 'Aggressive Rap', 'Telephone Vocal', 'Ad-lib', 'Natural Studio'];
+    for (const name of names) {
+      const matches = CHAINS.filter((c) => c.for === 'voice' && c.name === name);
+      expect(matches).toHaveLength(1);
+      for (const insert of matches[0].inserts) expect(effectOf(insert.type), `${name}: ${insert.type}`).toBeDefined();
+    }
+    const inserts = (name: string) => CHAINS.find((c) => c.name === name)!.inserts;
+    expect(inserts('Clean Rap').some((i) => i.type === 'tune')).toBe(false);
+    expect(inserts('Modern Trap').find((i) => i.type === 'tune')?.params.strength).toBe(100);
+    expect(inserts('Natural Studio').find((i) => i.type === 'tune')?.params.strength).toBeLessThan(50);
+    expect(inserts('Ad-lib').map((i) => i.type)).toEqual(expect.arrayContaining(['shifter', 'doubler', 'pingpong']));
   });
 
   it.each(CHAINS.map((c) => [`${c.for}: ${c.name}`, c] as const))('%s uses effects and controls that exist, within their limits', (_, c) => {

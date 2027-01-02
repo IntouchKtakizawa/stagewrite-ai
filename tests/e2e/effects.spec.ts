@@ -146,6 +146,24 @@ test('a chain brings its own macros, and a gate, an expander and a limiter draw 
   await expect(rack).toHaveCount(0);
 });
 
+test('all eight rap and R&B vocal presets are available and load editable channel effects', async ({ page }) => {
+  await open(page);
+  if (!(await page.locator('.effects-tab').isVisible())) { await page.keyboard.press('b'); await page.getByRole('tab', { name: 'Effects' }).click(); }
+  const browser = page.locator('.effects-tab');
+  await browser.getByRole('searchbox', { name: 'Search effects' }).fill('vocal');
+  const chains = browser.getByRole('region', { name: 'Channel chains' });
+  for (const name of ['Midnight R&B', 'Modern Trap', 'Clean Rap', 'Dreamy Rap', 'Aggressive Rap', 'Telephone Vocal', 'Ad-lib', 'Natural Studio']) {
+    await expect(chains.locator('button').filter({ has: page.getByText(name, { exact: true }) })).toBeVisible();
+  }
+  await chains.locator('button').filter({ has: page.getByText('Modern Trap', { exact: true }) }).click();
+  await expect.poll(async () => (await inserts(page)).find((i) => i.type === 'tune')?.params.strength).toBe(100);
+  await expect(page.getByRole('list', { name: 'Macros of take' }).getByRole('slider', { name: 'Space' })).toBeVisible();
+  await chains.locator('button').filter({ has: page.getByText('Clean Rap', { exact: true }) }).click();
+  await expect.poll(async () => (await inserts(page)).map((i) => i.type)).toEqual(['expander', 'eq8', 'compressor', 'deesser', 'reverb']);
+  await undo(page).click();
+  await expect.poll(async () => (await inserts(page)).find((i) => i.type === 'tune')?.params.strength).toBe(100);
+});
+
 for (const theme of ['light', 'dark'] as const) test(`the new panels can be read and reached, ${theme}`, async ({ page }) => {
   await open(page, theme);
   for (const name of ['Noise reduction', 'Graphic EQ', 'Dynamic EQ']) { await add(page, name); expect(await axe(page, ['.arr-lanes']), name).toEqual([]); expect(await weakControls(page), name).toEqual([]); }
