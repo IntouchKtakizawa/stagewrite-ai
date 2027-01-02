@@ -11,7 +11,7 @@ import { useActions } from '../projects/actions';
 import { ConfirmDialog, type Question } from '../projects/NameDialog';
 import './generate.css';
 
-interface Form { set: GenSettings; text: string; /** What was made of the words, until they are changed. */ read: ReadRequest | null; song: string; /** The settings before the words were read, until one is changed by hand. */ from?: GenSettings }
+interface Form { /** A kind was chosen for this song here, so new takes follow it. */ kind?: boolean; set: GenSettings; text: string; /** What was made of the words, until they are changed. */ read: ReadRequest | null; song: string; /** The settings before the words were read, until one is changed by hand. */ from?: GenSettings }
 
 const EXAMPLE = 'Dark melodic trap at 145 BPM with atmospheric piano, deep 808s, fast hi-hat rolls and a cinematic introduction';
 const LENGTHS = [60, 90, 120, 150, 180, 210, 240, 300];
@@ -76,7 +76,7 @@ export function BeatGenerator() {
       const made = asNewSong(generateSong(wanted, chance()));
       // Only a song that was worked on is kept in the library, and this one is worth keeping as it is.
       const song = { ...made, updatedAt: made.createdAt + 1 };
-      put({ ...(kept ?? form), set: wanted, song: song.id });
+      put({ ...(kept ?? form), set: wanted, song: song.id, kind: undefined });
       setOnly('');
       void act.start(song).then(
         (kept) => (kept ? toast(`${song.name} is open. Your other songs are in Projects`, { label: 'Play', run: togglePlay }) : setError(`${song.name} is open, but it could not be saved. The storage of this browser may be full.`)),
@@ -89,7 +89,7 @@ export function BeatGenerator() {
   /** What a new take follows. A kind of another style means nothing in this song. */
   const feelOf = (now: Project) => {
     const { energy, complexity, bassWeight, drumVariation, melodyComplexity, acoustic, space, groove, mood, palette } = set, style = now.recipe?.settings.style;
-    return { energy, complexity, bassWeight, drumVariation, melodyComplexity, acoustic, space, groove, mood, ...(set.style === style && (!palette || PALETTES[style].some((x) => x.id === palette)) ? { palette } : {}) };
+    return { energy, complexity, bassWeight, drumVariation, melodyComplexity, acoustic, space, groove, mood, ...(form.kind && set.style === style && (!palette || PALETTES[style].some((x) => x.id === palette)) ? { palette } : {}) };
   };
   const rechord = () => take(regenerateChords(api.current(), chance(), place?.id, feelOf(api.current())), 'Chords');
   const askChords = () => {
@@ -141,7 +141,7 @@ export function BeatGenerator() {
           <h2 id={`${ids}b`}>Song</h2>
           <Field label="Style">{(id) => <select id={id} className="select" value={set.style} onChange={(e) => style(e.target.value as StyleId)}>{STYLES.map((s) => <option key={s} value={s}>{STYLE_INFO[s].label}</option>)}</select>}</Field>
           <p>{STYLE_INFO[set.style].about}</p>
-          <Field label="Kind">{(id) => <select id={id} className="select" value={set.palette ?? ''} onChange={(e) => change({ palette: e.target.value || undefined })}><option value="">Fits the mood</option>{PALETTES[set.style].map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>}</Field>
+          <Field label="Kind">{(id) => <select id={id} className="select" value={set.palette ?? ''} onChange={(e) => { setError(null); put({ ...form, from: undefined, kind: true, set: { ...set, palette: e.target.value || undefined } }); }}><option value="">Fits the mood</option>{PALETTES[set.style].map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>}</Field>
           <Field label="Mood">{(id) => <select id={id} className="select" value={set.mood} onChange={(e) => change({ mood: e.target.value as GenMood })}>{GEN_MOODS.map((m) => <option key={m} value={m}>{title(m)}</option>)}</select>}</Field>
           <Field label="Tempo">{(id) => <Tempo id={id} value={set.bpm} onChange={(bpm) => change({ bpm })} usual={STYLE_INFO[set.style].bpm} />}</Field>
           <Field label="Key">{(id) => (

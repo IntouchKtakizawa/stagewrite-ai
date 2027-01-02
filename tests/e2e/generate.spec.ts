@@ -149,3 +149,20 @@ test('another chord progression leaves the drums, and a kind of a style brings i
   expect(await panel(page).evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
   await page.screenshot({ path: info.outputPath('kinds-phone.png') });
 });
+
+test('the kind that one part was given stays with it after a reload', async ({ page }) => {
+  await start(page);
+  await panel(page).getByRole('combobox', { name: 'Kind' }).selectOption('trap-piano');
+  await panel(page).getByRole('button', { name: 'Generate new song' }).click();
+  const chords = panel(page).getByRole('button', { name: 'New take of Chords', exact: true }), part = async () => { const s = await song(page); return { seed: s.recipe.parts.find((x: any) => x.role === 'chords').seed as number, set: s.tracks.find((t: any) => t.id === 'gen-chords').patch.set as string }; };
+  await expect(chords).toBeEnabled();
+  await panel(page).getByRole('combobox', { name: 'Kind' }).selectOption('trap-guitar');
+  await chords.click();
+  await expect.poll(async () => (await part()).set).toMatch(/^guitar-/);
+  const before = await part();
+  await page.reload();
+  await page.getByRole('tab', { name: 'Generator' }).click();
+  await chords.click();
+  await expect.poll(async () => (await part()).seed).not.toBe(before.seed);
+  expect((await part()).set).toBe(before.set);
+});

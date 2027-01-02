@@ -214,7 +214,7 @@ function writeParts(p: Project, parts: readonly GenRecipe['parts'][number][], ch
   for (const role of ROLES) {
     const part = parts.find((x) => x.role === role);
     if (!part) continue;
-    const ctx = contextOf(song, set, song.recipe!.seed, song.recipe!.sections);
+    const ctx = contextOf(song, 'palette' in changes || !part.palette ? set : { ...set, palette: part.palette }, song.recipe!.seed, song.recipe!.sections);
     song = install(song, role, part.trackId, writePart(ctx, role, part.trackId, part.seed, trackMap(song.recipe!, song)), only);
   }
   const marks = new Map(parts.map((x) => [x.role, x]));
@@ -256,7 +256,7 @@ export function regeneratePart(p: Project, role: Role, seed?: number, changes: P
   const why = refusal(p, role);
   if (why) return no(why);
   const recipe = p.recipe!, part = recipe.parts.find((x) => x.role === role)!, next = seed === undefined ? sub(part.seed, 'next') : Math.abs(Math.round(seed)) % 2147483647;
-  const asked = { ...recipe.settings.sounds, ...changes.sounds }, kind = kindOf(p, changes);
+  const asked = { ...recipe.settings.sounds, ...changes.sounds }, kind = 'palette' in changes || !part.palette ? kindOf(p, changes) : part.palette;
   // Another kind of the style brings its own instrument, once. What the user puts on the track after that stays.
   const moved = 'palette' in changes && !asked[role] && kind !== (part.palette ?? kindOf(p, {}));
   // Asked for without a name: the sound that fits the style, as it was when the song was written.
