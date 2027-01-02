@@ -39,6 +39,7 @@ export const TOPICS: readonly Topic[] = [
     { text: 'Open Generator and describe the beat: style, mood, tempo, key and instruments. Or choose them in the lists.', go: 'view.generate', at: '.generate' },
     { text: 'Press Generate new song. Every part gets its own track, and your other songs stay in Projects.', go: 'view.generate', at: '.generate' },
     { text: 'To change one instrument, press New take beside it. The rest stays as it is, and {edit.undo} takes it back.', go: 'view.generate', at: '.generate' },
+    { text: 'For other chords, press New take beside Chord progression. Bass, chords and melodies follow them, and the drums stay.', go: 'view.generate', at: '.generate' },
   ] },
   { id: 'sampler', label: 'Make a kit out of a recording', words: 'sample chop slice pads mpc', editors: ['sampler'], steps: [
     { text: 'Open the sampler and choose a sound file, or a sound you recorded.', go: 'view.sampler', at: '.editor-body' },

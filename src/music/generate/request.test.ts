@@ -12,7 +12,7 @@ describe('a request in words', () => {
   it('reads the whole of the example', () => {
     const { settings, ignored, understood } = readRequest(SENTENCE);
     expect(ignored).toEqual([]);
-    expect(settings).toMatchObject({ style: 'trap', mood: 'dark', bpm: 145, sounds: { chords: 'piano-drone', bass: 'bass-boom-deep' }, wants: [{ section: 'intro', manner: 'cinematic' }] });
+    expect(settings).toMatchObject({ style: 'trap', mood: 'dark', bpm: 145, sounds: { chords: 'grand-salamander', bass: 'bass-boom-deep' }, wants: [{ section: 'intro', manner: 'cinematic' }] });
     expect(settings.bassWeight).toBeGreaterThan(0.85); expect(settings.drumVariation).toBeGreaterThan(0.85); expect(settings.melodyComplexity).toBeGreaterThan(0.55);
     for (const role of ['drums', 'bass', 'chords', 'pad', 'lead', 'texture', 'transitions'] as const) expect(settings.roles).toContain(role);
     expect(understood.map((u) => u.words)).toEqual(['dark', 'melodic', 'trap', 'instrumental', 'at 145 BPM', 'atmospheric piano', 'deep 808s', 'fast hi-hat rolls', 'cinematic introduction']);
@@ -50,8 +50,8 @@ describe('a request in words', () => {
     expect(read('only drums and bass').roles).toEqual(['drums', 'bass']);
   });
   it('gives instruments a part', () => {
-    expect(read('trap with flute melody and strings').sounds).toMatchObject({ lead: 'flute', pad: 'strings-warm' });
-    expect(read('boom bap with piano chords and a piano lead').sounds).toMatchObject({ chords: 'piano-warm', lead: 'piano-glassy' });
+    expect(read('trap with flute melody and strings').sounds).toMatchObject({ lead: 'rec-flute', pad: 'string-section' });
+    expect(read('boom bap with piano chords and a piano lead').sounds).toMatchObject({ chords: 'grand-salamander', lead: 'grand-salamander' });
     expect(read('drill with sliding 808s').sounds.bass).toBe('bass-boom-slide');
     expect(read('house with arps').roles).toContain('arp');
   });
@@ -80,7 +80,7 @@ describe('a request in words', () => {
   });
   it('changes what is there when it is given settings', () => {
     const base = { ...defaultsFor('lofi'), seconds: 77, tonic: 5, energy: 0.9 };
-    expect(readRequest('faster with a flute', base).settings).toMatchObject({ style: 'lofi', seconds: 77, tonic: 5, energy: 0.9, bpm: 92, sounds: { lead: 'flute' } });
+    expect(readRequest('faster with a flute', base).settings).toMatchObject({ style: 'lofi', seconds: 77, tonic: 5, energy: 0.9, bpm: 92, sounds: { lead: 'rec-flute' } });
     expect(readRequest('make it techno', base).settings).toMatchObject({ style: 'techno', seconds: 77, tonic: 5, bpm: 133 });
     expect(readRequest('', base).settings).toEqual(base);
     expect(base.sounds).toEqual({});

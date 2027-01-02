@@ -1,54 +1,11 @@
-// Everything that plays the chords: the keys in the rhythm of the style, the pad, the arpeggio and the bed
-// of sound under it all. Positions of the hand move as little as they can from one chord to the next.
+// Everything that carries the harmony: the chords in the hands of their player, the pad, the arpeggio and the bed
+// of sound under it all. How chords are held and struck is in comp.ts.
 import { chordScale, pcOf, pitchesIn, tonesOf, type Span } from '../compose/scale';
-import { sampleChain } from '../compose/random';
 import type { NoteDraft } from '../compose/line';
-import { choose, clamp, isPeak, rand, S, touch, type Ctx, type Place } from './place';
-import type { Comp } from './styles';
-
-/**
- * One or two bars in sixteenths. x the whole chord, l its lowest note, h all but the lowest, a digit that
- * note of the chord counted upwards, = holds on, . silence.
- */
-const COMPS: Record<Comp, string> = {
-  held: 'x===============', halves: 'x=======x=======', broken: '0=1=2=1=3=1=2=1=', ballad: 'l===h===h===h===', lowhigh: 'l==h==l=h==h==h=', chops: 'x=....x=..x.....', chopsTwo: 'x=.x=.....x=....x=.....x=.x.....',
-  laidback: 'x=====..x=x=....x=====..x=....x=', rhodes: 'x=======..h=h===x=====h=======..', offbeat: '..x=..x=..x=..x=', stabs: 'x=.....x......x.', organ: 'x=.x=.x=..x=.x=.', dub: '...x......x.....', dubTwo: '..x..x....x..x..', push: 'x==x==x=====x===',
-  anthem: 'x==x==x=x==x==x=', gated: 'x.x.x.x.x.x.x.x.', eighths: 'x=x=x=x=x=x=x=x=', spread: 'l===============h===h=======h===', rootless: '..h=====h===....h=====..h=======', odd: 'x====...x==.....x=======..x==...', oddTwo: 'x==x==....x====.', hits: 'x...............x.....x.........', hitsTwo: 'x.....x.........x.....x...x.....',
-};
-/** What holds on under a chord that changes in the middle of it. */
-const FLOWING = new Set<Comp>(['held', 'halves', 'ballad', 'broken', 'spread', 'rhodes', 'laidback', 'rootless', 'odd']);
-
-/** A close position of a chord near the middle of the range. */
-function positions(span: Span, place: Place, low: number, high: number, most: number, rootless: boolean): number[][] {
-  const c = span.chord, all = [...tonesOf(c, place.key)], root = pcOf(c.root), fifth = pcOf(c.root + 7);
-  // With more notes than fingers the fifth goes first and then the root, which the bass has.
-  let pcs = all;
-  if (rootless && pcs.length > 3) pcs = pcs.filter((p) => p !== root);
-  if (pcs.length > most) pcs = pcs.filter((p) => p !== fifth);
-  if (pcs.length > most) pcs = pcs.filter((p) => p !== root);
-  pcs = pcs.slice(0, Math.max(most, 2));
-  const out: number[][] = [];
-  for (const bottom of pitchesIn(new Set(pcs), low, high - 5)) {
-    const v = pcs.map((p) => bottom + pcOf(p - bottom)).sort((a, b) => a - b);
-    if (v.at(-1)! > high) continue;
-    out.push(v);
-    // Opened up: the second note from the top an octave lower, when there is room.
-    if (v.length >= 4 && v.at(-2)! - 12 >= low) out.push([v.at(-2)! - 12, ...v.filter((_, i) => i !== v.length - 2)]);
-  }
-  return out.length ? out : [pitchesIn(new Set(pcs), low - 6, high + 6).slice(0, 3)];
-}
-
-function voicings(spans: readonly Span[], place: Place, middle: number, most: number, rootless: boolean, seed: number): number[][] {
-  const states = spans.map((s) => positions(s, place, middle - 11, middle + 11, most, rootless)), mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
-  return sampleChain(states, (i, v) => {
-    // Seconds at the bottom of a chord sound like a mistake.
-    const mud = v[1] !== undefined && v[1] - v[0] <= 2 && v[0] < 55 ? 4 : 0;
-    return -(((mean(v) - middle) / 5) ** 2) - mud + (spans[i].chord.root === pcOf(v.at(-1)!) ? -0.3 : 0);
-  }, (_i, a, b) => {
-    const far = Math.abs(a.at(-1)! - b.at(-1)!) + Math.abs(a[0] - b[0]) * 0.6, parallel = a.length === b.length && a[0] !== b[0] && a.every((p, k) => b[k] - p === b[0] - a[0]);
-    return -far * 0.35 - (parallel ? 1.2 : 0);
-  }, rand(seed, 'voicing'), 0.5);
-}
+import type { Patch } from '../../state/schema';
+import { chordsOf, handOf, tidy, voicings } from './comp';
+import { writeRiff } from './melody';
+import { choose, clamp, isPeak, rand, S, sub, touch, type Ctx, type Place } from './place';
 
 /** Spans cut at the end of the section, with a chord that is written twice as one. */
 function joined(place: Place): Span[] {
@@ -61,56 +18,51 @@ function joined(place: Place): Span[] {
   return out;
 }
 
-export function writeChordPart(ctx: Ctx, place: Place, seed: number): NoteDraft[] {
-  const { style, set, mood } = ctx, peak = isPeak(place.kind), again = Math.min(2, place.nth), steps = Math.floor(place.ticks / S);
-  const calm = ['intro', 'bridge', 'breakdown', 'outro'].includes(place.kind);
-  const main = choose(peak ? style.comp.hook : style.comp.verse, seed, peak ? 'hook' : 'verse'), soft: Comp = ['ballad', 'broken', 'chops', 'rhodes', 'laidback', 'dub', 'spread'].includes(main) ? main : 'held';
-  const name: Comp = place.kind === 'build' ? (style.plays.drop && set.style !== 'techno' ? 'gated' : main) : calm ? (place.kind === 'bridge' ? 'held' : soft) : main, line = COMPS[name];
-  const most = clamp(Math.round(2.6 + set.complexity * 2 + (peak ? 0.4 : 0)), 3, 5), middle = 61 + Math.round(mood.lift / 2);
-  const spans = place.spans, hands = voicings(spans, place, middle, most, name === 'rootless', seed), out: NoteDraft[] = [], stab = ['stabs', 'hits', 'hitsTwo', 'chops', 'chopsTwo', 'dub', 'dubTwo', 'organ', 'offbeat'].includes(name);
-  const at = (step: number) => Math.max(0, spans.findLastIndex((s) => s.start <= step * S));
-  // The hand opens the filter of a build by playing louder, too.
-  const rise = (step: number) => (place.kind === 'build' ? (step / steps) * 22 - 14 : 0);
-  for (let k = 0; k < steps; k++) {
-    let c = line[k % line.length];
-    const i = at(k), fresh = spans[i].start === k * S;
-    if (fresh && c === '=' && FLOWING.has(name)) c = name === 'broken' ? '0' : 'x';
-    if (c === '.' || c === '=') continue;
-    // The second time round a few strokes are left out or come early.
-    if (again && !fresh && !calm && rand(seed, 'leave', k % 32, again)() < 0.12 + set.complexity * 0.1) continue;
-    let len = 1;
-    while (k + len < steps && line[(k + len) % line.length] === '=' && !spans.some((s) => s.start === (k + len) * S)) len++;
-    const v = hands[i], ladder = [...v, ...v.map((p) => p + 12)], pitches = c === 'x' ? v : c === 'l' ? [v[0]] : c === 'h' ? v.slice(1) : [ladder[Number(c)]];
-    const accent = k % 16 === 0 ? 8 : k % 4 === 0 ? 3 : 0, dur = Math.round(len * S * (stab ? 0.8 : 1));
-    for (const pitch of pitches) out.push({ start: k * S, dur: Math.min(dur, place.ticks - k * S), pitch, vel: touch(ctx, place, 84 + accent, rise(k) - (pitch === pitches.at(-1) ? 0 : 4)) });
-  }
+/** Chords of a passage, as the instrument that has them plays. */
+export function writeChordPart(ctx: Ctx, place: Place, seed: number, patch?: Patch | null): NoteDraft[] {
+  const hand = handOf(patch), peak = isPeak(place.kind), list = ctx.comp[peak ? 'hook' : 'verse'], calm = place.kind === 'bridge' || place.kind === 'breakdown';
+  const riff = !calm && hand !== 'bowed' && hand !== 'blown' && choose(list, seed, peak ? 'hook' : 'verse') === 'riff';
+  // The idea of the song, as the tune had it when the song was made.
+  const notes = riff ? writeRiff(ctx, place, sub(ctx.seed, 'lead'), patch) : chordsOf(ctx, place, seed, hand, ctx.shapes, joined(place));
   // A moment of silence before the strongest passages.
-  const stop = place.kind === 'build' || (isPeak(place.next) && stab) ? place.ticks - 4 * S : place.ticks;
-  return out.filter((n) => n.start < stop).map((n) => ({ ...n, dur: Math.min(n.dur, stop - n.start) }));
+  const stop = place.kind === 'build' || (isPeak(place.next) && choose([0, 1, 1], seed, 'stop', place.kind) === 1) ? place.ticks - 4 * S : place.ticks;
+  return notes.filter((n) => n.start < stop).map((n) => ({ ...n, dur: Math.min(n.dur, stop - n.start) }));
 }
 
-export function writePadPart(ctx: Ctx, place: Place, seed: number): NoteDraft[] {
-  const spans = joined(place), wide = place.manner === 'cinematic' || ctx.set.mood === 'cinematic', middle = 67 + Math.round(ctx.mood.lift / 2);
-  const hands = voicings(spans, place, middle, isPeak(place.kind) || ctx.set.complexity > 0.6 ? 4 : 3, true, seed);
-  return spans.flatMap((s, i) => {
-    const notes = wide ? [36 + pcOf((s.chord.bass ?? s.chord.root) - 36) + 12, ...hands[i]] : hands[i];
-    return [...new Set(notes)].map((pitch) => ({ start: s.start, dur: s.end - s.start, pitch, vel: touch(ctx, place, 78) }));
-  });
+export function writePadPart(ctx: Ctx, place: Place, seed: number, patch?: Patch | null): NoteDraft[] {
+  const spans = joined(place), bowed = handOf(patch) === 'bowed', wide = (bowed && !ctx.plays('bass', place)) || place.manner === 'cinematic' || ctx.set.mood === 'cinematic';
+  const held = (notes: readonly (readonly number[])[]) => spans.flatMap((s, i) => [...new Set(notes[i])].map((pitch) => ({ start: s.start, dur: s.end - s.start, pitch, vel: touch(ctx, place, 78) })));
+  const middle = 67 + choose([0, 0, -3, 2], seed, 'seat') + Math.round(ctx.mood.lift / 2), hands = voicings(spans, place, middle, isPeak(place.kind) || ctx.set.complexity > 0.6 ? 4 : 3, true, seed);
+  if (!ctx.plays('chords', place)) return held(spans.map((s, i) => (wide ? [48 + pcOf(s.chord.bass ?? s.chord.root), ...hands[i]] : hands[i])));
+  // Beside an instrument that has the chords the pad is two notes under it, a fourth to an octave apart. It does not say the same again.
+  let was = choose([[52, 59], [50, 57], [53, 60]], seed, 'pair');
+  const far = (q: readonly number[]) => Math.abs(q[0] - was[0]) + Math.abs(q[1] - was[1]) + Math.abs(q[0] + q[1] - 110) * 0.5;
+  return held(spans.map((s, i) => {
+    const t = pitchesIn(tonesOf(s.chord, place.key), 48, 62), pairs = t.flatMap((a) => t.filter((b) => b - a >= 5 && b - a <= 12).map((b) => [a, b]));
+    return pairs.length ? (was = pairs.reduce((m, q) => (far(q) < far(m) ? q : m))) : hands[i];
+  }));
 }
 
 /** Ways through the notes of the chord, as places on a ladder of chord notes. */
 const RUNS = ['0123', '01232123', '0213', '02431203', '30213', '0312', '00130213', '01201'];
+/** Two bars of an arpeggio: X pushes, x plays, - is soft, . is silent. None of them is a row of equal notes. */
+const STEPS = ['X.-x.-x.X.-x.-x. X.-x.-x.X.-x-x-x', 'X-.x-.x-.x-.x-x. X-.x-.x-.x-x.-..', 'X..x..x...x.x... X..x..x...x.-x-.', 'X-x-.-x-X-x-.-x- X-x-.-x-X-x-x-x-', '..x-x.x-..x-x.x- ..x-x.x-X-x-x...'].map((t) => t.replace(' ', ''));
 
 export function writeArpPart(ctx: Ctx, place: Place, seed: number): NoteDraft[] {
-  const { set, style, mood } = ctx, rate = set.complexity < 0.3 && !isPeak(place.kind) ? 240 : set.energy > 0.55 || style.arp === 120 ? style.arp : 240, run = choose(RUNS, seed, 'run'), base = 64 + mood.lift;
-  const from = place.kind === 'intro' ? place.ticks / 2 : 0, rests = rand(seed, 'rests'), hole = Array.from({ length: 16 }, (_, i) => i % 4 !== 0 && rests() > 0.62 + set.energy * 0.4), out: NoteDraft[] = [], octave = set.complexity > 0.5 ? 2 : 1;
-  for (let t = 0, k = 0; t < place.ticks; t += rate, k++) {
-    if (t % (place.bar * 2) === 0) k = 0;
-    if (t < from || hole[(t / rate) % 16]) continue;
-    const span = place.spans.findLast((s) => s.start <= t)!, ladder = pitchesIn(tonesOf(span.chord, place.key), base - 5, base + 7 + octave * 7), pitch = ladder[(Number(run[k % run.length]) + (Math.floor(k / run.length) % 2) * (octave - 1) * 2) % ladder.length];
-    out.push({ start: t, dur: Math.round(rate * 0.8), pitch, vel: touch(ctx, place, k % 4 === 0 ? 88 : 72, place.kind === 'build' ? (t / place.ticks) * 20 - 10 : 0) });
+  const { set, style, mood } = ctx, line = choose(STEPS, seed, 'steps'), fast = style.arp === 120 && (set.energy > 0.45 || isPeak(place.kind)), rate = fast ? 1 : 2, run = choose(RUNS, seed, 'run'), base = 66 + mood.lift, out: NoteDraft[] = [], octave = set.complexity > 0.5 ? 2 : 1, steps = Math.floor(place.ticks / S);
+  const top = Math.min(base + 7 + octave * 7, ctx.plays('lead', place) ? style.lead.middle + mood.lift - 4 : 127), bottom = Math.min(base - 5, top - 14);
+  const from = place.kind === 'intro' ? steps / 2 : 0;
+  for (let at = 0, k = 0; at < steps; at += rate) {
+    if (at % 32 === 0) k = 0;
+    const c = line[(at / rate) % 32];
+    if (c === '.' || at < from) continue;
+    const span = place.spans.findLast((s) => s.start <= at * S)!, ladder = pitchesIn(tonesOf(span.chord, place.key), bottom, top), pitch = ladder[(Number(run[k % run.length]) + (Math.floor(k / run.length) % 2) * (octave - 1) * 2) % ladder.length];
+    k++;
+    // It swells and falls over four bars, and climbs with a build.
+    const wave = Math.sin((at / 64) * Math.PI * 2) * 5;
+    out.push({ start: at * S, dur: Math.round(rate * S * 0.85), pitch, vel: touch(ctx, place, (c === 'X' ? 90 : c === 'x' ? 78 : 60) + wave, place.kind === 'build' || place.kind === 'pre' ? (at / steps) * 20 - 10 : 0) });
   }
-  return out;
+  return tidy(out, place.ticks);
 }
 
 /** One long low or high note under everything, which moves only when the chord no longer holds it. */

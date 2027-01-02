@@ -6,6 +6,7 @@ import { sectionKey, sectionSig, type Project } from '../../state/schema';
 import { chordSpans, homeChord, type Key, type Span } from '../compose/scale';
 import { pick, seeded, type Rand } from '../compose/random';
 import { barTicks, STEP_TICKS, type TimeSignature } from '../timing';
+import { paletteFor } from './palettes';
 import { MOOD, STYLE, type MoodSound, type Style } from './styles';
 import type { GenSettings, GenRecipe, Role, SectionKind } from './types';
 
@@ -44,13 +45,13 @@ export interface Place {
   level: number;
 }
 
-export interface Ctx { project: Project; set: GenSettings; style: Style; mood: MoodSound; seed: number; places: Place[]; plays: (role: Role, place: Place) => boolean; /** Lines that were already worked out for this part: a tune that comes back over the same chords is not searched for again. */ memo: Map<string, number[]> }
+export interface Ctx { project: Project; set: GenSettings; style: Style; mood: MoodSound; seed: number; places: Place[]; plays: (role: Role, place: Place) => boolean; /** Lines that were already worked out for this part: a tune that comes back over the same chords is not searched for again. */ memo: Map<string, unknown>; /** Figures the chords are played with, and the kind of shapes a guitar holds. */ comp: Style['comp']; shapes: number }
 
-const FORCE: Record<SectionKind, number> = { intro: 0.3, verse: 0.55, hook: 0.88, bridge: 0.48, build: 0.7, drop: 1, breakdown: 0.34, outro: 0.36 };
+const FORCE: Record<SectionKind, number> = { intro: 0.3, verse: 0.55, pre: 0.64, hook: 0.88, bridge: 0.48, build: 0.7, drop: 1, breakdown: 0.34, outro: 0.36 };
 /** Whether the tune is at its fullest here. */
 export const isPeak = (k: SectionKind | undefined) => k === 'hook' || k === 'drop';
 
-const WORDS: [RegExp, SectionKind][] = [[/intro/i, 'intro'], [/hook|chorus|refrain/i, 'hook'], [/pre|build|rise/i, 'build'], [/drop/i, 'drop'], [/break|interlude/i, 'breakdown'], [/bridge|middle/i, 'bridge'], [/outro|end|coda/i, 'outro']];
+const WORDS: [RegExp, SectionKind][] = [[/intro/i, 'intro'], [/pre/i, 'pre'], [/hook|chorus|refrain/i, 'hook'], [/build|rise/i, 'build'], [/drop/i, 'drop'], [/break|interlude/i, 'breakdown'], [/bridge|middle/i, 'bridge'], [/outro|end|coda/i, 'outro']];
 /** A section that was added by hand is known by its name. */
 export const kindOf = (s: { id: string; name: string }, sections: GenRecipe['sections']): SectionKind => (Object.hasOwn(sections, s.id) ? sections[s.id] : WORDS.find(([w]) => w.test(s.name))?.[1] ?? 'verse');
 
@@ -79,8 +80,10 @@ function casting(set: GenSettings, style: Style, places: Place[]): Ctx['plays'] 
   const sure = new Map<string, Set<Role>>();
   for (const x of places) {
     const table = style.plays[x.kind] ?? {}, heat = set.energy + Math.min(2, x.nth) * 0.1 + (x.last && x.nth ? 0.08 : 0);
+    // The tune of a verse depends on how much room a voice needs there. Later verses answer it.
+    const sings = x.kind === 'verse' && (set.space < 0.28 || (set.space <= 0.72 && (x.nth > 0 || x.bars >= 16)));
     const quiet = x.manner === 'cinematic' || x.manner === 'sparse' ? QUIET[x.manner] : null;
-    sure.set(x.id, new Set(set.roles.filter((r) => (quiet ? quiet.includes(r) : table[r] !== undefined && heat >= table[r]!))));
+    sure.set(x.id, new Set(set.roles.filter((r) => (quiet ? quiet.includes(r) : r === 'lead' && x.kind === 'verse' ? sings || (table[r] !== undefined && heat >= table[r]!) : table[r] !== undefined && heat >= table[r]!))));
   }
   for (const r of set.roles) if (places.length && !places.some((x) => sure.get(x.id)!.has(r))) {
     const best = places.reduce((a, b) => (b.level >= a.level ? b : a));
@@ -92,9 +95,24 @@ function casting(set: GenSettings, style: Style, places: Place[]): Ctx['plays'] 
 }
 
 export function contextOf(project: Project, set: GenSettings, seed: number, sections: GenRecipe['sections']): Ctx {
-  const style = STYLE[set.style], places = readPlaces(project, set, sections);
-  return { project, set, style, mood: MOOD[set.mood], seed, places, plays: casting(set, style, places), memo: new Map() };
+  const style = STYLE[set.style], palette = paletteFor(set, seed), places = readPlaces(project, set, sections);
+  return { project, set, style, mood: MOOD[set.mood], seed, places, plays: casting(set, style, places), memo: new Map(), comp: palette.comp ?? style.comp, shapes: palette.shapes ?? style.shapes ?? 0 };
 }
 
 /** Loudness of a struck note here, 1..127. */
 export const touch = (ctx: Ctx, place: Place, base: number, more = 0) => Math.round(clamp(base * (0.8 + 0.28 * place.level) + ctx.mood.touch + more, 12, 124));
+
+/**
+ * The stretch of a section in which a part plays, in ticks, or null for all of it. Long sections grow: something
+ * joins in the middle of them, and the first hook keeps something back for the ones that follow.
+ */
+export function entryOf(ctx: Ctx, role: Role, place: Place): [number, number] | null {
+  const half = Math.floor(place.bars / 2) * place.bar, end = place.ticks;
+  if (role === 'drums' || role === 'bass' || role === 'percussion' || role === 'transitions' || place.bars < 8) return null;
+  if (place.kind === 'verse' && place.bars >= 16 && (role === 'pad' || role === 'arp' || role === 'counter')) return [half, end];
+  if (place.kind === 'verse' && !place.nth && role === 'pad') return [half, end];
+  if (isPeak(place.kind) && !place.nth && !place.last && (role === 'counter' || role === 'arp') && ctx.set.energy < 0.85) return [half, end];
+  if (place.kind === 'intro' && role === 'pad') return [half, end];
+  if (place.kind === 'outro' && (role === 'lead' || role === 'counter')) return [0, half];
+  return null;
+}

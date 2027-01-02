@@ -1,5 +1,26 @@
 # Changelog
 
+## 6.1.0-beta.1
+
+[How the generator writes a song](docs/beat-studio/GENERATOR.md), and [what was measured](docs/beat-studio/RESULTS.md)
+
+### New
+
+- The beat generator plays recorded instruments: pianos, guitars, strings, woodwinds, brass and mallets, each with the way of playing that suits it.
+- Six styles: melodic rap, neo-soul, alternative R&B, indie, pop and cinematic.
+- Kinds within a style, such as Guitar trap or Jazz quartet, with instruments that belong together.
+- Controls for groove, for the balance of synthesisers and recorded instruments, and for the room that is left for a voice.
+- Another chord progression can be written for the song or for one section. Bass, chords and melodies follow it, and the drums, sounds and mixer stay.
+- Pre-choruses, and more words that a request understands.
+
+### Changed
+
+- Melodies come from one short idea that is repeated, answered and developed. They rest more, and verses leave room for a voice.
+- Chords are written for hands: two on a keyboard, one on the neck of a guitar. Voices move by small steps.
+- Generated songs are louder, by 3 dB on average, and every sound has a measured level.
+- The bass of the styles with a played bass line, such as boom bap, hip-hop and R&B, rests on roots and fifths. It no longer holds a second, a flat fifth or a seventh. Drum patterns of the styles that existed are as they were.
+- Songs that exist stay as they are. A new take in one of them is written by the new rules.
+
 ## 6.0.0-beta.1
 
 [What the instruments are, and what they still lack](docs/realism/AFTER.md)

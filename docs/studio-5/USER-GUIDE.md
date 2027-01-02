@@ -86,6 +86,7 @@ The keys are those of Windows and Linux. On a Mac, `Ctrl` is `Cmd` and `Alt` is 
 1. Open Generator and describe the beat: style, mood, tempo, key and instruments. Or choose them in the lists.
 2. Press Generate new song. Every part gets its own track, and your other songs stay in Projects.
 3. To change one instrument, press New take beside it. The rest stays as it is, and `Ctrl+Z` takes it back.
+4. For other chords, press New take beside Chord progression. Bass, chords and melodies follow them, and the drums stay.
 
 ### Make a kit out of a recording
 

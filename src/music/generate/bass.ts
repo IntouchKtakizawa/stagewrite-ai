@@ -86,7 +86,7 @@ export function writeBassPart(ctx: Ctx, place: Place, seed: number, kicks: reado
         const goal = rootOf(chord(next), low), near = pitchesIn(scale, goal - 2, goal + 2).filter((p) => p !== goal && p >= low - 1);
         pitch = near.length ? near[Math.floor(r('near', k) * near.length)] : root;
       } else if (!changes.has(k) && k % bar !== 0) {
-        const tones = pitchesIn(tonesOf(ch, place.key), low, low + 17).filter((p) => Math.abs(p - root) <= 12);
+        const tones = pitchesIn(tonesOf(ch, place.key), low, low + 17).filter((p) => Math.abs(p - root) <= 12 && ([0, 7].includes(pcOf(p - root)) || (next - k <= 3 && [3, 4, 9].includes(pcOf(p - root)))));
         if (r('tone', k) < 0.3 + set.complexity * 0.4) pitch = tones[Math.floor(r('which', k) * tones.length)] ?? root;
       }
       const share = weight > 0.5 ? 1 : 0.55 + weight * 0.6;

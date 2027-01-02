@@ -19,28 +19,28 @@ const LONGEST = 2000;
 // ---------- words ----------
 
 const STYLE_WORDS: [RegExp, StyleId][] = [
-  [/(?:uk |ny |brooklyn |chicago )?drill/, 'drill'], [/trap/, 'trap'], [/boom[ -]?bap|old[ -]school hip[ -]?hop|90s hip[ -]?hop/, 'boombap'], [/lo[ -]?fi(?: hip[ -]?hop)?|chillhop/, 'lofi'], [/hip[ -]?hop/, 'hiphop'], [/free[ -]?style/, 'freestyle'], [/rap/, 'rap'],
-  [/r ?& ?b|rnb|r and b|neo[ -]soul/, 'rnb'], [/synth[ -]?wave|retro[ -]?wave|outrun/, 'synthwave'], [/electro[ -]?pop|synth[ -]?pop/, 'electropop'], [/(?:deep |tech |acid |classic )?house/, 'house'], [/techno/, 'techno'], [/edm|big[ -]room|electronic dance(?: music)?|festival/, 'edm'], [/experimental|avant[ -]garde/, 'experimental'],
+  [/(?:uk |ny |brooklyn |chicago )?drill/, 'drill'], [/(?:melodic|emo|sad|guitar) rap|sing(?:ing)?[ -]rap/, 'melodicrap'], [/trap/, 'trap'], [/boom[ -]?bap|old[ -]school hip[ -]?hop|90s hip[ -]?hop/, 'boombap'], [/lo[ -]?fi(?: hip[ -]?hop)?|chillhop/, 'lofi'], [/hip[ -]?hop/, 'hiphop'], [/free[ -]?style/, 'freestyle'], [/rap/, 'rap'],
+  [/neo[ -]?soul/, 'neosoul'], [/alt(?:ernative)?[ -]?(?:r ?& ?b|rnb)|dark (?:r ?& ?b|rnb)/, 'altrnb'], [/r ?& ?b|rnb|r and b/, 'rnb'], [/indie(?:[ -](?:pop|rock|folk))?|bedroom[ -]pop/, 'indie'], [/film (?:score|music)|soundtrack|(?:orchestral|cinematic) (?:score|music|piece)|trailer/, 'cinematic'], [/synth[ -]?wave|retro[ -]?wave|outrun/, 'synthwave'], [/electro[ -]?pop|synth[ -]?pop/, 'electropop'], [/(?:(?:modern|piano|guitar|dance) )?pop(?! smoke)(?: song)?/, 'pop'], [/(?:deep |tech |acid |classic )?house/, 'house'], [/techno/, 'techno'], [/edm|big[ -]room|electronic dance(?: music)?|festival/, 'edm'], [/experimental|avant[ -]garde/, 'experimental'],
 ];
 const MOOD_WORDS: [RegExp, GenMood][] = [
   [/dark|sinister|evil|ominous|gloomy|moody|menacing/, 'dark'], [/melanchol(?:ic|y)|sad|sorrowful|lonely|heartbroken|emotional|nostalgic/, 'melancholic'], [/chill(?:ed)?|relax(?:ed|ing)|laid[ -]back|mellow|calm|cozy|cosy/, 'chill'], [/dreamy|ethereal|atmospheric|ambient|floating|hazy/, 'dreamy'],
   [/romantic|sensual|sexy|smooth|intimate|love/, 'romantic'], [/uplifting|happy|hopeful|joyful|cheerful|feel[ -]good|sunny|bright|positive/, 'uplifting'], [/energetic|upbeat|hype|lively|exciting/, 'energetic'], [/aggressive|angry|hard(?:[ -]hitting)?|gritty|heavy|raw/, 'aggressive'], [/cinematic|epic|dramatic|orchestral/, 'cinematic'], [/mysterious|eerie|spooky|strange|haunting/, 'mysterious'],
 ];
-const SECTION_WORDS: [RegExp, SectionKind][] = [[/intro(?:duction)?|opening/, 'intro'], [/outro|ending/, 'outro'], [/bridge/, 'bridge'], [/build(?:[ -]?up)?s?/, 'build'], [/drops?/, 'drop'], [/break[ -]?downs?/, 'breakdown'], [/hooks?|chorus(?:es)?/, 'hook'], [/verses?/, 'verse']];
+const SECTION_WORDS: [RegExp, SectionKind][] = [[/pre[ -]?(?:chorus(?:es)?|hooks?)/, 'pre'], [/intro(?:duction)?|opening/, 'intro'], [/outro|ending/, 'outro'], [/bridge/, 'bridge'], [/build(?:[ -]?up)?s?/, 'build'], [/drops?/, 'drop'], [/break[ -]?downs?/, 'breakdown'], [/hooks?|chorus(?:es)?/, 'hook'], [/verses?/, 'verse']];
 const MANNERS: [RegExp, 'cinematic' | 'sparse' | 'long'][] = [[/cinematic|epic|dramatic|orchestral/, 'cinematic'], [/sparse|minimal|stripped(?:[ -](?:back|down))?|quiet|simple/, 'sparse'], [/long|extended|slow/, 'long']];
 
 /** An instrument: where it can play, and its sound there. The first free part is taken. */
 type Instrument = [words: RegExp, plays: Partial<Record<Role, string>>];
 const INSTRUMENTS: Instrument[] = [
-  [/felt pianos?/, { chords: 'piano-felt', lead: 'piano-felt' }], [/upright pianos?/, { chords: 'piano-upright', lead: 'piano-upright' }], [/electric pianos?|rhodes|e[ -]pianos?|wurli(?:tzer)?/, { chords: 'ep-tine', lead: 'ep-bell-keys' }], [/(?:grand )?pianos?/, { chords: 'piano-warm', lead: 'piano-glassy', arp: 'piano-felt' }], [/keys|keyboards?/, { chords: 'ep-tine' }],
-  [/nylon guitars?|acoustic guitars?|spanish guitars?|classical guitars?/, { lead: 'gtr-nylon', chords: 'gtr-nylon', arp: 'gtr-nylon' }], [/(?:electric )?guitars?/, { lead: 'gtr-clean', chords: 'gtr-clean', arp: 'gtr-clean' }],
-  [/strings?|orchestra/, { pad: 'strings-warm', chords: 'strings-ensemble', counter: 'strings-ensemble', lead: 'strings-octaves' }], [/violins?/, { lead: 'violin', counter: 'violin' }], [/cellos?/, { counter: 'cello', lead: 'cello' }], [/choirs?|voices?/, { pad: 'choir-oo', counter: 'choir-ah', chords: 'choir-ah' }],
-  [/flutes?/, { lead: 'flute', counter: 'flute' }], [/clarinets?/, { lead: 'clarinet', counter: 'clarinet' }], [/trumpets?/, { lead: 'trumpet', counter: 'trumpet' }], [/sax(?:ophone)?s?/, { lead: 'sax-tenor', counter: 'sax-tenor' }], [/brass|horns?/, { counter: 'brass-section', lead: 'brass-section', chords: 'brass-stab' }],
-  [/music box(?:es)?/, { lead: 'music-box', arp: 'music-box' }], [/bells?/, { lead: 'bell-fm', arp: 'tine-bells', counter: 'bell-fm-ice' }], [/kalimbas?/, { lead: 'kalimba', arp: 'kalimba' }], [/marimbas?/, { arp: 'marimba', lead: 'marimba' }], [/vibraphones?|vibes/, { lead: 'vibraphone', counter: 'vibraphone', chords: 'vibraphone-dry' }], [/harps?/, { arp: 'harp', lead: 'harp' }], [/plucks?/, { arp: 'pluck-saw', lead: 'pluck-glass' }],
+  [/felt pianos?/, { chords: 'piano-felt', lead: 'piano-felt' }], [/upright pianos?/, { chords: 'rec-piano-upright', lead: 'rec-piano-upright' }], [/electric pianos?|rhodes|e[ -]pianos?|wurli(?:tzer)?/, { chords: 'ep-tine', lead: 'ep-bell-keys' }], [/(?:grand )?pianos?/, { chords: 'grand-salamander', lead: 'grand-salamander', arp: 'piano-felt' }], [/keys|keyboards?/, { chords: 'ep-tine' }],
+  [/acoustic guitars?|steel[ -]string guitars?|folk guitars?/, { chords: 'guitar-steel', lead: 'guitar-steel' }], [/nylon guitars?|spanish guitars?|classical guitars?/, { lead: 'guitar-nylon', chords: 'guitar-nylon', arp: 'guitar-nylon' }], [/jazz guitars?/, { chords: 'guitar-jazz', lead: 'guitar-jazz' }], [/(?:electric )?guitars?/, { lead: 'guitar-electric', chords: 'guitar-electric', arp: 'guitar-electric' }],
+  [/strings?|orchestra/, { pad: 'string-section', chords: 'string-section', counter: 'string-section', lead: 'rec-violin' }], [/violins?/, { lead: 'rec-violin', counter: 'rec-violin' }], [/cellos?/, { counter: 'rec-cello', lead: 'rec-cello' }], [/choirs?|voices?/, { pad: 'choir-oo', counter: 'choir-ah', chords: 'choir-ah' }],
+  [/flutes?/, { lead: 'rec-flute', counter: 'rec-flute' }], [/clarinets?/, { lead: 'rec-clarinet', counter: 'rec-clarinet' }], [/trumpets?/, { lead: 'rec-trumpet', counter: 'rec-trumpet' }], [/sax(?:ophone)?s?/, { lead: 'sax-alto', counter: 'sax-alto' }], [/brass|horns?/, { counter: 'brass-section', lead: 'brass-section', chords: 'brass-stab' }],
+  [/music box(?:es)?/, { lead: 'music-box', arp: 'music-box' }], [/bells?/, { lead: 'bell-fm', arp: 'tine-bells', counter: 'bell-fm-ice' }], [/kalimbas?/, { lead: 'rec-kalimba', arp: 'rec-kalimba' }], [/marimbas?/, { arp: 'rec-marimba', lead: 'rec-marimba' }], [/vibraphones?|vibes/, { lead: 'rec-vibraphone', counter: 'rec-vibraphone', chords: 'vibraphone-dry' }], [/harps?/, { arp: 'rec-harp', lead: 'rec-harp' }], [/plucks?/, { arp: 'pluck-saw', lead: 'pluck-glass' }],
   [/organs?/, { chords: 'organ-jazz', pad: 'organ-flutes' }], [/synth pads?|pads?/, { pad: 'pad-warm' }], [/arp(?:eggio|eggiator)?s?/, { arp: 'pluck-saw' }], [/synth leads?|leads?/, { lead: 'lead-saw' }], [/synths?(?![ -]?(?:wave|pop))|synthesi[sz]ers?/, { chords: 'keys-poly', lead: 'lead-saw', pad: 'pad-warm' }],
   [/sitars?/, { lead: 'sitar' }], [/kotos?/, { lead: 'koto' }], [/shakuhachi/, { lead: 'shakuhachi' }], [/theremins?/, { lead: 'lead-theremin' }],
 ];
-const BASSES: [RegExp, string | null][] = [[/808s?|eight[ -]?o[ -]?eights?/, 'bass-boom'], [/reese(?: bass)?/, 'bass-reese'], [/acid bass(?:line)?/, 'bass-acid-saw'], [/upright bass|double bass/, 'bass-upright'], [/slap bass/, 'bass-slap'], [/fretless bass/, 'bass-fretless'], [/bass guitar|electric bass/, 'bass-finger'], [/synth bass/, 'bass-round'], [/sub[ -]?bass|subs?/, 'bass-sub-warm'], [/bass(?:[ -]?lines?)?|low end/, null]];
+const BASSES: [RegExp, string | null][] = [[/808s?|eight[ -]?o[ -]?eights?/, 'bass-boom'], [/reese(?: bass)?/, 'bass-reese'], [/acid bass(?:line)?/, 'bass-acid-saw'], [/upright bass|double bass/, 'rec-bass-upright'], [/slap bass/, 'bass-slap'], [/fretless bass/, 'bass-fretless'], [/bass guitar|electric bass/, 'rec-bass-finger'], [/synth bass/, 'bass-round'], [/sub[ -]?bass|subs?/, 'bass-sub-warm'], [/bass(?:[ -]?lines?)?|low end/, null]];
 /** Parts by what people call them, for leaving them out or for having nothing else. */
 const PART_WORDS: [RegExp, Role[]][] = [
   [/drums?|beats?|drum kit/, ['drums', 'percussion']], [/percussion|congas?|bongos?|shakers?|tambourines?/, ['percussion']], [/bass(?:[ -]?lines?)?|808s?/, ['bass']], [/melod(?:y|ies)|leads?|tunes?/, ['lead', 'counter']], [/counter[ -]?melod(?:y|ies)/, ['counter']],
@@ -76,7 +76,7 @@ export function readRequest(text: string, base?: GenSettings): ReadRequest {
   const drop = (at: number, words: string) => { const lead = words.length - words.trimStart().length; ignored.push({ at: at + lead, words: words.trim() }); blank(at, words.length); };
 
   // Names first. Nothing in them may be taken for a wish, and nobody is imitated.
-  const known = new RegExp(`^(?:${any(STYLE_WORDS, MOOD_WORDS, INSTRUMENTS, BASSES)}|melodic|simple|fast|slow|hard)$`, 'i');
+  const known = new RegExp(`^(?:${any(STYLE_WORDS.filter(([, s]) => s !== 'pop'), MOOD_WORDS, INSTRUMENTS, BASSES)}|melodic|simple|fast|slow|hard)$`, 'i');
   for (const m of [...left.matchAll(/((?:[\p{L}\p{N}$.'&-]+ ){1,4})type[ -]beats?\b/giu)]) {
     const words = m[1].trim().split(' '), from = words.findLastIndex((w) => known.test(w) || FILLER.has(w.toLowerCase())) + 1, name = words.slice(from).join(' ');
     if (name) drop(m.index + m[1].lastIndexOf(name), name);
@@ -189,7 +189,7 @@ export function readRequest(text: string, base?: GenSettings): ReadRequest {
     const colour = adj.split(/[ ,]+/).map((w) => find(MOOD_WORDS, w)).find(Boolean);
     if (colour) lent ??= { mood: colour, words: m[0].trim() };
     const piano = /pianos?$/i.test(m[2]), far = /atmospheric|ambient|dreamy|ethereal|haunting|eerie|cinematic/.test(adj);
-    if (piano && sound === 'piano-warm') sound = far ? 'piano-drone' : /soft|gentle|sad|emotional|melancholic|mellow/.test(adj) ? 'piano-felt' : /bright/.test(adj) ? 'piano-concert' : /dusty/.test(adj) ? 'piano-tape' : sound;
+    if (piano && sound === 'grand-salamander') sound = /soft|gentle|mellow|dusty|old/.test(adj) ? 'rec-piano-upright' : sound;
     if (/strings?/i.test(m[2]) && /pluck/.test(adj)) sound = 'strings-pluck';
     if (/pads?$/i.test(m[2])) sound = /dark|eerie|haunting/.test(adj) ? 'pad-dark' : far ? 'pad-space' : /lush/.test(adj) ? 'pad-super' : sound;
     changes.push((s) => { s.sounds[role] = sound; });
