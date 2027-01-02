@@ -23,7 +23,7 @@ const SHARES: { key: 'energy' | 'complexity' | 'swing' | 'groove' | 'bassWeight'
   { key: 'bassWeight', label: 'Bass', about: 'Level and length of the bass' },
   { key: 'drumVariation', label: 'Drum variation', about: 'Fills, rolls and changes between bars' },
   { key: 'melodyComplexity', label: 'Melody', about: 'From a few long notes to quick lines' },
-  { key: 'acoustic', label: 'Acoustic', about: 'From synthesisers to recorded instruments. In the middle, as the style has it' },
+  { key: 'acoustic', label: 'Acoustic', about: 'Leans towards synthesisers or recorded instruments, as far as the style allows. In the middle, as the style has it' },
   { key: 'space', label: 'Room for a voice', about: 'How much the tune and the mix leave open for singing or rapping' },
 ];
 const clock = (s: number) => `${Math.floor(s / 60)}:${`${Math.round(s % 60)}`.padStart(2, '0')}`;

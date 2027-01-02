@@ -91,6 +91,8 @@ The figures for the released version were taken before its last small tidying of
 - Guitars have no recorded slides, hammer-ons or scrapes of their own. Strums are single strings played one after the other.
 - Electric pianos are mostly synthesised. The one recorded model asks for a credit, so it is never chosen without being asked for.
 - The recorded trumpet, clarinet and soft piano are too thin for a leading part and are not chosen.
+- Recorded instruments are fetched the first time they are needed: about 20 MB for a usual song and 76 MB in the largest of 100 that were tried, where 6.0 fetched nothing. Without a connection, instruments that were not saved on the device before are silent, and the app says which.
+- The control for acoustic instruments is a leaning and not a switch. Indie, neo-soul and cinematic songs use recorded instruments at any setting.
 - Bass rhythm repeats every four bars in many long sections.
 - Songs are in 4/4, and a style has a handful of chord loops. After many songs in one style they will be recognised.
 - The mix is a starting point at about -16 LUFS with room for a voice. It is not a master.
