@@ -2,7 +2,7 @@
 // that buries the others. Every style is rendered at its beginning, before its strongest passage and in it.
 import { expect, test } from '@playwright/test';
 
-const STYLES = ['rap', 'trap', 'drill', 'freestyle', 'boombap', 'hiphop', 'lofi', 'edm', 'house', 'techno', 'electropop', 'synthwave', 'rnb', 'experimental'];
+const STYLES = ['rap', 'trap', 'drill', 'freestyle', 'boombap', 'hiphop', 'lofi', 'edm', 'house', 'techno', 'electropop', 'synthwave', 'rnb', 'experimental', 'melodicrap', 'neosoul', 'altrnb', 'indie', 'pop', 'cinematic'];
 const SEED = Number(process.env.GEN_SEED ?? 7), MOOD = process.env.GEN_MOOD;
 
 // A dozen renders for each style. On a busy computer they need more than the usual two minutes.
@@ -12,8 +12,8 @@ for (const style of STYLES) test(`${style} sounds`, async ({ page }) => {
   await page.goto('/'); await page.locator('.topbar').waitFor(); await page.waitForTimeout(300);
   const r = await page.evaluate(async ([style, seed, mood]) => {
     const load = (p: string) => import(/* @vite-ignore */ p);
-    const [{ generateSong, defaultsFor }, { renderArrangement }, { renderPcm }, mix, { stemsOf }, { measureLoudness }] = await Promise.all(['/src/music/generate/index.ts', '/src/audio/arrange.ts', '/src/audio/renderAudio.ts', '/src/audio/mix.ts', '/src/audio/stems.ts', '/src/audio/fx/loudness.ts'].map(load));
-    const p = generateSong(defaultsFor(style, mood), seed), arr = renderArrangement(p), bar = 1920, rate = 48000;
+    const [{ generateSong, defaultsFor }, { renderArrangement }, { renderPcm }, mix, { stemsOf }, { measureLoudness }, { performed }] = await Promise.all(['/src/music/generate/index.ts', '/src/audio/arrange.ts', '/src/audio/renderAudio.ts', '/src/audio/mix.ts', '/src/audio/stems.ts', '/src/audio/fx/loudness.ts', '/src/audio/performance/index.ts'].map(load));
+    const p = generateSong(defaultsFor(style, mood), seed), arr = performed(renderArrangement(p)), bar = 1920, rate = 48000;
     const render = (range: { start: number; end: number }, stem?: { project: unknown; mix: unknown }) => renderPcm(arr, { bpm: p.bpm, humanize: false, mix: stem?.mix ?? mix.mixLevels(p), sampleRate: rate, bits: 24, project: stem?.project ?? p, range }) as Promise<Float32Array[]>;
     const look = (pcm: Float32Array[]) => { let broken = 0, top = 0; for (const c of pcm) for (const v of c) { if (!Number.isFinite(v)) broken++; top = Math.max(top, Math.abs(v)); } const l = measureLoudness(pcm, rate); return { broken, top, lufs: +l.integrated.toFixed(1), peak: +l.truePeak.toFixed(1) }; };
     const kinds: string[] = p.sections.map((s: { id: string }) => p.recipe.sections[s.id]), peak = kinds.findLastIndex((k) => k === 'hook' || k === 'drop'), at = (i: number) => p.markers[i].tick as number;

@@ -126,3 +126,26 @@ test('on a phone everything fits', async ({ page }, info) => {
   expect(await panel(page).evaluate((d) => [...d.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > 391).map((e) => e.className || e.tagName))).toEqual([]);
   await page.screenshot({ path: info.outputPath('phone.png') });
 });
+
+test('another chord progression leaves the drums, and a kind of a style brings its own instruments', async ({ page }, info) => {
+  await start(page);
+  await panel(page).getByRole('combobox', { name: 'Style' }).selectOption('neosoul');
+  await panel(page).getByRole('combobox', { name: 'Kind' }).selectOption('neosoul-guitar');
+  await panel(page).getByRole('slider', { name: 'Room for a voice' }).fill('80');
+  await panel(page).getByRole('button', { name: 'Generate new song' }).click();
+  const chords = panel(page).getByRole('button', { name: 'New take of the chord progression' });
+  await expect(chords).toBeEnabled();
+  await expect.poll(async () => (await song(page))?.recipe?.settings.palette).toBe('neosoul-guitar');
+  const before = await song(page), names = (s: any) => JSON.stringify(s.sections.map((x: any) => x.chords.map((c: any) => `${c.root}${c.quality}`)));
+  expect(before.recipe.settings.space).toBe(0.8);
+  expect(before.tracks.find((t: any) => t.id === 'gen-chords').patch.set).toMatch(/^guitar-/);
+  await chords.click();
+  await expect(page.getByText('Chords written anew')).toBeVisible();
+  await expect.poll(async () => names(await song(page))).not.toBe(names(before));
+  const after = await song(page);
+  expect(after.patterns).toEqual(before.patterns); expect(after.blocks).toEqual(before.blocks); expect(after.strips).toEqual(before.strips);
+  await page.screenshot({ path: info.outputPath('kinds.png') });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await panel(page).evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
+  await page.screenshot({ path: info.outputPath('kinds-phone.png') });
+});
