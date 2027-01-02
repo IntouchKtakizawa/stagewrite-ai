@@ -4,7 +4,7 @@ import { PRESET_CATEGORIES, PRESETS } from '../../audio/instruments/presets';
 import { LIBRARY } from '../../audio/library/catalogue';
 import { useRecording } from '../../app/recording';
 import { useStudio } from '../../app/studio';
-import { asNewSong, canPlay, defaultsFor, generateSong, GEN_MOODS, readRequest, regeneratePart, regenerateSection, ROLE_LABEL, ROLES, STYLE_INFO, STYLES, wasEdited, type GenMood, type GenSettings, type ReadRequest, type Role, type StyleId } from '../../music/generate';
+import { asNewSong, canPlay, defaultsFor, editedOnChords, generateSong, GEN_MOODS, readRequest, regeneratePart, regenerateSection, recordedName, PALETTES, regenerateChords, ROLE_LABEL, ROLES, STYLE_INFO, STYLES, wasEdited, type GenMood, type GenSettings, type ReadRequest, type Regenerated, type Role, type StyleId } from '../../music/generate';
 import { MODES, noteName, prefersFlats, type ModeId } from '../../music/theory';
 import type { Project } from '../../state/project';
 import { useActions } from '../projects/actions';
@@ -15,13 +15,16 @@ interface Form { set: GenSettings; text: string; /** What was made of the words,
 
 const EXAMPLE = 'Dark melodic trap at 145 BPM with atmospheric piano, deep 808s, fast hi-hat rolls and a cinematic introduction';
 const LENGTHS = [60, 90, 120, 150, 180, 210, 240, 300];
-const SHARES: { key: 'energy' | 'complexity' | 'swing' | 'bassWeight' | 'drumVariation' | 'melodyComplexity'; label: string; about: string }[] = [
+const SHARES: { key: 'energy' | 'complexity' | 'swing' | 'groove' | 'bassWeight' | 'drumVariation' | 'melodyComplexity' | 'acoustic' | 'space'; label: string; about: string }[] = [
   { key: 'energy', label: 'Energy', about: 'How full the loud sections are' },
   { key: 'complexity', label: 'Complexity', about: 'Richer chords and busier parts' },
   { key: 'swing', label: 'Swing', about: 'From straight to a full triplet feel' },
+  { key: 'groove', label: 'Groove', about: 'How strictly or loosely the parts are played. In the middle, as the style has it' },
   { key: 'bassWeight', label: 'Bass', about: 'Level and length of the bass' },
   { key: 'drumVariation', label: 'Drum variation', about: 'Fills, rolls and changes between bars' },
   { key: 'melodyComplexity', label: 'Melody', about: 'From a few long notes to quick lines' },
+  { key: 'acoustic', label: 'Acoustic', about: 'From synthesisers to recorded instruments. In the middle, as the style has it' },
+  { key: 'space', label: 'Room for a voice', about: 'How much the tune and the mix leave open for singing or rapping' },
 ];
 const clock = (s: number) => `${Math.floor(s / 60)}:${`${Math.round(s % 60)}`.padStart(2, '0')}`;
 const title = (s: string) => s[0].toUpperCase() + s.slice(1);
@@ -55,7 +58,7 @@ export function BeatGenerator() {
   const { set, text, read } = form, flats = prefersFlats(set.tonic, set.mode);
   const change = (x: Partial<GenSettings>) => { setError(null); put({ ...form, from: undefined, set: { ...set, ...x } }); };
   const sound = (role: Role, id: string) => { const { [role]: _old, ...rest } = set.sounds; change({ sounds: id ? { ...rest, [role]: id } : rest }); };
-  const style = (id: StyleId) => change({ ...defaultsFor(id), seconds: set.seconds, sounds: {} });
+  const style = (id: StyleId) => change({ ...defaultsFor(id), seconds: set.seconds, acoustic: set.acoustic, space: set.space, groove: set.groove, palette: undefined, sounds: {} });
   const unread = !!text.trim() && !read;
   const understand = (): GenSettings => {
     // Words that were changed are read from where the last ones began, so nothing of those is left over.
@@ -83,15 +86,30 @@ export function BeatGenerator() {
 
   const places = p.sections.filter((s) => p.recipe?.sections[s.id]), place = places.find((s) => s.id === only);
   const partOf = (role: Role) => { const part = p.recipe?.parts.find((x) => x.role === role); return part && p.tracks.find((t) => t.id === part.trackId); };
+  /** What a new take follows. A kind of another style means nothing in this song. */
+  const feelOf = (now: Project) => {
+    const { energy, complexity, bassWeight, drumVariation, melodyComplexity, acoustic, space, groove, mood, palette } = set, style = now.recipe?.settings.style;
+    return { energy, complexity, bassWeight, drumVariation, melodyComplexity, acoustic, space, groove, mood, ...(palette && style && PALETTES[style].some((x) => x.id === palette) ? { palette } : {}) };
+  };
+  const rechord = () => take(regenerateChords(api.current(), chance(), place?.id, feelOf(api.current())), 'Chords');
+  const askChords = () => {
+    const edited = editedOnChords(api.current());
+    if (!edited.length) { rechord(); return; }
+    setQuestion({ title: 'Write other chords?', text: `The parts that follow the chords are written again. You changed ${edited.map((r) => ROLE_LABEL[r].toLowerCase()).join(', ')} by hand, and a new take replaces those notes${place ? ` in ${place.name}` : ''}. You can undo it.`, action: 'Write other chords', run: rechord });
+  };
   const rewrite = (role: Role) => {
-    const { energy, complexity, bassWeight, drumVariation, melodyComplexity, mood } = set, own = set.sounds[role], feel = { energy, complexity, bassWeight, drumVariation, melodyComplexity, mood };
-    const now = api.current(), had = now.recipe?.settings.sounds[role];
+    const own = set.sounds[role], now = api.current(), was = now.recipe?.settings, feel = feelOf(now), had = was?.sounds[role];
+    // Another kind of the style brings its own instruments.
+    const other = own !== had || (!own && feel.palette !== undefined && feel.palette !== was?.palette);
     const r = place ? regenerateSection(now, place.id, chance(), [role], feel)
-      : regeneratePart(now, role, chance(), { ...feel, ...(own !== had ? { sounds: { [role]: own } } : {}) });
+      : regeneratePart(now, role, chance(), { ...feel, ...(other ? { sounds: { [role]: own } } : {}) });
+    take(r, ROLE_LABEL[role]);
+  };
+  const take = (r: Regenerated, what: string) => {
     if (!r.ok) { setError(r.reason); return; }
     setError(null);
     const after = api.update(() => r.project);
-    toast(`${ROLE_LABEL[role]} written anew${place ? ` in ${place.name}` : ''}`, { label: 'Undo', run: () => { if (!after || !api.undoIfLatest(after)) toast('The song was changed since. Use Undo to step back through the changes.'); } });
+    toast(`${what} written anew${place ? ` in ${place.name}` : ''}`, { label: 'Undo', run: () => { if (!after || !api.undoIfLatest(after)) toast('The song was changed since. Use Undo to step back through the changes.'); } });
   };
   const ask = (role: Role) => {
     if (!wasEdited(api.current(), role)) { rewrite(role); return; }
@@ -125,6 +143,7 @@ export function BeatGenerator() {
           <h2 id={`${ids}b`}>Song</h2>
           <Field label="Style">{(id) => <select id={id} className="select" value={set.style} onChange={(e) => style(e.target.value as StyleId)}>{STYLES.map((s) => <option key={s} value={s}>{STYLE_INFO[s].label}</option>)}</select>}</Field>
           <p>{STYLE_INFO[set.style].about}</p>
+          <Field label="Kind">{(id) => <select id={id} className="select" value={set.palette ?? ''} onChange={(e) => change({ palette: e.target.value || undefined })}><option value="">Fits the mood</option>{PALETTES[set.style].map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>}</Field>
           <Field label="Mood">{(id) => <select id={id} className="select" value={set.mood} onChange={(e) => change({ mood: e.target.value as GenMood })}>{GEN_MOODS.map((m) => <option key={m} value={m}>{title(m)}</option>)}</select>}</Field>
           <Field label="Tempo">{(id) => <Tempo id={id} value={set.bpm} onChange={(bpm) => change({ bpm })} usual={STYLE_INFO[set.style].bpm} />}</Field>
           <Field label="Key">{(id) => (
@@ -153,6 +172,11 @@ export function BeatGenerator() {
             <p>{place ? 'A take in one section keeps the sound of the part. Change the sound with a take in the whole song.' : 'A new take follows Feel and the chosen sound. It keeps the key, tempo and swing of the song.'}</p>
           </>) : <p>Once a song is generated, each of its parts can be written anew here while the others stay.</p>}
           <ul className="gn-parts">
+            {p.recipe && <li data-chords>
+              <span>Chord progression</span>
+              <small>Also writes bass, chords and melodies to fit. Drums stay.</small>
+              <button type="button" className="btn" aria-label="New take of the chord progression" onClick={askChords}>New take</button>
+            </li>}
             {ROLES.map((role) => {
               const on = set.roles.includes(role), track = partOf(role), label = ROLE_LABEL[role];
               return (
@@ -184,12 +208,12 @@ function Tempo({ id, value, usual, onChange }: { id: string; value: number; usua
 }
 
 function SoundSelect({ role, value, disabled, onChange }: { role: Role; value: string; disabled: boolean; onChange: (id: string) => void }) {
-  const drums = role === 'drums' || role === 'percussion', recorded = LIBRARY.filter((i) => canPlay(role, i.id));
+  const drums = role === 'drums' || role === 'percussion', recorded = LIBRARY.filter((i) => canPlay(role, recordedName(i.id)));
   return (
     <select className="select" aria-label={`Sound of ${ROLE_LABEL[role]}`} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
       <option value="">Fits the style</option>
       {drums || role === 'transitions' ? <optgroup label="Kits">{KITS.filter((k) => canPlay(role, `kit-${k.id}`)).map((k) => <option key={k.id} value={`kit-${k.id}`}>{k.name}</option>)}</optgroup> : null}
-      {recorded.length > 0 && <optgroup label="Recorded instruments">{recorded.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</optgroup>}
+      {recorded.length > 0 && <optgroup label="Recorded instruments">{recorded.map((i) => <option key={i.id} value={recordedName(i.id)}>{i.name}</option>)}</optgroup>}
       {!drums && PRESET_CATEGORIES.filter((c) => role !== 'bass' || c === 'Bass').map((c) => <optgroup key={c} label={c}>{PRESETS.filter((x) => x.category === c && canPlay(role, x.id)).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</optgroup>)}
     </select>
   );

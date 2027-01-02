@@ -18,6 +18,8 @@
 .gn-share output { font: 400 var(--t-xs)/1 var(--font-mono); text-align: right; }
 .gn-parts { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
 .gn-parts li { display: grid; grid-template-columns: 124px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: calc(var(--ctl) + 6px); border-bottom: 1px solid var(--line); }
+.gn-parts li[data-chords] { font-size: var(--t-sm); }
+.gn-parts small { font-size: var(--t-xs); line-height: 1.35; color: var(--muted); }
 .gn-parts label { display: flex; align-items: center; gap: 8px; min-height: var(--ctl); font-size: var(--t-sm); }
 .gn-parts li[data-off] label span { color: var(--muted); }
 .gn-parts input { margin: 0; accent-color: var(--accent); }
