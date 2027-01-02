@@ -19,6 +19,7 @@ import { DB_FLOOR, dbText, dbToGain, gainToDb, panText } from '../band/taper';
 import { pitchName } from '../pianoroll/names';
 import { ComposePanel } from '../compose/ComposePanel';
 import { EffectPanel } from '../mixer/EffectPanel';
+import { VocalPresetButton } from '../mixer/VocalPresets';
 import { useOpenInsert } from '../mixer/inserts';
 import { ProjectNotes } from '../projects/ProjectNotes';
 import { showLine, useAutomation } from '../mixer/useAutomation';
@@ -205,6 +206,7 @@ function TrackGroup({ track: t }: { track: Track }) {
     <Group title="Track" about={placeOf(p, t.id)}>
       <Row label="Name"><TextField label="Name of this track" value={t.name} max={LIMITS.trackName} onChange={(v) => api.update((now) => updateTrack(now, t.id, { name: v }), { key: `track-name-${t.id}` })} /></Row>
       {t.kind === 'instrument' && <Row label="Instrument"><select className="select" aria-label="Instrument" value={t.patch ? '' : t.instrument} onChange={(e) => api.update((now) => chooseInstrument(now, t.id, e.target.value as InstrumentId))}>{t.patch && <option value="" disabled>{t.patch.name}</option>}<InstrumentOptions /></select></Row>}
+      {audio && <Row label="Presets"><VocalPresetButton channel={t.id} /></Row>}
       {!audio && <Row label={t.kind === 'drum' ? 'Kit' : ''}><button type="button" className="btn" onClick={() => setUi({ browser: 'instruments' })}>{t.kind === 'drum' ? trackSound(t) : 'Browse instruments'}</button></Row>}
       <VolumeRow id={t.id} />
       <Row label="Pan">{pan.automated ? <button type="button" className="btn" title="A line of automation moves this. Show the line on the timeline." onClick={() => showLine(p.id, t.id, 'pan')}>{panText((pan.value ?? 0.5) * 2 - 1)}, automated</button>

@@ -29,6 +29,7 @@ import { NotesView } from './NotesView';
 import { GRIDS } from './grids';
 import { heardTempo } from './heardTempo';
 import { RecordHere } from './RecordHere';
+import { VocalPresetButton } from '../mixer/VocalPresets';
 import { Together } from './Together';
 import { useShaped } from './useShaped';
 import { useSpectrum } from './useSpectrum';
@@ -219,6 +220,7 @@ function ClipEditor({ clip: c }: { clip: AudioClip }) {
         {advanced && <Seg label="View" value={view} options={[{ value: 'sound', label: 'Sound' }, { value: 'notes', label: 'Notes' }, { value: 'spectrum', label: 'Spectrum' }]} onChange={(v) => { lastView = v; setView(v); }} />}
         <span role="status" className="ae-status">{sound.working || busy || spectrum.working ? 'Working…' : spectrum.failed ? 'The spectrum could not be worked out.' : ''}</span>
         <span className="sm-gap" />
+        <VocalPresetButton channel={c.trackId} />
         {takes.length > 1 && <label className="ae-takes">Take <select className="select" value={takeOf(p, c)?.id} onChange={(e) => { const id = e.target.value; const next = swapTake(api.current(), c.id, id), now = heardAt(next, c.takes, c.start + 1); edit(() => next); if (now) setUi({ clipIds: new Set([now.id]) }); }}>{takes.map((x) => <option key={x.id} value={x.id}>Take {takeNumber(takes, x)}, {x.length.toFixed(1)} s</option>)}</select></label>}
         {studio && <><button type="button" className="btn" onClick={() => openInSampler(c.asset)}>Open in sampler</button>
         <button type="button" className="btn" onClick={() => chopSample(c.asset, c.id)}>Chop</button></>}

@@ -94,6 +94,10 @@ button.strip-sound:hover, .strip-sound[aria-expanded='true'] { background: var(-
 .rack-add, .rack-out { flex: none; display: flex; align-items: center; gap: 4px; width: 100%; height: max(20px, calc(var(--ctl) - 8px)); padding: 0 5px; border-radius: var(--r-1); font-size: var(--t-xs); color: var(--muted); text-align: left; }
 .rack-add:hover:not(:disabled), .rack-add[aria-expanded='true'], .rack-out:hover { background: var(--surface-3); color: var(--text); }
 .rack-add:disabled { opacity: 0.45; }
+.vocal-preset-btn { display: flex; align-items: center; justify-content: space-between; gap: 4px; max-width: 100%; min-width: 0; }
+.vocal-preset-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vocal-preset-btn svg { flex: none; rotate: 90deg; }
+.rack-add.vocal-preset-btn { color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
 .rack-out { margin-top: auto; color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
 .rack-out small { font-size: var(--t-xs); color: var(--muted); }
 .rack-out span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

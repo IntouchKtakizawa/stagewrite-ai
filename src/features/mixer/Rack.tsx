@@ -12,6 +12,7 @@ import { dbLabel } from '../band/taper';
 import type { useChannelActions } from '../band/useChannelActions';
 import { SaveAs } from './EffectPanel';
 import { EffectPicker } from './EffectPicker';
+import { VocalPresetButton } from './VocalPresets';
 import { DRAG_INSERT, DRAG_RECIPES, effectName, freshEffect, fromRecipes, openInsert, preview, readRecipes, useFailure } from './inserts';
 import { ParamKnob } from './ParamKnob';
 import { showLine, useAutomation, useSwitch } from './useAutomation';
@@ -61,6 +62,7 @@ export function Rack({ id, name, actions }: { id: string; name: string; actions:
   ];
   return (
     <div className={`rack ${gap !== null ? 'over' : ''}`} onDragOver={(e) => { if (accepts(e)) { e.preventDefault(); setGap(place(e)); } }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setGap(null); }} onDrop={drop}>
+      <VocalPresetButton channel={id} compact />
       <ol className="slots" ref={list} aria-label={`Effects on ${name}`}>
         {strip.inserts.map((i, n) => <Slot key={i.id} insert={i} index={n} count={strip.inserts.length} channel={id} gap={gap === n ? 'above' : gap === n + 1 && n === strip.inserts.length - 1 ? 'below' : ''} onShift={(by) => shift(i, n, by)} />)}
       </ol>

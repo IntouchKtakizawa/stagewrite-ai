@@ -8,6 +8,7 @@ import { engine } from '../../audio/engine';
 import type { Track } from '../../state/project';
 import { useClipActions } from '../arrange/useClipActions';
 import { InputMeter } from '../record/InputMeter';
+import { VocalPresetButton } from '../mixer/VocalPresets';
 
 /** The most lines a take is drawn with, however long it gets. */
 const COLUMNS = 240;
@@ -49,6 +50,7 @@ export function RecordHere({ track }: { track: Track }) {
       <button type="button" className={`btn rec-go ${taking ? 'on' : ''}`} disabled={busy} onClick={() => { void record(); }}>{taking ? <IconStop size={18} /> : <IconRecord size={18} />}{taking ? 'Stop' : 'Record'}</button>
       {armed && <InputMeter trackId={track.id} name={track.name} />}
       {!taking && <div className="sm-row">
+        <VocalPresetButton channel={track.id} />
         <button type="button" className="btn" onClick={() => openDialog('recording')}>Choose the input…</button>
         <button type="button" className="btn" onClick={actions.pick}>Import audio…</button>
       </div>}
