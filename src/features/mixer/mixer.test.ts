@@ -3,7 +3,7 @@ import { effectOf, ALL_EFFECTS } from '../../audio/fx/registry';
 import type { ParamDef } from '../../audio/fx/types';
 import { measure } from './bs1770';
 import { findEffects } from './catalog';
-import { chainsFor, kindOf } from './chains';
+import { chainsFor, kindOf, VOCAL_PRESETS, vocalPresetOf } from './chains';
 import { newProject, newTrack } from '../../state/project';
 import { dbToGain } from '../../audio/fx/dsp';
 import { KERNELS } from '../../audio/fx/kernels';
@@ -118,6 +118,18 @@ describe('pictures', () => {
     }
   });
   it('name notes', () => expect([pitchOf(69), pitchOf(60.4), pitchOf(0)]).toEqual([{ name: 'A4', cents: 0 }, { name: 'C4', cents: 40 }, null]));
+});
+
+it('recognises all eight quick vocal presets and only labels an unchanged chain', () => {
+  expect(VOCAL_PRESETS.map((c) => c.name)).toEqual(['Midnight R&B', 'Modern Trap', 'Clean Rap', 'Dreamy Rap', 'Aggressive Rap', 'Telephone Vocal', 'Ad-lib', 'Natural Studio']);
+  for (const c of VOCAL_PRESETS) {
+    const inserts = fromRecipes(c.inserts);
+    expect(vocalPresetOf(inserts)?.id).toBe(c.id);
+    expect(vocalPresetOf([{ ...inserts[0], on: false }, ...inserts.slice(1)])).toBeUndefined();
+    const def = effectOf(inserts[0].type)!.params[0], params = { ...inserts[0].params, [def.id]: inserts[0].params[def.id] === def.min ? def.max : def.min };
+    expect(vocalPresetOf([{ ...inserts[0], params }, ...inserts.slice(1)])).toBeUndefined();
+  }
+  expect(vocalPresetOf([])).toBeUndefined();
 });
 
 it('saved presets survive damage', () => {
