@@ -72,7 +72,7 @@ const LEVEL: Record<Role, number> = { drums: 0.46, percussion: 0.38, bass: 0.45,
  */
 const TRIM: Record<Role, number> = { drums: 0, percussion: 2, bass: 9, chords: 6, pad: 1, lead: 8, counter: 5, arp: 7, texture: 0, transitions: 0 };
 /** Styles whose percussion is a few light strokes. It would be lost beside an 808 at the level of a full set of congas. */
-const SPARSE = new Set<StyleId>(['rap', 'trap', 'drill', 'boombap', 'lofi', 'rnb', 'melodicrap', 'neosoul', 'altrnb']);
+const SPARSE = new Set<StyleId>(['rap', 'trap', 'drill', 'boombap', 'lofi', 'rnb', 'melodicrap', 'neosoul', 'altrnb', 'indie', 'pop', 'cinematic']);
 const QUIET_KITS: Record<string, number> = { dusty: 3, brushes: 4, seventies: 2.5, boombap: 4, lofi: 4, rnb: 2, drill: 2, house: -2, techno: -2, festival: -1 };
 const SIDE: Record<Role, number> = { drums: 0, percussion: 0.18, bass: 0, chords: -0.14, pad: 0, lead: 0.08, counter: 0.34, arp: -0.36, texture: 0, transitions: 0 };
 /** How much goes to the room and to the echo. */
@@ -129,7 +129,9 @@ export function stripsFor(set: GenSettings, roles: readonly Role[], seed: number
   const style = STYLE[set.style], mood = MOOD[set.mood], beat = 60000 / set.bpm, out: Record<string, ChannelStrip> = {}, drums = roles.includes('drums') ? 'gen-drums' : undefined;
   for (const role of roles) {
     const id = `gen-${role}`, inserts: Insert[] = [], sound = soundFor(role, set, seed), real = recordedFor(role, sound), cut = real && (role === 'chords' || role === 'lead' || role === 'counter') ? Math.min(CUT[role]!, real.family === 'guitar' || real.family === 'piano' ? 95 : 130) : CUT[role];
-    if (cut) inserts.push(insert(`${id}-cut`, ['filter', { type: 1, cutoff: cut, mix: 100 }]));
+    // Beside the chords a pad is two low notes: it keeps more of its lows, and needs more level to be heard.
+    const low = role === 'pad' && roles.includes('chords');
+    if (cut) inserts.push(insert(`${id}-cut`, ['filter', { type: 1, cutoff: low ? Math.min(cut, 130) : cut, mix: 100 }]));
     const tone = TUNED.includes(role) && role !== 'bass' ? toneOf(role, real, set) : null;
     if (tone) inserts.push(insert(`${id}-eq`, ['eq8', { on1: 0, on2: 0, ...tone }]));
     // A hand that plays from soft to loud is held together a little, far less than a voice would be.
@@ -143,7 +145,8 @@ export function stripsFor(set: GenSettings, roles: readonly Role[], seed: number
     const [room, echo] = WET[role], sends = [{ bus: ROOM, level: Math.round(clamp(room * mood.space) * 100) / 100, pre: false }, { bus: ECHO, level: Math.round(clamp(echo * (0.6 + mood.space * 0.4)) * 100) / 100, pre: false }].filter((s) => s.level > 0);
     // Techno has little but drums in its strong passages, so a riser at the usual level would be louder than the drop.
     const trim = real && role !== 'bass' ? TRIM[role] + liftOf(role, sound) : role === 'drums' ? QUIET_KITS[sound.replace(/^kit-/, '')] ?? 0 : role === 'bass' && sound.startsWith('bass-boom') ? 0 : TRIM[role] + liftOf(role, sound) + (role === 'percussion' && SPARSE.has(set.style) ? 5 : role === 'transitions' && set.style === 'techno' ? -5 : 0);
-    out[id] = { inserts, sends, output: 'master', ...(trim ? { trim } : {}) };
+    const gain = trim + (low ? 3 : 0);
+    out[id] = { inserts, sends, output: 'master', ...(gain ? { trim: gain } : {}) };
   }
   const time = Math.min(1900, (beat / 4) * style.delay.steps);
   out[ROOM] = { inserts: [insert('gen-reverb', ['reverb', { ...style.reverb, decay: clamp((style.reverb.decay ?? 2) * (0.6 + mood.space * 0.4), 0.3, 8), mix: 100 }])], sends: [], output: 'master' };
