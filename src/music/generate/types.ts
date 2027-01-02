@@ -5,6 +5,7 @@ import type { ModeId } from '../theory';
 export const STYLES = [
   'rap', 'trap', 'drill', 'freestyle', 'boombap', 'hiphop', 'lofi',
   'edm', 'house', 'techno', 'electropop', 'synthwave', 'rnb', 'experimental',
+  'melodicrap', 'neosoul', 'altrnb', 'indie', 'pop', 'cinematic',
 ] as const;
 export type StyleId = (typeof STYLES)[number];
 
@@ -31,6 +32,14 @@ export interface GenSettings {
   bassWeight: number;
   drumVariation: number;
   melodyComplexity: number;
+  /** From synthesisers at 0 to recorded instruments at 1. In the middle the style decides. */
+  acoustic: number;
+  /** Room that is left for a voice. At 0 the tune plays on through the verses, at 1 it only answers in the hooks. */
+  space: number;
+  /** From exactly in time at 0 to a loose band at 1. In the middle it is played as the style usually is. */
+  groove: number;
+  /** Kind of the style, such as guitar trap, by its id in palettes.ts. Without one the mood and the seed choose. */
+  palette?: string;
   /** Parts to write. Order does not matter. */
   roles: Role[];
   /** Sound chosen for a part: the id of a synth preset, or of a kit for drums and percussion. Without one the style chooses. */
@@ -39,12 +48,12 @@ export interface GenSettings {
   wants: { section: SectionKind; manner?: 'cinematic' | 'sparse' | 'long' }[];
 }
 
-export type SectionKind = 'intro' | 'verse' | 'hook' | 'bridge' | 'build' | 'drop' | 'breakdown' | 'outro';
+export type SectionKind = 'intro' | 'verse' | 'pre' | 'hook' | 'bridge' | 'build' | 'drop' | 'breakdown' | 'outro';
 
 /** Kept in the song, so that one part can be written anew and fit the others. */
 export interface GenRecipe {
-  /** Version of the writers. */
-  v: 1;
+  /** Version of the writers that made the song. Songs of version 1 were made before 6.1. */
+  v: 1 | 2;
   seed: number;
   settings: GenSettings;
   /** The track of each part, its own seed, and a mark of the notes as they were written, which tells whether a hand changed them. */

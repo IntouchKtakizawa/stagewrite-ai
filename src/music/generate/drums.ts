@@ -33,7 +33,28 @@ interface Groove {
 
 const NONE = ['................ ................'];
 const FOUR = ['X...X...X...X... X...X...X...X...'];
-const GROOVES: Record<StyleId, Groove> = {
+const GROOVES: Record<Exclude<StyleId, 'melodicrap'>, Groove> = {
+  neosoul: {
+    kick: ['X......x..x..... X.o...x...x..o..', 'X..x......x..... X......x..x...o.', 'X.....x...x..... ..x....x..x.....'],
+    hat: ['x.-.x.-~x.-.x.-. x.-.x.-.x.-~x.-.', 'x.-.x.-.x.-.x.~- x.-~x.-.x.-.x.-.'], open: ['..............o. ................', ...NONE], ghost: ['.......~.~...... ......~..~....~.', '.........~....~. .......~.~......', '.......~........ .........~......'], back: [SNARE], rolls: 0, fills: ['snare', 'kicks', 'hats', 'stop'],
+  },
+  altrnb: {
+    kick: ['X.........x..... X......x........', 'X.....x......... X.........x..o..', 'X..x............ X......x..x.....'],
+    hat: ['x...x...x...x... x...x...x...x.-.', 'x.-.x.-.x.-.x.-. x.-.x.-.x.--x.-.'], open: ['................ ......o.........', ...NONE], ghost: NONE, back: [SNARE, CLAP], rolls: 0.8, fills: ['stop', 'stop', 'hats'],
+  },
+  indie: {
+    kick: ['X.......X.x..... X.....x.X.......', 'X.....x.X....... X.....x.X.x..o..', 'X.......x.x..... X..x....x.x.....'], peak: ['X.....x.X.x..... X.....x.X.x..o..', 'X.x...x.X....... X.x...x.X.x.....'],
+    hat: ['x.-.x.-.x.-.x.-. x.-.x.-.x.-.x.-.', 'x...x...x...x... x...x...x...x.-.'], open: ['................ ..............o.', ...NONE], ghost: ['.........~...... .......~.~......', ...NONE], back: [SNARE], rolls: 0, fills: ['toms', 'snare', 'toms', 'stop'],
+  },
+  pop: {
+    kick: ['X.......X....... X.......X.x.....', 'X.....x.X....... X.....x.X.....o.', 'X..x....X....... X..x....X.x.....'], peak: ['X.....x.X.x..... X.....x.X.x...o.', ...FOUR],
+    hat: ['x.-.x.-.x.-.x.-. x.-.x.-.x.-.x.-.', 'x-.-x-.-x-.-x-.- x-.-x-.-x-.-x-.-'], open: ['..............o. ................', ...NONE], ghost: NONE, back: [SNARE, CLAP], rolls: 0.2, fills: ['stop', 'snare', 'claps', 'toms'],
+  },
+  cinematic: {
+    kick: ['X............... X.........x.....', 'X.....x......... X.....x...x.....', 'X...........x... X.......x...x...'], peak: ['X.....x...x..... X.....x...x.x.x.', 'X...x...x...x... X...x...x.x.x.x.'],
+    hat: NONE, open: NONE, ghost: NONE, back: [SNARE], rolls: 0, fills: ['toms', 'toms', 'stop'],
+  },
+
   rap: {
     kick: ['X.....x...x..... X.....x.o.x..o..', 'X..x....o.x..... X..x......x...o.', 'X.x.......x..o.. X.x....o..x.....'],
     hat: ['x.-.x.-.x.-.x.-. x.-.x.-.x.-.x.-~', 'x.-.x.--x.-.x.-. x.-.x.--x.-.x.--'], open: ['................ ..............o.', ...NONE], ghost: NONE, back: [SNARE, CLAP], rolls: 1.2, fills: ['stop', 'snare', 'hats', 'kicks'],
@@ -173,7 +194,7 @@ function buildBar(place: Place, b: number, kick: Stroke[], snare: number): Strok
 
 /** Every bar of the drums in a section. */
 export function drumBars(ctx: Ctx, place: Place, seed: number, kit: readonly Pad[] | undefined): Stroke[][] {
-  const { set, style } = ctx, g = GROOVES[set.style], pads = padsOf(kit), steps = place.bar / S, v = set.drumVariation, peak = isPeak(place.kind);
+  const { set, style } = ctx, g: Groove = GROOVES[set.style === 'melodicrap' ? 'trap' : set.style], pads = padsOf(kit), steps = place.bar / S, v = set.drumVariation, peak = isPeak(place.kind);
   const pickLine = (list: readonly string[], what: string) => choose(list, seed, what);
   const kicks = peak && g.peak ? g.peak : g.kick, kick = pickLine(kicks, peak && g.peak ? 'peak' : 'kick'), other = pickLine(kicks, `other${Math.min(2, place.nth)}`);
   const hat = pickLine(g.hat, 'hat'), open = pickLine(g.open, 'open'), ghost = pickLine(g.ghost, 'ghost');
@@ -192,7 +213,7 @@ export function drumBars(ctx: Ctx, place: Place, seed: number, kit: readonly Pad
     const back = style.backbeat.filter((x) => Math.floor(x / 16) === b % 2).flatMap((x) => g.back.filter((_, i) => i === 0 || level > 0.62).map((note, i): Stroke => ({ note, at: x % 16, vel: (i ? 84 : 110) + (peak ? 6 : 0), prob: 1 })));
     let hats = read(hat, b, HAT, level, seed);
     // Strong passages also fill the gaps between the strokes of the hat.
-    if (peak && level > 0.75 && set.style !== 'drill' && set.style !== 'experimental') hats = [...hats, ...Array.from({ length: 16 }, (_, at): Stroke => ({ note: HAT, at, vel: 48, prob: 1 })).filter((s) => rand(seed, 'busy', s.at)() < (level - 0.6) * 1.3 && !hats.some((h) => h.at === s.at))];
+    if (peak && level > 0.75 && set.style !== 'drill' && set.style !== 'experimental' && set.style !== 'cinematic') hats = [...hats, ...Array.from({ length: 16 }, (_, at): Stroke => ({ note: HAT, at, vel: 48, prob: 1 })).filter((s) => rand(seed, 'busy', s.at)() < (level - 0.6) * 1.3 && !hats.some((h) => h.at === s.at))];
     if (g.rolls) hats = withRolls(hats, ctx, pads, g, v > 0.55 ? b % 8 : b % 4, level, seed + again);
     const wide = read(open, b, OPEN, peak ? level : level - 0.2, seed), soft = read(ghost, b, set.style === 'house' || set.style === 'techno' ? RIM : SNARE, level * (0.5 + set.complexity), seed);
     let bar = [...feet, ...back, ...hats.filter((h) => !wide.some((o) => o.at === h.at)), ...wide, ...soft];

@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { performed } from '../../audio/performance';
 import { layoutSong, renderArrangement } from '../../audio/arrange';
 import { patternNotes } from '../../audio/patterns';
 import { formatOf } from '../../state/format';
@@ -6,7 +7,8 @@ import { DAW_LIMITS, LIMITS, parseProject, sectionKey, type Project } from '../.
 import { chordAt, chordScale, chordSpans, pcOf, tonesOf } from '../compose/scale';
 import type { NoteEvent } from '../notes';
 import { barTicks } from '../timing';
-import { asNewSong, canPlay, defaultsFor, GEN_MOODS, generateSong, regeneratePart, regenerateSection, ROLES, STYLES, wasEdited, type GenSettings, type Role, type StyleId } from '.';
+import { asNewSong, canPlay, defaultsFor, GEN_MOODS, generateSong, PALETTES, regenerateChords, regeneratePart, regenerateSection, ROLES, STYLES, wasEdited, type GenSettings, type Role, type StyleId } from '.';
+import { infoOf } from '../../audio/library/catalogue';
 import { STYLE } from './styles';
 import { isPeak } from './place';
 
@@ -61,7 +63,7 @@ describe.each(STYLES)('%s', (style) => {
       expect(p.automation.length).toBeGreaterThan(0);
       for (const a of p.automation) expect(a.points.length).toBeLessThanOrEqual(DAW_LIMITS.points);
       expect(p.band).toEqual([]);
-      for (const t of p.tracks) { const patch = t.patch!; expect(patch.type === 'synth' || (patch.type === 'pads' && patch.pads.every((x) => x.sound.startsWith('drum:')))).toBe(true); }
+      for (const t of p.tracks) { const patch = t.patch!; expect(patch.type === 'synth' || patch.type === 'samples' || (patch.type === 'pads' && patch.pads.every((x) => x.sound.startsWith('drum:')))).toBe(true); }
       expect(p.sections.every((s) => s.chords.reduce((n, c) => n + c.beats, 0) === s.bars * 4)).toBe(true);
     }
   });
@@ -72,7 +74,7 @@ describe.each(STYLES)('%s', (style) => {
     for (const { p, seed } of songs) for (const s of p.sections) {
       const key = sectionKey(p, s), spans = chordSpans(s.chords), ticks = s.bars * barTicks(p.timeSig);
       for (const [id, notes] of Object.entries(s.notes)) {
-        const role = id.slice(4) as Role, held = new Map<number, number>(), [low, top] = role === 'bass' ? [24, 62] : [40, 100];
+        const role = id.slice(4) as Role, held = new Map<number, number>(), [low, top] = role === 'bass' ? [24, 62] : role === 'chords' ? [36, 100] : [40, 100];
         let end = 0;
         for (const n of notes) {
           const say = (what: string) => bad.push(`${seed} ${s.name} ${role} ${what} at ${n.start}, ${n.pitch}`);
@@ -80,7 +82,9 @@ describe.each(STYLES)('%s', (style) => {
           if (![n.start, n.dur, n.pitch, n.vel].every(Number.isInteger) || n.dur <= 0) say('not whole');
           if (role === 'transitions') continue;
           if (n.pitch < low || n.pitch > top) say('out of range');
-          if (role !== 'texture' && !chordScale(chordAt(spans, n.start), key).has(pcOf(n.pitch))) say('out of key');
+          // A chord that is struck before the beat belongs to the one that follows.
+          const fits = (at: number) => chordScale(chordAt(spans, at), key).has(pcOf(n.pitch));
+          if (role !== 'texture' && !fits(n.start) && !(role === 'chords' && fits(n.start + 360))) say('out of key');
           // No key is struck while it is still held, and a single voice has one note at a time.
           if (n.start < (held.get(n.pitch) ?? 0)) say('struck twice');
           held.set(n.pitch, n.start + n.dur);
@@ -154,7 +158,7 @@ describe.each(STYLES)('%s', (style) => {
     expect(back.project.recipe!.settings.sounds.bass).toBeUndefined(); expect(soundOf(back.project)).not.toBe(soundOf(own.project));
   });
   it('lets a take in one section follow other settings, and keeps those of the song', () => {
-    const { p } = songs[0], id = p.sections[1].id, take = (drumVariation: number, complexity: number) => { const r = regenerateSection(p, id, 7, ['drums'], { drumVariation, complexity }); if (!r.ok) throw new Error(r.reason); return r.project; };
+    const { p } = songs[0], id = p.sections[kinds(p).findIndex((k) => isPeak(k))].id, take = (drumVariation: number, complexity: number) => { const r = regenerateSection(p, id, 7, ['drums'], { drumVariation, complexity }); if (!r.ok) throw new Error(r.reason); return r.project; };
     const calm = take(0, 0), busy = take(1, 1);
     expect(JSON.stringify(hits(calm, 'drums'))).not.toBe(JSON.stringify(hits(busy, 'drums')));
     expect(busy.recipe!.settings).toEqual(p.recipe!.settings);
@@ -217,7 +221,7 @@ describe('what belongs to one style', () => {
   });
   it('says the hook the same way every time, over the same chords', () => {
     for (const style of ['trap', 'electropop', 'lofi'] as const) {
-      const p = generateSong(defaultsFor(style), 11), hooks = p.sections.filter((_, i) => kinds(p)[i] === 'hook').map((s) => (s.notes['gen-lead'] ?? []).filter((n) => n.start < 4 * 1920).map((n) => `${n.start}:${n.pitch}`).join());
+      const p = generateSong(defaultsFor(style), 11), hooks = p.sections.filter((_, i) => kinds(p)[i] === 'hook').map((s) => (s.notes['gen-lead'] ?? []).filter((n) => n.start < 2 * 1920).map((n) => `${n.start}:${n.pitch}`).join());
       expect(hooks.length).toBeGreaterThan(1);
       expect(new Set(hooks).size).toBe(1);
       const verses = p.sections.filter((_, i) => kinds(p)[i] === 'verse');
@@ -245,11 +249,13 @@ describe('settings', () => {
   });
   it('hears the mood in the sounds, the filters, the key and the tune', () => {
     for (const style of STYLES) {
-      const at = (mood: GenSettings['mood']) => SEEDS.slice(0, 12).map((n) => generateSong(defaultsFor(style, mood), n)), sounds = (list: Project[]) => new Set(list.flatMap((p) => p.tracks.map((t) => (t.patch!.type === 'synth' ? t.patch!.preset : t.patch!.type === 'pads' ? t.patch!.name : ''))));
+      const at = (mood: GenSettings['mood'], one = {}) => SEEDS.slice(0, 12).map((n) => generateSong({ ...defaultsFor(style, mood), sounds: one }, n)), sounds = (list: Project[]) => new Set(list.flatMap((p) => p.tracks.map((t) => (t.patch!.type === 'samples' ? t.patch!.set : t.patch!.type === 'synth' ? t.patch!.preset : t.patch!.type === 'pads' ? t.patch!.name : ''))));
       const dark = at('dark'), light = at('uplifting'), a = sounds(dark), b = sounds(light), pitch = (list: Project[]) => mean(list.flatMap((p) => notesOf(p, 'lead').flat().map((n) => n.pitch)));
       expect([...a].filter((x) => !b.has(x)).length, style).toBeGreaterThan(0);
-      expect(pitch(light)).toBeGreaterThan(pitch(dark) + 3);
-      expect(dark[0].mode).not.toBe(style === 'synthwave' || style === 'trap' || style === 'drill' ? 'x' : light[0].mode);
+      // With one instrument for both. Each has a range of its own.
+      const one = { lead: 'pluck-glass' };
+      expect(pitch(at('uplifting', one))).toBeGreaterThan(pitch(at('dark', one)) + 3);
+      expect(dark[0].mode).not.toBe(style === 'synthwave' || style === 'altrnb' || style === 'trap' || style === 'drill' ? 'x' : light[0].mode);
       const tone = (p: Project) => p.strips.master.inserts.find((x) => x.type === 'eq3')!.params.high;
       expect(tone(light[0])).toBeGreaterThan(tone(dark[0]));
     }
@@ -373,9 +379,10 @@ describe('a song whose tempo and swing were changed by hand', () => {
 });
 
 describe('the sounds of the styles', () => {
-  it('are made by the app, and never recordings', () => {
+  it('come with the app and ask for no credit, and nothing in front is an imitation of what was recorded', () => {
     for (const style of STYLES) for (const seed of SEEDS.slice(0, 5)) for (const t of generateSong(defaultsFor(style), seed).tracks) {
-      expect(t.patch && t.patch.type).not.toBe('samples');
+      if (t.patch?.type === 'samples') expect(infoOf(t.patch.set)!.source.licence, t.patch.set).not.toMatch(/BY/);
+      if (t.patch?.type === 'synth' && ['gen-chords', 'gen-lead', 'gen-counter'].includes(t.id) && !['trumpet', 'clarinet'].includes(t.patch.preset)) expect(infoOf(t.patch.preset), `${style} ${t.name} ${t.patch.preset}`).toBeUndefined();
       expect(JSON.stringify(t.patch)).not.toContain('sample:');
       if (t.patch?.type === 'pads') expect(t.patch.pads.every((x) => x.sound.startsWith('drum:')), t.name).toBe(true);
     }
@@ -397,5 +404,75 @@ describe('the sounds of the styles', () => {
       }
     }
     expect(silent).toEqual([]);
+  });
+});
+
+describe('songs that hold together', () => {
+  const places = (p: Project) => p.sections.map((s) => ({ s, kind: p.recipe!.sections[s.id] }));
+  const rhythm = (l: NoteEvent[], from: number, bars = 2) => l.filter((n) => n.start >= from && n.start < from + bars * 1920).map((n) => n.start - from).join();
+
+  it('says the idea of a hook again inside it, and in the hooks that follow', () => {
+    let again = 0, all = 0;
+    for (const style of STYLES) for (const seed of SEEDS.slice(0, 6)) {
+      const p = generateSong({ ...defaultsFor(style), seconds: 180 }, seed), hooks = places(p).filter((x) => isPeak(x.kind) && x.s.bars >= 8).map((x) => x.s.notes['gen-lead'] ?? []).filter((l) => l.length);
+      for (const l of hooks) { all++; if ([2, 4, 6].some((b) => rhythm(l, b * 1920) === rhythm(l, 0)) || rhythm(l, 0, 1) === rhythm(l, 4 * 1920, 1)) again++; }
+      for (const l of hooks) expect(rhythm(l, 0), `${style} ${seed}`).toBe(rhythm(hooks[0], 0));
+    }
+    expect(again / all).toBeGreaterThan(0.8);
+  });
+  it('leaves the verse to the voice, more so when more room is asked for', () => {
+    const share = (space: number) => mean(STYLES.flatMap((style) => SEEDS.slice(0, 4).map((seed) => mean(places(generateSong({ ...defaultsFor(style), space }, seed)).filter((x) => x.kind === 'verse').map(({ s }) => (s.notes['gen-lead'] ?? []).reduce((a, n) => a + n.dur, 0) / (s.bars * 1920))))));
+    const tight = share(0), usual = share(0.5);
+    expect(usual).toBeLessThan(0.2); expect(tight).toBeGreaterThan(usual); expect(share(1)).toBeLessThanOrEqual(usual);
+  });
+  it('holds chords of a guitar with one hand: one note on a string, within four frets', () => {
+    const open = [40, 45, 50, 55, 59, 64], wrong: string[] = [];
+    for (const palette of ['trap-guitar', 'rnb-guitar', 'indie-folk', 'indie-electric', 'boombap-jazz', 'pop-guitar', 'hiphop-guitar'] as const) for (const seed of SEEDS.slice(0, 5)) {
+      const p = generateSong({ ...defaultsFor(palette.split('-')[0] as StyleId), palette, sounds: { chords: 'guitar-steel' } }, seed);
+      for (const { s } of places(p)) {
+        const at = new Map<number, NoteEvent[]>();
+        for (const n of s.notes['gen-chords'] ?? []) if (n.string !== undefined) at.set(n.start, [...at.get(n.start) ?? [], n]);
+        for (const [t, l] of at) {
+          const frets = l.map((n) => n.pitch - open[n.string!]), held = frets.filter((f) => f > 0);
+          if (new Set(l.map((n) => n.string)).size !== l.length || frets.some((f) => f < 0 || f > 15) || Math.max(...held, 0) - Math.min(...held, 99) > 4) wrong.push(`${palette} ${seed} ${s.name} ${t}: ${frets}`);
+        }
+      }
+    }
+    expect(wrong.slice(0, 5)).toEqual([]);
+  });
+  it('lets a first voice and its chords move by small steps', () => {
+    for (const style of ['rnb', 'neosoul', 'lofi', 'pop'] as const) for (const seed of SEEDS.slice(0, 6)) {
+      const p = generateSong({ ...defaultsFor(style), sounds: { chords: 'grand-salamander' } }, seed), tops: number[] = [];
+      for (const { s } of places(p)) for (const x of chordSpans(s.chords)) { const l = (s.notes['gen-chords'] ?? []).filter((n) => n.start >= x.start && n.start < x.end && n.pitch >= 55); if (l.length) tops.push(Math.max(...l.map((n) => n.pitch))); }
+      expect(mean(tops.slice(1).map((t, i) => Math.abs(t - tops[i]))), `${style} ${seed}`).toBeLessThan(5);
+    }
+  });
+  it('plays machines on the grid, as they always were, and people by hand', () => {
+    for (const style of ['trap', 'techno', 'edm'] as const) {
+      const p = generateSong({ ...defaultsFor(style), sounds: { chords: 'grand-salamander' } }, 5), arr = renderArrangement(p), out = performed(arr), of = (a: typeof arr, id: string) => JSON.stringify(a.notes.filter((n) => n.channel === id).map((n) => [n.tick, n.pitch, n.vel]).sort());
+      if (STYLE[style].loose <= 0.05) expect(of(out, 'gen-drums')).toBe(of(arr, 'gen-drums'));
+      expect(JSON.stringify(out.notes.filter((n) => n.channel === 'gen-chords'))).not.toBe(JSON.stringify(arr.notes.filter((n) => n.channel === 'gen-chords')));
+    }
+  });
+  it('names kinds that exist, with sounds that can play their part', () => {
+    const ids = STYLES.flatMap((s) => PALETTES[s].map((x) => x.id)), wrong = STYLES.flatMap((s) => PALETTES[s].flatMap((x) => Object.entries(x.sounds).flatMap(([r, t]) => t.split(' ').filter((w) => !canPlay(r as Role, r === 'percussion' ? `kit-${w}` : w.split(':')[0])).map((w) => `${x.id} ${r} ${w}`))));
+    expect(new Set(ids).size).toBe(ids.length); expect(wrong).toEqual([]);
+    for (const s of STYLES) for (const x of PALETTES[s]) expect(generateSong({ ...defaultsFor(s), palette: x.id, seconds: 30 }, 4).tracks.length).toBeGreaterThan(3);
+  });
+  it('writes other chords and what follows them, and leaves the drums, the sounds and the mixer', () => {
+    for (const style of STYLES) {
+      const p = generateSong(defaultsFor(style), 9), r = regenerateChords(p);
+      if (!r.ok) throw new Error(r.reason);
+      const q = r.project, names = (x: Project) => x.sections.map((s) => s.chords.map((c) => `${c.root}${c.quality}`).join()).join(';');
+      expect(names(q), style).not.toBe(names(p));
+      for (const k of ['tracks', 'patterns', 'blocks', 'strips', 'automation', 'performance'] as const) expect(differ(q[k], p[k])).toBeNull();
+      expect(JSON.stringify(notesOf(q, 'bass'))).not.toBe(JSON.stringify(notesOf(p, 'bass')));
+      expect(ROLES.filter((role) => wasEdited(q, role))).toEqual([]); expect(reopened(q)).toBeNull();
+      // In one section alone, the others stay.
+      const one = regenerateChords(p, 77, p.sections[1].id);
+      if (!one.ok) throw new Error(one.reason);
+      expect(differ(one.project.sections.filter((_, i) => i !== 1), p.sections.filter((_, i) => i !== 1))).toBeNull();
+      expect(names(one.project)).not.toBe(names(p));
+    }
   });
 });

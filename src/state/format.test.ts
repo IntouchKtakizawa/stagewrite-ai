@@ -20,7 +20,7 @@ const plain = (): Project => ({ ...newProject(), id: 'song', createdAt: 1, updat
 const section = (over: object) => (p: Project): Project => ({ ...p, sections: [{ ...p.sections[0], ...over }] });
 const RECIPE: GenRecipe = {
   v: 1, seed: 7, sections: { a: 'verse' }, parts: [{ role: 'bass', trackId: 'keys', seed: 3, mark: 'a:1f' }],
-  settings: { style: 'trap', bpm: 145, tonic: 6, mode: 'minor', mood: 'dark', energy: 0.5, complexity: 0.4, swing: 0, seconds: 120, bassWeight: 0.8, drumVariation: 0.5, melodyComplexity: 0.5, roles: ['drums', 'bass'], sounds: { bass: 'bass-boom' }, wants: [{ section: 'intro', manner: 'cinematic' }, { section: 'bridge' }] },
+  settings: { style: 'trap', bpm: 145, tonic: 6, mode: 'minor', mood: 'dark', energy: 0.5, complexity: 0.4, swing: 0, seconds: 120, bassWeight: 0.8, drumVariation: 0.5, melodyComplexity: 0.5, acoustic: 0.5, space: 0.5, groove: 0.5, roles: ['drums', 'bass'], sounds: { bass: 'bass-boom' }, wants: [{ section: 'intro', manner: 'cinematic' }, { section: 'bridge' }] },
 };
 /** Every single thing version 5 added, on an otherwise plain song. */
 const NEWER: Record<string, (p: Project) => Project> = {
@@ -107,7 +107,11 @@ describe('the format of a song', () => {
   });
   it('reads a recipe from a file with care, and drops one it does not know', () => {
     const read = (recipe: unknown) => parseProject({ ...plain(), schemaVersion: FORMAT, recipe })!.recipe;
-    expect(read({ ...RECIPE, v: 2 })).toBeUndefined();
+    expect(read({ ...RECIPE, v: 2 })).toEqual({ ...RECIPE, v: 2 });
+    expect(read({ ...RECIPE, v: 3 })).toBeUndefined();
+    // Songs from before these settings existed are in the middle of each.
+    const { acoustic: _a, space: _s, groove: _g, ...before } = RECIPE.settings;
+    expect(read({ ...RECIPE, settings: before })).toEqual(RECIPE);
     expect(read({ ...RECIPE, settings: { ...RECIPE.settings, style: 'polka' } })).toBeUndefined();
     expect(read('x')).toBeUndefined();
     const odd = read({
