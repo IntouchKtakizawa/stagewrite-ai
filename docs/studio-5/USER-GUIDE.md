@@ -85,9 +85,8 @@ The keys are those of Windows and Linux. On a Mac, `Ctrl` is `Cmd` and `Alt` is 
 
 1. Open Generator and describe the beat: style, mood, tempo, key and instruments. Or choose them in the lists.
 2. Press Generate new song. Every part gets its own track, and your other songs stay in Projects.
-3. Kind chooses a band within the style, such as Guitar trap. Room for a voice decides how much the melody and the mix leave open for singing or rapping.
-4. To change one instrument, press New take beside it. The rest stays as it is, and `Ctrl+Z` takes it back.
-5. New take beside Chord progression writes other chords, and the bass, chords and melodies that fit them. The drums stay. Choose a section in New takes in to change only that one.
+3. To change one instrument, press New take beside it. The rest stays as it is, and `Ctrl+Z` takes it back.
+4. For other chords, press New take beside Chord progression. Bass, chords and melodies follow them, and the drums stay.
 
 ### Make a kit out of a recording
 

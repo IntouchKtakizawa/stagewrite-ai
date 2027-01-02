@@ -30,15 +30,17 @@ export function writeChordPart(ctx: Ctx, place: Place, seed: number, patch?: Pat
 }
 
 export function writePadPart(ctx: Ctx, place: Place, seed: number, patch?: Patch | null): NoteDraft[] {
-  const spans = joined(place), bowed = handOf(patch) === 'bowed', wide = (bowed && !ctx.plays('bass', place)) || place.manner === 'cinematic' || ctx.set.mood === 'cinematic', thin = ctx.plays('chords', place);
-  // Beside an instrument that has the chords the pad is two notes under it. It does not say the same again.
-  const middle = thin ? 55 + choose([0, 2, 4], seed, 'seat') : 67 + choose([0, 0, -3, 2], seed, 'seat') + Math.round(ctx.mood.lift / 2);
-  const hands = voicings(spans, place, middle, isPeak(place.kind) || ctx.set.complexity > 0.6 ? 4 : 3, true, seed);
-  return spans.flatMap((s, i) => {
-    const h = hands[i], two = thin && h.length ? [h[0], h.find((p) => p - h[0] >= 7) ?? h.at(-1)!].map((p) => (p < 48 ? p + 12 : p)) : null;
-    const notes = two ? two : wide ? [36 + pcOf((s.chord.bass ?? s.chord.root) - 36) + 12, ...hands[i]] : hands[i];
-    return [...new Set(notes)].map((pitch) => ({ start: s.start, dur: s.end - s.start, pitch, vel: touch(ctx, place, 78) }));
-  });
+  const spans = joined(place), bowed = handOf(patch) === 'bowed', wide = (bowed && !ctx.plays('bass', place)) || place.manner === 'cinematic' || ctx.set.mood === 'cinematic';
+  const held = (notes: readonly (readonly number[])[]) => spans.flatMap((s, i) => [...new Set(notes[i])].map((pitch) => ({ start: s.start, dur: s.end - s.start, pitch, vel: touch(ctx, place, 78) })));
+  const middle = 67 + choose([0, 0, -3, 2], seed, 'seat') + Math.round(ctx.mood.lift / 2), hands = voicings(spans, place, middle, isPeak(place.kind) || ctx.set.complexity > 0.6 ? 4 : 3, true, seed);
+  if (!ctx.plays('chords', place)) return held(spans.map((s, i) => (wide ? [48 + pcOf(s.chord.bass ?? s.chord.root), ...hands[i]] : hands[i])));
+  // Beside an instrument that has the chords the pad is two notes under it, a fourth to an octave apart. It does not say the same again.
+  let was = choose([[52, 59], [50, 57], [53, 60]], seed, 'pair');
+  const far = (q: readonly number[]) => Math.abs(q[0] - was[0]) + Math.abs(q[1] - was[1]) + Math.abs(q[0] + q[1] - 110) * 0.5;
+  return held(spans.map((s, i) => {
+    const t = pitchesIn(tonesOf(s.chord, place.key), 48, 62), pairs = t.flatMap((a) => t.filter((b) => b - a >= 5 && b - a <= 12).map((b) => [a, b]));
+    return pairs.length ? (was = pairs.reduce((m, q) => (far(q) < far(m) ? q : m))) : hands[i];
+  }));
 }
 
 /** Ways through the notes of the chord, as places on a ladder of chord notes. */
@@ -47,13 +49,14 @@ const RUNS = ['0123', '01232123', '0213', '02431203', '30213', '0312', '00130213
 const STEPS = ['X.-x.-x.X.-x.-x. X.-x.-x.X.-x-x-x', 'X-.x-.x-.x-.x-x. X-.x-.x-.x-x.-..', 'X..x..x...x.x... X..x..x...x.-x-.', 'X-x-.-x-X-x-.-x- X-x-.-x-X-x-x-x-', '..x-x.x-..x-x.x- ..x-x.x-X-x-x...'].map((t) => t.replace(' ', ''));
 
 export function writeArpPart(ctx: Ctx, place: Place, seed: number): NoteDraft[] {
-  const { set, style, mood } = ctx, line = choose(STEPS, seed, 'steps'), fast = style.arp === 120 && (set.energy > 0.45 || isPeak(place.kind)), rate = fast ? 1 : 2, run = choose(RUNS, seed, 'run'), base = 66 + mood.lift - (ctx.plays('lead', place) ? 12 : 0), out: NoteDraft[] = [], octave = set.complexity > 0.5 ? 2 : 1, steps = Math.floor(place.ticks / S);
+  const { set, style, mood } = ctx, line = choose(STEPS, seed, 'steps'), fast = style.arp === 120 && (set.energy > 0.45 || isPeak(place.kind)), rate = fast ? 1 : 2, run = choose(RUNS, seed, 'run'), base = 66 + mood.lift, out: NoteDraft[] = [], octave = set.complexity > 0.5 ? 2 : 1, steps = Math.floor(place.ticks / S);
+  const top = Math.min(base + 7 + octave * 7, ctx.plays('lead', place) ? style.lead.middle + mood.lift - 4 : 127), bottom = Math.min(base - 5, top - 14);
   const from = place.kind === 'intro' ? steps / 2 : 0;
   for (let at = 0, k = 0; at < steps; at += rate) {
     if (at % 32 === 0) k = 0;
     const c = line[(at / rate) % 32];
     if (c === '.' || at < from) continue;
-    const span = place.spans.findLast((s) => s.start <= at * S)!, ladder = pitchesIn(tonesOf(span.chord, place.key), base - 5, base + 7 + octave * 7), pitch = ladder[(Number(run[k % run.length]) + (Math.floor(k / run.length) % 2) * (octave - 1) * 2) % ladder.length];
+    const span = place.spans.findLast((s) => s.start <= at * S)!, ladder = pitchesIn(tonesOf(span.chord, place.key), bottom, top), pitch = ladder[(Number(run[k % run.length]) + (Math.floor(k / run.length) % 2) * (octave - 1) * 2) % ladder.length];
     k++;
     // It swells and falls over four bars, and climbs with a build.
     const wave = Math.sin((at / 64) * Math.PI * 2) * 5;

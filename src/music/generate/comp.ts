@@ -231,7 +231,7 @@ function onStrings(ctx: Ctx, place: Place, seed: number, t: Task, name: PickingI
     const base = c === 'X' ? 96 : c === 'x' || c === 'n' ? 86 : c === 'u' ? 74 : c === 'd' ? 60 : c === 'b' || c === 'p' ? 86 : c === '1' ? 82 : 74;
     // A strum beside a bass leaves the lowest strings out.
     const upper = stroke && !t.alone ? chosen.filter((x) => board.open[x.s] + x.f >= 48) : chosen;
-    for (const x of upper.length ? upper : chosen) out.push({ start: k * S, dur, pitch: board.open[x.s] + x.f, vel: touch(ctx, place, base + beat), string: board.rank[x.s], ...(stroke ? { stroke: c === 'u' ? 'up' as const : 'down' as const } : {}), ...(c === 'd' ? { art: 'dead' as const } : {}) });
+    for (const x of upper.length >= 3 ? upper : stroke ? chosen.slice(-3) : chosen) out.push({ start: k * S, dur, pitch: board.open[x.s] + x.f, vel: touch(ctx, place, base + beat), string: board.rank[x.s], ...(stroke ? { stroke: c === 'u' ? 'up' as const : 'down' as const } : {}), ...(c === 'd' ? { art: 'dead' as const } : {}) });
   }
   // A string that is plucked again stops what it was sounding.
   const last = new Map<number, NoteDraft>();
@@ -252,7 +252,9 @@ export function chordsOf(ctx: Ctx, place: Place, seed: number, hand: Hand, kind:
   const most = clamp(Math.round(2.7 + set.complexity * 1.6 + (peak ? 0.3 : 0)), 3, hand === 'keys' || hand === 'organ' ? 4 : 5);
   const task: Omit<Task, 'figure' | 'from' | 'to'> = { spans, alone: !ctx.plays('bass', place), middle: ctx.plays('lead', place) ? 60 : 64 + Math.round(mood.lift / 2), most, hand, kind };
   const steps = Math.floor(place.ticks / S), write = (figure: FigureId | PickingId, from = 0, to = steps) => (isPicking(figure) ? onStrings(ctx, place, seed, { ...task, figure, from, to }, figure) : onKeys(ctx, place, seed, { ...task, figure, from, to }, figure as keyof typeof FIGURES));
-  // What leads to the hook is played in another way than the verse before it.
-  const main = pick(calm ? quiet : place.kind === 'pre' ? second : first), half = Math.round(place.bars / 2) * place.bar / S, two = (place.nth > 0 || place.bars >= 16) && !calm && place.bars >= 8 && pick(second) !== main;
+  /** Strokes in a bar. */
+  const hits = (x: FigureId | PickingId) => { const r = (isPicking(x) ? PICKING[x] : FIGURES[x as keyof typeof FIGURES]).r; return r.join('').replace(/[.=]/g, '').length / r.length; };
+  // What leads to the hook is played in another way than the verse before it, unless that would be thinner.
+  const main = pick(calm ? quiet : place.kind === 'pre' && hits(pick(second)) >= hits(pick(first)) ? second : first), half = Math.round(place.bars / 2) * place.bar / S, two = (place.nth > 0 || place.bars >= 16) && !calm && place.bars >= 8 && pick(second) !== main;
   return tidy(two ? [...write(main, 0, half), ...write(pick(second), half)] : write(main), place.ticks);
 }
