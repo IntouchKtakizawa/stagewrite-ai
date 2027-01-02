@@ -98,6 +98,8 @@ export interface Stage {
   five: boolean;
 }
 
+/** Chord notes that no other chord note rubs against from a semitone below. */
+const stable = (t: Set<number>): Set<number> => { const s = new Set([...t].filter((p) => !t.has(pcOf(p - 1)))); return s.size >= 2 ? s : t; };
 const nearest = (list: readonly number[], to: number) => list.reduce((a, b) => (Math.abs(b - to) < Math.abs(a - to) ? b : a));
 
 /** The notes that a tune may use over a chord, from low to high. */
@@ -123,7 +125,7 @@ export function sing(units: readonly Unit[], stage: Stage): NoteDraft[] {
       const ladder = ladderOf(stage, start), at = ladder.indexOf(nearest(ladder, home));
       let pitch = ladder[Math.min(ladder.length - 1, Math.max(0, at + say.steps[i] + shift))];
       // What is long or falls on a strong beat rests on the chord. The rest passes by.
-      if (start % 960 === 0 || h.len >= 6 || (rest && last)) { const tones = tonesOf(chordAt(stage.spans, start), stage.key), chord = pitchesIn(rest && last && tones.has(stage.key.tonic) ? new Set([stage.key.tonic]) : tones, stage.low - 3, stage.high + 3); if (chord.length) pitch = nearest(chord, pitch); }
+      if (start % 960 === 0 || h.len >= 4 || (rest && last)) { const tones = stable(tonesOf(chordAt(stage.spans, start), stage.key)), chord = pitchesIn(rest && last && tones.has(stage.key.tonic) ? new Set([stage.key.tonic]) : tones, stage.low - 3, stage.high + 3); if (chord.length) pitch = nearest(chord, pitch); }
       while (pitch > stage.high + 3) pitch -= 12;
       while (pitch < stage.low - 3) pitch += 12;
       const dur = Math.min(h.len * S, long - h.at * S, stage.ticks - start);
@@ -131,7 +133,7 @@ export function sing(units: readonly Unit[], stage: Stage): NoteDraft[] {
     });
   });
   // A long note is not held into a chord that it rubs against.
-  return out.map((n) => { const clash = stage.spans.find((s) => s.start > n.start && s.start < n.start + n.dur && !chordScale(s.chord, stage.key).has(pcOf(n.pitch))); return clash ? { ...n, dur: clash.start - n.start } : n; });
+  return out.map((n) => { const clash = stage.spans.find((s) => s.start > n.start && s.start < n.start + n.dur && (!chordScale(s.chord, stage.key).has(pcOf(n.pitch)) || tonesOf(s.chord, stage.key).has(pcOf(n.pitch - 1)))); return clash ? { ...n, dur: clash.start - n.start } : n; });
 }
 
 /** How good a line is to sing and to remember. Higher is better. */

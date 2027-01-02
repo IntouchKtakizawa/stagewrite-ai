@@ -2,13 +2,14 @@
 // look at the song as it is, so a part that nobody touched comes out the same when it is written with its own seed.
 import { emptyProject, withPlayers } from '../../state/project';
 import { stamped } from '../../state/format';
-import { LIMITS, playbackForGenre, type Pad, type Pattern, type PatternBlock, type Project, type Section } from '../../state/schema';
+import { resized } from '../../state/ripple';
+import { LIMITS, playbackForGenre, sectionTicks, type Pad, type Pattern, type PatternBlock, type Project, type Section } from '../../state/schema';
 import { DAW_LIMITS } from '../../state/daw';
 import { layoutSong } from '../../audio/arrange';
 import { parseSettings } from '../../state/generated';
 import { clampBpm, uid, type MoodId } from '../theory';
 import type { NoteDraft } from '../compose/line';
-import { COMMON_TIME } from '../timing';
+import { barTicks, COMMON_TIME } from '../timing';
 import { writeBassPart } from './bass';
 import { drumBars, kicksIn, percussionBars, type Stroke } from './drums';
 import { writeForm, writeHarmony } from './form';
@@ -204,7 +205,7 @@ const trackMap = (r: GenRecipe, p: Project) => Object.fromEntries(r.parts.filter
 const current = (p: Project, r: GenRecipe): GenSettings => ({ ...r.settings, bpm: p.bpm, tonic: p.tonic, mode: p.mode, swing: Math.min(1, p.playback.swing / TRIPLET) });
 
 /** The kind of the style that the song was made in. Another mood for one take does not change the band. */
-const kindOf = (p: Project, changes: Partial<GenSettings>) => changes.palette ?? paletteFor(p.recipe!.settings, p.recipe!.seed).id;
+const kindOf = (p: Project, changes: Partial<GenSettings>) => paletteFor('palette' in changes ? { ...p.recipe!.settings, palette: changes.palette } : p.recipe!.settings, p.recipe!.seed).id;
 
 /** Write some parts one after the other, each with the ones before it in the song, and remember what was written. */
 function writeParts(p: Project, parts: readonly GenRecipe['parts'][number][], changes: Partial<GenSettings> = {}, only?: ReadonlySet<string>): Project {
@@ -255,18 +256,22 @@ export function regeneratePart(p: Project, role: Role, seed?: number, changes: P
   const why = refusal(p, role);
   if (why) return no(why);
   const recipe = p.recipe!, part = recipe.parts.find((x) => x.role === role)!, next = seed === undefined ? sub(part.seed, 'next') : Math.abs(Math.round(seed)) % 2147483647;
-  const asked = { ...recipe.settings.sounds, ...changes.sounds };
+  const asked = { ...recipe.settings.sounds, ...changes.sounds }, kind = kindOf(p, changes);
+  // Another kind of the style brings its own instrument, once. What the user puts on the track after that stays.
+  const moved = 'palette' in changes && !asked[role] && kind !== (part.palette ?? kindOf(p, {}));
   // Asked for without a name: the sound that fits the style, as it was when the song was written.
-  const fits = !!changes.sounds && role in changes.sounds && !changes.sounds[role];
+  const fits = moved || (!!changes.sounds && role in changes.sounds && !changes.sounds[role]);
   if (fits) delete asked[role];
-  const merged = parseSettings({ ...current(p, recipe), ...changes, palette: kindOf(p, changes), sounds: asked })!, sound = fits ? soundFor(role, merged, recipe.seed) : changes.sounds?.[role], good = sound !== undefined && canPlay(role, sound);
+  const merged = parseSettings({ ...current(p, recipe), ...changes, palette: kind, sounds: asked })!, sound = fits ? soundFor(role, merged, recipe.seed) : changes.sounds?.[role], good = sound !== undefined && canPlay(role, sound);
   const patch = good ? patchFor(role, sound, merged) : p.tracks.find((t) => t.id === part.trackId)?.patch;
-  // Another instrument needs another player, and a looser or tighter groove is a matter of playing.
-  const again = p.performance && (good || (changes.groove !== undefined && changes.groove !== recipe.settings.groove));
-  const played: Project = again ? { ...p, performance: { ...p.performance!, channels: { ...p.performance!.channels, [part.trackId]: playerOf(role, patch, merged) } } } : p;
+  // Another instrument needs another player. A looser or tighter groove changes only how freely this one plays.
+  const player = playerOf(role, patch, merged), had = p.performance?.channels[part.trackId], regroove = changes.groove !== undefined && changes.groove !== (part.groove ?? recipe.settings.groove);
+  const { human: _, ...rest } = had?.params ?? {}, human = player.params?.human, params = human === undefined ? rest : { ...rest, human };
+  const { params: __, ...style } = had ?? {}, loosened = { ...style, ...(Object.keys(params).length ? { params } : {}) };
+  const played: Project = p.performance && (good || regroove) ? { ...p, performance: { ...p.performance, channels: { ...p.performance.channels, [part.trackId]: good ? player : loosened } } } : p;
   const song: Project = good ? { ...played, tracks: p.tracks.map((t) => (t.id === part.trackId ? { ...t, patch: patchFor(role, sound, merged), kind: patchFor(role, sound, merged).type === 'pads' ? 'drum' : 'instrument' } : t)), recipe: { ...recipe, settings: { ...recipe.settings, sounds: fits ? asked : { ...asked, [role]: sound } } } } : played;
   // The part was asked for now, even if it was not among the settings.
-  return { ok: true, project: stamped(writeParts(song, [{ ...part, seed: next }], { ...merged, roles: merged.roles.includes(role) ? merged.roles : [...merged.roles, role] })) };
+  return { ok: true, project: stamped(writeParts(song, [{ ...part, seed: next, ...(regroove ? { groove: changes.groove } : {}), ...(moved ? { palette: kind } : {}) }], { ...merged, roles: merged.roles.includes(role) ? merged.roles : [...merged.roles, role] })) };
 }
 
 /**
@@ -302,10 +307,18 @@ export function regenerateChords(p: Project, seed?: number, only?: string, chang
   const set = { ...current(p, p.recipe), ...changes }, same = (q: readonly Section[]) => q.map((s) => s.chords.map((c) => `${c.root}${c.quality}${c.beats}`).join()).join(';'), was = same(p.sections);
   let from = seed ?? sub(was, 'chords'), sections = p.sections;
   for (let i = 0; i < 12; i++, from = sub(from, 'next')) {
-    const plan = mine.map((s) => ({ kind: p.recipe!.sections[s.id], bars: s.bars })), loops = new Map(writeHarmony(plan, set, from).map((c, k) => [mine[k].id, c]));
+    const plan = mine.map((s) => ({ kind: p.recipe!.sections[s.id], bars: Math.ceil(sectionTicks(s, p.timeSig) / barTicks(p.timeSig)) })), loops = new Map(writeHarmony(plan, set, from).map((c, k) => [mine[k].id, c]));
     sections = p.sections.map((s) => (todo.has(s.id) ? { ...s, chords: loops.get(s.id)!.map((c, k) => ({ id: `${s.id}c${k + 1}`.slice(-80), ...c })) } : s));
     if (same(sections) !== was) break;
   }
   const parts = p.recipe.parts.filter((x) => ON_CHORDS.includes(x.role) && !refusal(p, x.role));
-  return { ok: true, project: stamped(writeParts({ ...p, sections }, parts, changes, only === undefined ? undefined : todo)) };
+  return { ok: true, project: stamped(writeParts(resized(p, { ...p, sections }), parts, changes, only === undefined ? undefined : todo)) };
+}
+
+/** Seeds from `seed` on until a take has other notes than the song has now. Few rules leave room for only a few takes. */
+export function anotherTake(p: Project, seed: number, write: (seed: number) => Regenerated): Regenerated & { same?: boolean } {
+  const notes = (q: Project) => JSON.stringify([q.sections.map((s) => s.notes), q.patterns, q.blocks]), was = notes(p);
+  let r = write(seed);
+  for (let i = 0, next = seed; i < 12 && r.ok && notes(r.project) === was; i++) { next = sub(next, 'next'); r = write(next); }
+  return r.ok && notes(r.project) === was ? { ...r, same: true } : r;
 }

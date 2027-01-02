@@ -30,10 +30,13 @@ export function writeChordPart(ctx: Ctx, place: Place, seed: number, patch?: Pat
 }
 
 export function writePadPart(ctx: Ctx, place: Place, seed: number, patch?: Patch | null): NoteDraft[] {
-  const spans = joined(place), bowed = handOf(patch) === 'bowed', wide = (bowed && !ctx.plays('bass', place)) || place.manner === 'cinematic' || ctx.set.mood === 'cinematic', middle = 67 + Math.round(ctx.mood.lift / 2);
+  const spans = joined(place), bowed = handOf(patch) === 'bowed', wide = (bowed && !ctx.plays('bass', place)) || place.manner === 'cinematic' || ctx.set.mood === 'cinematic', thin = ctx.plays('chords', place);
+  // Beside an instrument that has the chords the pad is two notes under it. It does not say the same again.
+  const middle = thin ? 55 + choose([0, 2, 4], seed, 'seat') : 67 + choose([0, 0, -3, 2], seed, 'seat') + Math.round(ctx.mood.lift / 2);
   const hands = voicings(spans, place, middle, isPeak(place.kind) || ctx.set.complexity > 0.6 ? 4 : 3, true, seed);
   return spans.flatMap((s, i) => {
-    const notes = wide ? [36 + pcOf((s.chord.bass ?? s.chord.root) - 36) + 12, ...hands[i]] : hands[i];
+    const h = hands[i], two = thin && h.length ? [h[0], h.find((p) => p - h[0] >= 7) ?? h.at(-1)!].map((p) => (p < 48 ? p + 12 : p)) : null;
+    const notes = two ? two : wide ? [36 + pcOf((s.chord.bass ?? s.chord.root) - 36) + 12, ...hands[i]] : hands[i];
     return [...new Set(notes)].map((pitch) => ({ start: s.start, dur: s.end - s.start, pitch, vel: touch(ctx, place, 78) }));
   });
 }
@@ -44,7 +47,7 @@ const RUNS = ['0123', '01232123', '0213', '02431203', '30213', '0312', '00130213
 const STEPS = ['X.-x.-x.X.-x.-x. X.-x.-x.X.-x-x-x', 'X-.x-.x-.x-.x-x. X-.x-.x-.x-x.-..', 'X..x..x...x.x... X..x..x...x.-x-.', 'X-x-.-x-X-x-.-x- X-x-.-x-X-x-x-x-', '..x-x.x-..x-x.x- ..x-x.x-X-x-x...'].map((t) => t.replace(' ', ''));
 
 export function writeArpPart(ctx: Ctx, place: Place, seed: number): NoteDraft[] {
-  const { set, style, mood } = ctx, line = choose(STEPS, seed, 'steps'), fast = style.arp === 120 && (set.energy > 0.45 || isPeak(place.kind)), rate = fast ? 1 : 2, run = choose(RUNS, seed, 'run'), base = 66 + mood.lift, out: NoteDraft[] = [], octave = set.complexity > 0.5 ? 2 : 1, steps = Math.floor(place.ticks / S);
+  const { set, style, mood } = ctx, line = choose(STEPS, seed, 'steps'), fast = style.arp === 120 && (set.energy > 0.45 || isPeak(place.kind)), rate = fast ? 1 : 2, run = choose(RUNS, seed, 'run'), base = 66 + mood.lift - (ctx.plays('lead', place) ? 12 : 0), out: NoteDraft[] = [], octave = set.complexity > 0.5 ? 2 : 1, steps = Math.floor(place.ticks / S);
   const from = place.kind === 'intro' ? steps / 2 : 0;
   for (let at = 0, k = 0; at < steps; at += rate) {
     if (at % 32 === 0) k = 0;

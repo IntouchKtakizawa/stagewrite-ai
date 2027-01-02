@@ -4,7 +4,7 @@ import { PRESET_CATEGORIES, PRESETS } from '../../audio/instruments/presets';
 import { LIBRARY } from '../../audio/library/catalogue';
 import { useRecording } from '../../app/recording';
 import { useStudio } from '../../app/studio';
-import { asNewSong, canPlay, defaultsFor, editedOnChords, generateSong, GEN_MOODS, readRequest, regeneratePart, regenerateSection, recordedName, PALETTES, regenerateChords, ROLE_LABEL, ROLES, STYLE_INFO, STYLES, wasEdited, type GenMood, type GenSettings, type ReadRequest, type Regenerated, type Role, type StyleId } from '../../music/generate';
+import { asNewSong, canPlay, defaultsFor, anotherTake, editedOnChords, generateSong, GEN_MOODS, readRequest, regeneratePart, regenerateSection, recordedName, PALETTES, regenerateChords, ROLE_LABEL, ROLES, STYLE_INFO, STYLES, wasEdited, type GenMood, type GenSettings, type ReadRequest, type Regenerated, type Role, type StyleId } from '../../music/generate';
 import { MODES, noteName, prefersFlats, type ModeId } from '../../music/theory';
 import type { Project } from '../../state/project';
 import { useActions } from '../projects/actions';
@@ -89,7 +89,7 @@ export function BeatGenerator() {
   /** What a new take follows. A kind of another style means nothing in this song. */
   const feelOf = (now: Project) => {
     const { energy, complexity, bassWeight, drumVariation, melodyComplexity, acoustic, space, groove, mood, palette } = set, style = now.recipe?.settings.style;
-    return { energy, complexity, bassWeight, drumVariation, melodyComplexity, acoustic, space, groove, mood, ...(palette && style && PALETTES[style].some((x) => x.id === palette) ? { palette } : {}) };
+    return { energy, complexity, bassWeight, drumVariation, melodyComplexity, acoustic, space, groove, mood, ...(set.style === style && (!palette || PALETTES[style].some((x) => x.id === palette)) ? { palette } : {}) };
   };
   const rechord = () => take(regenerateChords(api.current(), chance(), place?.id, feelOf(api.current())), 'Chords');
   const askChords = () => {
@@ -99,17 +99,15 @@ export function BeatGenerator() {
   };
   const rewrite = (role: Role) => {
     const own = set.sounds[role], now = api.current(), was = now.recipe?.settings, feel = feelOf(now), had = was?.sounds[role];
-    // Another kind of the style brings its own instruments.
-    const other = own !== had || (!own && feel.palette !== undefined && feel.palette !== was?.palette);
-    const r = place ? regenerateSection(now, place.id, chance(), [role], feel)
-      : regeneratePart(now, role, chance(), { ...feel, ...(other ? { sounds: { [role]: own } } : {}) });
+    const r = anotherTake(now, chance(), (seed) => place ? regenerateSection(now, place.id, seed, [role], feel)
+      : regeneratePart(now, role, seed, { ...feel, ...(own !== had ? { sounds: { [role]: own } } : {}) }));
     take(r, ROLE_LABEL[role]);
   };
-  const take = (r: Regenerated, what: string) => {
+  const take = (r: Regenerated & { same?: boolean }, what: string) => {
     if (!r.ok) { setError(r.reason); return; }
     setError(null);
     const after = api.update(() => r.project);
-    toast(`${what} written anew${place ? ` in ${place.name}` : ''}`, { label: 'Undo', run: () => { if (!after || !api.undoIfLatest(after)) toast('The song was changed since. Use Undo to step back through the changes.'); } });
+    toast(r.same ? `${what}: no other notes were found for these settings` : `${what} written anew${place ? ` in ${place.name}` : ''}`, { label: 'Undo', run: () => { if (!after || !api.undoIfLatest(after)) toast('The song was changed since. Use Undo to step back through the changes.'); } });
   };
   const ask = (role: Role) => {
     if (!wasEdited(api.current(), role)) { rewrite(role); return; }

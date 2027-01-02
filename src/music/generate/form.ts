@@ -38,7 +38,8 @@ export function writeForm(set: GenSettings, seed: number): Plan[] {
   }
   // Between two forms: one that is shorter or longer by half of one section.
   const wider = plans.flatMap((p) => [p, ...p.flatMap((x, i) => [x.bars / 2, x.bars * 2].filter((n) => n >= 4 && n <= 16).map((n) => p.map((y, k) => (k === i ? { ...y, bars: n } : y))))]);
-  const all = wider.map((p) => withWants(p, set)), miss = (p: Plan[]) => Math.abs(barsIn(p) - target), best = Math.min(...all.map(miss));
+  const grows = (p: readonly Plan[]) => { const k = p.filter((x) => isPeak(x.kind)).map((x) => x.bars); return k.length < 2 || k.at(-1)! >= Math.max(...k); };
+  const all = wider.filter(grows).map((p) => withWants(p, set)), miss = (p: Plan[]) => Math.abs(barsIn(p) - target), best = Math.min(...all.map(miss));
   return pickWeighted(all.filter((p) => miss(p) <= best + 2), (p) => Math.exp(best - miss(p)), rand(seed, 'form'));
 }
 
@@ -54,7 +55,7 @@ export function writeHarmony(plan: readonly Plan[], set: GenSettings, seed: numb
   const loop = (kind: SectionKind) => readLoop(kind === 'verse' ? verse : kind === 'bridge' ? bridge : kind === 'pre' ? pre : main);
   const peaks = plan.filter((x) => isPeak(x.kind)).length;
   let peak = 0;
-  return plan.map(({ kind, bars }) => {
+  return plan.map(({ kind, bars }, at) => {
     const cells = loop(kind), slow = kind === 'build' || kind === 'pre' ? 1 : harmony.bars, each = Math.max(1, Math.min(slow, Math.floor(bars / cells.length))), out: Omit<Chord, 'id'>[] = [];
     const lastPeak = isPeak(kind) && ++peak === peaks && peaks > 1;
     for (let bar = 0, i = 0; bar < bars; bar += each, i++) {
@@ -71,6 +72,7 @@ export function writeHarmony(plan: readonly Plan[], set: GenSettings, seed: numb
       const beats = way ? 2 : Math.max(1, Math.floor((length * 4) / chords.length));
       chords.forEach((c, k) => out.push({ ...c, beats: k ? beats : length * 4 - beats * (chords.length - 1) }));
     }
+    if (at === plan.length - 1 && out.length > 1) { const end = out[out.length - 1], home = readChord('1', set.tonic, set.mode, rich); out[out.length - 1] = { ...home, beats: end.beats }; }
     return out;
   });
 }

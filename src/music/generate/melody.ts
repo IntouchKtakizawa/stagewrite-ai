@@ -22,6 +22,8 @@ const PLANS: readonly Plan[] = [
   (a, b) => [{ say: a }, { say: b }, { say: a }, { say: closing(b), rest: true }],
   (a) => [{ say: a }, { say: a, shift: 1 }, { say: turned(a) }, { say: closing(a), rest: true }],
   (a, b) => [{ say: a }, { say: fragment(a) }, { say: b, shift: 1 }, { say: closing(a), rest: true }],
+  (a, b) => [{ say: closing(a) }, { say: closing(a), shift: -1 }, { say: b }, { say: closing(a), rest: true }],
+  // For trap and drill only: every second bar is left empty.
   (a, b) => [{ say: fragment(a) }, { say: fragment(a), shift: -1 }, { say: b }, { say: closing(a), rest: true }],
 ];
 
@@ -30,7 +32,7 @@ function rangeOf(patch: Patch | undefined | null, middle: number, reach: number)
   const info = patch?.type === 'samples' ? infoOf(patch.set) : undefined, [lo, hi] = info ? [Math.max(43, info.range[0] + 2), info.range[1] - 3] : [43, 97];
   // Bells and the like are written high, and low notes of a flute have no strength.
   const wish = info && Math.abs(info.home - middle) > 9 ? middle + Math.sign(info.home - middle) * (Math.abs(info.home - middle) - 5) : middle;
-  const home = clamp(Math.round(wish), Math.min(lo + reach, hi - 4), Math.max(hi - reach, lo + 4));
+  const home = clamp(Math.round(Math.max(wish, middle - 5)), Math.min(lo + reach, hi - 4), Math.max(hi - reach, lo + 4));
   return { low: Math.max(lo, home - reach), high: Math.min(hi, home + reach), home };
 }
 const stageOf = (ctx: Ctx, place: Place, r: { low: number; high: number; home: number }): Stage => ({ key: place.key, spans: place.spans, ticks: place.ticks, bar: place.bar, ...r, five: ctx.style.lead.five });
@@ -41,8 +43,9 @@ export function ideaOf(ctx: Ctx, seed: number): Song {
   if (was) return was;
   const { set, style, mood } = ctx, at = ctx.places.find((x) => isPeak(x.kind)) ?? ctx.places.reduce((a, b) => (b.level > a.level ? b : a)), place = windowOf(at, 0, Math.min(at.ticks, 8 * at.bar));
   const home = style.lead.middle + mood.lift, reach = 6 + Math.round(set.melodyComplexity * 4), stage = stageOf(ctx, place, { low: home - reach, high: home + reach, home });
+  const planOf = (i: number) => (i === 4 && (set.style === 'trap' || set.style === 'drill') ? 5 : i);
   const tried = Array.from({ length: 26 }, (_, i) => {
-    const r = rand(seed, 'idea', i), song: Song = { a: newMotif(style.lead.tune, set.melodyComplexity, mood.contour, r), b: newMotif(style.lead.tune, set.melodyComplexity * 0.8, mood.contour === 'rise' ? 'arch' : 'wave', r, true), plan: Math.floor(r() * PLANS.length), lean: Math.round(r() * 6) - 3 };
+    const r = rand(seed, 'idea', i), song: Song = { a: newMotif(style.lead.tune, set.melodyComplexity, mood.contour, r), b: newMotif(style.lead.tune, set.melodyComplexity * 0.8, mood.contour === 'rise' ? 'arch' : 'wave', r, true), plan: planOf(Math.floor(r() * 5)), lean: Math.round(r() * 6) - 3 };
     return { song, good: judge(sing(PLANS[song.plan](song.a, song.b), { ...stage, home: home + song.lean }), stage) };
   });
   const song = pickWeighted(tried, (x) => Math.exp(x.good * 1.4), rand(seed, 'idea')).song;
@@ -75,7 +78,7 @@ export function writeLeadPart(ctx: Ctx, place: Place, seed: number, patch?: Patc
       return tidy(grace(ctx, place, seed, out), place.ticks);
     }
     // A promise of the tune, with air around it.
-    case 'intro': out.push(...say(place.bars >= 8 ? [{ say: fragment(a) }, none, { say: a }, { say: closing(a) }] : [{ say: fragment(a) }, none], { louder: -8 })); break;
+    case 'intro': out.push(...say(place.bars >= 8 ? [{ say: slower(a) }, none, { say: fragment(b) }, { say: closing(a) }] : [{ say: slower(a) }, none], { louder: -8 })); break;
     case 'outro': out.push(...say(place.bars >= 8 ? [{ say: a }, none, { say: fragment(a) }, { say: closing(a), rest: true }] : [{ say: fragment(a) }, { say: closing(a), rest: true }], { louder: -10 })); break;
     case 'verse': {
       // Without a singer the verse has a tune of its own, thinner than the one of the hook.
@@ -85,7 +88,7 @@ export function writeLeadPart(ctx: Ctx, place: Place, seed: number, patch?: Patc
       break;
     }
     // A piece of the idea, moved up each time it is said.
-    case 'pre': for (let from = 0; from + 2 <= place.bars; from += 2) out.push(...say([{ say: fragment(a), shift: from / 2 }], { from, bars: 2, louder: -8 + from })); break;
+    case 'pre': for (let from = 0; from + 2 <= place.bars; from += 2) out.push(...say([{ say: fragment(b), shift: from / 2 - place.bars / 2 }], { from, bars: 2, louder: -8 + from })); break;
     case 'bridge': for (let from = 0; from < place.bars; from += 8) out.push(...say([{ say: slower(b) }, { say: slower(b), shift: 1 }, { say: slower(a) }, { say: closing(b) }], { from, bars: Math.min(8, place.bars - from), louder: -8 })); break;
     case 'breakdown': for (let from = 0; from < place.bars; from += 8) out.push(...say([{ say: slower(a) }, none, { say: a }, { say: closing(a) }], { from, bars: Math.min(8, place.bars - from), louder: -10 })); break;
     default: for (let from = 0; from < place.bars; from++) out.push(...say([{ say: fragment(a), shift: Math.floor((from / place.bars) * 5) }], { from, bars: 1 })); break;
@@ -133,7 +136,10 @@ export function writeRiff(ctx: Ctx, place: Place, seed: number, patch?: Patch | 
 
 /** A second voice. It moves when the tune rests, and says something only where there is room for it. */
 export function writeCounterPart(ctx: Ctx, place: Place, seed: number, lead: readonly NoteDraft[], patch?: Patch | null): NoteDraft[] {
-  const { style, mood } = ctx, tune = topLine(lead), over = style.lead.middle + mood.lift, r = rangeOf(patch, over - 9, 8), way = choose(['answer', 'below', 'line'] as const, seed, 'way');
+  const { style, mood } = ctx, tune = topLine(lead), over = style.lead.middle + mood.lift, r = rangeOf(patch, over - 9, 8), struck = handOf(patch) === 'struck' || (patch?.type === 'synth' && /^(bell|pluck|music-box|kalimba|glock)/.test(patch.preset)), chosen = choose(['answer', 'below', 'line'] as const, seed, 'way'), way = struck && chosen === 'line' ? 'answer' : chosen;
+  // It stays under the long notes of the tune.
+  const under = Math.min(...tune.filter((n) => n.dur >= 4 * S).map((n) => n.pitch)) - 3;
+  if (under - r.low >= 11) { r.high = Math.min(r.high, under); r.home = Math.min(r.home, r.high - 3); }
   if (tune.length && isPeak(place.kind) && way !== 'line') {
     const late = (t: number) => place.bars < 8 || t % (place.bar * 8) >= place.bar * 4 || place.nth > 0;
     if (way === 'below') {
@@ -157,5 +163,11 @@ export function writeCounterPart(ctx: Ctx, place: Place, seed: number, lead: rea
   // One slow note for each chord, by steps, as strings do under a tune. Thirds and sevenths say most.
   const starts = place.spans.map((s) => s.start).filter((t) => t < place.ticks), states = starts.map((t) => { const c = chordAt(place.spans, t), list = pitchesIn(tonesOf(c, place.key), r.low, r.high).filter((p) => !c || pcOf(p) !== pcOf(c.root)); return list.length ? list : [r.home]; });
   const pitches = sampleChain(states, (_i, p) => -(((p - r.home) / 6) ** 2), (_i, x, y) => { const d = Math.abs(x - y); return d === 0 ? -0.2 : d <= 2 ? 1.6 : d <= 4 ? 0.3 : -d * 0.35; }, rand(seed, 'line'), 0.4);
-  return tidy(starts.map((t, i) => ({ start: t, dur: (starts[i + 1] ?? place.ticks) - t, pitch: pitches[i], vel: touch(ctx, place, 74) })), place.ticks);
+  return tidy(starts.flatMap((t, i) => {
+    const long = (starts[i + 1] ?? place.ticks) - t, vel = touch(ctx, place, 74);
+    if (!struck) return [{ start: t, dur: long, pitch: pitches[i], vel }];
+    // What dies away is struck again, on another note of the chord.
+    const near = [...states[i]].sort((a, b) => Math.abs(a - pitches[i]) - Math.abs(b - pitches[i]))[1] ?? pitches[i];
+    return Array.from({ length: Math.ceil(long / (6 * S)) }, (_, k) => ({ start: t + k * 6 * S, dur: Math.min(6 * S, long - k * 6 * S), pitch: k % 2 ? near : pitches[i], vel: vel - (k % 2) * 8 }));
+  }), place.ticks);
 }

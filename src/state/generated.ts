@@ -42,7 +42,7 @@ export function parseRecipe(x: unknown): GenRecipe | null {
       const role = isObj(p) ? known<Role>(p.role, ROLES) : null, trackId = isObj(p) ? safeId(p.trackId) : null;
       if (!isObj(p) || !role || !trackId || seen.has(role)) return null;
       seen.add(role);
-      return { role, trackId, seed: seedOf(p.seed), mark: typeof p.mark === 'string' ? p.mark.slice(0, GEN_LIMITS.mark) : '' };
+      return { role, trackId, seed: seedOf(p.seed), mark: typeof p.mark === 'string' ? p.mark.slice(0, GEN_LIMITS.mark) : '', ...(typeof p.groove === 'number' ? { groove: unit(p.groove, 0.5) } : {}), ...(safeId(p.palette) ? { palette: safeId(p.palette)! } : {}) };
     }),
   };
 }

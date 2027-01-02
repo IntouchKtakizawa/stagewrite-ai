@@ -133,7 +133,7 @@ export function voicings(spans: readonly Span[], place: Place, middle: number, m
   const some = spans.slice(0, round), states = some.map((s) => positions(s, place, middle - 11, middle + 11, most, rootless)), mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
   const held = sampleChain(states, (i, v) => {
     // Seconds at the bottom of a chord sound like a mistake, and at the top they hide the melody.
-    const mud = (v[1] !== undefined && v[1] - v[0] <= 2 && v[0] < 58 ? 4 : 0) + (v.length > 2 && v.at(-1)! - v.at(-2)! === 1 ? 2.5 : 0);
+    const mud = (v[1] !== undefined && v[1] - v[0] <= 2 && v[0] < 58 ? 4 : 0) + v.reduce((n, x, k) => n + (k && x - v[k - 1] === 1 ? 4 : 0), 0);
     return -(((mean(v) - middle) / 4.5) ** 2) - mud + (some[i].chord.root === pcOf(v.at(-1)!) ? -0.3 : 0);
   }, (_i, a, b) => {
     const top = Math.abs(a.at(-1)! - b.at(-1)!), far = (top > 4 ? top * 1.6 : top) + Math.abs(a[0] - b[0]) * 0.6, parallel = a.length === b.length && a[0] !== b[0] && a.every((p, k) => b[k] - p === b[0] - a[0]);
@@ -173,29 +173,31 @@ export function tidy(notes: NoteDraft[], end: number): NoteDraft[] {
 
 // ---------- the player ----------
 
-interface Task { figure: FigureId | PickingId; spans: readonly Span[]; /** Nobody else has the bass here. */ alone: boolean; middle: number; most: number; hand: Hand; kind: number }
+interface Task { figure: FigureId | PickingId; spans: readonly Span[]; /** Nobody else has the bass here. */ alone: boolean; middle: number; most: number; hand: Hand; kind: number; /** Steps of the place that are played, from one up to another. */ from: number; to: number }
 
 function onKeys(ctx: Ctx, place: Place, seed: number, t: Task, name: keyof typeof FIGURES): NoteDraft[] {
-  const fig: Figure = FIGURES[name], { spans } = t, steps = Math.floor(place.ticks / S), bar = place.bar / S, out: NoteDraft[] = [], low = t.hand === 'synth' || t.hand === 'struck';
+  const fig: Figure = FIGURES[name], { spans, from, to: steps } = t, stop = Math.min(place.ticks, steps * S), bar = place.bar / S, out: NoteDraft[] = [], low = t.hand === 'synth' || t.hand === 'struck';
   const hold = voicings(spans, place, t.middle, t.most, !low || ctx.plays('bass', place), seed), at = (k: number) => Math.max(0, spans.findLastIndex((s) => s.start <= k * S));
   const read = (lines: readonly string[], k: number) => { const line = lines[Math.floor(k / bar) % lines.length]; return line[k % bar] ?? '='; };
   const play = (lines: readonly string[], isLeft: boolean) => {
     let early = -1;
-    for (let k = 0; k < steps; k++) {
+    for (let k = from; k < steps; k++) {
       let c = read(lines, k), i = at(k);
-      const fresh = k > 0 && spans[i].start === k * S;
+      // A figure that takes over has nothing ringing yet, so it strikes at once.
+      const fresh = k > 0 && (spans[i].start === k * S || k === from);
       // The chord was struck before the beat already, and is still held.
       if (early === i && fresh) { early = -1; if (c !== '.') continue; }
       if (c === '=' && fresh) c = isLeft ? 'r' : fig.ring ? '1' : 's';
       if (c === '.' || c === '=') continue;
-      if (c === 'n') { if (i + 1 < spans.length && spans[i + 1].start <= (k + 3) * S) { i++; early = i; } else c = 's'; }
+      if (c === 'n') { if (i + 1 < spans.length && spans[i + 1].start <= (k + 3) * S && spans[i + 1].start < stop) { i++; early = i; } else c = 's'; }
       let len = 1;
       while (k + len < steps && ((read(lines, k + len) === '=' && !(spans[at(k + len)].start === (k + len) * S && at(k + len) !== i)) || (early === i && at(k + len) <= i && k + len < k + 8 && read(lines, k + len) !== '.'))) len++;
       const v = hold[i], ladder = [...v, ...v.map((p) => p + 12)], digit = Number(c);
-      const pitches = isLeft ? left(c, spans[i], place, t.alone) : digit ? [ladder[Math.min(ladder.length - 1, digit - 1)]] : c === 't' ? [v.at(-1)!] : c === 'u' ? v.slice(-2) : c === 'i' ? v.slice(0, -1) : v;
+      // The bass has the root. The left hand does not say it a second time.
+      const pitches = isLeft ? left(c, spans[i], place, t.alone).filter((p) => t.alone || (p >= 48 && pcOf(p - (spans[i].chord.bass ?? spans[i].chord.root)) !== 0)) : digit ? [ladder[Math.min(ladder.length - 1, digit - 1)]] : c === 't' ? [v.at(-1)!] : c === 'u' ? v.slice(-2) : c === 'i' ? v.slice(0, -1) : v;
       // Left out now and then when the passage comes back, as a player who knows it would.
       if (place.nth && !fresh && (c === 's' || digit > 2) && rand(seed, 'leave', k % 64, Math.min(2, place.nth), isLeft ? 'l' : 'r')() < 0.22) continue;
-      const until = fig.ring ? Math.min(place.ticks, spans[i].end) - k * S : 0, dur = Math.max(until && (isLeft || t.hand !== 'keys') ? Math.min(until, 12 * S) : 0, Math.round(len * S * (fig.dry ? 0.8 : 1)));
+      const until = fig.ring ? Math.min(stop, spans[i].end) - k * S : 0, dur = Math.max(until && (isLeft || t.hand !== 'keys') ? Math.min(until, 12 * S) : 0, Math.round(len * S * (fig.dry ? 0.8 : 1)));
       const beat = k % bar === 0 ? 6 : k % 4 === 0 ? 2 : 0, rise = place.kind === 'build' || place.kind === 'pre' ? (k / steps) * 14 - 8 : 0;
       for (const pitch of pitches) out.push({ start: k * S, dur, pitch, vel: touch(ctx, place, (digit ? 76 + (digit === 1 ? 4 : 0) : LOUD[c] ?? 80) + beat, rise - (!isLeft && pitch !== pitches.at(-1) ? 5 : 0)) });
     }
@@ -206,28 +208,30 @@ function onKeys(ctx: Ctx, place: Place, seed: number, t: Task, name: keyof typeo
 }
 
 function onStrings(ctx: Ctx, place: Place, seed: number, t: Task, name: PickingId): NoteDraft[] {
-  const fig: Figure = PICKING[name], { spans } = t, steps = Math.floor(place.ticks / S), bar = place.bar / S, out: NoteDraft[] = [];
+  const fig: Figure = PICKING[name], { spans, from, to: steps } = t, stop = Math.min(place.ticks, steps * S), bar = place.bar / S, out: NoteDraft[] = [];
   const board = boardOf((t.hand === 'ukulele' ? UKULELE_TUNINGS : GUITAR_TUNINGS)[0].strings, 0, 15), shapes: (readonly number[])[] = [], known = new Map<string, readonly number[]>();
   // The hand goes to the nearest shape, and back to the same one when the chord comes back.
   for (const s of spans) { const id = `${s.chord.root}|${s.chord.quality}|${s.chord.bass ?? ''}`, shape = known.get(id) ?? holdNext(shapesFor(board, s.chord, t.kind), shapes.at(-1))?.frets ?? []; known.set(id, shape); shapes.push(shape); }
   const at = (k: number) => Math.max(0, spans.findLastIndex((s) => s.start <= k * S)), read = (k: number) => { const line = fig.r[Math.floor(k / bar) % fig.r.length]; return line[k % bar] ?? '='; };
   let early = -1;
-  for (let k = 0; k < steps; k++) {
+  for (let k = from; k < steps; k++) {
     let c = read(k), i = at(k);
-    const fresh = k > 0 && spans[i].start === k * S;
+    const fresh = k > 0 && (spans[i].start === k * S || k === from);
     if (early === i && fresh) { early = -1; if (c !== '.') continue; }
     if (c === '=' && fresh) c = 'b';
     if (c === '.' || c === '=') continue;
-    if (c === 'n') { if (i + 1 < spans.length && spans[i + 1].start <= (k + 3) * S) { i++; early = i; } else c = 'u'; }
+    if (c === 'n') { if (i + 1 < spans.length && spans[i + 1].start <= (k + 3) * S && spans[i + 1].start < stop) { i++; early = i; } else c = 'u'; }
     const heard = shapes[i].map((f, s) => ({ f, s })).filter((x) => x.f >= 0), n = heard.length;
     if (!n) continue;
     let len = 1;
     while (k + len < steps && (read(k + len) === '=' || (early === i && at(k + len) <= i && len < 8)) && (at(k + len) === i || early === i)) len++;
     const high = (d: number) => heard[Math.max(0, n - d)], stroke = 'XxudnN'.includes(c), chosen = c === 'b' ? [heard[0]] : c === 'm' ? [heard[Math.min(1, n - 1)]] : c === 'p' ? [heard[0], high(1)] : c === 'u' ? heard.slice(-Math.min(4, n)) : c === 'd' ? heard.slice(1, 4) : Number(c) ? [high(Number(c))] : heard;
     if (place.nth && !fresh && (c === 'd' || c === 'u') && rand(seed, 'leave', k % 64, Math.min(2, place.nth))() < 0.25) continue;
-    const ring = Math.min(place.ticks, spans[i].end, k * S + 2 * place.bar) - k * S, dur = c === 'd' ? 60 : stroke ? len * S : Math.max(S, ring), beat = k % bar === 0 ? 7 : k % 4 === 0 ? 3 : 0;
+    const ring = Math.min(stop, spans[i].end, k * S + 2 * place.bar) - k * S, dur = c === 'd' ? 60 : stroke ? len * S : Math.max(S, ring), beat = k % bar === 0 ? 7 : k % 4 === 0 ? 3 : 0;
     const base = c === 'X' ? 96 : c === 'x' || c === 'n' ? 86 : c === 'u' ? 74 : c === 'd' ? 60 : c === 'b' || c === 'p' ? 86 : c === '1' ? 82 : 74;
-    for (const x of chosen) out.push({ start: k * S, dur, pitch: board.open[x.s] + x.f, vel: touch(ctx, place, base + beat), string: board.rank[x.s], ...(stroke ? { stroke: c === 'u' ? 'up' as const : 'down' as const } : {}), ...(c === 'd' ? { art: 'dead' as const } : {}) });
+    // A strum beside a bass leaves the lowest strings out.
+    const upper = stroke && !t.alone ? chosen.filter((x) => board.open[x.s] + x.f >= 48) : chosen;
+    for (const x of upper.length ? upper : chosen) out.push({ start: k * S, dur, pitch: board.open[x.s] + x.f, vel: touch(ctx, place, base + beat), string: board.rank[x.s], ...(stroke ? { stroke: c === 'u' ? 'up' as const : 'down' as const } : {}), ...(c === 'd' ? { art: 'dead' as const } : {}) });
   }
   // A string that is plucked again stops what it was sounding.
   const last = new Map<number, NoteDraft>();
@@ -246,10 +250,9 @@ export function chordsOf(ctx: Ctx, place: Place, seed: number, hand: Hand, kind:
   };
   const quiet: FigureId | PickingId = place.kind === 'bridge' ? 'ballad' : place.kind === 'breakdown' ? 'held' : first;
   const most = clamp(Math.round(2.7 + set.complexity * 1.6 + (peak ? 0.3 : 0)), 3, hand === 'keys' || hand === 'organ' ? 4 : 5);
-  const task: Omit<Task, 'figure'> = { spans, alone: !ctx.plays('bass', place), middle: 64 + Math.round(mood.lift / 2) + (peak && place.nth ? 2 : 0), most, hand, kind };
-  const write = (figure: FigureId | PickingId) => (isPicking(figure) ? onStrings(ctx, place, seed, { ...task, figure }, figure) : onKeys(ctx, place, seed, { ...task, figure }, figure as keyof typeof FIGURES));
-  const main = pick(calm ? quiet : first), half = place.ticks / 2;
-  let notes = write(main);
-  if (place.nth && !calm && place.bars >= 8 && pick(second) !== main) notes = [...notes.filter((n) => n.start < half).map((n) => ({ ...n, dur: Math.min(n.dur, half - n.start) })), ...write(pick(second)).filter((n) => n.start >= half)];
-  return tidy(notes, place.ticks);
+  const task: Omit<Task, 'figure' | 'from' | 'to'> = { spans, alone: !ctx.plays('bass', place), middle: ctx.plays('lead', place) ? 60 : 64 + Math.round(mood.lift / 2), most, hand, kind };
+  const steps = Math.floor(place.ticks / S), write = (figure: FigureId | PickingId, from = 0, to = steps) => (isPicking(figure) ? onStrings(ctx, place, seed, { ...task, figure, from, to }, figure) : onKeys(ctx, place, seed, { ...task, figure, from, to }, figure as keyof typeof FIGURES));
+  // What leads to the hook is played in another way than the verse before it.
+  const main = pick(calm ? quiet : place.kind === 'pre' ? second : first), half = Math.round(place.bars / 2) * place.bar / S, two = (place.nth > 0 || place.bars >= 16) && !calm && place.bars >= 8 && pick(second) !== main;
+  return tidy(two ? [...write(main, 0, half), ...write(pick(second), half)] : write(main), place.ticks);
 }

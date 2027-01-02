@@ -57,7 +57,8 @@ export interface GenRecipe {
   seed: number;
   settings: GenSettings;
   /** The track of each part, its own seed, and a mark of the notes as they were written, which tells whether a hand changed them. */
-  parts: { role: Role; trackId: string; seed: number; mark: string }[];
+  /** `groove` and `palette` are there when a take of this part was made with others than the song. */
+  parts: { role: Role; trackId: string; seed: number; mark: string; groove?: number; palette?: string }[];
   /** Kind of each generated section, by section id. */
   sections: Record<string, SectionKind>;
 }

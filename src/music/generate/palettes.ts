@@ -28,14 +28,14 @@ const BOWED: Style['comp'] = { verse: ['hits', 'held'], hook: ['march', 'stabs']
 export const PALETTES: Record<StyleId, readonly Palette[]> = {
   rap: [
     { id: 'rap-piano', name: 'Piano and strings', moods: [...DARK, 'melancholic'], real: 1, sounds: { chords: 'grand-salamander piano-upright', lead: 'celesta hand-chimes violin:melancholic', pad: 'string-section', counter: 'cello' } },
-    { id: 'rap-orchestra', name: 'Orchestral', moods: GRAND, real: 1, sounds: { chords: 'string-section', lead: 'french-horn celesta:dark,mysterious', pad: 'choir-night', counter: 'cello' }, comp: BOWED },
+    { id: 'rap-orchestra', name: 'Orchestral', moods: GRAND, real: 1, sounds: { chords: 'string-section', lead: 'celesta violin', pad: 'choir-night', counter: 'cello' }, comp: BOWED },
     { id: 'rap-guitar', name: 'Guitar loop', moods: ['melancholic', 'chill', 'romantic', 'mysterious'], real: 1, sounds: { chords: 'guitar-nylon guitar-jazz', lead: 'flute vibraphone', pad: 'strings-warm', counter: 'cello' }, comp: PICKED },
     { id: 'rap-synth', name: 'Hard synths', moods: ['aggressive', 'energetic', 'dark'], real: 0, sounds: { chords: 'keys-poly stab-orchestra piano-night', lead: 'pluck-night lead-square' } },
   ],
   trap: [
     { id: 'trap-piano', name: 'Piano trap', moods: ['dark', 'melancholic', 'cinematic', 'aggressive'], real: 0.8, sounds: { chords: 'grand-salamander piano-upright:melancholic', lead: 'celesta hand-chimes bell-night:dark,aggressive', pad: 'pad-night strings-night:cinematic,melancholic', counter: 'cello choir-ee:dark' } },
     { id: 'trap-guitar', name: 'Guitar trap', moods: ['melancholic', 'romantic', 'chill', 'mysterious'], real: 0.9, sounds: { chords: 'guitar-nylon guitar-steel:melancholic,chill', lead: 'flute vibraphone:chill celesta', pad: 'pad-air choir-night:mysterious', counter: 'cello' }, comp: PICKED },
-    { id: 'trap-orchestra', name: 'Orchestral trap', moods: ['cinematic', 'aggressive', 'dark'], real: 1, sounds: { chords: 'string-section', lead: 'celesta violin french-horn:aggressive,uplifting', pad: 'choir-night', counter: 'cello' }, comp: BOWED },
+    { id: 'trap-orchestra', name: 'Orchestral trap', moods: ['cinematic', 'aggressive', 'dark'], real: 1, sounds: { chords: 'string-section', lead: 'celesta violin', pad: 'choir-night', counter: 'cello' }, comp: BOWED },
     { id: 'trap-bells', name: 'Bells and pads', moods: ['mysterious', 'dreamy', 'dark', 'energetic'], real: 0.3, sounds: { chords: 'ep-glass:dreamy,chill piano-night:dark,mysterious ep-bell-keys', lead: 'bell-night kalimba:chill,dreamy celesta', pad: 'pad-night:dark,mysterious pad-air', counter: 'pluck-glass' } },
   ],
   melodicrap: [
@@ -116,7 +116,7 @@ export const PALETTES: Record<StyleId, readonly Palette[]> = {
   ],
   cinematic: [
     { id: 'cinematic-piano', name: 'Piano and strings', moods: ['cinematic', 'melancholic', 'romantic', 'dreamy', 'uplifting'], real: 1, sounds: { chords: 'grand-salamander', lead: 'violin cello', pad: 'string-section', counter: 'cello french-horn:uplifting,cinematic' } },
-    { id: 'cinematic-orchestra', name: 'Orchestra', moods: ['cinematic', 'aggressive', 'energetic', 'uplifting', 'dark'], real: 1, sounds: { chords: 'string-section', lead: 'french-horn violin', pad: 'viola-section choir-night', counter: 'cello', percussion: 'orchestra' }, comp: { verse: ['held', 'swell'], hook: ['march'] } },
+    { id: 'cinematic-orchestra', name: 'Orchestra', moods: ['cinematic', 'aggressive', 'energetic', 'uplifting', 'dark'], real: 1, sounds: { chords: 'string-section', lead: 'violin', pad: 'viola-section choir-night', counter: 'cello', percussion: 'orchestra' }, comp: { verse: ['held', 'swell'], hook: ['march'] } },
     { id: 'cinematic-dark', name: 'Dark textures', moods: ['dark', 'mysterious'], real: 0.5, sounds: { chords: 'piano-upright harp', lead: 'cello hand-chimes', pad: 'pad-dark strings-night', counter: 'choir-night' } },
   ],
   experimental: [

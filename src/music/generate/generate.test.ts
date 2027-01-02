@@ -7,8 +7,10 @@ import { DAW_LIMITS, LIMITS, parseProject, sectionKey, type Project } from '../.
 import { chordAt, chordScale, chordSpans, pcOf, tonesOf } from '../compose/scale';
 import type { NoteEvent } from '../notes';
 import { barTicks } from '../timing';
-import { asNewSong, canPlay, defaultsFor, GEN_MOODS, generateSong, PALETTES, regenerateChords, regeneratePart, regenerateSection, ROLES, STYLES, wasEdited, type GenSettings, type Role, type StyleId } from '.';
+import { asNewSong, canPlay, defaultsFor, anotherTake, GEN_MOODS, generateSong, PALETTES, regenerateChords, regeneratePart, regenerateSection, ROLES, STYLES, wasEdited, type GenSettings, type Role, type StyleId } from '.';
+import { patchOf } from '../../audio/library/assign';
 import { infoOf } from '../../audio/library/catalogue';
+import { updateSection } from '../../state/project';
 import { STYLE } from './styles';
 import { isPeak } from './place';
 
@@ -473,6 +475,49 @@ describe('songs that hold together', () => {
       if (!one.ok) throw new Error(one.reason);
       expect(differ(one.project.sections.filter((_, i) => i !== 1), p.sections.filter((_, i) => i !== 1))).toBeNull();
       expect(names(one.project)).not.toBe(names(p));
+    }
+  });
+  it('keeps the timeline together when new chords are written over a section that had grown', () => {
+    const p = generateSong(defaultsFor('pop'), 4), long = updateSection(p, 1, (s) => ({ ...s, chords: [...s.chords, { ...s.chords[0], id: 'more', beats: 16 }] }));
+    const starts = (q: Project) => JSON.stringify(layoutSong(q).segments), r = regenerateChords(long);
+    if (!r.ok) throw new Error(r.reason);
+    expect(starts(long)).not.toEqual(starts(p)); expect(starts(r.project)).toEqual(starts(long));
+    expect(differ(r.project.blocks, long.blocks)).toBeNull(); expect(r.project.markers).toEqual(long.markers);
+  });
+  it('strikes a chord where another figure takes over in the second half', () => {
+    const late: string[] = [];
+    for (const style of STYLES) for (const seed of SEEDS.slice(0, 5)) {
+      const p = generateSong({ ...defaultsFor(style), seconds: 150, sounds: { chords: 'grand-salamander' } }, seed), seen = new Map<string, number>();
+      for (const { s, kind } of places(p)) {
+        const nth = seen.get(kind) ?? 0, half = s.bars / 2 * 1920, l = s.notes['gen-chords'] ?? []; seen.set(kind, nth + 1);
+        if (!nth || s.bars < 8 || !['verse', 'hook'].includes(kind) || l.length < 8) continue;
+        // Something sounds within the first beat and a half, struck there or held into it.
+        if (!l.some((n) => n.start < half + 720 && n.start + n.dur > half + 20)) late.push(`${style} ${seed} ${s.name}`);
+      }
+    }
+    expect(late).toEqual([]);
+  });
+  it('sets the groove of a part and sets it back, and leaves the rest of the playing alone', () => {
+    const p = generateSong(defaultsFor('neosoul'), 4), id = 'gen-chords', was = p.performance!.channels[id];
+    const own: Project = { ...p, performance: { ...p.performance!, channels: { ...p.performance!.channels, [id]: { ...was, preset: 'jazz' } } } };
+    const a = regeneratePart(own, 'chords', 5, { groove: 1 }); if (!a.ok) throw new Error(a.reason);
+    expect(a.project.performance!.channels[id]).toMatchObject({ preset: 'jazz', params: { human: 200 } }); expect(reopened(a.project)).toBeNull();
+    const b = regeneratePart(a.project, 'chords', 6, { groove: 0.5 }); if (!b.ok) throw new Error(b.reason);
+    expect(b.project.performance!.channels[id].params?.human).toBe(was.params?.human); expect(b.project.performance!.channels[id].preset).toBe('jazz');
+  });
+  it('brings the instrument of another kind once, and then leaves what the user puts there', () => {
+    const p = generateSong({ ...defaultsFor('trap'), palette: 'trap-piano' }, 4), set = (q: Project) => { const x = q.tracks.find((t) => t.id === 'gen-chords')!.patch!; return x.type === 'samples' ? x.set : x.type; };
+    const go = (q: Project, palette?: string) => { const r = regeneratePart(q, 'chords', 8, { palette }); if (!r.ok) throw new Error(r.reason); return r.project; };
+    const guitar = go(p, 'trap-guitar'); expect(set(guitar)).toMatch(/^guitar-/); expect(reopened(guitar)).toBeNull();
+    const harp: Project = { ...guitar, tracks: guitar.tracks.map((t) => (t.id === 'gen-chords' ? { ...t, patch: patchOf('harp')! } : t)) };
+    expect(set(go(harp, 'trap-guitar'))).toBe('harp');
+  });
+  it('looks for a take with other notes', () => {
+    for (const style of STYLES) for (const role of ['pad', 'chords', 'lead'] as const) {
+      const p = generateSong(defaultsFor(style), 9);
+      if (!p.tracks.some((t) => t.id === `gen-${role}`)) continue;
+      const r = anotherTake(p, 3, (seed) => regeneratePart(p, role, seed));
+      expect(r.ok && !r.same, `${style} ${role}`).toBe(true);
     }
   });
 });

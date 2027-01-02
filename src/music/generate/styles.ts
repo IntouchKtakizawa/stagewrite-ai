@@ -455,7 +455,7 @@ export const STYLE: Record<StyleId, Style> = {
     },
     harmony: {
       minor: ['1 6 3 7', '1 b6 4:m 5', '1 b3/5 b6 4:m', '1 7 6 4', '1 5:m/b7 b6 b3', '6 4 1 5'], major: ['1 5/7 6 4', '4 1/3 2:m7 5:sus4', '1 3 4 4:m', '6 4 1 5', '1:add9 b7 4/6 4'], bars: 2, rich: 0, contrast: true,
-      pre: { minor: ['b6 b7 b6 5:sus4,5', '4:m b6 b7 5'], major: ['4 5 6 5:sus4', '2:m7 4 5:sus4 5'] },
+      pre: { minor: ['b6 b7 b6 5:sus4,5:', '4:m b6 b7 5:'], major: ['4 5 6 5:sus4', '2:m7 4 5:sus4 5'] },
     },
     backbeat: [8, 24], loose: 0.05, bass: 'live', comp: { verse: ['drift', 'ballad', 'nocturne'], hook: ['ostinato', 'quarters', 'eighths'] }, lead: { tune: 'long', five: false, middle: 73, gate: 1, grace: 0 },
     duck: 0, sweep: [], reverb: { size: 190, decay: 3.6, predelay: 30, damp: 5600, lowcut: 180 }, delay: { steps: 4, feedback: 26 },
