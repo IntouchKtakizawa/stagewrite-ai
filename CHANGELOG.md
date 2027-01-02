@@ -18,6 +18,7 @@
 - Melodies come from one short idea that is repeated, answered and developed. They rest more, and verses leave room for a voice.
 - Chords are written for hands: two on a keyboard, one on the neck of a guitar. Voices move by small steps.
 - Generated songs are louder, by 3 dB on average, and every sound has a measured level.
+- The bass of the styles with a played bass line, such as boom bap, hip-hop and R&B, rests on roots and fifths. It no longer holds a second, a flat fifth or a seventh. Drum patterns of the styles that existed are as they were.
 - Songs that exist stay as they are. A new take in one of them is written by the new rules.
 
 ## 6.0.0-beta.1
